@@ -1,4 +1,5 @@
-"""Direct Claude API rates and capabilities, reviewed 2026-09-23; 5.5 models 2026-10-30."""
+"""Direct Claude API rates and capabilities, reviewed 2026-09-23; 5.5 models 2026-10-30;
+Fable 5.2 2026-11-28."""
 
 from __future__ import annotations
 
@@ -59,6 +60,7 @@ _SCHEMA = StructuredOutputSpec(mode=StructuredOutput.JSON_SCHEMA)
 
 
 _PRICES_1030 = replace(_PRICES, read_on=datetime.date(2026, 10, 30))
+_PRICES_1128 = replace(_PRICES, read_on=datetime.date(2026, 11, 28))
 
 # A tier's cache-write rate is the ONE-HOUR rate, 2x input, because the only
 # writes this application requests are core.batch's one-hour breakpoints; a
@@ -196,13 +198,21 @@ PROVIDER = Provider(
             cache_write_1h_per_mtok=Decimal("0.20"),
         ),
         _current(
+            "claude-fable-5-2",
+            "Current Fable; adaptive thinking always on",
+            "8",
+            "40",
+            "0.20",
+            _PRICES_1128,
+        ),
+        _current(
             "claude-fable-5-1",
-            "Frontier reasoning; adaptive thinking always on",
+            "Previous Fable generation; adaptive thinking always on",
             "10",
             "50",
             "0.25",
         ),
-        _current("claude-fable-5", "Previous Fable generation", "10", "50", "1"),
+        _current("claude-fable-5", "Older Fable generation", "10", "50", "1"),
         _current("claude-opus-4-8", "Legacy Opus 4.8; 1M context", "5", "25", "0.5"),
         _current("claude-opus-4-7", "Legacy Opus 4.7; 1M context", "5", "25", "0.5"),
         replace(

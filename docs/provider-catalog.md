@@ -1,6 +1,6 @@
 # Provider catalog and batch readiness
 
-Reviewed September 23, 2026. The executable registry is `src/core/providers/`.
+Reviewed November 28, 2026. The executable registry is `src/core/providers/`.
 Catalog changes do not change saved models, group grants, enabled boards or
 paid results. Rates describe new direct, global API requests, not invoices.
 
@@ -13,21 +13,24 @@ offered only when their structured text protocol is compatible with the client.
 Historical identifiers remain priceable. Provider aliases can change their
 underlying model without changing our saved settings.
 
-The September read-only model API checks returned twelve Claude models, eight
-Grok text models, and two DeepSeek models. Claude's Haiku alias is also retained.
-Grok's specialized multi-agent model is not offered by the Chat Completions
-client. DeepSeek's two old Flash names remain accepted aliases at the current
-Flash price. Sonnet 4.5's catalog API advertises extended capacity, but this
-client does not enable its long-context beta; the picker reports 200K.
+The November read-only model API checks returned fifteen Claude models, eight
+Grok text models, two DeepSeek models, and OpenAI's GPT-6.1 and 6.2 text models.
+Claude's Haiku alias is also retained. Grok's specialized multi-agent model is
+not offered by the Chat Completions client, and grok-build-0.1, gone from the
+model API and the price list, stays priced but off the picker. DeepSeek's two
+old Flash names remain accepted aliases at the current Flash price. OpenAI's
+healthcare configurations are not offered. Sonnet 4.5's catalog API advertises
+extended capacity, but this client does not enable its long-context beta; the
+picker reports 200K.
 
 ## Batch contract
 
 | Provider | Vendor support | Published discount | Application transport |
 | --- | --- | --- | --- |
 | OpenAI | Supported catalog models | 50% | Submit, poll, checkpoint and collect |
-| Anthropic | Message Batches | 50% | Not connected |
-| xAI | Grok 4.3 and 4.20 variants | 20% | Not connected |
-| xAI | Grok 4.5, 4.6, 4.7 and Build 0.1 | Not supported | Blocked |
+| Anthropic | Message Batches | 50% | Submit, poll, checkpoint and collect (core.batch.anthropic_batches) |
+| xAI | Grok 4.3 to 4.7 and 4.20 variants | 20% | Not connected |
+| xAI | Build 0.1 (retired) | Not supported | Blocked |
 | DeepSeek | No integrated batch endpoint | No claimed batch discount | Blocked |
 
 `core.batch_capabilities` separates the vendor's capability from a working
@@ -38,27 +41,23 @@ full-price synchronous fallback. Personal-key behavior is unchanged.
 
 ### Connecting another collector
 
-Anthropic uses `/v1/messages/batches`, Messages request parameters and JSONL
-results with succeeded, errored, cancelled and expired outcomes. Its custom IDs
-have a different allowed alphabet and length from the posting URLs used in our
-request snapshots. Persist a provider-safe ID mapping before submission and
-resolve every result to that immutable snapshot, including errors.
+xAI is the one vendor with a batch discount and no collector. It accepts JSONL
+uploads but uses its own batch state and paginated result envelopes. A
+compatible live Chat Completions API does not make its batch responses
+compatible with OpenAI. Its documented completion target is best-effort, so the
+existing OpenAI 24-hour abandonment rule must not apply.
 
-xAI accepts JSONL uploads but uses its own batch state and paginated result
-envelopes. A compatible live Chat Completions API does not make its batch
-responses compatible with OpenAI. Its documented completion target is
-best-effort, so the existing OpenAI 24-hour abandonment rule must not apply.
-
-Both integrations require provider-tagged durable batch identity, credential
-selection on recovery, normalized per-request usage, partial collection,
-duplicate receipt protection and accounting for paid parse failures. A model
-switch must not change which provider collects an already-submitted batch.
-Transport readiness should change only after these behaviors are tested and a
-bounded submit/collect smoke test succeeds on the configured account.
+Like the OpenAI and Anthropic collectors, it needs provider-tagged durable batch
+identity, credential selection on recovery, normalized per-request usage,
+partial collection, duplicate receipt protection and accounting for paid parse
+failures. A model switch must not change which provider collects an
+already-submitted batch. Transport readiness should change only after these
+behaviors are tested and a bounded submit/collect smoke test succeeds on the
+configured account.
 
 ## Pricing boundaries
 
-GPT-5.6 and GPT-6 use the long-context tier above 272K input tokens. Grok's long
+GPT-5.6, GPT-6, 6.1 and 6.2 use the long-context tier above 272K input tokens. Grok's long
 tier starts at 200K. These thresholds apply per request, never to the sum of a
 batch. Aggregate usage without request boundaries remains unknown.
 

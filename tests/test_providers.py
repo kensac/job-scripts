@@ -230,14 +230,18 @@ def test_temperature_follows_the_declared_capability_not_a_provider_name():
     assert ai.validate_params("openai", {"temperature": 0.5}) is not None
 
 
-def test_xai_batch_discount_is_not_applied_to_other_models():
-    """The September vendor docs discount 4.3, not the newer flagships."""
+def test_xai_batch_discount_follows_the_vendor_list():
+    """The November vendor docs discount every listed Grok model 20% and say
+    "Models not listed above have no batch discount"; grok-build-0.1 is not
+    listed."""
     assert providers.PROVIDERS["xai"].batch_endpoint == "/v1/batches"
     for model in ("grok-4.5", "grok-4.6", "grok-4.7"):
         rates = pricing.rates_for(model)
-        assert rates is not None and rates.batch_rate is None
+        assert rates is not None and rates.batch_rate == Decimal("0.8")
         batched = pricing.estimate_cost_usd(model, 10_000, 10_000, batched=True)
-        assert batched == pricing.estimate_cost_usd(model, 10_000, 10_000)
+        assert batched == pricing.estimate_cost_usd(model, 10_000, 10_000) * Decimal("0.8")
+    retired = pricing.rates_for("grok-build-0.1")
+    assert retired is not None and retired.batch_rate is None
 
 
 def test_xai_cached_rate_is_not_the_openai_tenth():
