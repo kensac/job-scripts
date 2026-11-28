@@ -45,10 +45,15 @@ def test_gpt56_long_context_prices_the_full_request(model):
 @pytest.mark.parametrize(
     ("name", "input_rate", "output_rate", "cached_rate"),
     [
+        ("claude-fable-5-2", "8", "40", "0.20"),
         ("claude-fable-5-1", "10", "50", "0.25"),
         ("claude-opus-5-5", "4", "20", "0.20"),
         ("claude-sonnet-5-5", "2", "10", "0.10"),
         ("claude-haiku-5-5", "0.10", "0.50", "0.01"),
+        ("gpt-6.1-terra", "1", "5", "0.05"),
+        ("gpt-6.1-sol", "2", "10", "0.10"),
+        ("gpt-6.2-sol", "2", "10", "0.10"),
+        ("gpt-6.2-astra", "8", "40", "0.40"),
         ("grok-4.7", "2", "6", "0.50"),
         ("grok-build-0.1", "1", "2", "0.20"),
         ("deepseek-flash", "0.30", "1.20", "0.006"),
@@ -78,7 +83,21 @@ def test_haiku_does_not_accept_an_effort_control():
 
 def test_grok_discount_is_model_specific():
     assert providers.model("grok-4.3").rates.batch_rate == Decimal("0.8")
-    assert providers.model("grok-4.7").rates.batch_rate is None
+    assert providers.model("grok-4.7").rates.batch_rate == Decimal("0.8")
+    assert providers.model("grok-build-0.1").rates.batch_rate is None
+
+
+def test_retired_grok_build_stays_priced_but_off_the_picker():
+    model = providers.model("grok-build-0.1")
+    assert model is not None and not model.selectable
+
+
+@pytest.mark.parametrize("model", ["gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra"])
+def test_gpt61_and_62_cache_reads_bill_at_five_percent(model):
+    """Read 2026-11-28: these four cache-read at 0.05x input, GPT-6 at 0.1x."""
+    for tier in providers.model(model).rates.tiers:
+        assert tier.rate_cached_in == tier.rate_in * Decimal("0.05")
+        assert tier.rate_cache_write_in == tier.rate_in * Decimal("1.25")
 
 
 def test_grok_long_context_starts_at_200k():

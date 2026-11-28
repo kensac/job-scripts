@@ -51,9 +51,9 @@ _EFFORTS_API = Source(
 
 _GPT6_PRICES = Source(
     url="https://developers.openai.com/api/docs/pricing",
-    read_on=datetime.date(2026, 9, 22),
+    read_on=datetime.date(2026, 11, 28),
     vendor=True,
-    note="short- and long-context rows for gpt-6-luna, gpt-6-sol and gpt-6-astra",
+    note="short- and long-context rows for the GPT-6, 6.1 and 6.2 models",
 )
 
 # Each model's page, read 2026-09-22: a prompt over 272K input tokens rebills the
@@ -87,6 +87,16 @@ _EFFORTS_API_GPT6 = Source(
     note="per-model 400 text; an invalid value returns the parameter enum instead",
 )
 
+# The GPT-6.1 and 6.2 effort lists, as each model's page publishes them
+# (read 2026-11-28): gpt-6.1-terra takes "none"; gpt-6.1-sol, gpt-6.2-sol
+# and gpt-6.2-astra do not.
+_MODEL_PAGES_NOV = Source(
+    url="https://developers.openai.com/api/docs/models",
+    read_on=datetime.date(2026, 11, 28),
+    vendor=True,
+    note="per-model pages for gpt-6.1-terra, gpt-6.1-sol, gpt-6.2-sol and gpt-6.2-astra",
+)
+
 # Default stays "low" (cheaper than OpenAI's own "medium" default).
 _6_GEN = Reasoning(
     param="reasoning_effort",
@@ -103,6 +113,9 @@ _6_ASTRA = Reasoning(
     default="low",
     source=_EFFORTS_API_GPT6,
 )
+
+_6_1_TERRA = replace(_6_GEN, source=_MODEL_PAGES_NOV)
+_6_1_AND_6_2 = replace(_6_ASTRA, source=_MODEL_PAGES_NOV)
 
 # max_output_tokens covers both reasoning and output tokens on Responses API.
 _OUTPUT = Output(
@@ -160,8 +173,10 @@ def _gpt6_rates(
 ) -> Rates:
     """Two-tier rates split at `_GPT6_TIER_TOKENS`, with 1.25x cache-write pricing.
 
-    The 1.25x is inferred, not published per model: the caching guide states it for
-    "GPT-5.6 and later", and the pricing page confirms that sentence's 0.1x read rate.
+    The 1.25x is the caching guide's rule for "GPT-5.6 and later"; the pricing
+    page's 30-minute write column matches it for every GPT-6 model (read
+    2026-11-28). Cached reads are passed per model: 0.1x input for GPT-6, 0.05x
+    for GPT-6.1 and 6.2.
     """
     return Rates(
         tiers=(
@@ -290,6 +305,8 @@ PROVIDER = Provider(
             ),
             selectable=False,
         ),
+        # These are promotional rates "available until November 30, 2026"
+        # (pricing page, read 2026-11-28), which publishes no rate for after.
         Model(
             name="gpt-5.6-sol",
             note="GPT-5.6 flagship",
@@ -301,7 +318,7 @@ PROVIDER = Provider(
             reasoning=_5_6_GEN,
             output=_OUTPUT,
         ),
-        # GPT-6 models ordered cheapest first.
+        # GPT-6, 6.1 and 6.2 models, cheapest first.
         Model(
             name="gpt-6-luna",
             note="GPT-6 small: cheapest of the generation",
@@ -309,6 +326,16 @@ PROVIDER = Provider(
             structured_output=_SCHEMA,
             rates=_gpt6_rates("0.10", "0.50", "0.01", "0.20", "0.75", "0.02"),
             reasoning=_6_GEN,
+            output=_OUTPUT_GPT6,
+            supports_explicit_prompt_cache=True,
+        ),
+        Model(
+            name="gpt-6.1-terra",
+            note="GPT-6.1 mid-tier, half gpt-6-sol's price",
+            context_tokens=1_050_000,
+            structured_output=_SCHEMA,
+            rates=_gpt6_rates("1.00", "5.00", "0.05", "2.00", "7.50", "0.10"),
+            reasoning=_6_1_TERRA,
             output=_OUTPUT_GPT6,
             supports_explicit_prompt_cache=True,
         ),
@@ -323,8 +350,38 @@ PROVIDER = Provider(
             supports_explicit_prompt_cache=True,
         ),
         Model(
+            name="gpt-6.1-sol",
+            note="GPT-6.1 Sol: gpt-6-sol's price, cheaper cached input",
+            context_tokens=1_050_000,
+            structured_output=_SCHEMA,
+            rates=_gpt6_rates("2.00", "10.00", "0.10", "4.00", "15.00", "0.20"),
+            reasoning=_6_1_AND_6_2,
+            output=_OUTPUT_GPT6,
+            supports_explicit_prompt_cache=True,
+        ),
+        Model(
+            name="gpt-6.2-sol",
+            note="Current Sol",
+            context_tokens=1_050_000,
+            structured_output=_SCHEMA,
+            rates=_gpt6_rates("2.00", "10.00", "0.10", "4.00", "15.00", "0.20"),
+            reasoning=_6_1_AND_6_2,
+            output=_OUTPUT_GPT6,
+            supports_explicit_prompt_cache=True,
+        ),
+        Model(
+            name="gpt-6.2-astra",
+            note="Current flagship, below gpt-6-astra's price",
+            context_tokens=1_050_000,
+            structured_output=_SCHEMA,
+            rates=_gpt6_rates("8.00", "40.00", "0.40", "16.00", "60.00", "0.80"),
+            reasoning=_6_1_AND_6_2,
+            output=_OUTPUT_GPT6,
+            supports_explicit_prompt_cache=True,
+        ),
+        Model(
             name="gpt-6-astra",
-            note="GPT-6 flagship, highest cost",
+            note="Previous flagship, highest cost",
             context_tokens=1_050_000,
             structured_output=_SCHEMA,
             rates=_gpt6_rates("10.00", "50.00", "1.00", "20.00", "75.00", "2.00"),

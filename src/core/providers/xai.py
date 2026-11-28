@@ -35,7 +35,7 @@ from core.providers.spec import (
 
 _DOCS = Source(
     url="https://docs.x.ai/developers/pricing",
-    read_on=datetime.date(2026, 9, 23),
+    read_on=datetime.date(2026, 11, 28),
     vendor=True,
     note="vendor model page; the page itself carries no last-updated date",
 )
@@ -66,9 +66,9 @@ _TIER_TOKENS = 199_999
 
 _BATCH = Source(
     "https://docs.x.ai/developers/advanced-api-usage/batch-api",
-    datetime.date(2026, 9, 23),
+    datetime.date(2026, 11, 28),
     True,
-    "20% discount only for grok-4.3 and the three grok-4.20-0309 variants",
+    "20% off for grok-4.3 to 4.7 and the grok-4.20-0309 variants; no other model",
 )
 
 # json_schema, confirmed live: client.chat.completions.parse() with a Pydantic
@@ -173,40 +173,43 @@ PROVIDER = Provider(
         ),
         Model(
             name="grok-4.5",
-            batch_supported=False,
+            batch_supported=True,
             note="Stronger; 500K context",
             context_tokens=500_000,
             structured_output=_SCHEMA,
-            rates=_rates("2.00", "6.00", "0.30", "4.00", "12.00", "0.60"),
+            rates=_rates("2.00", "6.00", "0.30", "4.00", "12.00", "0.60", batch_rate="0.8"),
             reasoning=_EFFORT_4_5_AND_4_6,
             output=_output(),
         ),
         Model(
             name="grok-4.6",
-            batch_supported=False,
+            batch_supported=True,
             note="Previous flagship; 500K context",
             context_tokens=500_000,
             # 25% of input, against OpenAI's 10%. The single global
             # CACHED_INPUT_MULTIPLIER this package replaced would have
             # understated every cached grok-4.6 token by a factor of 2.5.
             structured_output=_SCHEMA,
-            rates=_rates("2.00", "6.00", "0.50", "4.00", "12.00", "1.00"),
+            rates=_rates("2.00", "6.00", "0.50", "4.00", "12.00", "1.00", batch_rate="0.8"),
             reasoning=_EFFORT_4_5_AND_4_6,
             output=_output(),
         ),
         Model(
             name="grok-4.7",
-            note="Current flagship; no Batch API support",
+            note="Current flagship",
             context_tokens=500_000,
             structured_output=_SCHEMA,
-            rates=_rates("2", "6", "0.5", "4", "12", "1"),
+            rates=_rates("2", "6", "0.5", "4", "12", "1", batch_rate="0.8"),
             reasoning=_EFFORT_4_7,
             output=_output(),
-            batch_supported=False,
+            batch_supported=True,
         ),
         Model(
+            # Gone from /v1/models and the price list (2026-11-28); kept so
+            # its past calls stay priced, and off the picker.
             name="grok-build-0.1",
-            note="Coding and workflow model; no Batch API support",
+            note="Retired coding and workflow model",
+            selectable=False,
             context_tokens=256_000,
             structured_output=_SCHEMA,
             rates=_rates("1", "2", "0.2", "2", "4", "0.4"),
