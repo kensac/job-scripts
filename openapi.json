@@ -9840,6 +9840,180 @@
         }
       }
     },
+    "/v1/user/apply/queue": {
+      "get": {
+        "summary": "Apply Queue",
+        "description": "The `first` unapplied postings after `after`, newest on the board first.\n\n`ats` narrows to the systems the caller can fill (the extension sends its\nown adapter names). A name no board row can carry is dropped, and a list\nthat names none of them selects nothing rather than everything: the caller\nasked for a narrowing it cannot have.",
+        "operationId": "apply_queue_v1_user_apply_queue_get",
+        "parameters": [
+          {
+            "name": "first",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "First"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "name": "ats",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ats"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyQueue"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/user/apply/suggest": {
       "post": {
         "summary": "Suggest",
@@ -35708,6 +35882,42 @@
         ],
         "title": "ApplyGroupBody"
       },
+      "ApplyQueue": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/QueuedPosting"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          },
+          "filters": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Filters"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nodes",
+          "page_info",
+          "total_count",
+          "filters"
+        ],
+        "title": "ApplyQueue"
+      },
       "ApplyReport": {
         "properties": {
           "forms_submitted": {
@@ -52943,6 +53153,199 @@
           "workers"
         ],
         "title": "QueueSummary"
+      },
+      "QueuedPosting": {
+        "properties": {
+          "job_id": {
+            "type": "integer",
+            "title": "Job Id"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "locations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Locations"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "ats": {
+            "type": "string",
+            "enum": [
+              "ashby",
+              "greenhouse",
+              "lever",
+              "workable",
+              "workday",
+              "smartrecruiters",
+              "icims",
+              "jobvite",
+              "bamboohr",
+              "rippling",
+              "gem",
+              "other"
+            ],
+            "title": "Ats"
+          },
+          "date_posted": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Posted"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Added At"
+          },
+          "comp_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comp Min"
+          },
+          "comp_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comp Max"
+          },
+          "comp_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comp Text"
+          },
+          "comp_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comp Currency"
+          },
+          "comp_period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "hourly",
+                  "daily",
+                  "weekly",
+                  "biweekly",
+                  "semimonthly",
+                  "monthly",
+                  "yearly",
+                  "one_time"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comp Period"
+          },
+          "comp_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "base",
+                  "total",
+                  "stipend",
+                  "unspecified"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comp Basis"
+          },
+          "closed_verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "closed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Verdict"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "company",
+          "title",
+          "locations",
+          "url",
+          "ats",
+          "date_posted",
+          "added_at",
+          "comp_min",
+          "comp_max",
+          "comp_text",
+          "comp_currency",
+          "comp_period",
+          "comp_basis",
+          "closed_verdict"
+        ],
+        "title": "QueuedPosting",
+        "description": "One posting to apply to. `closed_verdict` is 'open' or null (never\nchecked); a closed posting is not queued."
       },
       "QueuedTask": {
         "properties": {

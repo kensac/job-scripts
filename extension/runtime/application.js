@@ -46,7 +46,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   const reader = adapter || { ready: () => false, submitButton: () => null, submitted: () => false };
   // Stamped into every report, so a report from a build the person has not
   // reloaded yet is told apart from a bug (reports 9 to 11, 2026-09-08).
-  const BUILD = "0.3.7 preserve draft editor position";
+  const BUILD = "0.4.0 apply queue and popup";
 
   // A message to the extension's background worker. After the extension is
   // reloaded, a page that was already open keeps the old script, whose
@@ -185,12 +185,13 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     surface.appearance({ theme: prefs.theme, collapsed: prefs.collapsed });
     surface.mark("jt-theme", { text: themeIcon(prefs.theme), label: themeTitle(prefs.theme) });
   });
-  on("click", "jt-min", () => {
+  function toggleCollapsed() {
     prefs.collapsed = !prefs.collapsed;
     savePref("collapsed", prefs.collapsed);
     surface.appearance({ theme: prefs.theme, collapsed: prefs.collapsed });
     surface.mark("jt-min", { text: prefs.collapsed ? "+" : "−", label: prefs.collapsed ? "Expand panel" : "Minimise panel", expanded: !prefs.collapsed });
-  });
+  }
+  on("click", "jt-min", toggleCollapsed);
 
   // Underscore keys are the reader's DOM handles; the API never sees them.
   const apiField = (f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("_")));
@@ -509,4 +510,35 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     setMountedFor: (value) => { mountedFor = value; },
   });
   submissionTracker.start();
+
+  // The popup and the keyboard commands, relayed by the background worker.
+  // Only a frame with a reader gets here, so the frame that holds the form
+  // is the one that answers; an embedded form's frame answers for the page.
+  const tabStatus = () => ({
+    ok: true,
+    host: location.hostname,
+    adapter: reader.host || null,
+    form: !!adapter && reader.ready(),
+    busy: operation.busy,
+    filled: !!fill,
+    submission: submission?.status || null,
+    title: applicationContext.matchedTitle() || submission?.title || document.title,
+    onBoard: applicationContext.current ? !!applicationContext.current.job : null,
+  });
+  const tabMessage = (msg, _sender, reply) => {
+    if (!msg || msg.kind !== "tab") return;
+    if (msg.action === "autofill") {
+      const can = !submission && !operation.busy && panelUp && !!adapter && reader.ready();
+      if (can) {
+        if (prefs.collapsed) toggleCollapsed();
+        runAutofill();
+      }
+      reply({ ...tabStatus(), started: can });
+    } else if (msg.action === "show") {
+      if (panelUp && prefs.collapsed) toggleCollapsed();
+      reply({ ...tabStatus(), shown: panelUp });
+    } else reply(tabStatus());
+  };
+  chrome.runtime.onMessage.addListener(tabMessage);
+  lifecycle.onInvalidated?.(() => chrome.runtime.onMessage.removeListener(tabMessage));
 }

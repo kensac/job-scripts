@@ -1,4 +1,5 @@
 import { defineBackground } from "wxt/utils/define-background";
 import { startBackground } from "../background/index.js";
+import { ADAPTER_NAMES } from "../adapters/registry";
 
-export default defineBackground(startBackground);
+export default defineBackground(() => startBackground(ADAPTER_NAMES));

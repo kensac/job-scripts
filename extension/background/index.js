@@ -1,6 +1,7 @@
 import { SubmissionStore } from "./submissions.js";
 import { PolicyStore, RecipeStore } from "./policy.js";
 import { ReportUploadQueue } from "./report-uploads.js";
+import { ApplyQueue } from "./queue.js";
 // Every API call goes through here: a fetch from the service worker with
 // host permission on the site rides the site's session cookie, while one
 // from the content script on the ATS page is cross-site and gets the
@@ -30,7 +31,7 @@ export async function call({ path, method = "GET", body }) {
   return { ok: res.ok, status: res.status, json: await res.json() };
 }
 
-export function startBackground() {
+export function startBackground(adapterNames) {
 
 async function pdf({ path }) {
   const res = await fetch(API + path, { credentials: "include", redirect: "manual" });
@@ -125,6 +126,8 @@ async function panelEvent({ event }, sender) {
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (msg.kind === "panel" ? panelOp(msg, sender)
+    : msg.kind === "queue" ? queue.handle(msg, sender)
+    : msg.kind === "tab" ? tabAction(msg)
     : msg.kind === "panel-event" ? panelEvent(msg, sender)
     : msg.kind === "submission" ? submissions.handle(msg, sender)
     : msg.kind === "report-pump" ? wakeReportUploads()
@@ -134,6 +137,29 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     .then(reply)
     .catch((e) => reply({ ok: false, status: 0, error: String(e) }));
   return true;
+});
+
+// The popup and the keyboard commands reach the application flow in a tab
+// through here: the flow answers in whichever frame holds the form, and a
+// frame without a reader never answers. No answer is a page Job Tracker does
+// not fill, not an error.
+async function tabAction({ tabId, action }) {
+  if (!Number.isInteger(tabId)) return { ok: false, error: "no tab" };
+  try {
+    const res = await chrome.tabs.sendMessage(tabId, { kind: "tab", action });
+    return res || { ok: false, absent: true };
+  } catch (_) {
+    return { ok: false, absent: true };
+  }
+}
+
+const queue = new ApplyQueue(chrome.storage.session, call, adapterNames, chrome.tabs);
+
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  const active = tab || (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  if (!active) return;
+  if (command === "open-next-job") await queue.next({ tabId: active.id, tabUrl: active.url });
+  else if (command === "autofill-page") await tabAction({ tabId: active.id, action: "autofill" });
 });
 
 }

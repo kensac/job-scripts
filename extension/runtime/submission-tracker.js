@@ -1,4 +1,5 @@
 import { escapeHtml, workingStatus } from "./panel-markup.js";
+import { queueMiss } from "../ui/queue-copy.js";
 
 // After this long without a confirmation signal, the panel offers the person
 // a way to confirm a success the page did not announce. Watching continues.
@@ -63,7 +64,8 @@ export function createSubmissionTracker({ on, reader, surface, lifecycle, send, 
     if (view === submissionView) return;
     submissionView = view;
     if (submission.status === "recorded") {
-      render(`<div class="result-heading"><span class="eyebrow">Submission recorded</span><h4>${submission.result.json.job_id ? "Saved to your board" : "Application recorded"}</h4><p>${submission.result.json.job_id ? "Your job is marked Application Submitted." : "This submission is saved in your application history. No matching board job was found, so no board status changed."}</p></div>`);
+      render(`<div class="result-heading"><span class="eyebrow">Submission recorded</span><h4>${submission.result.json.job_id ? "Saved to your board" : "Application recorded"}</h4><p>${submission.result.json.job_id ? "Your job is marked Application Submitted." : "This submission is saved in your application history. No matching board job was found, so no board status changed."}</p></div><button id="jt-next-job" class="primary">Open the next job in your queue <span aria-hidden="true">→</span></button><div id="jt-next-note" role="status"></div>`);
+      on("click", "jt-next-job", openNextJob);
     } else if (submission.status === "confirmed") {
       render(`<div class="result-heading"><span class="eyebrow">Submitted · not yet recorded</span><h4>Save your submission</h4><p>The application was confirmed, but Job Tracker has not saved it yet. Retrying will not submit the application again.</p></div><button id="jt-retry-record" class="primary">Retry saving</button>${submission.result?.signin ? `<p><a href="${escapeHtml(submission.result.signin)}" target="_blank" rel="noopener noreferrer">Sign in to Job Tracker</a>, then retry.</p>` : ""}`);
       on("click", "jt-retry-record", () => confirmSubmission("retry"));
@@ -80,6 +82,16 @@ export function createSubmissionTracker({ on, reader, surface, lifecycle, send, 
         mount();
       });
     }
+  }
+
+  // The worker opens it in this tab, so on success this page is gone; only
+  // an answer that opened nothing comes back to be said.
+  async function openNextJob() {
+    surface.mark("jt-next-job", { disabled: true });
+    const res = await send({ kind: "queue", action: "next" });
+    if (res.ok) return;
+    surface.mark("jt-next-job", { disabled: false });
+    surface.region("jt-next-note", `<p class="muted">${escapeHtml(queueMiss(res))}</p>`);
   }
 
   async function confirmSubmission(action) {
