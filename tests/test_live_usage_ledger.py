@@ -84,7 +84,12 @@ def test_live_usage_is_recorded_once_with_cache_even_without_usable_output(
             )
         else:
             path, body, purpose = "/v1/ai/improve-prompt", {"prompt": "remote"}, "improve_prompt"
-        if usable == "paid_error":
+        if usable == "paid_error" and kind == "suggest":
+            # The extension's suggestions answer a paid failure with 502,
+            # booked, rather than a 500 that loses the form's AI pass.
+            result = client.post(path, json=body, headers=user_headers)
+            assert result.status_code == 502, result.text
+        elif usable == "paid_error":
             with pytest.raises(ai.PaidParseError, match="paid invalid response"):
                 client.post(path, json=body, headers=user_headers)
         else:
