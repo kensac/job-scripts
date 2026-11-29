@@ -244,12 +244,16 @@ def test_a_powered_by_link_is_read_as_the_career_site_it_names(web):
         '<script src="https://boards.greenhouse.io/embed/job_board/js?for=acme"></script>'
     )
     pages["https://boards-api.greenhouse.io/v1/boards/acme/jobs"] = _json(_GREENHOUSE_JOBS)
-    found = resolve_board("https://www.teamtailor.com/?utm_content=careers.acme.com", "Acme")
+    stored = "https://www.teamtailor.com/?utm_content=careers.acme.com"
+    found = resolve_board(stored, "Acme")
     assert (found.listings_url, found.via) == (
         "https://boards-api.greenhouse.io/v1/boards/acme/jobs",
         "page",
     )
     assert asked[0] == "https://careers.acme.com/"
+    # The answer is for the stored URL, not the career site it was read from.
+    assert found.url == stored
+    assert resolve.report_row("acme", "", found)["old_url"] == stored
 
 
 @pytest.mark.parametrize(

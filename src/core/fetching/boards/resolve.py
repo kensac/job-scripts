@@ -415,7 +415,8 @@ def resolve_board(url: str, company: str = "") -> Resolution:
     if candidates:
         return _first_board(url, candidates, "url", company)
     if host in _POWERED_BY and (site := query_value(parsed.query, "utm_content")):
-        return _from_page(f"https://{site}/", company)
+        # The answer is for the stored URL, which the report names as old_url.
+        return replace(_from_page(f"https://{site}/", company), url=url)
     no_board = _reason_from_host(url)
     if no_board is not None:
         return no_board
