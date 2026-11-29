@@ -1,10 +1,16 @@
+"""A person's or board's structured criteria as SQL predicates.
+
+Applied to source-derived visibility and to filter-run candidacy, so AI
+never spends on jobs a user excludes outright. Each clause is param-guarded
+and collapses to TRUE when its criterion is unset. The same conditions come
+in a per-posting shape (`CONDITIONS`, `PER_POSTING_SQL`, `json_sql`) and a
+per-statement shape for scans (`SQL`); `params` binds a person's settings.
+"""
+
 from __future__ import annotations
 
 from typing import Any
 
-# Structured per-user criteria applied to source-derived visibility and to
-# filter-run candidacy (so AI never spends on jobs a user excludes outright).
-# Param-guarded so the clauses collapse to TRUE when a criterion is unset.
 # Location criteria match places. The posting's location and the criterion
 # are both rows of `locations`, and a criterion matches a location when every
 # level the criterion names matches: a country-only criterion ("UK") takes
@@ -130,6 +136,8 @@ def json_sql(criteria: str, names: tuple[str, ...] = tuple(CONDITIONS)) -> str:
 
 
 def params(settings_row: dict[str, Any] | None) -> dict[str, Any]:
+    """The query parameters for a person's stored criteria, blank entries
+    dropped, with a `crit_has_*` flag per list."""
     crit = (settings_row or {}).get("criteria") or {}
     excl = [s.strip() for s in crit.get("excluded_locations", []) if s.strip()]
     incl = [s.strip() for s in crit.get("included_locations", []) if s.strip()]

@@ -75,9 +75,9 @@ def write_board_row(user_id: int, job_id: int, patch: dict, *, publish: bool = T
     day_given = "date_applied" in fields
     day = fields.pop("date_applied", None)
     autofilled = {}
-    existing = None
+    previous = None
     if "status" in fields:
-        existing = db.query_one(
+        previous = db.query_one(
             "SELECT status FROM user_jobs WHERE user_id = %s AND job_id = %s",
             (user_id, job_id),
         )
@@ -92,23 +92,23 @@ def write_board_row(user_id: int, job_id: int, patch: dict, *, publish: bool = T
             day_given = True
             autofilled["date_applied"] = day.isoformat()
     if "status" in fields:
-        old_status = existing["status"] if existing else None
+        old_status = previous["status"] if previous else None
         if (old_status or "") != (fields["status"] or ""):
             db.execute(
                 "INSERT INTO user_job_history (user_id, job_id, old_status, new_status) "
                 "VALUES (%s, %s, %s, %s)",
                 (user_id, job_id, old_status, fields["status"]),
             )
-    insert_cols = "".join(f", {key}" for key in fields)
-    insert_vals = "".join(f", %({key})s" for key in fields)
-    cols = "".join(f"{key} = %({key})s, " for key in fields)
+    insert_columns = "".join(f", {key}" for key in fields)
+    insert_values = "".join(f", %({key})s" for key in fields)
+    update_assignments = "".join(f"{key} = %({key})s, " for key in fields)
     with db.transaction():
         written = db.query_one(
             f"""
-            INSERT INTO user_jobs (user_id, job_id, person_touched_at{insert_cols})
-            VALUES (%(uid)s, %(jid)s, now(){insert_vals})
+            INSERT INTO user_jobs (user_id, job_id, person_touched_at{insert_columns})
+            VALUES (%(uid)s, %(jid)s, now(){insert_values})
             ON CONFLICT (user_id, job_id) DO UPDATE SET
-                {cols}person_touched_at = now(), updated_at = now()
+                {update_assignments}person_touched_at = now(), updated_at = now()
             RETURNING status
             """,
             {"uid": user_id, "jid": job_id, **fields},
