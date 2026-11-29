@@ -1,6 +1,8 @@
 """Per-user OAuth grant storage, refresh, and revocation.
 
-Consent state and provider configuration have separate owners. This package keeps the public `api.oauth` import path for routes and workers.
+Consent state and authorization URLs live in `api.oauth.authorization`, and
+provider settings and typed errors in `api.oauth.provider`. Routes and
+workers import all of it from `api.oauth`.
 """
 
 from __future__ import annotations
@@ -75,6 +77,7 @@ def _error_code(resp: requests.Response) -> str:
 
 
 def _post_token(data: dict[str, str]) -> requests.Response:
+    """POST to the provider's token endpoint; unreachable is a ProviderError."""
     try:
         return requests.post(TOKEN_ENDPOINT, data=data, timeout=HTTP_TIMEOUT)
     except requests.RequestException as exc:
@@ -140,6 +143,19 @@ def exchange_code(*, user_id: int, code: str, state: str) -> None:
         # dies in an hour with nothing to renew it from.
         raise ProviderError("provider returned no refresh token")
 
+    _store_grant(user_id, verified.provider, refresh_token, payload, granted)
+    logger.info("connected %s mailbox for user %s", verified.provider, user_id)
+
+
+def _store_grant(
+    user_id: int,
+    provider: str,
+    refresh_token: str,
+    payload: dict[str, Any],
+    granted: list[str],
+) -> None:
+    """Store a new grant, replacing any earlier one for this provider and
+    clearing a recorded rejection, so a reconnect heals a dead grant."""
     access_token = payload.get("access_token") or ""
     db.execute(
         """
@@ -161,7 +177,7 @@ def exchange_code(*, user_id: int, code: str, state: str) -> None:
         """,
         {
             "user_id": user_id,
-            "provider": verified.provider,
+            "provider": provider,
             "refresh": crypto.encrypt(refresh_token),
             "access": crypto.encrypt(access_token) if access_token else None,
             "expires_in": float(payload.get("expires_in") or 0),
@@ -169,7 +185,6 @@ def exchange_code(*, user_id: int, code: str, state: str) -> None:
             "email": _account_email(access_token) if access_token else None,
         },
     )
-    logger.info("connected %s mailbox for user %s", verified.provider, user_id)
 
 
 def get_access_token(user_id: int, provider: str = GOOGLE) -> str:
