@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import logging
+from datetime import datetime
 from typing import Any
 
 from api import db
@@ -82,8 +84,83 @@ def derived_cap(user_id: int) -> int:
     return max(int(row["mx"]) if row else 0, CAP_FLOOR)
 
 
+@dataclasses.dataclass
+class _CandidateGroups:
+    """Unmatched applied mail at untracked employers, grouped into would-be
+    applications by provider thread ID when present, else by normalized
+    company and role title. `untitled` holds, per company, the messages that
+    name only a company: they cannot key a group, but still contribute to
+    applied_at when the company has a single group."""
+
+    messages: dict[tuple[str, ...], list[dict[str, Any]]]
+    company: dict[tuple[str, ...], str]
+    untitled: dict[str, list[dict[str, Any]]]
+
+    def count_by_company(self) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for key in self.messages:
+            counts[self.company[key]] = counts.get(self.company[key], 0) + 1
+        return counts
+
+
+def _candidate_groups(user_id: int, known: set[str]) -> _CandidateGroups:
+    """Groups this person's unmatched applied mail, leaving out companies in
+    `known` and messages that name no company."""
+    groups = _CandidateGroups(messages={}, company={}, untitled={})
+    for msg in _unmatched_applied_messages(user_id):
+        company = mail_match.norm_company(msg["company"])
+        title = mail_match.norm_company(msg["title"])
+        if not company or company in known:
+            continue
+        if not title:
+            groups.untitled.setdefault(company, []).append(msg)
+            continue
+        thread = msg["provider_thread_id"]
+        key = ("t", thread) if thread else ("c", company, title)
+        groups.messages.setdefault(key, []).append(msg)
+        groups.company[key] = company
+    return groups
+
+
+def _insert_application(
+    user_id: int, anchor_message: dict[str, Any], applied_at: datetime | None
+) -> int | None:
+    """Creates an email-derived application named by `anchor_message`,
+    returning its id, or None when the anchor already holds an application."""
+    # Guard against concurrent workers claiming the same anchor message;
+    # duplicate applications at one employer would break `_by_company`. Not a
+    # unique constraint: company and title are nullable free text, and genuine
+    # repeat applications to one role are legal.
+    row = db.query_one(
+        """
+        INSERT INTO applications (user_id, job_id, company_name, title,
+                                  source_provenance, applied_at)
+        SELECT %(user)s, NULL, %(company)s, %(title)s, 'email', %(sent)s
+        WHERE NOT EXISTS (
+            SELECT 1 FROM application_matches am
+            WHERE am.message_id = %(msg)s
+              AND am.application_id IS NOT NULL
+              AND am.id = (
+                  SELECT max(id) FROM application_matches
+                  WHERE message_id = %(msg)s
+              )
+        )
+        RETURNING id
+        """,
+        {
+            "user": user_id,
+            "company": anchor_message["company"],
+            "title": anchor_message["title"],
+            "sent": applied_at,
+            "msg": anchor_message["id"],
+        },
+    )
+    return row["id"] if row is not None else None
+
+
 def seed_from_mail(user_id: int) -> tuple[int, int]:
-    """Create applications from unmatched mail at untracked employers.
+    """Create applications from unmatched mail at untracked employers,
+    returning how many were created and how many messages they took.
 
     Skips companies that already have an application (to keep `_by_company`
     unambiguous) and groups messages by provider thread ID when present, else by
@@ -92,30 +169,8 @@ def seed_from_mail(user_id: int) -> tuple[int, int]:
     """
     known = _existing_companies(user_id)
     cap = derived_cap(user_id)
-
-    candidate_groups: dict[tuple[str, ...], list[dict[str, Any]]] = {}
-    company_by_group: dict[tuple[str, ...], str] = {}
-    # Messages naming only a company cannot key a group, but still contribute to
-    # applied_at when the company has a single derived group.
-    messages_without_title_by_company: dict[str, list[dict[str, Any]]] = {}
-    for msg in _unmatched_applied_messages(user_id):
-        company = mail_match.norm_company(msg["company"])
-        title = mail_match.norm_company(msg["title"])
-        if not company or company in known:
-            continue
-        if not title:
-            messages_without_title_by_company.setdefault(company, []).append(msg)
-            continue
-        thread = msg["provider_thread_id"]
-        key = ("t", thread) if thread else ("c", company, title)
-        candidate_groups.setdefault(key, []).append(msg)
-        company_by_group[key] = company
-
-    group_count_by_company: dict[str, int] = {}
-    for key in candidate_groups:
-        group_count_by_company[company_by_group[key]] = (
-            group_count_by_company.get(company_by_group[key], 0) + 1
-        )
+    groups = _candidate_groups(user_id, known)
+    group_count_by_company = groups.count_by_company()
     over_cap_companies = {company for company, n in group_count_by_company.items() if n > cap}
     for company in sorted(over_cap_companies):
         logger.info(
@@ -124,55 +179,29 @@ def seed_from_mail(user_id: int) -> tuple[int, int]:
         )
 
     created_count = matched_message_count = 0
-    for key, messages in candidate_groups.items():
-        if company_by_group[key] in over_cap_companies:
+    for key, messages in groups.messages.items():
+        company = groups.company[key]
+        if company in over_cap_companies:
             continue
         anchor_message = messages[0]
         # Fold in title-less company mail only when the company has one group,
         # so applied_at does not veto earlier untitled messages for that role.
         evidence = messages
-        if group_count_by_company[company_by_group[key]] == 1:
-            evidence = messages + messages_without_title_by_company.get(company_by_group[key], [])
+        if group_count_by_company[company] == 1:
+            evidence = messages + groups.untitled.get(company, [])
         applied_at = min(
             (m["sent_at"] for m in evidence if m["sent_at"] is not None),
             default=anchor_message["sent_at"],
         )
-        # Guard against concurrent workers claiming the same anchor message;
-        # duplicate applications at one employer would break `_by_company`. Not a
-        # unique constraint: company and title are nullable free text, and genuine
-        # repeat applications to one role are legal.
-        row = db.query_one(
-            """
-            INSERT INTO applications (user_id, job_id, company_name, title,
-                                      source_provenance, applied_at)
-            SELECT %(user)s, NULL, %(company)s, %(title)s, 'email', %(sent)s
-            WHERE NOT EXISTS (
-                SELECT 1 FROM application_matches am
-                WHERE am.message_id = %(msg)s
-                  AND am.application_id IS NOT NULL
-                  AND am.id = (
-                      SELECT max(id) FROM application_matches
-                      WHERE message_id = %(msg)s
-                  )
-            )
-            RETURNING id
-            """,
-            {
-                "user": user_id,
-                "company": anchor_message["company"],
-                "title": anchor_message["title"],
-                "sent": applied_at,
-                "msg": anchor_message["id"],
-            },
-        )
-        if row is None:
+        application_id = _insert_application(user_id, anchor_message, applied_at)
+        if application_id is None:
             continue
         created_count += 1
         for msg in messages:
             mail_match.record(
                 msg["id"],
                 mail_match.MatchDecision(
-                    row["id"], DERIVED, "high", "application derived from this mail"
+                    application_id, DERIVED, "high", "application derived from this mail"
                 ),
             )
             matched_message_count += 1
