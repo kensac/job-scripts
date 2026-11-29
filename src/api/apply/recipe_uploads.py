@@ -61,27 +61,32 @@ def process(upload_id: uuid.UUID, index: int) -> None:
         if index + 1 == upload["chunk_count"]:
             _publish(upload_id, upload["adapter"], upload["published_by"], digest.hex())
             return
-        if parser.deleted_from is not None:
-            db.execute(
-                "DELETE FROM extension_recipe_frames WHERE upload_id = %s AND depth >= %s",
-                (upload_id, parser.deleted_from),
-            )
-        frames = parser.changed_frames()
-        if frames:
-            db.executemany(
-                "INSERT INTO extension_recipe_frames (upload_id, depth, body) VALUES (%s, %s, %s) "
-                "ON CONFLICT (upload_id, depth) DO UPDATE SET body = EXCLUDED.body",
-                [(upload_id, depth, db.jsonb(body)) for depth, body in frames.items()],
-            )
+        _save_checkpoint(upload_id, index, parser, digest)
+
+
+def _save_checkpoint(upload_id: uuid.UUID, index: int, parser: RecipeParser, digest: bytes) -> None:
+    """Store the parser's frames and state after chunk `index`, so the next
+    chunk resumes where this one stopped."""
+    if parser.deleted_from is not None:
         db.execute(
-            "UPDATE extension_recipe_uploads SET next_chunk = %s, validation_state = %s "
-            "WHERE id = %s",
-            (
-                index + 1,
-                db.jsonb({"parser": parser.checkpoint(), "digest": digest.hex()}),
-                upload_id,
-            ),
+            "DELETE FROM extension_recipe_frames WHERE upload_id = %s AND depth >= %s",
+            (upload_id, parser.deleted_from),
         )
+    frames = parser.changed_frames()
+    if frames:
+        db.executemany(
+            "INSERT INTO extension_recipe_frames (upload_id, depth, body) VALUES (%s, %s, %s) "
+            "ON CONFLICT (upload_id, depth) DO UPDATE SET body = EXCLUDED.body",
+            [(upload_id, depth, db.jsonb(body)) for depth, body in frames.items()],
+        )
+    db.execute(
+        "UPDATE extension_recipe_uploads SET next_chunk = %s, validation_state = %s WHERE id = %s",
+        (
+            index + 1,
+            db.jsonb({"parser": parser.checkpoint(), "digest": digest.hex()}),
+            upload_id,
+        ),
+    )
 
 
 def _load_frame(upload_id: uuid.UUID, depth: int) -> dict | None:
@@ -93,6 +98,8 @@ def _load_frame(upload_id: uuid.UUID, depth: int) -> dict | None:
 
 
 def _publish(upload_id: uuid.UUID, adapter: str, published_by: str | None, revision: str) -> None:
+    """Make `revision` the adapter's one enabled recipe, under the adapter's
+    lock so two publishes cannot both leave theirs enabled."""
     db.query_one(
         "SELECT pg_advisory_xact_lock(hashtext('extension_recipe:' || %s))",
         (adapter,),
