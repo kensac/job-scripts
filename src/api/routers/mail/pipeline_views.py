@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from api import db
 from api import params as params_
 from api.auth import AuthedUser, require_user
+from api.connections import MAX_FIRST, PageInfo, cursor_for, decode_cursor
 from api.mail import match as mail_match
 from api.mail import pipeline as mail_pipeline
 from api.mail.current import current_match
@@ -25,11 +26,6 @@ from api.routers.mail.pipeline_rows import (
 from api.routers.mail.shared import Evidence, evidence_for
 
 router = APIRouter()
-
-# A date that stands in for "no date" while sorting. It never leaves this
-# module and never reaches a response - the boolean beside it is what actually
-# orders undated rows, and this only stops the comparison raising on None.
-_SORT_EPOCH = datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
 
 _STAGE_SORT_RANK = {
     name: index
@@ -47,13 +43,23 @@ _STAGE_SORT_RANK = {
     )
 }
 
+
+def _instant(value: datetime.datetime | None) -> tuple[bool, float]:
+    """A timestamp as a JSON-comparable pair: undated rows sort together,
+    after every dated one, rather than at a stand-in date."""
+    return (value is None, value.timestamp() if value is not None else 0.0)
+
+
+# Every key ends in the row id, so the order is total and a cursor (the last
+# node's key) names exactly one position in it. Each element is a JSON value
+# (bool, number, string), because the cursor carries the key itself.
 _PIPELINE_SORT_KEYS: dict[str, Any] = {
-    "applied_at": lambda r: (r.applied_at is None, r.applied_at or _SORT_EPOCH, r.id),
-    "last_event_at": lambda r: (r.last_event_at is None, r.last_event_at or _SORT_EPOCH, r.id),
-    "company": lambda r: ((r.company_name or "").lower(), r.id),
-    "title": lambda r: ((r.title or "").lower(), r.id),
-    "stage": lambda r: (_STAGE_SORT_RANK.get(r.stage, 99), r.id),
-    "event_count": lambda r: (r.event_count, r.id),
+    "applied_at": lambda r: [*_instant(r.applied_at), r.id],
+    "last_event_at": lambda r: [*_instant(r.last_event_at), r.id],
+    "company": lambda r: [(r.company_name or "").lower(), r.id],
+    "title": lambda r: [(r.title or "").lower(), r.id],
+    "stage": lambda r: [_STAGE_SORT_RANK.get(r.stage, 99), r.id],
+    "event_count": lambda r: [r.event_count, r.id],
 }
 
 
@@ -145,6 +151,16 @@ class PipelineAction(ApplicationAction):
 
 
 class Pipeline(BaseModel):
+    """The applications as a connection (api.connections), with the open
+    actions and the summary the page shows beside them.
+
+    `applications`, `total` and `has_more` are the same page under the
+    offset paging this route used to serve, kept while the deployed client
+    still reads them and removed once it reads `nodes`."""
+
+    nodes: list[PipelineApplication]
+    page_info: PageInfo
+    total_count: int
     applications: list[PipelineApplication]
     total: int
     has_more: bool
@@ -234,6 +250,30 @@ def _open_pipeline_actions(user_id: int) -> list[PipelineAction]:
     ]
 
 
+def _is_position(position: Any, sort: str) -> bool:
+    """A cursor's position is the sort key of the node it was minted at."""
+    if not isinstance(position, list) or not position:
+        return False
+    shapes = {
+        "applied_at": (bool, float, int),
+        "last_event_at": (bool, float, int),
+        "company": (str, int),
+        "title": (str, int),
+        "stage": (int, int),
+        "event_count": (int, int),
+    }[sort]
+    if len(position) != len(shapes):
+        return False
+    for value, shape in zip(position, shapes, strict=True):
+        if shape is bool and not isinstance(value, bool):
+            return False
+        if shape is float and (isinstance(value, bool) or not isinstance(value, int | float)):
+            return False
+        if shape in (int, str) and (isinstance(value, bool) or not isinstance(value, shape)):
+            return False
+    return True
+
+
 @router.get("/user/pipeline")
 def pipeline(
     include_closed: bool = Query(default=False),
@@ -243,19 +283,42 @@ def pipeline(
     evidence: bool | None = Query(default=None),
     silent_days: int | None = Query(default=None, ge=0),
     sort: str = Query(default="applied_at"),
-    dir: str = Query(default="desc"),
+    dir: Literal["asc", "desc"] = "desc",
     q: str | None = Query(default=None),
+    first: int | None = Query(default=None, ge=1, le=MAX_FIRST),
+    after: str | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     user: AuthedUser = Depends(require_user),
 ) -> Pipeline:
-    """The user's applications with their derived stage and open actions.
+    """The user's applications with their derived stage and open actions, as
+    a connection: the `first` nodes after the cursor `after`.
 
     Stage is derived, so it cannot be filtered or paged in SQL. Both happen
     after derivation, which is why the bulk events query matters: the
     alternative is deriving a page's worth and having no idea what the totals
-    are.
+    are. The cursor is the last node's sort key, so an application whose
+    stage moves between two reads neither repeats nor drops out of the rows
+    that follow it. `limit` and `offset` page the same order for a client
+    that predates the cursor.
     """
+    if sort not in _PIPELINE_SORT_KEYS:
+        sort = "applied_at"
+    query = {
+        "q": "pipeline",
+        "include_closed": include_closed,
+        "stage": stage or "",
+        "provenance": provenance or "",
+        "tier": tier or "",
+        "evidence": evidence,
+        "silent_days": silent_days,
+        "search": q or "",
+        "sort": sort,
+        "dir": dir,
+    }
+    position = decode_cursor(after, query) if after else None
+    if position is not None and not _is_position(position, sort):
+        raise refuse(400, "INVALID_CURSOR", "the cursor is not from this query")
     rows = application_rows_for_user(user.id)
     summary = _summary(rows)
     rows, provenances, tiers = _filter_pipeline_rows(
@@ -275,13 +338,27 @@ def pipeline(
     # Stage sorts by how far through the process it is rather than
     # alphabetically, because "applied, acknowledged, interviewing" is the
     # order the word means and "acknowledged, applied, assessment" is not.
-    key = _PIPELINE_SORT_KEYS.get(sort, _PIPELINE_SORT_KEYS["applied_at"])
-    rows.sort(key=key, reverse=dir != "asc")
-    page = rows[offset : offset + limit]
+    key = _PIPELINE_SORT_KEYS[sort]
+    descending = dir == "desc"
+    rows.sort(key=key, reverse=descending)
+    total = len(rows)
+    if first is not None or after is not None:
+        if position is not None:
+            rows = [r for r in rows if (key(r) < position if descending else key(r) > position)]
+        size = first or limit
+        page = rows[:size]
+        more = len(rows) > size
+    else:
+        page = rows[offset : offset + limit]
+        more = offset + len(page) < total
+    end = cursor_for(query, key(page[-1])) if page and more else None
     return Pipeline(
+        nodes=page,
+        page_info=PageInfo(end_cursor=end, has_next_page=more),
+        total_count=total,
         applications=page,
-        total=len(rows),
-        has_more=offset + len(page) < len(rows),
+        total=total,
+        has_more=more,
         filters=params_.applied(provenance=provenances, tier=tiers),
         actions=_open_pipeline_actions(user.id),
         summary=summary,

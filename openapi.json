@@ -30059,7 +30059,7 @@
     "/v1/user/pipeline": {
       "get": {
         "summary": "Pipeline",
-        "description": "The user's applications with their derived stage and open actions.\n\nStage is derived, so it cannot be filtered or paged in SQL. Both happen\nafter derivation, which is why the bulk events query matters: the\nalternative is deriving a page's worth and having no idea what the totals\nare.",
+        "description": "The user's applications with their derived stage and open actions, as\na connection: the `first` nodes after the cursor `after`.\n\nStage is derived, so it cannot be filtered or paged in SQL. Both happen\nafter derivation, which is why the bulk events query matters: the\nalternative is deriving a page's worth and having no idea what the totals\nare. The cursor is the last node's sort key, so an application whose\nstage moves between two reads neither repeats nor drops out of the rows\nthat follow it. `limit` and `offset` page the same order for a client\nthat predates the cursor.",
         "operationId": "pipeline_v1_user_pipeline_get",
         "parameters": [
           {
@@ -30168,6 +30168,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
               "type": "string",
               "default": "desc",
               "title": "Dir"
@@ -30187,6 +30191,40 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
             }
           },
           {
@@ -49951,6 +49989,20 @@
       },
       "Pipeline": {
         "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/PipelineApplication"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          },
           "applications": {
             "items": {
               "$ref": "#/components/schemas/PipelineApplication"
@@ -49989,6 +50041,9 @@
         },
         "type": "object",
         "required": [
+          "nodes",
+          "page_info",
+          "total_count",
           "applications",
           "total",
           "has_more",
@@ -49996,7 +50051,8 @@
           "actions",
           "summary"
         ],
-        "title": "Pipeline"
+        "title": "Pipeline",
+        "description": "The applications as a connection (api.connections), with the open\nactions and the summary the page shows beside them.\n\n`applications`, `total` and `has_more` are the same page under the\noffset paging this route used to serve, kept while the deployed client\nstill reads them and removed once it reads `nodes`."
       },
       "PipelineAction": {
         "properties": {
