@@ -1,9 +1,12 @@
+"""The few cross-column relationships a coherent row needs, applied after a
+table's rows are drawn and before they are inserted."""
+
 from __future__ import annotations
 
 from typing import Any
 
 from api import db
-from tests.corpus_generator.rows import _Generator
+from tests.corpus_generator.rows import RowGenerator
 
 # --- the handful of columns whose value is a function of the corpus ---------
 #
@@ -14,7 +17,7 @@ from tests.corpus_generator.rows import _Generator
 # over it tautologies.
 
 
-def _specialise(table: str, rows: list[dict[str, Any]], gen: _Generator) -> None:
+def specialise(table: str, rows: list[dict[str, Any]], gen: RowGenerator) -> None:
     if table == "users":
         for i, row in enumerate(rows):
             row["sub"] = f"corpus-user-{i}"
@@ -120,7 +123,7 @@ def _specialise(table: str, rows: list[dict[str, Any]], gen: _Generator) -> None
             vector[1] = gen.rng.random()
             row["embedding"] = str(vector)
             row["model"] = EMBEDDING_MODEL
-            row["content_hash"] = f"corpus-{gen._next():08x}"
+            row["content_hash"] = f"corpus-{gen.next_serial():08x}"
     elif table == "job_comp":
         for row in rows:
             lo, hi = row.get("comp_min"), row.get("comp_max")
@@ -128,7 +131,7 @@ def _specialise(table: str, rows: list[dict[str, Any]], gen: _Generator) -> None
                 row["comp_min"], row["comp_max"] = hi, lo
 
 
-def _pair_verdicts_into_sweeps(rows: list[dict[str, Any]], gen: _Generator) -> None:
+def _pair_verdicts_into_sweeps(rows: list[dict[str, Any]], gen: RowGenerator) -> None:
     """Pair verdicts into complete posting sweeps.
 
     Board membership needs closed, clearance and enabled custom verdicts
