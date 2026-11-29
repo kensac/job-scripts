@@ -1,8 +1,8 @@
 """Admit a request-triggered task once per subject.
 
-A person's upload extraction, an application draft, or a source pull is
-enqueued only when no task for the same subject is already in
-flight; in_flight finds the one that is. The scheduler's own per-cycle tasks
+A person's upload extraction, an application draft, a source pull, or a
+fit of their taste model asked for by hand is enqueued only when no task for
+the same subject is already in flight; in_flight finds the one that is. The scheduler's own per-cycle tasks
 go through api.queue.enqueue and their dedupe keys instead.
 """
 
@@ -53,7 +53,7 @@ class InFlight(BaseModel):
 
 ACTIVE_STATUSES = ("pending", "running", "awaiting_batch", "waiting")
 TASK_STATUSES = ("pending", "waiting", "running", "awaiting_batch", "done", "failed", "cancelled")
-TaskKind = Literal["application_draft", "extract_upload", "ingest_source"]
+TaskKind = Literal["application_draft", "extract_upload", "ingest_source", "train_taste"]
 
 
 def in_flight(
@@ -105,6 +105,11 @@ def enqueue(
             owner = db.query_one(
                 "SELECT active, ingest_interval_hours FROM sources WHERE name = %s FOR UPDATE",
                 (subject["source"],),
+            )
+        elif kind == "train_taste":
+            # A person's fit: their own row, so two clicks queue one fit.
+            owner = db.query_one(
+                "SELECT id FROM users WHERE id = %s FOR UPDATE", (subject["user_id"],)
             )
         else:
             owner = db.query_one(

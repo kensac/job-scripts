@@ -22,6 +22,8 @@ from api.connections import MAX_FIRST, PageInfo, cursor_for, decode_cursor
 from api.problem import refuse
 from api.queue import enqueue
 from api.routers.admin.shared import require_admin
+from api.task_admission import ACTIVE_STATUSES
+from api.task_admission import enqueue as admit
 from core import recommendations, taste
 
 router = APIRouter()
@@ -98,6 +100,15 @@ class Recommendations(BaseModel):
     fit_failed: str | None = None
 
 
+class Rebuild(BaseModel):
+    """The fit a rebuild queued. The page reads its progress from
+    GET /user/recommendations, whose `training` holds until the fit and the
+    ranking after it land."""
+
+    task_id: int
+    training: bool
+
+
 class SimilarPosting(BaseModel):
     job_id: int
     url: str
@@ -133,23 +144,33 @@ def _first(first: int | None) -> int:
 
 
 def _model(user_id: int) -> tuple[TasteModel | None, bool, str | None]:
-    """The person's taste model, whether a fit is under way, and why today's
-    failed when it did. A fit is asked for when they have none, or theirs was
-    fitted before today (UTC), the day the schedule refits on; one fit a
-    person a day, so a failed one stands until tomorrow."""
+    """The person's taste model, whether a fit is under way, and why the last
+    one failed when it did. A fit is asked for when they have none, or theirs
+    was fitted before today (UTC), the day the schedule refits on; one
+    scheduled fit a person a day, so a failed one stands until tomorrow or
+    until the person asks again (POST /user/recommendations/rebuild)."""
     row = db.query_one(taste.latest_sql(), {"user_id": user_id})
     today = datetime.datetime.now(datetime.UTC).date()
-    stale = row is None or row["trained_at"].astimezone(datetime.UTC).date() < today
-    failed = None
-    if stale:
+    if row is None or row["trained_at"].astimezone(datetime.UTC).date() < today:
         key = f"train-taste:{user_id}:{today.isoformat()}"
         enqueue("train_taste", {"cycle": today.isoformat(), "user_id": user_id}, dedupe_key=key)
-        fit = db.query_one("SELECT status, error FROM tasks WHERE dedupe_key = %s", (key,))
-        if fit and fit["status"] == "failed":
-            failed = fit["error"] or "the fit failed"
-            stale = False
+    # The person's latest fit, scheduled or asked for: running, or failed
+    # after the model shown was fitted.
+    fit = db.query_one(
+        "SELECT status, error, created_at FROM tasks WHERE kind = 'train_taste' "
+        "AND (payload->>'user_id')::bigint = %s ORDER BY id DESC LIMIT 1",
+        (user_id,),
+    )
+    training = fit is not None and fit["status"] in ACTIVE_STATUSES
+    failed = None
+    if (
+        fit is not None
+        and fit["status"] == "failed"
+        and (row is None or fit["created_at"] > row["trained_at"])
+    ):
+        failed = fit["error"] or "the fit failed"
     if row is None:
-        return None, stale, failed
+        return None, training, failed
     evaluation = row["evaluation"]
     return (
         TasteModel(
@@ -160,7 +181,7 @@ def _model(user_id: int) -> tuple[TasteModel | None, bool, str | None]:
             held_out_in_top_share=evaluation["held_out_in_top_share"],
             top_share=evaluation["top_share"],
         ),
-        stale,
+        training,
         failed,
     )
 
@@ -344,3 +365,25 @@ def similar_postings(
         ),
         total_count=rows[0]["total"] if rows else 0,
     )
+
+
+@router.post("/user/recommendations/rebuild")
+def rebuild_recommendations(user: AuthedUser = Depends(require_admin)) -> Rebuild:
+    """Fit the person's taste model again now, rather than at tomorrow's
+    scheduled fit: after new applications, or after a fit that failed. The
+    fit is local (core.taste, a logistic regression on stored posting
+    embeddings) and calls no model, so it costs nothing but worker time.
+    When it lands, the next read ranks with the new model as usual. One fit
+    a person at a time: a second while one is queued or running is refused
+    with 409 FIT_RUNNING and that task's id."""
+    admission = admit("train_taste", {"user_id": user.id}, {"cycle": "rebuild"})
+    if admission.conflict is not None:
+        raise refuse(
+            409,
+            "FIT_RUNNING",
+            "your ranking is already being rebuilt",
+            task_id=admission.conflict.id,
+        )
+    if admission.task_id is None:
+        raise refuse(409, "FIT_RUNNING", "your ranking is already being rebuilt")
+    return Rebuild(task_id=admission.task_id, training=True)
