@@ -1,3 +1,10 @@
+"""The Prometheus metrics every process exports, declared in one place.
+
+Each process serves them on its own listener (serve). A metric is a process
+value: it starts at zero on every restart, so a figure that must survive one
+is seeded from the database at startup or read from the database instead.
+"""
+
 from __future__ import annotations
 
 import os

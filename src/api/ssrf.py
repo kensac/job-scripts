@@ -1,3 +1,11 @@
+"""Keep a URL a person supplies from reaching a private address.
+
+A user-configured model endpoint or a fetched URL is checked to resolve only
+to public addresses, and safe_async_client pins each connection to the
+address that was checked, so a DNS answer cannot change between the check and
+the request.
+"""
+
 from __future__ import annotations
 
 import asyncio

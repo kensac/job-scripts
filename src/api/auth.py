@@ -1,3 +1,11 @@
+"""Who is calling: the identity the proxy forwards, checked and provisioned.
+
+Every route sits behind a proxy that authenticates the person and forwards
+their subject, email, name and groups as headers with a shared service token.
+require_user trusts those headers only with the token, and provisions the
+users row on a person's first request.
+"""
+
 from __future__ import annotations
 
 import hmac
@@ -48,6 +56,9 @@ def require_user(
     x_user_name: str = Header(default=""),
     x_user_groups: str = Header(default=""),
 ) -> AuthedUser:
+    """The person the proxy says is calling, created on their first request
+    unless signups are off for them. Refused without the service token or a
+    subject, and for a new subject without an email."""
     if not SERVICE_TOKEN or not hmac.compare_digest(x_service_token, SERVICE_TOKEN):
         raise refuse(401, "UNAUTHORIZED", "invalid service token")
     if not x_user_sub:
