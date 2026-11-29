@@ -119,3 +119,16 @@ def test_latest_is_the_highest_id_and_has_verdict_is_any():
     latest = verdict_reads.read_latest("https://x/a", "closed")
     assert latest is not None and latest.status == "passed"
     assert verdict_reads.read_latest("https://x/a", "clearance") is None
+
+
+def test_verdicts_take_their_timestamp_from_the_database():
+    """Use the database clock for ai_queries.created_at.
+
+    Verification compares this timestamp with database-written batch times.
+    Worker clock skew could otherwise reject a valid reverify as stale. The
+    test checks the insert columns because local clocks are too close for a
+    reliable behavior assertion.
+    """
+    from core.store import _INSERT_COLUMNS
+
+    assert "created_at" not in _INSERT_COLUMNS
