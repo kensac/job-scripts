@@ -44,6 +44,12 @@ class Profile(BaseModel):
     preferred_name: str = Field(default="", max_length=100)
     pronouns: str = Field(default="", max_length=40)
     email: str = Field(default="", max_length=200)
+    # The domain hiring-site accounts are made at (api.apply.accounts): set,
+    # each site gets <tenant>-apply@<domain>, so the domain must deliver every
+    # address to the person's mailbox; blank, each site gets `email`.
+    account_email_domain: str = Field(
+        default="", max_length=200, pattern=r"^$|^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$"
+    )
     phone: str = Field(default="", max_length=40)
     # "Mobile", "Home", "Work": the phone type pickers on the older ATSs.
     phone_type: str = Field(default="Mobile", max_length=20)

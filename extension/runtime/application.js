@@ -9,6 +9,7 @@ import { createPageFill } from "./page-fill";
 import { createReportPanel } from "./report-panel";
 import { createPanelShell } from "./panel-shell";
 import { escapeHtml, workingStatus } from "./panel-markup.js";
+import { createAccountStep, findAccountStep } from "./account-step.js";
 
 // The model is asked about these; free text has the drafts, and a file
 // or a date picker is the person's.
@@ -113,7 +114,18 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     await send({ kind: "submission", action: "clear", fillId: submission.fillId });
     submission = null;
   }
-  if (!adapter && !submission) return;
+  if (!adapter && !submission) {
+    // No form reader on this page, but a site can still ask for its account
+    // here (iCIMS's log-in, a Workday sign-in before the form): wait for one.
+    await new Promise((resolve) => {
+      const id = lifecycle.setInterval(() => {
+        if (!findAccountStep()) return;
+        clearInterval(id);
+        resolve();
+      }, 700);
+    });
+    if (lifecycle.isInvalid) return;
+  }
   const sleep = (ms) => operation.sleep(ms);
   const { prefs, savePref, load: loadPreferences } = createApplicationPreferences(api);
   await loadPreferences();
@@ -246,6 +258,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   // The panel appears when a form is on the page and goes when it is not,
   // so the posting page shows nothing and the form page shows the button
   // without a reload.
+  let accountDoneLine = "";
   function mount() {
     if (submission) return;
     if (operation.busy) {
@@ -254,6 +267,18 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       return;
     }
     const here = location.href;
+    // A site's sign-up, sign-in or verification step comes before its form,
+    // and the panel offers the account for it instead of Autofill.
+    if (!fill && findAccountStep()) {
+      void accountStep.check((paint) => {
+        panelUp = true;
+        mountedFor = here + "#account";
+        visibleView = "account";
+        surface.ensure();
+        paint();
+      });
+      return;
+    }
     if (reader.ready()) {
       // A page that hydrates after load (Greenhouse's board is a Remix app)
       // can throw the panel out of the body with the rest of the markup it
@@ -301,6 +326,20 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
         mountedFor = null;
       });
     } else if (panelUp && !fill) {
+      // An account step that just ended stays said until the form appears:
+      // the page after a sign-up is often a profile screen, not the form.
+      if (visibleView === "account" || visibleView === "account-done") {
+        if (accountStep.busy) return;
+        const line = accountStep.statusLine();
+        if (line) {
+          if (visibleView !== "account-done" || line !== accountDoneLine) {
+            visibleView = "account-done";
+            accountDoneLine = line;
+            render(`<div class="result-heading"><span class="eyebrow">Account step</span><h4>Account ready</h4></div>${line}<p class="muted">The application comes next. Autofill appears when its form does.</p>`);
+          }
+          return;
+        }
+      }
       // No form and nothing recorded on it: the posting page, or a page
       // away from the form. A panel after a submit stays for its message.
       surface.remove();
@@ -309,7 +348,10 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     }
   }
 
-  const applicationContext = createApplicationContext(api, lifecycle, () => { if (visibleView === "offer") showAutofillOffer(offerNotice); });
+  const applicationContext = createApplicationContext(api, lifecycle, () => {
+    if (visibleView === "offer") showAutofillOffer(offerNotice);
+    else if (visibleView === "account") accountStep.refresh();
+  });
 
   // Which view is painted, so a late answer cannot paint over a newer one.
   let visibleView = null;
@@ -319,6 +361,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     visibleView = "offer";
     render(`
       ${lead ? `<p class="notice" role="status">${escapeHtml(lead)}</p>` : ""}
+      ${accountStep.statusLine()}
       <button id="jt-autofill" class="primary">Autofill this page <span aria-hidden="true">↗</span></button>
       ${applicationContext.sources()}
     `);
@@ -500,6 +543,15 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     isModelAnswerable, askModel, refillLostValues, trackFilledJob, showFillResult, autoReport, pageSignature,
     prefs, formFingerprint, clickLikeAPerson, sleep,
   });
+
+  const accountStep = createAccountStep({
+    api, render, on, clickLikeAPerson, lifecycle,
+    // The board's name for the employer, once the context read has it.
+    getCompany: () => { void applicationContext.load(); return applicationContext.current?.job?.company || null; },
+    atsName: () => String(reader.host || "site").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40) || "site",
+  });
+  await accountStep.load();
+  if (lifecycle.isInvalid) return;
 
   const submissionTracker = createSubmissionTracker({
     on, reader, surface, lifecycle, send, render, mount, fieldByKey,

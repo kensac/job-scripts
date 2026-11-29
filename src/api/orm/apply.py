@@ -362,3 +362,28 @@ class ExtensionRecipeFrame(Base):
     )
     depth: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     body: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class ApplyAccount(Base):
+    """An applicant account on an employer's hiring site (a Workday tenant, an
+    iCIMS or Oracle careers site) that the extension signs up and signs in
+    with for this person, one per site host. The address follows the person's
+    profile; the password is generated here and stored only encrypted with the
+    application key (api.crypto, as a person's own AI key is). Nothing logs or
+    reports either; the extension fills them into the site's own form."""
+
+    __tablename__ = "apply_accounts"
+    __table_args__ = (UniqueConstraint("user_id", "host"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    host: Mapped[str] = mapped_column(Text)
+    ats: Mapped[str] = mapped_column(Text)
+    company: Mapped[str | None] = mapped_column(Text)
+    email: Mapped[str] = mapped_column(Text)
+    password_enc: Mapped[bytes] = mapped_column(BYTEA)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    # When the site accepted the sign-up, and the last sign-in the extension
+    # filled. A row without signed_up_at holds credentials not yet accepted.
+    signed_up_at: Mapped[datetime.datetime | None]
+    signed_in_at: Mapped[datetime.datetime | None]

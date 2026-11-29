@@ -22,6 +22,7 @@ from api.board.person_state import board_row, touchable_job_ids, write_board_row
 from api.mail import applications
 from api.problem import refuse
 from api.routers.apply_routes import (
+    accounts,
     extension,
     profile,
     queue,
@@ -340,6 +341,7 @@ def edit_fill_answer(
 router.include_router(extension.router)
 router.include_router(profile.router)
 router.include_router(queue.router)
+router.include_router(accounts.router)
 router.include_router(suggestions.router)
 router.include_router(reports.router)
 router.include_router(report_uploads.router)

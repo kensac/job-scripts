@@ -167,6 +167,17 @@ def list_message_page(
     )
 
 
+def search_message_ids(user_id: int, query: str, *, limit: int) -> list[str]:
+    """The ids of the newest messages Gmail's own search finds, newest first.
+
+    For a read that cannot wait for the sync: the verification email a hiring
+    site sends while the person is on its sign-up page (api.apply.accounts).
+    """
+    token = oauth.get_access_token(user_id)
+    data = _get("/messages", token, q=query, maxResults=limit, includeSpamTrash=True)
+    return [message["id"] for message in data.get("messages") or () if message.get("id")]
+
+
 def fetch_message(user_id: int, message_id: str) -> ImportedMessage:
     token = oauth.get_access_token(user_id)
     return to_imported(_get(f"/messages/{message_id}", token, format="full"))

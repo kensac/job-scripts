@@ -1,0 +1,91 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Careers · Acme Example</title><link rel="stylesheet" href="../../extension/public/panel.css"><style>body{margin:0;background:#f4f2f0;font:16px system-ui;color:#1f1e1c}main{max-width:460px;margin:60px 440px 60px 60px;padding:32px;background:white;border:1px solid #e7e5e2}label{display:block;margin:16px 0 4px}input:not([type=checkbox]){display:block;padding:10px;border:1px solid #d6d4d1;border-radius:4px;width:90%}[role=button],button{display:inline-block;margin-top:20px;padding:10px 16px;border:1px solid #333;border-radius:4px;background:#fff;cursor:pointer}.err{color:#b42318}</style></head><body><main id="site"></main><script type="module">
+// Fictional sign-up, sign-in and verification steps shaped like Workday's,
+// iCIMS's and Oracle's, for the extension's account step. Nothing here
+// reaches a real site: every API call is answered below.
+// ?site=workday|icims|oracle, ?account=none (no saved account), ?mail=off
+// (no readable mailbox), ?mail=slow (the email arrives on the second ask),
+// ?reject=1 (the site refuses the sign-up), ?theme=dark
+import { startApplication, Operation } from '../../extension/.output/preview.js';
+const q = new URLSearchParams(location.search);
+const site = q.get('site') || 'workday';
+const PASSWORD = 'Fixture!Passw0rd#2026';
+const CODE = '482913';
+const main = document.getElementById('site');
+const mark = (k, v) => { document.body.dataset[k] = v; };
+const calls = []; const log = (c) => { calls.push(c); mark('calls', JSON.stringify(calls)); };
+const done = (title) => { main.innerHTML = `<h1>${title}</h1><p>Application, step 1 of 4.</p>`; mark('step', 'done'); };
+const codeStep = () => {
+  main.innerHTML = site === 'oracle'
+    ? `<h1>Confirm your identity</h1><p>Enter the PIN we emailed you.</p><label for="or-pin">Enter PIN</label><input id="or-pin" autocomplete="one-time-code"><button id="go">Verify</button>`
+    : `<h1>Verify your email</h1><p>We sent a verification code to your email.</p><label for="wd-code">Verification Code</label><input id="wd-code"><button id="go">Verify</button>`;
+  mark('step', 'code');
+  document.getElementById('go').onclick = () => {
+    const typed = main.querySelector('input').value;
+    mark('typedCode', typed === CODE ? 'right' : `wrong:${typed}`);
+    if (typed === CODE) done(site === 'oracle' ? 'Apply for Analyst' : 'My Information');
+  };
+};
+const screens = {
+  workday() {
+    main.innerHTML = `<div data-automation-id="signInContent"><h1>Create Account</h1>
+      <label for="wd-email">Email Address</label><input id="wd-email" data-automation-id="email" type="text">
+      <label for="wd-pw">Password</label><input id="wd-pw" data-automation-id="password" type="password">
+      <label for="wd-pw2">Verify New Password</label><input id="wd-pw2" data-automation-id="verifyPassword" type="password">
+      <label><input type="checkbox" data-automation-id="createAccountCheckbox"> Yes, I have read and consent to the terms and conditions</label>
+      <div role="button" tabindex="0" data-automation-id="createAccountSubmitButton">Create Account</div>
+      <p><a href="#">Already have an account? Sign In</a></p></div>`;
+    mark('step', 'sign-up');
+    main.querySelector('[data-automation-id=createAccountSubmitButton]').addEventListener('click', () => {
+      const [email, pw, pw2] = ['wd-email', 'wd-pw', 'wd-pw2'].map((id) => document.getElementById(id).value);
+      mark('typedEmail', email); mark('passwordsMatch', String(pw === PASSWORD && pw2 === PASSWORD));
+      mark('consent', String(main.querySelector('[type=checkbox]').checked));
+      if (q.has('reject')) { if (!main.querySelector('.err')) main.querySelector('h1').insertAdjacentHTML('afterend', '<div role="alert" class="err">An account with this email address already exists.</div>'); return; }
+      codeStep();
+    });
+  },
+  icims() {
+    main.innerHTML = `<form id="login"><h1>Log in to apply</h1><label for="ic-email">Email</label><input id="ic-email" type="email"><label for="ic-pw">Password</label><input id="ic-pw" type="password"><button type="submit">Log In</button></form>`;
+    mark('step', 'sign-in');
+    document.getElementById('login').onsubmit = (e) => {
+      e.preventDefault();
+      mark('typedEmail', document.getElementById('ic-email').value);
+      mark('passwordsMatch', String(document.getElementById('ic-pw').value === PASSWORD));
+      done('Candidate Profile');
+    };
+  },
+  oracle() {
+    main.innerHTML = `<h1>Apply for Analyst</h1><label for="or-email">Email Address</label><input id="or-email" type="email"><p>We'll send a verification code to this email so you can continue.</p><button id="next">Next</button>`;
+    mark('step', 'email');
+    document.getElementById('next').onclick = () => { mark('typedEmail', document.getElementById('or-email').value); codeStep(); };
+  },
+};
+screens[site]();
+
+let asked = 0;
+const account = { id: 5, host: location.hostname, ats: 'site', company: 'Acme Example', email: 'acme-apply@example.org', created_at: '2026-11-29T12:00:00Z', signed_up_at: null, signed_in_at: null };
+const request = async (msg) => {
+  if (!msg.path) return { ok: false };
+  log({ path: msg.path.split('?')[0], method: msg.method || 'GET', body: msg.body || null });
+  if (msg.path === 'user/settings') return { ok: true, json: { prefs: {} } };
+  if (msg.path.startsWith('user/apply/context')) return { ok: true, json: { job: { id: 20, company: 'Acme Example', title: 'Analyst' }, profile: {}, answers: [], drafts: [] } };
+  if (msg.path === 'user/apply/accounts' && msg.method === 'POST') return { ok: true, json: { account, password: PASSWORD, created: true } };
+  if (msg.path.startsWith('user/apply/accounts/credentials')) return q.get('account') === 'none' ? { ok: false, status: 404, json: { detail: { code: 'NO_ACCOUNT', message: 'no account for this site' } } } : { ok: true, json: { account, password: PASSWORD, created: false } };
+  if (msg.path.includes('/verification')) {
+    asked += 1;
+    if (q.get('mail') === 'off') return { ok: true, json: { status: 'unavailable', code: null, link: null, reason: 'MAIL_NOT_CONNECTED' } };
+    if (q.get('mail') === 'slow' && asked < 2) return { ok: true, json: { status: 'waiting', code: null, link: null, reason: null } };
+    return { ok: true, json: { status: 'found', code: CODE, link: null, reason: null } };
+  }
+  if (/accounts\/5\/signed-(up|in)$/.test(msg.path)) return { ok: true, json: account };
+  return { ok: true, json: {} };
+};
+const stored = {};
+if (q.get('theme')) stored.theme = q.get('theme');
+const local = {
+  get: (keys, cb) => { const ks = typeof keys === 'string' ? [keys] : Array.isArray(keys) ? keys : Object.keys(stored); const out = Object.fromEntries(ks.filter((k) => k in stored).map((k) => [k, stored[k]])); if (cb) cb(out); return Promise.resolve(out); },
+  set: (values, cb) => { Object.assign(stored, values); if (cb) cb(); return Promise.resolve(); },
+};
+window.chrome = { storage: { local }, runtime: { sendMessage: (msg, cb) => { const p = msg.kind === 'submission' ? Promise.resolve({ ok: true, state: null }) : request(msg); if (cb) p.then(cb); return p; }, getURL: (p) => '../../extension/public/' + p, getManifest: () => ({ version: 'preview' }), onMessage: { addListener: () => {}, removeListener: () => {} } } };
+const operation = new Operation(() => location.href, () => {});
+startApplication(null, { operation, profile: {} }, { isInvalid: false, addEventListener: (t, type, cb, o) => t.addEventListener(type, cb, o), setInterval: (cb, d) => setInterval(cb, d) });
+</script></body></html>

@@ -1,10 +1,19 @@
 import { storePageReport } from "../report-queue.js";
 
+// A password or a one-time code is never part of a report, whoever typed it:
+// the account step types both (account-step.js), and a report is read by
+// people triaging the page. Only the markup's value attribute can carry one;
+// a value set as a property is not in outerHTML.
+const SECRET_INPUT = /^<input\b(?=[^>]*\b(?:type=["']?password|autocomplete=["']?one-time-code))/i;
+export const isSecret = (el) => el.type === "password" || el.autocomplete === "one-time-code";
+export const redactSecrets = (html) =>
+  html.replace(/<input\b[^>]*>/gi, (tag) => (SECRET_INPUT.test(tag) ? tag.replace(/\svalue=("[^"]*"|'[^']*'|[^\s>]*)/gi, "") : tag));
+
 export function createApplicationReportCapture({ reader, fieldContainer, apiField, fillTraces, send, VERSION, BUILD, getFields, getFill, getReviewState, getFilled, getLastError, getPolicy, getRecipeRevision }) {
   // Everything the extension saw, for triage: the fields as read with the
   // markup around each, what the API resolved, what took, the person's note.
   function capture() {
-    const clean = (html) => html.replace(/<script[\s\S]*?<\/script>/gi, "");
+    const clean = (html) => redactSecrets(html.replace(/<script[\s\S]*?<\/script>/gi, ""));
     const boxes = getFields().map(fieldContainer).filter(Boolean);
     let root = boxes[0] ? boxes[0].parentElement : document.body;
     while (root && root !== document.body && !boxes.every((b) => root.contains(b))) root = root.parentElement;
@@ -21,7 +30,7 @@ export function createApplicationReportCapture({ reader, fieldContainer, apiFiel
         return {
           ...apiField(f),
           trace: fillTraces.get(f.key) || f._trace || null,
-          current: reader.current(f),
+          current: ctl && isSecret(ctl) ? null : reader.current(f),
           control: ctl ? { tag: ctl.tagName, type: ctl.type || null, id: ctl.id || null, class: ctl.className } : null,
           html: box ? clean(box.outerHTML) : null,
         };

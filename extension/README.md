@@ -61,6 +61,28 @@ alternative the form offers, a text box takes the first alternative.
 for triage: use it whenever a field was read wrong, filled wrong, or not
 filled at all.
 
+## Accounts on hiring sites
+
+Workday tenants, iCIMS and Oracle candidate sites ask for an account before
+the application. When the panel sees a sign-up, sign-in, email-then-PIN or
+verification-code step it offers one button: Create account for <company>,
+Sign in to <company>, or Continue as your Job Tracker address. The API makes
+the address (`<tenant>-apply@<domain>` when the profile sets an account email
+domain, else the profile email) and a password generated for that site alone,
+stored encrypted (`POST /user/apply/accounts`). The extension types both into
+the site's own form, ticks its terms box on a sign-up, and presses the site's
+button. The password is never painted in the panel and is redacted from page
+reports.
+
+A code or link the site emails is read from the person's connected Gmail by
+the API (`GET /user/apply/accounts/{id}/verification?since=`), asked every
+5 seconds for up to 15 minutes, and typed in; a link is opened only on the
+site's own host. Without a readable mailbox the panel says the email was
+sent and keeps waiting. The panel says how the step ended: account created,
+signed in, waiting for the code, or the site's own refusal. Accounts are
+listed, revealed and deleted under Applicant accounts on Job Tracker's
+Applying page.
+
 ## The toolbar popup and the apply queue
 
 Click the toolbar icon (Alt+Shift+J) for two things. **This page** says what
