@@ -1149,6 +1149,10 @@
     [
       ".//*[@id=\"pcsx-data\"]",
       ".//script[starts-with(@src, \"https://static.vscdn.net/\")]"
+    ],
+    [
+      ".//*[@id=\"smartApplyData\"]",
+      ".//script[starts-with(@src, \"https://static.vscdn.net/\")]"
     ]
   ]
 }

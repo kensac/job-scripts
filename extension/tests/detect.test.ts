@@ -20,6 +20,8 @@ const PAGES: [string, string, string, string | null][] = [
     '<head><meta name="avature.portal.id" content="144"><meta name="avature.portal.name" content="Siemens Careers Marketplace Global"><meta name="avature.portal.page" content="JobDetail"></head><body><h1>Job</h1></body>', "avature"],
   ["Eightfold on jobs.northropgrumman.com", "https://jobs.northropgrumman.com/careers/apply?pid=1340075425315",
     '<head><script type="text/javascript" src="https://static.vscdn.net/gen/i18n/i18n_override_ngc.com_en_a3d0268c.js?sri=1"></script></head><body><div id="pcsx" aria-hidden="true"></div><code id="pcsx-data" style="display:none;" data-nosnippet="" aria-hidden="true">{}</code><input type="email" name="email" id="auth-entry-email-input"></body>', "eightfold"],
+  ["Eightfold's older careers app on portal.careers.hsbc.com", "https://portal.careers.hsbc.com/careers/job/563774612651471",
+    '<head><script src="https://static.vscdn.net/sentry/5.29.2/bundle.tracing.min.js"></script></head><body><code id="smartApplyData" style="display:none">{}</code><button id="upload-resume-button">Upload resume</button></body>', "eightfold"],
   ["JazzHR on careers.intelligenesisllc.com", "https://careers.intelligenesisllc.com/apply/41iHqq544n/Computer-Network-Defense-Analyst-Level-2",
     '<body><form action="https://careers.intelligenesisllc.com/apply/41iHqq544n/Computer-Network-Defense-Analyst-Level-2" method="POST" data-test="form_submit_new_resume" id="form_submit_new_resume" enctype="multipart/form-data"><div id="resumator-application-form"><div class="resumator-resume-text" id="resumator-resume-upload"></div></div></form></body>', "jazzhr"],
   // A Career Site Builder job page sends Apply to SuccessFactors' own host
