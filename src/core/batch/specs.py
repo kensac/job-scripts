@@ -87,8 +87,6 @@ def prompt_cache_key(instructions: str) -> str:
     """One key per distinct instruction text, so every request sharing a
     prefix asks the provider for the same cache. The provider caps the key's
     length, and the hash prefix is more than enough to keep prompts apart."""
-    import hashlib
-
     return "jt-" + hashlib.sha256(instructions.encode()).hexdigest()[:32]
 
 

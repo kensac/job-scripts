@@ -59,7 +59,10 @@ _APPLIED = """
     WHERE a.user_id = %(user_id)s AND a.job_id IS NOT NULL AND a.dismissed_at IS NULL
 """
 
-_TOUCHED = """
+# The postings a person has touched, for %(user_id)s: a board row, or an
+# application. Neither the fit's background nor the For you pool
+# (core.recommendations) takes one.
+TOUCHED = """
     SELECT job_id FROM user_jobs WHERE user_id = %(user_id)s
     UNION SELECT job_id FROM applications WHERE user_id = %(user_id)s AND job_id IS NOT NULL
 """
@@ -95,7 +98,7 @@ def examples(user_id: int, window_days: int) -> tuple[list[list[float]], list[li
             SELECT pe.embedding::vector::real[] AS v FROM jobs j
             JOIN posting_embeddings pe ON pe.url = j.url
             JOIN posting_scopes s ON s.url = j.url AND s.in_scope
-            WHERE {tech_scope.RECENT} AND j.id NOT IN ({_TOUCHED})
+            WHERE {tech_scope.RECENT} AND j.id NOT IN ({TOUCHED})
             ORDER BY random() LIMIT %(n)s
             """,
             params,

@@ -35,12 +35,9 @@ MAX_SIZE = int(os.environ.get("JOBTRACKER_DB_POOL_MAX", "20"))
 # it ran. Kanishk's trace of a 7 s board read showed the count query and then
 # six seconds of nothing, which was the page query on that first connection.
 # Without a tracer provider yet this is a no-op that becomes live once
-# telemetry.init sets one.
-#
-# This lives beside the pool rather than in api/db.py, which is where it was.
-# The ordering is the whole point of it, and with the pool created in one
-# module and the instrumentation called in another, whichever module imported
-# first decided whether the ordering held.
+# telemetry.init sets one. It sits in this module, above the pool, because
+# the ordering is the point: called from another module, whichever imported
+# first would decide whether it held.
 try:
     from opentelemetry.instrumentation.psycopg import PsycopgInstrumentor
 

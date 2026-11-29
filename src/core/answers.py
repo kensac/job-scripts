@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, create_model
 
 
 class JobExtract(BaseModel):
@@ -210,8 +210,6 @@ def joint_verification(board_criteria: dict[int, str]) -> tuple[str, type[BaseMo
     (core.filters.custom_criteria_instructions). The wording below is the one
     measured; changing it is a new measurement.
     """
-    from pydantic import create_model
-
     keys = [joint_question_key(board_id) for board_id in sorted(board_criteria)]
     blocks = [f'<question name="verification">\n{_JOINT_VERIFY_INSTRUCTIONS}\n</question>'] + [
         f'<question name="{key}">\n{board_criteria[board_id]}\n</question>'
