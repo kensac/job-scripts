@@ -17,6 +17,7 @@ import pytest
 from api import db, health
 from api.ai import verdicts
 from core import batch, page_fetches
+from tests.config_support import write_config
 
 ERROR_LINE = (
     '{"custom_id": "u1", "error": {"code": "invalid_request", '
@@ -175,11 +176,7 @@ async def test_a_deferred_fetch_writes_nothing_so_the_next_cycle_retries(monkeyp
     from api import fetching
     from core.fetching import ats
 
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('fetch_host_limits', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (db.jsonb({"slow.example.com": 1}),),
-    )
+    write_config("fetch_host_limits", {"slow.example.com": 1})
     page_fetches.record("https://slow.example.com/1", "passed", "scraped")
     fetched: list[str] = []
 
@@ -261,11 +258,7 @@ async def test_a_refused_posting_read_backs_the_host_off_instead_of_scraping(mon
     from api import fetching, hosts
     from core.fetching import ats
 
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('ingest_host_pace_seconds', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (db.jsonb({"myworkdayjobs.com": 2}),),
-    )
+    write_config("ingest_host_pace_seconds", {"myworkdayjobs.com": 2})
     fetched: list[str] = []
 
     async def fetch_page(url):

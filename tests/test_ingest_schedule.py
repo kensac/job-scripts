@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 
 from api import db, queue
+from tests.config_support import write_config
 
 
 def _pending(source: str) -> int:
@@ -22,11 +23,7 @@ def _anchor_hours_ago(hours: int) -> None:
     test does not depend on the time of day the suite runs."""
     now = datetime.datetime.now(queue.DAILY_PULL_ZONE)
     hour = (now - datetime.timedelta(hours=hours)).hour
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('daily_ingest_hour_eastern', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (db.jsonb(hour),),
-    )
+    write_config("daily_ingest_hour_eastern", hour)
 
 
 def _pulled(source: str, status: str, hours_ago: float) -> None:
@@ -135,10 +132,7 @@ def test_a_daily_source_is_pulled_at_the_configured_hour_not_a_day_after_its_las
 def test_the_daily_anchor_keeps_its_wall_clock_hour_across_dst(f):
     """5 pm Eastern is 21:00 UTC in October and 22:00 UTC in November. The
     anchor before the hour is yesterday's, at yesterday's offset."""
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('daily_ingest_hour_eastern', '17') "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
+    write_config("daily_ingest_hour_eastern", 17)
     utc = datetime.UTC
 
     def anchor(*when: int) -> datetime.datetime:
@@ -159,10 +153,7 @@ def test_requirements_extraction_runs_only_when_switched_on(f):
     worker.schedule_ingest_cycle()
     kinds = {r["kind"] for r in db.query("SELECT DISTINCT kind FROM tasks")}
     assert "extract_comp" in kinds and "extract_requirements" not in kinds
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('requirements_extraction_enabled', 'true') "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
+    write_config("requirements_extraction_enabled", True)
     worker.schedule_ingest_cycle()
     assert db.query_one("SELECT 1 FROM tasks WHERE kind = 'extract_requirements'")
 

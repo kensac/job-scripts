@@ -11,6 +11,7 @@ indistinguishable from a deploy that never happened.
 from __future__ import annotations
 
 from api import db, oauth
+from tests.config_support import write_config
 
 
 def _clear(key: str) -> None:
@@ -28,11 +29,7 @@ def test_seeded_key_falls_back_to_its_seeded_value():
 def test_stored_value_still_wins_over_the_seed():
     """Seeding is a default, not an override. Widening the gate through the
     admin endpoint must survive."""
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES (%s, %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        ("gmail_connect_groups", db.jsonb(["everyone"])),
-    )
+    write_config("gmail_connect_groups", ["everyone"])
     assert db.get_config("gmail_connect_groups") == ["everyone"]
 
 

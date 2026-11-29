@@ -6,6 +6,7 @@ from core import catalog, verdict_reads
 from core.store import AI_ELIGIBLE_JOB, CONTENT_LATERAL, ON_A_BOARD
 from tasks import verify as tasks_verify
 from tests import factories as f
+from tests.config_support import write_config
 
 
 def test_disabled_gate_preserves_subscribed_jobs_without_an_active_filter():
@@ -116,11 +117,7 @@ def test_gate_applies_a_managed_title_gate():
 
 
 def _gate(scopes: list[str], **overrides) -> None:
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('verification_volume_gate', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (db.jsonb({"scopes": scopes, **overrides}),),
-    )
+    write_config("verification_volume_gate", {"scopes": scopes, **overrides})
 
 
 def _scoped_target(source: str) -> str:
@@ -272,11 +269,7 @@ def test_a_title_the_review_gate_screens_is_not_read_for_its_prompt():
 
 
 def _title_screens(value: dict) -> None:
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('title_screens', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (db.jsonb(value),),
-    )
+    write_config("title_screens", value)
 
 
 # The verify sweep's candidate query as it stood before it was restructured
