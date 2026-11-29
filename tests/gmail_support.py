@@ -1,9 +1,8 @@
-"""Gmail connect: the credential half of mail ingest.
+"""A fake Google and a connected Gmail account for the Gmail grant tests.
 
-Everything below runs against the real database - the row lock in
-get_access_token is the point of several of these tests and a mock cannot have
-one. Only the boundary to Google is faked, because the alternative is a test
-suite that needs a live OAuth grant.
+Only the boundary to Google is faked: the tests run against the real database,
+because the row lock in get_access_token is the point of several of them and a
+mock cannot have one.
 """
 
 from __future__ import annotations
@@ -15,6 +14,7 @@ import pytest
 import requests
 
 from api import db, oauth
+from tests.config_support import write_config
 
 CLIENT_ID = "test-client-id.apps.googleusercontent.com"
 CLIENT_SECRET = "test-client-secret"
@@ -86,11 +86,7 @@ def google(monkeypatch) -> FakeGoogle:
 
 
 def allow_gmail_connection_for_groups(*groups: str) -> None:
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES (%s, %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (oauth.CONNECT_GROUPS_KEY, db.jsonb(list(groups))),
-    )
+    write_config(oauth.CONNECT_GROUPS_KEY, list(groups))
 
 
 def connect_gmail_account(client, headers, google: FakeGoogle) -> dict:

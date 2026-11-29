@@ -1,12 +1,13 @@
 import pytest
 
-from api import ai, db
+from api import ai
 from api.ai.batch_results import snapshot_specs
 from api.model_calls import Payer
 from core import batch
 from core.answers import FilterDecision
 from core.store import Page
 from tasks.filtering import execution as filter_execution
+from tests.config_support import write_config
 
 
 @pytest.mark.parametrize("model", ["gpt-5.6-luna", "gpt-6-luna", "gpt-6-sol", "gpt-6-astra"])
@@ -57,10 +58,7 @@ def test_only_the_instructions_are_written_to_the_cache(model):
 
 @pytest.mark.asyncio
 async def test_only_new_managed_requests_receive_cache_control(f):
-    db.execute(
-        "INSERT INTO app_config (key,value) VALUES ('managed_board_cache_writes_enabled', 'false') "
-        "ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value"
-    )
+    write_config("managed_board_cache_writes_enabled", False)
     _, url = f.make_ready_job(content="posting")
     job = {"url": url, "company": "Company", "title": "Software Engineer"}
     snapshot = filter_execution.FilterSnapshot("filter", "criteria", "filter", "hash")

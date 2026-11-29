@@ -7,6 +7,7 @@ import pytest
 from api import db
 from core.derivations.job_profile import CLASSIFIER_VERSION, JOB_PROFILE_MODEL, JobProfileAnswer
 from tasks.derivations import job_profiles
+from tests.config_support import write_config
 from tests.factories import make_batch_result
 
 
@@ -148,11 +149,7 @@ def test_scheduler_admits_backlog_once_and_skips_no_work(set_config, f, monkeypa
 
 
 def _collection_enabled(enabled):
-    db.execute(
-        "INSERT INTO app_config (key,value) VALUES ('job_profile_collection_enabled',%s) "
-        "ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value",
-        (db.jsonb(enabled),),
-    )
+    write_config("job_profile_collection_enabled", enabled)
 
 
 def test_disabled_profile_collection_blocks_manual_admission(client, admin_headers):
