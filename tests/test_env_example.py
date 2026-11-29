@@ -31,10 +31,18 @@ READ_ELSEWHERE = {
 }
 
 
+# Code that never runs with the application's environment. The merge queue
+# runs only on GitHub Actions, where the runner sets what it reads (GITHUB_*)
+# and the workflow passes its tokens; none of it belongs in a deployment's .env.
+NOT_THE_APP = (ROOT / "tools" / "merge_queue",)
+
+
 def _read() -> set[str]:
     read: set[str] = set()
     for folder in ("src", "tools", "scripts", "alembic"):
         for path in (ROOT / folder).rglob("*.py"):
+            if any(path.is_relative_to(excluded) for excluded in NOT_THE_APP):
+                continue
             read |= set(READS.findall(path.read_text()))
     assert "DATABASE_URL" in read  # the scan itself works
     return read - NOT_CONFIG
