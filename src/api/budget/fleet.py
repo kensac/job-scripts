@@ -1,3 +1,10 @@
+"""The fleet's weekly AI spend ceiling, counted in whole sweeps.
+
+The ceiling is `fleet_weekly_cycles` sweeps of every configured task at its
+current model; fleet work (`model_calls.user_id IS NULL`) is refused before
+submit once it would cross it.
+"""
+
 from __future__ import annotations
 
 from decimal import Decimal

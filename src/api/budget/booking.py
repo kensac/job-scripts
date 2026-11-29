@@ -1,3 +1,9 @@
+"""Booking a model call: the ledger row for a live call and the token metric.
+
+A batched call's ledger row is written with its receipt by the batch
+checkpoint, so booking it only counts its tokens.
+"""
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -58,6 +64,8 @@ def record_managed_board_tokens(
 
 @contextmanager
 def record_parse_failures(user_id: int, key_source: str, purpose: str, model: str | None):
+    """Book the tokens of a call whose answer failed to parse, then re-raise:
+    the provider billed it whether or not the answer was usable."""
     from api.ai import PaidParseError
 
     try:
