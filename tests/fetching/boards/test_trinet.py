@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from core.fetching import boards
-from core.fetching.boards.trinet import _trinet, trinet_board_of
+from core.fetching.boards.trinet import read_trinet, trinet_board_of
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://app.trinethire.com/companies/34201/jobs"
@@ -62,7 +62,7 @@ def _serve(monkeypatch, page: str):
 
 def test_trinet_reads_every_row_with_its_department(monkeypatch):
     asked = _serve(monkeypatch, _ADAY)
-    assistant, merchandiser, crm = _trinet(_URL, "ADAY")
+    assistant, merchandiser, crm = read_trinet(_URL, "ADAY")
     assert asked == [_URL]
     assert assistant.url == (
         "https://app.trinethire.com/companies/34201-aday/jobs/76027-executive-assistant"
@@ -78,7 +78,7 @@ def test_trinet_reads_every_row_with_its_department(monkeypatch):
 
 def test_trinet_empty_board_is_empty(monkeypatch):
     _serve(monkeypatch, _CANIX)
-    assert _trinet("https://app.trinethire.com/companies/170847/jobs", "Canix") == []
+    assert read_trinet("https://app.trinethire.com/companies/170847/jobs", "Canix") == []
 
 
 @pytest.mark.parametrize(
@@ -91,7 +91,7 @@ def test_trinet_empty_board_is_empty(monkeypatch):
 def test_trinet_page_that_no_longer_reads_fails(monkeypatch, page):
     _serve(monkeypatch, page)
     with pytest.raises(ValueError):
-        _trinet(_URL, "ADAY")
+        read_trinet(_URL, "ADAY")
 
 
 @pytest.mark.parametrize(

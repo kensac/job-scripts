@@ -16,11 +16,11 @@ from core.fetching.boards.common import (
 )
 from core.fetching.posting import JobPosting
 
-_TALEO_SECTION = re.compile(r"^/careersection/([^/]+)/jobsearch\.ftl$")
+TALEO_SECTION = re.compile(r"^/careersection/([^/]+)/jobsearch\.ftl$")
 
 
 def _taleo_search_page(endpoint: str, lang: str, portal: str, page_no: int) -> dict:
-    # No pageSize, and a `tz` header: `_taleo`'s docstring has the measurements.
+    # No pageSize, and a `tz` header: `read_taleo`'s docstring has the measurements.
     resp = _post(
         f"{endpoint}?lang={lang}&portal={portal}",
         json={
@@ -60,7 +60,7 @@ def _taleo_requisition_posting(
     )
 
 
-def _taleo(url: str, company: str) -> list[JobPosting]:
+def read_taleo(url: str, company: str) -> list[JobPosting]:
     """POST https://{tenant}.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal={portal}
 
     The listings URL is the careersection's own search page,
@@ -98,7 +98,7 @@ def _taleo(url: str, company: str) -> list[JobPosting]:
     parsed = urlparse(url)
     query = parse_qs(parsed.query)
     lang = (query.get("lang") or ["en"])[0]
-    section = _TALEO_SECTION.match(parsed.path)
+    section = TALEO_SECTION.match(parsed.path)
     if not section:
         raise ValueError(f"{url} is not a careersection search page")
     detail = f"https://{parsed.netloc}/careersection/{section.group(1)}/jobdetail.ftl?job="

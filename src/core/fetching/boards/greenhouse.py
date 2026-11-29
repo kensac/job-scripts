@@ -19,9 +19,12 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 
-def _greenhouse(url: str, company: str) -> list[JobPosting]:
-    # content=true returns every posting's text in the one call, so nothing
-    # downstream has to fetch the posting to read it.
+def read_greenhouse(url: str, company: str) -> list[JobPosting]:
+    """GET https://boards-api.greenhouse.io/v1/boards/{token}/jobs
+
+    One unpaged call; `content=true` returns every posting's text in it, so
+    nothing downstream has to fetch the posting to read it.
+    """
     resp = _get(with_query_parameters(url, content="true"))
     resp.raise_for_status()
     out = []

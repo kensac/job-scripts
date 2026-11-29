@@ -64,7 +64,7 @@ def _workday_locations(posting: dict) -> list[str]:
     return []
 
 
-def _workday(url: str, company: str) -> list[JobPosting]:
+def read_workday(url: str, company: str) -> list[JobPosting]:
     """POST https://{tenant}.wd5.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs
 
     A searchText query parameter on the listings URL becomes the search the

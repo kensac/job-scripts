@@ -91,7 +91,7 @@ def _zoho_posted(text: str | None) -> int:
     return 0
 
 
-def _zoho(url: str, company: str) -> list[JobPosting]:
+def read_zoho(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.zohorecruit.com/recruit/v2/public/Job_Openings?pagename={page}&extra_fields=[...]
 
     The call the career page's embed script makes: every posting the page

@@ -9,7 +9,7 @@ import json
 import pytest
 
 from core.fetching import boards
-from core.fetching.boards.comeet import _comeet, comeet_board_of
+from core.fetching.boards.comeet import comeet_board_of, read_comeet
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://www.comeet.com/jobs/ironscales/1A.007"
@@ -92,7 +92,7 @@ def _serve(monkeypatch, page: str):
 
 def test_comeet_reads_every_public_position_with_its_text(monkeypatch):
     asked = _serve(monkeypatch, _page(_POSITIONS))
-    manager, platform = _comeet(_URL, "IRONSCALES")
+    manager, platform = read_comeet(_URL, "IRONSCALES")
     assert asked == [_URL]
     assert manager.url == f"{_URL}/account-manager/D9.570"
     # The office's name is not a place; its city is.
@@ -106,14 +106,14 @@ def test_comeet_reads_every_public_position_with_its_text(monkeypatch):
 
 def test_comeet_empty_board_is_empty(monkeypatch):
     _serve(monkeypatch, _page([]))
-    assert _comeet(_URL, "IRONSCALES") == []
+    assert read_comeet(_URL, "IRONSCALES") == []
 
 
 def test_comeet_page_without_positions_fails(monkeypatch):
     # An unknown company redirects to Comeet's home page, which carries none.
     _serve(monkeypatch, "<html><title>Comeet</title><body>Hire better</body></html>")
     with pytest.raises(ValueError):
-        _comeet(_URL, "IRONSCALES")
+        read_comeet(_URL, "IRONSCALES")
 
 
 @pytest.mark.parametrize(

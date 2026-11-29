@@ -1,4 +1,4 @@
-"""Fetch listings from the Smartrecruiters board format."""
+"""Fetch listings from the SmartRecruiters board format."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from core.fetching.posting import JobPosting
 _SMARTRECRUITERS_PAGE = 100
 
 
-def _smartrecruiters(url: str, company: str) -> list[JobPosting]:
+def read_smartrecruiters(url: str, company: str) -> list[JobPosting]:
     """GET https://api.smartrecruiters.com/v1/companies/{id}/postings
 
     Names the company on every row. The posting's text is one more call per

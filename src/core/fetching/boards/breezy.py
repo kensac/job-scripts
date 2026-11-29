@@ -15,7 +15,7 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 
-def _breezy(url: str, company: str) -> list[JobPosting]:
+def read_breezy(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.breezy.hr/json
 
     One JSON list of every open posting, unpaged and with no count or text.

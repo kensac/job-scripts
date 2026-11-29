@@ -30,7 +30,7 @@ _AMAZON_TEXT = frozenset(
 )
 
 
-def _amazon(url: str, company: str) -> list[JobPosting]:
+def read_amazon(url: str, company: str) -> list[JobPosting]:
     """GET https://www.amazon.jobs/en/search.json
 
     The board is past the window, so it is read one job category at a time.

@@ -89,7 +89,7 @@ def parse_markdown(text: str) -> list[JobPosting]:
     return out
 
 
-def _markdown(url: str, company: str) -> list[JobPosting]:
+def read_markdown(url: str, company: str) -> list[JobPosting]:
     resp = _get(url)
     resp.raise_for_status()
     return parse_markdown(resp.text)

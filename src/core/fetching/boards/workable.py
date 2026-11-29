@@ -17,7 +17,7 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 
-def _workable(url: str, company: str) -> list[JobPosting]:
+def read_workable(url: str, company: str) -> list[JobPosting]:
     """POST https://apply.workable.com/api/v3/accounts/{account}/jobs
 
     Ten postings per reply, the next page named by a token in it; no page

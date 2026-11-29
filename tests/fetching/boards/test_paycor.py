@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from core.fetching import boards
-from core.fetching.boards.paycor import _paycor, paycor_board_of
+from core.fetching.boards.paycor import paycor_board_of, read_paycor
 
 _CLIENT = "8a7883c68657c6df0186611b1578081b"
 _URL = f"https://recruitingbypaycor.com/career/CareerAtomFeed.action?clientId={_CLIENT}"
@@ -71,7 +71,7 @@ def _serve(monkeypatch, content: bytes):
 
 def test_paycor_reads_every_entry_of_the_feed(monkeypatch):
     asked = _serve(monkeypatch, _FEED)
-    engineer, technician = _paycor(_URL, "Mobile Video Guard")
+    engineer, technician = read_paycor(_URL, "Mobile Video Guard")
     assert asked == [_URL]
     assert engineer.title == "Sales Engineer"
     assert engineer.url == (
@@ -89,13 +89,13 @@ def test_paycor_empty_feed_is_an_empty_board(monkeypatch):
         monkeypatch,
         b'<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>x</title></feed>',
     )
-    assert _paycor(_URL, "Mobile Video Guard") == []
+    assert read_paycor(_URL, "Mobile Video Guard") == []
 
 
 def test_paycor_page_that_is_no_feed_fails_the_pull(monkeypatch):
     _serve(monkeypatch, b"<html><body>Page not found</body></html>")
     with pytest.raises(ValueError):
-        _paycor(_URL, "Mobile Video Guard")
+        read_paycor(_URL, "Mobile Video Guard")
 
 
 @pytest.mark.parametrize(

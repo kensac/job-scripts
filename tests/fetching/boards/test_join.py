@@ -10,7 +10,7 @@ import pytest
 
 from core.fetching import boards
 from core.fetching.boards.common import PartialPull
-from core.fetching.boards.join import _join, join_board_of
+from core.fetching.boards.join import join_board_of, read_join
 
 _URL = "https://join.com/companies/lightly"
 
@@ -100,7 +100,7 @@ def _serve(monkeypatch, *pages: str):
 
 def test_join_reads_every_page_of_the_company_page(monkeypatch):
     asked = _serve(monkeypatch, _page(_FIRST, 1), _page(_SECOND, 2))
-    postings = _join(_URL, "Lightly")
+    postings = read_join(_URL, "Lightly")
     assert asked == [(_URL, None), (_URL, {"page": "2"})]
     assert len(postings) == 6
     executive = postings[0]
@@ -118,14 +118,14 @@ def test_join_reads_every_page_of_the_company_page(monkeypatch):
 def test_join_short_of_its_total_is_a_partial_pull(monkeypatch):
     _serve(monkeypatch, _page(_FIRST, 1, total=7), _page(_SECOND, 2, total=7))
     with pytest.raises(PartialPull) as pulled:
-        _join(_URL, "Lightly")
+        read_join(_URL, "Lightly")
     assert len(pulled.value.postings) == 6
 
 
 def test_join_page_without_its_data_fails_the_pull(monkeypatch):
     _serve(monkeypatch, "<html><body>Not found</body></html>")
     with pytest.raises(ValueError):
-        _join(_URL, "Lightly")
+        read_join(_URL, "Lightly")
 
 
 @pytest.mark.parametrize(
