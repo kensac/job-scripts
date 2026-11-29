@@ -2,45 +2,29 @@
   "batches": [
     {
       "base": "7c544988431d5e07da768de3283348bec3f656b3",
-      "branch": "merge-queue/batch-7",
+      "branch": "merge-queue/batch-8",
       "commits": {
-        "1626": "36802cec96d407ef256b8de8815ab82832b4d43a",
-        "1629": "75c6b07a7724ab73bd9c65afa451a99a7765a4b3",
-        "1630": "3c00e2bc1d76cd1e04c427d67f06807db7c84a36",
-        "1632": "a9e6167c515984a6fa90fbe61a34d8cf657a4681",
-        "1636": "23b5a7dc5ce23a4255189a68419628afc02f12b3",
-        "1637": "264341ed1c93fd4f2918dd7b15b2bcb82bb68043",
-        "1639": "018f4571277988e491b191ed02038aa771afb4e6",
-        "1640": "4ef5e5faac5dd916553f40e4badd41ca30c33ba3",
-        "1642": "d040a01d65f99fdf9d02681dec8a2dfbf4cfae69",
-        "1643": "1e6770c20aad4efc1e66a56cc722547f4be2b0dc",
-        "1644": "ac7ecd5fec2c52f86c200406387291888a062ae0",
-        "1645": "982f860184810d2b06fc6d90ae8a05c37e1f4443",
-        "1646": "4e35db147d242be8fec1e7ce02f04097d451f92f",
-        "1648": "1c26587f4018a9aad20316782dd43a7e0e63654a",
-        "1650": "7e6a60b8a88c8bac1306ced27796bb27e8c810e2",
-        "1651": "fe1b93f26cbfbcad89dcfd2d6c29894d6fd8b009",
-        "1653": "72659833a835053301b2f01e5bcd41f75d232bc5",
-        "1654": "9612d8ce9878fef9155d3e340ac75b08df8cd26a",
-        "1656": "93a8a97b4356b901a83ba2225e90f42e4757d5af",
-        "1657": "44bc562ce2af5a86b1cef254a7c39b29c2f9ef21",
-        "1661": "54312f40e921743f2cff82d7783f5ef2bc411dde",
-        "1662": "33af77bee6746dd724eec8dbd1bfc34807fa2691",
-        "1663": "6873bc781bf098682b048128100def5caa14dbbd",
-        "1664": "3b7e19140ea6876cb64559cd103dbf37154e8746",
-        "1667": "0c35e526599b5fef0c80060b20ede80ac580291d",
-        "1669": "44c2effba70468719632fb891d3d52cb5a534e8f",
-        "1672": "a960f59b24bd5a79168f0d5ade3286f64ff7a630",
-        "1673": "d6c9d00662b28c6ce6d07b7cbd218a15fe0d9352",
-        "1675": "2b1b965dabfd0dd3af8d828ae75ca12711e7963a",
-        "1677": "ffe2d2e1e9cf6c51df6326d06d942cf300c85c6c",
-        "1679": "c6c3aa21d98ce7b046d9c6782cbaa798fc7eea99",
-        "1690": "0a0ef7daddd72b5cc9eaa0bc0f5b2673c0cfea41",
-        "1699": "a3e25b9b846591ae563ae26c91333e6dac5e33e8"
+        "1626": "a948b23ce0a8e65e53bc5b69c25abc4aff879792",
+        "1629": "1524ce206e00fa62db0d9d3e2d3fd7793d80ca79",
+        "1630": "933f499c26e19ab2fe5e8bc44395bf447f5a0a49",
+        "1632": "f3bc3eda6bdb4873890f1cccdea81be3c7a0d152",
+        "1636": "9f4f15145a1892f1a149e1907cf3dc3bda51d1f4",
+        "1637": "b7d333967fc2b24db07dec1616317ceda38008d7",
+        "1639": "572e0bf3d623d520c7f74798c9c7c47b6c961044",
+        "1640": "1688d22d22e133d1dfbfd9d57acec35379b3063c",
+        "1642": "cad957e9a7e9d8b2084c70645de115080a3c90b0",
+        "1643": "9b3b8b41196ba0209b31b0f490c559f0410d485e",
+        "1644": "71d745902a6243eee16fdaedc634e73569a8819c",
+        "1645": "a57aa1210e0e4249f7665a970eb893d9faf04101",
+        "1646": "4debcc593dcaa129a00e88ba07a0576fca506652",
+        "1648": "cad71d2922f0f6f51ed55dd702f25dd424f70fad",
+        "1650": "8cfcbcbbf7c6ae086e162c6c21642a7f7a1a4e9f",
+        "1651": "c234426f773b65dc1fd33b2b0c2d489d63b7a684",
+        "1653": "6c2279e982f31b99535c050a83e86a6c656839b8"
       },
-      "created_at": "2026-11-29T10:03:10+00:00",
-      "head": "a3e25b9b846591ae563ae26c91333e6dac5e33e8",
-      "id": 7,
+      "created_at": "2026-11-29T10:05:06+00:00",
+      "head": "6c2279e982f31b99535c050a83e86a6c656839b8",
+      "id": 8,
       "prs": [
         1626,
         1629,
@@ -58,323 +42,307 @@
         1648,
         1650,
         1651,
-        1653,
-        1654,
-        1656,
-        1657,
-        1661,
-        1662,
-        1663,
-        1664,
-        1667,
-        1669,
-        1672,
-        1673,
-        1675,
-        1677,
-        1679,
-        1690,
-        1699
+        1653
       ]
     }
   ],
   "entries": {
     "1626": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254064638,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "54b568463cbeb2898205942c490ae7728cd7e0e3",
       "pr": 1626,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1629": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254064932,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "566a405509b1b5a704477d84ab9ac0fbc3087547",
       "pr": 1629,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1630": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254065227,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "d6f21bee84703b4f2ef50ccd4bd037e12eb5bc6d",
       "pr": 1630,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1632": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254065813,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "a717f964c00ab013777f46a547f0496f37c82329",
       "pr": 1632,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1636": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254066102,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "825fafe585765437c24cf623fd17d85067709fd6",
       "pr": 1636,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1637": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254066395,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "7b2921d2b2e39c024a82df7ae76e058a30f2692b",
       "pr": 1637,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1639": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254066670,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "8d4c854312d80b0f6df1f4fc9bec748f1d22f9a0",
       "pr": 1639,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1640": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254066952,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "28f36b0c9020b71efe477348f0fda00dda64c7ad",
       "pr": 1640,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1642": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254067199,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "fe0ab38f3e76b8c3a7cec813b3b3bc9bc3882b3c",
       "pr": 1642,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1643": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254067463,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "e798657e173b713a52d8246d50b8a41d05fa7bf6",
       "pr": 1643,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1644": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254067713,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "47df7371684449b81264f50b302301aa70785ab1",
       "pr": 1644,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1645": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254067987,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "f92c77e3ed98c5f9f10e922cca215a08985808c2",
       "pr": 1645,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1646": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254068268,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "1b507ce3cad67c4da6f4c77ecb572a8be2f2699d",
       "pr": 1646,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1648": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254068545,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "04333e7851243a8a0e499f7f2e3be4507c93c8b3",
       "pr": 1648,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1650": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254068856,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "831194af74f8952eef32da0e72ddf8d89c7ec5a9",
       "pr": 1650,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1651": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254069103,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "020804db88d4536d06f369f0ac32224b48645b09",
       "pr": 1651,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1653": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254069575,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "a78a9cbf6cb6b1d253fe7e844c55d05040fd4bc5",
       "pr": 1653,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "d4f3a2d16a9e71b0"
     },
     "1654": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254069847,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "e8bdc2385770fd8ee31f7d5d49d654ada87f154b",
       "pr": 1654,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "c3436f84ed6b6bc1"
     },
     "1656": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254070060,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "9a442702b26aa2dac8fb7629c2a1050c292634e5",
       "pr": 1656,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "40f24767270ec989"
     },
     "1657": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254070289,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "8b75b6e8da7fcee424edd0e6341e520ba5d5cbb3",
       "pr": 1657,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "92b2a915e9bce959"
     },
     "1661": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254070542,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "0ee157451990d1bea5842e6457e2874165f20a04",
       "pr": 1661,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "a6d3e3bc6f1ab553"
     },
     "1662": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254070795,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "54741e48d566bdad7aa74872dd47938953b2f6cc",
       "pr": 1662,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "5765cfb875d3289e"
     },
     "1663": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254071037,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "1813003279c9555c4fcbca57e311c29490deb41a",
       "pr": 1663,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "90296b60c1720c63"
     },
     "1664": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254071322,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "4ba250e69b5a3462c87026d0437a795fffc594b4",
       "pr": 1664,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "61646a00e370dffa"
     },
     "1667": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254071788,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "6fba031d765097a18692cec738aa54b0155df0d6",
       "pr": 1667,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "702261624749d0cc"
     },
     "1669": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254072042,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "a1d08cbad27be469328d5bd3a888cd24928aa344",
       "pr": 1669,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "cea8f5f463e423ec"
     },
     "1672": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254072299,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "4a037395af25d7a7f92ec4d738c22c71f4f4a093",
       "pr": 1672,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "effae5ea64331105"
     },
     "1673": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254072521,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "84d9111000a2d7db6c4407ffc0aa2bb4a65c3be0",
       "pr": 1673,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "2f27ddb91a1d94ec"
     },
     "1675": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254072729,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "01238a95bc1adc172949a8c4a6792a65a697faae",
       "pr": 1675,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "339f7e45a794f2c7"
     },
     "1677": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254072975,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "587bb0331bb529d75b23920e3be0bf8feb0aaa2c",
       "pr": 1677,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "f3a73da031210577"
     },
     "1679": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254073224,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "0bc3279502902b7f46d76e35b7364c5acb1489d4",
       "pr": 1679,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "925535ebfa58dd0c"
     },
     "1690": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254074018,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "cee430b827895499cb3553c0b1a330d6c96c4df9",
       "pr": 1690,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "e818a9895e6e37dc"
     },
     "1699": {
-      "batch_limit": null,
+      "batch_limit": 17,
       "comment_id": 7254074560,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "5d181396b77bf6f51109f63d4e10581aa68605a4",
       "pr": 1699,
       "priority": 0,
-      "status_digest": "5d24ffb0ec76769a"
+      "status_digest": "ed44b660b10f4965"
     },
     "1716": {
       "batch_limit": null,
@@ -383,9 +351,9 @@
       "head": "c096606a7d604f634d37013f54d1daf7323f6a99",
       "pr": 1716,
       "priority": 0,
-      "status_digest": "22aebd78b3eba302"
+      "status_digest": "277430506c70b3a0"
     }
   },
-  "next_batch": 8,
+  "next_batch": 9,
   "version": 1
 }
