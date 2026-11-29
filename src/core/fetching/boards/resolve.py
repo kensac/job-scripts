@@ -271,12 +271,24 @@ def _distinct_boards(candidates: list[tuple[BoardFormat, Board]]) -> int:
     return len({(board_format.name, board.slug.lower()) for board_format, board in candidates})
 
 
+def _parses(link: str) -> bool:
+    try:
+        urlparse(link)
+    except ValueError:
+        return False
+    return True
+
+
 def _page_links(text: str) -> list[str]:
-    """Every URL a page carries, absolute, after entity and JSON unescaping."""
+    """Every URL a page carries, absolute, after entity and JSON unescaping.
+    A string that only looks like a URL (an unbalanced `[` reads as a broken
+    IPv6 host: careers.take2games.com, 2026-11-28) is not one."""
     page = html.unescape(text).replace("\\/", "/")
+    links = (m.group(0) for m in _PAGE_URL.finditer(page))
     return [
-        f"https:{link}" if link.startswith("//") else link
-        for link in (m.group(0) for m in _PAGE_URL.finditer(page))
+        absolute
+        for link in links
+        if _parses(absolute := f"https:{link}" if link.startswith("//") else link)
     ]
 
 
@@ -295,8 +307,11 @@ def _careers_links(url: str, text: str) -> list[str]:
     site = _domain(urlparse(url).netloc)
     scored: dict[str, int] = {}
     for anchor in BeautifulSoup(text, "html.parser").find_all("a", href=True):
-        href = urljoin(url, str(anchor["href"])).split("#", 1)[0]
-        parsed = urlparse(href)
+        try:
+            href = urljoin(url, str(anchor["href"])).split("#", 1)[0]
+            parsed = urlparse(href)
+        except ValueError:
+            continue
         if parsed.scheme not in ("http", "https") or _domain(parsed.netloc) != site:
             continue
         if href.rstrip("/") == url.split("#", 1)[0].rstrip("/"):

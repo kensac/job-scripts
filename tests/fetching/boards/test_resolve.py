@@ -345,3 +345,14 @@ def test_main_writes_a_report_and_nothing_else(tmp_path, monkeypatch, capsys):
         "rejected": [],
     }
     assert json.loads(capsys.readouterr().out)["resolved"] == {"bamboohr": 1}
+
+
+def test_a_string_that_only_looks_like_a_url_is_skipped(web):
+    pages, _ = web
+    # An unbalanced bracket parses as a broken IPv6 host (careers.take2games.com).
+    pages["https://acme.com/careers"] = Page(
+        '<a href="https://acme.com[/x">x</a><script>var u = "https://cdn.acme.com[0/";</script>'
+        '<script src="https://boards.greenhouse.io/embed/job_board/js?for=acme"></script>'
+    )
+    pages["https://boards-api.greenhouse.io/v1/boards/acme/jobs"] = _json(_GREENHOUSE_JOBS)
+    assert resolve_board("https://acme.com/careers").format == "greenhouse"
