@@ -80,7 +80,13 @@ asks and reads the append-only answer log; `senders` reads sender
 evidence. `api.mail.pipeline` is the stable import surface for their callers.
 A split must preserve the same current-event and current-match precedence,
 user scope, and event answer writes. Sender signals only suggest review and
-never filter an application. Automatic mail classification remains paused.
+never filter an application.
+
+**Automatic mail classification stays paused until the product decision
+changes.** The persisted `mail_classification_enabled` switch holds it off. No
+change turns it on as a side effect: not a module split, not a matching or
+inspection route, not a correction. Turning it off never discards a batch
+already submitted; its receipts are still collected.
 
 **Match decisions keep method and attachment state together.**
 `api.mail.match_decision.MatchDecision` owns the persisted match methods and
@@ -130,7 +136,7 @@ creation. `tasks.mail.matching.sweep` owns pending decisions and detachment;
 at the same employer makes the matcher's company tier ambiguous. Creation
 keeps its conditional insert against the anchor message's current match, so
 two workers cannot both claim the same evidence. Keep current event and match
-queries person-scoped, and do not activate classification from this task.
+queries person-scoped.
 
 **A matcher sweep starts from what changed since the last finished sweep.**
 `api/mail/match_sweeps.last_sweep_start` is the cutoff, re-exported by
@@ -419,8 +425,7 @@ dismissal or restoration. **Keep every action scoped to an application owned
 by the caller, and bind a match ID to that application before appending a
 correction.** A match ID alone never grants access to its message. Stage stays
 derived from current mail events; corrections append to the history instead
-of rewriting earlier decisions. These routes do not activate automatic mail
-classification.
+of rewriting earlier decisions.
 
 ## Administrative mail debug ownership
 
@@ -430,6 +435,4 @@ will intercept their names. `debug_inspection` owns filtered current-verdict
 lists and complete message histories. `debug_analytics` owns read-only
 distributions and their stated populations. `debug_actions` owns explicit
 administrator corrections, which append verdicts through the shared writers.
-`debug_models` declares the response and correction shapes. Keep classification
-activation separate from these inspection and correction routes; the paused
-classification switch must stay paused until the product changes it.
+`debug_models` declares the response and correction shapes.
