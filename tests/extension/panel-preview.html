@@ -61,6 +61,7 @@ window.chrome={storage:{local:{get:(_keys,cb)=>cb({theme:new URLSearchParams(loc
 const operation=new Operation(()=>location.href,()=>{});
 const adapter={host:'preview',ready:()=>mode!=='confirmed',read:async()=>mode==='empty'?[]:entries.map(e=>({...e,_el:document.getElementById(e.key)})),fill:async(f,v)=>{await operation.sleep(new URLSearchParams(location.search).has('slow')?500:0);if(f.kind==='file')return false;f._el.value=v;return true;},current:f=>f._el?.value||'',submitButton:()=>document.getElementById('demo-submit'),submitted:()=>mode==='confirmed'};
 document.getElementById('demo-form').onsubmit=event=>{event.preventDefault();setTimeout(()=>location.href=location.pathname+'?state=confirmed&fail=1',100);};
+if(new URLSearchParams(location.search).has('apply-top-right'))document.body.insertAdjacentHTML('beforeend','<a href="#" id="page-apply" style="position:fixed;top:72px;right:72px;padding:10px 16px;background:#0b6;color:#fff">Apply for this job</a>');
 if(mode==='confirmed')document.querySelector('main').innerHTML='<h1>Thank you for applying!</h1><p>Your application has been received.</p>';
 startApplication(adapter,{operation,profile:{}},{addEventListener:(target,type,callback,options)=>target.addEventListener(type,callback,options),setInterval:(callback,delay)=>setInterval(callback,delay)});
 </script></body></html>
