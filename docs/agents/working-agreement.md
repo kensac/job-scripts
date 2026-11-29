@@ -46,7 +46,8 @@ not merge with `--admin`. Put the pull request in the merge queue:
 - **Enqueue** with the `ready-to-merge` label, or comment `/queue`. Do it once
   the pull request is finished and its own `check` and `scan` are green (or
   running: it waits for them). `ready-to-merge:hotfix` or `/queue hotfix`
-  puts it at the front.
+  puts it at the front. Do not also arm GitHub auto-merge: the queue turns it
+  off on anything it holds, so the two cannot race.
 - **Leave** by removing the label or commenting `/queue dequeue`. Pushing to
   the branch also removes it, because what was queued is no longer what would
   merge. Label it again after the push.
