@@ -20,7 +20,7 @@ from typing import Any
 
 from api import data_level, db
 from core import page_fetches
-from core.payloads.objects import MAX_CONNECTIONS, shared_store
+from core.payloads.objects import MAX_CONNECTIONS, payload_digest, shared_store
 from core.pool import connection
 from tasks.runtime import cancelled, set_progress
 
@@ -61,7 +61,7 @@ def move() -> int:
         return 0
     # The shared store with its retries: a move has no fetch waiting on it.
     links = page_fetches.upload((r["content"] for r in rows), shared_store())
-    digests = {r["id"]: page_fetches.digest(r["content"]) for r in rows}
+    digests = {r["id"]: payload_digest(r["content"]) for r in rows}
     return db.execute_count(
         """
         UPDATE page_fetches f SET content = NULL, content_sha256 = m.member,

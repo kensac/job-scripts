@@ -4,13 +4,12 @@ verified bundle object, and what a pull does to each shape."""
 from __future__ import annotations
 
 import dataclasses
-import hashlib
 
 import pytest
 
 from api import db
 from core.payloads.listings import COLUMNS, resolve
-from core.payloads.objects import PayloadStore, PayloadUnavailable, encode_payload
+from core.payloads.objects import PayloadStore, PayloadUnavailable, payload_digest
 from tests.listings_support import LISTED, LONG_RAW, LONG_TEXT, ingest_listed, row_versions
 from tests.payload_store_support import objects as objects
 
@@ -27,10 +26,7 @@ def _hold_by_reference(store: PayloadStore, url: str) -> None:
     """Move a row's inline values into one bundle, the shape the reference
     writer and the backfill leave behind."""
     [row] = resolve([_row(url)])
-    digests = {
-        field: hashlib.sha256(encode_payload(row[field])).hexdigest()
-        for field in ("description", "raw")
-    }
+    digests = {field: payload_digest(row[field]) for field in ("description", "raw")}
     refs = store.put_bundle({digests[field]: row[field] for field in digests})
     ref = next(iter(refs.values()))
     db.execute(
