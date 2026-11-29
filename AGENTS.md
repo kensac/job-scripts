@@ -1,5 +1,6 @@
 # Working on this project
 
+
 Instructions for any coding agent working in this repository. Read this file
 first, then the topic document covering what you are about to do.
 
