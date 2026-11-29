@@ -75,13 +75,12 @@ async def handle_match_mail(task_id: int, payload: dict[str, Any]) -> None:
         return
 
     limit = payload.get("limit")
-    # `swept` is how many messages were DECIDED, not how many were matched.
-    # It was called "matched" and reported as "messages matched", which is the
-    # sweep size wearing a success metric's name: a run that decided 5,004
-    # messages and attached none of them read as "5004 messages matched", and a
-    # run whose predicate selected nothing read as "0 messages matched" - which
-    # was taken as evidence that a working change had recovered nothing and
-    # came within one decision of reverting 1,506 corrections.
+    # `swept` is how many messages were DECIDED, not how many were matched;
+    # `attached` is the matches. Reported as "messages matched", the sweep
+    # size read as a success metric: a run whose predicate selected nothing
+    # read as "0 messages matched", was taken as evidence that a working
+    # change had recovered nothing, and came within one decision of
+    # reverting 1,506 corrections.
     totals = {
         "derived": 0,
         "swept": 0,
