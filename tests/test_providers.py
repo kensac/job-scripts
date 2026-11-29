@@ -76,6 +76,27 @@ def test_tiers_are_ordered_and_terminated():
         )
 
 
+def test_every_scheduled_price_change_carries_its_own_dated_source():
+    """An announced price is a vendor fact like any other: undated, it cannot be
+    re-checked when the date arrives."""
+    for provider_name, m in _all_models():
+        for change in m.rates.changes:
+            assert change.source.vendor and change.source.url, f"{provider_name}/{m.name}"
+            assert change.source.read_on is not None, f"{provider_name}/{m.name}"
+
+
+def test_scheduled_changes_are_ordered_aware_and_terminated():
+    """tiers_in_force walks the changes in order and keeps the last one in
+    force, so an unordered schedule would bill an earlier price after a later
+    one; a naive datetime cannot be compared with a call's UTC time at all."""
+    for provider_name, m in _all_models():
+        dates = [c.effective_from for c in m.rates.changes]
+        assert dates == sorted(dates), f"{provider_name}/{m.name} changes are out of order"
+        for change in m.rates.changes:
+            assert change.effective_from.utcoffset() is not None, f"{provider_name}/{m.name}"
+            assert change.tiers and change.tiers[-1].up_to_prompt_tokens is None
+
+
 # --- the wrong-number guard ---------------------------------------------
 
 

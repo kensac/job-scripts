@@ -11,7 +11,7 @@ import datetime
 from decimal import Decimal
 
 from core import providers
-from core.providers.spec import Rates, Tier
+from core.providers.spec import RateChange, Rates, Tier
 
 _PER_MTOK = Decimal(1_000_000)
 
@@ -28,11 +28,39 @@ def rates_for(model: str | None) -> Rates | None:
     return entry.rates if entry else None
 
 
-def _tier_for(rates: Rates, prompt_tokens: Decimal) -> Tier:
-    for tier in rates.tiers:
+def _now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.UTC)
+
+
+def tiers_in_force(rates: Rates, at: datetime.datetime | None = None) -> tuple[Tier, ...]:
+    """The tiers that bill a call made at `at`, after any announced price change.
+
+    An unknown `at` reads the wall clock. Every caller that omits it prices a
+    call as it is recorded, which is when the call ran or, for a batch, when it
+    was collected, so the clock is the closest time on hand. Pinning unknown
+    times to the original tiers would bill every call after an increase at the
+    old, lower price; pinning them to the latest would bill calls before it at
+    a price not yet charged.
+    """
+    when = at if at is not None else _now()
+    tiers = rates.tiers
+    for change in rates.changes:
+        if when >= change.effective_from:
+            tiers = change.tiers
+    return tiers
+
+
+def next_change(rates: Rates, at: datetime.datetime | None = None) -> RateChange | None:
+    """The first announced change not yet in force at `at` (the wall clock when None)."""
+    when = at if at is not None else _now()
+    return next((c for c in rates.changes if when < c.effective_from), None)
+
+
+def _tier_for(tiers: tuple[Tier, ...], prompt_tokens: Decimal) -> Tier:
+    for tier in tiers:
         if tier.up_to_prompt_tokens is None or prompt_tokens <= tier.up_to_prompt_tokens:
             return tier
-    return rates.tiers[-1]
+    return tiers[-1]
 
 
 def cached_rate(tier: Tier) -> Decimal:
@@ -80,7 +108,8 @@ def estimate_cost_usd(
 
     Must be called per request because prompt-length tier selection depends on a
     single request's prompt tokens. Omitting `at` bills peak rates rather than
-    reading the wall clock.
+    assuming an off-peak discount, and the price list in force now
+    (tiers_in_force).
     """
     rates = rates_for(model)
     if rates is None:
@@ -89,7 +118,7 @@ def estimate_cost_usd(
     completion = max(Decimal(completion_tokens or 0), Decimal(0))
     cached = min(max(Decimal(cached_tokens or 0), Decimal(0)), prompt)
     remaining = max(prompt - cached, Decimal(0))
-    tier = _tier_for(rates, prompt)
+    tier = _tier_for(tiers_in_force(rates, at), prompt)
     write_rate = cache_write_rate(tier)
     if cache_write_tokens is _UNSPECIFIED_CACHE_WRITE:
         # Pre-call reservation has no receipt; conservatively assume all uncached tokens write.

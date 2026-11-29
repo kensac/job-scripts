@@ -1,7 +1,6 @@
 def test_every_modelled_provider_is_offerable_on_the_owner_key(client, user_headers, monkeypatch):
-    """The owner-key branch listed ("openai", "anthropic") from before xAI and
-    DeepSeek existed, so two fully modelled and fully priced providers were
-    invisible on this page while being selectable everywhere else."""
+    """A fully modelled and priced provider must never be invisible on this
+    page while being selectable everywhere else."""
     from api import budget
 
     seen = []
@@ -18,7 +17,7 @@ def test_every_modelled_provider_is_offerable_on_the_owner_key(client, user_head
     monkeypatch.setattr(budget, "owner_allowed_models", fake_allowed)
     body = client.get("/v1/models", headers=user_headers).json()
     offered = {p["provider"] for p in body["providers"]}
-    assert {"openai", "anthropic", "xai", "deepseek"} <= offered
+    assert {"openai", "anthropic", "xai", "deepseek", "gemini"} <= offered
 
 
 def test_a_model_carries_what_its_datasheet_declares(client, user_headers):
@@ -53,6 +52,8 @@ def test_params_come_from_the_datasheets_not_a_hardcoded_map(client, user_header
     # Only these two take a temperature, and both are new since the map.
     assert "temperature" in _provider_params("xai")
     assert "temperature" in _provider_params("deepseek")
+    # Gemini ignores temperature, so its datasheet does not offer it.
+    assert _provider_params("gemini") == ["reasoning_effort", "max_output_tokens"]
     assert "temperature" not in _provider_params("openai")
     # A user-supplied endpoint has no datasheet, so it gets the portable
     # minimum rather than a KeyError.
@@ -65,6 +66,6 @@ def test_an_unlooked_up_rate_stays_null_rather_than_zero(client, user_headers):
     booking as zero spend."""
     from api.routers.users_routes.model_catalog import _catalog
 
-    for provider in ("openai", "anthropic", "xai", "deepseek"):
+    for provider in ("openai", "anthropic", "xai", "deepseek", "gemini"):
         for m in _catalog(provider):
             assert m["rate_in_per_mtok"] is None or m["rate_in_per_mtok"] > 0

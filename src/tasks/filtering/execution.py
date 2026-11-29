@@ -301,7 +301,8 @@ async def execute_batch(
     if not existing and purpose == MANAGED_BOARD_PURPOSE and cfg:
         known = providers.model(cfg.model)
         # The Anthropic transport honours no_cache too (anthropic_batches), so a
-        # board that falls back there writes no cache either.
+        # board that falls back there writes no cache either. Gemini needs no
+        # policy: its caching is implicit and charges no write (gemini_batches).
         if (
             known
             and (known.supports_explicit_prompt_cache or cfg.provider == "anthropic")
@@ -436,7 +437,6 @@ def _plan(
         parsed_json=result.text if parsed else None,
         usage=usage,
         model=result.model,
-        provider="openai",
         key_source=hooks.key_source,
         company=job["company"],
         job_title=job["title"],
