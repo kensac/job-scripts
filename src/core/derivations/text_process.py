@@ -38,6 +38,10 @@ CALLS: dict[str, Callable[[Any], Any]] = {
 
 _LENGTH = struct.Struct("!Q")
 
+# How long a child given end of input has to exit before it is killed: it
+# finishes the call in hand, which is one batch's text, seconds at most.
+_CLOSE_SECONDS = 30
+
 
 def _tagged(value: Any) -> Any:
     if isinstance(value, bytes):
@@ -127,11 +131,6 @@ class TextProcess:
 
     def __exit__(self, *_: object) -> None:
         self.close()
-
-
-# How long a child given end of input has to exit before it is killed: it
-# finishes the call in hand, which is one batch's text, seconds at most.
-_CLOSE_SECONDS = 30
 
 
 def _serve(requests: IO[bytes], answers: IO[bytes]) -> None:

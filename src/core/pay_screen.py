@@ -36,11 +36,18 @@ _PLACE = re.compile(
     re.IGNORECASE,
 )
 _HOURS_PER_YEAR = 2080
+# _AMOUNT is two groups, the figure and its k suffix, so an amount's figure is
+# group 1 and, in a range, the high figure is group 3.
+_AMOUNT_FIGURE = 1
+_RANGE_HIGH_FIGURE = 3
 
 
-def _yearly(match: re.Match[str], number: int, text: str) -> float:
-    value = float(match.group(number).replace(",", ""))
-    if match.group(number + 1):
+def _yearly(match: re.Match[str], figure_group: int, text: str) -> float:
+    """The figure in `figure_group` as a yearly amount: thousands for a k
+    suffix, and a small figure followed by an hourly marker times a working
+    year."""
+    value = float(match.group(figure_group).replace(",", ""))
+    if match.group(figure_group + 1):
         value *= 1000
     if value < 300 and _HOURLY.search(text[match.end() : match.end() + 40]):
         value *= _HOURS_PER_YEAR
@@ -51,11 +58,11 @@ def stated_top(text: str) -> float | None:
     """The highest yearly dollar figure the text states, or None when it
     states no yearly-scale range or ties a range to a place."""
     ranges = list(_RANGE.finditer(text))
-    if not any(_yearly(r, 3, text) >= 20_000 for r in ranges):
+    if not any(_yearly(r, _RANGE_HIGH_FIGURE, text) >= 20_000 for r in ranges):
         return None
     if any(_PLACE.search(text[max(0, r.start() - 200) : r.end() + 80]) for r in ranges):
         return None
-    return max(_yearly(m, 1, text) for m in _ONE.finditer(text))
+    return max(_yearly(m, _AMOUNT_FIGURE, text) for m in _ONE.finditer(text))
 
 
 _BARS: dict[str, float] = {"stated_base_under_150k_v1": 150_000}

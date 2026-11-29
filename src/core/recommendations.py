@@ -21,12 +21,6 @@ from core import taste, tech_scope
 # random pair in a thousand passes 0.902.
 NEAR_COPY = 0.922
 
-# What a person has touched: a board row, or an application.
-_TOUCHED = """
-    SELECT job_id FROM user_jobs WHERE user_id = %(user_id)s
-    UNION SELECT job_id FROM applications WHERE user_id = %(user_id)s AND job_id IS NOT NULL
-"""
-
 
 def pool_sql(gate: str, kept: str) -> LiteralString:
     """The person's pool, scored by their taste model, best first: recent
@@ -45,7 +39,7 @@ def pool_sql(gate: str, kept: str) -> LiteralString:
         JOIN posting_embeddings pe ON pe.url = j.url
         CROSS JOIN m
         WHERE s.in_scope AND {tech_scope.RECENT}
-          AND j.id NOT IN ({_TOUCHED})
+          AND j.id NOT IN ({taste.TOUCHED})
           AND ({gate})
         ORDER BY score DESC, j.id DESC
         """,

@@ -28,6 +28,10 @@ LIVE_CHECK_INPUT_CHARS = 60000
 # The contexts whose answers read the page unwrapped and cut to
 # LIVE_CHECK_INPUT_CHARS, whatever the check.
 _LIVE = ("manual", "explain")
+_LIVE_SQL = ", ".join(f"'{c}'" for c in _LIVE)
+
+# PostgreSQL's largest integer: left() cut there keeps the whole text.
+_WHOLE_TEXT = 2147483647
 
 # What build_custom_input puts before the page, from the answer's columns.
 _HEADER = (
@@ -38,8 +42,7 @@ _HEADER = (
 
 def wrapped(q: str) -> str:
     """True when the answer `q` wrapped its page with a header."""
-    live = ", ".join(f"'{c}'" for c in _LIVE)
-    return f"({q}.check_type = 'custom' AND COALESCE({q}.config_name, '') NOT IN ({live}))"
+    return f"({q}.check_type = 'custom' AND COALESCE({q}.config_name, '') NOT IN ({_LIVE_SQL}))"
 
 
 def header(q: str) -> str:
@@ -47,12 +50,11 @@ def header(q: str) -> str:
 
 
 def _cut(q: str, text: str) -> str:
-    live = ", ".join(f"'{c}'" for c in _LIVE)
     return (
-        f"left({text}, CASE WHEN COALESCE({q}.config_name, '') IN ({live}) "
+        f"left({text}, CASE WHEN COALESCE({q}.config_name, '') IN ({_LIVE_SQL}) "
         f"THEN {LIVE_CHECK_INPUT_CHARS} "
         f"WHEN {wrapped(q)} AND {q}.config_name = 'verify-batch' THEN {VERIFY_INPUT_CHARS} "
-        "ELSE 2147483647 END)"
+        f"ELSE {_WHOLE_TEXT} END)"
     )
 
 
