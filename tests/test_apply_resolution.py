@@ -5,6 +5,7 @@ from __future__ import annotations
 from api import apply, db
 from api.mail import applications
 from tests.apply_support import ada_profile
+from tests.config_support import write_config
 from tests.factories import user_id_for_subject
 from tests.job_board_support import insert_job
 
@@ -110,11 +111,7 @@ def test_a_draft_never_names_a_gap_and_an_empty_draft_does_not_fill_a_form(clien
     assert "never name a gap" in text and "I have not worked with X" in text
     assert "say so briefly" not in text
     # The wording is a config row, so the next change is an admin edit.
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('application_draft_instructions', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (db.jsonb("Answer in haiku."),),
-    )
+    write_config("application_draft_instructions", "Answer in haiku.")
     assert drafts.instructions("terse").startswith("Answer in haiku.")
     assert "Writing style" in drafts.instructions("terse")
     db.execute("DELETE FROM app_config WHERE key = 'application_draft_instructions'")

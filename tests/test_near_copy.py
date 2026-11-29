@@ -7,6 +7,7 @@ import pytest
 from api import db
 from core.near_copy import key
 from tasks import verify as tasks_verify
+from tests.config_support import write_config
 from tests.verification_support import published_board_for_source
 from tests.verification_support import submitted as submitted
 
@@ -94,10 +95,7 @@ async def test_switched_off_reads_every_twin(f, submitted):
     _, b = f.make_ready_job(source=source, title="Store Associate", closed="", clearance="")
     _content(a, "Austin, TX\n" + BODY)
     _content(b, "Denver, CO\n" + BODY)
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('verify_near_copy_reuse', 'false') "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
+    write_config("verify_near_copy_reuse", False)
 
     await _sweep(f)
 
