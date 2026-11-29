@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import collections
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from api import db
 from tasks.runtime import resume_parked, set_progress
@@ -12,19 +13,14 @@ logger = logging.getLogger(__name__)
 
 
 def _record_progress(progress: dict[str, Any]) -> None:
-    """Write back what the provider just told us.
+    """Write back each batch's status and counts from the poll's status call.
 
-    The poll already knows every batch's live status - it fetches it each
-    minute to decide whether to resume - and until now it used the answer for
-    one boolean and discarded it. So `ai_batches.status` kept whatever the
-    submitting task last wrote and stayed there for the whole life of the
-    batch: a batch reported `validating` for two hours while the provider had
-    it `in_progress` at 446 of 501 requests.
-
-    That makes the column lie in both directions. Work in flight reads as
-    stuck, and a batch that genuinely stalls looks exactly like one that is
-    fine, so the admin view cannot tell them apart. Nothing here costs a
-    request - the status call already happened.
+    The poll fetches every in-flight batch's status each minute to decide
+    whether to resume, so writing it back costs no request. Without it
+    `ai_batches.status` keeps whatever the submitting task last wrote: a
+    batch reported `validating` for two hours while the provider had it
+    `in_progress` at 446 of 501 requests. Work in flight then reads as stuck,
+    and a batch that genuinely stalls looks like one that is fine.
 
     `completed_at` mirrors the submit-time hook rather than inventing a second
     rule for when a batch finished.
@@ -64,8 +60,6 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
     output - so checking every in-flight batch costs about as much as checking
     one, and the handler that resumes does the actual collection.
     """
-    from core.batch import batch_progress, is_terminal
-
     parked = db.query(
         "SELECT id, kind, payload FROM tasks WHERE status = 'awaiting_batch' ORDER BY id"
     )
@@ -81,43 +75,8 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
     # finished ones and parks again on the rest (collect_pending). Without it
     # one straggler held every finished batch beside it for the whole window.
     straggler_seconds = int(db.get_config("batch_straggler_hours")) * 3600
-    resumed = partial = expired = 0
-    for t in parked:
-        ids = list((t["payload"] or {}).get("batch_ids") or [])
-        if not ids:
-            # Parked with nothing to wait for: resume rather than strand it.
-            resume_parked(t["id"])
-            resumed += 1
-            continue
-        progress = await batch_progress(ids)
-        _record_progress(progress)
-        states = {k: v.status for k, v in progress.items()}
-        # A batch we cannot read a status for is treated as unfinished, so a
-        # transient provider error delays a resume instead of dropping results.
-        finished = [b for b in ids if is_terminal(states.get(b, ""))]
-        if len(finished) == len(ids):
-            resume_parked(t["id"])
-            resumed += 1
-            continue
-        overdue = _past_window(ids)
-        if not finished:
-            # A provider batch yields nothing until it is terminal
-            # (core.batch.collect_finished_batches), so resuming here collects
-            # nothing and parks again. Past the window that is every poll:
-            # task 8540662 was resumed 752 times by 2026-10-11, nearly all in the
-            # 17 hours after its window passed, on one batch the provider still
-            # called in_progress at 203 of 206. It waits parked instead; the batch
-            # row and this poll's label show it.
-            if overdue:
-                logger.warning(
-                    f"Task {t['id']} batches exceeded their vendor's completion window "
-                    "and none has finished"
-                )
-                expired += 1
-            continue
-        if overdue or not _younger_than([b for b in ids if b not in finished], straggler_seconds):
-            resume_parked(t["id"])
-            partial += 1
+    polled = collections.Counter([await _poll(task, straggler_seconds) for task in parked])
+    resumed, partial, expired = polled["resumed"], polled["partial"], polled["expired"]
     orphaned = _expire_orphans()
     set_progress(
         task_id,
@@ -126,6 +85,53 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
         f"{resumed} resumed, {partial} resumed on stragglers, {expired} past the completion "
         f"window with nothing finished, {orphaned} orphaned batch row(s) expired",
     )
+
+
+# What one poll did with a parked task: resumed it with every batch finished
+# (or none to wait on), resumed it early on stragglers, left it waiting past
+# its completion window with nothing finished, or left it waiting.
+_Polled = Literal["resumed", "partial", "expired", "waiting"]
+
+
+async def _poll(task: dict[str, Any], straggler_seconds: int) -> _Polled:
+    """Asks the provider about one parked task's batches and resumes the task
+    when there is something to collect."""
+    from core.batch import batch_progress, is_terminal
+
+    ids = list((task["payload"] or {}).get("batch_ids") or [])
+    if not ids:
+        # Parked with nothing to wait for: resume rather than strand it.
+        resume_parked(task["id"])
+        return "resumed"
+    progress = await batch_progress(ids)
+    _record_progress(progress)
+    states = {k: v.status for k, v in progress.items()}
+    # A batch we cannot read a status for is treated as unfinished, so a
+    # transient provider error delays a resume instead of dropping results.
+    finished = [b for b in ids if is_terminal(states.get(b, ""))]
+    if len(finished) == len(ids):
+        resume_parked(task["id"])
+        return "resumed"
+    overdue = _past_window(ids)
+    if not finished:
+        # A provider batch yields nothing until it is terminal
+        # (core.batch.collect_finished_batches), so resuming here collects
+        # nothing and parks again. Past the window that is every poll:
+        # task 8540662 was resumed 752 times by 2026-10-11, nearly all in the
+        # 17 hours after its window passed, on one batch the provider still
+        # called in_progress at 203 of 206. It waits parked instead; the batch
+        # row and this poll's label show it.
+        if overdue:
+            logger.warning(
+                f"Task {task['id']} batches exceeded their vendor's completion window "
+                "and none has finished"
+            )
+            return "expired"
+        return "waiting"
+    if overdue or not _younger_than([b for b in ids if b not in finished], straggler_seconds):
+        resume_parked(task["id"])
+        return "partial"
+    return "waiting"
 
 
 def _ages(where: str, params: tuple) -> dict[str, float]:

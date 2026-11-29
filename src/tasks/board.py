@@ -63,6 +63,8 @@ def materialize_passing(user_id: int) -> int:
 
 
 def candidates_for(user_id: int) -> list[dict[str, Any]]:
+    """Postings this person's filters may judge, newest first: structurally
+    eligible, and from a source they subscribe to or a posting they uploaded."""
     return db.query(
         f"""
         SELECT j.url, j.company, j.title, j.source FROM jobs j
@@ -127,7 +129,7 @@ def submission_exclusions(
     return {row["url"] for row in rows}
 
 
-def in_flight_urls(user_id: int) -> set:
+def in_flight_urls(user_id: int) -> set[str]:
     """URLs held by this person's live filter chunks.
 
     Exclude them from new runs until those chunks finish. A parked provider
@@ -144,7 +146,8 @@ def in_flight_urls(user_id: int) -> set:
     return {r["url"] for r in rows}
 
 
-def content_ready_urls(urls: list[str]) -> set:
+def content_ready_urls(urls: list[str]) -> set[str]:
+    """The urls among `urls` that have page text."""
     if not urls:
         return set()
     rows = db.query(
@@ -163,6 +166,8 @@ def fetch_retry_interval() -> str:
 
 
 def demote_closed() -> int:
+    """Removes every working-set row whose posting is unavailable or judged
+    closed, for every person, returning how many."""
     result = db.query_one(
         f"""
             WITH demotable AS MATERIALIZED (
