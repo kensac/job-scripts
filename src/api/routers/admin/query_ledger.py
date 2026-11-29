@@ -12,7 +12,7 @@ from api import params as params_
 from api.auth import AuthedUser
 from api.orm.ai import AiQuery
 from api.problem import refuse
-from api.routers.admin.shared import require_admin
+from api.routers.admin.shared import count_of, require_admin
 from api.stale_cache import Stale
 from core import answer_inputs, page_fetches, query_instructions, reason_taxonomy
 
@@ -346,7 +346,7 @@ def list_queries(
             valid=[g.key for g in reason_taxonomy.GROUPS],
         ) from None
     paging = pagination.Page.from_params(page, page_size, maximum=500)
-    total_row = db.query_one(f"SELECT COUNT(*) AS c FROM ledger_rows {where}", params)
+    total = count_of(f"SELECT COUNT(*) AS c FROM ledger_rows {where}", params)
     sortable = {key: key for key in _QUERY_SORT_COLUMNS}
     sorts = sorting.parse(sort, dir, sortable, "id")
     rows = db.query_as(
@@ -355,7 +355,6 @@ def list_queries(
         f"ORDER BY {sorting.clause(sorts, sortable, _QUERY_NON_NULL_SORT_COLUMNS)}, id DESC LIMIT %(limit)s OFFSET %(offset)s",
         {**params, "limit": paging.size, "offset": paging.offset},
     )
-    total = total_row["c"] if total_row else 0
     return QueryPage(
         sorts=sorts,
         sortable=sorted(sortable),

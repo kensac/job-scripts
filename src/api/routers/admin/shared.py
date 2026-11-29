@@ -1,16 +1,26 @@
 """The parts more than one of these surfaces needs, spelled once.
 
 The gate is here because every module in this package depends on it, and the
-routers outside it that are gated by it import it from the package. The summary window is here
+routers outside it that are gated by it import it from the package. The count
+reader is here because every paged list in the package reads its total. The summary window is here
 because the queue and the ingest summaries agree on it and neither owns it.
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import Depends
 
+from api import db
 from api.auth import AuthedUser, is_admin, require_user
 from api.problem import refuse
+
+
+def count_of(sql: str, params: Any = None) -> int:
+    """The count a `SELECT count(*) AS c ...` statement answers."""
+    row = db.query_one(sql, params)
+    return row["c"] if row else 0
 
 
 def require_admin(user: AuthedUser = Depends(require_user)) -> AuthedUser:

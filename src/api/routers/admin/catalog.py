@@ -17,7 +17,7 @@ from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of,
 from api.locations import LocationExtract, Place, store
 from api.problem import refuse
 from api.reports import ReportKind, report_kinds
-from api.routers.admin.shared import require_admin
+from api.routers.admin.shared import count_of, require_admin
 from api.stale_cache import Stale
 from api.updates import NonNullUpdate
 from core import catalog, verdict_reads
@@ -188,8 +188,7 @@ def list_locations(
             query,
             lambda r: position_of(r.classified_at, r.text),
         )
-        total_row = db.query_one(f"SELECT COUNT(*) AS c FROM locations WHERE {clause}", params)
-        total = total_row["c"] if total_row else 0
+        total = count_of(f"SELECT COUNT(*) AS c FROM locations WHERE {clause}", params)
     totals = db.query_one(
         f"SELECT COUNT(*) AS total_all, COUNT(*) FILTER (WHERE {_UNPLACED}) AS unplaced "
         "FROM locations"
@@ -215,8 +214,9 @@ def put_location(
 ) -> PlacedLocation:
     """A person's classification of one string, kept over the model's: the
     sweep never re-asks about a string that has a row."""
+    location = text.strip()
     store(
-        text.strip(),
+        location,
         LocationExtract(
             country=body.country or "",
             region=body.region or "",
@@ -232,7 +232,7 @@ def put_location(
     row = db.query_one_as(
         PlacedLocation,
         "SELECT text, country, region, city, remote, places, model FROM locations WHERE text = %s",
-        (text.strip(),),
+        (location,),
     )
     # store() has just written this row, so it is there.
     assert row is not None
@@ -306,7 +306,7 @@ def list_reports(
     if ids:
         clauses.append(scoping.column("r.user_id"))
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    total_row = db.query_one(
+    total = count_of(
         f"SELECT COUNT(*) AS c FROM reports r {where}", {"status": statuses, "user_ids": ids}
     )
     rows = db.query_as(
@@ -334,7 +334,6 @@ def list_reports(
             "offset": paging.offset,
         },
     )
-    total = total_row["c"] if total_row else 0
     return ReportQueue(
         rows=rows,
         **paging.metadata(total),

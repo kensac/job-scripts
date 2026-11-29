@@ -25,16 +25,11 @@ from api.connections import (
 )
 from api.problem import refuse
 from api.routers.admin.query_ledger import QueryRecord, query_records
-from api.routers.admin.shared import require_admin
+from api.routers.admin.shared import count_of, require_admin
 from api.stale_cache import Stale, StaleByKey
 from core import catalog, verdict_reads
 
 router = APIRouter()
-
-
-def _count(sql: str, params: dict | None = None) -> int:
-    row = db.query_one(sql, params)
-    return row["c"] if row else 0
 
 
 # Every url the ledger has checked, for the unfiltered page's total: a
@@ -42,7 +37,7 @@ def _count(sql: str, params: dict | None = None) -> int:
 # (2026-10-13), and it moves by a few hundred an hour.
 _CHECKED_URLS_COUNT = "SELECT COUNT(DISTINCT url) AS c FROM ledger_rows WHERE url IS NOT NULL"
 _checked_urls = Stale(
-    lambda: _count(_CHECKED_URLS_COUNT),
+    lambda: count_of(_CHECKED_URLS_COUNT),
     lambda: int(db.get_config("admin_stats_cache_seconds")),
 )
 
@@ -90,10 +85,10 @@ def _verdict_total(verdict: str) -> int:
     production, against 11.6 s and 17 s for the two it subtracts, and the
     three add up exactly (1,279,002 = 517,274 + 755,858 + 5,870 on
     2026-11-01). Each count is read here, in one call, so they agree."""
-    rejected = _count(_REJECTED_COUNT)
+    rejected = count_of(_REJECTED_COUNT)
     if verdict == "rejected":
         return rejected
-    return _count(_CHECKED_URLS_COUNT) - rejected - _count(_NO_VERDICT_COUNT)
+    return count_of(_CHECKED_URLS_COUNT) - rejected - count_of(_NO_VERDICT_COUNT)
 
 
 # The Passed and Rejected tabs' totals, lifetime counts like _checked_urls.
@@ -364,7 +359,7 @@ def list_jobs(
         rows = db.query(_RECENT_POSTINGS, {"urls": urls}) if urls else []
         sort_values = [[r["last_seen"], r["url"]] for r in rows]
     else:
-        total = _count(f"SELECT COUNT(*) AS c FROM ({rollup}) sub", params)
+        total = count_of(f"SELECT COUNT(*) AS c FROM ({rollup}) sub", params)
         page_params = {**params, "limit": first + 1}
         after_clause = order.after(position, page_params)
         # Each node's position is read as the order computes it, so a
@@ -525,7 +520,7 @@ def list_catalog_jobs(
     total = None
     if with_total:
         # Exact count, 0.23 s warm unfiltered on 1.48M rows (2026-11-01); opt-in for that reason.
-        total = _count(f"SELECT COUNT(*) AS c FROM {tables} WHERE TRUE {where}", count_params)
+        total = count_of(f"SELECT COUNT(*) AS c FROM {tables} WHERE TRUE {where}", count_params)
     return CatalogPostings(
         nodes=[CatalogPosting(**r) for r in nodes],
         page_info=page_info,

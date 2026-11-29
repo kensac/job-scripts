@@ -27,7 +27,7 @@ from api.auth import AuthedUser
 from api.board import criteria as board_criteria
 from api.board import eligibility
 from api.problem import refuse
-from api.routers.admin.shared import require_admin
+from api.routers.admin.shared import count_of, require_admin
 from api.stale_cache import StaleByKey
 from core import screening, verdict_reads
 from core.catalog.observations import IS_AVAILABLE
@@ -310,8 +310,8 @@ def _person_flow(user_id: int, hours: int) -> BoardFlow:
         "screens": screens,
         "samples": SAMPLES_PER_STAGE,
     }
-    sources = db.query_one(
-        "SELECT count(*) AS n FROM sources s WHERE "
+    sources = count_of(
+        "SELECT count(*) AS c FROM sources s WHERE "
         + PERSON_SOURCE.format(source="s.name", user="%(uid)s"),
         params,
     )
@@ -328,7 +328,7 @@ def _person_flow(user_id: int, hours: int) -> BoardFlow:
         model=model or "the default model",
         title_gate=None,
         title_screen=", ".join(screens) or None,
-        sources=sources["n"] if sources else 0,
+        sources=sources,
         entered=sum(s.count for s in stages),
         stages=stages,
         filters=len(hashes),

@@ -13,7 +13,7 @@ from api import db, hosts, scoping, source_selection, task_admission
 from api import params as params_
 from api.auth import AuthedUser
 from api.problem import refuse
-from api.routers.admin.shared import SUMMARY_MAX_HOURS, require_admin
+from api.routers.admin.shared import SUMMARY_MAX_HOURS, count_of, require_admin
 
 router = APIRouter()
 
@@ -73,13 +73,13 @@ def list_source_requests(
         """,
         {**selection, "limit": limit + 1, "offset": max(0, offset)},
     )
-    total = db.query_one(f"SELECT count(*) AS n FROM source_requests sr {where}", selection)
+    total = count_of(f"SELECT count(*) AS c FROM source_requests sr {where}", selection)
     return RequestedSources(
         filters=params_.applied(status=statuses, user=scoping.echo(ids)),
         filterable=["status", "user"],
         rows=rows[:limit],
         has_more=len(rows) > limit,
-        total=total["n"] if total else 0,
+        total=total,
     )
 
 
@@ -247,24 +247,25 @@ def trigger_ingest(body: IngestBody, user: AuthedUser = Depends(require_admin)) 
     if unknown:
         raise refuse(400, "UNKNOWN_SOURCE", f"unknown or inactive: {unknown}")
     cycle = f"manual-{user.id}-{int(time.time())}"
-    task_ids: list[SourceTask] = []
+    queued: list[SourceTask] = []
     in_flight: list[SourceTask] = []
     for name in wanted:
         admission = task_admission.enqueue("ingest_source", {"source": name}, {"cycle": cycle})
         if admission.conflict:
             in_flight.append(SourceTask(source=name, task_id=admission.conflict.id))
         else:
+            # Not a conflict, so admission queued one and named it.
             assert admission.task_id is not None
-            task_ids.append(SourceTask(source=name, task_id=admission.task_id))
+            queued.append(SourceTask(source=name, task_id=admission.task_id))
     in_flight.sort(key=lambda row: row.source)
-    if in_flight and not task_ids:
+    if in_flight and not queued:
         raise refuse(
             409,
             "IN_PROGRESS",
             "every board named is already being pulled",
             in_flight=[row.model_dump() for row in in_flight],
         )
-    return IngestQueued(tasks=task_ids, in_flight=in_flight)
+    return IngestQueued(tasks=queued, in_flight=in_flight)
 
 
 class SourceGroupBody(BaseModel):

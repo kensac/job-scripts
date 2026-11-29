@@ -11,7 +11,7 @@ from api import db, model_calls, scoping
 from api import params as params_
 from api.auth import AuthedUser
 from api.problem import refuse
-from api.routers.admin.shared import require_admin
+from api.routers.admin.shared import count_of, require_admin
 from core import pricing
 
 listing_router = APIRouter()
@@ -152,8 +152,8 @@ def batch_jobs(
         raise refuse(404, "NOT_FOUND", "unknown batch")
     limit = max(1, min(limit, 500))
     offset = max(0, offset)
-    total = db.query_one(
-        "SELECT count(*) AS n FROM ai_queries WHERE batch_id = %s", (provider_batch_id,)
+    total_verdicts = count_of(
+        "SELECT count(*) AS c FROM ai_queries WHERE batch_id = %s", (provider_batch_id,)
     )
     rows = db.query(
         """
@@ -184,7 +184,6 @@ def batch_jobs(
                 else None,
             )
         )
-    total_verdicts = total["n"] if total else 0
     return BatchJobs(
         batch=batch,
         rows=priced_verdicts,
