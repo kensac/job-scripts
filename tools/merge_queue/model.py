@@ -167,8 +167,7 @@ class Reason(enum.Enum):
     ADMISSION = "its title or body failed an admission rule"
     CONFLICT = "it does not apply cleanly; rebase it onto main and label it again"
     WORKFLOW_CHANGE = (
-        "it changes .github/workflows, which the workflow token cannot push; "
-        "merge it directly, or set the MERGE_QUEUE_TOKEN secret"
+        "it changes .github/workflows, which the workflow token cannot push; merge it directly"
     )
     NO_CHANGES = "it has no changes left against main"
     FAILED_ALONE = "its batch failed and it failed again when tested on its own"

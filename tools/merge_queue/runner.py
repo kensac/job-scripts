@@ -76,9 +76,9 @@ class Plan:
 class Repo:
     """GitHub reads and writes the queue needs, for one repository."""
 
-    def __init__(self, api: GitHub, push_api: GitHub, config: Config, dry_run: bool) -> None:
+    def __init__(self, api: GitHub, pr_api: GitHub, config: Config, dry_run: bool) -> None:
         self.api = api
-        self.push_api = push_api
+        self.pr_api = pr_api
         self.config = config
         self.dry_run = dry_run
         self.plan = Plan()
@@ -374,8 +374,8 @@ class Repo:
         listed = "\n".join(f"- #{number}: `{batch.commits[number][:7]}`" for number in batch.prs)
         created = self.write(
             f"open the pull request for {batch.branch}",
-            lambda: self.push_api.post(
-                self.push_api.repo("/pulls"),
+            lambda: self.pr_api.post(
+                self.pr_api.repo("/pulls"),
                 {
                     "title": f"Merge queue batch {batch.id}",
                     "head": batch.branch,

@@ -4,9 +4,9 @@
     python -m tools.merge_queue event             handle the Actions event, then reconcile
 
 Locally the token comes from `gh auth token`; on Actions from GITHUB_TOKEN.
-MERGE_QUEUE_TOKEN, when set, is used to push batches and move main: a token
-belonging to a person or an app can push workflow changes and its pushes start
-workflows, which the workflow token can do neither of.
+MERGE_QUEUE_TOKEN, when set, is used only to open each batch's pull request,
+because a pull request the workflow token opens starts no CI. Pushing batches
+and moving main stay with the workflow token, which branch protection judges.
 """
 
 from __future__ import annotations
@@ -59,20 +59,23 @@ def build_context(dry_run: bool, config_path: Path) -> RunContext:
     token = _token()
     api = GitHub(token, repository)
     on_actions = os.environ.get("GITHUB_ACTIONS") == "true"
-    push_token = os.environ.get("MERGE_QUEUE_TOKEN")
-    # Off Actions the token is a person's, which can do both.
-    personal = bool(push_token) or not on_actions
-    push_api = GitHub(push_token, repository) if push_token else api
-    repo = Repo(api, push_api, config, dry_run)
-    repo.can_open_pull_requests = personal
+    # MERGE_QUEUE_TOKEN opens batch pull requests and nothing else: its events
+    # start workflows, which the workflow token's do not. It has no write
+    # access to contents, so it can never push to main. On Actions every push
+    # and every landing is the workflow token's. Off Actions the token is a
+    # person's, which opens pull requests and pushes, and never lands.
+    pr_token = os.environ.get("MERGE_QUEUE_TOKEN")
+    pr_api = GitHub(pr_token, repository) if pr_token else api
+    repo = Repo(api, pr_api, config, dry_run)
+    repo.can_open_pull_requests = bool(pr_token) or not on_actions
     repo.may_land = on_actions
     return RunContext(
         config=config,
         repo=repo,
         store=BranchStore(api, config.state_branch, config.state_path),
         git=gitops.Git(Path.cwd()),
-        can_push_workflows=personal,
-        pushes_trigger_workflows=personal,
+        can_push_workflows=not on_actions,
+        pushes_trigger_workflows=not on_actions,
     )
 
 

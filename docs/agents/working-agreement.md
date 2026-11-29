@@ -76,8 +76,7 @@ label it again.
 
 One case goes around the queue. A pull request that changes
 `.github/workflows` cannot be pushed with the workflow token, so the queue
-removes it and says so: merge it directly, or ask Kanishk to set a
-`MERGE_QUEUE_TOKEN` secret, which lifts that limit. Any run can also be
+removes it and says so: merge it directly. Any run can also be
 previewed without changing anything:
 
 ```

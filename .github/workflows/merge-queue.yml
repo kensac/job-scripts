@@ -73,7 +73,9 @@ jobs:
           # the squash merges need them.
           fetch-depth: 0
           filter: blob:none
-          token: ${{ secrets.MERGE_QUEUE_TOKEN || github.token }}
+          # Batches are pushed with the workflow token; MERGE_QUEUE_TOKEN
+          # only opens their pull requests and cannot write contents.
+          token: ${{ github.token }}
       - name: Reconcile
         env:
           GITHUB_TOKEN: ${{ github.token }}
