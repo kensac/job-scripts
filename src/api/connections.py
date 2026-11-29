@@ -57,13 +57,6 @@ def cursor_for(query: dict[str, Any], position: Any) -> str:
     return encode_cursor({"query": query, "position": position})
 
 
-def bounded_first(first: int) -> int:
-    """`first` as a list may serve it: at least one, at most MAX_FIRST."""
-    if not 0 < first <= MAX_FIRST:
-        raise refuse(400, "INVALID_FIRST", f"first must be between 1 and {MAX_FIRST}")
-    return first
-
-
 def _json_value(value: Any) -> Any:
     """A sort value as a cursor can carry it. A timestamp travels as its ISO
     text and is cast back by the column's type in `Keyset.after`."""
