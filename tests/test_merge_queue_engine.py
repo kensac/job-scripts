@@ -182,6 +182,20 @@ def test_a_green_first_batch_lands_and_its_entries_leave():
     assert state.entries == {} and state.batches == []
 
 
+def test_a_batch_formed_after_a_landing_builds_on_what_landed():
+    state = State()
+    enqueue(state, 1, 2)
+    state.entries[1].batch_limit = 1
+    obs = observe(pr(1), pr(2))
+    first = build_batch(state, obs)
+    assert first is not None and first.prs == [1]
+    obs.reports[first.id] = GREEN
+    engine.advance(state, obs, lambda b: True)
+    second = build_batch(state, obs)
+    assert second is not None and second.prs == [2]
+    assert second.base == first.head
+
+
 def test_a_refused_landing_keeps_the_batch():
     state = State()
     enqueue(state, 1)
