@@ -2,49 +2,47 @@
   "batches": [
     {
       "base": "7b1f5e93bc212ecfed9c7ce7412434aff775cad0",
-      "branch": "merge-queue/batch-12",
+      "branch": "merge-queue/batch-13",
       "commits": {
-        "1643": "d8b1ac9d8fc1d2cc959984e67002008945221d0e",
-        "1644": "16e86759a1ba158a9342182724146081e5309dfd",
-        "1645": "45acbba121cf97027d57a3a39375d75221b70e72"
+        "1643": "e5325de46bd9c81768288084fab1f401e7d69370",
+        "1644": "86cadda305635876dcbfa84f45092d1dfd3b3be1"
       },
-      "created_at": "2026-11-29T10:12:22+00:00",
-      "head": "45acbba121cf97027d57a3a39375d75221b70e72",
-      "id": 12,
+      "created_at": "2026-11-29T10:13:42+00:00",
+      "head": "86cadda305635876dcbfa84f45092d1dfd3b3be1",
+      "id": 13,
       "prs": [
         1643,
-        1644,
-        1645
+        1644
       ]
     }
   ],
   "entries": {
     "1643": {
-      "batch_limit": 3,
+      "batch_limit": 2,
       "comment_id": 7254067463,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "e798657e173b713a52d8246d50b8a41d05fa7bf6",
       "pr": 1643,
       "priority": 0,
-      "status_digest": "43ecf25141dd7986"
+      "status_digest": "19630acfb069d3ad"
     },
     "1644": {
-      "batch_limit": 3,
+      "batch_limit": 2,
       "comment_id": 7254067713,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "47df7371684449b81264f50b302301aa70785ab1",
       "pr": 1644,
       "priority": 0,
-      "status_digest": "43ecf25141dd7986"
+      "status_digest": "19630acfb069d3ad"
     },
     "1645": {
-      "batch_limit": 3,
+      "batch_limit": 2,
       "comment_id": 7254067987,
       "enqueued_at": "2026-11-29T09:52:46+00:00",
       "head": "f92c77e3ed98c5f9f10e922cca215a08985808c2",
       "pr": 1645,
       "priority": 0,
-      "status_digest": "43ecf25141dd7986"
+      "status_digest": "78af37ccd39c9a0c"
     },
     "1646": {
       "batch_limit": 3,
@@ -179,7 +177,7 @@
       "head": "223ddd7521ded271dc96dd159f1f7ab348e9213d",
       "pr": 1671,
       "priority": 0,
-      "status_digest": "24b5ebc2777e0001"
+      "status_digest": "a6f3803106e66f86"
     },
     "1672": {
       "batch_limit": 17,
@@ -254,6 +252,6 @@
       "status_digest": "65313303d7729cd3"
     }
   },
-  "next_batch": 13,
+  "next_batch": 14,
   "version": 1
 }
