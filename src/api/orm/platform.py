@@ -24,6 +24,9 @@ from api.orm.base import Base, _now
 
 
 class User(Base):
+    """A person who has signed in, keyed by their identity provider subject.
+    groups are the identity groups that decide their access and budget."""
+
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -36,6 +39,9 @@ class User(Base):
 
 
 class AppConfig(Base):
+    """One persisted app setting. Every key is declared in the registry
+    (docs/agents/config-registry.md) and read with db.get_config."""
+
     __tablename__ = "app_config"
 
     key: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -43,6 +49,9 @@ class AppConfig(Base):
 
 
 class AppConfigChange(Base):
+    """Each write to app_config, with the value before and after and who
+    made it, appended as it happens."""
+
     __tablename__ = "app_config_changes"
     __table_args__ = (Index("idx_app_config_changes_key_id", "key", "id"),)
 
@@ -58,6 +67,8 @@ class AppConfigChange(Base):
 
 
 class GroupBudget(Base):
+    """The weekly token budget and model allowlist for one identity group."""
+
     __tablename__ = "group_budgets"
 
     group_name: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -83,6 +94,10 @@ class HostBudget(Base):
 
 
 class UserSettings(Base):
+    """A person's own settings: their criteria and preferences, their model
+    and key, their digest, and the profile application forms are filled
+    from."""
+
     __tablename__ = "user_settings"
 
     user_id: Mapped[int] = mapped_column(
@@ -109,6 +124,10 @@ class UserSettings(Base):
 
 
 class Task(Base):
+    """One unit of work on the queue, claimed and run by a worker
+    (api.worker). (worker, attempts) is the claim's generation stamp, and
+    every write a claim makes is guarded by it."""
+
     __tablename__ = "tasks"
     __table_args__ = (
         Index("idx_tasks_status", "status", "id"),
@@ -128,16 +147,16 @@ class Task(Base):
             text("created_at DESC"),
             postgresql_where=text("kind = 'ingest_source'"),
         ),
+        # The latest task of a kind, the receipts of a kind (job profile
+        # report) and the queue's kind/status summary, which reads this
+        # index alone rather than every payload-bearing heap page.
+        Index("idx_tasks_kind", "kind", text("id DESC"), postgresql_include=["status"]),
         # A source's latest ingest, by id: the admin ledger reads it with one
         # LIMIT 1 probe per source. idx_tasks_ingest_source cannot answer it,
         # being ordered by created_at, which ties and need not follow id.
         # Without this the probe walks tasks_pkey backwards: 103 s for 8,021
         # sources over 136,986 ingest tasks, against 39 ms with it (test
         # copy, 2026-10-04).
-        # The latest task of a kind, the receipts of a kind (job profile
-        # report) and the queue's kind/status summary, which reads this
-        # index alone rather than every payload-bearing heap page.
-        Index("idx_tasks_kind", "kind", text("id DESC"), postgresql_include=["status"]),
         Index(
             "idx_tasks_ingest_source_latest",
             text("(payload->>'source')"),
@@ -242,6 +261,9 @@ class TaskModelOverride(Base):
 
 
 class WorkerStatus(Base):
+    """Each worker's latest report of itself: when it started and was last
+    seen, what it holds, what it will claim, and which release it runs."""
+
     __tablename__ = "worker_status"
 
     name: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -278,6 +300,9 @@ class WorkerStatus(Base):
 
 
 class HealthAlert(Base):
+    """A condition a health detector found (api.health), open until
+    resolved_at is set; at most one is open per kind and subject."""
+
     __tablename__ = "health_alerts"
     __table_args__ = (
         Index(

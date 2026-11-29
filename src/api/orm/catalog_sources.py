@@ -162,6 +162,9 @@ class Listing(Base):
 
 
 class Source(Base):
+    """A board the fleet pulls postings from, by name: where its listings are
+    read, whether it is pulled, and how often."""
+
     __tablename__ = "sources"
 
     name: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -181,6 +184,9 @@ class Source(Base):
 
 
 class SourceGroup(Base):
+    """A bundle of sources a person can follow at once; members added later
+    reach its followers through the user_source_set view."""
+
     __tablename__ = "source_groups"
 
     name: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -191,6 +197,9 @@ class SourceGroup(Base):
 
 
 class UserSource(Base):
+    """A source a person picked one by one. Read through the user_source_set
+    view and written only by api.source_selection."""
+
     __tablename__ = "user_sources"
 
     user_id: Mapped[int] = mapped_column(
@@ -217,6 +226,9 @@ class UserSourceGroup(Base):
 
 
 class SourceRequest(Base):
+    """A board a person asked to have added, and how an administrator
+    resolved the request."""
+
     __tablename__ = "source_requests"
     __table_args__ = (Index("idx_source_requests_status", "status", "id"),)
 

@@ -189,6 +189,10 @@ class LatestPostingCheckDirty(Base):
 
 
 class AiInstructionText(Base):
+    """Each distinct instruction text once, keyed by its SHA-256, so a
+    verdict row refers to the instructions it was asked under instead of
+    repeating them (core.query_instructions)."""
+
     __tablename__ = "ai_instruction_texts"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -197,6 +201,9 @@ class AiInstructionText(Base):
 
 
 class AiBatch(Base):
+    """One provider batch: what it was for, its request counts and status as
+    last polled, and who pays for it."""
+
     __tablename__ = "ai_batches"
     __table_args__ = (
         Index("idx_ai_batches_status", "status", "id"),
@@ -251,6 +258,10 @@ class BatchObject(Base):
 
 
 class BatchRequest(Base):
+    """A request a task submitted in a batch, frozen before submission so
+    what was asked is evidence that outlives the code that asked it
+    (api.ai.batch_results.snapshot_specs)."""
+
     __tablename__ = "batch_requests"
 
     task_id: Mapped[int] = mapped_column(
