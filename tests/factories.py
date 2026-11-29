@@ -1,12 +1,20 @@
 """Builders for the rows a test needs, so a test says what it is about.
 
-Every test in this suite used to open with fifteen lines of INSERT before the
-first assertion, which made the setup the loudest part of the file and meant a
-schema change touched every test. These return ids and take only the fields the
-caller actually cares about; everything else gets a sane default.
+Each takes only the fields a caller cares about, defaults the rest, and
+returns the new row's id (or the value tests key on, such as a url or a
+filter's prompt_hash). A schema change then touches one builder rather than
+every test. Tests reach them through conftest's `f` fixture.
 
-Nothing here mocks anything - they write to the real database the suite runs
-against, because the behaviour under test is mostly SQL.
+Nothing here mocks anything: they write to the real database the suite runs
+against, because the behaviour under test is mostly SQL. Answers and batch
+results go through the production writers where one exists, so a test
+reads the shape production stores. A few readers (answer_pointers,
+ledger_input, receipt_response) return stored rows the way production reads
+them back, for a test to assert on.
+
+Generated names and urls come from one counter for the whole session, so a
+test that depends on a value derived from a url must name its own urls
+(docs/agents/testing.md).
 """
 
 from __future__ import annotations
@@ -16,11 +24,21 @@ from typing import Any
 
 from api import db
 
-_seq = itertools.count(1)
+_serial = itertools.count(1)
 
 
-def _next(prefix: str) -> str:
-    return f"{prefix}{next(_seq)}"
+def _unique(prefix: str) -> str:
+    return f"{prefix}{next(_serial)}"
+
+
+def _current_text_row_id(url: str) -> int | None:
+    """The page_texts row a derivation of `url` would be read from: its
+    newest text long enough to extract from."""
+    row = db.query_one(
+        "SELECT id FROM page_texts WHERE url = %s AND chars > 200 ORDER BY id DESC LIMIT 1",
+        (url,),
+    )
+    return row["id"] if row else None
 
 
 def make_user(
@@ -29,7 +47,7 @@ def make_user(
     email: str | None = None,
     groups: list[str] | None = None,
 ) -> int:
-    sub = sub or _next("sub-")
+    sub = sub or _unique("sub-")
     email = email or f"{sub}@example.test"
     row = db.query_one(
         """
@@ -44,13 +62,15 @@ def make_user(
 
 
 def user_id_for_subject(sub: str) -> int:
+    """The id of the user with this auth subject, such as user_headers' 'test-user'."""
     row = db.query_one("SELECT id FROM users WHERE sub = %s", (sub,))
     assert row is not None
     return row["id"]
 
 
 def make_source(name: str | None = None, *, active: bool = True) -> str:
-    name = name or _next("source-")
+    """A source with a listings url under .test; returns its name."""
+    name = name or _unique("source-")
     db.execute(
         "INSERT INTO sources (name, listings_url, active) VALUES (%s, %s, %s) "
         "ON CONFLICT (name) DO UPDATE SET active = EXCLUDED.active",
@@ -70,7 +90,7 @@ def make_job(
     comp_min: int | None = None,
     comp_max: int | None = None,
 ) -> int:
-    url = url or f"https://jobs.test/{_next('j')}"
+    url = url or f"https://jobs.test/{_unique('j')}"
     row = db.query_one(
         """
         INSERT INTO jobs (url, raw_url, source, company, title, active, available)
@@ -258,7 +278,7 @@ def make_filter(
     it is what verdicts are keyed on."""
     from core.filters import build_custom_instructions, compute_prompt_hash
 
-    name = name or _next("filter-")
+    name = name or _unique("filter-")
     prompt_hash = compute_prompt_hash(build_custom_instructions(prompt, on_ambiguous))
     row = db.query_one(
         """
@@ -274,6 +294,7 @@ def make_filter(
 
 
 def subscribe(user_id: int, source: str) -> None:
+    """Subscribe the person to a source (user_sources)."""
     db.execute(
         "INSERT INTO user_sources (user_id, source) VALUES (%s, %s) ON CONFLICT DO NOTHING",
         (user_id, source),
@@ -314,6 +335,7 @@ def board_config(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def make_task(kind: str, payload: dict[str, Any] | None = None, *, status: str = "pending") -> int:
+    """A worker task row, unclaimed unless `status` says otherwise."""
     row = db.query_one(
         "INSERT INTO tasks (kind, payload, status) VALUES (%s, %s, %s) RETURNING id",
         (kind, db.jsonb(payload or {}), status),
@@ -354,17 +376,13 @@ def make_requirements(
     # Stamped with the row the content came from, as the handler does. Without
     # it the row reads as "extracted from we-do-not-know-which page", which the
     # sweep correctly treats as needing a re-read.
-    current = db.query_one(
-        "SELECT id FROM page_texts WHERE url = %s AND chars > 200 ORDER BY id DESC LIMIT 1",
-        (url,),
-    )
     db.execute(
         f"INSERT INTO job_requirements (url, has_requirements, content_row_id, {names}) "
         f"VALUES (%(url)s, %(has)s, %(row_id)s, {placeholders})",
         {
             "url": url,
             "has": has_requirements,
-            "row_id": (current or {}).get("id"),
+            "row_id": _current_text_row_id(url),
             **columns,
         },
     )
@@ -389,15 +407,11 @@ def make_embedding(url: str, vector: list[float] | None = None, *, seed: float =
         vector = [1.0] + [0.0] * (EMBEDDING_DIMENSIONS - 1)
         vector[1] = seed
     assert len(vector) == EMBEDDING_DIMENSIONS
-    current = db.query_one(
-        "SELECT id FROM page_texts WHERE url = %s AND chars > 200 ORDER BY id DESC LIMIT 1",
-        (url,),
-    )
     db.execute(
         "INSERT INTO job_embeddings (url, embedding, model, content_hash, content_row_id) "
         "VALUES (%s, %s, %s, %s, %s) "
         "ON CONFLICT (url) DO UPDATE SET embedding = EXCLUDED.embedding",
-        (url, str(vector), EMBEDDING_MODEL, "hash", (current or {}).get("id")),
+        (url, str(vector), EMBEDDING_MODEL, "hash", _current_text_row_id(url)),
     )
 
 
@@ -421,6 +435,9 @@ def make_batch_result(
     model: str | None = None,
     batch_id: str | None = None,
 ):
+    """One provider result for `spec`, checkpointed for `task_id` as a
+    collected batch would leave it, and returned as the handler will read it
+    back (batch_results.unconsumed)."""
     from api.ai import batch_results
     from core.batch import BatchResult
 
