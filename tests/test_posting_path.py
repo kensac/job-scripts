@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from api import db, posting_path
 from core import catalog
+from tests.config_support import write_config
 from tests.factories import user_id_for_subject
 from tests.verification_support import published_board_for_source
 
@@ -17,11 +18,7 @@ def _stages(consumer):
 
 
 def _gate(scopes, **overrides):
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('verification_volume_gate', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (db.jsonb({"scopes": scopes, **overrides}),),
-    )
+    write_config("verification_volume_gate", {"scopes": scopes, **overrides})
 
 
 def test_a_posting_on_a_board_shows_each_stage_it_passed(f):

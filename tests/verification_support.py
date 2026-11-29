@@ -13,6 +13,7 @@ import pytest
 from api import db
 from core.filters import compute_filter_hash
 from tasks.verification import new_postings
+from tests.config_support import write_config
 
 BOARD_PROMPT = "Entry-level software engineering roles."
 
@@ -49,10 +50,7 @@ def published_board_for_source(
 def submitted(monkeypatch):
     """The specs the verify sweep submits, in order, with no provider call."""
     # Production reaches postings through boards; the legacy branch reads subscriptions only.
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('verification_reachability_gate_enabled', "
-        "'true') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
+    write_config("verification_reachability_gate_enabled", True)
     specs: list = []
 
     async def fake_run_batched(task_id, task, batch):

@@ -9,6 +9,7 @@ from core import page_fetches
 from core.store import add_ai_result
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
+from tests.config_support import write_config
 from tests.factories import finished, make_batch_result, make_task
 from tests.worker_queue_support import _clear_claim as _clear_claim
 from tests.worker_queue_support import (
@@ -309,10 +310,7 @@ async def test_verify_new_writes_no_verdict_for_a_line_it_could_not_read(monkeyp
     from core import batch as core_batch
 
     # Identical postings are twins (core.near_copy); this is about a different rule.
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('verify_near_copy_reuse', 'false') "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
+    write_config("verify_near_copy_reuse", False)
 
     source = f.make_source("badline-src")
     uid = f.make_user()
