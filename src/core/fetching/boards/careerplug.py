@@ -86,50 +86,51 @@ def _careerplug_rows(
     host: str, company: str, soup: BeautifulSoup
 ) -> list[tuple[str, JobPosting | None]]:
     """Every posting row of one page, by its id."""
-    rows: list[tuple[str, JobPosting | None]] = []
-    for anchor in soup.find_all("a", href=_CAREERPLUG_POSTING):
-        if not isinstance(anchor, Tag):
-            continue
-        posting = _CAREERPLUG_POSTING.fullmatch(str(anchor["href"]))
-        name = anchor.select_one(".job-title .name")
-        if posting is None or name is None:
-            continue
-        title = name.get_text(" ", strip=True)
-        # The row's label is "<title> in <City, ST>", the place spelled the
-        # same way on every tenant; the location column is the tenant's own
-        # spelling ("NJ-Morristown-07960" on Ellie, "Houston-TX" on
-        # LegalEase, 2026-11-28).
-        label = str(anchor.get("aria-label") or "")
-        place = label.removeprefix(f"{title} in ") if label.startswith(f"{title} in ") else ""
-        column = anchor.select_one(".job-location")
-        workplace = column.find("i") if column else None
-        posted = anchor.select_one(".job-post-date")
-        posted_text = (
-            posted.get_text(" ", strip=True).removeprefix("Post Date:").strip() if posted else ""
-        )
-        rows.append(
-            (
-                posting.group(1),
-                posting_from_listing(
-                    company,
-                    title,
-                    [place],
-                    f"https://{host}/jobs/{posting.group(1)}",
-                    _careerplug_posted(posted_text),
-                    raw={
-                        "id": posting.group(1),
-                        "location": column.get_text(" ", strip=True)
-                        .removeprefix("Location:")
-                        .strip()
-                        if column
-                        else None,
-                        "workplace": workplace.get_text(" ", strip=True) if workplace else None,
-                        "posted": posted_text or None,
-                    },
-                ),
-            )
-        )
-    return rows
+    rows = (
+        _careerplug_row(host, company, anchor)
+        for anchor in soup.find_all("a", href=_CAREERPLUG_POSTING)
+        if isinstance(anchor, Tag)
+    )
+    return [row for row in rows if row is not None]
+
+
+def _careerplug_row(host: str, company: str, anchor: Tag) -> tuple[str, JobPosting | None] | None:
+    """One posting row's id and posting, or None for a link that is not a
+    posting row."""
+    posting = _CAREERPLUG_POSTING.fullmatch(str(anchor["href"]))
+    name = anchor.select_one(".job-title .name")
+    if posting is None or name is None:
+        return None
+    posting_id = posting.group(1)
+    title = name.get_text(" ", strip=True)
+    # The row's label is "<title> in <City, ST>", the place spelled the
+    # same way on every tenant; the location column is the tenant's own
+    # spelling ("NJ-Morristown-07960" on Ellie, "Houston-TX" on
+    # LegalEase, 2026-11-28).
+    label = str(anchor.get("aria-label") or "")
+    place = label.removeprefix(f"{title} in ") if label.startswith(f"{title} in ") else ""
+    column = anchor.select_one(".job-location")
+    workplace = column.find("i") if column else None
+    posted = anchor.select_one(".job-post-date")
+    posted_text = (
+        posted.get_text(" ", strip=True).removeprefix("Post Date:").strip() if posted else ""
+    )
+    location = (
+        column.get_text(" ", strip=True).removeprefix("Location:").strip() if column else None
+    )
+    return posting_id, posting_from_listing(
+        company,
+        title,
+        [place],
+        f"https://{host}/jobs/{posting_id}",
+        _careerplug_posted(posted_text),
+        raw={
+            "id": posting_id,
+            "location": location,
+            "workplace": workplace.get_text(" ", strip=True) if workplace else None,
+            "posted": posted_text or None,
+        },
+    )
 
 
 def read_careerplug(url: str, company: str) -> list[JobPosting]:
