@@ -94,35 +94,18 @@ def reference_columns(
     differing from the same value referenced, so the next pull that lists the
     row moves it, and the backfill reaches a row no pull lists again.
     """
-    links: dict[str, Link] = {}
-    with connection() as conn:
-        for row in conn.execute(
-            f"SELECT {', '.join(f'{f}_sha256, {f}_object, {f}_object_size' for f in FIELDS)} "
-            "FROM listings WHERE url = ANY(%s) "
-            "AND (description_object IS NOT NULL OR raw_object IS NOT NULL)",
-            ([url for url, _, _ in listed],),
-        ):
-            for field in FIELDS:
-                if row[f"{field}_object"] is not None:
-                    links[bytes(row[f"{field}_sha256"]).hex()] = (
-                        bytes(row[f"{field}_object"]),
-                        row[f"{field}_object_size"],
-                    )
-    digests: list[tuple[str | None, str | None]] = []
-    missing: dict[str, Any] = {}
-    for _, description, raw in listed:
-        pair = []
-        for value, empty in ((description, description == ""), (raw, False)):
-            try:
-                digest = None if empty else _digest(value)
-            except PayloadUnavailable:
-                # Not finite JSON: inline, where the database refuses it as
-                # it always has.
-                digest = None
-            if digest is not None and digest not in links:
-                missing[digest] = value
-            pair.append(digest)
-        digests.append((pair[0], pair[1]))
+    links = _stored_links([url for url, _, _ in listed])
+    # An empty description is never referenced (module docstring).
+    digests = [
+        (None if description == "" else _reference_digest(description), _reference_digest(raw))
+        for _, description, raw in listed
+    ]
+    missing = {
+        digest: value
+        for (_, description, raw), pair in zip(listed, digests, strict=True)
+        for value, digest in zip((description, raw), pair, strict=True)
+        if digest is not None and digest not in links
+    }
     if missing:
         try:
             links.update(put_values(missing, PayloadStore.from_env()))
@@ -130,9 +113,14 @@ def reference_columns(
             logger.warning(f"Object storage unavailable; {len(missing)} listing values inline")
     columns = []
     inline = 0
-    for (_, description, raw), pair in zip(listed, digests, strict=True):
+    for (_, description, raw), (description_digest, raw_digest) in zip(
+        listed, digests, strict=True
+    ):
         payload: list[Any] = []
-        for value, default, digest in ((description, "", pair[0]), (raw, {}, pair[1])):
+        for value, default, digest in (
+            (description, "", description_digest),
+            (raw, {}, raw_digest),
+        ):
             if value == "" and default == "":
                 payload += ["", None, None, None]
             elif digest is not None and digest in links:
@@ -142,6 +130,36 @@ def reference_columns(
                 payload += [value, None, None, None]
         columns.append(tuple(payload))
     return columns, inline
+
+
+def _stored_links(urls: list[str]) -> dict[str, Link]:
+    """The bundle link of every value the stored rows of these urls already
+    reference, by the value's digest."""
+    links: dict[str, Link] = {}
+    with connection() as conn:
+        for row in conn.execute(
+            f"SELECT {', '.join(f'{f}_sha256, {f}_object, {f}_object_size' for f in FIELDS)} "
+            "FROM listings WHERE url = ANY(%s) "
+            "AND (description_object IS NOT NULL OR raw_object IS NOT NULL)",
+            (urls,),
+        ):
+            for field in FIELDS:
+                if row[f"{field}_object"] is not None:
+                    links[bytes(row[f"{field}_sha256"]).hex()] = (
+                        bytes(row[f"{field}_object"]),
+                        row[f"{field}_object_size"],
+                    )
+    return links
+
+
+def _reference_digest(value: Any) -> str | None:
+    """The digest a value is referenced by, or None when it cannot be: a raw
+    record that is not finite JSON stays inline, where the database refuses
+    it as it always has."""
+    try:
+        return _digest(value)
+    except PayloadUnavailable:
+        return None
 
 
 type Mode = Literal["count", "externalize", "verify", "restore"]
@@ -178,9 +196,9 @@ def _read(urls: list[str], *, lock: bool = False) -> dict[str, dict[str, Any]]:
             row["url"]: row
             for row in conn.execute(
                 f"SELECT url, {COLUMNS} FROM listings WHERE url = ANY(%s) ORDER BY url"
-                # A pull holding a row is about to rewrite it; skipping is
-                # what keeps this from ever waiting on, or deadlocking with,
-                # the upsert, which locks in the order the board listed.
+                # A pull holding a row is about to rewrite it; skipping
+                # keeps this from ever waiting on the upsert, and the row
+                # reads as changed and is left for a rerun.
                 + (" FOR UPDATE SKIP LOCKED" if lock else ""),
                 (urls,),
             )

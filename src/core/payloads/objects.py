@@ -27,6 +27,10 @@ MAX_CONNECTIONS = 10
 BUNDLE_MAX_BYTES = 8 * 1024 * 1024
 
 
+# A SHA-256 as every reference spells it: lowercase hex.
+_DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
 class PayloadUnavailable(RuntimeError):
     pass
 
@@ -57,7 +61,7 @@ class PayloadRef:
                 not isinstance(ref.bucket, str)
                 or not ref.bucket
                 or not isinstance(ref.sha256, str)
-                or re.fullmatch(r"[0-9a-f]{64}", ref.sha256) is None
+                or _DIGEST.fullmatch(ref.sha256) is None
                 or type(ref.size) is not int
                 or ref.size < 0
                 or type(ref.version) is not int
@@ -68,9 +72,6 @@ class PayloadRef:
             return ref
         except (TypeError, ValueError) as exc:
             raise PayloadUnavailable("Invalid payload reference") from exc
-
-
-_DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True)
