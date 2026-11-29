@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from api import db, events
@@ -13,6 +14,16 @@ MARKER = "payload_recovery"
 
 
 def retry(task_id: int, store: PayloadStore | None = None) -> str:
+    """Requeue a task that failed for an unreadable payload, keeping its id,
+    its request snapshots and its receipts, so accepted provider work is
+    collected rather than bought again.
+
+    Returns "pending" when requeued (with its parent put back to waiting),
+    "unavailable" when the payload still cannot be read, and "conflict" when
+    the task is not such a failure, its parent cannot take it back, its rows
+    changed between the read and the locked check, or a provider accepted
+    its batches but nothing left can replay them.
+    """
     if in_transaction():
         raise RuntimeError("Payload recovery cannot run inside a database transaction")
     # Import lazily: runtime lifecycle itself records this marker on failure.
@@ -115,8 +126,7 @@ def _receipt_states(rows: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
 
 
 def _recoverable_parent(parent: dict[str, Any]) -> bool:
-    import re
-
+    """A parent still waiting, or one that failed only because chunks failed."""
     return parent["status"] == "waiting" or (
         parent["status"] == "failed"
         and re.fullmatch(r"[1-9][0-9]* chunk\(s\) failed", parent["error"] or "") is not None
