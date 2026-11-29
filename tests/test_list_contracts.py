@@ -25,12 +25,12 @@ def test_source_request_rows_and_count_use_user_and_status_sets(client, admin_he
         )
     body = client.get(
         "/v1/admin/source-requests",
-        params={"user": mine, "status": "open,resolved", "limit": 1},
+        params={"user": mine, "status": "open,resolved", "first": 1},
         headers=admin_headers,
     ).json()
-    assert body["total"] == 2
-    assert len(body["rows"]) == 1 and body["has_more"]
-    assert body["rows"][0]["user_id"] == mine
+    assert body["total_count"] == 2
+    assert len(body["nodes"]) == 1 and body["page_info"]["has_next_page"]
+    assert body["nodes"][0]["user_id"] == mine
     assert body["filters"] == {"status": ["open", "resolved"], "user": [str(mine)]}
 
 
