@@ -1,3 +1,11 @@
+"""Answer drafting tasks: reserving which answers a task drafts, and
+applying each drafted answer only to the generation it reserved.
+
+A reservation bumps the answer's `draft_revision` and records it on the
+task, so a result lands only if nobody edited the answer since; an edit in
+between makes the result `superseded` rather than overwriting the person.
+"""
+
 from __future__ import annotations
 
 import datetime
@@ -27,16 +35,7 @@ def reserve_task(task_id: int, user_id: int, rows: list[dict] | None = None) -> 
         payload = task["payload"]
         requests = dict(payload.get("draft_requests") or {})
         if rows is None:
-            rows = db.query(
-                "SELECT job_id, key FROM application_answers WHERE user_id = %s AND job_id = %s "
-                "AND (%s::text[] IS NULL OR key = ANY(%s)) ORDER BY id",
-                (
-                    user_id,
-                    payload["job_id"],
-                    payload.get("keys") or None,
-                    payload.get("keys") or None,
-                ),
-            )
+            rows = _answers_named_by(payload, user_id)
         wanted = {(r["job_id"], r["key"]) for r in rows}
         answers = db.query(
             "SELECT id, job_id, key, question, draft, turns, draft_revision FROM application_answers "
@@ -58,19 +57,8 @@ def reserve_task(task_id: int, user_id: int, rows: list[dict] | None = None) -> 
                 ):
                     selected[custom_id] = {**saved, "question": answer["question"]}
                 continue
-            if task["kind"] == "application_sweep":
-                # An explicit clear is still an edit. Null alone cannot tell
-                # it apart from an answer nobody has drafted or touched.
-                if answer["draft"] is not None or answer["turns"]:
-                    continue
-                if db.query_one(
-                    "SELECT 1 FROM tasks WHERE kind = 'application_draft' "
-                    "AND status IN ('pending','running','awaiting_batch','waiting') "
-                    "AND (payload->>'user_id')::bigint = %s "
-                    "AND (payload->>'job_id')::bigint = %s LIMIT 1",
-                    (user_id, answer["job_id"]),
-                ):
-                    continue
+            if task["kind"] == "application_sweep" and _sweep_must_leave(user_id, answer):
+                continue
             revision = answer["draft_revision"] + 1
             db.execute(
                 "UPDATE application_answers SET draft_revision = %s WHERE id = %s",
@@ -80,6 +68,39 @@ def reserve_task(task_id: int, user_id: int, rows: list[dict] | None = None) -> 
             selected[custom_id] = {**requests[custom_id], "question": answer["question"]}
         queue.merge_payload(task_id, {"draft_requests": requests})
         return selected
+
+
+def _answers_named_by(payload: dict, user_id: int) -> list[dict]:
+    """The answers a task's payload asks for: its job's, limited to its
+    `keys` when it names some."""
+    return db.query(
+        "SELECT job_id, key FROM application_answers WHERE user_id = %s AND job_id = %s "
+        "AND (%s::text[] IS NULL OR key = ANY(%s)) ORDER BY id",
+        (
+            user_id,
+            payload["job_id"],
+            payload.get("keys") or None,
+            payload.get("keys") or None,
+        ),
+    )
+
+
+def _sweep_must_leave(user_id: int, answer: dict) -> bool:
+    """Whether the automatic sweep must not draft this answer: the person
+    has touched it, or a manual draft for its job is already queued."""
+    # An explicit clear is still an edit. Null alone cannot tell
+    # it apart from an answer nobody has drafted or touched.
+    if answer["draft"] is not None or answer["turns"]:
+        return True
+    return bool(
+        db.query_one(
+            "SELECT 1 FROM tasks WHERE kind = 'application_draft' "
+            "AND status IN ('pending','running','awaiting_batch','waiting') "
+            "AND (payload->>'user_id')::bigint = %s "
+            "AND (payload->>'job_id')::bigint = %s LIMIT 1",
+            (user_id, answer["job_id"]),
+        )
+    )
 
 
 def apply_result(
@@ -131,6 +152,8 @@ def record_result(
     *,
     batched: bool,
 ) -> int:
+    """Apply one result of a draft task once, recording its outcome on the
+    task so a replay changes nothing. Returns 1 when the answer was written."""
     with db.transaction():
         task = db.query_one("SELECT payload FROM tasks WHERE id = %s FOR UPDATE", (task_id,))
         if task is None:
@@ -151,6 +174,8 @@ def record_result(
 
 
 def outcome_note(task_id: int) -> str:
+    """The task's result outcomes, live and batched, as a "; 3 written,
+    1 superseded" suffix for its status line, or "" when there are none."""
     task = db.query_one(
         "SELECT payload->'draft_results' AS results FROM tasks WHERE id = %s", (task_id,)
     )
@@ -168,6 +193,7 @@ def outcome_note(task_id: int) -> str:
 
 
 def progress_counts(task_id: int, minimum_total: int) -> tuple[int, int]:
+    """(written, expected) answers across the task's batched and live results."""
     done, total = batch_results.progress_counts(task_id)
     task = db.query_one("SELECT payload FROM tasks WHERE id = %s", (task_id,))
     payload = (task or {}).get("payload") or {}

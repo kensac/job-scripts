@@ -10,25 +10,30 @@ from api import db
 from core.fetching import ats
 from core.fetching.forms import posting_urls
 
-
-async def external_posting(user_id: int, fill_id: int) -> str | None:
-    fill = db.query_one(
-        "SELECT url FROM application_fills WHERE id = %s AND user_id = %s",
-        (fill_id, user_id),
-    )
-    if not fill:
-        return None
-    # Only hosted ATS routes whose resolvers construct fixed public API
-    # endpoints. Never scrape arbitrary URLs supplied by an application form.
-    hosts = {
+# Only hosted ATS routes whose resolvers construct fixed public API
+# endpoints. Never scrape arbitrary URLs supplied by an application form.
+_RESOLVABLE_ATS_HOSTS = frozenset(
+    {
         "jobs.ashbyhq.com",
         "jobs.lever.co",
         "jobs.eu.lever.co",
         "boards.greenhouse.io",
         "job-boards.greenhouse.io",
     }
-    raw = urlsplit(fill["url"])
-    if raw.scheme != "https" or raw.netloc not in hosts:
+)
+
+
+async def external_posting(user_id: int, fill_id: int) -> str | None:
+    """The posting text behind a fill's form url, read through its ATS's
+    public API, or None when the url is not one of those ATS routes."""
+    fill = db.query_one(
+        "SELECT url FROM application_fills WHERE id = %s AND user_id = %s",
+        (fill_id, user_id),
+    )
+    if not fill:
+        return None
+    form_url = urlsplit(fill["url"])
+    if form_url.scheme != "https" or form_url.netloc not in _RESOLVABLE_ATS_HOSTS:
         return None
     url = ats.canonicalize(posting_urls(fill["url"])[0])
     if not url:
