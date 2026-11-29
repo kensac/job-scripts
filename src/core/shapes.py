@@ -250,19 +250,23 @@ APPLICATION_TASK = TaskShape(
     label="Application answers",
     per_cycle=0,
     notes=(
-        "Prose a recruiter reads, written from a resume the model must not embroider. "
-        "Measured 2026-09-06 over four live questions: gpt-5.6-luna without reasoning picked "
-        "the resume facts that fit the role and stayed inside them; gpt-5-nano padded with "
-        "generic openers and loosened one claim. Both cost under a tenth of a cent an answer, "
-        "so the better writer is the choice. The default moved to gpt-6-luna on 2026-09-22 "
-        "for price; that comparison is of its predecessor and has not been repeated."
+        "Prose a hiring manager reads, written from the candidate's profile, resume and "
+        "background write-ups, which the model must not embroider. Measured 2026-11-29 with "
+        "api.run_answer_eval on 30 of the owner's real questions, judged by claude-opus-5-5 "
+        "against the rubric: on the same request claude-sonnet-5-5 at low effort scored 3.7 "
+        "overall and would advance 23 of 24 written answers, claude-haiku-5-5 3.2 and 20 of 27, "
+        "and the previous request on Haiku 2.6 and 15 of 28. Sonnet costs about $0.004 an answer "
+        "batched with the shared prefix cached, Haiku about $0.0002. Output covers thinking at "
+        "low effort: Haiku used up to 1,141 tokens on one answer."
     ),
     structured=StructuredOutput.JSON_SCHEMA,
     batched=True,
-    max_output_tokens=1200,
-    est_prompt_tokens=3500,
+    max_output_tokens=2000,
+    # The candidate section is most of it: about 9,000 tokens for the owner
+    # with ten background write-ups, cached across one person's batch.
+    est_prompt_tokens=9000,
     effort_preference=("none", "minimal", "low"),
-    candidates=("gpt-6-luna",),
+    candidates=("claude-sonnet-5-5",),
 )
 
 

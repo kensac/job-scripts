@@ -18,11 +18,12 @@ re-drafted now.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from typing import Any
 
 from api import ai, budget, db, user_settings
 from api.apply import writes as application_writes
-from api.apply.drafting import Draft, Writer, draft_input, resume_text, writer
+from api.apply.drafting import Draft, Writer, answer_text, draft_input, resume_text, writer
 from api.board import visibility
 from api.budget import load_config
 from api.model_calls import Payer
@@ -143,7 +144,7 @@ async def _batch_drafts(
             receipt.outcome = application_writes.apply_result(
                 user_id,
                 request,
-                parsed.answer if parsed is not None else None,
+                answer_text(parsed) if parsed is not None else None,
                 ai.batch_usage(result.usage),
                 "owner",
                 result.model if resumed else chosen.model,
@@ -172,6 +173,7 @@ def _draft_requests(
     postings: dict[str, str] = {}
     specs = []
     reserved = application_writes.reserve_task(task_id, user_id, rows)
+    form = _form_questions(user_id, [row["job_id"] for row in rows])
     for row in rows:
         request = reserved.get(f"{row['job_id']}|{row['key']}")
         if request is None:
@@ -183,13 +185,14 @@ def _draft_requests(
                 f"{row['job_id']}|{row['key']}",
                 w.instructions,
                 draft_input(
-                    w,
                     {
                         "question": request["question"],
                         "company": row["company"],
                         "title": row["title"],
                         "posting": postings[row["url"]],
-                    },
+                        "required": form.required.get((row["job_id"], row["key"])),
+                        "siblings": form.questions.get(row["job_id"], []),
+                    }
                 ),
                 Draft,
                 context=request,
@@ -212,7 +215,7 @@ async def _draft_live(
             task_id,
             user_id,
             spec.custom_id,
-            parsed.answer if parsed is not None else None,
+            answer_text(parsed) if parsed is not None else None,
             usage,
             config.key_source,
             config.model,
@@ -233,7 +236,7 @@ async def draft_rows(
     scheduled: bool = False,
 ) -> int:
     """Write a draft for each row (job_id, url, company, title, key,
-    question), for one person, from their resume and style: one half-price
+    question), for one person, from their candidate section and style: one half-price
     batch on the fleet's key, or live one at a time on their own. Returns
     how many drafts were written. Scheduled callers require batch transport
     on the shared key. Safe to run again from the top: a resumed task
@@ -256,6 +259,28 @@ async def draft_rows(
         _set_draft_progress(task_id, f"{len(specs)} draft(s) submitted (half price)", len(specs))
         return await _batch_drafts(task_id, user_id, specs, kind, resumed=False)
     return await _draft_live(task_id, user_id, specs, config, kind)
+
+
+@dataclass(frozen=True, slots=True)
+class _Form:
+    required: dict[tuple[int, str], bool]
+    questions: dict[int, list[str]]
+
+
+def _form_questions(user_id: int, job_ids: list[int]) -> _Form:
+    """Each question's required flag and every question on each job's form,
+    so a draft knows whether its box may stay empty and which stories the
+    form's other questions ask for."""
+    required: dict[tuple[int, str], bool] = {}
+    questions: dict[int, list[str]] = {}
+    for q in db.query(
+        "SELECT job_id, key, question, required FROM application_answers "
+        "WHERE user_id = %s AND job_id = ANY(%s) ORDER BY id",
+        (user_id, sorted(set(job_ids))),
+    ):
+        required[(q["job_id"], q["key"])] = q["required"]
+        questions.setdefault(q["job_id"], []).append(q["question"])
+    return _Form(required, questions)
 
 
 async def handle_application_draft(task_id: int, payload: dict[str, Any]) -> None:

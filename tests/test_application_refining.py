@@ -46,7 +46,7 @@ class TestRefining:
         )
         assert r.status_code == 200, r.text
         assert r.json()["draft"] == "Shorter draft."
-        assert "Current draft:\nFirst draft." in seen["input"]
+        assert "<current_draft>\nFirst draft.\n</current_draft>" in seen["input"]
         assert "make it shorter" in seen["input"]
         assert [(t["role"], t.get("kind")) for t in r.json()["turns"]] == [
             ("user", "edit"),
@@ -61,7 +61,7 @@ class TestRefining:
             json={"instruction": "mention Python"},
             headers=user_headers,
         )
-        assert "Earlier request from the applicant: make it shorter" in seen["input"]
+        assert "<earlier_request>make it shorter</earlier_request>" in seen["input"]
 
     def test_refining_without_a_key_is_a_402_not_a_500(self, client, user_headers, f, monkeypatch):
         from api import budget

@@ -276,6 +276,19 @@ class RefineBody(BaseModel):
     resume_id: int | None = None
 
 
+def _form_questions(user_id: int, job_id: int) -> list[str]:
+    """Every question on this job's form, so a rewrite knows what the form's
+    other boxes ask for."""
+    return [
+        r["question"]
+        for r in db.query(
+            "SELECT question FROM application_answers WHERE user_id = %s AND job_id = %s "
+            "ORDER BY id",
+            (user_id, job_id),
+        )
+    ]
+
+
 def _now() -> str:
     return datetime.datetime.now(datetime.UTC).isoformat()
 
@@ -293,8 +306,8 @@ async def refine_answer(
         (user.id, job_id, key),
     ):
         raise refuse(404, "NOT_FOUND", "unknown question")
-    resume = drafts.resume_text(user.id, body.resume_id)
-    if not resume:
+    w = drafts.writer(user.id, body.resume_id)
+    if w is None:
         raise refuse(400, "NO_RESUME", "add a resume under settings first")
     cfg = ai_access.require_config(user)
     instruction = {"role": "user", "kind": "instruction", "text": body.instruction, "at": _now()}
@@ -310,13 +323,16 @@ async def refine_answer(
     with budget.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):
         parsed, usage = await ai.parse(
             cfg,
-            drafts.instructions(drafts.writing_style(user.id)),
-            drafts.question_input(
-                held.question,
-                job["company"],
-                job["title"],
-                get_content(job["url"]) or "",
-                resume,
+            w.instructions,
+            drafts.draft_input(
+                {
+                    "question": held.question,
+                    "company": job["company"],
+                    "title": job["title"],
+                    "posting": get_content(job["url"]) or "",
+                    "required": held.required,
+                    "siblings": _form_questions(user.id, job_id),
+                },
                 draft=held.draft,
                 turns=held.turns[:-1],
                 instruction=body.instruction,
@@ -324,10 +340,12 @@ async def refine_answer(
             drafts.Draft,
         )
     budget.record_tokens(user.id, cfg.key_source, drafts.PURPOSE, cfg.model, usage)
-    if parsed is None:
+    answer = drafts.answer_text(parsed) if parsed is not None else ""
+    if parsed is None or (not answer and parsed.answer.strip()):
+        # A reply about its evidence rather than a rewrite keeps their draft.
         raise refuse(502, "NO_ANSWER", "the model returned no usable answer; try again")
     turns = [
-        {"role": "assistant", "kind": "refine", "text": parsed.answer, "at": _now()},
+        {"role": "assistant", "kind": "refine", "text": answer, "at": _now()},
     ]
     updated = db.query_one_as(
         Answer,
@@ -338,7 +356,7 @@ async def refine_answer(
          WHERE user_id = %s AND job_id = %s AND key = %s AND draft_revision = %s
         RETURNING {_ANSWER_COLS}
         """,
-        (parsed.answer, cfg.model, json.dumps(turns), user.id, job_id, key, held.draft_revision),
+        (answer, cfg.model, json.dumps(turns), user.id, job_id, key, held.draft_revision),
     )
     if updated is None:
         raise refuse(

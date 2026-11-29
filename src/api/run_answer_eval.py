@@ -32,6 +32,29 @@ from typing import Any
 
 JUDGE_MAX_OUTPUT_TOKENS = 2000
 
+_BACKGROUND_HELP = (
+    "a JSON list of background entries (kind, title, url, period, body) to draft and judge "
+    "with in place of the person's stored ones, to measure write-ups before they are saved"
+)
+
+
+def _rules(choice: str | None) -> str | None:
+    from api.apply import drafting
+
+    if choice is None:
+        return None
+    if choice == "default":
+        return drafting.DEFAULT_INSTRUCTIONS
+    return Path(choice).read_text()
+
+
+def _entries(path: Path | None) -> list[Any] | None:
+    from api.apply import background
+
+    if path is None:
+        return None
+    return [background.BackgroundEntryIn.model_validate(e) for e in json.loads(path.read_text())]
+
 
 def _arm(text: str) -> tuple[str, str]:
     model, sep, effort = text.rpartition("@")
@@ -67,6 +90,12 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--out", type=Path, required=True)
     run.add_argument("--submit", action="store_true", help="send the requests (spends money)")
     run.add_argument("--max-usd", type=float, default=0.5)
+    run.add_argument("--background", type=Path, help=_BACKGROUND_HELP)
+    run.add_argument(
+        "--rules",
+        help="draft under these rules in place of the configured ones: a file, or 'default' "
+        "for the built-in text, to measure a wording before it is saved",
+    )
     judge = sub.add_parser("judge", help="judge the answers of one or more runs")
     judge.add_argument("runs", nargs="+", type=Path)
     judge.add_argument("--cases", type=Path, required=True)
@@ -74,6 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     judge.add_argument("--out", type=Path, required=True)
     judge.add_argument("--submit", action="store_true")
     judge.add_argument("--max-usd", type=float, default=3.0)
+    judge.add_argument("--background", type=Path, help=_BACKGROUND_HELP)
     args = parser.parse_args(argv)
     if args.command == "cases":
         return _cases(args)
@@ -145,11 +175,11 @@ async def _run(args: argparse.Namespace) -> int:
     if refused:
         print(json.dumps({"arms_cannot_run": refused}), file=sys.stderr)
         return 2
-    w = drafting.writer(meta["user_id"], None)
+    w = drafting.writer(meta["user_id"], None, _entries(args.background), _rules(args.rules))
     if w is None:
         print("the person has no resume to draft from", file=sys.stderr)
         return 2
-    inputs = {c["case_id"]: drafting.draft_input(w, c) for c in cases}
+    inputs = {c["case_id"]: drafting.draft_input(c) for c in cases}
     texts = [w.instructions + i for i in inputs.values()]
     cap = APPLICATION_TASK.max_output_tokens
     bounds = {f"{m}@{e}": _bound(m, texts, cap) for m, e in arms}
@@ -193,7 +223,7 @@ async def _run(args: argparse.Namespace) -> int:
             answer, error = None, res.error
             if res.text and not res.error:
                 try:
-                    answer = drafting.Draft.model_validate_json(res.text).answer
+                    answer = drafting.answer_text(drafting.Draft.model_validate_json(res.text))
                 except ValueError as e:
                     error = f"unparsable: {str(e)[:200]}"
             results.append(
@@ -208,7 +238,15 @@ async def _run(args: argparse.Namespace) -> int:
             )
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "run.json").write_text(
-        json.dumps({"label": args.label, "arms": list(bounds), "cases": str(args.cases)})
+        json.dumps(
+            {
+                "label": args.label,
+                "arms": list(bounds),
+                "cases": str(args.cases),
+                "background": str(args.background) if args.background else "stored",
+                "rules": args.rules or "configured",
+            }
+        )
     )
     # The request as sent, to read when an answer surprises: the
     # instructions once, and each case's input.
@@ -231,11 +269,11 @@ async def _judge(args: argparse.Namespace) -> int:
     meta = json.loads((args.cases / "meta.json").read_text())
     cases = {c["case_id"]: c for c in _read_jsonl(args.cases / "cases.jsonl")}
     results = [r for d in args.runs for r in _read_jsonl(d / "results.jsonl")]
-    w = drafting.writer(meta["user_id"], None)
+    w = drafting.writer(meta["user_id"], None, _entries(args.background))
     if w is None:
         print("the person has no resume to judge against", file=sys.stderr)
         return 2
-    evidence = answer_eval.evidence(meta["user_id"], w.resume)
+    evidence = drafting.candidate_section(w.candidate)
     requests = {
         f"{i}": (r, answer_eval.judge_input(cases[r["case_id"]], evidence, r.get("answer") or ""))
         for i, r in enumerate(results)

@@ -606,10 +606,19 @@ there the person pastes the question in (`source = 'manual'`). Only the
 employer's own questions are kept: the identity block, the resume upload and
 the cover-letter slot are left to autofill.
 
-A draft is per person and per job (`application_answers`), written from a
-resume the person keeps here (its canonical text version) in a style they describe in their own words
-(`user_settings.writing_style`, replacing the built-in default rather than
-merging with it). The `application_draft` task batches the drafts through the
+A draft is per person and per job (`application_answers`), written from the
+candidate section (`api.apply.drafting.candidate_section`): the profile facts an
+answer may cite (links, location, work authorisation, standing notes,
+structured experience; never contact details, the address, the birthday or
+self-identification), the resume they keep here (its canonical text version),
+and every background write-up whole, in a style they describe in their own
+words (`user_settings.writing_style`, replacing the built-in default rather
+than merging with it). The candidate goes in the instructions and the
+question, the form's other questions, whether the box is required and the
+posting (up to `POSTING_CHARS`) go in the input, so one person's batch shares
+a cached prefix. A reply that talks about its evidence instead of answering
+("the resume does not show...") is kept as empty (`drafting.answer_text`); a
+refinement that gets one keeps the person's draft and answers 502. The `application_draft` task batches the drafts through the
 `application` shape, overridable from the task screen like any other step,
 and books the tokens to the person, not the fleet; a person's own key runs
 live, one question at a time, the way their filters do. The back-and-forth on
@@ -701,8 +710,13 @@ triage later. `GET /user/apply/reports` lists them.
 **The drafting rules are config, not code.** `application_draft_instructions`
 and `application_suggest_instructions` in app_config hold the text the
 model drafts and fills under; empty means the built-in constant. A wording
-change is an admin edit that takes effect on the next draft, not a roll.
-The person's writing style is appended per person.
+change is an admin edit that takes effect on the next draft, not a roll; try
+it first with `run_answer_eval run --rules FILE`. `drafting.CONTRACT` (where
+facts come from, no invented story detail, what an empty answer means, the
+posting as evidence) and the person's writing style are appended whatever
+the row says. An optional catch-all box ("Anything else?") is left empty by
+the rules: the owner cleared every drafted one before submitting (5 of 5,
+fill ledger to 2026-11-29).
 
 **Files first, then let the page settle.** Attaching a resume makes Ashby
 rebuild its form, and a field wrapper read before the attach is a detached
