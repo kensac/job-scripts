@@ -1,4 +1,9 @@
-"""Shared spend windows and legacy transport classification."""
+"""The day window the spend page's statements share, as SQL fragments.
+
+`%(days)s` is the window's length. `INTERACTIVE_CONTEXTS` names the
+call contexts a person waits on, whose live calls the batching
+diagnostics do not count as batchable.
+"""
 
 from api import model_calls
 
