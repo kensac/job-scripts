@@ -96,7 +96,7 @@ def test_every_stale_row_is_written_across_batches_and_sparse_ids(f, monkeypatch
     and ids far apart make every slice and the last partial one count."""
     from core.catalog import observations
 
-    monkeypatch.setattr(observations, "_BATCH", 2)
+    monkeypatch.setattr(observations, "_ROWS_PER_TRANSACTION", 2)
     f.make_source("off", active=False)
     jobs = [f.make_job(source="off") for _ in range(5)]
     # Ingest upserts spend ids; leave a gap far wider than any old range.

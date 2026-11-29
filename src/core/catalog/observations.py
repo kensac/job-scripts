@@ -1,14 +1,33 @@
-"""Source observations and the stored availability projection."""
+"""Source observations and the stored availability projection.
+
+Each pull appends what changed about the postings its source lists
+(`source_observations`: appeared, reappeared, filtered, unlisted,
+not_listed), and an administrator's correction is one more observation under
+CORRECTION_SOURCE. Whether a posting is available is derived from those
+observations (AVAILABLE) and stored on `jobs.available`, which readers query
+(IS_AVAILABLE). This module is that column's only writer: it refreshes the rows
+a pull or a correction touched, and an hourly reconcile catches what no
+observation announces.
+"""
 
 from __future__ import annotations
 
 from collections import Counter
-from typing import TYPE_CHECKING, LiteralString
+from typing import TYPE_CHECKING, Any, LiteralString
 
 from core.pool import connection, pool, transaction
 
 if TYPE_CHECKING:
     from core.fetching.posting import JobPosting
+
+# Rows per transaction for a catalog write that walks many jobs, so no
+# transaction holds row locks on more than this many.
+_ROWS_PER_TRANSACTION = 500
+
+# Canonical lock order for multi-row writes to jobs and listings: UTF-8 code-point
+# order matches Python str.sort() and prevents deadlocks (36 ingest deadlocks in
+# the 60 days to 2026-10-04 before unifying lock order).
+_LOCK_ORDER: LiteralString = 'COLLATE "C"'
 
 # Whether listings row `{listing}` appeared on its source's latest pull. A pull
 # refreshes every row it lists older than refresh_hours, so a listed row is never
@@ -26,6 +45,13 @@ LISTED_NOW: LiteralString = (
 )
 
 
+# The kinds that say a source lists the posting and its title pattern kept it.
+_ADMITTED = frozenset({"appeared", "reappeared"})
+
+# Synthetic source name for admin corrections; no row in `sources` uses it.
+CORRECTION_SOURCE = "admin"
+
+
 def set_active(job_id: int, active: bool) -> bool:
     """Record an admin availability correction under CORRECTION_SOURCE and update
     jobs.available in the same transaction (jobs.active is frozen). Returns False
@@ -40,11 +66,6 @@ def set_active(job_id: int, active: bool) -> bool:
         _refresh_available(conn, [job_id], skip_locked=False)
         return True
 
-
-_ADMITTED = frozenset({"appeared", "reappeared"})
-
-# Synthetic source name for admin corrections; no row in `sources` uses it.
-CORRECTION_SOURCE = "admin"
 
 # Read at query time so toggling source_title_patterns_enabled never rewrites history.
 # Defaults to 'true' when unseeded, matching api.config (pinned by test_source_observations.py).
@@ -131,9 +152,11 @@ def _refresh_available(conn, ids: list[int], skip_locked: bool) -> int:
 def refresh_available(ids: list[int]) -> int:
     """Refresh jobs.available in per-batch transactions to bound row-lock duration."""
     written = 0
-    for start in range(0, len(ids), _BATCH):
+    for start in range(0, len(ids), _ROWS_PER_TRANSACTION):
         with transaction(), connection() as conn:
-            written += _refresh_available(conn, ids[start : start + _BATCH], skip_locked=False)
+            written += _refresh_available(
+                conn, ids[start : start + _ROWS_PER_TRANSACTION], skip_locked=False
+            )
     return written
 
 
@@ -160,9 +183,11 @@ def reconcile_available() -> int:
             ).fetchall()
         ]
     written = 0
-    for start in range(0, len(stale), _BATCH):
+    for start in range(0, len(stale), _ROWS_PER_TRANSACTION):
         with transaction(), connection() as conn:
-            written += _refresh_available(conn, stale[start : start + _BATCH], skip_locked=True)
+            written += _refresh_available(
+                conn, stale[start : start + _ROWS_PER_TRANSACTION], skip_locked=True
+            )
     return written
 
 
@@ -184,7 +209,7 @@ def observe(
     """
     posting_by_url = {posting.url: posting for posting in postings if posting.url}
     with pool.connection() as conn:
-        last_observation_by_job = {
+        last_kind_by_job = {
             observation["job_id"]: observation["kind"]
             for observation in conn.execute(
                 "SELECT DISTINCT ON (job_id) job_id, kind FROM source_observations "
@@ -195,48 +220,17 @@ def observe(
         listed_jobs = conn.execute(
             "SELECT id, url FROM jobs WHERE url = ANY(%s)", (list(posting_by_url),)
         ).fetchall()
-        observation_rows: list[tuple[str, int, str]] = []
-        for job in listed_jobs:
-            posting = posting_by_url[job["url"]]
-            previous_kind = last_observation_by_job.pop(job["id"], None)
-            if not posting.active:
-                observed_kind = "unlisted"
-            elif job["url"] not in kept:
-                observed_kind = "filtered"
-            elif previous_kind is None:
-                observed_kind = "appeared"
-            elif previous_kind in _ADMITTED:
-                continue
-            else:
-                observed_kind = "reappeared"
-            if observed_kind != previous_kind:
-                observation_rows.append((job["url"], job["id"], observed_kind))
+        observation_rows = _listed_changes(listed_jobs, posting_by_url, kept, last_kind_by_job)
         if absence == "unlisted":
-            # Close currently available rows owned by this source that were never
-            # observed before (carried forward from frozen jobs.active), or nothing
-            # would close them. Only rows stored available, so closed history stays.
-            observation_rows += [
-                (job["url"], job["id"], absence)
-                for job in conn.execute(
-                    "SELECT j.id, j.url FROM jobs j WHERE j.source = %s AND j.available "
-                    "AND j.url <> ALL(%s) AND NOT EXISTS (SELECT 1 FROM source_observations o "
-                    "WHERE o.job_id = j.id AND o.source = %s)",
-                    (source, list(posting_by_url), source),
-                ).fetchall()
-            ]
+            observation_rows += _never_observed_left_out(conn, source, list(posting_by_url))
         if absence:
-            missing_job_ids = [
-                job_id
-                for job_id, previous_kind in last_observation_by_job.items()
-                if previous_kind in _ADMITTED or previous_kind == "filtered"
-            ]
-            if missing_job_ids:
-                observation_rows += [
-                    (job["url"], job["id"], absence)
-                    for job in conn.execute(
-                        "SELECT id, url FROM jobs WHERE id = ANY(%s)", (missing_job_ids,)
-                    ).fetchall()
-                ]
+            listed_ids = {job["id"] for job in listed_jobs}
+            last_kind_of_unlisted = {
+                job_id: kind
+                for job_id, kind in last_kind_by_job.items()
+                if job_id not in listed_ids
+            }
+            observation_rows += _gone_since_seen(conn, last_kind_of_unlisted, absence)
     # Foreign-key share locks on `jobs` follow URL code-point order (_LOCK_ORDER).
     observation_rows.sort(key=lambda row: row[0])
     if observation_rows:
@@ -251,9 +245,69 @@ def observe(
     return dict(Counter(kind for _, _, kind in observation_rows))
 
 
-_BATCH = 500
+def _listed_changes(
+    listed_jobs: list[dict[str, Any]],
+    posting_by_url: dict[str, JobPosting],
+    kept: set[str],
+    last_kind_by_job: dict[int, str],
+) -> list[tuple[str, int, str]]:
+    """(url, job id, kind) for each listed posting whose kind differs from the
+    source's last observation of it. An admitted posting listed again records
+    nothing."""
+    rows: list[tuple[str, int, str]] = []
+    for job in listed_jobs:
+        posting = posting_by_url[job["url"]]
+        previous_kind = last_kind_by_job.get(job["id"])
+        if not posting.active:
+            observed_kind = "unlisted"
+        elif job["url"] not in kept:
+            observed_kind = "filtered"
+        elif previous_kind is None:
+            observed_kind = "appeared"
+        elif previous_kind in _ADMITTED:
+            continue
+        else:
+            observed_kind = "reappeared"
+        if observed_kind != previous_kind:
+            rows.append((job["url"], job["id"], observed_kind))
+    return rows
 
-# Canonical lock order for multi-row writes to jobs and listings: UTF-8 code-point
-# order matches Python str.sort() and prevents deadlocks (36 ingest deadlocks in
-# the 60 days to 2026-10-04 before unifying lock order).
-_LOCK_ORDER: LiteralString = 'COLLATE "C"'
+
+def _never_observed_left_out(
+    conn: Any, source: str, listed_urls: list[str]
+) -> list[tuple[str, int, str]]:
+    """Unlisted rows for the source's postings stored available that a complete
+    pull left out and that no observation has ever covered.
+
+    Such a row's availability was carried forward from frozen jobs.active, so
+    no observation would otherwise close it. Only rows stored available, so
+    closed history stays."""
+    return [
+        (job["url"], job["id"], "unlisted")
+        for job in conn.execute(
+            "SELECT j.id, j.url FROM jobs j WHERE j.source = %s AND j.available "
+            "AND j.url <> ALL(%s) AND NOT EXISTS (SELECT 1 FROM source_observations o "
+            "WHERE o.job_id = j.id AND o.source = %s)",
+            (source, listed_urls, source),
+        ).fetchall()
+    ]
+
+
+def _gone_since_seen(
+    conn: Any, last_kind_of_unlisted: dict[int, str], absence: str
+) -> list[tuple[str, int, str]]:
+    """`absence` rows for the postings this pull did not list whose last
+    observation said the source listed them (admitted or filtered)."""
+    gone_job_ids = [
+        job_id
+        for job_id, previous_kind in last_kind_of_unlisted.items()
+        if previous_kind in _ADMITTED or previous_kind == "filtered"
+    ]
+    if not gone_job_ids:
+        return []
+    return [
+        (job["url"], job["id"], absence)
+        for job in conn.execute(
+            "SELECT id, url FROM jobs WHERE id = ANY(%s)", (gone_job_ids,)
+        ).fetchall()
+    ]

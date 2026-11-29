@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING, Literal
 from psycopg import errors, sql
 
 from core.catalog.observations import (
-    _BATCH,
     _LOCK_ORDER,
+    _ROWS_PER_TRANSACTION,
     IS_AVAILABLE,
     set_active,
 )
@@ -37,11 +37,19 @@ def _ensure_table() -> None:
         logger.info("jobs catalog table missing; skipping catalog upserts")
 
 
+# One posting as _UPSERT_POSTING binds it: url, raw_url, company, title,
+# locations, terms, source, date_posted.
+type _PostingRow = tuple[str, str, str, str, list[str], list[str], str, datetime.datetime | None]
+
+
 def upsert_postings(postings: list[JobPosting], source: str) -> int:
+    """Add or update the catalog row of every posting a pull listed, and return
+    how many postings had a url. A stored company or title is kept unless it is
+    empty or the row is a person's upload, which the feed takes over."""
     _ensure_table()
     if not _TABLE_READY or not postings:
         return 0
-    posting_rows = [
+    posting_rows: list[_PostingRow] = [
         (
             p.url,
             p.raw_url or p.url,
@@ -61,8 +69,8 @@ def upsert_postings(postings: list[JobPosting], source: str) -> int:
     # Deterministic ordering + small per-transaction batches + a deadlock retry
     # keep fleet workers from deadlocking each other on the jobs unique index.
     posting_rows.sort(key=lambda row: row[0])
-    for start in range(0, len(posting_rows), _BATCH):
-        _upsert_batch(posting_rows[start : start + _BATCH])
+    for start in range(0, len(posting_rows), _ROWS_PER_TRANSACTION):
+        _upsert_batch(posting_rows[start : start + _ROWS_PER_TRANSACTION])
     return len(posting_rows)
 
 
@@ -124,7 +132,7 @@ def fill_source_company(source: str, company: str) -> int:
     """Names the source's nameless rows with the company the source names,
     and returns how many it named. Only empty rows are written, so a company
     a feed or an administrator stored is never replaced and a second call
-    writes nothing. Each chunk of _BATCH rows is one statement, locked
+    writes nothing. Each chunk of _ROWS_PER_TRANSACTION rows is one statement, locked
     in url order (_LOCK_ORDER), because ingest upserts the same urls."""
     company = company.strip()
     if not company:
@@ -140,10 +148,10 @@ def fill_source_company(source: str, company: str) -> int:
                 )
                 UPDATE jobs SET company = %s FROM locked WHERE jobs.id = locked.id
                 """,
-                (source, _BATCH, company),
+                (source, _ROWS_PER_TRANSACTION, company),
             ).rowcount
         named += written
-        if written < _BATCH:
+        if written < _ROWS_PER_TRANSACTION:
             return named
 
 
@@ -221,67 +229,68 @@ def record_extraction(
         conn.execute("UPDATE posting_uploads SET status = 'done' WHERE job_id = %s", (job_id,))
 
 
-def _upsert_batch(batch: list[tuple], retries: int = 3) -> None:
+# Uploads a pull will take over (source becomes the feed's, the SET below):
+# read before the upsert, because afterwards they no longer say upload. Driven
+# by upload rows not yet done, which is none almost always.
+_UPLOADS_TAKEN_OVER = (
+    "SELECT p.job_id FROM posting_uploads p JOIN jobs j ON j.id = p.job_id "
+    "WHERE p.status <> 'done' AND j.source = 'upload' AND j.url = ANY(%s)"
+)
+
+# A row is written only when the update would change it. Rewriting every listed
+# row was 1.33M updates in 36 hours on a 605k-row catalog, 5.7 GB of WAL, while
+# the feeds put back 5,336 postings (pg_stat_statements and job_listing_events,
+# 2026-10-03). The NOT EXISTS is the SET below evaluated against the stored
+# row, so it must change whenever the SET does. It filters in the SELECT rather
+# than in a WHERE on DO UPDATE because DO UPDATE locks, and logs, the
+# conflicting row even when its WHERE refuses the update.
+_UPSERT_POSTING = """
+    INSERT INTO jobs (url, raw_url, company, title, locations, terms, source,
+                      available, date_posted)
+    SELECT v.url, v.raw_url, v.company, v.title, v.locations, v.terms, v.source,
+           true, v.date_posted
+    FROM (VALUES (%s::text, %s::text, %s::text, %s::text, %s::text[], %s::text[],
+                  %s::text, %s::timestamptz))
+        AS v (url, raw_url, company, title, locations, terms, source, date_posted)
+    WHERE NOT EXISTS (
+        SELECT 1 FROM jobs j
+        WHERE j.url = v.url
+          AND (CASE WHEN j.source = 'upload' OR j.company = ''
+                    THEN v.company ELSE j.company END,
+               CASE WHEN j.source = 'upload' OR j.title = ''
+                    THEN v.title ELSE j.title END,
+               v.locations, v.terms,
+               COALESCE(j.date_posted, v.date_posted),
+               CASE WHEN j.source = 'upload' THEN v.source ELSE j.source END)
+              IS NOT DISTINCT FROM
+              (j.company, j.title, j.locations, j.terms,
+               j.date_posted, j.source)
+    )
+    ON CONFLICT (url) DO UPDATE SET
+        company = CASE WHEN jobs.source = 'upload' OR jobs.company = ''
+                       THEN EXCLUDED.company ELSE jobs.company END,
+        title = CASE WHEN jobs.source = 'upload' OR jobs.title = ''
+                     THEN EXCLUDED.title ELSE jobs.title END,
+        locations = EXCLUDED.locations,
+        terms = EXCLUDED.terms,
+        date_posted = COALESCE(jobs.date_posted, EXCLUDED.date_posted),
+        source = CASE WHEN jobs.source = 'upload'
+                      THEN EXCLUDED.source ELSE jobs.source END
+"""
+
+
+def _upsert_batch(batch: list[_PostingRow], retries: int = 3) -> None:
+    """Upsert one url-ordered chunk in one transaction, retrying a deadlock."""
     for attempt in range(retries):
         try:
             with pool.connection() as conn, conn.cursor() as cur:
-                # Uploads this pull will take over (source becomes the feed's,
-                # the SET below): read before the upsert, because afterwards
-                # they no longer say upload. Driven by upload rows not yet
-                # done, which is none almost always.
                 taken = [
                     r["job_id"]
                     for r in cur.execute(
-                        "SELECT p.job_id FROM posting_uploads p JOIN jobs j ON j.id = p.job_id "
-                        "WHERE p.status <> 'done' AND j.source = 'upload' AND j.url = ANY(%s)",
-                        ([row[0] for row in batch],),
+                        _UPLOADS_TAKEN_OVER, ([row[0] for row in batch],)
                     ).fetchall()
                 ]
-                # A row is written only when the update would change it.
-                # Rewriting every listed row was 1.33M updates in 36 hours on
-                # a 605k-row catalog, 5.7 GB of WAL, while the feeds put back
-                # 5,336 postings (pg_stat_statements and job_listing_events,
-                # 2026-10-03). The NOT EXISTS is the SET below evaluated
-                # against the stored row, so it must change whenever the SET
-                # does. It filters in the SELECT rather than in a WHERE on DO
-                # UPDATE because DO UPDATE locks, and logs, the conflicting
-                # row even when its WHERE refuses the update.
-                cur.executemany(
-                    """
-                INSERT INTO jobs (url, raw_url, company, title, locations, terms, source,
-                                  available, date_posted)
-                SELECT v.url, v.raw_url, v.company, v.title, v.locations, v.terms, v.source,
-                       true, v.date_posted
-                FROM (VALUES (%s::text, %s::text, %s::text, %s::text, %s::text[], %s::text[],
-                              %s::text, %s::timestamptz))
-                    AS v (url, raw_url, company, title, locations, terms, source, date_posted)
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM jobs j
-                    WHERE j.url = v.url
-                      AND (CASE WHEN j.source = 'upload' OR j.company = ''
-                                THEN v.company ELSE j.company END,
-                           CASE WHEN j.source = 'upload' OR j.title = ''
-                                THEN v.title ELSE j.title END,
-                           v.locations, v.terms,
-                           COALESCE(j.date_posted, v.date_posted),
-                           CASE WHEN j.source = 'upload' THEN v.source ELSE j.source END)
-                          IS NOT DISTINCT FROM
-                          (j.company, j.title, j.locations, j.terms,
-                           j.date_posted, j.source)
-                )
-                ON CONFLICT (url) DO UPDATE SET
-                    company = CASE WHEN jobs.source = 'upload' OR jobs.company = ''
-                                   THEN EXCLUDED.company ELSE jobs.company END,
-                    title = CASE WHEN jobs.source = 'upload' OR jobs.title = ''
-                                 THEN EXCLUDED.title ELSE jobs.title END,
-                    locations = EXCLUDED.locations,
-                    terms = EXCLUDED.terms,
-                    date_posted = COALESCE(jobs.date_posted, EXCLUDED.date_posted),
-                    source = CASE WHEN jobs.source = 'upload'
-                                  THEN EXCLUDED.source ELSE jobs.source END
-                        """,
-                    batch,
-                )
+                cur.executemany(_UPSERT_POSTING, batch)
                 # A pull that lists an upload's url takes the row over, and
                 # the feed's text replaces the extraction: the upload is done.
                 # The jobs rows it changed are locked by this transaction.
