@@ -1,4 +1,11 @@
-"""Identity-neutral execution of one immutable custom-filter snapshot."""
+"""Judging postings against one custom-filter snapshot, for whoever runs it.
+
+A person's filter run (tasks.filtering.personal_runs) and a managed board run
+(tasks.managed_boards) both come here: `execute_live` makes one call per
+posting, `execute_batch` submits provider batches and, once the task is
+resumed, records what they answered. Who pays, the budget, progress and what
+happens when a chunk completes are the caller's, passed in as ExecutionHooks.
+"""
 
 from __future__ import annotations
 
@@ -85,6 +92,8 @@ def fallback_config(cfg: ai.AIConfig, purpose: str = FILTER_PURPOSE) -> ai.AICon
 
 @dataclass(frozen=True)
 class FilterSnapshot:
+    """What a custom filter asks, as the run that judges it was given it."""
+
     name: str
     prompt: str
     on_ambiguous: str
@@ -148,7 +157,10 @@ async def execute_live(
     hooks: ExecutionHooks,
     decided: set[str] | None = None,
 ) -> None:
-    """`decided`, when the caller already read it for these jobs and this
+    """Judge each job with one live call, as many at once as the limiter
+    allows, skipping the decided ones and any without a page of its own.
+
+    `decided`, when the caller already read it for these jobs and this
     model, is used as read: a caller that froze pages only for the jobs it
     found undecided must skip exactly those it did not freeze."""
     # One read of each for the whole run, before the first paid call. Per job,
@@ -239,6 +251,8 @@ def frozen_page(job: dict[str, Any]) -> Page | None:
 
 
 def result_label(unavailable: int, name: str) -> str:
+    """The progress label for a collected chunk, naming the postings left
+    without page text for a later cycle."""
     return f"{name}; {unavailable} without content, awaiting a later cycle" if unavailable else name
 
 
@@ -249,6 +263,10 @@ async def prepare_content(
     cancelled: Callable[[], bool],
     refresh_page: Callable[..., Awaitable[tuple[Page | None, Any]]] = verdicts.refresh_page,
 ) -> tuple[dict[str, Page], int]:
+    """The page of every job that has one stored or can fetch one now, and
+    how many are still without. A page that keeps coming back empty is not
+    fetched again yet (verdicts.fetch_parked_urls). The count is kept on the
+    task so a resumed chunk reports it."""
     contents = get_contents([job["url"] for job in jobs])
     missing = [job for job in jobs if job["url"] not in contents]
     parked = verdicts.fetch_parked_urls([job["url"] for job in missing])
@@ -294,26 +312,21 @@ async def execute_batch(
     collect: Callable[..., Awaitable[list[Any]]] = collect_pending,
     submit: Callable[..., Awaitable[list[Any]]] = submit_or_collect,
 ) -> None:
+    """Submit the jobs that have a page in `contents` as provider batches and
+    park the task, or, when the task resumes holding batch work, record each
+    answer that landed. `cfg` is None only on that resume: the batch rows
+    already say which model answered."""
     from core.batch import structured_response_spec
 
-    existing = has_batch_work(task_id)
+    resuming = has_batch_work(task_id)
     cache_policy = None
-    if not existing and purpose == MANAGED_BOARD_PURPOSE and cfg:
-        known = providers.model(cfg.model)
-        # The Anthropic transport honours no_cache too (anthropic_batches), so a
-        # board that falls back there writes no cache either. Gemini needs no
-        # policy: its caching is implicit and charges no write (gemini_batches).
-        if (
-            known
-            and (known.supports_explicit_prompt_cache or cfg.provider == "anthropic")
-            and not db.get_config("managed_board_cache_writes_enabled")
-        ):
-            cache_policy = "no_cache"
+    if not resuming and purpose == MANAGED_BOARD_PURPOSE and cfg:
+        cache_policy = _managed_board_cache_policy(cfg)
     instructions = build_custom_decision_instructions(snapshot.prompt, snapshot.on_ambiguous)
     effort = filter_effort(cfg) if cfg else None
     specs, by_url = [], {}
     for job in jobs:
-        if existing:
+        if resuming:
             by_url[job["url"]] = job
             continue
         page = contents.pop(job["url"], None)
@@ -336,7 +349,7 @@ async def execute_batch(
         )
         by_url[job["url"]] = job
     total = len(jobs)
-    if not specs and not existing:
+    if not specs and not resuming:
         hooks.progress(0, total, "no content-ready jobs; waiting for a later cycle")
         if complete_without_submission:
             hooks.complete()
@@ -345,7 +358,7 @@ async def execute_batch(
         0,
         total,
         "collecting submitted batches"
-        if existing
+        if resuming
         else f"batch of {len(specs)} submitted (half price)",
     )
 
@@ -356,7 +369,7 @@ async def execute_batch(
         payer=hooks.payer,
         fallback_from=cfg.fallback_from if cfg else None,
     )
-    if existing:
+    if resuming:
         logger.info("Task %s: collecting previously submitted results", task_id)
         results = await collect(task_id, hook)
     else:
@@ -399,6 +412,22 @@ async def execute_batch(
     hooks.complete()
 
 
+def _managed_board_cache_policy(cfg: ai.AIConfig) -> str | None:
+    """The prompt-cache policy for a managed board's batch: "no_cache" when
+    cache writes are switched off and the provider would otherwise write one."""
+    known = providers.model(cfg.model)
+    # The Anthropic transport honours no_cache too (anthropic_batches), so a
+    # board that falls back there writes no cache either. Gemini needs no
+    # policy: its caching is implicit and charges no write (gemini_batches).
+    if (
+        known
+        and (known.supports_explicit_prompt_cache or cfg.provider == "anthropic")
+        and not db.get_config("managed_board_cache_writes_enabled")
+    ):
+        return "no_cache"
+    return None
+
+
 @dataclass
 class _Collected:
     """What one pending result writes, decided before anything is written."""
@@ -409,12 +438,14 @@ class _Collected:
     verdict: verdicts.Verdict | None = None
 
 
-def _plan(
+def _decide(
     result: Any,
     snapshot: FilterSnapshot,
     by_url: dict[str, dict[str, Any]],
     hooks: ExecutionHooks,
 ) -> _Collected:
+    """What one collected result writes: its verdict when the answer parsed,
+    a failed verdict otherwise, and nothing for a request it cannot place."""
     url = result.custom_id
     context = (result.request.context or {}) if result.request else {}
     stored = FilterSnapshot.from_mapping(context.get("filter") or snapshot.__dict__)
@@ -471,7 +502,7 @@ def _collect_chunk(
         collected = []
         for result, receipt in zip(results, receipts, strict=True):
             if receipt.pending:
-                planned = _plan(result, snapshot, by_url, hooks)
+                planned = _decide(result, snapshot, by_url, hooks)
                 receipt.outcome = planned.outcome
                 collected.append(planned)
         written = [p.verdict for p in collected if p.verdict is not None]
@@ -490,10 +521,11 @@ def _collect_one(
     by_url: dict[str, dict[str, Any]],
     hooks: ExecutionHooks,
 ) -> None:
+    """`_collect_chunk` for one result, in its own transaction."""
     with consume_result(task_id, result) as receipt:
         if not receipt.pending:
             return
-        planned = _plan(result, snapshot, by_url, hooks)
+        planned = _decide(result, snapshot, by_url, hooks)
         receipt.outcome = planned.outcome
         if planned.verdict:
             verdicts.record_ai_verdict(planned.verdict)
