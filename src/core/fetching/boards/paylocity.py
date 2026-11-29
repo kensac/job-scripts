@@ -8,8 +8,8 @@ from urllib.parse import urlparse
 
 from core.fetching.boards.common import (
     Board,
-    _get,
     iso_posted_timestamp,
+    paced_get,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -38,7 +38,7 @@ def read_paylocity(url: str, company: str) -> list[JobPosting]:
     text as JobPosting JSON-LD, so the static tier reads it. Internal
     postings are not public and are skipped.
     """
-    resp = _get(url)
+    resp = paced_get(url)
     resp.raise_for_status()
     start = resp.text.find(_PAGE_DATA)
     if start < 0:

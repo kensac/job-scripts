@@ -7,7 +7,7 @@ from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
-from core.fetching.boards.common import Board, _get, posting_from_listing
+from core.fetching.boards.common import Board, paced_get, posting_from_listing
 from core.fetching.posting import JobPosting
 
 TRINET_HOST = "app.trinethire.com"
@@ -46,7 +46,7 @@ def read_trinet(url: str, company: str) -> list[JobPosting]:
     company that does not exist answers 404. The posting page is server
     rendered, so the static tier reads its text.
     """
-    resp = _get(url, headers={"Accept": "text/html"})
+    resp = paced_get(url, headers={"Accept": "text/html"})
     resp.raise_for_status()
     soup = BeautifulSoup(resp.text, "html.parser")
     table = soup.select_one("table.job-list tbody")

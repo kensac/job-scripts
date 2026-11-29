@@ -9,8 +9,8 @@ from urllib.parse import urlparse
 from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     Board,
-    _get,
     location_label,
+    paced_get,
     posting_from_listing,
     url_segments,
 )
@@ -70,7 +70,7 @@ def read_comeet(url: str, company: str) -> list[JobPosting]:
     positions and fails the pull. A position marked internal is for
     employees and is skipped.
     """
-    resp = _get(url, headers={"Accept": "text/html"})
+    resp = paced_get(url, headers={"Accept": "text/html"})
     resp.raise_for_status()
     found = _COMEET_POSITIONS.search(resp.text)
     if not found:

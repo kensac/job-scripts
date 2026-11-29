@@ -8,8 +8,8 @@ from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
     PartialPull,
-    _get,
     location_label,
+    paced_get,
     posting_from_listing,
     tenant_label,
 )
@@ -24,7 +24,7 @@ def read_bamboohr(url: str, company: str) -> list[JobPosting]:
     page, which fails as JSON. The posting page is a script shell, so its
     text comes from the browser tier.
     """
-    resp = _get(url, allow_redirects=False)
+    resp = paced_get(url, allow_redirects=False)
     resp.raise_for_status()
     if resp.status_code != 200:
         raise ValueError(f"BambooHR answered {resp.status_code} for {url}")

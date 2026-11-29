@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup, Tag
 
 from core.fetching.boards.common import (
     PartialPull,
-    _get,
+    paced_get,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -39,7 +39,7 @@ def read_avature(url: str, company: str) -> list[JobPosting]:
     incomplete = False
     page_url: str | None = url
     while page_url:
-        resp = _get(page_url)
+        resp = paced_get(page_url)
         if resp.status_code == 406 and seen:
             # Past the window (below); the rest are unseen, not closed.
             raise PartialPull(list(seen.values()))

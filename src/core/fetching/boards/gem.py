@@ -7,8 +7,8 @@ from urllib.parse import urlparse
 from core.fetching.ats import greenhouse_text
 from core.fetching.boards.common import (
     Board,
-    _get,
     iso_posted_timestamp,
+    paced_get,
     posting_from_listing,
     url_segments,
 )
@@ -23,7 +23,7 @@ def read_gem(url: str, company: str) -> list[JobPosting]:
     on Function Health (29) and Bilt (19) on 2026-10-16. A row is Greenhouse's
     job shape without the company.
     """
-    resp = _get(url)
+    resp = paced_get(url)
     resp.raise_for_status()
     out = []
     for j in resp.json():

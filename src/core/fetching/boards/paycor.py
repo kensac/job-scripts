@@ -8,9 +8,9 @@ from urllib.parse import urlparse
 from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     Board,
-    _get,
-    _xml,
     iso_posted_timestamp,
+    paced_get,
+    parse_board_xml,
     posting_from_listing,
     query_value,
 )
@@ -50,9 +50,9 @@ def read_paycor(url: str, company: str) -> list[JobPosting]:
     client has answers 404. The feed's `generator` names the client, but as
     the client spells its account, so the source names the company.
     """
-    resp = _get(url, headers={"Accept": "application/atom+xml"})
+    resp = paced_get(url, headers={"Accept": "application/atom+xml"})
     resp.raise_for_status()
-    root = _xml(resp.content)
+    root = parse_board_xml(resp.content)
     if root.tag != f"{_ATOM}feed":
         raise ValueError(f"not an Atom feed: {resp.content[:200]!r}")
     out: list[JobPosting] = []

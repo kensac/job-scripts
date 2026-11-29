@@ -7,8 +7,8 @@ from urllib.parse import quote, urlparse
 from core.fetching.ats.phenom import phenom_locale
 from core.fetching.boards.common import (
     PartialPull,
-    _post,
     iso_posted_timestamp,
+    paced_post,
     posting_from_listing,
 )
 from core.fetching.hosts import PHENOM_SEARCH
@@ -45,7 +45,7 @@ def read_phenom(url: str, company: str) -> list[JobPosting]:
     seen: dict[str, JobPosting] = {}
     offset = total = 0
     while True:
-        resp = _post(
+        resp = paced_post(
             f"{origin}/widgets",
             json={
                 "ddoKey": "refineSearch",

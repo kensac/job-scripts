@@ -8,7 +8,7 @@ from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _post,
+    paced_post,
     posting_from_listing,
     query_value,
     url_segments,
@@ -66,7 +66,7 @@ def read_recruitcrm(url: str, company: str) -> list[JobPosting]:
     rows: dict[str, dict] = {}
     offset = 0
     while True:
-        resp = _post(
+        resp = paced_post(
             f"https://{_RECRUITCRM_API}{_RECRUITCRM_LIST}",
             params={"account": page, "batch": "true"},
             json={"limit": _RECRUITCRM_PAGE, "offset": offset, "search_data": "", "onlyJobs": True},

@@ -7,7 +7,7 @@ import json
 from urllib.parse import parse_qs, urlparse
 
 from core.fetching.ats import clean_html, join
-from core.fetching.boards.common import Board, _get, posting_from_listing
+from core.fetching.boards.common import Board, paced_get, posting_from_listing
 from core.fetching.posting import JobPosting
 
 # The careers site's list call is on the API host; every page of the site
@@ -62,7 +62,7 @@ def read_hirebridge(url: str, company: str) -> list[JobPosting]:
     rows: list[dict] = []
     start = 1
     while True:
-        resp = _get(
+        resp = paced_get(
             f"https://{HIREBRIDGE_API}{HIREBRIDGE_LIST}",
             params={
                 "cid": cid,

@@ -9,8 +9,8 @@ from urllib.parse import urlparse
 from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     Board,
-    _get,
-    _xml,
+    paced_get,
+    parse_board_xml,
     posting_from_listing,
     url_segments,
 )
@@ -66,17 +66,17 @@ def read_jobvite(url: str, company: str) -> list[JobPosting]:
     slug = JOBVITE_BOARD.fullmatch(urlparse(url).path)
     if not slug:
         raise ValueError(f"not a Jobvite careers page: {url}")
-    page = _get(url, headers={"Accept": "text/html"})
+    page = paced_get(url, headers={"Accept": "text/html"})
     page.raise_for_status()
     company_id = _JOBVITE_COMPANY_ID.search(page.text)
     if not company_id:
         raise ValueError(f"no Jobvite company id on {url}")
-    resp = _get(
+    resp = paced_get(
         f"https://app.jobvite.com/CompanyJobs/Xml.aspx?c={company_id.group(1)}",
         headers={"Accept": "text/xml"},
     )
     resp.raise_for_status()
-    root = _xml(resp.content)
+    root = parse_board_xml(resp.content)
     if root.tag != "result":
         raise ValueError(f"not a Jobvite feed: {resp.content[:200]!r}")
     rows: dict[str, dict] = {}

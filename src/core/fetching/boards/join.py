@@ -9,8 +9,8 @@ from urllib.parse import urlparse
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _get,
     iso_posted_timestamp,
+    paced_get,
     posting_from_listing,
     url_segments,
 )
@@ -41,7 +41,7 @@ def join_board_of(url: str) -> tuple[Board, ...]:
 
 
 def _join_page(url: str, page: int) -> dict:
-    resp = _get(url, params={"page": str(page)} if page > 1 else None)
+    resp = paced_get(url, params={"page": str(page)} if page > 1 else None)
     resp.raise_for_status()
     found = _JOIN_DATA.search(resp.text)
     if not found:

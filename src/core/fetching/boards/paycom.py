@@ -9,8 +9,8 @@ from urllib.parse import urlparse
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _get,
-    _post,
+    paced_get,
+    paced_post,
     posting_from_listing,
     query_value,
 )
@@ -80,7 +80,7 @@ def read_paycom(url: str, company: str) -> list[JobPosting]:
     key = PAYCOM_BOARD.fullmatch(urlparse(url).path)
     if not key:
         raise ValueError(f"not a Paycom careers page: {url}")
-    page = _get(url, headers={"Accept": "text/html"})
+    page = paced_get(url, headers={"Accept": "text/html"})
     page.raise_for_status()
     found = _PAYCOM_CONFIG.search(page.text)
     if not found:
@@ -94,7 +94,7 @@ def read_paycom(url: str, company: str) -> list[JobPosting]:
     stated = 0
     skip = 0
     while True:
-        resp = _post(
+        resp = paced_post(
             f"{service}/api/ats/job-posting-previews/search",
             json={"skip": skip, "take": _PAYCOM_PAGE, "filtersForQuery": _PAYCOM_FILTERS},
             headers={"Authorization": config["sessionJWT"]},
