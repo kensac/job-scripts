@@ -17,7 +17,7 @@ from api import params as params_
 from api.auth import AuthedUser
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.problem import refuse
-from api.routers.admin.shared import require_admin
+from api.routers.admin.shared import count_of, require_admin
 
 router = APIRouter()
 
@@ -73,7 +73,7 @@ def list_job_list_feedback(
         clauses.append("b.slug = ANY(%(slugs)s)")
     args: dict[str, Any] = {"status": statuses, "slugs": slugs}
     where = " AND ".join(clauses)
-    total_row = db.query_one(
+    total = count_of(
         "SELECT COUNT(*) AS c FROM job_list_feedback f "
         f"JOIN managed_boards b ON b.id = f.managed_board_id WHERE {where}",
         args,
@@ -95,7 +95,7 @@ def list_job_list_feedback(
     return ListFeedbackInbox(
         nodes=nodes,
         page_info=page_info,
-        total_count=total_row["c"] if total_row else 0,
+        total_count=total,
         filters=params_.applied(status=statuses, list=slugs),
         filterable=["status", "list"],
     )
