@@ -4,7 +4,7 @@ from api.apply.fields import ApplicationOptions, Field_, ResolvedField
 from api.apply.options import pick_option, pick_options
 from api.apply.profile import DECLINE, Education, Experience, Profile, load_profile, profile_value
 from api.apply.resolver import resolve
-from api.apply.rules import normalize, rule_for
+from api.apply.rules import normalize, posting_specific, rule_for
 
 __all__ = [
     "DECLINE",
@@ -18,6 +18,7 @@ __all__ = [
     "normalize",
     "pick_option",
     "pick_options",
+    "posting_specific",
     "profile_value",
     "resolve",
     "rule_for",

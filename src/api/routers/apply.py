@@ -218,7 +218,14 @@ def _record_submitted_fields(
         entry = {**read, "final": final}
         entry["changed"] = submissions.changed(entry, names)
         fields.append(entry)
-        if sub and sub.remember and final and entry["kind"] != "file" and entry["label"]:
+        if (
+            sub
+            and sub.remember
+            and final
+            and entry["kind"] != "file"
+            and entry["label"]
+            and not apply.posting_specific(entry["label"])
+        ):
             db.execute(
                 """
                 INSERT INTO application_answer_bank (user_id, label, label_norm, kind, value)
