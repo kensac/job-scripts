@@ -14,6 +14,7 @@ from api import db
 from core.derivations import company_text
 from core.derivations import local_embeddings as core
 from tasks.derivations import local_embeddings
+from tasks.derivations.local_embeddings import profiles, texts
 from tests.factories import make_task
 
 CONTENT = "a long job description " * 20
@@ -191,7 +192,7 @@ def test_a_host_without_a_server_never_claims_the_kind():
     assert "embed_postings_local" not in claims.unmet_needs({core.URLS_ENV: "http://emb:8080"})
 
 
-def _direct(set_config, batch: int) -> dict[str, Any]:
+def _direct(set_config, batch: int) -> local_embeddings.RunCounts:
     """One run of the sweep, outside the handler, with batches of `batch`."""
     set_config("local_embed_batch", batch)
     return local_embeddings.run(make_task(local_embeddings.KIND, status="running"))
@@ -199,7 +200,7 @@ def _direct(set_config, batch: int) -> dict[str, Any]:
 
 def _run(monkeypatch, server) -> int:
     monkeypatch.setenv(core.URLS_ENV, "http://emb-a,http://emb-b")
-    monkeypatch.setattr(local_embeddings, "_session", lambda: server)
+    monkeypatch.setattr(local_embeddings.servers, "_session", lambda: server)
     task_id = make_task(local_embeddings.KIND, status="running")
     asyncio.run(local_embeddings.handle_embed_postings_local(task_id, {}))
     return task_id
@@ -236,7 +237,7 @@ def test_a_posting_every_server_errors_on_fails_for_the_run_only(f, monkeypatch,
             return super().post(url, json, timeout)
 
     monkeypatch.setenv(core.URLS_ENV, "http://emb-a,http://emb-b")
-    monkeypatch.setattr(local_embeddings, "_session", RefusesOne)
+    monkeypatch.setattr(local_embeddings.servers, "_session", RefusesOne)
     counts = _direct(set_config, 2000)
     assert counts["written"] == 1 and counts["failed"] == 1
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (good,))
@@ -280,7 +281,7 @@ def test_a_posting_two_servers_go_down_on_fails_without_stopping_the_run(
             return super().post(url, json, timeout)
 
     monkeypatch.setenv(core.URLS_ENV, "http://emb-a,http://emb-b,http://emb-c")
-    monkeypatch.setattr(local_embeddings, "_session", Crashes)
+    monkeypatch.setattr(local_embeddings.servers, "_session", Crashes)
     counts = _direct(set_config, 2000)
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (good,))
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (killer,)) is None
@@ -290,16 +291,16 @@ def test_a_posting_two_servers_go_down_on_fails_without_stopping_the_run(
 def test_a_page_whose_text_cannot_be_read_fails_alone(f, monkeypatch, set_config):
     _, good = f.make_ready_job(content=CONTENT)
     _, unreadable = f.make_ready_job(content=CONTENT + " lost")
-    resolve = local_embeddings.page_fetches.resolve
+    resolve = texts.page_fetches.resolve
 
     def flaky(rows, **kwargs):
         if any(row.get("url") == unreadable for row in rows):
-            raise local_embeddings.PayloadUnavailable("bundle missing")
+            raise texts.PayloadUnavailable("bundle missing")
         return resolve(rows, **kwargs)
 
-    monkeypatch.setattr(local_embeddings.page_fetches, "resolve", flaky)
+    monkeypatch.setattr(texts.page_fetches, "resolve", flaky)
     monkeypatch.setenv(core.URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(local_embeddings, "_session", FakeServer)
+    monkeypatch.setattr(local_embeddings.servers, "_session", FakeServer)
     counts = _direct(set_config, 2000)
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (good,))
     assert counts["failed"] == 1
@@ -310,23 +311,23 @@ def test_object_storage_not_answering_fails_the_run_rather_than_the_pages(monkey
         try:
             raise ConnectionError("storage unreachable")
         except ConnectionError as exc:
-            raise local_embeddings.PayloadUnavailable("unavailable") from exc
+            raise texts.PayloadUnavailable("unavailable") from exc
 
-    monkeypatch.setattr(local_embeddings.page_fetches, "resolve", down)
-    with pytest.raises(local_embeddings.PayloadUnavailable):
-        local_embeddings._readable([{"url": "u1"}, {"url": "u2"}])
+    monkeypatch.setattr(texts.page_fetches, "resolve", down)
+    with pytest.raises(texts.PayloadUnavailable):
+        texts.readable([{"url": "u1"}, {"url": "u2"}])
 
 
 def test_a_missing_bundle_member_is_the_pages_fault():
-    missing = local_embeddings.PayloadUnavailable("Payload bundle has no such member")
-    assert local_embeddings._page_fault(missing)
+    missing = texts.PayloadUnavailable("Payload bundle has no such member")
+    assert texts._page_fault(missing)
     try:
         raise TimeoutError("read timed out")
     except TimeoutError as exc:
         try:
-            raise local_embeddings.PayloadUnavailable("unavailable") from exc
-        except local_embeddings.PayloadUnavailable as outage:
-            assert not local_embeddings._page_fault(outage)
+            raise texts.PayloadUnavailable("unavailable") from exc
+        except texts.PayloadUnavailable as outage:
+            assert not texts._page_fault(outage)
 
 
 def test_an_unreadable_profile_sample_is_left_out_of_the_profile(f, monkeypatch):
@@ -337,15 +338,15 @@ def test_an_unreadable_profile_sample_is_left_out_of_the_profile(f, monkeypatch)
             "UPDATE jobs SET company = 'Acme Robotics', title = %s WHERE id = %s", (role, job_id)
         )
         urls.append(url)
-    resolve = local_embeddings.page_fetches.resolve
+    resolve = texts.page_fetches.resolve
 
     def one_lost(rows, **kwargs):
         if any(row.get("title") == "Data Analyst" for row in rows):
-            raise local_embeddings.PayloadUnavailable("bundle member missing")
+            raise texts.PayloadUnavailable("bundle member missing")
         return resolve(rows, **kwargs)
 
-    monkeypatch.setattr(local_embeddings.page_fetches, "resolve", one_lost)
-    local_embeddings.refresh_profiles({"acme robotics"})
+    monkeypatch.setattr(texts.page_fetches, "resolve", one_lost)
+    profiles.refresh_profiles({"acme robotics"})
     profile = db.query_one(
         "SELECT titles FROM company_text_profiles WHERE company_key = 'acme robotics'"
     )
@@ -424,16 +425,16 @@ def test_one_run_drains_the_backlog_visible_postings_first(f, monkeypatch, set_c
     f.upload(visible, f.make_user())
     hidden = [f.make_ready_job(content=CONTENT + f" hidden {i}")[1] for i in range(3)]
     monkeypatch.setenv(core.URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(local_embeddings, "_session", FakeServer)
+    monkeypatch.setattr(local_embeddings.servers, "_session", FakeServer)
     batches: list[list[str]] = []
-    select = local_embeddings.candidates
+    select = local_embeddings.batches.candidates
 
     def recorded(cap, below, skip=None):
         rows, unreadable, exhausted = select(cap, below, skip)
         batches.append([row["url"] for row in rows])
         return rows, unreadable, exhausted
 
-    monkeypatch.setattr(local_embeddings, "candidates", recorded)
+    monkeypatch.setattr(local_embeddings.batches, "candidates", recorded)
 
     counts = _direct(set_config, 1)
     stored = {r["url"] for r in db.query("SELECT url FROM posting_embeddings")}
@@ -459,7 +460,7 @@ def test_a_run_resumes_the_walk_where_the_last_one_left_it(f, monkeypatch, set_c
     ids, urls = zip(*(f.make_ready_job(content=CONTENT + f" {i}") for i in range(3)), strict=True)
     make_task(local_embeddings.KIND, {"below": ids[1]}, status="done")
     monkeypatch.setenv(core.URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(local_embeddings, "_session", FakeServer)
+    monkeypatch.setattr(local_embeddings.servers, "_session", FakeServer)
 
     _direct(set_config, 2000)
     stored = {r["url"] for r in db.query("SELECT url FROM posting_embeddings")}
@@ -474,15 +475,15 @@ def test_switching_the_sweep_off_stops_a_run_between_batches(f, monkeypatch, set
     for i in range(3):
         f.make_ready_job(content=CONTENT + f" {i}")
     monkeypatch.setenv(core.URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(local_embeddings, "_session", FakeServer)
-    store = local_embeddings._store
+    monkeypatch.setattr(local_embeddings.servers, "_session", FakeServer)
+    store = local_embeddings.storage.store
 
     def then_off(rows):
         stored = store(rows)
         set_config("local_embedding_enabled", False)
         return stored
 
-    monkeypatch.setattr(local_embeddings, "_store", then_off)
+    monkeypatch.setattr(local_embeddings.storage, "store", then_off)
     counts = _direct(set_config, 1)
     assert counts["batches"] == 1 and counts["written"] == 1
 
@@ -493,7 +494,7 @@ def test_the_next_batch_is_prepared_while_the_servers_embed_this_one(f, monkeypa
     for i in range(3):
         f.make_ready_job(content=CONTENT + f" hidden {i}")
     prepared = threading.Event()
-    prepare = local_embeddings._prepare
+    prepare = local_embeddings.batches.prepare
     calls = []
 
     def counting(*args, **kwargs):
@@ -510,9 +511,9 @@ def test_the_next_batch_is_prepared_while_the_servers_embed_this_one(f, monkeypa
             return super().post(url, json, timeout)
 
     server = WaitsForTheNextBatch()
-    monkeypatch.setattr(local_embeddings, "_prepare", counting)
+    monkeypatch.setattr(local_embeddings.batches, "prepare", counting)
     monkeypatch.setenv(core.URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(local_embeddings, "_session", lambda: server)
+    monkeypatch.setattr(local_embeddings.servers, "_session", lambda: server)
     counts = _direct(set_config, 1)
     assert counts["written"] == 4
     assert len(server.embedded) == 4, "the visible posting in flight is not selected again"
@@ -523,16 +524,16 @@ def test_an_unreadable_visible_posting_fails_once_in_a_run(f, monkeypatch, set_c
     f.upload(lost, f.make_user())
     for i in range(3):
         f.make_ready_job(content=CONTENT + f" hidden {i}")
-    resolve = local_embeddings.page_fetches.resolve
+    resolve = texts.page_fetches.resolve
 
     def flaky(rows, **kwargs):
         if any(row.get("url") == lost_url for row in rows):
-            raise local_embeddings.PayloadUnavailable("bundle member missing")
+            raise texts.PayloadUnavailable("bundle member missing")
         return resolve(rows, **kwargs)
 
-    monkeypatch.setattr(local_embeddings.page_fetches, "resolve", flaky)
+    monkeypatch.setattr(texts.page_fetches, "resolve", flaky)
     monkeypatch.setenv(core.URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(local_embeddings, "_session", FakeServer)
+    monkeypatch.setattr(local_embeddings.servers, "_session", FakeServer)
     # Two a batch: the unreadable posting shares batch 1 with a readable one
     # (a batch that stores nothing ends the run), and is in flight while
     # batch 2 is selected.
@@ -545,9 +546,10 @@ def test_a_stopped_preparation_reads_and_writes_nothing_more(f):
     stop = threading.Event()
     stop.set()
     assert (
-        local_embeddings._prepare(2000, local_embeddings._NO_CURSOR, {}, frozenset(), stop) is None
+        local_embeddings.batches.prepare(2000, local_embeddings._NO_CURSOR, {}, frozenset(), stop)
+        is None
     )
-    assert local_embeddings.refresh_profiles({"acme robotics"}, stop=stop) == 0
+    assert profiles.refresh_profiles({"acme robotics"}, stop=stop) == 0
     assert db.query("SELECT 1 FROM company_text_profiles") == []
 
 
@@ -555,7 +557,7 @@ def test_a_walk_exhausted_by_an_empty_batch_starts_again_from_the_top(f, monkeyp
     for i in range(2):
         f.make_ready_job(content=CONTENT + f" {i}")
     monkeypatch.setenv(core.URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(local_embeddings, "_session", FakeServer)
+    monkeypatch.setattr(local_embeddings.servers, "_session", FakeServer)
     _direct(set_config, 2)
     row = db.query_one(
         "SELECT payload FROM tasks WHERE kind = %s ORDER BY id DESC LIMIT 1",
@@ -580,7 +582,7 @@ def test_requests_to_the_embedding_servers_are_not_traced(f, monkeypatch, set_co
             return super().post(url, json, timeout)
 
     monkeypatch.setenv(core.URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(local_embeddings, "_session", Watching)
+    monkeypatch.setattr(local_embeddings.servers, "_session", Watching)
     _direct(set_config, 2000)
     assert traced == [False]
 
@@ -595,7 +597,7 @@ def test_a_server_that_times_out_hands_its_posting_back(f, monkeypatch, set_conf
             return super().post(url, json, timeout)
 
     monkeypatch.setenv(core.URLS_ENV, "http://emb-b,http://emb-a")
-    monkeypatch.setattr(local_embeddings, "_session", Stalls)
+    monkeypatch.setattr(local_embeddings.servers, "_session", Stalls)
     counts = _direct(set_config, 2000)
     assert counts["failed"] == 0
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (url,))
@@ -686,20 +688,20 @@ def test_a_company_profile_is_rebuilt_when_it_gains_titles(f):
         db.execute(
             "UPDATE jobs SET company = 'Acme Robotics', title = %s WHERE id = %s", (role, job_id)
         )
-    assert local_embeddings.refresh_profiles({"acme robotics"}) == 1
+    assert profiles.refresh_profiles({"acme robotics"}) == 1
     first = db.query_one(
         "SELECT titles FROM company_text_profiles WHERE company_key = 'acme robotics'"
     )
     assert first == {"titles": 3}
-    shared = local_embeddings.profiles({"acme robotics"})[0]["acme robotics"]
+    shared = profiles.read_profiles({"acme robotics"})[0]["acme robotics"]
     assert len(shared) == 2
-    assert local_embeddings.refresh_profiles({"acme robotics"}) == 0, "nothing new, nothing reread"
+    assert profiles.refresh_profiles({"acme robotics"}) == 0, "nothing new, nothing reread"
 
     job_id, _ = f.make_ready_job(content=_posting("Recruiter") * 2)
     db.execute(
         "UPDATE jobs SET company = 'Acme Robotics', title = 'Recruiter' WHERE id = %s", (job_id,)
     )
-    assert local_embeddings.refresh_profiles({"acme robotics"}) == 1
+    assert profiles.refresh_profiles({"acme robotics"}) == 1
 
 
 def test_a_rebuilt_profile_re_embeds_the_postings_it_now_strips(f, monkeypatch):
@@ -739,9 +741,9 @@ def test_a_profile_built_under_an_older_rule_is_rebuilt(f):
         db.execute(
             "UPDATE jobs SET company = 'Acme Robotics', title = %s WHERE id = %s", (role, job_id)
         )
-    assert local_embeddings.refresh_profiles({"acme robotics"}) == 1
+    assert profiles.refresh_profiles({"acme robotics"}) == 1
     db.execute("UPDATE company_text_profiles SET rule = %s", (company_text.PROFILE_RULE - 1,))
-    assert local_embeddings.refresh_profiles({"acme robotics"}) == 1
+    assert profiles.refresh_profiles({"acme robotics"}) == 1
     row = db.query_one("SELECT rule FROM company_text_profiles WHERE company_key = 'acme robotics'")
     assert row == {"rule": company_text.PROFILE_RULE}
 
