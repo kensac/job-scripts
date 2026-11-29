@@ -201,8 +201,7 @@ def test_the_aggregate_is_scoped_to_one_user(f, client):
             (uid,),
         )
 
-    resp = client.get("/v1/admin/companies?q=shared", headers=mine)
+    resp = client.get("/v1/admin/company", params={"key": "shared co"}, headers=mine)
     assert resp.status_code == 200, resp.text
-    items = [i for i in resp.json()["items"] if i["company_key"] == "shared co"]
-    assert items, resp.json()
-    assert items[0]["applications"]["n"] == 1, "the other user's three must not be counted"
+    company = resp.json()["company"]
+    assert company["applications"]["n"] == 1, "the other user's three must not be counted"

@@ -75,6 +75,9 @@ def _warm_admin_pages() -> None:
     wait for them (api.stale_cache)."""
     from api.analytics import assembly as source_analytics
     from api.routers.admin import (
+        catalog as admin_catalog,
+    )
+    from api.routers.admin import (
         health,
         job_profiles,
         ledger_stats,
@@ -93,6 +96,7 @@ def _warm_admin_pages() -> None:
             verdict, lambda verdict=verdict: posting_inspection._verdict_total(verdict)
         )
     health._content_mix.warm()
+    admin_catalog.open_postings.warm()
     source_analytics.TABLES.warm()
     debug_analytics._consistency.warm()
     job_profiles._population.warm()

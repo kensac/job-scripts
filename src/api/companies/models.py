@@ -6,6 +6,7 @@ import datetime
 
 from pydantic import BaseModel, Field
 
+from api.connections import PageInfo
 from api.rates import Rate
 
 
@@ -23,7 +24,6 @@ class _CompanyRow(_CompanyKeyed):
     comp_not_attempted: int
     applications_n: int
     last_applied_at: datetime.date | None
-    total_names: int
 
 
 class _CurrencyRow(_CompanyKeyed):
@@ -226,6 +226,22 @@ class Company(BaseModel):
     repost: CompanyRepost | None = None
 
 
+class ListedCompany(BaseModel):
+    """One company name as the list ranks it: the counts it sorts on. What
+    the name's postings, applications and replies say in detail is
+    `GET /admin/company`, read for the one name a person opens.
+
+    `comp_extracted_n` counts postings where our extractor found a pay range,
+    not what the company discloses. `applications` is the calling admin's,
+    zero when none."""
+
+    company_key: str
+    company_name: str
+    total_postings_seen: int
+    comp_extracted_n: int
+    applications: int
+
+
 class CompanyCoverage(BaseModel):
     """A company that has not replied may simply not have been READ yet.
     Silence is only evidence once the mailbox is classified, so the size of the
@@ -236,15 +252,22 @@ class CompanyCoverage(BaseModel):
     min_sample: int
 
 
-class CompanyList(BaseModel):
-    """`total_names` counts what the lenses show rather than the whole catalog:
-    same CTEs, same cuts, no page. `next_cursor` is an offset and says so."""
+class CompanyDetail(BaseModel):
+    """One company name in full, with the classification backlog its reply
+    figures depend on."""
 
-    items: list[Company]
-    has_more: bool
-    next_cursor: str | None
+    company: Company
     coverage: CompanyCoverage
-    total_names: int
+
+
+class CompanyList(BaseModel):
+    """A connection (api.connections). `total_count` counts what the lenses
+    show rather than the whole catalog: same CTEs, same cuts, no page."""
+
+    nodes: list[ListedCompany]
+    page_info: PageInfo
+    total_count: int
+    coverage: CompanyCoverage
     caveats: list[str]
     filters: dict[str, list[str]]
     filterable: list[str]

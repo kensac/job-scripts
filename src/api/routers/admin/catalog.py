@@ -13,10 +13,12 @@ from api import db, pagination, scoping, task_admission
 from api import params as params_
 from api.ai import verdicts
 from api.auth import AuthedUser
+from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.locations import LocationExtract, Place, store
 from api.problem import refuse
 from api.reports import ReportKind, report_kinds
 from api.routers.admin.shared import require_admin
+from api.stale_cache import Stale
 from api.updates import NonNullUpdate
 from core import catalog, verdict_reads
 
@@ -59,64 +61,150 @@ class PlacedLocation(BaseModel):
 
 
 class ClassifiedLocation(PlacedLocation):
-    """A list row, which also says when it was classified. The PUT does not
-    return this field, so the two shapes are two models rather than one with
-    a field that is sometimes there."""
+    """A list row, which also says when it was classified and how many open
+    postings carry the string. The PUT returns neither, so the two shapes are
+    two models rather than one with fields that are sometimes there."""
 
     classified_at: datetime.datetime
+    open_postings: int
 
 
 class ClassifiedLocations(BaseModel):
-    """`total` counts what the filters keep; `total_all` counts the whole
-    table, so the page can say "40 unplaced of 12,000" without a second
-    request."""
+    """A connection (api.connections). `total_count` counts what the filters
+    keep; `total_all` counts the whole table. `unplaced_count` is every string
+    the model could not place, and `unplaced_open_postings` the open postings
+    carrying one, which no location criterion can match until someone places
+    it: the size of the worklist in strings and in postings, whatever the
+    filters say."""
 
-    rows: list[ClassifiedLocation]
-    has_more: bool
-    offset: int
-    total: int
+    nodes: list[ClassifiedLocation]
+    page_info: PageInfo
+    total_count: int
     total_all: int
+    unplaced_count: int
+    unplaced_open_postings: int
     filters: dict[str, list[str]]
     filterable: list[str]
 
 
+# Open postings per location string. Counting them takes one pass over every
+# posting's locations, 3.6 s on production (2026-11-29), so the count is
+# served stale like the other catalog-wide admin figures.
+_OPEN_POSTINGS_SQL = f"""
+    SELECT btrim(loc) AS text, count(*) AS n
+    FROM jobs j, unnest(j.locations) AS loc
+    WHERE {catalog.IS_AVAILABLE.format(job="j")}
+    GROUP BY 1
+"""
+
+
+def _count_open_postings() -> dict[str, int]:
+    return {r["text"]: r["n"] for r in db.query(_OPEN_POSTINGS_SQL)}
+
+
+open_postings: Stale[dict[str, int]] = Stale(
+    _count_open_postings, lambda: int(db.get_config("admin_stats_cache_seconds"))
+)
+
+_UNPLACED = "country IS NULL AND NOT remote"
+
+_LOCATION_COLUMNS = "text, country, region, city, remote, places, model, classified_at"
+
+# The whole table is read newest first; classified_at and text are NOT NULL
+# and text is the key.
+_NEWEST = Keyset(
+    sort="classified_at",
+    sort_type="timestamptz",
+    tie="text",
+    tie_type="text",
+    descending=True,
+    nullable=False,
+)
+
+
+def _with_counts(rows: list[dict[str, Any]], counts: dict[str, int]) -> list[ClassifiedLocation]:
+    return [ClassifiedLocation(**r, open_postings=counts.get(r["text"], 0)) for r in rows]
+
+
 @router.get("/locations")
 def list_locations(
-    q: str | None = None,
+    first: int = Query(ge=1, le=MAX_FIRST),
+    after: str | None = None,
+    q: str | None = Query(default=None, max_length=200),
     unplaced: bool = False,
-    limit: int = 200,
-    offset: int = 0,
     user: AuthedUser = Depends(require_admin),
 ) -> ClassifiedLocations:
-    """The classified location strings, most recent first, paged; q searches
-    the text, unplaced narrows to strings the model could not place. total
-    counts what the filters keep, total_all the whole table."""
-    limit = max(1, min(limit, 1000))
-    offset = max(0, offset)
+    """The classified location strings as a connection; q searches the text.
+
+    Unplaced is a worklist, so it is ordered by what placing a string would
+    reach: most open postings first, then the text. Every other read is the
+    whole table, newest classification first."""
+    search = (q or "").strip()
+    query = {"q": search, "unplaced": unplaced}
+    position = decode_cursor(after, query) if after else None
+    counts = open_postings.get()
     where = ["true"]
-    params: dict[str, Any] = {"limit": limit + 1, "offset": offset}
-    if q:
+    params: dict[str, Any] = {}
+    if search:
         where.append("text ILIKE %(q)s")
-        params["q"] = f"%{q}%"
+        params["q"] = f"%{search}%"
     if unplaced:
-        where.append("country IS NULL AND NOT remote")
+        where.append(_UNPLACED)
     clause = " AND ".join(where)
-    rows = db.query_as(
-        ClassifiedLocation,
-        f"SELECT text, country, region, city, remote, places, model, classified_at "
-        f"FROM locations WHERE {clause} ORDER BY classified_at DESC, text "
-        f"LIMIT %(limit)s OFFSET %(offset)s",
-        params,
+    if unplaced:
+        # Ordered by a count the table does not hold, so the worklist (1,396
+        # strings on production, 2026-11-29) is read whole and cut here.
+        worklist = sorted(
+            _with_counts(
+                db.query(f"SELECT {_LOCATION_COLUMNS} FROM locations WHERE {clause}", params),
+                counts,
+            ),
+            key=lambda r: (-r.open_postings, r.text),
+        )
+        total = len(worklist)
+        if position is not None:
+            if not (
+                isinstance(position, list)
+                and len(position) == 2
+                and isinstance(position[0], int)
+                and isinstance(position[1], str)
+            ):
+                raise refuse(400, "INVALID_CURSOR", "the cursor is not from this query")
+            mark = (-position[0], position[1])
+            worklist = [r for r in worklist if (-r.open_postings, r.text) > mark]
+        nodes, page_info = page_of(
+            worklist[: first + 1], first, query, lambda r: [r.open_postings, r.text]
+        )
+    else:
+        after_clause = _NEWEST.after(position, params)
+        rows = db.query(
+            f"SELECT {_LOCATION_COLUMNS} FROM locations WHERE {clause} AND {after_clause} "
+            f"ORDER BY {_NEWEST.order_by()} LIMIT %(limit)s",
+            params | {"limit": first + 1},
+        )
+        nodes, page_info = page_of(
+            _with_counts(rows, counts),
+            first,
+            query,
+            lambda r: position_of(r.classified_at, r.text),
+        )
+        total_row = db.query_one(f"SELECT COUNT(*) AS c FROM locations WHERE {clause}", params)
+        total = total_row["c"] if total_row else 0
+    totals = db.query_one(
+        f"SELECT COUNT(*) AS total_all, COUNT(*) FILTER (WHERE {_UNPLACED}) AS unplaced "
+        "FROM locations"
     )
-    total = db.query_one(f"SELECT COUNT(*) AS c FROM locations WHERE {clause}", params)
-    total_all = db.query_one("SELECT COUNT(*) AS c FROM locations")
+    unplaced_texts = db.query(f"SELECT text FROM locations WHERE {_UNPLACED}")
     return ClassifiedLocations(
-        rows=rows[:limit],
-        has_more=len(rows) > limit,
-        offset=offset,
-        total=total["c"] if total else 0,
-        total_all=total_all["c"] if total_all else 0,
-        filters=params_.applied(q=[q] if q else [], unplaced=["true"] if unplaced else []),
+        nodes=nodes,
+        page_info=page_info,
+        total_count=total,
+        total_all=totals["total_all"] if totals else 0,
+        unplaced_count=totals["unplaced"] if totals else 0,
+        unplaced_open_postings=sum(counts.get(r["text"], 0) for r in unplaced_texts),
+        filters=params_.applied(
+            q=[search] if search else [], unplaced=["true"] if unplaced else []
+        ),
         filterable=["q", "unplaced"],
     )
 
