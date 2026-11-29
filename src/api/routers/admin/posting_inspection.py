@@ -8,12 +8,21 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import db, pagination, posting_path, sorting
+from api import db, posting_path, sorting
 from api import params as params_
 from api.ai import verdicts
 from api.auth import AuthedUser
 from api.board import column_filters as column_filters_
-from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
+from api.connections import (
+    MAX_FIRST,
+    Keyset,
+    PageInfo,
+    SortKey,
+    SortStack,
+    decode_cursor,
+    page_of,
+    position_of,
+)
 from api.problem import refuse
 from api.routers.admin.query_ledger import QueryRecord, query_records
 from api.routers.admin.shared import require_admin
@@ -95,18 +104,21 @@ _verdict_totals: StaleByKey[str, int] = StaleByKey(
 )
 
 
-# Sortable columns for the job aggregate. Values are looked up here, never
-# interpolated from the request, which is what keeps the ORDER BY safe.
-_POSTING_SORT_EXPRESSIONS = {
-    "last_seen": "last_seen",
-    "company": "lower(MAX(company))",
-    "job_title": "lower(MAX(job_title))",
-    "checks": "checks",
-    "passed": "passed",
-    "rejected": "rejected",
-    "failed": "failed",
-    "total_tokens": "total_tokens",
-    "url": "url",
+# Sortable columns of the rolled-up posting: key -> (expression over the
+# rollup's columns, its type for the cursor, whether it can be NULL). Values
+# are looked up here, never interpolated from the request, which is what
+# keeps the ORDER BY safe. Company and title are MAX() over the checks, NULL
+# when no check named one; the counts and the newest check never are.
+_POSTING_SORTS = {
+    "last_seen": ("last_seen", "timestamptz", False),
+    "company": ("lower(company)", "text", True),
+    "job_title": ("lower(job_title)", "text", True),
+    "checks": ("checks", "bigint", False),
+    "passed": ("passed", "bigint", False),
+    "rejected": ("rejected", "bigint", False),
+    "failed": ("failed", "bigint", False),
+    "total_tokens": ("total_tokens", "numeric", False),
+    "url": ("url", "text", False),
 }
 
 
@@ -143,11 +155,12 @@ class CheckedPosting(BaseModel):
 
 
 class CheckedPostings(BaseModel):
-    rows: list[CheckedPosting]
-    page: int
-    page_size: int
-    total: int
-    has_more: bool
+    """A connection (api.connections) over the checked postings, in the
+    order of the sort stack and then url."""
+
+    nodes: list[CheckedPosting]
+    page_info: PageInfo
+    total_count: int
     sort: str
     dir: str
     sorts: list[dict[str, str]]
@@ -175,42 +188,73 @@ _POSTING_TOTALS = """
 # on production (2026-10-13). The two arms of ledger_rows are read from their
 # tables: through the view, while its fetch arm was planned sealed, this was a
 # sort of every fetch (4.3 s) rather than a walk of its index.
+#
+# The order is a url's newest check, then url, as the grouped read orders
+# last_seen descending. After a cursor at (time, url), each arm reads the
+# rows past it; a url found there whose newest check is not past the cursor
+# (a later check, or one at the cursor's time with a url not after its url)
+# was ordered before the cursor, and is dropped.
 _NEWEST_ROWS = """
-    (SELECT url, created_at FROM ai_queries WHERE url IS NOT NULL
+    (SELECT url, created_at FROM ai_queries WHERE url IS NOT NULL {after}
      ORDER BY created_at DESC LIMIT %(n)s)
     UNION ALL
     (SELECT url, created_at FROM page_fetches
-     WHERE url IS NOT NULL AND method <> 'verification'
+     WHERE url IS NOT NULL AND method <> 'verification' {after}
      ORDER BY created_at DESC LIMIT %(n)s)
     ORDER BY created_at DESC, url LIMIT %(n)s
 """
+_PAST_CURSOR = (
+    "AND created_at <= %(seen)s::timestamptz "
+    "AND (created_at < %(seen)s::timestamptz OR url > %(url)s)"
+)
+_SEEN_SINCE = """
+    SELECT u.url FROM unnest(%(urls)s::text[]) AS u(url)
+    WHERE EXISTS (SELECT 1 FROM ai_queries q
+                  WHERE q.url = u.url AND (q.created_at > %(seen)s::timestamptz
+                    OR (q.created_at = %(seen)s::timestamptz AND u.url <= %(url)s)))
+       OR EXISTS (SELECT 1 FROM page_fetches f
+                  WHERE f.url = u.url AND f.method <> 'verification'
+                    AND (f.created_at > %(seen)s::timestamptz
+                      OR (f.created_at = %(seen)s::timestamptz AND u.url <= %(url)s)))
+"""
 
 
-def _newest_urls(offset: int, limit: int, verdict: str | None = None) -> list[str]:
-    """With a verdict, a url is kept only when it holds that verdict, checked
-    against its whole history; the window widens until the page is full."""
-    want = offset + limit
-    window = max(want * 4, 200)
+def _newest_urls(after: list | None, count: int, verdict: str | None = None) -> list[str]:
+    """Up to `count` urls by newest check, after the cursor position
+    (newest check, url). With a verdict, a url is kept only when it holds
+    that verdict, checked against its whole history; the window widens until
+    the page is full."""
+    window = max(count * 4, 200)
+    params: dict = {}
+    past = ""
+    if after is not None:
+        params = {"seen": after[0], "url": after[1]}
+        past = _PAST_CURSOR
     checked: set[str] = set()
-    held: set[str] = set()
+    kept: set[str] = set()
     while True:
-        rows = db.query(_NEWEST_ROWS, {"n": window})
+        rows = db.query(_NEWEST_ROWS.format(after=past), {**params, "n": window})
         urls = list(dict.fromkeys(r["url"] for r in rows))
-        if verdict is not None:
-            # A wider window repeats the narrower one; each url is checked once.
-            unchecked = [url for url in urls if url not in checked]
-            held.update(
-                r["url"]
-                for r in db.query(
-                    "SELECT u.url FROM unnest(%(urls)s::text[]) AS u(url) "
-                    f"WHERE {_VERDICT_HOLDS[verdict]}",
-                    {"urls": unchecked},
-                )
-            )
+        # A wider window repeats the narrower one; each url is checked once.
+        unchecked = [url for url in urls if url not in checked]
+        if unchecked:
+            passing = set(unchecked)
+            if after is not None:
+                passing -= {r["url"] for r in db.query(_SEEN_SINCE, {**params, "urls": unchecked})}
+            if verdict is not None:
+                passing = {
+                    r["url"]
+                    for r in db.query(
+                        "SELECT u.url FROM unnest(%(urls)s::text[]) AS u(url) "
+                        f"WHERE {_VERDICT_HOLDS[verdict]}",
+                        {"urls": sorted(passing)},
+                    )
+                }
+            kept.update(passing)
             checked.update(unchecked)
-            urls = [url for url in urls if url in held]
-        if len(urls) >= want or len(rows) < window:
-            return urls[offset:want]
+        urls = [url for url in urls if url in kept]
+        if len(urls) >= count or len(rows) < window:
+            return urls[:count]
         window *= 4
 
 
@@ -243,17 +287,16 @@ def _checked_posting(row: dict, give_up: int) -> CheckedPosting:
 
 @router.get("/jobs")
 def list_jobs(
+    first: int = Query(ge=1, le=MAX_FIRST),
+    after: str | None = None,
     q: str | None = None,
     config: str | None = None,
     verdict: str | None = None,
     sources: str | None = None,
     sort: str = "last_seen",
     dir: str = "desc",
-    page: int = 1,
-    page_size: int = 50,
     user: AuthedUser = Depends(require_admin),
 ) -> CheckedPostings:
-    paging = pagination.Page.from_params(page, page_size, maximum=500)
     ledger_filters = ["url IS NOT NULL"]
     params: dict = {}
     wanted_sources = params_.csv(sources)
@@ -282,39 +325,72 @@ def list_jobs(
         GROUP BY url
         {having}
     """
-    sorts = sorting.parse(sort, dir, _POSTING_SORT_EXPRESSIONS, "last_seen")
-    page_params = {**params, "limit": paging.size, "offset": paging.offset}
+    sorts = sorting.parse(sort, dir, _POSTING_SORTS, "last_seen")
+    query = {
+        "q": q or "",
+        "config": config or "",
+        "verdict": verdict or "",
+        "sources": wanted_sources,
+        "sorts": sorts,
+    }
+    position = decode_cursor(after, query) if after else None
+    # url is unique per row, so it ends every order; sorted by url already,
+    # it is not repeated.
+    keys = [
+        SortKey(
+            _POSTING_SORTS[s["key"]][0],
+            _POSTING_SORTS[s["key"]][1],
+            s["dir"] == "desc",
+            _POSTING_SORTS[s["key"]][2],
+        )
+        for s in sorts
+    ]
+    if sorts[-1]["key"] != "url":
+        keys.append(SortKey("url", "text", descending=False, nullable=False))
+    order = SortStack(tuple(keys))
     if len(ledger_filters) == 1 and sorts == [{"key": "last_seen", "dir": "desc"}]:
         # Walk the time index to find the page, then read history only for
         # those URLs. created_at is NOT NULL, so DESC has the same ordering
         # as DESC NULLS LAST and can use the existing index backwards.
-        # The id tiebreaker selects one row when a URL has equal timestamps;
-        # every check still contributes to that URL's reported totals.
+        # Every check still contributes to that URL's reported totals.
         verdict_tab = verdict if verdict in _VERDICT_HOLDS else None
         total = (
             _checked_urls.get()
             if verdict_tab is None
             else _verdict_totals.get(verdict_tab, lambda: _verdict_total(verdict_tab))
         )
-        urls = _newest_urls(paging.offset, paging.size, verdict_tab)
+        order.after(position, {})  # refuses a cursor of the wrong shape
+        urls = _newest_urls(position, first + 1, verdict_tab)
         rows = db.query(_RECENT_POSTINGS, {"urls": urls}) if urls else []
+        sort_values = [[r["last_seen"], r["url"]] for r in rows]
     else:
         total = _count(f"SELECT COUNT(*) AS c FROM ({rollup}) sub", params)
+        page_params = {**params, "limit": first + 1}
+        after_clause = order.after(position, page_params)
+        # Each node's position is read as the order computes it, so a
+        # cursor cannot disagree with the database's lower().
+        sort_columns = ", ".join(f"{k.expression} AS sort_{i}" for i, k in enumerate(keys))
         rows = db.query(
-            f"{rollup} ORDER BY {sorting.clause(sorts, _POSTING_SORT_EXPRESSIONS)}, url "
-            "LIMIT %(limit)s OFFSET %(offset)s",
+            f"SELECT posting.*, {sort_columns} FROM ({rollup}) posting WHERE {after_clause} "
+            f"ORDER BY {order.order_by()} LIMIT %(limit)s",
             page_params,
         )
+        sort_values = [[r.pop(f"sort_{i}") for i in range(len(keys))] for r in rows]
+    positions = {
+        r["url"]: order.position(values) for r, values in zip(rows, sort_values, strict=True)
+    }
+    nodes, page_info = page_of(rows, first, query, lambda r: positions[r["url"]])
     give_up = int(db.get_config("fetch_give_up_after_failures"))
     return CheckedPostings(
-        rows=[_checked_posting(r, give_up) for r in rows],
-        **paging.metadata(total),
+        nodes=[_checked_posting(r, give_up) for r in nodes],
+        page_info=page_info,
+        total_count=total,
         # Echoed so the UI can render the active sort without duplicating the
         # default, and sortable so it never has to guess the accepted keys.
         sort=sorts[0]["key"],
         dir=sorts[0]["dir"],
         sorts=sorts,
-        sortable=sorted(_POSTING_SORT_EXPRESSIONS),
+        sortable=sorted(_POSTING_SORTS),
     )
 
 
