@@ -9,6 +9,8 @@ these four was four of the nine exceptions on the import contract.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel
@@ -139,3 +141,31 @@ def resume_text(user_id: int, resume_id: int | None) -> str | None:
 
 def writing_style(user_id: int) -> str | None:
     return user_settings.writing_style(user_id)
+
+
+@dataclass(frozen=True, slots=True)
+class Writer:
+    """What every draft for one person is written from: the instructions
+    (rules and their style) and their resume. Built once per person and
+    shared by the sweep, the button and the evaluation
+    (api.run_answer_eval), so an evaluation measures the request production
+    sends."""
+
+    instructions: str
+    resume: str
+
+
+def writer(user_id: int, resume_id: int | None) -> Writer | None:
+    """None when the person has no resume text to write from."""
+    resume = resume_text(user_id, resume_id)
+    if not resume:
+        return None
+    return Writer(instructions(writing_style(user_id)), resume)
+
+
+def draft_input(w: Writer, case: Mapping[str, Any]) -> str:
+    """The request for one question. `case` carries question, company,
+    title and posting (the posting's page text, "" when none was read)."""
+    return question_input(
+        case["question"], case["company"], case["title"], case["posting"], w.resume
+    )
