@@ -113,6 +113,15 @@ _THREAD_SORTS = {
 }
 
 
+# Whether a conversation still needs somebody: it carries job-related mail
+# that reached no application. One aggregate, negated for the inverse filter
+# rather than written twice: two spellings of the same condition is how a
+# filter and its inverse stop being complements.
+_NEEDS_ATTENTION = (
+    "bool_or(ce.kind IS NOT NULL AND ce.kind <> 'not_job_related' AND cm.application_id IS NULL)"
+)
+
+
 class ThreadSummary(BaseModel):
     """A conversation as a row: when it ran, who was in it, and whether it
     still needs somebody.
@@ -172,18 +181,11 @@ def list_threads(
         where.append("(m.subject ILIKE %(q)s OR m.from_email ILIKE %(q)s)")
         params["q"] = f"%{q}%"
     predicate = " AND ".join(where)
-
-    # One predicate, negated rather than written twice: two spellings of the
-    # same condition is how a filter and its inverse stop being complements.
-    _CORRECTABLE = (
-        "bool_or(ce.kind IS NOT NULL AND ce.kind <> 'not_job_related' "
-        "AND cm.application_id IS NULL)"
-    )
     having = ""
     if needs_attention is True:
-        having = f"HAVING {_CORRECTABLE}"
+        having = f"HAVING {_NEEDS_ATTENTION}"
     elif needs_attention is False:
-        having = f"HAVING NOT {_CORRECTABLE}"
+        having = f"HAVING NOT {_NEEDS_ATTENTION}"
 
     base = f"""
         FROM email_messages m
@@ -197,7 +199,8 @@ def list_threads(
         GROUP BY {CONVERSATION_KEY_SQL}
         {having}
     """
-    total = db.query_one(f"SELECT count(*) AS n FROM (SELECT 1 {base}) s", params)
+    counted = db.query_one(f"SELECT count(*) AS n FROM (SELECT 1 {base}) s", params)
+    total = counted["n"] if counted else 0
     # Whitelisted, because these are aggregates concatenated into SQL and an
     # unknown value must fall back rather than reach the database.
     order = _THREAD_SORTS.get(sort, _THREAD_SORTS["last_activity_at"])
@@ -214,7 +217,7 @@ def list_threads(
                array_agg(DISTINCT m.from_email) FILTER (WHERE m.from_email IS NOT NULL)
                    AS participants,
                array_agg(DISTINCT ce.kind) FILTER (WHERE ce.kind IS NOT NULL) AS kinds,
-               {_CORRECTABLE} AS needs_attention,
+               {_NEEDS_ATTENTION} AS needs_attention,
                (array_agg(m.id ORDER BY m.sent_at DESC))[1] AS latest_message_id,
                max(cm.application_id) AS application_id
         {base}
@@ -225,6 +228,6 @@ def list_threads(
     )
     return Threads(
         threads=rows,
-        total=(total or {}).get("n", 0),
-        has_more=offset + len(rows) < (total or {}).get("n", 0),
+        total=total,
+        has_more=offset + len(rows) < total,
     )
