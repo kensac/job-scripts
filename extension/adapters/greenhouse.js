@@ -1,4 +1,4 @@
-import { commitControl, setNative } from "./dom";
+import { commitControl, setNative, until } from "./dom";
 import { alternatives } from "./alternatives";
 // Hosted and embedded Greenhouse forms use the same field reader. The
 // background worker fetches board questions because the page's content
@@ -131,8 +131,6 @@ export function createAdapter(context) {
         required: f ? f.required : /\*\s*$/.test(lab.innerText) || ctl.required,
         options: kind === "select" || kind === "multiselect" ? options : [],
         _ctl: ctl,
-        // The city search is the person's (see fill); the panel says so.
-        _person: name === "location",
       });
     }
     // What the API lists and the page shows without a label (the file input).
@@ -195,6 +193,75 @@ export function createAdapter(context) {
     el.click();
   };
 
+  const optionsOf = (ctl, shell) => [
+    ...document.querySelectorAll(`[id^="react-select-${CSS.escape(ctl.id)}-option-"], [class*="select__option"]`),
+  ].filter((o) => shell.contains(o) || o.id.startsWith(`react-select-${ctl.id}-option-`));
+  const searchLoading = (shell) =>
+    !!shell.querySelector('[class*="loading-indicator"]') ||
+    [...document.querySelectorAll('[class*="select__menu-notice"]')].some((n) => /loading/i.test(n.innerText));
+  // A search result must name the place; "NY" typed into the world's places
+  // brought Nyala, Sudan (Gusto, 2026-09-08). The result that also carries
+  // the state or country the person gave comes first.
+  function placeHit(opts, wants, want) {
+    const low = want.toLowerCase();
+    const texts = opts.map((o) => o.innerText.trim().toLowerCase());
+    const parts = wants.map((w) => w.toLowerCase()).flatMap((w) => w.split(",").map((s) => s.trim())).filter((s) => s && s !== low);
+    // The place itself: the first part of the fullest alternative.
+    const place = (wants[0] || "").split(",")[0].trim().toLowerCase();
+    return opts.find((o, i) => texts[i] === low) ||
+      opts.find((o, i) => texts[i].includes(place) && parts.some((part) => texts[i].includes(part))) ||
+      opts.find((o, i) => texts[i].includes(place));
+  }
+
+  // The location question (job-boards bundle, component za, read
+  // 2026-11-29). Typing sets react-select's text, and a debounced geocoder
+  // search (api-geocode-earth-proxy, layers=locality) starts a moment later
+  // and shows the loading indicator until its places arrive. Until then the
+  // menu still lists the last search's places. react-select shows only the
+  // places whose name contains the typed text, so "Jersey City, NJ, United
+  // States" lists none of the "Jersey City, New Jersey, United States" it
+  // found, and the next alternative is tried. Choosing a place resolves it
+  // and shows its name as the field's value, which is the answer.
+  async function pickLocation(field, ctl, value) {
+    const shell = shellOf(ctl);
+    const trace = [];
+    field._trace = trace;
+    if (!shell) {
+      trace.push("no shell");
+      return false;
+    }
+    const valueBox = shell.querySelector('[class*="select__value-container"]') || shell.querySelector(".select__control") || shell;
+    const wants = alternatives(value);
+    for (const want of wants) {
+      let searching = false;
+      const observer = new MutationObserver(() => { searching ||= searchLoading(shell); });
+      observer.observe(shell, { subtree: true, childList: true });
+      try {
+        // A press on the control toggles react-select's menu, so it is
+        // pressed only to open a closed one; typing reopens it as well.
+        if (ctl.getAttribute("aria-expanded") !== "true") gesture(valueBox);
+        ctl.focus();
+        setNative(ctl, want);
+        const searched = await until(context.operation, () => searching && !searchLoading(shell));
+        trace.push(`${want}: ${searched ? "searched" : "no search"}`);
+        if (!searched) continue;
+      } finally {
+        observer.disconnect();
+      }
+      const opts = optionsOf(ctl, shell);
+      const hit = placeHit(opts, wants, want);
+      trace.push(`options:${opts.length}${hit ? "" : " none match"}`);
+      if (!hit) continue;
+      const chosen = hit.innerText.trim();
+      gesture(hit);
+      const took = await until(context.operation, () => current({ _ctl: ctl, kind: "select" }) === chosen);
+      trace.push(took ? "chosen" : "choice not shown");
+      return took;
+    }
+    keydown(ctl, "Escape", 27);
+    return false;
+  }
+
   async function pickReactSelect(field, ctl, value, search) {
     const shell = shellOf(ctl);
     const trace = [];
@@ -205,9 +272,7 @@ export function createAdapter(context) {
     }
     const controlEl = shell.querySelector(".select__control") || shell;
     const valueBox = shell.querySelector('[class*="select__value-container"]') || controlEl;
-    const menuOptions = () => [
-      ...document.querySelectorAll(`[id^="react-select-${CSS.escape(ctl.id)}-option-"], [class*="select__option"]`),
-    ].filter((o) => shell.contains(o) || o.id.startsWith(`react-select-${ctl.id}-option-`));
+    const menuOptions = () => optionsOf(ctl, shell);
     const opened = () => ctl.getAttribute("aria-expanded") === "true" || menuOptions().length > 0;
     const waitOpen = async (label, ms) => {
       for (let i = 0; i < ms / 150 && !opened(); i++) await sleep(150);
@@ -221,9 +286,7 @@ export function createAdapter(context) {
     // So it is typed into at once, and the options are waited for until
     // they come, or the spinner has come and gone with none, or eight
     // seconds pass; two seconds at least.
-    const loading = () =>
-      !!shell.querySelector('[class*="loading-indicator"]') ||
-      [...document.querySelectorAll('[class*="select__menu-notice"]')].some((n) => /loading/i.test(n.innerText));
+    const loading = () => searchLoading(shell);
     for (const want of wants) {
       const low = want.toLowerCase();
       let open = false;
@@ -263,18 +326,9 @@ export function createAdapter(context) {
       }
       trace.push(`options:${opts.length}${sawLoading ? " after loading" : ""}`);
       const texts = opts.map((o) => o.innerText.trim().toLowerCase());
-      const parts = wants.map((w) => w.toLowerCase()).flatMap((w) => w.split(",").map((s) => s.trim())).filter((s) => s && s !== low);
-      // The place itself: the first part of the fullest alternative.
-      const place = (wants[0] || "").split(",")[0].trim().toLowerCase();
-      const hit =
-        opts.find((o, i) => texts[i] === low) ||
-        // A search result must name the place; "NY" typed into the world's
-        // places brought Nyala, Sudan (Gusto, 2026-09-08). The result that
-        // also carries the state or country the person gave comes first.
-        (search
-          ? opts.find((o, i) => texts[i].includes(place) && parts.some((part) => texts[i].includes(part))) ||
-            opts.find((o, i) => texts[i].includes(place))
-          : opts.find((o, i) => texts[i].startsWith(low)));
+      const hit = search
+        ? placeHit(opts, wants, want)
+        : opts.find((o, i) => texts[i] === low) || opts.find((o, i) => texts[i].startsWith(low));
       if (hit) {
         gesture(hit);
         await sleep(300);
@@ -310,11 +364,7 @@ export function createAdapter(context) {
     await context.operation.checkpoint();
     const ctl = field._ctl;
     if (!ctl || !ctl.isConnected) return false;
-    // The city search is left to the person for now: on Gusto's form,
-    // 2026-09-08, three attempts at its geocoder each chose wrong or lost the
-    // menu, and a wrong city on a submitted application costs more than a
-    // box to type in. It stays on the todo list the panel shows.
-    if (field.key === "location") return false;
+    if (field.key === "location" && isReactSelect(ctl)) return pickLocation(field, ctl, value);
     if (ctl.type === "file") {
       if (!file) return false;
       const dt = new DataTransfer();
