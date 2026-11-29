@@ -240,10 +240,10 @@ sent as a digest (`core.batch.specs.wire_id`), and collection maps it back
 through the request it answers or, when collecting later, the submitting
 task's `batch_requests` rows.
 
-**Two vendors' batches run here: OpenAI and Anthropic.** `core.batch` picks
-the transport from the model's provider at submission, and from the batch id
-afterwards: an Anthropic id starts `msgbatch_`, so status and collection need
-no lookup. `core.batch.anthropic_batches` owns that vendor's protocol and
+**Three vendors' batches run here: OpenAI, Anthropic and Gemini.** `core.batch`
+picks the transport from the model's provider at submission, and from the
+batch id afterwards (`core.batch.holder`): an Anthropic id starts `msgbatch_`
+and a Gemini name starts `batches/`, so status and collection need no lookup. `core.batch.anthropic_batches` owns that vendor's protocol and
 returns the same `BatchResult` and `BatchProgress` shapes, with usage in the
 Responses receipt shape: cache reads and writes are counted inside
 `input_tokens`, as OpenAI counts them, so consumers and `core.pricing` read
@@ -281,9 +281,34 @@ too when an accepted batch's requests come back refused for exhaustion: on
 2026-10-31 batches accepted before the billing hard limit returned 33,365.
 A submission a provider accepts clears its mark.
 
+`core.batch.gemini_batches` owns Gemini's native Batch API over REST (the
+OpenAI-compatible batch endpoint cannot upload or download files). Its rules:
+
+- Each wave is one JSONL file uploaded through the File API; each line names
+  its request by a `key` (`specs.wire_id`, so a url past 512 characters goes
+  under a digest) and the result file carries the key back. Collection maps
+  keys through the submitting task's `batch_requests` rows, and a key that
+  maps to no request is kept with an error.
+- Structured output is `responseJsonSchema`; effort is
+  `thinkingConfig.thinkingLevel`, checked against the model's declared set
+  before anything is sent, and an unset effort takes the datasheet default
+  rather than the vendor's (`high` on gemini-4-neon).
+- `usageMetadata` becomes the Responses receipt: thinking tokens are billed as
+  output, so they are added into `output_tokens` and kept as
+  `reasoning_tokens`. Caching is implicit with no write charge, so the
+  managed-board `no_cache` policy needs nothing here.
+- The vendor's `SUCCEEDED`, `FAILED`, `CANCELLED` and `EXPIRED` map to the
+  poller's terminal states; a cancelled or failed job keeps the answers it
+  finished, an expired one has none, and the job's own error is stored.
+- **A batch is given up on only at its vendor's completion window**
+  (`core.batch.completion_window_seconds(batch_id)`): 24 hours for OpenAI and
+  Anthropic, 48 for Gemini, whose 24-hour target is best effort. The poll's
+  overdue check, the orphan sweep and the parked-task alert each judge a batch
+  by its own vendor's window.
+
 Another vendor's batches need their own module beside it and an entry in
-`core.batch_capabilities` and `tasks.batch_policy`. A vendor that offers
-batches is not one this application can collect.
+`core.batch_capabilities.TRANSPORTS`, which `tasks.batch_policy` reads. A vendor
+that offers batches is not one this application can collect.
 
 Location classification uses `classify_locations_max_output_tokens` for new
 submissions. The task model screen and fleet budget estimate read the same

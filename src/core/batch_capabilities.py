@@ -2,6 +2,11 @@
 
 from core import providers
 
+# The vendors whose batch protocol core.batch implements, each collected on the
+# server's own key for that vendor. A compatible live API does not make
+# another vendor's batch protocol or credentials interchangeable.
+TRANSPORTS = ("openai", "anthropic", "gemini")
+
 
 def vendor_support(model: str) -> bool | None:
     declared = providers.model(model)
@@ -26,9 +31,6 @@ def unavailable_reason(model: str) -> str | None:
         return "provider does not support batching this model"
     if supported is None:
         return "batch support for this model is unverified"
-    # A vendor's batches run only where this application implements its
-    # protocol (core.batch): a compatible live API does not make another
-    # vendor's batch protocol or credentials interchangeable.
-    if provider not in ("openai", "anthropic"):
+    if provider not in TRANSPORTS:
         return "provider batch transport is not implemented in this application"
     return None

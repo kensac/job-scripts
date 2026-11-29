@@ -194,6 +194,12 @@ reasoning values are per **model**, not per provider.
 
 `None` means nobody looked it up. Never zero, never "same as the other one".
 
+**An announced price change is declared, not edited in on the day.** A model's
+`Rates.changes` lists later tier sets with the UTC time each takes effect, each
+with its own dated source, and `core.pricing.tiers_in_force` picks the set for
+the call's time. A caller that does not pass the time prices at the set in
+force on the wall clock, which is when the call is recorded.
+
 **Cost is priced once, at call time, in one place.** Prices change, so deriving
 cost on read rewrites history. There is one spend ledger, grouped by purpose.
 
@@ -250,7 +256,10 @@ nothing else moves it.** `core.fallback.exhaustion_reason` reads an error
 against the vendor's declared `Provider.exhaustion_markers`: out of credit, a
 billing hard limit, a quota used up. A rate limit, a 5xx or a timeout keeps its
 own retry. A vendor with no recorded shape (xAI) has no markers, so nothing it
-returns is exhaustion. `app_config.model_fallback_chains` lists, per purpose
+returns is exhaustion. A marker matches only text that means credit is gone:
+Gemini's are its 402 `payment_required` and "Prepay credit balance is
+depleted", never its 400 `failed_precondition`, which also covers refusals
+that are not about billing. `app_config.model_fallback_chains` lists, per purpose
 (`core.fallback.chain_purposes`: every `SHAPES` task but `job_profile`, whose
 model its stored profiles pin, the personal `filter` and `managed_board`), the
 models to try in order; it is empty by default, which is the old behavior

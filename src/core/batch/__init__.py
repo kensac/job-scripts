@@ -11,6 +11,7 @@ lazy from openai import AsyncOpenAI
 
 from core import batch_capabilities, providers, store
 from core.batch import anthropic_batches as anthropic
+from core.batch import gemini_batches as gemini
 from core.batch.collection import _collect_batch
 from core.batch.progress import TERMINAL_STATES, BatchProgress, is_terminal, read_batch_progress
 from core.batch.specs import (
@@ -58,12 +59,21 @@ def _client() -> AsyncOpenAI | None:
 BATCH_WAVE_CONCURRENCY = int(os.environ.get("JOBTRACKER_BATCH_WAVE_CONCURRENCY", "4"))
 
 
-def completion_window_seconds() -> int:
-    """Seconds the provider is allowed to take, read from the window we ask
-    for rather than assumed. A batch that is still non-terminal past this has
-    breached the provider's own guarantee and is the caller's to give up on,
-    so the deadline is derived from BATCH_COMPLETION_WINDOW and moves with it.
-    """
+def holder(batch_id: str) -> str:
+    """The vendor that holds a batch, read from its id alone.
+
+    The id, not the model, decides: a model switch after submission must not
+    change which vendor's key and protocol collect the batch."""
+    if gemini.holds(batch_id):
+        return "gemini"
+    if anthropic.holds(batch_id):
+        return "anthropic"
+    return "openai"
+
+
+def _vendor_window(vendor: str) -> int:
+    if vendor == "gemini":
+        return gemini.COMPLETION_WINDOW_SECONDS
     window = BATCH_COMPLETION_WINDOW.strip().lower()
     if window.endswith("h"):
         return int(float(window[:-1]) * 3600)
@@ -72,6 +82,26 @@ def completion_window_seconds() -> int:
     if window.endswith("m"):
         return int(float(window[:-1]) * 60)
     raise ValueError(f"unrecognised completion window: {BATCH_COMPLETION_WINDOW!r}")
+
+
+def completion_window_seconds(batch_id: str | None = None) -> int:
+    """Seconds the vendor holding `batch_id` may take before the batch ends.
+
+    A batch still non-terminal past this has breached the vendor's own
+    guarantee and is the caller's to give up on. OpenAI's is the window this
+    application asks for (BATCH_COMPLETION_WINDOW) and moves with it.
+    Anthropic expires a Message Batch at 24 hours, the same span, so it shares
+    it. Gemini's target is 24 hours, best effort, and it expires a job only at
+    48 (gemini_batches.COMPLETION_WINDOW_SECONDS), so a Gemini batch is never
+    given up on at OpenAI's deadline. Without an id, the OpenAI window.
+    """
+    return _vendor_window(holder(batch_id) if batch_id is not None else "openai")
+
+
+def completion_windows() -> dict[str, int]:
+    """Each vendor's completion window, for a query that bounds every batch by
+    the shortest or longest before judging each by its own."""
+    return {vendor: _vendor_window(vendor) for vendor in batch_capabilities.TRANSPORTS}
 
 
 def _chunk_specs(specs: list[BatchSpec], max_output_tokens: int) -> list[list[BatchSpec]]:
@@ -144,23 +174,30 @@ async def submit_batches(
     if reason:
         raise ValueError(f"BATCH_UNSUPPORTED: {model}: {reason}")
     vendor = providers.provider_of(model)
-    client = anthropic.client() if vendor == "anthropic" else _client()
+    if vendor == "anthropic":
+        client, submit = anthropic.client(), anthropic.submit_chunk
+    elif vendor == "gemini":
+        client, submit = gemini.client(), gemini.submit_chunk
+    else:
+        client, submit = _client(), _submit_chunk
     if not client or not specs:
         return []
     if len({spec.endpoint for spec in specs}) != 1:
         raise ValueError("a provider submission must contain exactly one endpoint")
+    # Fails the whole submission before anything is sent, rather than wave by
+    # wave below, which would read as a provider error.
     if vendor == "anthropic":
-        # Fails the whole submission before anything is sent, rather than
-        # wave by wave below, which would read as a provider error.
         for spec in specs:
             anthropic.request_params(spec, model, reasoning_effort, max_output_tokens)
+    elif vendor == "gemini":
+        for spec in specs:
+            gemini.request_body(spec, model, reasoning_effort, max_output_tokens)
     chunks = _chunk_specs(specs, max_output_tokens)
     logger.info(f"Submitting {len(specs)} requests as {len(chunks)} batch(es)")
     ids: list[str] = []
     refusal: Exception | None = None
     for index, chunk in enumerate(chunks, start=1):
         try:
-            submit = anthropic.submit_chunk if vendor == "anthropic" else _submit_chunk
             batch = await submit(
                 client,  # type: ignore[arg-type]
                 chunk,
@@ -191,19 +228,26 @@ async def submit_batches(
 
 async def batch_progress(batch_ids: list[str]) -> dict[str, BatchProgress]:
     out: dict[str, BatchProgress] = {}
-    theirs = [b for b in batch_ids if anthropic.holds(b)]
-    ours = [b for b in batch_ids if not anthropic.holds(b)]
+    theirs = [b for b in batch_ids if holder(b) == "anthropic"]
+    google = [b for b in batch_ids if holder(b) == "gemini"]
+    ours = [b for b in batch_ids if holder(b) == "openai"]
     client = _client() if ours else None
     if client:
         out.update(await read_batch_progress(client, ours))
     claude = anthropic.client() if theirs else None
-    if claude is None:
-        return out
-    for batch_id in theirs:
-        try:
-            out[batch_id] = anthropic.progress(await claude.messages.batches.retrieve(batch_id))
-        except Exception as exc:
-            logger.warning(f"Batch {batch_id} status check failed: {exc}")
+    if claude is not None:
+        for batch_id in theirs:
+            try:
+                out[batch_id] = anthropic.progress(await claude.messages.batches.retrieve(batch_id))
+            except Exception as exc:
+                logger.warning(f"Batch {batch_id} status check failed: {exc}")
+    gem = gemini.client() if google else None
+    if gem is not None:
+        for batch_id in google:
+            try:
+                out[batch_id] = gemini.progress(await gem.get(batch_id))
+            except Exception as exc:
+                logger.warning(f"Batch {batch_id} status check failed: {exc}")
     return out
 
 
@@ -217,8 +261,8 @@ async def run_responses_batch(
     reason = batch_capabilities.unavailable_reason(model)
     if reason:
         raise ValueError(f"BATCH_UNSUPPORTED: {model}: {reason}")
-    if providers.provider_of(model) == "anthropic":
-        return await _run_anthropic(specs, model, reasoning_effort, max_output_tokens, on_event)
+    if providers.provider_of(model) in ("anthropic", "gemini"):
+        return await _run_submitted(specs, model, reasoning_effort, max_output_tokens, on_event)
     client = _client()
     if not client:
         return {spec.custom_id: BatchResult(spec.custom_id, error="no api key") for spec in specs}
@@ -261,15 +305,17 @@ async def run_responses_batch(
     return results
 
 
-async def _run_anthropic(
+async def _run_submitted(
     specs: list[BatchSpec],
     model: str,
     reasoning_effort: str,
     max_output_tokens: int,
     on_event: BatchEventHook = None,
 ) -> dict[str, BatchResult]:
-    """Submit-and-wait on the Anthropic transport, for the experiment runner."""
-    if not anthropic.client():
+    """Submit-and-wait on the Anthropic or Gemini transport, for the experiment runner."""
+    vendor = providers.provider_of(model)
+    collect = _collect_anthropic if vendor == "anthropic" else _collect_gemini
+    if not (anthropic.client() if vendor == "anthropic" else gemini.client()):
         return {spec.custom_id: BatchResult(spec.custom_id, error="no api key") for spec in specs}
     try:
         ids = await submit_batches(specs, model, reasoning_effort, max_output_tokens, on_event)
@@ -280,7 +326,7 @@ async def _run_anthropic(
     custom_ids = [spec.custom_id for spec in specs]
     results: dict[str, BatchResult] = {}
     while ids:
-        collected, ids = await _collect_anthropic(ids, on_event, custom_ids)
+        collected, ids = await collect(ids, on_event, custom_ids)
         results.update({r.custom_id: r for r in collected})
         if ids:
             await asyncio.sleep(BATCH_POLL_INTERVAL)
@@ -305,12 +351,17 @@ async def collect_finished_batches(
     """
     results: list[BatchResult] = []
     unfinished: list[str] = []
-    theirs = [b for b in batch_ids if anthropic.holds(b)]
+    theirs = [b for b in batch_ids if holder(b) == "anthropic"]
     if theirs:
         done, waiting = await _collect_anthropic(theirs, on_event)
         results.extend(done)
         unfinished.extend(waiting)
-    batch_ids = [b for b in batch_ids if not anthropic.holds(b)]
+    google = [b for b in batch_ids if holder(b) == "gemini"]
+    if google:
+        done, waiting = await _collect_gemini(google, on_event)
+        results.extend(done)
+        unfinished.extend(waiting)
+    batch_ids = [b for b in batch_ids if holder(b) == "openai"]
     if not batch_ids:
         return results, unfinished
     client = _client()
@@ -368,6 +419,39 @@ async def _collect_anthropic(
     return results, unfinished
 
 
+async def _collect_gemini(
+    batch_ids: list[str], on_event: BatchEventHook, custom_ids: Iterable[str] | None = None
+) -> tuple[list[BatchResult], list[str]]:
+    """Gemini results name a request by the key it was sent under
+    (gemini_batches.wire_ids). `custom_ids` maps them back; without it they are
+    the submitting task's frozen requests."""
+    gem = gemini.client()
+    if not gem:
+        return [], list(batch_ids)
+    given = None if custom_ids is None else gemini.wire_ids(custom_ids)
+    results: list[BatchResult] = []
+    unfinished: list[str] = []
+    for batch_id in batch_ids:
+        try:
+            job = await gem.get(batch_id)
+            gemini.emit(on_event, job)
+            if not is_terminal(gemini.progress(job).status):
+                unfinished.append(batch_id)
+                continue
+            known = given
+            if known is None:
+                known = gemini.wire_ids(store.submitted_custom_ids(batch_id))
+            collected: dict[str, BatchResult] = {}
+            await gemini.collect(gem, job, collected, known, create_missing=True)
+        except Exception as exc:
+            # Unreadable is unfinished, as for the OpenAI batches above.
+            logger.warning(f"Batch {batch_id} collection failed: {exc}")
+            unfinished.append(batch_id)
+            continue
+        results.extend(collected.values())
+    return results, unfinished
+
+
 __all__ = [
     "BATCH_CHARS_PER_TOKEN",
     "BATCH_COMPLETION_WINDOW",
@@ -394,6 +478,8 @@ __all__ = [
     "cached_prompt",
     "collect_finished_batches",
     "completion_window_seconds",
+    "completion_windows",
+    "holder",
     "is_terminal",
     "prompt_cache_key",
     "run_responses_batch",

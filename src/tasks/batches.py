@@ -64,7 +64,7 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
     output - so checking every in-flight batch costs about as much as checking
     one, and the handler that resumes does the actual collection.
     """
-    from core.batch import batch_progress, completion_window_seconds, is_terminal
+    from core.batch import batch_progress, is_terminal
 
     parked = db.query(
         "SELECT id, kind, payload FROM tasks WHERE status = 'awaiting_batch' ORDER BY id"
@@ -73,10 +73,9 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
         set_progress(task_id, 0, 0, "nothing awaiting batches")
         return
 
-    # The provider guarantees a terminal state inside the window we asked for,
-    # so past that window a finished batch no longer waits on its siblings,
-    # whatever batch_straggler_hours says. It moves with BATCH_COMPLETION_WINDOW.
-    window = completion_window_seconds()
+    # Each vendor guarantees a terminal state inside its own completion window
+    # (core.batch.completion_window_seconds), so past it a finished batch no
+    # longer waits on its siblings, whatever batch_straggler_hours says.
     # A task on several batches resumes early once some have finished and the
     # rest have run past this many hours: the resumed handler collects the
     # finished ones and parks again on the rest (collect_pending). Without it
@@ -100,11 +99,7 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
             resume_parked(t["id"])
             resumed += 1
             continue
-        overdue = db.query_one(
-            "SELECT 1 FROM ai_batches WHERE provider_batch_id = ANY(%s) "
-            "AND submitted_at < now() - make_interval(secs => %s) LIMIT 1",
-            (ids, window),
-        )
+        overdue = _past_window(ids)
         if not finished:
             # A provider batch yields nothing until it is terminal
             # (core.batch.collect_finished_batches), so resuming here collects
@@ -115,7 +110,7 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
             # row and this poll's label show it.
             if overdue:
                 logger.warning(
-                    f"Task {t['id']} batches exceeded the {window}s completion window "
+                    f"Task {t['id']} batches exceeded their vendor's completion window "
                     "and none has finished"
                 )
                 expired += 1
@@ -123,7 +118,7 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
         if overdue or not _younger_than([b for b in ids if b not in finished], straggler_seconds):
             resume_parked(t["id"])
             partial += 1
-    orphaned = _expire_orphans(window)
+    orphaned = _expire_orphans()
     set_progress(
         task_id,
         resumed + partial,
@@ -133,30 +128,62 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
     )
 
 
-def _expire_orphans(window: int) -> int:
+def _ages(where: str, params: tuple) -> dict[str, float]:
+    """Seconds since submission per batch id, for the batches `where` selects."""
+    rows = db.query(
+        "SELECT provider_batch_id, EXTRACT(epoch FROM now() - submitted_at) AS age "
+        f"FROM ai_batches WHERE {where}",
+        params,
+    )
+    return {r["provider_batch_id"]: float(r["age"]) for r in rows}
+
+
+def _past_window(batch_ids: list[str]) -> bool:
+    """True when any of these batches is older than its own vendor's window."""
+    from core.batch import completion_window_seconds
+
+    ages = _ages("provider_batch_id = ANY(%s)", (batch_ids,))
+    return any(age > completion_window_seconds(bid) for bid, age in ages.items())
+
+
+_UNFINISHED_AND_ORPHANED = """status NOT IN ('completed', 'failed', 'expired', 'cancelled')
+          AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = ai_batches.task_id
+                          AND t.status IN ('awaiting_batch', 'pending', 'running', 'waiting'))"""
+
+
+def _expire_orphans() -> int:
     """A batch row nothing will ever collect reads as live forever.
 
     The poll updates a batch's state only through the task parked on it; when
     that task fails or is cancelled the row stays at whatever the provider
     last said. Batch 8423 sat "validating" for five days after its task
     failed at submission on 2026-09-02, on the batches page, as if in flight.
-    Past the provider's completion window with no parked task, the batch is
-    terminal on the provider's side whatever we recorded; expired is the
+    Past its vendor's completion window with no parked task, the batch is
+    terminal on the vendor's side whatever we recorded; expired is the
     honest state, and the reason is on the row's updated_at. It also stamps
     completed_at, as every other terminal write does, because readers count a
     batch without one as in flight.
+
+    Rows older than the shortest window are read, then each is judged by its
+    own vendor's window, so a Gemini batch is not expired at OpenAI's 24 hours.
     """
+    from core.batch import completion_window_seconds, completion_windows
+
+    ages = _ages(
+        f"{_UNFINISHED_AND_ORPHANED} AND submitted_at < now() - make_interval(secs => %s)",
+        (min(completion_windows().values()),),
+    )
+    expired = [bid for bid, age in ages.items() if age > completion_window_seconds(bid)]
+    if not expired:
+        return 0
     rows = db.query(
-        """
+        f"""
         UPDATE ai_batches SET status = 'expired', updated_at = now(),
             completed_at = COALESCE(completed_at, now())
-        WHERE status NOT IN ('completed', 'failed', 'expired', 'cancelled')
-          AND submitted_at < now() - make_interval(secs => %s)
-          AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.id = ai_batches.task_id
-                          AND t.status IN ('awaiting_batch', 'pending', 'running', 'waiting'))
+        WHERE provider_batch_id = ANY(%s) AND {_UNFINISHED_AND_ORPHANED}
         RETURNING id
         """,
-        (window,),
+        (expired,),
     )
     return len(rows)
 

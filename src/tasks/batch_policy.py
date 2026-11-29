@@ -31,7 +31,7 @@ def require_transport(task_id: int, cfg: ai.AIConfig) -> None:
     # not usable by it, and falling back would violate the scheduled intent.
     if (
         cfg.key_source != "owner"
-        or cfg.provider not in ("openai", "anthropic")
+        or cfg.provider not in batch_capabilities.TRANSPORTS
         or providers.PROVIDERS[cfg.provider].batch_endpoint is None
     ):
         _unsupported(task_id, cfg)

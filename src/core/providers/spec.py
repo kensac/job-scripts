@@ -80,11 +80,29 @@ class PeakWindow:
 
 
 @dataclass(frozen=True)
+class RateChange:
+    """Tiers a vendor has announced for calls made at or after `effective_from`.
+
+    `effective_from` is timezone-aware UTC. The change replaces every tier of
+    the rates it belongs to, because a vendor reprices a model's whole price
+    list at once; the batch discount and off-peak rules are unchanged by it.
+    """
+
+    effective_from: datetime.datetime
+    tiers: tuple[Tier, ...]
+    source: Source
+
+
+@dataclass(frozen=True)
 class Rates:
     """Published pricing for one model.
 
     `batch_rate` is None when the model has no batch discount, so batched calls
     bill at synchronous rates.
+
+    `tiers` are the rates in force until the first of `changes`, which are
+    ordered by `effective_from`; `core.pricing.tiers_in_force` picks the set
+    for a call's time.
     """
 
     tiers: tuple[Tier, ...]
@@ -102,6 +120,7 @@ class Rates:
     off_peak_multiplier: Decimal | None = None
     peak_windows: tuple[PeakWindow, ...] = ()
     off_peak_source: Source | None = None
+    changes: tuple[RateChange, ...] = ()
 
 
 @dataclass(frozen=True)

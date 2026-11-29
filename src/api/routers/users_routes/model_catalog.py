@@ -43,6 +43,9 @@ class ModelEntry(BaseModel):
     max_output_tokens: int | None = None
     pricing_source_url: str | None = None
     pricing_verified_on: str | None = None
+    # When the vendor's announced next price list takes effect (UTC date); the
+    # rates above are the ones in force now. None when no change is announced.
+    next_rate_change_on: str | None = None
     structured_output: str | None = None
     reasoning_accepts: list[str] = []
     # Whether THIS caller can run it right now, and if not, why, in words the
@@ -73,7 +76,7 @@ def _catalog(provider: str) -> list[dict]:
     context window nobody has recorded is not unlimited. The page renders the
     gap rather than a confident wrong number.
     """
-    from core import batch_capabilities
+    from core import batch_capabilities, pricing
 
     known = core_providers.PROVIDERS.get(provider)
     if known is None:
@@ -82,7 +85,9 @@ def _catalog(provider: str) -> list[dict]:
     for m in known.models:
         if not m.selectable:
             continue
-        tier = m.rates.tiers[0] if m.rates.tiers else None
+        tiers = pricing.tiers_in_force(m.rates)
+        tier = tiers[0] if tiers else None
+        upcoming = pricing.next_change(m.rates)
         out.append(
             {
                 "model": m.name,
@@ -104,6 +109,9 @@ def _catalog(provider: str) -> list[dict]:
                 "pricing_source_url": m.rates.source.url or None,
                 "pricing_verified_on": m.rates.source.read_on.isoformat()
                 if m.rates.source.read_on
+                else None,
+                "next_rate_change_on": upcoming.effective_from.date().isoformat()
+                if upcoming
                 else None,
                 "rate_in_per_mtok": float(tier.rate_in) if tier else None,
                 "rate_out_per_mtok": float(tier.rate_out) if tier else None,
@@ -150,11 +158,10 @@ def models(user: AuthedUser = Depends(require_user)):
         provider = creds.ai_provider
         providers.append(_provider_entry(provider, _catalog(provider)))
     else:
-        # Every provider the fleet models, not a hardcoded pair. This said
-        # ("openai", "anthropic") from before xAI and DeepSeek existed, so two
-        # fully modelled and fully priced providers were invisible here while
-        # being selectable everywhere else. owner_allowed_models already
-        # intersects with the keys the server actually holds.
+        # Every provider the fleet models, not a hardcoded list, so a fully
+        # modelled and priced provider is never invisible here while being
+        # selectable everywhere else. owner_allowed_models already intersects
+        # with the keys the server actually holds.
         if ent.owner_key:
             owner_allowed = budget.owner_allowed_models(user.groups)
         for provider in ai.MODEL_CATALOG:
