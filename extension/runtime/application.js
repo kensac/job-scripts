@@ -205,22 +205,33 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   const readFields = async () => {
     fields = await reader.read();
   };
+  const fieldsHolding = (target) => fields.filter((field) =>
+    [field._el, field._ctl, field._box, ...(field._inputs || [])].some(node => node instanceof Element && (node === target || node.contains(target))));
   const protectManualEdit = (event) => {
     if (!event.isTrusted || !(event.target instanceof HTMLElement) || event.target.id === "jt-apply-host") return;
     if (event.type === "beforeinput") sawHumanGesture = true;
     if (!sawHumanGesture) return;
-    for (const field of fields) {
-      const nodes = [field._el, field._ctl, field._box, ...(field._inputs || [])].filter(node => node instanceof Element);
-      if (nodes.some(node => node === event.target || node.contains(event.target))) editedByPerson.add(field.key);
-    }
+    for (const field of fieldsHolding(event.target)) editedByPerson.add(field.key);
     if (operation.active) operation.stop();
     drawReview();
   };
+  // A press into a text control is the person starting to edit it. Their
+  // first keystroke comes later, and a write landing in between is mixed
+  // with what they type, so the press itself stops automation and keeps
+  // that field theirs. Choice controls report their own change event.
+  const TEXT_ENTRY = 'textarea, select, [role="combobox"], [contenteditable=""], [contenteditable="true"], input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image])';
   // HTMLElement.click() produces trusted checkbox input/change events in
   // Chromium. Only a preceding human gesture or trusted beforeinput proves
   // an edit came from the person rather than the adapter's click.
   for (const type of ["pointerdown", "keydown"]) lifecycle.addEventListener(document, type, event => {
-    if (event.isTrusted && event.target instanceof HTMLElement && event.target.id !== "jt-apply-host" && event.target.closest("input, textarea, select, label, button, [role]")) sawHumanGesture = true;
+    if (!event.isTrusted || !(event.target instanceof HTMLElement) || event.target.id === "jt-apply-host") return;
+    if (event.target.closest("input, textarea, select, label, button, [role]")) sawHumanGesture = true;
+    if (type !== "pointerdown" || !operation.active || !event.target.closest(TEXT_ENTRY)) return;
+    const engaged = fieldsHolding(event.target);
+    if (!engaged.length) return;
+    for (const field of engaged) editedByPerson.add(field.key);
+    operation.stop();
+    drawReview();
   }, true);
   for (const type of ["beforeinput", "input", "change"]) lifecycle.addEventListener(document, type, protectManualEdit, true);
 

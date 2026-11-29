@@ -124,9 +124,24 @@ test("typing during an active fill stops automation and preserves the edit", asy
   await page.goto(preview + "&slow=1");
   await page.locator("#jt-autofill").click();
   await expect(page.locator("#name")).toHaveValue("Alex Morgan");
+  // fill() focuses without a press, which no person can do.
+  await page.locator("#email").click();
   await page.locator("#email").fill("my-edit@example.com");
   await expect(page.locator("#jt-apply")).toContainText("Autofill stopped");
   await page.waitForTimeout(700);
+  await expect(page.locator("#email")).toHaveValue("my-edit@example.com");
+});
+
+test("clicking into a field during an active fill stops automation before it writes there", async ({ page }) => {
+  await page.goto(preview + "&slow=1");
+  await page.locator("#jt-autofill").click();
+  await page.locator("#email").click();
+  await expect(page.locator("#jt-apply")).toContainText("Autofill stopped");
+  // The fixture waits 500 ms per write. Waiting beyond it catches a write
+  // that lands between the person's click and their first keystroke.
+  await page.waitForTimeout(700);
+  await expect(page.locator("#email")).toHaveValue("");
+  await page.keyboard.type("my-edit@example.com");
   await expect(page.locator("#email")).toHaveValue("my-edit@example.com");
 });
 
