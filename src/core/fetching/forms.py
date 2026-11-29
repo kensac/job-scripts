@@ -23,6 +23,7 @@ from urllib.parse import parse_qsl, urlsplit, urlunsplit
 from core.fetching.ats import employer_canonical
 from core.fetching.client import session
 from core.fetching.hosts import hostname
+from core.fetching.urls import normalize_url
 
 
 @dataclass
@@ -210,7 +211,32 @@ def posting_urls(url: str) -> list[str]:
     base = urlunsplit((parts.scheme, parts.netloc, path, "", ""))
     # The board keeps the url the listing gave; Workable's carry a trailing
     # slash (2,005 of 2,462 rows) and the form page's /apply/ hid it.
-    return [base, base + "/"]
+    candidates = [base, base + "/"]
+    # A form that is the posting page itself, on a board whose posting is
+    # named by its query (BrassRing's ...HomeWithPreLoad?...&jobid=, ADP's
+    # recruitment.html?cid=&jobId=, UKG's ?opportunityId=), is stored the way
+    # the catalog spells any url: tracking and the #fragment off.
+    if parts.query and path == parts.path:
+        catalog = normalize_url(url)
+        if catalog not in candidates:
+            candidates.append(catalog)
+    return candidates
+
+
+def posting_candidates(url: str, opened_from: str | None = None) -> list[str]:
+    """The urls to look the posting up under, best first: the form page's
+    own, then those of the page that opened it. An Apply button often lands
+    on a url that does not name the posting at all (SmartRecruiters'
+    oneclick-ui/.../publication/<uuid>, Google's apply/<uuid>/role, a Jibe
+    careers site handing over to iCIMS), while the page it was pressed on
+    is the posting the board stored."""
+    candidates = posting_urls(url)
+    if opened_from and urlsplit(opened_from).scheme == "https":
+        # The opener is a posting page, which may carry a slug or a
+        # parameter the board's url does not (SmartRecruiters' /<id>-<title>).
+        opener = [*posting_urls(opened_from), normalize_url(opened_from)]
+        candidates += [c for c in dict.fromkeys(opener) if c not in candidates]
+    return candidates
 
 
 def board_of(url: str) -> str | None:

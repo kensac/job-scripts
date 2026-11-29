@@ -18,7 +18,7 @@ from api.routers.apply_routes.models import (
     RememberedAnswer,
 )
 from core import verdict_reads
-from core.fetching.forms import posting_urls
+from core.fetching.forms import posting_candidates
 
 router = APIRouter()
 _BANK_COLS = "id, label, kind, value, times_used, last_used_at, updated_at"
@@ -53,7 +53,9 @@ def put_profile(body: ProfilePut, user: AuthedUser = Depends(require_user)) -> a
 
 @router.get("/user/apply/context")
 def apply_context(
-    url: str = Query(max_length=2000), user: AuthedUser = Depends(require_user)
+    url: str = Query(max_length=2000),
+    opened_from: str | None = Query(default=None, max_length=2000),
+    user: AuthedUser = Depends(require_user),
 ) -> ApplyContext:
     """What this person already has for the page in front of them, before
     anything is filled: the profile facts that are set, the answer bank, and
@@ -66,6 +68,7 @@ def apply_context(
     One call rather than three: the panel wants all of it at once, and the
     job match is the only way to know whether there are drafts at all.
     """
+    candidates = posting_candidates(url, opened_from)
     job = db.query_one_as(
         MatchedPosting,
         f"SELECT j.id, j.company, j.title, uj.status, {applications.applied_on('uj')} AS date_applied, "
@@ -76,8 +79,9 @@ def apply_context(
         "FROM jobs j LEFT JOIN user_jobs uj ON uj.job_id = j.id AND uj.user_id = %s "
         "LEFT JOIN job_comp pay ON pay.url = j.url "
         "WHERE j.url = ANY(%s) "
-        "AND j.id NOT IN (SELECT job_id FROM posting_uploads WHERE uploaded_by <> %s) LIMIT 1",
-        (user.id, user.id, posting_urls(url), user.id),
+        "AND j.id NOT IN (SELECT job_id FROM posting_uploads WHERE uploaded_by <> %s) "
+        "ORDER BY array_position(%s, j.url) LIMIT 1",
+        (user.id, user.id, candidates, user.id, candidates),
     )
     # Only the facts that are set. A blank fact fills nothing, so listing it
     # would be a row that says the profile has something it does not.

@@ -33,7 +33,7 @@ from api.routers.apply_routes import (
 from api.routers.apply_routes.events import record_apply_event
 from api.routers.apply_routes.models import ResolvedForm, ResumeFile, Submitted
 from core.fetching import forms
-from core.fetching.forms import posting_urls
+from core.fetching.forms import posting_candidates
 
 router = APIRouter()
 
@@ -85,6 +85,10 @@ def track_fill(fill_id: int, user: AuthedUser = Depends(require_user)) -> Tracke
 
 class ResolveBody(BaseModel):
     url: str = Field(min_length=1, max_length=2000)
+    # The page the form was opened from (the tab's referrer, or where the
+    # reader started before in-page routing moved to the form), for a form
+    # url that does not name its posting.
+    opened_from: str | None = Field(default=None, max_length=2000)
     fields: list[apply.Field_] = Field(max_length=300)
     # Which page of a multi-page form this is; the ledger keeps one fill per
     # page so a Workday application is several rows on one url.
@@ -154,10 +158,12 @@ def resolve_form(body: ResolveBody, user: AuthedUser = Depends(require_user)) ->
     closes it with /submitted once the person has clicked submit."""
     # Exclude another person's private upload at this url so a fill cannot
     # attach to it or create a board row for it on submit.
+    candidates = posting_candidates(body.url, body.opened_from)
     job = db.query_one(
         "SELECT id FROM jobs WHERE url = ANY(%s) "
-        "AND id NOT IN (SELECT job_id FROM posting_uploads WHERE uploaded_by <> %s) LIMIT 1",
-        (posting_urls(body.url), user.id),
+        "AND id NOT IN (SELECT job_id FROM posting_uploads WHERE uploaded_by <> %s) "
+        "ORDER BY array_position(%s, url) LIMIT 1",
+        (candidates, user.id, candidates),
     )
     job_id = job["id"] if job else None
     fields = apply.resolve(user.id, job_id, body.fields)

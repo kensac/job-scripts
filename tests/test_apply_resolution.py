@@ -173,6 +173,63 @@ def test_the_form_page_maps_back_to_the_posting_on_every_host():
     ]
 
 
+def test_a_posting_named_by_its_query_maps_back_with_the_fragment_off():
+    from core.fetching.forms import posting_urls
+
+    # BrassRing's posting page is the form; the board stores it with its
+    # query and without the page's #fragment (the sweep's url, 2026-11-29).
+    page = (
+        "https://sjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?partnerid=25539"
+        "&siteid=5313&PageType=JobDetails&jobid=5219900#jobDetails=5219900_5313"
+    )
+    assert posting_urls(page)[-1] == (
+        "https://sjobs.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?partnerid=25539"
+        "&siteid=5313&PageType=JobDetails&jobid=5219900"
+    )
+
+
+def test_a_form_url_that_names_no_posting_matches_the_page_that_opened_it(client, user_headers):
+    """SmartRecruiters' Apply opens oneclick-ui/.../publication/<uuid>, which
+    names no posting id; the posting page it was pressed on does, under a
+    slug the board's url does not carry."""
+    job_id = insert_job("src-sr", "https://jobs.smartrecruiters.com/Intelerad/744000164096079")
+    other = insert_job("src-sr", "https://jobs.smartrecruiters.com/Intelerad/744000164000000")
+    form = (
+        "https://jobs.smartrecruiters.com/oneclick-ui/company/Intelerad/publication/"
+        "7131bdd4-3002-4bf5-a587-2ef4d4b1b409?dcr_ci=Intelerad"
+    )
+    opener = (
+        "https://jobs.smartrecruiters.com/Intelerad/"
+        "744000164096079-senior-software-developer-java-agentic-ai-"
+    )
+
+    def context(params):
+        return client.get("/v1/user/apply/context", params=params, headers=user_headers).json()
+
+    assert context({"url": form, "opened_from": opener})["job"]["id"] == job_id
+    assert context({"url": form})["job"] is None
+
+    resolved = client.post(
+        "/v1/user/apply/resolve",
+        json={
+            "url": form,
+            "opened_from": opener,
+            "fields": [{"key": "q", "label": "Why?", "kind": "long"}],
+        },
+        headers=user_headers,
+    )
+    assert resolved.status_code == 200
+    uid = user_id_for_subject("test-user")
+    fill = db.query_one(
+        "SELECT job_id FROM application_fills WHERE user_id = %s ORDER BY id DESC LIMIT 1", (uid,)
+    )
+    assert fill["job_id"] == job_id
+
+    # The form's own url wins over its opener when both name a posting.
+    own = "https://jobs.smartrecruiters.com/Intelerad/744000164000000"
+    assert context({"url": own, "opened_from": opener})["job"]["id"] == other
+
+
 def test_a_field_the_form_reveals_joins_the_open_fill(client, user_headers):
     """The EEO race question appears once Hispanic/Latino is answered; the
     extension resolves what appeared with the fill's id, and the row grows
