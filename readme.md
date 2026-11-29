@@ -1,40 +1,149 @@
 # Job Scripts
 
-A multi-user job-application tracker. Sources (GitHub job boards, Airtable
-views) are ingested hourly into a shared catalog, run through AI filters
-(closed / visa-clearance / per-user custom prompts), and served to a web app
-where each user tracks their applications.
+A multi-user job-application tracker. It pulls job postings from hundreds of
+boards into one shared catalog, asks models which postings are still open,
+which a person can hold without a clearance, and which match each person's own
+filters, then serves each person a board of what is left. It also reads their
+job-search mail to record what they applied to and where each application
+stands, and a browser extension fills application forms from their profile.
 
-## Components
+This repository is the backend: the API, the worker fleet, the schema and the
+extension. The web app is a separate repository (see
+[docs/agents/frontend.md](docs/agents/frontend.md)).
 
-| Path | What it is |
+## How it works
+
+### Processes
+
+- **The API** (`uvicorn api.app:app`, [src/api/app.py](src/api/app.py)) is a
+  FastAPI service behind an authenticating proxy. A signed-in request
+  carries `X-Service-Token` plus the person's identity (`X-User-Sub`,
+  `X-User-Groups`, and `X-User-Email` to provision a new user,
+  [src/api/auth.py](src/api/auth.py)). The groups decide who is an
+  administrator and each group's weekly model-token budget.
+- **Workers** (`python -m api.worker`, [src/api/worker.py](src/api/worker.py))
+  run every background job. Any number of them, on any number of hosts, share
+  one queue: the `tasks` table in Postgres, claimed with
+  `FOR UPDATE SKIP LOCKED`. A worker heartbeats while it holds a task, and a
+  task whose heartbeat stops is requeued.
+- **Scheduling is leaderless.** Every worker calls the scheduler on every poll
+  ([src/api/worker_lifecycle/scheduling.py](src/api/worker_lifecycle/scheduling.py)),
+  and each task carries a dedupe key built from its subject and its time
+  bucket, so the fleet enqueues each pull, sweep and refresh once per cycle
+  however many workers ask.
+- **Postgres** holds everything, including the queue and every setting the
+  fleet tunes at run time (the `app_config` table, edited from the admin
+  config page). Page text and large payloads go to S3-compatible object
+  storage, referenced from their rows. Both the API and the workers apply
+  migrations on start.
+
+### A posting's path to a board
+
+1. **Sources.** A source is a database row naming a listings URL: a company's
+   board on an applicant tracking system (Greenhouse, Lever, Ashby, Workday
+   and about fifty more), a GitHub aggregator's markdown table or JSON file,
+   or an Airtable view. The format is read off the URL
+   ([src/core/fetching/boards/](src/core/fetching/boards/)).
+2. **Ingest.** Each active source is pulled on its interval (hourly by
+   default) by an `ingest_source` task ([src/tasks/ingest.py](src/tasks/ingest.py)).
+   Postings are written to the shared catalog (`jobs`,
+   [src/core/catalog/](src/core/catalog/)), and each posting's page is
+   fetched and stored, by the cheapest fetch tier that works
+   ([src/core/fetching/](src/core/fetching/)). Ingest calls no model.
+3. **Verification.** The hourly `verify_new` sweep asks a model, through a
+   provider batch, whether each new posting is closed and whether it requires
+   a clearance ([src/tasks/verification/](src/tasks/verification/)). Postings
+   still open are re-verified on a daily cycle. These verdicts are shared:
+   one answer serves every person.
+4. **Boards.** A person subscribes to sources and sets criteria (dates,
+   locations) and their own filters, which are prompts a model answers per
+   posting ([src/tasks/filtering/](src/tasks/filtering/)). A filter verdict is
+   stored by posting, prompt hash and model, so two people with the same
+   filter pay for it once. A `recompute_board` task stores which postings
+   each person can see ([src/api/board/visibility.py](src/api/board/visibility.py)),
+   and the board routes read that stored set.
+5. **Managed boards** are boards an administrator defines and publishes; the
+   fleet runs their filter, and published ones are readable without signing
+   in ([src/api/managed_boards/](src/api/managed_boards/),
+   [src/tasks/managed_boards.py](src/tasks/managed_boards.py)).
+6. **Derivations** extract further facts from a posting's page (pay, job
+   profile, embeddings, locations, requirements), each switchable in
+   `app_config` and run by one shared sweep
+   ([src/tasks/derivations/](src/tasks/derivations/)).
+
+### The mail pipeline
+
+Import, classify, match, derive
+([docs/agents/architecture.md](docs/agents/architecture.md), "The mail
+pipeline").
+
+- **Import**: `sync_gmail` reads each connected Gmail mailbox over OAuth
+  ([src/api/oauth/](src/api/oauth/)), and `import_archive` streams a Gmail
+  mbox or Outlook .olm export ([src/core/mail/importer/](src/core/mail/importer/)).
+  Both go through [src/tasks/mail/sync.py](src/tasks/mail/sync.py).
+- **Classify**: a model labels each message with what the sender is saying
+  (an acknowledgement, an interview invitation, a rejection, an offer, ...),
+  appended to `email_events`. The persisted `mail_classification_enabled`
+  switch decides whether new mail is classified
+  ([src/tasks/mail/classification/](src/tasks/mail/classification/)).
+- **Match**: the matcher ties a message to one of the person's applications,
+  or refuses when two are plausible ([src/tasks/mail/matching/](src/tasks/mail/matching/),
+  [src/api/mail/](src/api/mail/)).
+- **Derive**: an application's stage, the asks waiting on the person, and the
+  board status the mail suggests are all derived when read, never stored
+  ([src/api/mail/pipeline/](src/api/mail/pipeline/)).
+
+### Model calls
+
+- **Providers** are declared, one datasheet per provider, with per-model
+  prices and capabilities: OpenAI, Anthropic, xAI, DeepSeek and Gemini
+  ([src/core/providers/](src/core/providers/)). A person can also bring their
+  own key, including for any OpenAI-compatible endpoint.
+- **Routing** picks, for each task's declared shape ([src/core/shapes.py](src/core/shapes.py)),
+  the cheapest model that meets its requirements ([src/core/routing.py](src/core/routing.py)).
+- **Scheduled work is batched.** A task submits its requests to the
+  provider's batch API ([src/core/batch/](src/core/batch/)) and parks; the
+  every-minute `poll_batches` task resumes it when the batch lands
+  ([src/tasks/runtime/batching.py](src/tasks/runtime/batching.py)). A live
+  call ([src/api/ai/](src/api/ai/)) is for a person waiting on the answer.
+- **Cost is priced once, at call time** ([src/core/pricing.py](src/core/pricing.py)),
+  into one spend ledger, and checked against each person's weekly budget and
+  the fleet's weekly ceiling ([src/api/budget/](src/api/budget/)). An
+  administrator can pause every paid call at once
+  ([src/api/ai_pause.py](src/api/ai_pause.py)).
+
+### The extension
+
+A Chrome extension ([extension/](extension/), see its
+[README](extension/README.md)) reads the fields of an application form and
+sends them to the API, which resolves each one from the person's profile,
+remembered answers and drafts ([src/api/apply/](src/api/apply/),
+[src/api/routers/apply.py](src/api/routers/apply.py)). The person checks the
+form and submits it themselves.
+
+## Where the code lives
+
+`core` imports nothing from `api`, and `api` imports nothing from `tasks`
+except where the worker loads the handler table (the import-linter contracts
+in [pyproject.toml](pyproject.toml), checked by `make check`).
+
+| Path | What it holds |
 |---|---|
-| `src/api/` | FastAPI backend (`api.app`), task worker (`api.worker`), SQLAlchemy models + Alembic migrations |
-| `src/tasks/` | The handlers the worker runs, and the runtime they run inside |
-| `src/core/` | Shared pipeline: fetching, scraping (headless Chromium), AI checks, verdict/content cache, catalog |
-| `alembic/` | Schema migrations, applied automatically on API/worker start |
-| `tests/` | Integration tests against a real Postgres, including a generated corpus |
+| `src/core/` | The bottom layer, shared by the API and the tasks: board and page fetching, the catalog writers, provider datasheets, pricing, routing, task shapes, the batch transport |
+| `src/api/` | The FastAPI application and the services behind it: routes in `routers/`, the ORM models in `orm/`, the worker loop and scheduler, boards, mail, budgets, health |
+| `src/tasks/` | The handlers the worker runs, one module or package per workflow, listed in `tasks.HANDLERS`, and the runtime they run inside (`tasks/runtime/`) |
+| `alembic/` | Schema migrations |
+| `tests/` | Integration tests against a real Postgres, including a generated corpus shaped like production |
 | `extension/` | The browser extension that fills application forms |
-| `openapi.json` | Generated API schema (`make schema`), canon for frontend types |
+| `deploy/` | The container image |
+| `scripts/`, `tools/` | One-off measurement and maintenance scripts |
+| `openapi.json` | Generated API schema (`make schema`), the source of the frontend's types |
+| `docs/agents/` | The project's rules, one document per topic, indexed from [AGENTS.md](AGENTS.md) |
 
-## Architecture
-
-- **API** (`uvicorn api.app:app`): multi-tenant REST API. Identity arrives via
-  trusted headers from an authenticating proxy (`X-Service-Token`,
-  `X-User-Sub`, `X-User-Groups`, and `X-User-Email` to provision a new user); Authentik groups drive entitlements and
-  weekly AI-token budgets (`group_budgets` table).
-- **Workers** (`python -m api.worker`): claim tasks from a Postgres queue
-  (`FOR UPDATE SKIP LOCKED`), safe across any number of machines. Handle
-  source ingestion, link-upload extraction, and per-user filter runs, with
-  heartbeats, a stale-task reaper, attempt caps, and mid-task cancellation.
-  A leaderless scheduler (dedupe keys) enqueues one ingest per active source
-  per hour.
-- **AI filters**: verdicts are cached globally by (url, prompt hash, model),
-  so identical filters cost once across all users. Users bring their own key
-  (OpenAI / Anthropic / OpenAI-compatible, encrypted at rest, SSRF-guarded)
-  or spend a group budget on the shared key.
-- **Metrics**: Prometheus on an internal port (`JOBTRACKER_METRICS_PORT`,
-  default 9091). Never expose it publicly.
+To find the code for a background job, look its kind up in `HANDLERS` in
+[src/tasks/__init__.py](src/tasks/__init__.py). To find what schedules it,
+search for the kind in
+[src/api/worker_lifecycle/scheduling.py](src/api/worker_lifecycle/scheduling.py).
 
 ## Setup
 
@@ -45,14 +154,17 @@ a production credential.
 ```bash
 git clone https://github.com/kensac/job-scripts && cd job-scripts
 make sync && source .venv/bin/activate   # exactly uv.lock, into .venv
+make check        # the static gates CI runs: lint, format, types, imports, extension
 
 # Postgres with pgvector for this checkout. Its name and port derive from the
 # checkout path, so parallel checkouts never share one.
 make testdb-up && eval "$(make testdb-url)"   # sets TEST_DATABASE_URL
-
-make test-par     # the Python suite, one database per core
-make check        # everything CI gates on, including migrations and the extension
+make test-par           # the Python suite, one database per core
+make migrations-check   # migrations apply and match the models
 ```
+
+A coding agent runs only `make check` locally and leaves the database gates
+to CI; [AGENTS.md](AGENTS.md) says why.
 
 The tests read only `TEST_DATABASE_URL`. They refuse a database not named
 `*_test`, `*_ci` or `test_*`, and they empty it between tests.
@@ -93,23 +205,20 @@ named like a disposable one.
   `DATABASE_URL`.
 - Production's DSN is never `DATABASE_URL`. See
   [docs/agents/reading-production.md](docs/agents/reading-production.md).
-- Fleet-wide tunables (cycle cadence, per-cycle sizes, chunk sizes, retry
-  limits) are rows in `app_config`, changed from the admin config page, not
-  environment variables.
+- Sources, source groups, filters and fleet-wide tunables (cycle cadence,
+  per-cycle sizes, retry limits) are database rows, changed through the admin
+  API, not files or environment variables.
+- Prometheus metrics are served on an internal port
+  (`JOBTRACKER_METRICS_PORT`, default 9091). Never expose it publicly.
 
 ## Deployment
 
-Images build for amd64/arm64 via GitHub Actions to
+Images build for amd64 and arm64 via GitHub Actions to
 `ghcr.io/kensac/job-scripts`. `deploy/Dockerfile` bundles Chromium for
-scraping. The api container runs `uvicorn api.app:app` and each worker runs
-`python -m api.worker`. Both apply migrations on start. Healthcheck:
+pages that need a browser. The api container runs `uvicorn api.app:app` and
+each worker runs `python -m api.worker`. Healthcheck:
 `python -m api.healthcheck`. See
 [docs/agents/deployment.md](docs/agents/deployment.md).
-
-## Configuration
-
-Sources, source groups and filters all live in the database: sources through
-the admin API, filters per user. Nothing is read from a file on disk.
 
 ## License
 
