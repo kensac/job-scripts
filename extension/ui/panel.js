@@ -57,6 +57,13 @@ export function panelSurface() {
       root.append(link, panel);
       // One delegated listener per kind, so a repaint never loses a handler
       // and the frame that owns the flow binds by id rather than by node.
+      // Escape minimises, from anywhere in the panel but a text box, where
+      // it belongs to the box. Expanding again is the + button.
+      panel.addEventListener("keydown", (ev) => {
+        if (ev.key !== "Escape" || panel.classList.contains("collapsed")) return;
+        if (ev.target.closest("input, textarea, select")) return;
+        onEvent({ type: "click", id: "jt-min", values: values(panel) });
+      });
       for (const type of ["click", "change"]) {
         panel.addEventListener(type, (ev) => {
           const el = ev.target.closest("[id]");

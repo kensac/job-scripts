@@ -12,11 +12,11 @@ export function createPanelShell({ prefs, surface, operation, getPanelUp, getSub
         <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span><div><h3>Job Tracker</h3><span class="eyebrow">Apply assistant</span></div></div>
         <div class="head-actions"><button id="jt-theme" aria-label="${escapeHtml(themeTitle(prefs.theme))}" title="${escapeHtml(themeTitle(prefs.theme))}">${themeIcon(prefs.theme)}</button>
         <button id="jt-min" aria-label="${prefs.collapsed ? "Expand panel" : "Minimise panel"}" aria-expanded="${!prefs.collapsed}" title="${prefs.collapsed ? "Expand" : "Minimise"}">${prefs.collapsed ? "+" : "−"}</button></div>
+        <div id="jt-operation" role="status">${operationControls()}</div>
       </div>
       <div class="body">
         <div class="application-context"><span class="eyebrow">Current application</span><div class="application-title">${escapeHtml(getApplicationContext().matchedTitle() || getSubmission()?.title || document.title || "Application form")}</div><span class="muted">${escapeHtml(location.hostname)}${getApplicationContext().current ? (getApplicationContext().current.job ? " · on your board" : " · not on your board") : ""}</span>${getApplicationContext().postingFacts()}</div>
         ${getApplicationContext().previousApplicationNotice()}
-        <div id="jt-operation" role="status">${operationControls()}</div>
         <div class="workspace">${html}</div>
         <details class="settings"><summary>Autofill preferences</summary>
           <label class="switch"><span><span class="setting-title">Draft unanswered text</span><span class="setting-description">Use AI for free-text questions too. Review before submitting.</span></span><input type="checkbox" role="switch" id="jt-ai-all" ${prefs.aiAll ? "checked" : ""}></label>
@@ -30,7 +30,7 @@ export function createPanelShell({ prefs, surface, operation, getPanelUp, getSub
     if (!operation.busy) return "";
     if (operation.state === "stopped") return `<p>Stopping autofill…</p>`;
     const paused = operation.state === "paused";
-    return `<div class="operation-controls"><span>${paused ? "Autofill paused" : "Autofill is running"}</span><button id="jt-pause" aria-label="${paused ? "Resume autofill" : "Pause autofill"}">${paused ? "Resume" : "Pause"}</button><button id="jt-stop" aria-label="Stop autofill">Stop</button></div>`;
+    return `<div class="operation-controls${paused ? " paused" : ""}"><span>${paused ? "Autofill paused" : "Autofill is running"}</span><button id="jt-pause" class="${paused ? "accent" : ""}" aria-label="${paused ? "Resume autofill" : "Pause autofill"}">${paused ? "Resume" : "Pause"}</button><button id="jt-stop" aria-label="Stop autofill">Stop</button></div>`;
   }
   return { THEME_NEXT, themeIcon, themeTitle, render, operationControls };
 }

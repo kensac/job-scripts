@@ -69,7 +69,11 @@ the page and its Submit button, grouped by what you do about it: required
 blanks, files to attach, AI answers to read, saves the form did not confirm,
 and optional blanks, under a bar of how many fields are answered. Each entry
 jumps to its control. An AI answer stays listed until you change it or mark
-it Looks right, which is kept for this fill in the panel only.
+it Looks right, which is kept for this fill in the panel only. Everything that
+filled is one line ("34 filled") under the checklist and opens on request
+with search, the answer cards and Reload saved answers. Pause and Stop ride in
+the panel's header, so they stay in view when it is scrolled or minimised.
+Minimised is remembered for the tab, and Escape minimises outside a text box.
 
 ## The toolbar popup and the apply queue
 

@@ -100,25 +100,38 @@ function Checklist({ model, emit }: { model: ReviewModel; emit: (action: Action)
   </section>;
 }
 
+// Whether the person opened the filled list, by fill: a repaint (a refill,
+// a retried save) remounts the review and must not fold it back up.
+const filledOpen = new Set<number>();
+
 function AnswerReview({ model, emit }: { model: ReviewModel; emit: (action: Action) => void }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
+  const [open, setOpen] = useState(filledOpen.has(model.fillId));
   const shown = model.fields.filter(field => (status !== "blank" || !field.current.trim()) &&
     `${field.label} ${field.current} ${field.source}`.toLowerCase().includes(query.toLowerCase()));
+  const filledCount = model.fields.filter(field => field.present !== false && field.current.trim()).length;
+  const toggle = (next: boolean) => {
+    if (next) filledOpen.add(model.fillId); else filledOpen.delete(model.fillId);
+    setOpen(next);
+  };
+  // What needs the person leads; everything that filled is one line that
+  // opens on request (the review used to list every card first, and a
+  // 40-field form buried the three that mattered).
   return <section className="answer-review" aria-label="Application answers">
-    <div className="review-heading"><h4>Review your answers</h4><span className="count">{model.fields.length}</span></div>
-    <p>Keep control of every answer. Nothing here submits your application.</p>
     <Checklist model={model} emit={emit} />
-    {model.state === "ready" && <button disabled={model.busy} onClick={() => emit({ type: "review", action: "reload" })}>Reload saved answers</button>}
     {model.message && <p className="notice" role={model.state === "error" ? "alert" : "status"}>{model.message}</p>}
-    {model.state === "loading" ? <p role="status">Loading saved drafts and suggestions…</p> : model.state === "error" ?
-      <button onClick={() => emit({ type: "review", action: "reload" })}>Retry loading answers</button> : <>
+    {model.state === "loading" ? <p role="status" className="muted">Loading saved drafts and suggestions…</p> : model.state === "error" ?
+      <button onClick={() => emit({ type: "review", action: "reload" })}>Retry loading answers</button> :
+      <details className="filled-list" open={open} onToggle={e => toggle(e.currentTarget.open)}>
+        <summary><span className="filled-count">{filledCount} filled</span><span className="muted">Review or edit any answer</span></summary>
         <div className="review-tools"><input type="search" aria-label="Search application answers" placeholder="Search questions or answers" value={query} onChange={e => setQuery(e.target.value)} />
           <select aria-label="Filter application answers" value={status} onChange={e => setStatus(e.target.value)}><option value="all">All fields</option><option value="blank">Unanswered</option></select></div>
-        <p className="muted">Showing {shown.length} of {model.fields.length} fields</p>
+        <div className="filled-meta"><p className="muted">Showing {shown.length} of {model.fields.length} fields</p>
+          <button className="quiet" disabled={model.busy} onClick={() => emit({ type: "review", action: "reload" })}>Reload saved answers</button></div>
         {!shown.length && <p className="review-empty">{model.fields.length ? "No fields match your search." : "No fields detected on this page."}</p>}
         {model.fields.map(field => <div key={`${model.fillId}:${field.key}`} hidden={!shown.includes(field)}><AnswerCard field={field} busy={model.busy} emit={emit} /></div>)}
-      </>}
+      </details>}
   </section>;
 }
 

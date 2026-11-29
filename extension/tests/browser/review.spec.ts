@@ -4,6 +4,8 @@ const preview = "/tests/extension/panel-preview.html?reset=1";
 async function ready(page: import("@playwright/test").Page, extra = "") {
   await page.goto(preview + extra);
   await page.locator("#jt-autofill").click();
+  // The filled answers are one line until opened.
+  await page.getByText(/^\d+ filled$/).click();
   await expect(page.getByRole("searchbox", { name: "Search application answers" })).toBeVisible();
 }
 const card = (page: import("@playwright/test").Page, name: string) => page.locator(".answer-card").filter({ has: page.getByRole("heading", { name, exact: true }) });
@@ -86,6 +88,8 @@ test("existing manual answers survive autofill and a field can be refilled expli
   await page.goto(preview);
   await page.locator("#name").fill("My own answer");
   await page.locator("#jt-autofill").click();
+  // The filled answers are one line until opened.
+  await page.getByText(/^\d+ filled$/).click();
   await expect(page.getByRole("searchbox", { name: "Search application answers" })).toBeVisible();
   await expect(page.locator("#name")).toHaveValue("My own answer");
   const name = card(page, "Full name");

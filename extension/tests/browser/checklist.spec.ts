@@ -4,8 +4,9 @@ const preview = "/tests/extension/panel-preview.html?reset=1";
 async function filled(page: Page, extra = "") {
   await page.goto(preview + extra);
   await page.locator("#jt-autofill").click();
-  await expect(page.getByRole("searchbox", { name: "Search application answers" })).toBeVisible();
-  return page.getByRole("region", { name: "Fields needing attention" });
+  const list = page.getByRole("region", { name: "Fields needing attention" });
+  await expect(list).toBeVisible();
+  return list;
 }
 
 test("the checklist groups what is left by what the person has to do", async ({ page }) => {
