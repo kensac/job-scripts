@@ -165,16 +165,14 @@ _POSTING_TOTALS = """
 """
 
 
-# The newest postings, as urls in order. Walking the view newest first and
-# keeping a row only when it is its url's newest made each candidate a
-# correlated lookup, and the fetch arm ran it on all 955k fetches before it
-# could sort: 2.5 min and more on production (2026-10-13). Rows newest first
-# are cheap (each arm walks its created_at index), so read a window of them,
-# keep each url's first appearance, and widen the window until the page is
-# full or the ledger runs out. The two arms of ledger_rows are named here
-# because the view's fetch arm was not flattened then (before 58e4e8b6b54d),
-# so through the view it was a sort of every fetch (4.3 s) rather than a walk
-# of its index.
+# The newest postings, as urls in order. Rows newest first are cheap (each arm
+# walks its created_at index), so read a window of them, keep each url's first
+# appearance, and widen the window until the page is full or the ledger runs
+# out. Keeping a row only when it is its url's newest made each candidate a
+# correlated lookup, run on all 955k fetches before the sort: 2.5 min and more
+# on production (2026-10-13). The two arms of ledger_rows are read from their
+# tables: through the view, while its fetch arm was planned sealed, this was a
+# sort of every fetch (4.3 s) rather than a walk of its index.
 _NEWEST_ROWS = """
     (SELECT url, created_at FROM ai_queries WHERE url IS NOT NULL
      ORDER BY created_at DESC LIMIT %(n)s)
