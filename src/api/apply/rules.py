@@ -11,10 +11,27 @@ def normalize(label: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9 ]+", " ", label.lower()).split())
 
 
+# A rule that matches and names no fact: the label is one the profile must
+# not answer, so no later rule gets to.
+NOTHING = ""
+
 # Ordered: the first pattern that matches the normalised label names the
 # profile fact. Specific phrasings sit above the general ones they contain
 # ("first name" above "name"; "preferred name" above both).
 _RULES: tuple[tuple[str, str], ...] = (
+    # Questions about someone else, or about a thing the profile cannot hold,
+    # come first and resolve to nothing: the box is the person's. "Did someone
+    # refer you? Enter their first and last name" took the applicant's own
+    # name from the rule below (Lever, 2026-11-29).
+    (
+        r"\b(someone|anyone|who) (referred|refer)\b|\breferred by\b|\breferr(er|al) s? name\b"
+        r"|\btheir (first |last |full )?names?\b|\bname of (the |your )?(referr|employee|person)",
+        NOTHING,
+    ),
+    # A link to a particular artefact is not the personal site: "a shareable
+    # YouTube link to your Creative Project submission" took the website and
+    # the posting rejects any other link (Greenhouse, 2026-11-29).
+    (r"\b(youtube|vimeo|loom|video)\b", NOTHING),
     (r"\bfirst(?: name)? (?:and )?last names?\b", "full_name"),
     (r"\bpreferred (first )?name\b", "preferred_name"),
     (r"\bpronouns?\b", "pronouns"),
@@ -33,7 +50,14 @@ _RULES: tuple[tuple[str, str], ...] = (
     (r"\bdribbble\b", "dribbble"),
     (r"\b(portfolio|website|personal site|web site|url|links?)\b", "website"),
     # Questions before places: "authorized to work in the country where the
-    # job is located" is about authorisation, not a country.
+    # job is located" is about authorisation, not a country. Authorisation
+    # "without (needing) sponsorship" is the work-authorisation question, and
+    # answering it from needs_sponsorship said No to an authorised applicant
+    # (Greenhouse, 2026-11-29); it sits above the sponsorship rule it contains.
+    (
+        r"\b(authori[sz]ed|eligible|legally|right|able) to work\b.*\bwithout\b.*\bsponsor",
+        "work_authorized",
+    ),
     (r"\bsponsor", "needs_sponsorship"),
     (r"\brelocat", "willing_to_relocate"),
     (
@@ -121,5 +145,5 @@ def rule_for(label: str) -> str | None:
     norm = normalize(label)
     for pattern, fact in _RULES:
         if re.search(pattern, norm):
-            return fact
+            return fact or None
     return None
