@@ -31,7 +31,7 @@ def test_admin_route_forbidden_for_regular_user(client, user_headers):
     assert resp.json()["detail"]["code"] == "FORBIDDEN"
 
 
-def test_admin_users_pagination(client, admin_headers):
+def test_admin_users_pages_say_whether_more_follow(client, admin_headers):
     _bootstrap(client, "user-a")
     _bootstrap(client, "user-b")
 

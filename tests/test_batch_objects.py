@@ -100,7 +100,7 @@ def test_writer_stores_only_the_member_once_the_fleet_reads_the_pointer(f, objec
     assert batch_results.snapshot_specs(task_id, specs) == specs
 
 
-def test_fleet_gate(f):
+def test_behind_counts_only_running_workers_below_the_level(f):
     assert data_level.behind(1) == 0
     _worker("current")
     _worker("stopped", level=None, written_by=None, age="10 minutes")

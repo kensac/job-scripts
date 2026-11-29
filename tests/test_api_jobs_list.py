@@ -36,7 +36,7 @@ def test_bogus_sort_param_does_not_500(client, user_headers):
     assert resp.status_code == 200
 
 
-def test_offset_limit_with_total(client, user_headers):
+def test_a_board_page_reports_the_total_and_whether_more_follow(client, user_headers):
     uid = user_id_for_subject("test-user")
     for i in range(5):
         url = f"https://x.test/h{i}"
