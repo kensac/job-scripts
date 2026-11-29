@@ -80,7 +80,7 @@ def apply_context(
     facts = {
         key: value
         for key, value in apply.load_profile(user.id)
-        .model_dump(exclude={"default_resume_id", "notes"})
+        .model_dump(exclude={"default_resume_id", "notes", "account_email_domain"})
         .items()
         if value not in ("", None, [], {})
     }

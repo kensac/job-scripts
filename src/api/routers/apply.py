@@ -189,7 +189,7 @@ def resolve_form(body: ResolveBody, user: AuthedUser = Depends(require_user)) ->
         job_id=job_id,
         fields=fields,
         resume=resume,
-        profile=profile.model_dump(exclude={"default_resume_id", "notes"}),
+        profile=profile.model_dump(exclude={"default_resume_id", "notes", "account_email_domain"}),
     )
 
 
