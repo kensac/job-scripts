@@ -451,8 +451,8 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "curately",
         "ycombinator",
     }
-    assert all(board_format.fetcher is not None for board_format in formats.values())
-    assert boards.format_for_url("https://airtable.com/appX/shrY").fetcher is None
+    assert all(board_format.reader is not None for board_format in formats.values())
+    assert boards.format_for_url("https://airtable.com/appX/shrY").reader is None
 
 
 def test_company_requirement_cannot_be_non_authoritative():

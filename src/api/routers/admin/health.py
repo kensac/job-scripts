@@ -69,10 +69,12 @@ class DataHealth(BaseModel):
     content_mix: list[ContentMix]
 
 
-def _annotated(sql: str) -> list[HealthAlert]:
+def _alerts(selection: str) -> list[HealthAlert]:
+    """The alerts `selection` (a WHERE clause and its ordering) keeps, each
+    annotated with what its subject is."""
     return [
         HealthAlert(**a, subject_kind=health.subject_kind_for(a["kind"]))
-        for a in db.query(f"SELECT {_ALERT_COLS} FROM health_alerts {sql}")
+        for a in db.query(f"SELECT {_ALERT_COLS} FROM health_alerts {selection}")
     ]
 
 
@@ -102,8 +104,8 @@ def data_health(user: AuthedUser = Depends(require_admin)) -> DataHealth:
     break is something you're told about rather than something you discover."""
     return DataHealth(
         suppressed=[],
-        open=_annotated("WHERE resolved_at IS NULL ORDER BY severity, last_seen DESC"),
-        recently_resolved=_annotated(
+        open=_alerts("WHERE resolved_at IS NULL ORDER BY severity, last_seen DESC"),
+        recently_resolved=_alerts(
             "WHERE resolved_at > now() - interval '7 days' ORDER BY resolved_at DESC LIMIT 20"
         ),
         content_mix=_content_mix.get(),
