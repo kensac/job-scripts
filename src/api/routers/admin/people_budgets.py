@@ -14,6 +14,11 @@ from api.routers.admin.shared import require_admin
 router = APIRouter()
 
 
+def _catalog_models() -> list[str]:
+    """Every model the server can run, by name."""
+    return sorted(m["model"] for models in ai.MODEL_CATALOG.values() for m in models)
+
+
 class GroupBudgetPut(BaseModel):
     weekly_token_budget: int | None = Field(default=None, ge=0)
     allowed_models: list[str] | None = Field(default=None, max_length=50)
@@ -45,7 +50,7 @@ def list_group_budgets(user: AuthedUser = Depends(require_admin)) -> GroupBudget
             "SELECT group_name, weekly_token_budget, allowed_models "
             "FROM group_budgets ORDER BY group_name",
         ),
-        catalog_models=sorted(m["model"] for models in ai.MODEL_CATALOG.values() for m in models),
+        catalog_models=_catalog_models(),
     )
 
 
@@ -54,7 +59,7 @@ def put_group_budget(
     group_name: str, body: GroupBudgetPut, user: AuthedUser = Depends(require_admin)
 ) -> GroupBudget:
     if body.allowed_models is not None:
-        known = {m["model"] for models in ai.MODEL_CATALOG.values() for m in models}
+        known = set(_catalog_models())
         unknown = [m for m in body.allowed_models if m not in known]
         if unknown:
             raise refuse(400, "UNKNOWN_MODEL", f"unknown models: {unknown}")
