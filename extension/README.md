@@ -184,8 +184,9 @@ panel's input values with it, so nothing is ever read back across a frame.
 
 This is what `scripting` and the `https://*/*` host permission are for: the
 worker puts `panel.js` in the top frame of whatever page did the embedding,
-which is not a host the extension can name in advance. Nothing else runs
-there. The three named hosts under `host_permissions` are subsumed by that
+which is not a host the extension can name in advance. The same permission
+lets the worker put a detected reader's content script in an employer's
+page (see Supported). The three named hosts under `host_permissions` are subsumed by that
 pattern and stay because they record which API endpoints the worker calls.
 
 `web_accessible_resources` publishes `panel.css` to the shadow root. Every
@@ -224,9 +225,15 @@ deployment does not update it.
   checkbox cards, textareas, file.
 
 Forms embedded on an employer's own careers page in an iframe work
-too (Greenhouse's embed is one); a form rendered inline by an ATS's
-script, with no iframe, does not, because the extension only runs on the
-ATS hosts it names.
+too (Greenhouse's embed is one). An ATS that serves its careers site from
+the employer's own domain (Avature on jobs.siemens.com, Eightfold on
+jobs.northropgrumman.com, JazzHR on careers.<employer>.com) is found by
+the page instead of the host: `runtime/detect.ts` runs on every page no
+reader's pattern covers, looks for the marks a recipe lists in
+`embeddedPaths`, and on a match the background worker puts that recipe's
+content script in the frame. It sends nothing unless a page carries a
+mark. An ATS with no recipe, or whose recipe lists no marks, is still
+reached only on the hosts it names.
 Every other ATS under `adapters/recipes/` (Workday, SmartRecruiters, iCIMS,
 Jobvite, Workable, Rippling and the rest) is filled by `adapters/recipe.js` from
 that data: fields that know their fact, custom questions found by
