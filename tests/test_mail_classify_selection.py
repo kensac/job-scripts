@@ -9,7 +9,7 @@ from api.mail import store as mail_store
 from core.mail.importer import ImportedMessage
 from tasks.mail.classification import handler as mail_classify
 from tests import mail_log
-from tests.mail_classify_support import _events, _Res, _run, _store
+from tests.mail_classify_support import ModelReply, events_of, run_classify_mail, store_one_message
 
 
 @pytest.mark.asyncio
@@ -18,24 +18,24 @@ async def test_reclassify_by_id_revisits_a_message_that_already_has_an_event(mon
     the classifier re-paying for the whole mailbox every sweep. Repairing a
     wrong event needs to reach past that, and does so with an explicit set
     rather than by loosening the default."""
-    _uid, mid = _store(f, mid="<again@x>")
+    _uid, mid = store_one_message(f, mid="<again@x>")
     first = (
         '{"kind":"offer","company":"Acme","role_title":null,'
         '"deadline":null,"deadline_is_explicit":false,"confidence":"high"}'
     )
-    await _run(monkeypatch, {}, {str(mid): _Res(first)})
+    await run_classify_mail(monkeypatch, {}, {str(mid): ModelReply(first)})
 
     # The default sweep now has nothing to do for this message.
-    await _run(monkeypatch, {}, {str(mid): _Res(first)})
-    assert len(_events(mid)) == 1
+    await run_classify_mail(monkeypatch, {}, {str(mid): ModelReply(first)})
+    assert len(events_of(mid)) == 1
 
     corrected = (
         '{"kind":"not_job_related","company":null,"role_title":null,'
         '"deadline":null,"deadline_is_explicit":false,"confidence":"high"}'
     )
-    await _run(monkeypatch, {"message_ids": [mid]}, {str(mid): _Res(corrected)})
+    await run_classify_mail(monkeypatch, {"message_ids": [mid]}, {str(mid): ModelReply(corrected)})
 
-    events = _events(mid)
+    events = events_of(mid)
     assert len(events) == 2, "the log is append-only; the old event is kept"
     # Latest per message wins, which is how the correction takes effect
     # without deleting or migrating anything.
@@ -47,19 +47,21 @@ async def test_reclassify_refuses_a_list_over_the_cap(monkeypatch, f):
     """Truncating a repair silently leaves the rest wrong with nothing
     recording which half ran."""
     with pytest.raises(ValueError, match="over the cap"):
-        await _run(monkeypatch, {"message_ids": list(range(1, 12)), "cap": 10}, {})
+        await run_classify_mail(monkeypatch, {"message_ids": list(range(1, 12)), "cap": 10}, {})
 
 
 @pytest.mark.asyncio
 async def test_reclassify_ignores_ids_that_do_not_exist(monkeypatch, f):
     """A stale id in a caller's list must not fail the whole repair."""
-    _uid, mid = _store(f, mid="<ghost@x>")
+    _uid, mid = store_one_message(f, mid="<ghost@x>")
     result = (
         '{"kind":"rejection","company":"Acme","role_title":null,'
         '"deadline":null,"deadline_is_explicit":false,"confidence":"high"}'
     )
-    await _run(monkeypatch, {"message_ids": [mid, mid + 99_999]}, {str(mid): _Res(result)})
-    assert len(_events(mid)) == 1
+    await run_classify_mail(
+        monkeypatch, {"message_ids": [mid, mid + 99_999]}, {str(mid): ModelReply(result)}
+    )
+    assert len(events_of(mid)) == 1
 
 
 @pytest.mark.asyncio
@@ -93,8 +95,8 @@ async def test_the_sweep_skips_mail_the_candidate_sent(monkeypatch, f):
         '{"kind":"offer","company":null,"role_title":null,'
         '"deadline":null,"deadline_is_explicit":false,"confidence":"high"}'
     )
-    await _run(monkeypatch, {}, {str(row["id"]): _Res(offer)})
-    assert _events(row["id"]) == [], "self-sent mail is not an inbound event"
+    await run_classify_mail(monkeypatch, {}, {str(row["id"]): ModelReply(offer)})
+    assert events_of(row["id"]) == [], "self-sent mail is not an inbound event"
     # The MESSAGE is kept: it is the best record of when he applied, which is a
     # different signal to be built deliberately.
     assert db.query_one("SELECT id FROM email_messages WHERE id = %s", (row["id"],)) is not None
@@ -139,7 +141,7 @@ async def test_repairing_a_self_sent_message_corrects_it_without_a_model(monkeyp
     monkeypatch.setattr(mail_classify, "set_progress", lambda *a, **k: None)
     await mail_classify.handle_classify_mail(1, {"message_ids": [mid]})
 
-    events = _events(mid)
+    events = events_of(mid)
     assert len(events) == 2, "append-only: the wrong event is superseded, not deleted"
     assert events[-1]["kind"] == "not_job_related"
     assert events[-1]["model"] == "rule:self_sent", "no model was paid for a header fact"
@@ -157,7 +159,7 @@ async def test_a_sweep_does_not_reselect_what_another_sweep_is_already_paying_fo
     from api.worker import AwaitingBatch
 
     for i in range(3):
-        _store(f, mid=f"<inflight{i}@x>")
+        store_one_message(f, mid=f"<inflight{i}@x>")
 
     first_claim: list[int] = []
 

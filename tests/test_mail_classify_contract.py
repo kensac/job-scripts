@@ -6,7 +6,7 @@ from core import pricing, providers, shapes
 from core.routing import resolve
 from tasks import HANDLERS
 from tasks.mail.classification import handler as mail_classify
-from tests.mail_classify_support import _store
+from tests.mail_classify_support import store_one_message
 
 # Probed against the live APIs. Each model REJECTS the other's cheapest value,
 # so the intersection is only {low, medium, high}.
@@ -117,7 +117,7 @@ async def test_the_cap_is_clamped_not_trusted(set_config, monkeypatch, f):
         return [], resolve(shape)
 
     for i in range(3):
-        _store(f, mid=f"<cap{i}@x>")
+        store_one_message(f, mid=f"<cap{i}@x>")
     monkeypatch.setattr(mail_classify, "run_batched", fake)
     monkeypatch.setattr(mail_classify, "set_progress", lambda *a, **k: None)
     set_config("mail_classify_per_cycle", 2)

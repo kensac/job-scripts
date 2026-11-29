@@ -9,23 +9,25 @@ import pytest
 from api import db
 from api.board import visibility
 from tasks import board as board_tasks
-from tests.factories import user_id_for_subject
-from tests.job_board_support import _insert_job, _job_ids, _pass_closed, _subscribe
+from tests.factories import subscribe, user_id_for_subject
+from tests.job_board_support import board_job_ids, insert_job, pass_closed_check
 
 
 def _board(client, headers, source):
-    return _job_ids(client.get("/v1/user/jobs", params={"source": source}, headers=headers).json())
+    return board_job_ids(
+        client.get("/v1/user/jobs", params={"source": source}, headers=headers).json()
+    )
 
 
 @pytest.mark.asyncio
 @pytest.mark.no_board_recompute
 async def test_membership_is_computed_by_the_task_and_read_as_a_lookup(client, user_headers):
     uid = user_id_for_subject("test-user")
-    a = _insert_job("src-bm", "https://x.test/bm1", locations=["Austin, TX"])
-    b = _insert_job("src-bm", "https://x.test/bm2", locations=["Singapore"])
-    _pass_closed("https://x.test/bm1")
-    _pass_closed("https://x.test/bm2")
-    _subscribe(uid, "src-bm")
+    a = insert_job("src-bm", "https://x.test/bm1", locations=["Austin, TX"])
+    b = insert_job("src-bm", "https://x.test/bm2", locations=["Singapore"])
+    pass_closed_check("https://x.test/bm1")
+    pass_closed_check("https://x.test/bm2")
+    subscribe(uid, "src-bm")
     # Nothing computed yet: the board is empty even though both would pass.
     assert _board(client, user_headers, "src-bm") == set()
     db.execute("DELETE FROM tasks WHERE kind = 'recompute_board'")
@@ -68,11 +70,11 @@ async def test_membership_is_computed_by_the_task_and_read_as_a_lookup(client, u
 
 def test_uploaded_and_acted_on_postings_never_wait(client, user_headers):
     uid = user_id_for_subject("test-user")
-    mine = _insert_job("src-own", "https://x.test/own1", uploaded_by=uid)
-    acted = _insert_job("src-own", "https://x.test/own2")
-    _subscribe(uid, "src-own")
+    mine = insert_job("src-own", "https://x.test/own1", uploaded_by=uid)
+    acted = insert_job("src-own", "https://x.test/own2")
+    subscribe(uid, "src-own")
     client.patch(f"/v1/user/jobs/{acted}", json={"status": "Applied"}, headers=user_headers)
-    visible = _job_ids(client.get("/v1/user/jobs", headers=user_headers).json())
+    visible = board_job_ids(client.get("/v1/user/jobs", headers=user_headers).json())
     assert mine in visible and acted in visible
     # And the per-object gate agrees with the board.
     assert client.get(f"/v1/user/jobs/{acted}/detail", headers=user_headers).status_code == 200
@@ -81,9 +83,9 @@ def test_uploaded_and_acted_on_postings_never_wait(client, user_headers):
 def test_full_and_fast_agree_after_a_recompute(client, user_headers):
     uid = user_id_for_subject("test-user")
     for i in range(3):
-        _insert_job("src-eq", f"https://x.test/eq{i}")
-        _pass_closed(f"https://x.test/eq{i}")
-    _subscribe(uid, "src-eq")
+        insert_job("src-eq", f"https://x.test/eq{i}")
+        pass_closed_check(f"https://x.test/eq{i}")
+    subscribe(uid, "src-eq")
     visibility.recompute(uid)
     full = set(visibility.member_ids(uid))
     fast = {

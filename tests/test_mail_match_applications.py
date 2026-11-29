@@ -12,7 +12,7 @@ import datetime
 from api import db
 from api.board.person_state import write_board_row
 from tasks.mail.matching import handler as task
-from tests.mail_match_support import _event, _message
+from tests.mail_match_support import insert_event, insert_message
 
 
 def test_a_board_row_moving_into_an_applied_status_records_the_application(f):
@@ -46,8 +46,8 @@ def test_mail_creates_the_application_a_dead_posting_left_behind(f):
     """The 2022 case: the posting was never in this catalog and never will be.
     The rejection still carries who and what, and that is the backfill's value."""
     uid = f.make_user()
-    msg = _message(uid, sent_at=datetime.datetime(2022, 6, 1, tzinfo=datetime.UTC))
-    _event(msg, "rejection", company="Initech", title="Backend Intern")
+    msg = insert_message(uid, sent_at=datetime.datetime(2022, 6, 1, tzinfo=datetime.UTC))
+    insert_event(msg, "rejection", company="Initech", title="Backend Intern")
 
     task.match_pending(uid)
     created, matched = task.seed_from_mail(uid)
@@ -64,8 +64,8 @@ def test_recruiter_outreach_does_not_create_an_application(f):
     """An approach is not an application. This is the one kind that routinely
     arrives from companies the user has no relationship with."""
     uid = f.make_user()
-    msg = _message(uid)
-    _event(msg, "recruiter_outreach", company="Globex", title="Staff Engineer")
+    msg = insert_message(uid)
+    insert_event(msg, "recruiter_outreach", company="Globex", title="Staff Engineer")
 
     task.match_pending(uid)
     created, _ = task.seed_from_mail(uid)
@@ -82,8 +82,8 @@ def test_mail_does_not_add_a_second_application_at_a_tracked_company(f):
         uid, job, {"status": "Application Submitted", "date_applied": None}, publish=False
     )
 
-    msg = _message(uid, sent_at=datetime.datetime(2030, 1, 1, tzinfo=datetime.UTC))
-    _event(msg, "rejection", company="Acme, Inc.", title="Something Else Entirely")
+    msg = insert_message(uid, sent_at=datetime.datetime(2030, 1, 1, tzinfo=datetime.UTC))
+    insert_event(msg, "rejection", company="Acme, Inc.", title="Something Else Entirely")
 
     created, _ = task.seed_from_mail(uid)
     assert created == 0
@@ -93,8 +93,8 @@ def test_mail_does_not_add_a_second_application_at_a_tracked_company(f):
 def test_one_application_per_thread_not_per_message(f):
     uid = f.make_user()
     for subject in ("Application received", "Update on your application"):
-        msg = _message(uid, subject=subject, thread="thread-1")
-        _event(msg, "acknowledgement", company="Umbrella", title="Analyst")
+        msg = insert_message(uid, subject=subject, thread="thread-1")
+        insert_event(msg, "acknowledgement", company="Umbrella", title="Analyst")
 
     task.match_pending(uid)
     created, matched = task.seed_from_mail(uid)
@@ -106,8 +106,8 @@ def test_unmatched_is_recorded_rather_than_skipped(f):
     """'We looked and found nothing' is a different state from 'we never
     looked', and only the first one lets a later re-run be measured."""
     uid = f.make_user()
-    msg = _message(uid)
-    _event(msg, "rejection", company="Nobody", title="Nothing")
+    msg = insert_message(uid)
+    insert_event(msg, "rejection", company="Nobody", title="Nothing")
 
     counts = task.match_pending(uid)
     assert counts == {"unmatched": 1}
@@ -121,8 +121,8 @@ def test_unmatched_is_recorded_rather_than_skipped(f):
 
 def test_not_job_related_mail_is_never_matched(f):
     uid = f.make_user()
-    msg = _message(uid)
-    _event(msg, "not_job_related")
+    msg = insert_message(uid)
+    insert_event(msg, "not_job_related")
     assert task.match_pending(uid) == {}
 
 
@@ -131,9 +131,9 @@ def test_a_retracted_rejection_stops_creating_an_application(f):
     from a rejection must stop counting as evidence that an application
     exists - the same retraction rule `events_for` implements."""
     uid = f.make_user()
-    msg = _message(uid)
-    _event(msg, "rejection", company="Hooli", title="Engineer")
-    _event(msg, "not_job_related")
+    msg = insert_message(uid)
+    insert_event(msg, "rejection", company="Hooli", title="Engineer")
+    insert_event(msg, "not_job_related")
 
     task.match_pending(uid)
     created, _ = task.seed_from_mail(uid)
@@ -145,8 +145,8 @@ def test_mail_with_no_role_does_not_become_an_application(f):
     role - a careers newsletter, an event announcement - is half an entity, and
     recording it would put a row in the funnel nothing can ever resolve."""
     uid = f.make_user()
-    msg = _message(uid)
-    _event(msg, "acknowledgement", company="Initech")
+    msg = insert_message(uid)
+    insert_event(msg, "acknowledgement", company="Initech")
     task.match_pending(uid)
     created, _ = task.seed_from_mail(uid)
     assert created == 0
@@ -158,8 +158,8 @@ def test_an_organisation_the_user_helps_run_is_held_back(f):
     separates those from applications - only the volume does."""
     uid = f.make_user()
     for i in range(task.CAP_FLOOR + 1):
-        msg = _message(uid, subject=f"interview {i}")
-        _event(msg, "interview_scheduled", company="HackPSU", title=f"Judge {i}")
+        msg = insert_message(uid, subject=f"interview {i}")
+        insert_event(msg, "interview_scheduled", company="HackPSU", title=f"Judge {i}")
     task.match_pending(uid)
     created, _ = task.seed_from_mail(uid)
     assert created == 0, "held for adjudication rather than invented"
@@ -191,8 +191,8 @@ def test_a_second_worker_cannot_duplicate_a_derived_application(f):
     between two applications at one employer, so it would make every future
     message at that company permanently unmatchable, silently."""
     uid = f.make_user()
-    msg = _message(uid)
-    _event(msg, "rejection", company="Initech", title="Backend Intern")
+    msg = insert_message(uid)
+    insert_event(msg, "rejection", company="Initech", title="Backend Intern")
 
     task.match_pending(uid)
     first_created, first_matched = task.seed_from_mail(uid)
@@ -219,8 +219,8 @@ def test_a_shared_subject_does_not_collapse_distinct_employers(f):
     uid = f.make_user()
     subject = "Nittany Lion Careers Application Confirmation"
     for company in ("Honor Device", "Modo Labs", "Manatal"):
-        mid = _message(uid, subject=subject, thread=None)
-        _event(mid, "acknowledgement", company=company, title="Software Engineer")
+        mid = insert_message(uid, subject=subject, thread=None)
+        insert_event(mid, "acknowledgement", company=company, title="Software Engineer")
 
     created, _ = task.seed_from_mail(uid)
     assert created == 3, "one application per employer, not one per subject"
@@ -237,8 +237,8 @@ def test_a_real_provider_thread_still_groups(f):
     equalled a subject. Grouping by them stays."""
     uid = f.make_user()
     for _ in range(3):
-        mid = _message(uid, subject="Re: your application", thread="<root@greenhouse.io>")
-        _event(mid, "acknowledgement", company="Acme", title="Software Engineer")
+        mid = insert_message(uid, subject="Re: your application", thread="<root@greenhouse.io>")
+        insert_event(mid, "acknowledgement", company="Acme", title="Software Engineer")
 
     created, matched = task.seed_from_mail(uid)
     assert created == 1, "one real conversation is one application"

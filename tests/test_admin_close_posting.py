@@ -4,16 +4,16 @@ the report about it says so."""
 
 from __future__ import annotations
 
-from tests.factories import user_id_for_subject
-from tests.job_board_support import _insert_job, _job_ids, _pass_closed, _subscribe
+from tests.factories import subscribe, user_id_for_subject
+from tests.job_board_support import board_job_ids, insert_job, pass_closed_check
 
 
 def test_closing_a_reported_posting_removes_it_from_the_board(client, user_headers, admin_headers):
     uid = user_id_for_subject("test-user")
-    jid = _insert_job("src-cl", "https://x.test/cl1", company="Pools R Us", title="Engineer")
-    _subscribe(uid, "src-cl")
-    _pass_closed("https://x.test/cl1")
-    assert jid in _job_ids(client.get("/v1/user/jobs", headers=user_headers).json())
+    jid = insert_job("src-cl", "https://x.test/cl1", company="Pools R Us", title="Engineer")
+    subscribe(uid, "src-cl")
+    pass_closed_check("https://x.test/cl1")
+    assert jid in board_job_ids(client.get("/v1/user/jobs", headers=user_headers).json())
     r = client.post(
         f"/v1/user/jobs/{jid}/report",
         json={"kind": "other", "message": "pool rental"},
@@ -31,7 +31,7 @@ def test_closing_a_reported_posting_removes_it_from_the_board(client, user_heade
     )
     assert r.status_code == 200, r.text
     assert r.json()["posting_closed"] is True and "not a job" in r.json()["reason"]
-    assert jid not in _job_ids(client.get("/v1/user/jobs", headers=user_headers).json())
+    assert jid not in board_job_ids(client.get("/v1/user/jobs", headers=user_headers).json())
     row = next(
         x
         for x in client.get("/v1/admin/reports", headers=admin_headers).json()["rows"]

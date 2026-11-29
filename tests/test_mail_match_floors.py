@@ -4,7 +4,7 @@ import datetime
 
 from api import db
 from tasks.mail.matching import handler as task
-from tests.mail_match_support import _application, _event, _message
+from tests.mail_match_support import insert_application, insert_event, insert_message
 
 
 def test_derived_applied_at_does_not_veto_its_own_earlier_evidence(f):
@@ -16,10 +16,10 @@ def test_derived_applied_at_does_not_veto_its_own_earlier_evidence(f):
     early = datetime.datetime(2026, 3, 1, 9, 0, tzinfo=datetime.UTC)
     later = datetime.datetime(2026, 3, 1, 9, 0, 4, tzinfo=datetime.UTC)
 
-    bare = _message(uid, sent_at=early)
-    _event(bare, "acknowledgement", company="Battelle")
-    titled = _message(uid, sent_at=later)
-    _event(titled, "acknowledgement", company="Battelle", title="Software Engineer")
+    bare = insert_message(uid, sent_at=early)
+    insert_event(bare, "acknowledgement", company="Battelle")
+    titled = insert_message(uid, sent_at=later)
+    insert_event(titled, "acknowledgement", company="Battelle", title="Software Engineer")
 
     created, _ = task.seed_from_mail(uid)
     assert created == 1
@@ -35,11 +35,11 @@ def test_titleless_evidence_is_not_guessed_at_an_ambiguous_company(f):
     early = datetime.datetime(2026, 3, 1, tzinfo=datetime.UTC)
     later = datetime.datetime(2026, 6, 1, tzinfo=datetime.UTC)
 
-    bare = _message(uid, sent_at=early)
-    _event(bare, "acknowledgement", company="Acme")
+    bare = insert_message(uid, sent_at=early)
+    insert_event(bare, "acknowledgement", company="Acme")
     for role in ("Backend Engineer", "Data Engineer"):
-        mid = _message(uid, sent_at=later)
-        _event(mid, "acknowledgement", company="Acme", title=role)
+        mid = insert_message(uid, sent_at=later)
+        insert_event(mid, "acknowledgement", company="Acme", title=role)
 
     created, _ = task.seed_from_mail(uid)
     assert created == 2
@@ -58,11 +58,11 @@ def test_an_existing_derived_floor_is_lowered_to_all_its_evidence(f):
     early = datetime.datetime(2026, 3, 1, 9, 0, tzinfo=datetime.UTC)
     late = datetime.datetime(2026, 3, 1, 9, 0, 4, tzinfo=datetime.UTC)
 
-    app = _application(
+    app = insert_application(
         uid, company="Battelle", title="Software Engineer", applied_at=late, provenance="tracker"
     )
-    bare = _message(uid, sent_at=early)
-    _event(bare, "acknowledgement", company="Battelle")
+    bare = insert_message(uid, sent_at=early)
+    insert_event(bare, "acknowledgement", company="Battelle")
 
     # A tracker date is the user's own, so it is a valid floor and stays put.
     assert task.recompute_derived_floors(uid) == 0
@@ -78,9 +78,9 @@ def test_recomputing_floors_twice_changes_nothing_the_second_time(f):
     construction - a floor already at its earliest evidence does not move."""
     uid = f.make_user()
     early = datetime.datetime(2026, 3, 1, tzinfo=datetime.UTC)
-    _application(uid, company="Acme", title="Engineer", applied_at=early)
-    mid = _message(uid, sent_at=early)
-    _event(mid, "acknowledgement", company="Acme")
+    insert_application(uid, company="Acme", title="Engineer", applied_at=early)
+    mid = insert_message(uid, sent_at=early)
+    insert_event(mid, "acknowledgement", company="Acme")
 
     assert task.recompute_derived_floors(uid) == 0
     assert task.recompute_derived_floors(uid) == 0
@@ -91,10 +91,10 @@ def test_a_floor_is_never_raised(f):
     raising a floor would invalidate matches already made against it."""
     uid = f.make_user()
     early = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
-    app = _application(uid, company="Acme", title="Engineer", applied_at=early)
+    app = insert_application(uid, company="Acme", title="Engineer", applied_at=early)
     db.execute("UPDATE applications SET source_provenance = 'email' WHERE id = %s", (app,))
-    mid = _message(uid, sent_at=datetime.datetime(2026, 8, 1, tzinfo=datetime.UTC))
-    _event(mid, "acknowledgement", company="Acme")
+    mid = insert_message(uid, sent_at=datetime.datetime(2026, 8, 1, tzinfo=datetime.UTC))
+    insert_event(mid, "acknowledgement", company="Acme")
 
     assert task.recompute_derived_floors(uid) == 0
     row = db.query_one("SELECT applied_at FROM applications WHERE id = %s", (app,))
@@ -108,9 +108,9 @@ def test_an_ambiguous_company_lowers_no_floor(f):
     uid = f.make_user()
     late = datetime.datetime(2026, 6, 1, tzinfo=datetime.UTC)
     for role in ("Backend Engineer", "Data Engineer"):
-        _application(uid, company="Acme", title=role, applied_at=late)
-    mid = _message(uid, sent_at=datetime.datetime(2026, 3, 1, tzinfo=datetime.UTC))
-    _event(mid, "acknowledgement", company="Acme")
+        insert_application(uid, company="Acme", title=role, applied_at=late)
+    mid = insert_message(uid, sent_at=datetime.datetime(2026, 3, 1, tzinfo=datetime.UTC))
+    insert_event(mid, "acknowledgement", company="Acme")
 
     assert task.recompute_derived_floors(uid) == 0
     dates = {

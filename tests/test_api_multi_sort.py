@@ -7,8 +7,8 @@ from __future__ import annotations
 import datetime
 
 from api import sorting
-from tests.factories import user_id_for_subject
-from tests.job_board_support import _insert_job, _pass_closed, _subscribe
+from tests.factories import subscribe, user_id_for_subject
+from tests.job_board_support import insert_job, pass_closed_check
 
 
 def test_parse_pairs_keys_with_dirs_and_drops_unknown_keys():
@@ -38,9 +38,9 @@ def test_board_sorts_by_company_then_date_posted(client, user_headers):
         ("https://x.test/m4", "Alpha", None),
     ]
     for url, company, posted in rows:
-        _insert_job("src-m", url, company=company, date_posted=posted)
-        _pass_closed(url)
-    _subscribe(uid, "src-m")
+        insert_job("src-m", url, company=company, date_posted=posted)
+        pass_closed_check(url)
+    subscribe(uid, "src-m")
 
     body = client.get(
         "/v1/user/jobs",

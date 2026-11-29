@@ -18,11 +18,11 @@ def _clear_claim():
     tasks_runtime.set_current_claim(None)
 
 
-def _hold_claim(task_id: int, attempts: int = 1) -> None:
+def hold_claim(task_id: int, attempts: int = 1) -> None:
     tasks_runtime.set_current_claim(tasks_runtime.TaskClaim(task_id, worker.WORKER_NAME, attempts))
 
 
-def _reclaim_elsewhere(task_id: int) -> None:
+def reclaim_elsewhere(task_id: int) -> None:
     """What the reaper plus another host do to a task whose worker went stale:
     back to 'pending', then claimed again - which is the state the lost worker
     cannot distinguish from its own."""
@@ -39,11 +39,11 @@ def _reclaim_elsewhere(task_id: int) -> None:
     )
 
 
-# What the stand-in provider last accepted, read back by `_collect_from`.
+# What the stand-in provider last accepted, read back by `collect_from`.
 _submitted = SimpleNamespace(specs=[], calls=0)
 
 
-async def _submit_ids(specs, model, effort, max_out, on_event=None):
+async def submit_ids(specs, model, effort, max_out, on_event=None):
     """Stands in for the provider accepting a submission."""
     _submitted.specs = list(specs)
     _submitted.calls += 1
@@ -53,7 +53,7 @@ async def _submit_ids(specs, model, effort, max_out, on_event=None):
     return [batch_id]
 
 
-def _collect_from(fake_batch):
+def collect_from(fake_batch):
     """Turns a test's existing result-builder into a collector, so the
     per-test expectations stay exactly as they were written."""
 
@@ -66,7 +66,7 @@ def _collect_from(fake_batch):
     return _collect
 
 
-def _claim_for_test(task_id: int) -> int:
+def claim_for_test(task_id: int) -> int:
     """What _claim_task does to one specific row, plus the claim the loop holds
     for the duration of the handler."""
     row = db.query_one(
@@ -75,11 +75,11 @@ def _claim_for_test(task_id: int) -> int:
         (worker.WORKER_NAME, task_id),
     )
     assert row is not None
-    _hold_claim(task_id, row["attempts"])
+    hold_claim(task_id, row["attempts"])
     return row["attempts"]
 
 
-async def _run_batched(task_id, coro_factory):
+async def run_batched_through_claims(task_id, coro_factory):
     """Runs a batched handler through claim -> submit -> park -> resume -> collect.
 
     The first call submits and raises AwaitingBatch (freeing the worker in
@@ -92,10 +92,10 @@ async def _run_batched(task_id, coro_factory):
     """
     from api.worker import AwaitingBatch
 
-    _claim_for_test(task_id)
+    claim_for_test(task_id)
     try:
         await coro_factory()
     except AwaitingBatch:
         tasks_runtime.resume_parked(task_id)
-        _claim_for_test(task_id)
+        claim_for_test(task_id)
         await coro_factory()

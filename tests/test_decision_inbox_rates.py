@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from api import db
 from tests.auth_support import auth_headers
-from tests.decision_inbox_support import _app, _attach, _items, _msg
+from tests.decision_inbox_support import (
+    attach_by_matcher,
+    insert_classified_message,
+    insert_tracked_application,
+    queue_items,
+)
 from tests.decision_inbox_support import me as me
 
 
@@ -11,9 +16,9 @@ def test_never_reviewed_is_one_query_and_a_review_moves_it(client, me):
     would ask it: the current row per message, holding an application, with no
     actor on it."""
     headers, uid = me
-    app = _app(uid)
+    app = insert_tracked_application(uid)
     for i in range(3):
-        _attach(_msg(uid, f"<nr{i}@x>", "rejection", "Acme"), app)
+        attach_by_matcher(insert_classified_message(uid, f"<nr{i}@x>", "rejection", "Acme"), app)
 
     sql = """
         WITH current_match AS (
@@ -24,7 +29,7 @@ def test_never_reviewed_is_one_query_and_a_review_moves_it(client, me):
         WHERE application_id IS NOT NULL AND actor_user_id IS NULL
     """
     assert db.query_one(sql)["c"] == 3
-    item = _items(client, headers, "unconfirmed_match")[0]
+    item = queue_items(client, headers, "unconfirmed_match")[0]
     client.post(f"/v1/user/resolve/{item['id']}", json={"choice": "confirm_match"}, headers=headers)
     assert db.query_one(sql)["c"] == 2
 
@@ -35,9 +40,11 @@ def test_rates_say_not_measured_rather_than_zero(client, me):
     headers, uid = me
     admin = auth_headers("inbox-admin", "inboxadmin@example.com", ["infra-admins"])
     assert client.post("/v1/users/bootstrap", headers=admin).status_code == 200
-    app = _app(uid)
-    _attach(_msg(uid, "<r1@x>", "rejection", "Acme"), app)
-    _attach(_msg(uid, "<r2@x>", "rejection", "Acme"), app, method="derived")
+    app = insert_tracked_application(uid)
+    attach_by_matcher(insert_classified_message(uid, "<r1@x>", "rejection", "Acme"), app)
+    attach_by_matcher(
+        insert_classified_message(uid, "<r2@x>", "rejection", "Acme"), app, method="derived"
+    )
 
     body = client.get(f"/v1/admin/resolve/rates?user_id={uid}", headers=admin).json()
     assert body["never_reviewed"] == 2 and body["reviewed"] == 0
@@ -47,7 +54,7 @@ def test_rates_say_not_measured_rather_than_zero(client, me):
 
     item = next(
         i
-        for i in _items(client, headers, "unconfirmed_match")
+        for i in queue_items(client, headers, "unconfirmed_match")
         if i["match"]["method"] == "ats_company"
     )
     client.post(f"/v1/user/resolve/{item['id']}", json={"choice": "confirm_match"}, headers=headers)
@@ -70,10 +77,16 @@ def test_rates_answer_the_fleet_wide_question_without_an_owner(client, me, f):
     headers, uid = me
     admin = auth_headers("inbox-admin3", "inboxadmin3@example.com", ["infra-admins"])
     assert client.post("/v1/users/bootstrap", headers=admin).status_code == 200
-    _attach(_msg(uid, "<mine@x>", "rejection", "Acme"), _app(uid))
+    attach_by_matcher(
+        insert_classified_message(uid, "<mine@x>", "rejection", "Acme"),
+        insert_tracked_application(uid),
+    )
 
     other = f.make_user()
-    _attach(_msg(other, "<theirs@x>", "rejection", "Beta"), _app(other, company="Beta"))
+    attach_by_matcher(
+        insert_classified_message(other, "<theirs@x>", "rejection", "Beta"),
+        insert_tracked_application(other, company="Beta"),
+    )
 
     fleet = client.get("/v1/admin/resolve/rates", headers=admin)
     assert fleet.status_code == 200, fleet.text
@@ -91,10 +104,12 @@ def test_a_rejection_is_counted_against_the_tier_that_made_the_attachment(client
     headers, uid = me
     admin = auth_headers("inbox-admin2", "inboxadmin2@example.com", ["infra-admins"])
     assert client.post("/v1/users/bootstrap", headers=admin).status_code == 200
-    app = _app(uid)
-    _attach(_msg(uid, "<rr@x>", "rejection", "Acme"), app, method="company_title")
+    app = insert_tracked_application(uid)
+    attach_by_matcher(
+        insert_classified_message(uid, "<rr@x>", "rejection", "Acme"), app, method="company_title"
+    )
 
-    item = _items(client, headers, "unconfirmed_match")[0]
+    item = queue_items(client, headers, "unconfirmed_match")[0]
     client.post(f"/v1/user/resolve/{item['id']}", json={"choice": "reject_match"}, headers=headers)
 
     rates = {

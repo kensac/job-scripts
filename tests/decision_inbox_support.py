@@ -1,3 +1,6 @@
+"""Mail, applications and matcher attachments for decision inbox tests
+(/v1/user/resolve/queue)."""
+
 from __future__ import annotations
 
 import datetime
@@ -14,12 +17,14 @@ SENT = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
 
 @pytest.fixture
 def me(client):
+    """A signed-in person: (headers, user_id)."""
     headers = auth_headers("inbox-user", "inbox@example.com", ["jobtracker-users-internal"])
     assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
     return headers, user_id_for_subject("inbox-user")
 
 
-def _msg(uid: int, mid: str, kind: str, company: str | None) -> int:
+def insert_classified_message(uid: int, mid: str, kind: str, company: str | None) -> int:
+    """A Gmail message with one classified event of `kind` naming `company`."""
     row = db.query_one(
         "INSERT INTO email_messages (user_id, provider_message_id, source, from_email, "
         "subject, sent_at, body_text) "
@@ -35,7 +40,8 @@ def _msg(uid: int, mid: str, kind: str, company: str | None) -> int:
     return row["id"]
 
 
-def _app(uid: int, company: str = "Acme", job_id: int | None = None) -> int:
+def insert_tracked_application(uid: int, company: str = "Acme", job_id: int | None = None) -> int:
+    """An application the person tracked, applied for 30 days before SENT."""
     row = db.query_one(
         "INSERT INTO applications (user_id, job_id, company_name, title, source_provenance, "
         "applied_at) VALUES (%s, %s, %s, 'Engineer', 'tracker', %s) RETURNING id",
@@ -45,7 +51,7 @@ def _app(uid: int, company: str = "Acme", job_id: int | None = None) -> int:
     return row["id"]
 
 
-def _attach(message_id: int, application_id: int, method: str = "ats_company") -> int:
+def attach_by_matcher(message_id: int, application_id: int, method: str = "ats_company") -> int:
     """Create a matcher attachment with no human actor."""
     row = mail_log.query_one(
         "INSERT INTO application_matches (message_id, application_id, method, confidence, "
@@ -56,7 +62,7 @@ def _attach(message_id: int, application_id: int, method: str = "ats_company") -
     return row["id"]
 
 
-def _items(client, headers, kind: str | None = None) -> list[dict]:
+def queue_items(client, headers, kind: str | None = None) -> list[dict]:
     url = "/v1/user/resolve/queue?limit=200"
     if kind:
         url += f"&kind={kind}"
@@ -65,5 +71,5 @@ def _items(client, headers, kind: str | None = None) -> list[dict]:
     return resp.json()["items"]
 
 
-def _choices(item) -> dict:
+def choices_by_name(item) -> dict:
     return {c["choice"]: c for c in item["choices"]}
