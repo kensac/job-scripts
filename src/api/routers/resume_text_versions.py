@@ -154,6 +154,12 @@ async def put_new_text_part(
 async def _write_part(
     version_id: uuid.UUID, index: int, request: Request, user: AuthedUser
 ) -> TextPart:
+    """Store one UTF-8 text part of a version, under the version's row lock.
+
+    A part already stored with the same text is a retry and succeeds, even
+    once the version is complete; different text at a stored index is
+    refused, and a new part is refused once the version is complete.
+    """
     if index < 0:
         raise refuse(400, "PART_ORDER", "part number must be nonnegative")
     data = bytearray()
