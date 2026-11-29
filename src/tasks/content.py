@@ -108,7 +108,7 @@ async def handle_fetch_missing_content(task_id: int, payload: dict[str, Any]) ->
                 limiter.record()
             except Exception:
                 limiter.record(error=True)
-                logger.warning(f"content backfill failed for {r['url']}")
+                logger.exception(f"content backfill failed for {r['url']}")
             if done % 10 == 0:
                 set_progress(task_id, done, total, f"fetched {fetched} pages")
         if cancelled(task_id):
