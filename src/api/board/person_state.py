@@ -75,9 +75,9 @@ def write_board_row(user_id: int, job_id: int, patch: dict, *, publish: bool = T
     day_given = "date_applied" in fields
     day = fields.pop("date_applied", None)
     autofilled = {}
-    insert_cols = "".join(f", {key}" for key in fields)
-    insert_vals = "".join(f", %({key})s" for key in fields)
-    cols = "".join(f"{key} = %({key})s, " for key in fields)
+    insert_columns = "".join(f", {key}" for key in fields)
+    insert_values = "".join(f", %({key})s" for key in fields)
+    update_assignments = "".join(f"{key} = %({key})s, " for key in fields)
     # One transaction from reading the old status to writing the new one: the
     # history row stands or falls with the write it records, and the row lock
     # makes a concurrent writer wait and then read the status this one left.
@@ -113,10 +113,10 @@ def write_board_row(user_id: int, job_id: int, patch: dict, *, publish: bool = T
                 autofilled["date_applied"] = day.isoformat()
         written = db.query_one(
             f"""
-            INSERT INTO user_jobs (user_id, job_id, person_touched_at{insert_cols})
-            VALUES (%(uid)s, %(jid)s, now(){insert_vals})
+            INSERT INTO user_jobs (user_id, job_id, person_touched_at{insert_columns})
+            VALUES (%(uid)s, %(jid)s, now(){insert_values})
             ON CONFLICT (user_id, job_id) DO UPDATE SET
-                {cols}person_touched_at = now(), updated_at = now()
+                {update_assignments}person_touched_at = now(), updated_at = now()
             RETURNING status
             """,
             {"uid": user_id, "jid": job_id, **fields},
