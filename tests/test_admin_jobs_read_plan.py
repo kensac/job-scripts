@@ -25,9 +25,9 @@ def test_recent_postings_page_does_not_aggregate_unselected_history(monkeypatch)
         return original(sql, params)
 
     monkeypatch.setattr(db, "query", record)
-    page = posting_inspection.list_jobs(page_size=5, user=None)
-    assert page.total == 10000
-    assert [row.url for row in page.rows] == [
+    page = posting_inspection.list_jobs(first=5, user=None)
+    assert page.total_count == 10000
+    assert [row.url for row in page.nodes] == [
         f"https://history.test/{i}" for i in range(10000, 9995, -1)
     ]
     assert len(reads) == 1
@@ -81,12 +81,12 @@ def _seed_three_checked_postings() -> None:
 
 def test_a_recent_postings_row_rolls_up_every_check_on_its_url(client, admin_headers):
     _seed_three_checked_postings()
-    first = client.get("/v1/admin/jobs", params={"page_size": 1}, headers=admin_headers)
+    first = client.get("/v1/admin/jobs", params={"first": 1}, headers=admin_headers)
     assert first.status_code == 200
     body = first.json()
-    assert body["total"] == 3
-    assert body["has_more"] is True
-    assert body["rows"][0] | {"last_seen": None} == {
+    assert body["total_count"] == 3
+    assert body["page_info"]["has_next_page"] is True
+    assert body["nodes"][0] | {"last_seen": None} == {
         "url": "https://x.test/a",
         "company": "Zeta",
         "job_title": None,
@@ -103,33 +103,95 @@ def test_a_recent_postings_row_rolls_up_every_check_on_its_url(client, admin_hea
     }
 
 
+def _walk(client, admin_headers, params: dict) -> list[dict]:
+    """Every page of a read, one node at a time, followed by its cursor."""
+    pages = []
+    after = None
+    while True:
+        body = client.get(
+            "/v1/admin/jobs",
+            params={**params, "first": 1, **({"after": after} if after else {})},
+            headers=admin_headers,
+        ).json()
+        pages.append(body)
+        if not body["page_info"]["has_next_page"]:
+            return pages
+        after = body["page_info"]["end_cursor"]
+
+
 def test_the_next_recent_postings_page_keeps_both_tied_checks(client, admin_headers):
     _seed_three_checked_postings()
-    second = client.get(
-        "/v1/admin/jobs", params={"page_size": 1, "page": 2}, headers=admin_headers
-    ).json()
-    assert second["rows"][0]["url"] == "https://x.test/b"
-    assert second["rows"][0]["checks"] == 2
-    assert second["rows"][0]["total_tokens"] == 5
+    pages = _walk(client, admin_headers, {})
+    second = pages[1]
+    assert second["nodes"][0]["url"] == "https://x.test/b"
+    assert second["nodes"][0]["checks"] == 2
+    assert second["nodes"][0]["total_tokens"] == 5
+    assert [p["nodes"][0]["url"] for p in pages] == [
+        "https://x.test/a",
+        "https://x.test/b",
+        "https://x.test/c",
+    ]
+    assert {p["total_count"] for p in pages} == {3}
+    assert pages[-1]["page_info"]["end_cursor"] is not None
 
 
-def test_a_recent_postings_page_past_the_end_is_empty_and_keeps_the_total(client, admin_headers):
+def test_a_check_after_the_cursor_neither_repeats_nor_drops_a_posting(client, admin_headers):
+    """A posting already shown that is checked again moves above the cursor,
+    so the pages after it do not show it a second time."""
     _seed_three_checked_postings()
-    empty = client.get(
-        "/v1/admin/jobs", params={"page_size": 1, "page": 4}, headers=admin_headers
+    first = client.get("/v1/admin/jobs", params={"first": 2}, headers=admin_headers).json()
+    assert [n["url"] for n in first["nodes"]] == ["https://x.test/a", "https://x.test/b"]
+    db.execute(
+        "INSERT INTO ai_queries(url,created_at,status) VALUES ('https://x.test/b','2026-01-05','passed')"
+    )
+    rest = client.get(
+        "/v1/admin/jobs",
+        params={"first": 2, "after": first["page_info"]["end_cursor"]},
+        headers=admin_headers,
     ).json()
-    assert empty["total"] == 3
-    assert empty["rows"] == []
-    assert empty["has_more"] is False
+    assert [n["url"] for n in rest["nodes"]] == ["https://x.test/c"]
+    assert rest["page_info"]["has_next_page"] is False
+
+
+def test_every_sort_walks_the_same_rows_as_one_read(client, admin_headers):
+    """Page by page through cursors, each order returns exactly the rows a
+    single read returns, with NULL company and tied counts among them."""
+    _seed_three_checked_postings()
+    for sort, dir in (
+        ("company", "asc"),
+        ("company", "desc"),
+        ("checks,company", "desc,asc"),
+        ("total_tokens", "asc"),
+        ("url", "desc"),
+        ("last_seen", "asc"),
+    ):
+        params = {"sort": sort, "dir": dir}
+        whole = client.get(
+            "/v1/admin/jobs", params={**params, "first": 50}, headers=admin_headers
+        ).json()
+        walked = [n for page in _walk(client, admin_headers, params) for n in page["nodes"]]
+        assert walked == whole["nodes"], (sort, dir)
+        assert len(walked) == 3
+
+
+def test_a_cursor_from_another_query_is_refused(client, admin_headers):
+    _seed_three_checked_postings()
+    first = client.get("/v1/admin/jobs", params={"first": 1}, headers=admin_headers).json()
+    refused = client.get(
+        "/v1/admin/jobs",
+        params={"first": 1, "after": first["page_info"]["end_cursor"], "sort": "company"},
+        headers=admin_headers,
+    )
+    assert refused.status_code == 400
 
 
 def test_a_config_filter_selects_urls_and_reports_every_check_on_them(client, admin_headers):
     _seed_three_checked_postings()
-    unfiltered = client.get("/v1/admin/jobs", params={"page_size": 1}, headers=admin_headers).json()
+    unfiltered = client.get("/v1/admin/jobs", params={"first": 1}, headers=admin_headers).json()
     filtered = client.get(
-        "/v1/admin/jobs", params={"config": "older"}, headers=admin_headers
+        "/v1/admin/jobs", params={"config": "older", "first": 50}, headers=admin_headers
     ).json()
-    assert filtered["rows"] == unfiltered["rows"]
+    assert filtered["nodes"] == unfiltered["nodes"]
 
 
 def test_verdict_tabs_walk_the_window_and_match_the_grouped_read():
@@ -155,23 +217,27 @@ def test_verdict_tabs_walk_the_window_and_match_the_grouped_read():
     )
     for verdict in ("rejected", "passed"):
         posting_inspection._verdict_totals.clear()
-        pages = [
-            posting_inspection.list_jobs(verdict=verdict, page=page, page_size=2, user=None)
-            for page in (1, 2, 3)
-        ]
+        pages = []
+        after = None
+        while True:
+            page = posting_inspection.list_jobs(first=2, after=after, verdict=verdict, user=None)
+            pages.append(page)
+            if not page.page_info.has_next_page:
+                break
+            after = page.page_info.end_cursor
         # Two sort keys take the grouped read with the same order.
         grouped = posting_inspection.list_jobs(
-            verdict=verdict, sort="last_seen,url", dir="desc,asc", page_size=50, user=None
+            first=50, verdict=verdict, sort="last_seen,url", dir="desc,asc", user=None
         )
-        assert [row for page in pages for row in page.rows] == grouped.rows
-        assert {page.total for page in pages} == {grouped.total}
-        assert grouped.total == len(grouped.rows)
+        assert [row for page in pages for row in page.nodes] == grouped.nodes
+        assert {page.total_count for page in pages} == {grouped.total_count}
+        assert grouped.total_count == len(grouped.nodes)
         if verdict == "rejected":
-            assert [row.url for row in grouped.rows] == [
+            assert [row.url for row in grouped.nodes] == [
                 "https://v.test/rejected-late",
                 "https://v.test/rejected-early",
             ]
-    assert [row.url for row in grouped.rows] == [
+    assert [row.url for row in grouped.nodes] == [
         "https://v.test/passed",
         "https://v.test/failed",
         "https://v.test/fetched",

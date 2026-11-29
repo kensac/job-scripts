@@ -1,7 +1,8 @@
 {
   "name": "Dover",
   "matches": [
-    "https://app.dover.com/apply/*"
+    "https://app.dover.com/apply/*",
+    "https://jobs.dover.com/*"
   ],
   "fields": [
     {

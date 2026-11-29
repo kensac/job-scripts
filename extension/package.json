@@ -18,9 +18,11 @@
     "@types/react-dom": "19.3.0",
     "@playwright/test": "1.65.1",
     "@types/chrome": "0.3.8",
+    "@types/jsdom": "30.0.0",
     "@types/node": "26.6.11",
     "esbuild": "0.28.2",
     "happy-dom": "21.0.4",
+    "jsdom": "31.0.1",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "wxt": "0.21.5"

@@ -77,3 +77,22 @@ def test_tracking_and_context_do_not_grant_another_users_private_upload(client, 
     assert db.query_one("SELECT count(*) AS n FROM user_jobs WHERE job_id=%s", (job_id,))["n"] == 0
     context = client.get("/v1/user/apply/context", headers=user_headers, params={"url": URL})
     assert context.json()["job"] is None
+
+
+def test_context_carries_the_postings_facts(client, user_headers, f):
+    posting = URL.split("/application")[0]
+    f.make_job(url=posting, comp_min=120000, comp_max=150000)
+    db.execute(
+        "UPDATE jobs SET locations = ARRAY['New York, NY'], date_posted = '2026-11-20' "
+        "WHERE url = %s",
+        (posting,),
+    )
+    f.make_verdict(posting, "closed", "rejected")
+
+    context = client.get("/v1/user/apply/context", headers=user_headers, params={"url": URL})
+    job = context.json()["job"]
+
+    assert job["locations"] == ["New York, NY"]
+    assert job["date_posted"].startswith("2026-11-20")
+    assert (job["comp_min"], job["comp_max"]) == (120000, 150000)
+    assert job["closed_verdict"] == "closed"

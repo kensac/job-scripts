@@ -207,3 +207,31 @@ def test_probe_access_lines_are_not_shipped():
     )
     assert telemetry.shipped_form(probe) is None
     assert telemetry.shipped_form(request) is not None
+
+
+@pytest.fixture
+def request_loggers_unset():
+    """The request loggers and the root as a fresh process has them: unset,
+    under a root at INFO, as app.py and worker.py configure it."""
+    names = ("httpx", "httpx2", "api.worker")
+    saved = {name: logging.getLogger(name).level for name in names}
+    root = logging.getLogger()
+    saved_root = root.level
+    for name in names:
+        logging.getLogger(name).setLevel(logging.NOTSET)
+    root.setLevel(logging.INFO)
+    yield
+    for name, level in saved.items():
+        logging.getLogger(name).setLevel(level)
+    root.setLevel(saved_root)
+
+
+def test_request_loggers_log_from_warning_up(request_loggers_unset):
+    assert logging.getLogger("httpx").isEnabledFor(logging.INFO)
+
+    telemetry.quiet_request_loggers()
+
+    for name in ("httpx", "httpx2"):
+        assert not logging.getLogger(name).isEnabledFor(logging.INFO)
+        assert logging.getLogger(name).isEnabledFor(logging.WARNING)
+    assert logging.getLogger("api.worker").isEnabledFor(logging.INFO)

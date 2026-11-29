@@ -5,6 +5,7 @@
 // reports which control the person used; every decision about WHAT to paint
 // stays in runtime/application.js, beside the form.
 import { mountAnswerReview } from "./answer-review";
+import { placePanel } from "./placement.js";
 
 export function panelSurface() {
   const key = Symbol.for("job-tracker.panel");
@@ -64,7 +65,20 @@ export function panelSurface() {
         });
       }
       attach();
+      // The corner is chosen again whenever what it is chosen from moves: the
+      // page scrolls or resizes, or the panel's own size changes with what it
+      // shows. One measure per frame at most.
+      let queued = false;
+      place = () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; placePanel(panel, host); });
+      };
+      addEventListener("scroll", place, { passive: true, capture: true });
+      addEventListener("resize", place, { passive: true });
+      new ResizeObserver(place).observe(panel);
     };
+    let place = () => {};
 
     // By id without a selector: a field's key is its own, and keys carry
     // colons and other characters a selector would have to escape.
@@ -90,6 +104,7 @@ export function panelSurface() {
         else panel.removeAttribute("data-jt-theme");
         panel.classList.toggle("collapsed", !!collapsed);
         panel.innerHTML = html;
+        place();
       },
       review(model) {
         const node = byId("jt-answer-review");

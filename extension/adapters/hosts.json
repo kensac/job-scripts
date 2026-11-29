@@ -6,7 +6,8 @@
     "https://job-boards.greenhouse.io/*",
     "https://boards.greenhouse.io/*",
     "https://job-boards.eu.greenhouse.io/*",
-    "https://boards.eu.greenhouse.io/*"
+    "https://boards.eu.greenhouse.io/*",
+    "https://job-boards.anz.greenhouse.io/*"
   ],
   "lever": [
     "https://jobs.lever.co/*",

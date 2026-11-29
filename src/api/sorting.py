@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Collection
 
 
-def parse(sort: str, dir: str, sortable: dict[str, str], default: str) -> list[dict[str, str]]:
+def parse(sort: str, dir: str, sortable: Collection[str], default: str) -> list[dict[str, str]]:
     keys = [k.strip() for k in sort.split(",")]
     dirs = [d.strip().lower() for d in dir.split(",")] or ["desc"]
     sorts = [

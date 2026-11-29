@@ -23,3 +23,18 @@ export async function commitControl(el: HTMLElement, operation: Operation, optio
   }
 }
 import type { Operation } from "../runtime/operation";
+
+// A safety deadline, not an assumption about when a site answers.
+const DEADLINE_MS = 30_000;
+// How often a wait re-reads the page. Each read is a few DOM queries.
+const POLL_MS = 50;
+
+/** Wait until the page shows what `done` checks for, or the deadline passes. */
+export async function until(operation: Operation, done: () => boolean): Promise<boolean> {
+  const deadline = Date.now() + DEADLINE_MS;
+  for (;;) {
+    if (done()) return true;
+    if (Date.now() >= deadline) return false;
+    await operation.sleep(POLL_MS);
+  }
+}

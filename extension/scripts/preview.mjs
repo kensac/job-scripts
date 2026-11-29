@@ -41,3 +41,9 @@ await build({
   format: "esm",
   outfile: new URL("../.output/location-fixture.js", import.meta.url).pathname,
 });
+await build({
+  entryPoints: [new URL("../tests/browser/lever-location-fixture.ts", import.meta.url).pathname],
+  bundle: true,
+  format: "esm",
+  outfile: new URL("../.output/lever-location-fixture.js", import.meta.url).pathname,
+});

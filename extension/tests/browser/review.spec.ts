@@ -73,7 +73,9 @@ test("failed draft refresh preserves open editors and unsaved text", async ({ pa
   await answer.getByText("Edit or improve answer", { exact: true }).click();
   const editor = answer.getByRole("textbox", { name: "Answer for Portfolio URL", exact: true });
   await editor.fill("My unfinished edit");
-  await page.evaluate(() => history.replaceState(null, "", location.href + "&review-error=1"));
+  // The failure is switched on in place: a changed URL is a navigation the
+  // panel answers by starting over.
+  await page.evaluate(() => { document.body.dataset.reviewError = "1"; });
   await page.getByRole("button", { name: "Reload saved answers", exact: true }).click();
   await expect(page.getByText(/Could not load saved answers/)).toBeVisible();
   await expect(editor).toHaveValue("My unfinished edit");
@@ -124,9 +126,24 @@ test("typing during an active fill stops automation and preserves the edit", asy
   await page.goto(preview + "&slow=1");
   await page.locator("#jt-autofill").click();
   await expect(page.locator("#name")).toHaveValue("Alex Morgan");
+  // fill() focuses without a press, which no person can do.
+  await page.locator("#email").click();
   await page.locator("#email").fill("my-edit@example.com");
   await expect(page.locator("#jt-apply")).toContainText("Autofill stopped");
   await page.waitForTimeout(700);
+  await expect(page.locator("#email")).toHaveValue("my-edit@example.com");
+});
+
+test("clicking into a field during an active fill stops automation before it writes there", async ({ page }) => {
+  await page.goto(preview + "&slow=1");
+  await page.locator("#jt-autofill").click();
+  await page.locator("#email").click();
+  await expect(page.locator("#jt-apply")).toContainText("Autofill stopped");
+  // The fixture waits 500 ms per write. Waiting beyond it catches a write
+  // that lands between the person's click and their first keystroke.
+  await page.waitForTimeout(700);
+  await expect(page.locator("#email")).toHaveValue("");
+  await page.keyboard.type("my-edit@example.com");
   await expect(page.locator("#email")).toHaveValue("my-edit@example.com");
 });
 

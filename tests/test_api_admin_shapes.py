@@ -109,10 +109,10 @@ def test_sort_keys_the_frontend_depends_on_still_exist():
     If you are removing a key on purpose: update this list and tell whoever
     owns app/job-scripts, because a column needs to change with it.
     """
-    from api.routers.admin.posting_inspection import _POSTING_SORT_EXPRESSIONS
+    from api.routers.admin.posting_inspection import _POSTING_SORTS
     from api.routers.admin.query_ledger import _QUERY_SORT_COLUMNS
 
     # /admin/jobs - the catalog table's columns.
-    assert {"company", "failed", "total_tokens", "last_seen"} <= set(_POSTING_SORT_EXPRESSIONS)
+    assert {"company", "failed", "total_tokens", "last_seen"} <= set(_POSTING_SORTS)
     # /admin/queries - the responses table's columns.
     assert {"created_at", "total_tokens", "duration_ms"} <= _QUERY_SORT_COLUMNS

@@ -10,6 +10,7 @@ from sqlalchemy import (
     UUID,
     BigInteger,
     Boolean,
+    CheckConstraint,
     ForeignKey,
     Identity,
     Index,
@@ -209,6 +210,31 @@ class ApplicationAnswerBank(Base):
     value: Mapped[str] = mapped_column(Text)
     times_used: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     last_used_at: Mapped[datetime.datetime | None]
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+
+
+class BackgroundEntry(Base):
+    """One write-up of a person's own work (a project, a role, a story) that
+    the drafts are written from beside the resume (api.apply.background).
+    The person's own text, kept whole: a resume holds a line per project,
+    and a question about one needs the paragraph behind the line."""
+
+    __tablename__ = "background_entries"
+    __table_args__ = (
+        UniqueConstraint("user_id", "title"),
+        CheckConstraint(
+            "kind IN ('project', 'experience', 'story', 'other')", name="ck_background_entries_kind"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    period: Mapped[str | None] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
     updated_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 

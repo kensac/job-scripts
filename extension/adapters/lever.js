@@ -1,4 +1,4 @@
-import { commitControl, setNative } from "./dom";
+import { commitControl, setNative, until } from "./dom";
 import { alternatives } from "./alternatives";
 // Lever's hosted application form (jobs.lever.co/<company>/<id>/apply).
 // Plain HTML, measured 2026-09-07: one .application-question per field
@@ -23,7 +23,6 @@ export function createAdapter(context) {
   const FORM = "form#application-form";
   const clean = (s) => (s || "").replace(/\s+/g, " ").replace(/[✱*]\s*$/, "").trim();
   const PLACEHOLDER = /^select\b|^choose\b|^--/i;
-  const sleep = (ms) => context.operation.sleep(ms);
 
 
   // The fact each of Lever's fixed field names fills, so the resolve
@@ -198,27 +197,38 @@ export function createAdapter(context) {
     return first.value || "";
   }
 
-  // The location typeahead: type, wait for its results, take the first.
-  // Without the click the hidden selected-location stays empty and the
-  // form counts the field as blank.
+  // The location typeahead (Lever's retrieveLocations.js, read 2026-11-29):
+  // a keydown schedules a search 500 ms later, which empties the list, shows
+  // its loading row, and then lists places or "No location found". Until
+  // then the last text's results stay on screen, so a list counts only once
+  // this text's search has shown and hidden its loading row. A mousedown on
+  // a place fills the hidden #selected-location, which is the answer; typed
+  // text alone is emptied when the input is left.
   async function pickLocation(ctl, value) {
-    const wants = alternatives(value);
     const root = ctl.closest(".application-question") || ctl.parentElement;
-    for (const want of wants) {
-      ctl.focus();
-      setNative(ctl, want);
-      let hit = null;
-      for (let i = 0; i < 12 && !hit; i++) {
-        await sleep(250);
-        hit = root.querySelector(".dropdown-results .dropdown-location") || document.querySelector(".dropdown-results .dropdown-location");
+    const shown = (selector) => {
+      const el = root.querySelector(selector);
+      return !!el && getComputedStyle(el).display !== "none";
+    };
+    const selected = root.querySelector("#selected-location") || document.querySelector("#selected-location");
+    for (const want of alternatives(value)) {
+      let searching = false;
+      const observer = new MutationObserver(() => { searching ||= shown(".dropdown-loading-results"); });
+      observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
+      try {
+        ctl.focus();
+        setNative(ctl, want);
+        ctl.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+        if (!await until(context.operation, () => searching && !shown(".dropdown-loading-results"))) continue;
+      } finally {
+        observer.disconnect();
       }
-      if (hit) {
-        hit.click();
-        await sleep(200);
-        return true;
-      }
+      const hit = root.querySelector(".dropdown-results .dropdown-location");
+      if (!hit) continue;
+      hit.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      return until(context.operation, () => !!selected?.value);
     }
-    return !!ctl.value;
+    return false;
   }
 
   async function fill(field, value, file) {

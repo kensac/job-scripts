@@ -34,6 +34,32 @@ for (const file of (await readdir(path.join(root, "adapters/recipes"))).filter(f
     create: "context => createRecipeAdapter([recipe], context)",
   }));
 }
+// The page detector (runtime/detect.ts) runs where no reader's pattern
+// does and looks for the marks a recipe names in `embeddedPaths`. Its table
+// is written beside the adapters so the background worker accepts only
+// those names.
+const detectors = [];
+const covered = Object.values(hosts).flat();
+for (const file of (await readdir(path.join(root, "adapters/recipes"))).filter(f => f.endsWith(".json")).sort()) {
+  const config = JSON.parse(await readFile(path.join(root, "adapters/recipes", file), "utf8"));
+  covered.push(...config.matches);
+  if (config.embeddedPaths?.length) detectors.push({ name: config.name.toLowerCase(), marks: config.embeddedPaths });
+}
+await writeFile(path.join(root, "adapters/detectors.generated.json"), JSON.stringify(detectors, null, 2) + "\n");
+expected.set("reader-detector.content.ts", `// Built by scripts/entrypoints.mjs.
+import { defineContentScript } from "wxt/utils/define-content-script";
+import { watchForReader } from "../runtime/detect";
+import detectors from "../adapters/detectors.generated.json";
+export default defineContentScript({
+  matches: ["https://*/*"],
+  excludeMatches: ${JSON.stringify([...new Set(covered)].sort())},
+  allFrames: true,
+  runAt: "document_idle",
+  main() {
+    watchForReader(detectors, name => { void chrome.runtime.sendMessage({ kind: "reader-detected", name }); });
+  },
+});
+`);
 for (const file of await readdir(entries)) {
   if (file.endsWith(".content.ts") && !expected.has(file)) await unlink(path.join(entries, file));
 }

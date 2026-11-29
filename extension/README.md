@@ -29,8 +29,9 @@ and your configured model, but leaves the employer's form unchanged until you
 choose Apply this answer. Copy and answer history are available in each editor.
 Files, dates, manual-only controls and repeated sections stay on the form.
 
-Autofill keeps existing answers. Typing or changing a control during an active
-fill stops automation; Fill remaining blanks will not overwrite that edit.
+Autofill keeps existing answers. Clicking into a text field, typing, or
+changing a control during an active fill stops automation; Fill remaining
+blanks will not overwrite that field.
 Explicitly applying or refilling one field is the way to replace its value.
 Theme changes, minimising and search keep an unsaved editor open in memory.
 Reload saved answers discards unsaved editor changes and reads the server copy.
@@ -143,6 +144,11 @@ opening on what it holds: the profile facts that are set, the answer bank
 with how often each answer has been used, and the drafts written for this
 posting. They used to be three words in a row that did nothing.
 
+A matched posting also shows its pay, where it is and when it was posted
+under the heading, and a warning when the board's closed check found it
+closed. An ended session is said there too, with a sign-in link, before
+Autofill is chosen rather than after it fails.
+
 One read answers all of it: `GET /user/apply/context?url=`, which matches the
 url to a posting and returns the profile, the bank and that posting's drafts.
 It opens no fill and writes nothing, which is what makes it safe to call the
@@ -178,8 +184,9 @@ panel's input values with it, so nothing is ever read back across a frame.
 
 This is what `scripting` and the `https://*/*` host permission are for: the
 worker puts `panel.js` in the top frame of whatever page did the embedding,
-which is not a host the extension can name in advance. Nothing else runs
-there. The three named hosts under `host_permissions` are subsumed by that
+which is not a host the extension can name in advance. The same permission
+lets the worker put a detected reader's content script in an employer's
+page (see Supported). The three named hosts under `host_permissions` are subsumed by that
 pattern and stay because they record which API endpoints the worker calls.
 
 `web_accessible_resources` publishes `panel.css` to the shadow root. Every
@@ -218,9 +225,15 @@ deployment does not update it.
   checkbox cards, textareas, file.
 
 Forms embedded on an employer's own careers page in an iframe work
-too (Greenhouse's embed is one); a form rendered inline by an ATS's
-script, with no iframe, does not, because the extension only runs on the
-ATS hosts it names.
+too (Greenhouse's embed is one). An ATS that serves its careers site from
+the employer's own domain (Avature on jobs.siemens.com, Eightfold on
+jobs.northropgrumman.com, JazzHR on careers.<employer>.com) is found by
+the page instead of the host: `runtime/detect.ts` runs on every page no
+reader's pattern covers, looks for the marks a recipe lists in
+`embeddedPaths`, and on a match the background worker puts that recipe's
+content script in the frame. It sends nothing unless a page carries a
+mark. An ATS with no recipe, or whose recipe lists no marks, is still
+reached only on the hosts it names.
 Every other ATS under `adapters/recipes/` (Workday, SmartRecruiters, iCIMS,
 Jobvite, Workable, Rippling and the rest) is filled by `adapters/recipe.js` from
 that data: fields that know their fact, custom questions found by

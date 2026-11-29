@@ -8,7 +8,7 @@ from typing import Any
 from api import db
 from api.apply.fields import Field_, ResolvedField
 from api.apply.options import pick_option
-from api.apply.profile import CONSENT, Profile, load_profile, profile_value
+from api.apply.profile import CONSENT, Profile, education_date, load_profile, profile_value
 from api.apply.rules import YESNO_FACTS, normalize, rule_for
 
 _CHOICE_KINDS = ("select", "yesno", "multiselect")
@@ -79,6 +79,13 @@ def _stored_answer(
 ) -> tuple[str, str | None]:
     """The rung and value from the resume, a fact the reader named, the
     answer bank, or a fact read from the label, in that order, or ("", None)."""
+    # An education entry's dates are the profile's education rows, before
+    # the bank (the label "Start date month" is every entry's) and before the
+    # model, which guessed July 2026 (the current job's start) for a degree
+    # begun in August 2022 (Greenhouse, 2026-11-29).
+    education = education_date(profile, form_field.key)
+    if education is not None:
+        return ("profile", education) if education else ("", None)
     if form_field.kind == "file":
         if profile.default_resume_id and re.search(r"resume|cv\b", normalized_label):
             return "resume", str(profile.default_resume_id)

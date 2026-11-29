@@ -17,6 +17,7 @@ from api.routers.apply_routes.models import (
     MatchedPosting,
     RememberedAnswer,
 )
+from core import verdict_reads
 from core.fetching.forms import posting_urls
 
 router = APIRouter()
@@ -69,8 +70,11 @@ def apply_context(
         MatchedPosting,
         f"SELECT j.id, j.company, j.title, uj.status, {applications.applied_on('uj')} AS date_applied, "
         "(SELECT MAX(f.submitted_at) FROM application_fills f "
-        " WHERE f.user_id = %s AND f.job_id = j.id) AS submitted_at "
+        " WHERE f.user_id = %s AND f.job_id = j.id) AS submitted_at, "
+        "j.locations, j.date_posted, pay.comp_min, pay.comp_max, pay.comp_text, "
+        f"pay.comp_currency, pay.comp_period, {verdict_reads.closed_verdict('j.url')} AS closed_verdict "
         "FROM jobs j LEFT JOIN user_jobs uj ON uj.job_id = j.id AND uj.user_id = %s "
+        "LEFT JOIN job_comp pay ON pay.url = j.url "
         "WHERE j.url = ANY(%s) "
         "AND j.id NOT IN (SELECT job_id FROM posting_uploads WHERE uploaded_by <> %s) LIMIT 1",
         (user.id, user.id, posting_urls(url), user.id),

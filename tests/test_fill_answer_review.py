@@ -1,4 +1,5 @@
 from api import db
+from tests.apply_support import owner_config
 from tests.factories import user_id_for_subject
 
 
@@ -117,7 +118,7 @@ def test_refinement_uses_saved_feedback_and_bills_a_superseded_result(
     monkeypatch.setattr(ai, "parse", parse)
     monkeypatch.setattr(
         "api.budget.resolve_ai_config",
-        lambda uid, ent: type("Cfg", (), {"model": "m", "key_source": "owner"})(),
+        lambda uid, ent: owner_config(),
     )
     body = {
         "fill_id": fill_id,

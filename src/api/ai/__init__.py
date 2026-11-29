@@ -5,6 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel
 lazy from anthropic import AsyncAnthropic
+lazy from anthropic.lib._parse._transform import transform_schema
 lazy from openai import AsyncOpenAI
 
 from core import providers, routing
@@ -340,16 +341,23 @@ async def _parse_anthropic[T: BaseModel](
     timeout: float,
 ) -> tuple[T | None, dict[str, int | None]]:
     client = AsyncAnthropic(api_key=cfg.api_key, timeout=timeout)
-    kwargs: dict[str, Any] = {}
+    # The schema the Messages API enforces, as the batch transport sends it.
+    # messages.create rather than messages.parse: parse validates inside the
+    # SDK, so a reply cut at max_tokens raised a bare ValidationError that
+    # dropped the usage of a paid call and answered 500 (a 90-field Dayforce
+    # form, 2026-11-29).
+    output_config: Any = {
+        "format": {"type": "json_schema", "schema": transform_schema(response_model)}
+    }
     if cfg.params.get("effort"):
-        kwargs["output_config"] = {"effort": cfg.params["effort"]}
-    response = await client.messages.parse(
+        output_config["effort"] = cfg.params["effort"]
+    max_tokens = cfg.params.get("max_output_tokens", 4000)
+    response = await client.messages.create(
         model=cfg.model,
-        max_tokens=cfg.params.get("max_output_tokens", 4000),
+        max_tokens=max_tokens,
         system=instructions,
         messages=[{"role": "user", "content": input_text}],
-        output_format=response_model,
-        **kwargs,
+        output_config=output_config,
     )
     cached = getattr(response.usage, "cache_read_input_tokens", 0) or 0
     writes = getattr(response.usage, "cache_creation_input_tokens", 0) or 0
@@ -360,7 +368,19 @@ async def _parse_anthropic[T: BaseModel](
         cached=cached,
         cache_write=writes,
     )
-    return response.parsed_output, usage
+    if response.stop_reason == "max_tokens":
+        raise PaidParseError(
+            f"{cfg.model} stopped at the output limit ({max_tokens} tokens); "
+            "the response is incomplete",
+            usage,
+        )
+    text = "".join(getattr(b, "text", "") for b in response.content if b.type == "text")
+    if not text:
+        return None, usage
+    try:
+        return response_model.model_validate_json(text), usage
+    except ValueError as exc:
+        raise PaidParseError(str(exc), usage) from exc
 
 
 def _openai_client(cfg: AIConfig, declared: providers.Provider | None) -> AsyncOpenAI:

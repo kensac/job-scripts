@@ -16,8 +16,9 @@ const request=async msg=>{
  if(msg.kind==='recipe')return {ok:false,unavailable:true,reason:'NOT_PUBLISHED'};
  if(msg.path&&msg.path.startsWith('user/apply/context')){
   if(new URLSearchParams(location.search).get('context')==='error')return {ok:false,status:503};
+  if(new URLSearchParams(location.search).get('context')==='signin')return {ok:false,status:401,signin:'https://www.kanishksachdev.com/job-tracker'};
   return {ok:true,json:{
-   job:mode==='empty'?null:{id:20,company:'Example Company',title:'Software Engineer',...(new URLSearchParams(location.search).has('applied')?{status:'Application Submitted',date_applied:'2026-09-01',submitted_at:'2026-09-01T12:00:00Z'}:{})},
+   job:mode==='empty'?null:{id:20,company:'Example Company',title:'Software Engineer',locations:['New York, NY','Remote (US)'],date_posted:new Date(Date.now()-3*86400000).toISOString(),comp_min:140000,comp_max:175000,comp_currency:'USD',comp_period:'yearly',closed_verdict:new URLSearchParams(location.search).has('closed')?'closed':'open',...(new URLSearchParams(location.search).has('applied')?{status:'Application Submitted',date_applied:'2026-09-01',submitted_at:'2026-09-01T12:00:00Z'}:{})},
    profile:{first_name:'Alex',last_name:'Morgan',email:'alex@example.com',phone:'+1 555 0100',city:'Jersey City',state:'NJ',linkedin:'https://linkedin.com/in/example',education:[{school:'Example University'},{school:'Another School'}]},
    answers:[{id:1,label:'Are you excited to work in an office?',kind:'yesno',value:'Yes',times_used:3},{id:2,label:'Do you require sponsorship?',kind:'yesno',value:'No',times_used:5}],
    drafts:mode==='empty'?[]:[{key:'q-why',question:'Why are you interested in this role?',draft:'Because the work is close to what I already build.'}],
@@ -30,7 +31,7 @@ const request=async msg=>{
  }
  if(msg.path==='user/apply/fills/1'){
   if(new URLSearchParams(location.search).has('review-delay'))await new Promise(resolve=>setTimeout(resolve,250));
-  if(new URLSearchParams(location.search).has('review-error'))return {ok:false,status:503};
+  if(new URLSearchParams(location.search).has('review-error')||document.body.dataset.reviewError)return {ok:false,status:503};
   return {ok:true,json:{id:1,job_id:20,submitted_at:null,fields:structuredClone(savedFields)}};
  }
  if(msg.path==='user/apply/fills/1/answer'){
@@ -61,6 +62,7 @@ window.chrome={storage:{local:{get:(_keys,cb)=>cb({theme:new URLSearchParams(loc
 const operation=new Operation(()=>location.href,()=>{});
 const adapter={host:'preview',ready:()=>mode!=='confirmed',read:async()=>mode==='empty'?[]:entries.map(e=>({...e,_el:document.getElementById(e.key)})),fill:async(f,v)=>{await operation.sleep(new URLSearchParams(location.search).has('slow')?500:0);if(f.kind==='file')return false;f._el.value=v;return true;},current:f=>f._el?.value||'',submitButton:()=>document.getElementById('demo-submit'),submitted:()=>mode==='confirmed'};
 document.getElementById('demo-form').onsubmit=event=>{event.preventDefault();setTimeout(()=>location.href=location.pathname+'?state=confirmed&fail=1',100);};
+if(new URLSearchParams(location.search).has('apply-top-right'))document.body.insertAdjacentHTML('beforeend','<a href="#" id="page-apply" style="position:fixed;top:72px;right:72px;padding:10px 16px;background:#0b6;color:#fff">Apply for this job</a>');
 if(mode==='confirmed')document.querySelector('main').innerHTML='<h1>Thank you for applying!</h1><p>Your application has been received.</p>';
 startApplication(adapter,{operation,profile:{}},{addEventListener:(target,type,callback,options)=>target.addEventListener(type,callback,options),setInterval:(callback,delay)=>setInterval(callback,delay)});
 </script></body></html>

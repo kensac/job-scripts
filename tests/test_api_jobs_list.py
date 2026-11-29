@@ -6,6 +6,11 @@ from core import page_fetches
 from core.store import add_ai_result
 from tests.factories import subscribe, user_id_for_subject
 from tests.job_board_support import board_job_ids, insert_job, pass_closed_check
+from tests.pipeline_data import (
+    insert_mail_event,
+    insert_message_match,
+    insert_takeout_message,
+)
 
 
 def test_statuses_csv_filter_including_not_applied_sentinel(client, user_headers):
@@ -84,6 +89,30 @@ def test_job_detail_returns_content_verdicts_history(client, user_headers):
     assert body["history"][0]["new_status"] == "Applied"
     assert {c["check_type"]: c["status"] for c in body["checks"]} == {"closed": "passed"}
     assert body["filter_verdicts"][0]["reason"] == "matches profile"
+
+
+def test_job_detail_carries_the_application_and_its_mail_stage(client, user_headers):
+    """The posting leads to where the application stands: marking it submitted
+    made one, and an interview invite matched to it puts it at interviewing."""
+    jid = insert_job("src-app", "https://x.test/app1", company="Acme", title="SWE")
+    client.patch(
+        f"/v1/user/jobs/{jid}", json={"status": "Application Submitted"}, headers=user_headers
+    )
+    body = client.get(f"/v1/user/jobs/{jid}/detail", headers=user_headers).json()
+    app_id = body["application"]["application_id"]
+    assert body["application"]["event_count"] == 0
+
+    uid = user_id_for_subject("test-user")
+    mid = insert_takeout_message(uid)
+    insert_mail_event(mid, "interview_invite")
+    insert_message_match(mid, app_id)
+    body = client.get(f"/v1/user/jobs/{jid}/detail", headers=user_headers).json()
+    assert body["application"]["stage"] == "interviewing"
+    assert body["application"]["event_count"] == 1
+
+    db.execute("UPDATE applications SET dismissed_at = now() WHERE id = %s", (app_id,))
+    body = client.get(f"/v1/user/jobs/{jid}/detail", headers=user_headers).json()
+    assert body["application"] is None
 
 
 def test_job_options_serves_canon_plus_in_use(client, user_headers):

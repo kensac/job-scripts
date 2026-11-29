@@ -1,7 +1,7 @@
-import { commitControl, setNative } from "./dom";
+import { commitControl, setNative, until } from "./dom";
 import { alternatives } from "./alternatives";
 import { confirmAshbySave } from "./ashby-save";
-import { searchAshby, until } from "./ashby-search";
+import { searchAshby } from "./ashby-search";
 // Ashby's hosted application form (jobs.ashbyhq.com/<org>/<id>/application).
 //
 // Field shapes observed on live forms on 2026-09-07: a labelled wrapper
