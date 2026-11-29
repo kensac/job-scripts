@@ -1,5 +1,6 @@
-export function createReportPanel({ on, surface, reader, readFields, getFields, queueReport, esc }) {
-  const REPORT_BUTTON = `<button id="jt-report-btn">Report an issue</button>`;
+import { escapeHtml, REPORT_BUTTON } from "./panel-markup.js";
+
+export function createReportPanel({ on, surface, reader, readFields, getFields, queueReport }) {
   async function reportForm() {
     if (!getFields().length && reader.ready()) await readFields();
     surface.region("jt-report", `
@@ -14,7 +15,7 @@ export function createReportPanel({ on, surface, reader, readFields, getFields, 
       await queueReport(values["jt-note"] || "");
       surface.region("jt-report", '<p class="muted">Report saved. It will send automatically.</p>');
     } catch (error) {
-      surface.region("jt-report", `<p class="warn">Report failed: ${esc(String(error))}</p>`);
+      surface.region("jt-report", `<p class="warn">Report failed: ${escapeHtml(String(error))}</p>`);
     }
   });
 

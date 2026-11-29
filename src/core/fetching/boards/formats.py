@@ -1,4 +1,21 @@
-"""Board format identity and the rules attached to each listing format."""
+"""The registry of listing formats: which reader a source's listings URL gets.
+
+A source stores only a URL. `format_for_url` walks `FORMATS` in order and
+returns the first format whose matcher accepts the URL's host and path; a URL
+no matcher accepts is `SHEET_ERA`, read by the generic feeds in
+`core.fetching.listings`. Each entry pairs that matcher with the provider's
+reader (`boards/<provider>.py`) and the two rules ingest applies to its pulls,
+`needs_company` and `authoritative`. The optional `board_of`,
+`board_on_page` and `employer_site` hooks serve only the resolver
+(`boards/resolve.py`), which turns a URL that is not yet a listings URL into
+one a reader here accepts.
+
+Order matters only where matchers overlap. Most formats are recognised by a
+platform host they own; a few run on employers' own domains and are
+recognised by a path alone on any host (Jibe, SuccessFactors, Eightfold,
+BrassRing, Teamtailor, Phenom, Markdown), so a host-specific format that
+could share such a path must stay ahead of it.
+"""
 
 from __future__ import annotations
 
@@ -185,6 +202,9 @@ from core.fetching.posting import JobPosting
 
 @dataclass(frozen=True, slots=True)
 class ListingAddress:
+    """The parts of a listings URL a matcher reads: its lowercased host and
+    its path as written."""
+
     host: str
     path: str
 
@@ -196,12 +216,23 @@ class ListingAddress:
 
 @dataclass(frozen=True, slots=True)
 class BoardFormat:
-    """One listing format's identity, fetcher, and source/closure rules."""
+    """One listing format: how its listings URL is recognised, the reader
+    that pulls it, and the rules ingest applies to the pull."""
 
+    # The format's stored name (`boards.kind`), as sources and reports spell it.
     name: str
     matches: Callable[[ListingAddress], bool]
-    fetcher: Callable[[str, str], list[JobPosting]] | None
+    # Pulls every posting a listings URL lists, given the source's company.
+    # None only for `SHEET_ERA`, whose URLs `core.fetching.listings` reads.
+    reader: Callable[[str, str], list[JobPosting]] | None
+    # The source must name its company, because the board's rows omit the
+    # employer or name a legal entity or department instead of the employer
+    # people search for.
     needs_company: bool = field(default=False, kw_only=True)
+    # The board lists every open posting, so a complete pull can mark the
+    # postings it no longer lists unlisted. Aggregator feeds do not prove
+    # closure. A reader that cannot prove it saw every posting raises
+    # `PartialPull` instead of returning a short list.
     authoritative: bool = field(default=False, kw_only=True)
     # The boards a URL on this format's own hosts names: its careers page, a
     # posting, an embed script, an older API. Each is a listings URL this
@@ -223,11 +254,6 @@ class BoardFormat:
             raise ValueError(f"{self.name}: a company board must prove a complete pull")
 
 
-# A company board lists every open posting, so a complete pull can mark absent
-# postings unlisted. Aggregator feeds do not prove closure. Taleo, iCIMS,
-# Jibe, Eightfold and Avature report a partial pull when completeness fails.
-# A board needs its source company when its rows omit the employer or name a
-# legal entity or department instead of the employer people search for.
 FORMATS = (
     BoardFormat(
         "greenhouse",
@@ -694,10 +720,13 @@ FORMATS = (
     ),
     BoardFormat("markdown", lambda a: a.path.endswith(".md"), read_markdown),
 )
+# Every URL no format matches: the community lists' JSON feeds, Airtable and
+# Jobright, which prove no closure.
 SHEET_ERA = BoardFormat("sheet_era", lambda a: True, None)
 
 
 def format_for_url(url: str) -> BoardFormat:
+    """The first format in `FORMATS` that accepts the URL, else `SHEET_ERA`."""
     address = ListingAddress.from_url(url)
     return next(
         (board_format for board_format in FORMATS if board_format.matches(address)), SHEET_ERA
