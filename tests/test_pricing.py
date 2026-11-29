@@ -37,7 +37,7 @@ LUNA = "gpt-5.6-luna"
         (dict(prompt_tokens=0, completion_tokens=0), "0"),
     ],
 )
-def test_known_costs(kwargs, expected):
+def test_cost_of_known_usage_at_the_published_rates(kwargs, expected):
     got = pricing.estimate_cost_usd(NANO, **kwargs)
     assert got is not None
     assert got == Decimal(expected)

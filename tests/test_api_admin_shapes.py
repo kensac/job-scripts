@@ -12,7 +12,9 @@ def test_mail_list_states_has_more(client, admin_headers):
     assert body["has_more"] is (body["total"] > 1)
 
 
-def test_users_bulk_lookup_by_ids(client, admin_headers, user_headers):
+def test_admin_users_by_ids_skips_junk_ids_and_an_empty_list_is_empty(
+    client, admin_headers, user_headers
+):
     ids = [r["id"] for r in db.query("SELECT id FROM users ORDER BY id")]
     assert len(ids) >= 2
     body = client.get(
@@ -26,7 +28,7 @@ def test_users_bulk_lookup_by_ids(client, admin_headers, user_headers):
     )
 
 
-def test_sources_shapes(client, admin_headers, f):
+def test_sources_has_a_names_shape_a_counts_shape_and_the_full_list(client, admin_headers, f):
     f.make_source("acme")
     db.execute(
         "UPDATE sources SET listings_url = 'https://boards-api.greenhouse.io/v1/boards/acme/jobs' "

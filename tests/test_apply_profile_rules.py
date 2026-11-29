@@ -7,7 +7,7 @@ from tests.apply_support import ada_profile
 from tests.factories import user_id_for_subject
 
 
-def test_the_ladder_rungs():
+def test_form_label_phrasings_map_to_profile_fields():
     assert apply.normalize("Phone Number *") == "phone number"
     assert apply.rule_for("Legal Name") == "full_name"
     assert apply.rule_for("First name") == "first_name"

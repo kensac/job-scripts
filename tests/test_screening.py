@@ -118,7 +118,7 @@ def test_a_null_recipe_skips_nothing():
     assert row is not None and row["s"] is False
 
 
-def test_board_recipes():
+def test_each_board_recipe_keeps_its_own_titles_and_skips_the_rest():
     assert not screen("internship_v1", title="Software Engineering Intern", source="other").skip
     assert not screen("internship_v1", title="PhD Resident", source="internships").skip
     assert screen("internship_v1", title="Senior Software Engineer", source="other").skip
