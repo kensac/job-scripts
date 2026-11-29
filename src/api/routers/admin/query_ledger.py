@@ -488,4 +488,3 @@ def _held_inputs(rows: list[dict]) -> dict[int, str]:
         ):
             inputs[rebuilt["id"]] = rebuilt["input"]
     return inputs
-
