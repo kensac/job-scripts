@@ -50306,7 +50306,7 @@
           "reason"
         ],
         "title": "ProposalAnswered",
-        "description": "What answering actually wrote.\n\n`board_status` is present only when a row moved. It used to carry the\nproposed status whenever the answer was `accepted`, including for the\napplications with no board row where the UPDATE matched nothing, so the\ncaller was told a status had moved that no SELECT could find."
+        "description": "What answering actually wrote.\n\n`board_status` is present only when a board row moved. An accepted\nproposal on an application with no board row updates nothing, and\nnaming a status there would report a move no SELECT could find."
       },
       "ProviderBalance": {
         "properties": {
