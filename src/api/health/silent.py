@@ -39,9 +39,10 @@ SWEEP_KINDS = frozenset(
 
 
 def _empty_sweeps() -> list[dict[str, Any]]:
-    # A sweep that finished done with work in front of it and none written.
-    # comp and requirements used to count every line as done; now a line
-    # counts only when its row lands, so this reads the honest number.
+    """Sweeps that finished done with work in front of them and none written.
+
+    Each of SWEEP_KINDS counts a line done only when its row lands, so a done
+    task at 0 of N wrote nothing."""
     return [
         {
             "kind": "sweep_did_nothing",
