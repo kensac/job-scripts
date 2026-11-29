@@ -77,21 +77,26 @@ def _stored_answer(
     profile: Profile,
     saved_answers_by_label: dict[str, dict[str, Any]],
 ) -> tuple[str, str | None]:
-    """The rung and value from the resume, answer bank or profile, in that
-    order, or ("", None)."""
+    """The rung and value from the resume, a fact the reader named, the
+    answer bank, or a fact read from the label, in that order, or ("", None)."""
     if form_field.kind == "file":
         if profile.default_resume_id and re.search(r"resume|cv\b", normalized_label):
             return "resume", str(profile.default_resume_id)
         return "", None
-    if normalized_label in saved_answers_by_label:
-        return "bank", saved_answers_by_label[normalized_label]["value"]
     if (
         form_field.fact
         and form_field.fact != "resume"
         and (profile_answer := profile_value(profile, form_field.fact))
     ):
-        # The reader named the fact; no label to read.
+        # The reader named the fact from the form's structure, so the field
+        # is that fact whatever its label says, and the profile is its
+        # current value. A banked answer is an earlier form's copy of it: 6
+        # of 22 reported Ashby location fills (2026-09-07 to 2026-11-27)
+        # committed State College, New York City or New Jersey from the bank
+        # or the model while the profile said Jersey City.
         return "profile", profile_answer
+    if normalized_label in saved_answers_by_label:
+        return "bank", saved_answers_by_label[normalized_label]["value"]
     if (
         (fact := rule_for(form_field.label))
         and (form_field.kind != "yesno" or fact in YESNO_FACTS)

@@ -43,6 +43,17 @@ test("Ashby's canonical name field identifies the full-name fact despite its lab
   await window.happyDOM.close();
 });
 
+test("Ashby's location system field names the location fact whatever its question says", async () => {
+  // The wrapper and input as served on jobs.ashbyhq.com on 2026-11-29: the
+  // input has no id, so the field path is the only stable identity.
+  const { window, context } = dom('<div class="_fieldEntry_1e3gg_28 ashby-application-form-field-entry" data-field-path="_systemfield_location"><label class="_heading_f7cvd_52 _required_f7cvd_91 _label_1e3gg_42 ashby-application-form-question-title" for="_systemfield_location">Where do you plan on working from (for payroll tax purposes)?</label><div class="_inputContainer_d7ago_28"><input class="_input_d7ago_28 ashby-application-form-input-autocomplete" placeholder="Start typing..." aria-autocomplete="list" aria-expanded="false" aria-haspopup="listbox" role="combobox" value=""><button class="_container_pjyt6_1 _toggleButton_d7ago_32"></button></div></div>', "https://jobs.ashbyhq.com/example/application");
+  const fields = await ashby(context).read();
+  assert.equal(fields.length, 1);
+  assert.equal(fields[0]!.fact, "location");
+  assert.equal(fields[0]!.kind, "select");
+  await window.happyDOM.close();
+});
+
 test("Ashby required radio questions inherit the question label's required marker", async () => {
   const { window, context } = dom('<fieldset class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title _required_example_91">Work authorization</label><input type="radio" name="authorization" id="yes"><label for="yes">Yes</label><input type="radio" name="authorization" id="no"><label for="no">No</label></fieldset>', "https://jobs.ashbyhq.com/example/application");
   const fields = await ashby(context).read();

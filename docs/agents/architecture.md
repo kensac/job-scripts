@@ -13,7 +13,9 @@ defines the field read and resolved field shapes. `api/apply/profile.py` owns a
 person's application facts and values derived from them. `api/apply/rules.py`
 maps labels to facts, `api/apply/options.py` selects an offered choice, and
 `api/apply/resolver.py` applies the answer bank, profile and draft ladder in
-that order. A field with no supported value remains blank. Keep those stages
+that order, except that a fact the reader names from the form's structure is
+filled from the profile ahead of the bank. A field with no supported value
+remains blank. Keep those stages
 separate so a new label rule cannot change how choices are selected or how a
 saved answer takes precedence.
 
