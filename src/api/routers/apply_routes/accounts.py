@@ -66,8 +66,9 @@ class AccountList(BaseModel):
 
 class AccountVerification(BaseModel):
     """`found` carries a code, a link on the account's own site, or both;
-    `waiting` means nothing has arrived yet; `unavailable` names why no mailbox
-    could be read (MAIL_NOT_CONNECTED, MAIL_RECONNECT, MAIL_UNREACHABLE)."""
+    `waiting` means nothing has arrived yet; `unavailable` names why the
+    mailbox could not be read (MAILBOX_NOT_CONFIGURED, MAILBOX_LOGIN_FAILED,
+    MAILBOX_UNREACHABLE)."""
 
     status: str
     code: str | None
@@ -197,13 +198,13 @@ def account_verification(
     user: AuthedUser = Depends(require_user),
 ) -> AccountVerification:
     """The code or link in the newest email to the account's address since
-    `since` (when the extension pressed the site's button), read live from
-    the person's connected Gmail."""
+    `since` (when the extension pressed the site's button), read from the
+    mailbox the account addresses are delivered to (api.apply.code_mail)."""
     account = _owned(account_id, user.id)
     if since.tzinfo is None:
         since = since.replace(tzinfo=datetime.UTC)
     found = accounts.verification(
-        user.id, email=account.email, host=account.host, since=since - _CLOCK_MARGIN
+        email=account.email, host=account.host, since=since - _CLOCK_MARGIN
     )
     return AccountVerification(
         status=found.status, code=found.code, link=found.link, reason=found.reason

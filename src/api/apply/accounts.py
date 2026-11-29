@@ -8,11 +8,11 @@ and both are filled into the site's own form by the extension. The password
 is stored only encrypted (api.crypto, the key that guards a person's own AI
 key), leaves the API only to its owner, and is never logged or reported.
 
-A site that confirms the address by email is answered from the person's
-connected Gmail: `verification` searches it live for the newest message to
-the account's address since the sign-up and reads the code or the link out
-of it. Nothing of the message is stored by this read; the mail sync imports
-it later like any other.
+A site that confirms the address by email is answered from the mailbox
+those addresses are delivered to (api.apply.code_mail, read over IMAP):
+`verification` reads the newest message to the account's address since the
+sign-up and the code or the link out of it. Nothing of the message is
+stored.
 """
 
 from __future__ import annotations
@@ -26,9 +26,9 @@ import string
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from api import crypto, oauth
+from api import crypto
+from api.apply import code_mail
 from api.apply.profile import Profile
-from api.mail import gmail
 
 logger = logging.getLogger(__name__)
 
@@ -101,13 +101,6 @@ def unseal(token: bytes) -> str:
 
 # --- verification mail -------------------------------------------------------
 
-# How far back a verification email is looked for: a code expires within
-# minutes on every site measured here, so an older one cannot be the answer.
-SEARCH_WINDOW = "1d"
-# The newest few messages to the address are enough: a site sends one per
-# request, and a person asks again at most a few times.
-SEARCH_LIMIT = 5
-
 _CODE_NEAR_WORD = re.compile(
     r"(?:code|pin|passcode|one[- ]time|otp|verification)\D{0,40}?\b(?=[A-Z]*\d)([A-Z0-9]{4,8})\b",
     re.IGNORECASE,
@@ -157,29 +150,15 @@ def read_link(body_html: str | None, text: str, host: str) -> str | None:
     return None
 
 
-def verification(user_id: int, *, email: str, host: str, since: datetime.datetime) -> Verification:
-    """The newest message to `email` since `since`, read live from Gmail."""
+def verification(*, email: str, host: str, since: datetime.datetime) -> Verification:
+    """The code or link in the newest message to `email` since `since`."""
     try:
-        ids = gmail.search_message_ids(
-            user_id, f"to:{email} newer_than:{SEARCH_WINDOW}", limit=SEARCH_LIMIT
-        )
-        messages = [gmail.fetch_message(user_id, message_id) for message_id in ids]
-    except oauth.NotConnected:
-        return Verification("unavailable", reason="MAIL_NOT_CONNECTED")
-    except oauth.NeedsReconnect:
-        return Verification("unavailable", reason="MAIL_RECONNECT")
-    except gmail.GmailError:
-        logger.exception("verification mail search failed")
-        return Verification("unavailable", reason="MAIL_UNREACHABLE")
-    fresh = sorted(
-        (m for m in messages if m.sent_at and m.sent_at >= since),
-        key=lambda m: m.sent_at or since,
-        reverse=True,
-    )
-    for message in fresh:
-        text = message.body_text or ""
-        code = read_code(message.subject or "", text)
-        link = read_link(message.body_html, text, host)
+        messages = code_mail.messages_to(email, since)
+    except code_mail.MailboxUnavailable as unavailable:
+        return Verification("unavailable", reason=unavailable.reason)
+    for message in messages:
+        code = read_code(message.subject, message.text)
+        link = read_link(message.html, message.text, host)
         if code or link:
             return Verification("found", code=code, link=link)
     return Verification("waiting")

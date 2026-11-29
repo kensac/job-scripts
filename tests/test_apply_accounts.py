@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import datetime
+import imaplib
 import string
 
 import pytest
 
-from api import db, oauth
-from api.apply import accounts
-from api.mail import gmail
-from core.mail.importer import ImportedMessage
+from api import db
+from api.apply import accounts, code_mail
+from tests.imap_support import FakeImap, Mailbox, message
 
 WORKDAY = "https://acme.wd5.myworkdayjobs.com/en-US/External/login"
 
@@ -182,65 +182,127 @@ def test_a_verification_link_must_be_on_the_accounts_own_site():
     assert accounts.read_link('<a href="https://evil.example/verify">x</a>', "", host) is None
 
 
-def _message(sent_at, subject, text):
-    return ImportedMessage(
-        provider_message_id="m",
-        source="gmail",
-        provider_thread_id=None,
-        from_email="no-reply@example.com",
-        from_name=None,
-        to_emails=["acme-apply@example.org"],
-        subject=subject,
-        sent_at=sent_at,
-        body_text=text,
-        body_html=None,
+PRESSED = datetime.datetime(2026, 11, 29, 12, 0, tzinfo=datetime.UTC)
+
+
+@pytest.fixture
+def mailbox(monkeypatch):
+    """The verification mailbox, as a fake IMAP server the reader logs in to."""
+    box = Mailbox(user="apply-codes@example.org", password="mailbox-secret")  # noqa: S106 - a fixture's
+    server = FakeImap(box)
+    for name, value in {
+        "IMAP_HOST": "127.0.0.1",
+        "IMAP_PORT": server.port,
+        "IMAP_USER": box.user,
+        "IMAP_PASSWORD": box.password,
+    }.items():
+        monkeypatch.setattr(code_mail, name, value)
+    # Plain TCP to the fake; production always connects over TLS (_Imap).
+    monkeypatch.setattr(
+        code_mail, "_connect", lambda: imaplib.IMAP4("127.0.0.1", server.port, timeout=5)
     )
+    yield box
+    server.close()
 
 
-def test_verification_reads_only_mail_sent_since_the_press(client, user_headers, monkeypatch):
+def _verify(client, headers, account_id):
+    response = client.get(
+        f"/v1/user/apply/accounts/{account_id}/verification",
+        headers=headers,
+        params={"since": PRESSED.isoformat()},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_verification_reads_the_code_sent_since_the_press(client, user_headers, mailbox):
     _profile(client, user_headers, email="me@example.com", account_email_domain="example.org")
     account_id = _make(client, user_headers)["account"]["id"]
-    pressed = datetime.datetime(2026, 11, 29, 12, 0, tzinfo=datetime.UTC)
-    inbox = {
-        "old": _message(pressed - datetime.timedelta(hours=1), "Your code", "code 111111"),
-        "new": _message(pressed + datetime.timedelta(seconds=30), "Your code", "code 222222"),
-    }
-    queries = []
+    mailbox.messages = [
+        (
+            1,
+            "acme-apply@example.org",
+            message(
+                "acme-apply@example.org",
+                "Your code",
+                "code 111111",
+                "Sat, 29 Nov 2026 11:00:00 +0000",
+            ),
+        ),
+        (
+            2,
+            "other-apply@example.org",
+            message(
+                "other-apply@example.org",
+                "Your code",
+                "code 333333",
+                "Sat, 29 Nov 2026 12:00:20 +0000",
+            ),
+        ),
+        (
+            3,
+            "acme-apply@example.org",
+            message(
+                "acme-apply@example.org",
+                "Your code",
+                "Your verification code is 222222",
+                "Sat, 29 Nov 2026 12:00:30 +0000",
+            ),
+        ),
+    ]
 
-    def search(user_id, query, *, limit):
-        queries.append(query)
-        return list(inbox)
+    got = _verify(client, user_headers, account_id)
 
-    monkeypatch.setattr(gmail, "search_message_ids", search)
-    monkeypatch.setattr(gmail, "fetch_message", lambda user_id, message_id: inbox[message_id])
-    got = client.get(
-        f"/v1/user/apply/accounts/{account_id}/verification",
-        headers=user_headers,
-        params={"since": pressed.isoformat()},
-    ).json()
     assert got == {"status": "found", "code": "222222", "link": None, "reason": None}
-    assert queries == ["to:acme-apply@example.org newer_than:1d"]
-
-    del inbox["new"]
-    waiting = client.get(
-        f"/v1/user/apply/accounts/{account_id}/verification",
-        headers=user_headers,
-        params={"since": pressed.isoformat()},
-    ).json()
-    assert waiting["status"] == "waiting"
+    assert any('TO "acme-apply@example.org"' in c for c in mailbox.commands)
+    assert any(c.startswith("EXAMINE") for c in mailbox.commands)
+    assert all("STORE" not in c.upper() for c in mailbox.commands)
+    assert any("BODY.PEEK[]" in c for c in mailbox.commands)
 
 
-def test_verification_without_a_mailbox_says_why(client, user_headers, monkeypatch):
+def test_verification_waits_until_the_email_arrives(client, user_headers, mailbox):
+    _profile(client, user_headers, email="me@example.com", account_email_domain="example.org")
+    account_id = _make(client, user_headers)["account"]["id"]
+    mailbox.messages = [
+        (
+            1,
+            "acme-apply@example.org",
+            message(
+                "acme-apply@example.org",
+                "Your code",
+                "code 111111",
+                "Sat, 29 Nov 2026 11:00:00 +0000",
+            ),
+        ),
+    ]
+    assert _verify(client, user_headers, account_id)["status"] == "waiting"
+
+
+def test_a_refused_mailbox_login_says_so(client, user_headers, mailbox, monkeypatch):
     _profile(client, user_headers, email="me@example.com")
     account_id = _make(client, user_headers)["account"]["id"]
+    monkeypatch.setattr(code_mail, "IMAP_PASSWORD", "wrong")
+    got = _verify(client, user_headers, account_id)
+    assert got["status"] == "unavailable" and got["reason"] == "MAILBOX_LOGIN_FAILED"
 
-    def not_connected(user_id, query, *, limit):
-        raise oauth.NotConnected("no grant")
 
-    monkeypatch.setattr(gmail, "search_message_ids", not_connected)
-    got = client.get(
-        f"/v1/user/apply/accounts/{account_id}/verification",
-        headers=user_headers,
-        params={"since": "2026-11-29T12:00:00Z"},
-    ).json()
-    assert got["status"] == "unavailable" and got["reason"] == "MAIL_NOT_CONNECTED"
+def test_without_a_configured_mailbox_verification_says_why(client, user_headers, monkeypatch):
+    _profile(client, user_headers, email="me@example.com")
+    account_id = _make(client, user_headers)["account"]["id"]
+    monkeypatch.setattr(code_mail, "IMAP_HOST", "")
+    got = _verify(client, user_headers, account_id)
+    assert got["status"] == "unavailable" and got["reason"] == "MAILBOX_NOT_CONFIGURED"
+
+
+def test_an_unreachable_mailbox_is_unavailable_not_an_error(client, user_headers, monkeypatch):
+    _profile(client, user_headers, email="me@example.com")
+    account_id = _make(client, user_headers)["account"]["id"]
+    for name, value in {"IMAP_HOST": "127.0.0.1", "IMAP_USER": "u", "IMAP_PASSWORD": "p"}.items():
+        monkeypatch.setattr(code_mail, name, value)
+
+    def refused():
+        raise ConnectionRefusedError
+
+    monkeypatch.setattr(code_mail, "_connect", refused)
+    got = _verify(client, user_headers, account_id)
+    assert got["status"] == "unavailable" and got["reason"] == "MAILBOX_UNREACHABLE"

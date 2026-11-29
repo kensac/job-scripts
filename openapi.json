@@ -10735,7 +10735,7 @@
     "/v1/user/apply/accounts/{account_id}/verification": {
       "get": {
         "summary": "Account Verification",
-        "description": "The code or link in the newest email to the account's address since\n`since` (when the extension pressed the site's button), read live from\nthe person's connected Gmail.",
+        "description": "The code or link in the newest email to the account's address since\n`since` (when the extension pressed the site's button), read from the\nmailbox the account addresses are delivered to (api.apply.code_mail).",
         "operationId": "account_verification_v1_user_apply_accounts__account_id__verification_get",
         "parameters": [
           {
@@ -36371,7 +36371,7 @@
           "reason"
         ],
         "title": "AccountVerification",
-        "description": "`found` carries a code, a link on the account's own site, or both;\n`waiting` means nothing has arrived yet; `unavailable` names why no mailbox\ncould be read (MAIL_NOT_CONNECTED, MAIL_RECONNECT, MAIL_UNREACHABLE)."
+        "description": "`found` carries a code, a link on the account's own site, or both;\n`waiting` means nothing has arrived yet; `unavailable` names why the\nmailbox could not be read (MAILBOX_NOT_CONFIGURED, MAILBOX_LOGIN_FAILED,\nMAILBOX_UNREACHABLE)."
       },
       "ActionAnswer": {
         "properties": {

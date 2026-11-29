@@ -305,7 +305,8 @@ the owner's explicit `GET /user/apply/accounts/{id}/password`. The list
 the person's click and never cache it. Delete forgets the credentials here;
 the account on the hiring site stays. `account_email_domain` on the profile
 makes each site's address `<tenant>-apply@<domain>`; the domain must deliver
-every address to the person's mailbox. Verification reads Gmail live and
+every address to the person's mailbox. Verification reads that mailbox over
+IMAP (`api.apply.code_mail`, `JOBTRACKER_APPLY_IMAP_*`), never Gmail, and
 stores nothing.
 
 ## Spend reporting

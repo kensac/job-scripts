@@ -86,9 +86,8 @@ const siteName = (host) => {
 };
 
 // How often the API is asked for the verification email while the panel
-// waits: Gmail search costs 5 quota units, a few hundred a minute is the
-// per-user cap, so every 5 s is far inside it and a code is typed within
-// seconds of its arrival.
+// waits: each ask is one short read-only IMAP session on the person's own
+// mail server, and every 5 s types a code within seconds of its arrival.
 const POLL_MS = 5000;
 // A verification email arrives within seconds when it arrives at all. After
 // this long the panel stops asking and offers Check again.
@@ -286,8 +285,8 @@ export function createAccountStep({ api, render, on, clickLikeAPerson, lifecycle
           return;
         }
       }
-      // An unreadable mailbox is still a wait: the person may connect Gmail,
-      // or type the code; the status says the email was sent either way.
+      // An unreadable mailbox is still a wait: the person may type the code;
+      // the status says the email was sent either way.
       if (found?.status === "unavailable") await save({ status: "waiting", reason: found.reason });
       await pause(POLL_MS);
     }

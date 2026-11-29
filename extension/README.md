@@ -74,8 +74,8 @@ the site's own form, ticks its terms box on a sign-up, and presses the site's
 button. The password is never painted in the panel and is redacted from page
 reports.
 
-A code or link the site emails is read from the person's connected Gmail by
-the API (`GET /user/apply/accounts/{id}/verification?since=`), asked every
+A code or link the site emails is read by the API from the mailbox the
+account addresses are delivered to, over IMAP (`JOBTRACKER_APPLY_IMAP_*`), (`GET /user/apply/accounts/{id}/verification?since=`), asked every
 5 seconds for up to 15 minutes, and typed in; a link is opened only on the
 site's own host. Without a readable mailbox the panel says the email was
 sent and keeps waiting. The panel says how the step ended: account created,
