@@ -9,8 +9,8 @@ import pytest
 
 from api import db
 from tasks.derivations import locations
-from tests.factories import make_batch_result, user_id_for_subject
-from tests.job_board_support import _insert_job, _job_ids, _pass_closed, _subscribe
+from tests.factories import make_batch_result, subscribe, user_id_for_subject
+from tests.job_board_support import board_job_ids, insert_job, pass_closed_check
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ def _criteria(client, user_headers, excluded):
 
 
 def _board(client, user_headers, source):
-    return _job_ids(
+    return board_job_ids(
         client.get("/v1/user/jobs", params={"source": source}, headers=user_headers).json()
     )
 
@@ -39,14 +39,14 @@ def test_a_country_criterion_hides_its_cities_and_an_unclassified_string_hides_n
     client, user_headers, clean
 ):
     uid = user_id_for_subject("test-user")
-    london = _insert_job("src-loc", "https://x.test/l1", locations=["London"])
-    toronto = _insert_job("src-loc", "https://x.test/l2", locations=["Toronto, ON"])
-    unknown = _insert_job("src-loc", "https://x.test/l3", locations=["Zorbulon Campus"])
-    sf = _insert_job("src-loc", "https://x.test/l4", locations=["SF"])
-    remote_uk = _insert_job("src-loc", "https://x.test/l5", locations=["Remote - United Kingdom"])
+    london = insert_job("src-loc", "https://x.test/l1", locations=["London"])
+    toronto = insert_job("src-loc", "https://x.test/l2", locations=["Toronto, ON"])
+    unknown = insert_job("src-loc", "https://x.test/l3", locations=["Zorbulon Campus"])
+    sf = insert_job("src-loc", "https://x.test/l4", locations=["SF"])
+    remote_uk = insert_job("src-loc", "https://x.test/l5", locations=["Remote - United Kingdom"])
     for i in range(1, 6):
-        _pass_closed(f"https://x.test/l{i}")
-    _subscribe(uid, "src-loc")
+        pass_closed_check(f"https://x.test/l{i}")
+    subscribe(uid, "src-loc")
     for text, country, region, city, remote in (
         ("London", "GB", "", "London", False),
         ("Toronto, ON", "CA", "ON", "Toronto", False),
@@ -75,15 +75,15 @@ def test_a_country_criterion_hides_its_cities_and_an_unclassified_string_hides_n
 
 def test_an_include_list_keeps_only_those_places(client, user_headers, clean):
     uid = user_id_for_subject("test-user")
-    us = _insert_job("src-inc", "https://x.test/i1", locations=["Austin, TX"])
-    remote = _insert_job("src-inc", "https://x.test/i2", locations=["Remote"])
-    india = _insert_job("src-inc", "https://x.test/i3", locations=["Bengaluru"])
-    both = _insert_job("src-inc", "https://x.test/i4", locations=["Bengaluru", "New York, NY"])
-    nowhere = _insert_job("src-inc", "https://x.test/i5", locations=[])
-    unknown = _insert_job("src-inc", "https://x.test/i6", locations=["Zorbulon Campus"])
+    us = insert_job("src-inc", "https://x.test/i1", locations=["Austin, TX"])
+    remote = insert_job("src-inc", "https://x.test/i2", locations=["Remote"])
+    india = insert_job("src-inc", "https://x.test/i3", locations=["Bengaluru"])
+    both = insert_job("src-inc", "https://x.test/i4", locations=["Bengaluru", "New York, NY"])
+    nowhere = insert_job("src-inc", "https://x.test/i5", locations=[])
+    unknown = insert_job("src-inc", "https://x.test/i6", locations=["Zorbulon Campus"])
     for i in range(1, 7):
-        _pass_closed(f"https://x.test/i{i}")
-    _subscribe(uid, "src-inc")
+        pass_closed_check(f"https://x.test/i{i}")
+    subscribe(uid, "src-inc")
     for text, country, region, city, rem in (
         ("Austin, TX", "US", "TX", "Austin", False),
         ("Remote", "", "", "", True),
@@ -109,11 +109,11 @@ def test_an_include_list_keeps_only_those_places(client, user_headers, clean):
 
 def test_a_remote_criterion_hides_remote_postings_only(client, user_headers, clean):
     uid = user_id_for_subject("test-user")
-    remote = _insert_job("src-rem", "https://x.test/r1", locations=["Remote in USA"])
-    office = _insert_job("src-rem", "https://x.test/r2", locations=["Austin, TX"])
-    _pass_closed("https://x.test/r1")
-    _pass_closed("https://x.test/r2")
-    _subscribe(uid, "src-rem")
+    remote = insert_job("src-rem", "https://x.test/r1", locations=["Remote in USA"])
+    office = insert_job("src-rem", "https://x.test/r2", locations=["Austin, TX"])
+    pass_closed_check("https://x.test/r1")
+    pass_closed_check("https://x.test/r2")
+    subscribe(uid, "src-rem")
     locations.store("Remote in USA", locations.LocationExtract(country="US", remote=True), "test")
     locations.store(
         "Austin, TX", locations.LocationExtract(country="US", region="TX", city="Austin"), "test"
@@ -128,8 +128,8 @@ def test_a_remote_criterion_hides_remote_postings_only(client, user_headers, cle
 async def test_the_sweep_classifies_every_unseen_string_once(
     clean, monkeypatch, client, user_headers
 ):
-    _insert_job("src-sw", "https://x.test/s1", locations=["Bengaluru", "Hyderabad"])
-    _insert_job("src-sw", "https://x.test/s2", locations=["Bengaluru"])
+    insert_job("src-sw", "https://x.test/s1", locations=["Bengaluru", "Hyderabad"])
+    insert_job("src-sw", "https://x.test/s2", locations=["Bengaluru"])
     _criteria(client, user_headers, ["India"])
     locations.store("Hyderabad", locations.LocationExtract(country="IN", city="Hyderabad"), "test")
     asked: list[str] = []
@@ -208,11 +208,11 @@ def test_admin_locations_page_and_count_what_the_filters_keep(client, admin_head
 
 def test_a_string_naming_several_places_matches_on_any_of_them(client, user_headers, clean):
     uid = user_id_for_subject("test-user")
-    both = _insert_job("src-mp", "https://x.test/mp1", locations=["New York, London"])
-    abroad = _insert_job("src-mp", "https://x.test/mp2", locations=["London, Singapore"])
-    _pass_closed("https://x.test/mp1")
-    _pass_closed("https://x.test/mp2")
-    _subscribe(uid, "src-mp")
+    both = insert_job("src-mp", "https://x.test/mp1", locations=["New York, London"])
+    abroad = insert_job("src-mp", "https://x.test/mp2", locations=["London, Singapore"])
+    pass_closed_check("https://x.test/mp1")
+    pass_closed_check("https://x.test/mp2")
+    subscribe(uid, "src-mp")
     P = locations.Place
     locations.store(
         "New York, London",
@@ -299,12 +299,12 @@ def test_an_untouched_board_row_obeys_the_verdicts_too(client, user_headers, cle
     from tests import factories
 
     uid = user_id_for_subject("test-user")
-    kept = _insert_job("src-ver", "https://x.test/ver1", locations=["Austin, TX"])
-    rejected = _insert_job("src-ver", "https://x.test/ver2", locations=["Austin, TX"])
-    rejected_but_applied = _insert_job("src-ver", "https://x.test/ver3", locations=["Austin, TX"])
+    kept = insert_job("src-ver", "https://x.test/ver1", locations=["Austin, TX"])
+    rejected = insert_job("src-ver", "https://x.test/ver2", locations=["Austin, TX"])
+    rejected_but_applied = insert_job("src-ver", "https://x.test/ver3", locations=["Austin, TX"])
     for url in ("https://x.test/ver1", "https://x.test/ver2", "https://x.test/ver3"):
-        _pass_closed(url)
-    _subscribe(uid, "src-ver")
+        pass_closed_check(url)
+    subscribe(uid, "src-ver")
     flt = factories.make_filter(uid, name="strict")
     factories.make_verdict(
         "https://x.test/ver1", "custom", "passed", prompt_hash=flt["prompt_hash"]
@@ -334,12 +334,12 @@ def test_a_materialised_board_row_obeys_the_criteria_and_an_acted_on_row_does_no
     row is not a decision, so the person's location and date criteria still
     apply to it. A status, a note or a date applied is a decision and wins."""
     uid = user_id_for_subject("test-user")
-    sg = _insert_job("src-mat", "https://x.test/mat1", locations=["Singapore"])
-    sg_applied = _insert_job("src-mat", "https://x.test/mat2", locations=["Singapore"])
-    us = _insert_job("src-mat", "https://x.test/mat3", locations=["Austin, TX"])
+    sg = insert_job("src-mat", "https://x.test/mat1", locations=["Singapore"])
+    sg_applied = insert_job("src-mat", "https://x.test/mat2", locations=["Singapore"])
+    us = insert_job("src-mat", "https://x.test/mat3", locations=["Austin, TX"])
     for url in ("https://x.test/mat1", "https://x.test/mat2", "https://x.test/mat3"):
-        _pass_closed(url)
-    _subscribe(uid, "src-mat")
+        pass_closed_check(url)
+    subscribe(uid, "src-mat")
     for jid in (sg, sg_applied, us):
         db.execute(
             "INSERT INTO user_jobs (user_id, job_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",

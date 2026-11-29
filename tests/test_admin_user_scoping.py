@@ -9,15 +9,15 @@ from api import db
 from tasks import runtime as tasks_runtime
 from tests import factories
 from tests.factories import user_id_for_subject
-from tests.job_board_support import _insert_job
+from tests.job_board_support import insert_job
 
 
 def test_reports_tasks_batches_scope_by_user(
     client, admin_headers, user_headers, other_user_headers
 ):
     me, other = user_id_for_subject("test-user"), user_id_for_subject("test-user-2")
-    j1 = _insert_job("src-sc", "https://x.test/sc1")
-    j2 = _insert_job("src-sc", "https://x.test/sc2")
+    j1 = insert_job("src-sc", "https://x.test/sc1")
+    j2 = insert_job("src-sc", "https://x.test/sc2")
     # A report addresses a job the person can see, like every per-job route.
     factories.make_board_row(me, j1)
     factories.make_board_row(other, j2)

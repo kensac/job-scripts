@@ -8,7 +8,7 @@ from core.reason_taxonomy import (
     is_evidence_missing,
     sql_pattern,
 )
-from tests.filter_insights_support import _reject
+from tests.filter_insights_support import reject_with_reason
 
 
 def test_near_duplicate_phrasings_land_in_one_group():
@@ -116,7 +116,7 @@ def test_sql_patterns_select_exactly_what_classify_labels(client, admin_headers)
     Python. If those two ever disagree, a count links to a different set of
     rows than it counted, which is worse than not linking at all."""
     for i, reason in enumerate(_CORPUS_SAMPLE):
-        _reject(f"https://j.test/{i}", reason, "hash_aaaa", "f")
+        reject_with_reason(f"https://j.test/{i}", reason, "hash_aaaa", "f")
 
     for key in GROUP_KEYS:
         in_python = {

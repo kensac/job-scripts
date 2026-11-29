@@ -2,16 +2,16 @@
 
 from api import db, stale_cache
 from core.reason_taxonomy import GROUP_KEYS
-from tests.filter_insights_support import _get, _phrasings, _reject
+from tests.filter_insights_support import get_phrasings, get_rejection_reasons, reject_with_reason
 
 
 def test_row_is_a_prompt_version_not_a_filter(client, admin_headers):
     """Same name, two prompts. One row per name would average two different
     filters together and look entirely plausible doing it."""
-    _reject("https://j.test/1", "No pay disclosed.", "hash_aaaa", "pay_tier_200")
-    _reject("https://j.test/2", "Salary not listed.", "hash_bbbb", "pay_tier_200")
+    reject_with_reason("https://j.test/1", "No pay disclosed.", "hash_aaaa", "pay_tier_200")
+    reject_with_reason("https://j.test/2", "Salary not listed.", "hash_bbbb", "pay_tier_200")
 
-    body = _get(client, admin_headers)
+    body = get_rejection_reasons(client, admin_headers)
     rows = {r["prompt_hash"]: r for r in body["prompt_versions"]}
     assert set(rows) == {"hash_aaaa", "hash_bbbb"}
     # Each row must say, per name, that the name spans another version.
@@ -22,23 +22,23 @@ def test_row_is_a_prompt_version_not_a_filter(client, admin_headers):
 def test_sibling_count_is_per_name_when_a_prompt_has_several(client, admin_headers):
     """One prompt has been called "default", "general" and "user1:default";
     a single number could not say which name it described."""
-    _reject("https://j.test/1", "No pay disclosed.", "hash_aaaa", "default")
-    _reject("https://j.test/2", "No pay disclosed.", "hash_aaaa", "general")
-    _reject("https://j.test/3", "Salary not listed.", "hash_bbbb", "default")
+    reject_with_reason("https://j.test/1", "No pay disclosed.", "hash_aaaa", "default")
+    reject_with_reason("https://j.test/2", "No pay disclosed.", "hash_aaaa", "general")
+    reject_with_reason("https://j.test/3", "Salary not listed.", "hash_bbbb", "default")
 
-    body = _get(client, admin_headers)
+    body = get_rejection_reasons(client, admin_headers)
     rows = {r["prompt_hash"]: r for r in body["prompt_versions"]}
     assert rows["hash_aaaa"]["sibling_hashes_by_name"] == {"default": 1, "general": 0}
 
 
 def test_group_counts_exceed_rejections_because_groups_overlap(client, admin_headers):
-    _reject(
+    reject_with_reason(
         "https://j.test/1",
         "Requires 5 years experience and no pay disclosed; not an engineering role.",
         "hash_aaaa",
         "f",
     )
-    body = _get(client, admin_headers)
+    body = get_rejection_reasons(client, admin_headers)
     row = body["prompt_versions"][0]
     assert row["totals"]["rejected"] == 1
     assert sum(g["decisions"] for g in row["groups"]) > row["totals"]["rejected"]
@@ -48,13 +48,13 @@ def test_group_counts_exceed_rejections_because_groups_overlap(client, admin_hea
 def test_evidence_missing_is_not_the_sum_of_its_groups(client, admin_headers):
     """One decision in three groups is still one decision; summing the groups'
     evidence-missing counts would triple it."""
-    _reject(
+    reject_with_reason(
         "https://j.test/1",
         "Requires 5 years experience and no pay disclosed; not an engineering role.",
         "hash_aaaa",
         "f",
     )
-    row = _get(client, admin_headers)["prompt_versions"][0]
+    row = get_rejection_reasons(client, admin_headers)["prompt_versions"][0]
     assert row["totals"]["evidence_missing_decisions"] == 1
     assert sum(g["evidence_missing_decisions"] for g in row["groups"]) > 1
 
@@ -62,9 +62,9 @@ def test_evidence_missing_is_not_the_sum_of_its_groups(client, admin_headers):
 def test_counts_are_decisions_and_distinct_jobs_differ(client, admin_headers):
     """Re-evaluation appends, so the same url is decided more than once; the
     payload has to let a caller label which it is rendering."""
-    _reject("https://j.test/1", "No pay disclosed.", "hash_aaaa", "f")
-    _reject("https://j.test/1", "Salary not listed.", "hash_aaaa", "f")
-    row = _get(client, admin_headers)["prompt_versions"][0]
+    reject_with_reason("https://j.test/1", "No pay disclosed.", "hash_aaaa", "f")
+    reject_with_reason("https://j.test/1", "Salary not listed.", "hash_aaaa", "f")
+    row = get_rejection_reasons(client, admin_headers)["prompt_versions"][0]
     assert row["totals"]["rejected"] == 2
     assert row["totals"]["distinct_jobs_rejected"] == 1
 
@@ -82,11 +82,13 @@ def test_owner_states_resolved_shared_and_unknown(client, admin_headers, f):
             "VALUES (%s, %s, %s, %s, %s)",
             (user_id, name, "p", phash, enabled),
         )
-    _reject("https://j.test/1", "No pay disclosed.", "hash_solo", "solo")
-    _reject("https://j.test/2", "No pay disclosed.", "hash_shared", "shared")
-    _reject("https://j.test/3", "No pay disclosed.", "hash_gone", "edited_away")
+    reject_with_reason("https://j.test/1", "No pay disclosed.", "hash_solo", "solo")
+    reject_with_reason("https://j.test/2", "No pay disclosed.", "hash_shared", "shared")
+    reject_with_reason("https://j.test/3", "No pay disclosed.", "hash_gone", "edited_away")
 
-    rows = {r["prompt_hash"]: r for r in _get(client, admin_headers)["prompt_versions"]}
+    rows = {
+        r["prompt_hash"]: r for r in get_rejection_reasons(client, admin_headers)["prompt_versions"]
+    }
     assert rows["hash_solo"]["owner"]["state"] == "resolved"
     assert rows["hash_shared"]["owner"]["state"] == "shared"
     assert rows["hash_shared"]["owner"]["user_count"] == 2
@@ -97,22 +99,22 @@ def test_owner_states_resolved_shared_and_unknown(client, admin_headers, f):
 
 
 def test_ungrouped_residual_is_surfaced_not_dropped(client, admin_headers):
-    _reject("https://j.test/1", "Zzzz qqqq wwww.", "hash_aaaa", "f")
-    row = _get(client, admin_headers)["prompt_versions"][0]
+    reject_with_reason("https://j.test/1", "Zzzz qqqq wwww.", "hash_aaaa", "f")
+    row = get_rejection_reasons(client, admin_headers)["prompt_versions"][0]
     assert row["groups"] == []
     assert row["ungrouped"]["decisions"] == 1
 
 
 def test_sufficient_flag_uses_the_returned_threshold(client, admin_headers):
-    _reject("https://j.test/1", "No pay disclosed.", "hash_aaaa", "f")
-    body = _get(client, admin_headers, min_decisions=5)
+    reject_with_reason("https://j.test/1", "No pay disclosed.", "hash_aaaa", "f")
+    body = get_rejection_reasons(client, admin_headers, min_decisions=5)
     assert body["min_decisions"] == 5
     assert body["prompt_versions"][0]["sufficient"] is False
 
 
 def test_criterion_is_published_so_the_number_can_be_described(client, admin_headers):
-    _reject("https://j.test/1", "No pay disclosed.", "hash_aaaa", "f")
-    body = _get(client, admin_headers)
+    reject_with_reason("https://j.test/1", "No pay disclosed.", "hash_aaaa", "f")
+    body = get_rejection_reasons(client, admin_headers)
     criterion = body["evidence_missing_criterion"]
     assert criterion["method"] == "phrase_match"
     assert "not disclosed" in criterion["phrases"]
@@ -133,11 +135,13 @@ def test_a_drill_link_opens_exactly_the_rows_its_count_counted(client, admin_hea
     the other version.
     """
     for i in range(3):
-        _reject(f"https://drill.test/a{i}", "No pay disclosed.", "hash_aaaa", "pay_tier")
+        reject_with_reason(f"https://drill.test/a{i}", "No pay disclosed.", "hash_aaaa", "pay_tier")
     for i in range(5):
-        _reject(f"https://drill.test/b{i}", "Salary not listed.", "hash_bbbb", "pay_tier")
+        reject_with_reason(
+            f"https://drill.test/b{i}", "Salary not listed.", "hash_bbbb", "pay_tier"
+        )
 
-    insight = _get(client, admin_headers)
+    insight = get_rejection_reasons(client, admin_headers)
     version_a = next(r for r in insight["prompt_versions"] if r["prompt_hash"] == "hash_aaaa")
     group = next(g for g in version_a["groups"] if g["key"] == "pay_undisclosed")
     assert group["decisions"] == 3
@@ -164,9 +168,9 @@ def test_a_drill_link_opens_exactly_the_rows_its_count_counted(client, admin_hea
 
 
 def test_prompt_hash_filter_composes_with_the_reason_group(client, admin_headers):
-    _reject("https://drill.test/1", "No pay disclosed.", "hash_aaaa", "f")
-    _reject("https://drill.test/2", "Requires 5 years experience.", "hash_aaaa", "f")
-    _reject("https://drill.test/3", "No pay disclosed.", "hash_bbbb", "f")
+    reject_with_reason("https://drill.test/1", "No pay disclosed.", "hash_aaaa", "f")
+    reject_with_reason("https://drill.test/2", "Requires 5 years experience.", "hash_aaaa", "f")
+    reject_with_reason("https://drill.test/3", "No pay disclosed.", "hash_bbbb", "f")
 
     resp = client.get(
         "/v1/admin/queries",
@@ -187,9 +191,9 @@ def test_one_user_with_two_identical_filters_is_not_two_owners(client, admin_hea
             "VALUES (%s, %s, %s, %s, %s)",
             (owner, name, "p", "hash_twice", False),
         )
-    _reject("https://own.test/1", "No pay disclosed.", "hash_twice", "default")
+    reject_with_reason("https://own.test/1", "No pay disclosed.", "hash_twice", "default")
 
-    row = _get(client, admin_headers)["prompt_versions"][0]
+    row = get_rejection_reasons(client, admin_headers)["prompt_versions"][0]
     assert row["owner"]["state"] == "resolved"
     assert row["owner"]["user_count"] == 1
     assert [u["email"] for u in row["owner"]["users"]] == ["solo@example.test"]
@@ -213,11 +217,13 @@ def test_enabled_says_whether_this_prompt_can_still_reject_anything(client, admi
         "VALUES (%s, %s, %s, %s, %s)",
         (user, "retired", "p2", "hash_retired", False),
     )
-    _reject("https://own.test/1", "No pay disclosed.", "hash_live", "live")
-    _reject("https://own.test/2", "No pay disclosed.", "hash_retired", "retired")
-    _reject("https://own.test/3", "No pay disclosed.", "hash_gone", "vanished")
+    reject_with_reason("https://own.test/1", "No pay disclosed.", "hash_live", "live")
+    reject_with_reason("https://own.test/2", "No pay disclosed.", "hash_retired", "retired")
+    reject_with_reason("https://own.test/3", "No pay disclosed.", "hash_gone", "vanished")
 
-    rows = {r["prompt_hash"]: r for r in _get(client, admin_headers)["prompt_versions"]}
+    rows = {
+        r["prompt_hash"]: r for r in get_rejection_reasons(client, admin_headers)["prompt_versions"]
+    }
     assert rows["hash_live"]["owner"]["enabled"] is True
     assert rows["hash_retired"]["owner"]["enabled"] is False
     # Both resolve to an owner; only `enabled` separates them.
@@ -254,10 +260,10 @@ def test_phrasings_lists_every_distinct_wording_with_its_count(client, admin_hea
     repeated fifty times and 159 near-unique ones mean different things about
     whether the grouping is doing real work."""
     for i in range(3):
-        _reject(f"https://p.test/a{i}", "No pay disclosed.", "hash_aaaa", "f")
-    _reject("https://p.test/b", "Salary not listed anywhere.", "hash_aaaa", "f")
+        reject_with_reason(f"https://p.test/a{i}", "No pay disclosed.", "hash_aaaa", "f")
+    reject_with_reason("https://p.test/b", "Salary not listed anywhere.", "hash_aaaa", "f")
 
-    body = _phrasings(client, admin_headers, prompt_hash="hash_aaaa", group="pay_undisclosed")
+    body = get_phrasings(client, admin_headers, prompt_hash="hash_aaaa", group="pay_undisclosed")
     assert body["total_phrasings"] == 2
     assert body["total_decisions"] == 4
     assert body["phrasings"][0] == {
@@ -269,9 +275,9 @@ def test_phrasings_lists_every_distinct_wording_with_its_count(client, admin_hea
 
 
 def test_phrasings_is_scoped_to_one_prompt_version(client, admin_headers):
-    _reject("https://p.test/1", "No pay disclosed.", "hash_aaaa", "f")
-    _reject("https://p.test/2", "No pay disclosed.", "hash_bbbb", "f")
-    body = _phrasings(client, admin_headers, prompt_hash="hash_aaaa", group="pay_undisclosed")
+    reject_with_reason("https://p.test/1", "No pay disclosed.", "hash_aaaa", "f")
+    reject_with_reason("https://p.test/2", "No pay disclosed.", "hash_bbbb", "f")
+    body = get_phrasings(client, admin_headers, prompt_hash="hash_aaaa", group="pay_undisclosed")
     assert body["total_decisions"] == 1, "must not span prompt versions"
 
 
@@ -279,15 +285,15 @@ def test_phrasings_states_what_it_truncated(client, admin_headers):
     """Silently returning a page as though it were the whole set is the
     failure this endpoint exists to avoid."""
     for i in range(5):
-        _reject(f"https://p.test/{i}", f"No pay disclosed, case {i}.", "hash_aaaa", "f")
-    body = _phrasings(
+        reject_with_reason(f"https://p.test/{i}", f"No pay disclosed, case {i}.", "hash_aaaa", "f")
+    body = get_phrasings(
         client, admin_headers, prompt_hash="hash_aaaa", group="pay_undisclosed", limit=2
     )
     assert body["total_phrasings"] == 5
     assert body["returned"] == 2
     assert body["has_more"] is True
 
-    rest = _phrasings(
+    rest = get_phrasings(
         client,
         admin_headers,
         prompt_hash="hash_aaaa",
@@ -301,17 +307,17 @@ def test_phrasings_states_what_it_truncated(client, admin_headers):
 def test_phrasings_can_list_the_ungrouped_residual(client, admin_headers):
     """The residual is a real bucket on the insight page, so it has to be
     drillable the same way a named group is."""
-    _reject("https://p.test/1", "Zzzz qqqq wwww.", "hash_aaaa", "f")
-    _reject("https://p.test/2", "No pay disclosed.", "hash_aaaa", "f")
-    body = _phrasings(client, admin_headers, prompt_hash="hash_aaaa", group="ungrouped")
+    reject_with_reason("https://p.test/1", "Zzzz qqqq wwww.", "hash_aaaa", "f")
+    reject_with_reason("https://p.test/2", "No pay disclosed.", "hash_aaaa", "f")
+    body = get_phrasings(client, admin_headers, prompt_hash="hash_aaaa", group="ungrouped")
     assert body["total_phrasings"] == 1
     assert body["phrasings"][0]["phrasing"] == "Zzzz qqqq wwww."
 
 
 def test_phrasings_without_a_group_covers_the_whole_version(client, admin_headers):
-    _reject("https://p.test/1", "Zzzz qqqq wwww.", "hash_aaaa", "f")
-    _reject("https://p.test/2", "No pay disclosed.", "hash_aaaa", "f")
-    body = _phrasings(client, admin_headers, prompt_hash="hash_aaaa")
+    reject_with_reason("https://p.test/1", "Zzzz qqqq wwww.", "hash_aaaa", "f")
+    reject_with_reason("https://p.test/2", "No pay disclosed.", "hash_aaaa", "f")
+    body = get_phrasings(client, admin_headers, prompt_hash="hash_aaaa")
     assert body["total_phrasings"] == 2
 
 
@@ -333,10 +339,16 @@ def test_examples_are_a_deterministic_sample_not_a_frequency_ranking(client, adm
     choice to row arrival order. Ties break on the text so the same three come
     back every time."""
     for i in range(4):
-        _reject(f"https://p.test/{i}", f"No pay disclosed, variant {i}.", "hash_aaaa", "f")
-    first = _get(client, admin_headers)["prompt_versions"][0]["groups"][0]["examples"]
+        reject_with_reason(
+            f"https://p.test/{i}", f"No pay disclosed, variant {i}.", "hash_aaaa", "f"
+        )
+    first = get_rejection_reasons(client, admin_headers)["prompt_versions"][0]["groups"][0][
+        "examples"
+    ]
     stale_cache.clear_all()  # recomputed, not the cached answer
-    second = _get(client, admin_headers)["prompt_versions"][0]["groups"][0]["examples"]
+    second = get_rejection_reasons(client, admin_headers)["prompt_versions"][0]["groups"][0][
+        "examples"
+    ]
     assert first == second
     assert first == sorted(first)
 
@@ -345,7 +357,7 @@ def test_examples_selection_is_published_so_it_cannot_be_narrated_wrong(client, 
     """The field name was always right; the sentence wrapped around it on the
     page was not. Shipping the derivation means a caller renders it instead of
     recalling it."""
-    _reject("https://p.test/1", "No pay disclosed.", "hash_aaaa", "f")
-    sel = _get(client, admin_headers)["examples_selection"]
+    reject_with_reason("https://p.test/1", "No pay disclosed.", "hash_aaaa", "f")
+    sel = get_rejection_reasons(client, admin_headers)["examples_selection"]
     assert sel["method"] == "sample"
     assert "not a frequency ranking" in sel["description"]

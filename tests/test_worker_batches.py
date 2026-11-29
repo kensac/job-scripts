@@ -10,13 +10,13 @@ from core.store import add_ai_result
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
 from tests.factories import finished
-from tests.worker_queue_support import (
-    _claim_for_test,
-    _collect_from,
-    _run_batched,
-    _submit_ids,
-)
 from tests.worker_queue_support import _clear_claim as _clear_claim
+from tests.worker_queue_support import (
+    claim_for_test,
+    collect_from,
+    run_batched_through_claims,
+    submit_ids,
+)
 
 pytestmark = pytest.mark.usefixtures("_clear_claim")
 
@@ -45,8 +45,8 @@ async def test_reverify_jobs_skips_urls_with_fresh_closed_verdicts(monkeypatch):
         }
 
     monkeypatch.setattr(fetching, "fetch_page", fake_fetch_page)
-    monkeypatch.setattr("core.batch.submit_batches", _submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(_collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
+    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
 
     fresh_urls = ["https://x.example.com/fresh-1", "https://x.example.com/fresh-2"]
     stale_urls = ["https://x.example.com/stale-1", "https://x.example.com/stale-2"]
@@ -57,7 +57,7 @@ async def test_reverify_jobs_skips_urls_with_fresh_closed_verdicts(monkeypatch):
 
     task_id = tasks_runtime.enqueue("reverify_open", {})
     worker._claim_task()
-    await _run_batched(task_id, lambda: tasks_verify._reverify_jobs(task_id, rows))
+    await run_batched_through_claims(task_id, lambda: tasks_verify._reverify_jobs(task_id, rows))
 
     assert sorted(check_calls) == sorted(stale_urls)
     assert sorted(fetch_calls) == sorted(stale_urls)
@@ -110,10 +110,12 @@ async def test_verify_new_records_both_verdicts(monkeypatch):
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
 
-    monkeypatch.setattr("core.batch.submit_batches", _submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(_collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
+    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
-    await _run_batched(tid, lambda: tasks_verify.handle_verify_new(tid, {"cycle": "t"}))
+    await run_batched_through_claims(
+        tid, lambda: tasks_verify.handle_verify_new(tid, {"cycle": "t"})
+    )
     rows = db.query(
         "SELECT check_type, status FROM ai_queries WHERE url = 'https://v.test/1' "
         "AND check_type IN ('closed','clearance') ORDER BY check_type"
@@ -155,10 +157,12 @@ async def test_batched_verdicts_record_their_reason(monkeypatch):
         }
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    monkeypatch.setattr("core.batch.submit_batches", _submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(_collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
+    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
-    await _run_batched(tid, lambda: tasks_verify.handle_verify_new(tid, {"cycle": "t"}))
+    await run_batched_through_claims(
+        tid, lambda: tasks_verify.handle_verify_new(tid, {"cycle": "t"})
+    )
 
     reasons = {
         r["check_type"]: r["reason"]
@@ -193,13 +197,13 @@ async def test_reverify_records_batch_verdicts_and_reattaches(monkeypatch):
         return "job content here", False
 
     monkeypatch.setattr(fetching, "fetch_page", fake_fetch_page)
-    monkeypatch.setattr("core.batch.submit_batches", _submit_ids)
+    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
     monkeypatch.setattr("core.batch.collect_finished_batches", finished(fake_collect))
 
     rows = [{"url": "https://rv.example.com/1", "company": "Acme", "title": "SWE"}]
     task_id = tasks_runtime.enqueue("reverify_chunk", {"parent_id": 1})
     worker._claim_task()
-    await _run_batched(task_id, lambda: tasks_verify._reverify_jobs(task_id, rows))
+    await run_batched_through_claims(task_id, lambda: tasks_verify._reverify_jobs(task_id, rows))
 
     row = db.query_one(
         "SELECT status, config_name FROM ai_queries WHERE url = 'https://rv.example.com/1' "
@@ -246,8 +250,8 @@ async def test_full_sweep_rechecks_even_fresh_verdicts(monkeypatch):
 
     monkeypatch.setattr(fetching, "fetch_page", fake_fetch)
     monkeypatch.setattr(core_ats, "resolve", lambda url: core_ats.UNSUPPORTED)
-    monkeypatch.setattr("core.batch.submit_batches", _submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(_collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
+    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
 
     url = "https://fs.test/1"
@@ -255,10 +259,12 @@ async def test_full_sweep_rechecks_even_fresh_verdicts(monkeypatch):
     rows = [{"url": url, "company": "C", "title": "T"}]
 
     tid = tasks_runtime.enqueue("reverify_chunk", {"parent_id": 1})
-    await _run_batched(tid, lambda: tasks_verify._reverify_jobs(tid, rows))
+    await run_batched_through_claims(tid, lambda: tasks_verify._reverify_jobs(tid, rows))
     assert checked == [], "normal sweep should skip a verdict made today"
 
-    await _run_batched(tid, lambda: tasks_verify._reverify_jobs(tid, rows, force=True))
+    await run_batched_through_claims(
+        tid, lambda: tasks_verify._reverify_jobs(tid, rows, force=True)
+    )
     assert checked == [url], "forced sweep must re-check it anyway"
 
 
@@ -287,7 +293,7 @@ async def test_polling_records_the_status_it_already_fetched(monkeypatch, f):
 
     monkeypatch.setattr("core.batch.batch_progress", fake_progress)
     poll_id = f.make_task("poll_batches", {})
-    _claim_for_test(poll_id)
+    claim_for_test(poll_id)
     await tasks_batches.handle_poll_batches(poll_id, {})
 
     row = db.query_one(
@@ -326,7 +332,7 @@ async def test_polling_stamps_completed_at_once_terminal(monkeypatch, f):
 
     monkeypatch.setattr("core.batch.batch_progress", fake_progress)
     poll_id = f.make_task("poll_batches", {})
-    _claim_for_test(poll_id)
+    claim_for_test(poll_id)
     await tasks_batches.handle_poll_batches(poll_id, {})
 
     row = db.query_one(

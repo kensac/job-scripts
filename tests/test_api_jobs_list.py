@@ -4,18 +4,18 @@ from api import db
 from api.routers.job_board import NOT_APPLIED
 from core import page_fetches
 from core.store import add_ai_result
-from tests.factories import user_id_for_subject
-from tests.job_board_support import _insert_job, _job_ids, _pass_closed, _subscribe
+from tests.factories import subscribe, user_id_for_subject
+from tests.job_board_support import board_job_ids, insert_job, pass_closed_check
 
 
 def test_statuses_csv_filter_including_not_applied_sentinel(client, user_headers):
     uid = user_id_for_subject("test-user")
-    j_none = _insert_job("src-g", "https://x.test/g1")
-    j_applied = _insert_job("src-g", "https://x.test/g2")
-    j_interviewing = _insert_job("src-g", "https://x.test/g3")
-    _subscribe(uid, "src-g")
+    j_none = insert_job("src-g", "https://x.test/g1")
+    j_applied = insert_job("src-g", "https://x.test/g2")
+    j_interviewing = insert_job("src-g", "https://x.test/g3")
+    subscribe(uid, "src-g")
     for url in ("https://x.test/g1", "https://x.test/g2", "https://x.test/g3"):
-        _pass_closed(url)
+        pass_closed_check(url)
 
     client.patch(f"/v1/user/jobs/{j_applied}", json={"status": "applied"}, headers=user_headers)
     client.patch(
@@ -25,7 +25,7 @@ def test_statuses_csv_filter_including_not_applied_sentinel(client, user_headers
     resp = client.get(
         "/v1/user/jobs", params={"statuses": "applied,not_applied"}, headers=user_headers
     )
-    ids = _job_ids(resp.json())
+    ids = board_job_ids(resp.json())
     assert j_none in ids
     assert j_applied in ids
     assert j_interviewing not in ids
@@ -40,9 +40,9 @@ def test_offset_limit_with_total(client, user_headers):
     uid = user_id_for_subject("test-user")
     for i in range(5):
         url = f"https://x.test/h{i}"
-        _insert_job("src-h", url)
-        _pass_closed(url)
-    _subscribe(uid, "src-h")
+        insert_job("src-h", url)
+        pass_closed_check(url)
+    subscribe(uid, "src-h")
 
     resp = client.get(
         "/v1/user/jobs",
@@ -67,7 +67,7 @@ def test_offset_limit_with_total(client, user_headers):
 
 def test_job_detail_returns_content_verdicts_history(client, user_headers):
     uid = user_id_for_subject("test-user")
-    jid = _insert_job("src-d", "https://x.test/d1", company="Acme", title="SWE")
+    jid = insert_job("src-d", "https://x.test/d1", company="Acme", title="SWE")
     page_fetches.record("https://x.test/d1", "passed", "scraped", "THE JOB TEXT")
     add_ai_result("https://x.test/d1", "passed", "job open", "closed")
     db.execute(
@@ -87,7 +87,7 @@ def test_job_detail_returns_content_verdicts_history(client, user_headers):
 
 
 def test_job_options_serves_canon_plus_in_use(client, user_headers):
-    jid = _insert_job("src-opt", "https://x.test/opt1")
+    jid = insert_job("src-opt", "https://x.test/opt1")
     client.patch(
         f"/v1/user/jobs/{jid}", json={"status": "Weird Legacy State"}, headers=user_headers
     )
@@ -151,14 +151,14 @@ def test_comp_carries_the_period_and_basis_it_was_derived_from(client, user_head
     posting and a $94k posting both showed as "$94k".
     """
     uid = user_id_for_subject("test-user")
-    _subscribe(uid, "src-comp")
-    job_id = _insert_job("src-comp", "https://comp.test/1")
+    subscribe(uid, "src-comp")
+    job_id = insert_job("src-comp", "https://comp.test/1")
     db.execute(
         "INSERT INTO job_comp (url, comp_min, comp_max, comp_text, comp_currency, comp_period, "
         "comp_basis) VALUES (%s, 94000, 94000, '$45/hr', 'USD', 'hourly', 'base')",
         ("https://comp.test/1",),
     )
-    _pass_closed("https://comp.test/1")
+    pass_closed_check("https://comp.test/1")
 
     listed = client.get("/v1/user/jobs", headers=user_headers).json()["rows"]
     row = next(r for r in listed if r["job_id"] == job_id)
@@ -174,9 +174,9 @@ def test_total_rides_on_the_page_and_survives_an_empty_page(client, user_headers
     uid = user_id_for_subject("test-user")
     for i in range(4):
         url = f"https://x.test/tt{i}"
-        _insert_job("src-tt", url)
-        _pass_closed(url)
-    _subscribe(uid, "src-tt")
+        insert_job("src-tt", url)
+        pass_closed_check(url)
+    subscribe(uid, "src-tt")
     page = client.get(
         "/v1/user/jobs",
         params={"limit": 3, "with_total": "true", "source": "src-tt", "sort": "company,added_at"},
@@ -203,11 +203,11 @@ def test_the_board_filters_by_ats(client, user_headers):
         "other": "https://careers.acme.test/jobs/4444",
     }
     for url in urls.values():
-        _insert_job("src-ats", url)
-        _pass_closed(url)
-    _insert_job("src-ats", "https://jobs.ashbyhq.com/acme/5555")
-    _pass_closed("https://jobs.ashbyhq.com/acme/5555")
-    _subscribe(uid, "src-ats")
+        insert_job("src-ats", url)
+        pass_closed_check(url)
+    insert_job("src-ats", "https://jobs.ashbyhq.com/acme/5555")
+    pass_closed_check("https://jobs.ashbyhq.com/acme/5555")
+    subscribe(uid, "src-ats")
     options = client.get("/v1/user/jobs/options", headers=user_headers).json()
     assert options["ats"][0] == {"ats": "ashby", "count": 2}
     assert {a["ats"] for a in options["ats"]} == set(urls)

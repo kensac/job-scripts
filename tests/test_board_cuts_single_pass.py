@@ -23,8 +23,8 @@ from core.derivations.requirements import (
     EMPLOYMENT_TYPES,
     SENIORITIES,
 )
-from tests.factories import user_id_for_subject
-from tests.job_board_support import _insert_job, _pass_closed, _subscribe
+from tests.factories import subscribe, user_id_for_subject
+from tests.job_board_support import insert_job, pass_closed_check
 
 
 def _old_stats(uid: int) -> dict[str, Any]:
@@ -89,11 +89,11 @@ def test_stats_cuts_match_the_per_cut_sql(client, user_headers):
         ("src-sb", "Interview", False, False),
     ]
     for source in ("src-sa", "src-sb"):
-        _subscribe(uid, source)
+        subscribe(uid, source)
     for i, (source, status, hidden, applied) in enumerate(rows):
         url = f"https://x.test/single-pass-{i}"
-        job_id = _insert_job(source, url)
-        _pass_closed(url)
+        job_id = insert_job(source, url)
+        pass_closed_check(url)
         if status != "no row":
             db.execute(
                 "INSERT INTO user_jobs (user_id, job_id, status, hidden) VALUES (%s, %s, %s, %s)",

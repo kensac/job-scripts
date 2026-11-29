@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 from api import db
-from tests.decision_inbox_support import _app, _attach, _items, _msg
+from tests.decision_inbox_support import (
+    attach_by_matcher,
+    insert_classified_message,
+    insert_tracked_application,
+    queue_items,
+)
 from tests.decision_inbox_support import me as me
 
 
@@ -10,9 +15,9 @@ def test_a_proposal_reaches_an_application_with_no_board_row(client, me):
     board row, which is 1,817 of 2,543. It hid 947 proposals by never forming
     the question."""
     headers, uid = me
-    app = _app(uid, job_id=None)
-    mid = _msg(uid, "<prop@x>", "rejection", "Acme")
-    _attach(mid, app)
+    app = insert_tracked_application(uid, job_id=None)
+    mid = insert_classified_message(uid, "<prop@x>", "rejection", "Acme")
+    attach_by_matcher(mid, app)
 
     offered = client.get("/v1/user/suggestions", headers=headers).json()
     assert offered["total"] == 1
@@ -26,11 +31,11 @@ def test_accepting_a_proposal_reports_what_it_actually_touched(client, me):
     including where the UPDATE matched nothing - so the caller was told a
     status had moved that no SELECT could find."""
     headers, uid = me
-    app = _app(uid, job_id=None)
-    mid = _msg(uid, "<noboard@x>", "rejection", "Acme")
-    _attach(mid, app)
+    app = insert_tracked_application(uid, job_id=None)
+    mid = insert_classified_message(uid, "<noboard@x>", "rejection", "Acme")
+    attach_by_matcher(mid, app)
 
-    item = _items(client, headers, "status_proposal")[0]
+    item = queue_items(client, headers, "status_proposal")[0]
     assert item["implies"]["board_updated"] is False
     assert item["implies"]["board_status"] == "Rejected"
 
@@ -64,11 +69,11 @@ def test_accepting_moves_a_board_that_exists(client, me, f):
         "INSERT INTO user_jobs (user_id, job_id, status) VALUES (%s, %s, 'Application Submitted')",
         (uid, job),
     )
-    app = _app(uid, job_id=job)
-    mid = _msg(uid, "<board@x>", "rejection", "Acme")
-    _attach(mid, app)
+    app = insert_tracked_application(uid, job_id=job)
+    mid = insert_classified_message(uid, "<board@x>", "rejection", "Acme")
+    attach_by_matcher(mid, app)
 
-    item = _items(client, headers, "status_proposal")[0]
+    item = queue_items(client, headers, "status_proposal")[0]
     assert item["implies"] == {
         "board_status": "Rejected",
         "from_status": "Application Submitted",
@@ -97,11 +102,11 @@ def test_a_proposal_carries_what_a_person_needs_to_check_it(client, me, f):
         "INSERT INTO user_jobs (user_id, job_id, status) VALUES (%s, %s, 'Application Submitted')",
         (uid, job),
     )
-    app = _app(uid, job_id=job)
-    _attach(_msg(uid, "<ack@x>", "acknowledgement", "Acme"), app)
-    _attach(_msg(uid, "<rej@x>", "rejection", "Acme"), app)
+    app = insert_tracked_application(uid, job_id=job)
+    attach_by_matcher(insert_classified_message(uid, "<ack@x>", "acknowledgement", "Acme"), app)
+    attach_by_matcher(insert_classified_message(uid, "<rej@x>", "rejection", "Acme"), app)
 
-    item = _items(client, headers, "status_proposal")[0]
+    item = queue_items(client, headers, "status_proposal")[0]
     # The same message block every other kind carries, so one card renders
     # all four rather than a thinner one for this kind.
     assert item["message"]["subject"] == "Update"
@@ -115,9 +120,9 @@ def test_a_proposal_carries_what_a_person_needs_to_check_it(client, me, f):
 
     # No posting is an omitted key, not a null: presence is how the client
     # decides whether there is a posting to open.
-    orphan = _app(uid, company="Nowhere", job_id=None)
-    _attach(_msg(uid, "<orphan@x>", "rejection", "Nowhere"), orphan)
-    by_app = {i["application"]["id"]: i for i in _items(client, headers, "status_proposal")}
+    orphan = insert_tracked_application(uid, company="Nowhere", job_id=None)
+    attach_by_matcher(insert_classified_message(uid, "<orphan@x>", "rejection", "Nowhere"), orphan)
+    by_app = {i["application"]["id"]: i for i in queue_items(client, headers, "status_proposal")}
     assert "job_id" not in by_app[orphan]["application"]
     assert by_app[orphan]["application"]["stage"] == "rejected"
 
@@ -129,12 +134,16 @@ def test_an_action_says_what_would_close_it_without_a_person(client, me):
     by the acknowledgement that follows it. A recruiter approach asks nothing:
     it is attached to no application."""
     headers, uid = me
-    app = _app(uid)
-    _attach(_msg(uid, "<assess@x>", "assessment_invite", "Acme"), app)
-    _attach(_msg(uid, "<offer@x>", "offer", "Acme"), app)
-    _attach(_msg(uid, "<recruit@x>", "recruiter_outreach", "Acme"), app)
+    app = insert_tracked_application(uid)
+    attach_by_matcher(
+        insert_classified_message(uid, "<assess@x>", "assessment_invite", "Acme"), app
+    )
+    attach_by_matcher(insert_classified_message(uid, "<offer@x>", "offer", "Acme"), app)
+    attach_by_matcher(
+        insert_classified_message(uid, "<recruit@x>", "recruiter_outreach", "Acme"), app
+    )
 
-    by_kind = {i["action"]["kind"]: i for i in _items(client, headers, "action_item")}
+    by_kind = {i["action"]["kind"]: i for i in queue_items(client, headers, "action_item")}
     assert set(by_kind) == {"complete_assessment", "respond_to_offer"}
     assert by_kind["respond_to_offer"]["action"]["settles_on"] == ["rejection"]
     assert "acknowledgement" in by_kind["complete_assessment"]["action"]["settles_on"]

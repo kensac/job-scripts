@@ -1,3 +1,9 @@
+"""Application form fixtures and setup shared by drafting tests.
+
+Importing `_available_owner_key` into a test module applies it to every test
+there: drafting needs an owner OpenAI key to be configured.
+"""
+
 from __future__ import annotations
 
 import json
@@ -141,13 +147,15 @@ WORKABLE = json.dumps(
 )
 
 
-def _job_for(f, user_id: int, url: str) -> int:
+def board_job_for(f, user_id: int, url: str) -> int:
+    """A ready posting at `url` saved on the person's board."""
     job_id, _ = f.make_ready_job(url=url, company="Anthropic", title="Engineer")
     f.make_board_row(user_id, job_id)
     return job_id
 
 
-def _owner_config(monkeypatch):
+def use_owner_config(monkeypatch):
+    """Make drafting load an owner-key OpenAI configuration."""
     from api import ai
 
     cfg = ai.AIConfig(provider="openai", api_key="k", key_source="owner", model="gpt-5.6-luna")

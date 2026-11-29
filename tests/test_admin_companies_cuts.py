@@ -7,7 +7,7 @@ import datetime
 
 from api import db, signals
 from tests.factories import user_id_for_subject
-from tests.job_board_support import _insert_job
+from tests.job_board_support import insert_job
 
 
 def _names(body: dict) -> set[str]:
@@ -16,11 +16,11 @@ def _names(body: dict) -> set[str]:
 
 def test_applied_has_comp_and_repost_cut_the_list_and_the_total(client, admin_headers):
     admin = user_id_for_subject("test-admin")
-    paid = _insert_job("src-cc", "https://x.test/cc1", company="Payco")
+    paid = insert_job("src-cc", "https://x.test/cc1", company="Payco")
     db.execute(
         "INSERT INTO job_comp (url, comp_min) SELECT url, 100000 FROM jobs WHERE id = %s", (paid,)
     )
-    _insert_job("src-cc", "https://x.test/cc2", company="Appco")
+    insert_job("src-cc", "https://x.test/cc2", company="Appco")
     db.execute(
         "INSERT INTO applications (user_id, company_name, source_provenance, applied_at) "
         "VALUES (%s, 'Appco', 'tracker', now())",
@@ -28,7 +28,7 @@ def test_applied_has_comp_and_repost_cut_the_list_and_the_total(client, admin_he
     )
     day = datetime.date(2026, 1, 1)
     for i in range(signals.REPOST_MIN_URLS):
-        _insert_job(
+        insert_job(
             "src-cc",
             f"https://x.test/rp{i}",
             company="Repco",
@@ -36,7 +36,7 @@ def test_applied_has_comp_and_repost_cut_the_list_and_the_total(client, admin_he
             locations=["Austin, TX"],
             date_posted=day + datetime.timedelta(days=i * (signals.REPOST_MIN_SPAN_DAYS + 1)),
         )
-    _insert_job("src-cc", "https://x.test/cc9", company="Plainco")
+    insert_job("src-cc", "https://x.test/cc9", company="Plainco")
 
     everything = client.get(
         "/v1/admin/companies", params={"limit": 200}, headers=admin_headers

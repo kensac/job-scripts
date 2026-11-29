@@ -13,7 +13,7 @@ import json
 from api import db, signals
 from api.routers import companies
 from tests.factories import user_id_for_subject
-from tests.job_board_support import _insert_job
+from tests.job_board_support import insert_job
 
 _OLD_REPOST_SQL = """
 WITH g AS (
@@ -53,7 +53,7 @@ def _catalog() -> None:
     def job(company: str, title: str, *, days: int = 0, source: str = "src-a", where="Austin"):
         nonlocal n
         n += 1
-        _insert_job(
+        insert_job(
             source,
             f"https://eq.test/{n}",
             company=company,
