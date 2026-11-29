@@ -1,4 +1,10 @@
-"""Leaderless cycle scheduling for sources, boards and derived work."""
+"""Leaderless cycle scheduling for sources, boards and derived work.
+
+Every worker calls schedule_ingest_cycle on each housekeeping tick. Nothing
+elects a leader: each enqueue carries a dedupe key built from the cycle's time
+bucket, so however many workers run the pass, each task is created once per
+bucket across the fleet.
+"""
 
 from __future__ import annotations
 
@@ -27,55 +33,110 @@ logger = logging.getLogger(__name__)
 # Cost is one provider call per OPEN batch and nothing at all when there are
 # none, so the frequency is bounded by politeness rather than expense.
 BATCH_POLL_MINUTES = int(os.environ.get("JOBTRACKER_BATCH_POLL_MINUTES", "1"))
+
+# The (cycle, board id) pairs this process has already tried to admit, so a
+# board refused or failed once is not retried on every tick of the same cycle.
+# Pairs from earlier cycles are dropped at the start of each pass.
 _managed_board_schedule_attempts: set[tuple[str, int]] = set()
+
+# A task in one of these statuses is waiting to run or running now.
+_QUEUED_OR_RUNNING = ("pending", "running")
+
+
+def _bucket_label(now: datetime.datetime, minutes: int) -> str:
+    """The start of the `minutes`-wide bucket `now` falls in, as the cycle
+    label dedupe keys carry."""
+    start = now.replace(minute=(now.minute // minutes) * minutes, second=0, microsecond=0)
+    return start.strftime("%Y-%m-%dT%H:%M")
+
+
+def _task_in_flight(kind: str, statuses: tuple[str, ...] = _QUEUED_OR_RUNNING) -> bool:
+    """Whether any task of `kind` is in one of `statuses`.
+
+    The dedupe key stops a second task in the same bucket; this stops a queue
+    of them across buckets, for the kinds where a second run waiting behind
+    the first has nothing of its own to do."""
+    found = db.query_one(
+        "SELECT 1 FROM tasks WHERE kind = %s AND status = ANY(%s) LIMIT 1",
+        (kind, list(statuses)),
+    )
+    return found is not None
 
 
 def schedule_ingest_cycle() -> None:
-    """Leaderless hourly scheduler: every worker calls this each poll; the
-    dedupe key (source + time bucket) guarantees one task per source per cycle
-    across the whole fleet."""
+    """Enqueue every task due this cycle, once across the fleet.
+
+    The steps run in a fixed order, and a step that raises skips the ones
+    after it until the next tick: the worker's housekeeping logs it. While AI
+    is paused (api.ai_pause) nothing that pays a model is enqueued; the non-AI
+    work around it keeps its schedule."""
     now = datetime.datetime.now(datetime.UTC)
-    interval = int(db.get_config("ingest_interval_minutes"))
-    bucket = now.replace(
-        minute=(now.minute // interval) * interval if interval < 60 else 0,
-        second=0,
-        microsecond=0,
+    cycle = _bucket_label(now, int(db.get_config("ingest_interval_minutes")))
+    _schedule_source_pulls(now, cycle)
+    _schedule_storage_upkeep(cycle)
+    _schedule_board_recomputes(now)
+    _managed_board_schedule_attempts.intersection_update(
+        {key for key in _managed_board_schedule_attempts if key[0] == cycle}
     )
-    cycle = bucket.strftime("%Y-%m-%dT%H:%M")
-    # One set-based query, then ON CONFLICT inserts; the per-cycle dedupe key
-    # is what makes this race-safe across the fleet. It must stay one query:
-    # every worker runs this on EVERY poll, and #483 (2026-09-09) replaced it
-    # with one locked transaction per active source (FOR UPDATE on the source
-    # row plus four round trips), 389 of them a poll. Beside the database that
-    # took a second; on oci, transmission, desktop and gcp-vps at 100 to
-    # 200 ms a round trip it took minutes, the loop began the next poll's
-    # pass as soon as it finished, and four of six workers never reached
-    # worker_status or a claim again, with healthy containers and clean
-    # logs. task_admission.enqueue stays for the request-triggered kinds,
-    # which run once per request, not per poll.
-    #
-    # A source whose last cycle's ingest has not been claimed yet gets no
-    # second one. Without this a queue that falls behind the hour grows by
-    # one task per source per hour and never catches up: 69 boards added at
-    # once on 2026-09-04 were still pending 40 minutes later behind two
-    # aggregator ingests, with the next cycle due to add 79 more. A RUNNING
-    # ingest does not block the next cycle's task, because that one will be
-    # claimed as soon as it finishes.
-    #
-    # A source on a longer interval than the cycle is skipped while its last
-    # successful or in-flight ingest is younger than that interval. Hourly
-    # sources (interval 1) are governed by the per-cycle dedupe alone, which
-    # is exact where an age check drifts. An interval of whole days is counted
-    # back from daily_ingest_hour_eastern instead (queue.daily_pull_anchor), so
-    # those boards are pulled at that hour, not 24 hours after a first pull that
-    # landed wherever it did.
-    #
-    # A failed pull counts toward the interval too, and a run of them backs
-    # off (queue.backing_off). It used to retry next cycle: twelve boards,
-    # most answering 404, were pulled every hour for up to eleven days, and
-    # every board together failed 1,509 pulls in the week to 2026-10-04. Asked
-    # in a second query of only the sources this one selects, because over
-    # every source it is 0.68 s, every minute, on every worker.
+    ai_on = not ai_pause.paused()
+    if ai_on:
+        _schedule_managed_boards(cycle)
+    day = now.strftime("%Y-%m-%d")
+    _schedule_applications_and_ranking(cycle, day, ai_on)
+    _schedule_mail(cycle, ai_on)
+    # Every derived fact (pay, requirements, job profiles, embeddings,
+    # locations): one pass each, only when switched on and none is in flight.
+    for derivation in DERIVATIONS if ai_on else ():
+        derivation.schedule(cycle)
+    enqueue("send_digests", {"cycle": day}, dedupe_key=f"digest:{day}")
+    enqueue("data_health", {"cycle": cycle}, dedupe_key=f"health:{cycle}")
+    # The answer ledger's hourly sums (api.ledger_rollup): the hours writes
+    # dirtied and the hour just completed. Reads are exact without it; it
+    # decides how much of a month's read is already added up.
+    enqueue("ledger_rollup", {"cycle": cycle}, dedupe_key=f"ledger-rollup:{cycle}")
+    _schedule_batch_poll(now)
+    _schedule_verification(cycle, ai_on)
+    # Backlog walker: jobs ingested before content-caching existed (or whose
+    # scrape failed) can never be checked until their page is cached.
+    enqueue("fetch_missing_content", {"cycle": cycle}, dedupe_key=f"content:{cycle}")
+
+
+def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
+    """One ingest_source task for each active source that is due.
+
+    One set-based query, then ON CONFLICT inserts; the per-cycle dedupe key
+    is what makes this race-safe across the fleet. It must stay one query:
+    every worker runs this on EVERY poll, and #483 (2026-09-09) replaced it
+    with one locked transaction per active source (FOR UPDATE on the source
+    row plus four round trips), 389 of them a poll. Beside the database that
+    took a second; on oci, transmission, desktop and gcp-vps at 100 to
+    200 ms a round trip it took minutes, the loop began the next poll's
+    pass as soon as it finished, and four of six workers never reached
+    worker_status or a claim again, with healthy containers and clean
+    logs. task_admission.enqueue stays for the request-triggered kinds,
+    which run once per request, not per poll.
+
+    A source whose last cycle's ingest has not been claimed yet gets no
+    second one. Without this a queue that falls behind the hour grows by
+    one task per source per hour and never catches up: 69 boards added at
+    once on 2026-09-04 were still pending 40 minutes later behind two
+    aggregator ingests, with the next cycle due to add 79 more. A RUNNING
+    ingest does not block the next cycle's task, because that one will be
+    claimed as soon as it finishes.
+
+    A source on a longer interval than the cycle is skipped while its last
+    successful or in-flight ingest is younger than that interval. Hourly
+    sources (interval 1) are governed by the per-cycle dedupe alone, which
+    is exact where an age check drifts. An interval of whole days is counted
+    back from daily_ingest_hour_eastern instead (queue.daily_pull_anchor), so
+    those boards are pulled at that hour, not 24 hours after a first pull that
+    landed wherever it did.
+
+    A failed pull counts toward the interval too, and a run of them backs
+    off (queue.backing_off), so a board answering 404 is not pulled every
+    hour: every board together failed 1,509 pulls in the week to 2026-10-04.
+    Asked in a second query of only the sources this one selects, because
+    over every source it is 0.68 s, every minute, on every worker."""
     due = db.query(
         """
         SELECT name, listings_url FROM sources s WHERE active
@@ -92,50 +153,49 @@ def schedule_ingest_cycle() -> None:
         """,
         {"anchor": queue.daily_pull_anchor(now)},
     )
-    waiting = queue.backing_off([s["name"] for s in due])
-    for s in due:
-        if s["name"] in waiting:
+    backing_off = queue.backing_off([source["name"] for source in due])
+    for source in due:
+        if source["name"] in backing_off:
             continue
         enqueue(
             "ingest_source",
-            {"source": s["name"], "cycle": cycle, "host": pace_key(s["listings_url"])},
-            dedupe_key=f"ingest:{s['name']}:{cycle}",
+            {
+                "source": source["name"],
+                "cycle": cycle,
+                "host": pace_key(source["listings_url"]),
+            },
+            dedupe_key=f"ingest:{source['name']}:{cycle}",
         )
-    # The other half of the query above: a source it no longer selects is
+
+
+def _schedule_storage_upkeep(cycle: str) -> None:
+    """The cycle's catalog and storage housekeeping, none of it paying a model.
+
+    Most of these run one at a time: each is skipped while a task of its kind
+    is queued or running, for the reason given beside it."""
+    # The other half of the source query: a source it no longer selects is
     # never pulled, so no observation says its postings changed. The hourly
     # reconcile stores what catalog.AVAILABLE says of them, and writes
     # nothing once the catalog agrees (catalog.reconcile_available).
     enqueue("retire_switched_off", {"cycle": cycle}, dedupe_key=f"retire-off:{cycle}")
     # Page text still inline moves to object storage (tasks.page_text_tiering).
-    # One at a time: two runs would upload the same rows twice.
-    if not db.query_one(
-        "SELECT 1 FROM tasks WHERE kind = 'tier_page_text' "
-        "AND status IN ('pending', 'running') LIMIT 1"
-    ):
+    # Two runs would upload the same rows twice.
+    if not _task_in_flight("tier_page_text"):
         enqueue("tier_page_text", {"cycle": cycle}, dedupe_key=f"tier-page-text:{cycle}")
     # Fetches whose text is not their posting's, judged as texts become shared
-    # (tasks.page_text_judging). One at a time: the walk has one cursor.
-    if not db.query_one(
-        "SELECT 1 FROM tasks WHERE kind = 'judge_page_texts' "
-        "AND status IN ('pending', 'running') LIMIT 1"
-    ):
+    # (tasks.page_text_judging). The walk has one cursor.
+    if not _task_in_flight("judge_page_texts"):
         enqueue("judge_page_texts", {"cycle": cycle}, dedupe_key=f"judge-page-texts:{cycle}")
     # Postings embedded with the fleet's own model, by a host that serves it
     # (tasks.derivations.local_embeddings; api.worker_lifecycle.claims.NEEDS_ENV).
-    # One at a time: two runs would select the same postings.
-    if not db.query_one(
-        "SELECT 1 FROM tasks WHERE kind = 'embed_postings_local' "
-        "AND status IN ('pending', 'running') LIMIT 1"
-    ):
+    # Two runs would select the same postings.
+    if not _task_in_flight("embed_postings_local"):
         enqueue(
             "embed_postings_local", {"cycle": cycle}, dedupe_key=f"embed-postings-local:{cycle}"
         )
     # Receipt responses still inline move to object storage
-    # (tasks.receipt_responses). One at a time, for the same reason.
-    if not db.query_one(
-        "SELECT 1 FROM tasks WHERE kind = 'move_receipt_responses' "
-        "AND status IN ('pending', 'running') LIMIT 1"
-    ):
+    # (tasks.receipt_responses). Two runs would move the same rows twice.
+    if not _task_in_flight("move_receipt_responses"):
         enqueue(
             "move_receipt_responses",
             {"cycle": cycle},
@@ -145,11 +205,8 @@ def schedule_ingest_cycle() -> None:
     # (tasks.mail.pointers). Counting them is a pass over every message,
     # 0.9 s on production on 2026-10-10, so the task counts once a cycle
     # rather than every worker on every poll; a run with none to fill only
-    # reads. One at a time.
-    if not db.query_one(
-        "SELECT 1 FROM tasks WHERE kind = 'backfill_mail_pointers' "
-        "AND status IN ('pending', 'running') LIMIT 1"
-    ):
+    # reads.
+    if not _task_in_flight("backfill_mail_pointers"):
         enqueue("backfill_mail_pointers", {"cycle": cycle}, dedupe_key=f"mail-pointers:{cycle}")
     # Each batch bundle's fields moved off its member rows onto batch_objects
     # (tasks.batch_objects). Offered until a run reports done; a run waiting
@@ -160,23 +217,24 @@ def schedule_ingest_cycle() -> None:
         "     OR (status = 'done' AND payload->'state'->>'phase' = 'done')) LIMIT 1"
     ):
         enqueue("consolidate_batch_objects", {"cycle": cycle}, dedupe_key=f"batch-objects:{cycle}")
-    # Board membership for every person who can have one, every
-    # board_refresh_minutes, so new verdicts reach a board without anyone
-    # touching a preference. Bucketed like the ingest cycle; a person's own
-    # preference write asks sooner. A users row with no subscription, no
-    # board row and no upload admits nothing under the predicate, and one
-    # such row (a probe that signed in once) drew 825 full recomputes in a
-    # day, 60 percent of the real person's, each producing zero rows.
-    #
-    # A person with a recompute already pending gets no second one: the
-    # pending one reads everything as of when it runs, so a second has nothing
-    # of its own to do. Without this a queue that falls behind grows by one
-    # per person per bucket; on 2026-10-10 66 were stacked for three people.
-    # A running one does not block, because it may have read what changed.
-    refresh = max(1, int(db.get_config("board_refresh_minutes")))
-    rbucket = now.replace(minute=(now.minute // refresh) * refresh, second=0, microsecond=0)
-    rcycle = rbucket.strftime("%Y-%m-%dT%H:%M")
-    for u in db.query(
+
+
+def _schedule_board_recomputes(now: datetime.datetime) -> None:
+    """Board membership for every person who can have one, every
+    board_refresh_minutes, so new verdicts reach a board without anyone
+    touching a preference. Bucketed like the ingest cycle; a person's own
+    preference write asks sooner. A users row with no subscription, no
+    board row and no upload admits nothing under the predicate, and one
+    such row (a probe that signed in once) drew 825 full recomputes in a
+    day, 60 percent of the real person's, each producing zero rows.
+
+    A person with a recompute already pending gets no second one: the
+    pending one reads everything as of when it runs, so a second has nothing
+    of its own to do. Without this a queue that falls behind grows by one
+    per person per bucket; on 2026-10-10 66 were stacked for three people.
+    A running one does not block, because it may have read what changed."""
+    refresh_cycle = _bucket_label(now, max(1, int(db.get_config("board_refresh_minutes"))))
+    for user in db.query(
         f"""
         SELECT id FROM users u
         WHERE (EXISTS (SELECT 1 FROM user_source_set s WHERE s.user_id = u.id)
@@ -188,17 +246,17 @@ def schedule_ingest_cycle() -> None:
     ):
         enqueue(
             "recompute_board",
-            {"user_id": u["id"], "cycle": rcycle},
-            dedupe_key=f"board:{u['id']}:{rcycle}",
+            {"user_id": user["id"], "cycle": refresh_cycle},
+            dedupe_key=f"board:{user['id']}:{refresh_cycle}",
         )
-    _managed_board_schedule_attempts.intersection_update(
-        {key for key in _managed_board_schedule_attempts if key[0] == cycle}
-    )
-    # While AI is paused (api.ai_pause) nothing that pays a model is
-    # enqueued; the non-AI work around it keeps its schedule.
-    ai_on = not ai_pause.paused()
+
+
+def _schedule_managed_boards(cycle: str) -> None:
+    """Admit a run for each published managed board, tried once per board per
+    cycle in this process. A refusal is logged and counted; a failure is
+    recorded and does not stop the boards after it."""
     boards = db.query("SELECT id FROM managed_boards WHERE published ORDER BY id")
-    for board in boards if ai_on else ():
+    for board in boards:
         attempt = (cycle, board["id"])
         if attempt in _managed_board_schedule_attempts:
             continue
@@ -217,22 +275,26 @@ def schedule_ingest_cycle() -> None:
             )
         except Exception as exc:
             # One board's failure must not starve the boards after it, nor
-            # the rest of the cycle below. Recorded because it is swallowed.
+            # the rest of the cycle. Recorded because it is swallowed.
             logger.exception("Managed board %s admission failed", board["id"])
             telemetry.capture_exception(exc, properties={"managed_board_id": board["id"]})
         _managed_board_schedule_attempts.add(attempt)
+
+
+def _schedule_applications_and_ranking(cycle: str, day: str, ai_on: bool) -> None:
+    """Application answers, re-verification, the latest-answer projection,
+    the tech scope and each person's For you ranking."""
     # Application answers ahead of need, hourly, for each person who has put
     # a resume in: the forms of the postings on their board are read and
     # every question without a draft rides one half-price batch, so the
     # answer is there when the posting is opened. See tasks.application.
     resumes = db.query("SELECT DISTINCT user_id AS id FROM user_resumes ORDER BY 1")
-    for u in resumes if ai_on else ():
+    for user in resumes if ai_on else ():
         enqueue(
             "application_sweep",
-            {"user_id": u["id"], "cycle": cycle},
-            dedupe_key=f"appsweep:{u['id']}:{cycle}",
+            {"user_id": user["id"], "cycle": cycle},
+            dedupe_key=f"appsweep:{user['id']}:{cycle}",
         )
-    day = now.strftime("%Y-%m-%d")
     if ai_on:
         enqueue("reverify_open", {"cycle": day}, dedupe_key=f"reverify:{day}")
     # The latest-answer projection (tasks.latest_posting_checks): the urls
@@ -250,9 +312,9 @@ def schedule_ingest_cycle() -> None:
     enqueue("train_tech_scope", {"cycle": day}, dedupe_key=f"train-tech-scope:{day}")
     enqueue("score_tech_scope", {"cycle": cycle}, dedupe_key=f"score-tech-scope:{cycle}")
     # Each taste model refitted once a day (tasks.taste): everyone who has
-    # one asked for it by opening the For you page.
-    # And each person's For you ranking (tasks.for_you) recomputed every
-    # cycle, taking in what was scoped or judged since.
+    # one asked for it by opening the For you page. And each person's For
+    # you ranking (tasks.for_you) recomputed every cycle, taking in what was
+    # scoped or judged since.
     for row in db.query("SELECT DISTINCT user_id FROM ranking_models WHERE kind = 'taste'"):
         enqueue(
             "train_taste",
@@ -264,6 +326,11 @@ def schedule_ingest_cycle() -> None:
             {"cycle": cycle, "user_id": row["user_id"]},
             dedupe_key=f"rank-for-you:{row['user_id']}:{cycle}",
         )
+
+
+def _schedule_mail(cycle: str, ai_on: bool) -> None:
+    """Sync the inbox, classify and match what it brought in, and probe the
+    mail credentials."""
     enqueue("sync_gmail", {"cycle": cycle}, dedupe_key=f"gmail:{cycle}")
     # Importing mail nobody classifies is an inbox, not an ingest. The sync
     # above runs hourly, so without these two the pipeline would fill
@@ -272,82 +339,57 @@ def schedule_ingest_cycle() -> None:
     # Both carry the same cross-cycle guard as the batched extractions: each
     # parks on the Batch API and can outlive its own cycle, so the dedupe key
     # alone would stack a pass an hour on top of one still waiting. Separate
-    # checks so a slow classification does not stop matching from running -
+    # checks so a slow classification does not stop matching from running:
     # matching is cheap and re-runs improve on themselves as new board rows
     # appear, which is exactly when it should not be blocked.
     if (
         ai_on
         and db.get_config("mail_classification_enabled")
-        and not db.query_one(
-            "SELECT 1 FROM tasks WHERE kind = 'classify_mail' "
-            "AND status IN ('pending', 'running', 'waiting', 'awaiting_batch') LIMIT 1"
+        and not _task_in_flight(
+            "classify_mail", ("pending", "running", "waiting", "awaiting_batch")
         )
     ):
         enqueue("classify_mail", {"cycle": cycle}, dedupe_key=f"mailclassify:{cycle}")
     # And only when something a sweep reads has changed since the last one
     # started: otherwise it would decide everything exactly as before.
-    if not db.query_one(
-        "SELECT 1 FROM tasks WHERE kind = 'match_mail' "
-        "AND status IN ('pending', 'running', 'waiting') LIMIT 1"
+    if not _task_in_flight(
+        "match_mail", ("pending", "running", "waiting")
     ) and mail_match.changed_since(mail_match.last_sweep_start()):
         enqueue("match_mail", {"cycle": cycle}, dedupe_key=f"mailmatch:{cycle}")
     # Its own kind and its own key, NOT folded into the sync. Dead-credential
     # detection is discovery-on-use, so if it only happened inside the sync
-    # then a sync that stops running also stops noticing it cannot run - the
+    # then a sync that stops running also stops noticing it cannot run: the
     # alarm wired to the thing it is alarming about.
     enqueue("probe_credentials", {"cycle": cycle}, dedupe_key=f"credprobe:{cycle}")
-    # Every derived fact (pay, requirements, job profiles, embeddings,
-    # locations): one pass each, only when switched on and none is in flight.
-    for derivation in DERIVATIONS if ai_on else ():
-        derivation.schedule(cycle)
-    enqueue("send_digests", {"cycle": day}, dedupe_key=f"digest:{day}")
-    enqueue("data_health", {"cycle": cycle}, dedupe_key=f"health:{cycle}")
-    # The answer ledger's hourly sums (api.ledger_rollup): the hours writes
-    # dirtied and the hour just completed. Reads are exact without it; it
-    # decides how much of a month's read is already added up.
-    enqueue("ledger_rollup", {"cycle": cycle}, dedupe_key=f"ledger-rollup:{cycle}")
-    # Polling gets its OWN bucket, far finer than the ingest cycle. Sharing the
-    # hourly one meant a parked task could sit up to an hour after its batch
-    # had actually finished, and in a multi-round backfill that latency is the
-    # dominant term - larger than the provider's own turnaround.
-    #
-    # The poll costs one provider call per OPEN batch and nothing when there
-    # are none, so the frequency is bounded by politeness rather than expense.
-    poll_bucket = now.replace(
-        minute=(now.minute // BATCH_POLL_MINUTES) * BATCH_POLL_MINUTES,
-        second=0,
-        microsecond=0,
-    ).strftime("%Y-%m-%dT%H:%M")
-    # The dedupe key stops two polls per BUCKET; this stops a queue of them
-    # across buckets. A poll is idempotent and stateless - it reports on
-    # whatever is open right now - so a second one waiting behind the first has
-    # nothing of its own to do, and eleven had piled up behind an hour of
-    # scraping. That is not merely wasteful: each holds a worker slot when it
-    # finally runs, and the thing it is competing with is the collection of
-    # batches that have already been paid for.
-    #
-    # Same distinction as the classify bug: "has it run" and "has it been
-    # enqueued" are different questions, and scheduling on the second one
-    # re-queues work that is already in flight.
-    if not db.query_one(
-        "SELECT 1 FROM tasks WHERE kind = 'poll_batches' "
-        "AND status IN ('pending', 'running') LIMIT 1"
-    ):
+
+
+def _schedule_batch_poll(now: datetime.datetime) -> None:
+    """One poll_batches task per BATCH_POLL_MINUTES bucket, and none while one
+    is already queued or running.
+
+    A poll is idempotent and stateless (it reports on whatever is open right
+    now), so a second one waiting behind the first has nothing of its own to
+    do, and eleven had piled up behind an hour of scraping. That is not merely
+    wasteful: each holds a worker slot when it finally runs, and the thing it
+    is competing with is the collection of batches that have already been
+    paid for. "Has it run" and "has it been enqueued" are different
+    questions, and scheduling on the second one re-queues work that is
+    already in flight."""
+    poll_bucket = _bucket_label(now, BATCH_POLL_MINUTES)
+    if not _task_in_flight("poll_batches"):
         enqueue("poll_batches", {"cycle": poll_bucket}, dedupe_key=f"pollbatch:{poll_bucket}")
-    # Hourly sweep for jobs the ingest pipeline left unverified (inline AI
-    # checks disabled fleet-side): closed+clearance in one batched call each.
-    # Its predicate (no closed/clearance verdict) stays true while a batch is in
-    # flight, so a second sweep would re-select the same jobs and pay again;
-    # tasks.verify._in_flight excludes what a parked sweep already submitted.
-    # A parked sweep therefore does not block the next one: a straggling batch
-    # held the only sweep for 15 hours on 2026-10-08, and no new posting
-    # reached a board in that time. Only an unparked sweep (pending, running,
-    # waiting) does, so two never select at once.
-    if ai_on and not db.query_one(
-        "SELECT 1 FROM tasks WHERE kind = 'verify_new' "
-        "AND status IN ('pending', 'running', 'waiting') LIMIT 1"
-    ):
+
+
+def _schedule_verification(cycle: str, ai_on: bool) -> None:
+    """Hourly sweep for jobs the ingest pipeline left unverified (inline AI
+    checks disabled fleet-side): closed+clearance in one batched call each.
+
+    Its predicate (no closed/clearance verdict) stays true while a batch is in
+    flight, so a second sweep would re-select the same jobs and pay again;
+    tasks.verification.selection._in_flight excludes what a parked sweep already submitted.
+    A parked sweep therefore does not block the next one: a straggling batch
+    held the only sweep for 15 hours on 2026-10-08, and no new posting
+    reached a board in that time. Only an unparked sweep (pending, running,
+    waiting) does, so two never select at once."""
+    if ai_on and not _task_in_flight("verify_new", ("pending", "running", "waiting")):
         enqueue("verify_new", {"cycle": cycle}, dedupe_key=f"verify:{cycle}")
-    # Backlog walker: jobs ingested before content-caching existed (or whose
-    # scrape failed) can never be checked until their page is cached.
-    enqueue("fetch_missing_content", {"cycle": cycle}, dedupe_key=f"content:{cycle}")
