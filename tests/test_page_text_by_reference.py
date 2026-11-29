@@ -10,19 +10,12 @@ import pytest
 from api import db
 from core import page_fetches, store
 from core.filters import build_custom_input
-from core.payloads.objects import PayloadStore, PayloadUnavailable
+from core.payloads.objects import PayloadUnavailable
 from tasks.derivations import compensation
-from tests.factories import ObjectClient
+from tests.payload_store_support import objects as objects
 
 TEXT = "Senior engineer. Build the data platform. " * 20
 URL = "https://example.test/held"
-
-
-@pytest.fixture
-def objects(monkeypatch):
-    held = PayloadStore(ObjectClient(), "test-payloads")
-    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: held)
-    return held
 
 
 def test_a_held_fetch_reads_as_its_text_through_every_helper(f, objects):

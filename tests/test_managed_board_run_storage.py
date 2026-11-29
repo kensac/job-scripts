@@ -9,18 +9,11 @@ import pytest
 
 from api import db
 from api import managed_boards as runs
-from core.payloads.objects import PayloadRef, PayloadStore, PayloadUnavailable
+from core.payloads.objects import PayloadRef, PayloadUnavailable
 from tasks import managed_boards as managed_task
 from tasks.runtime import payload_recovery
-from tests.factories import ObjectClient
-from tests.test_managed_board_execution import _admissible, _board_and_job
-
-
-@pytest.fixture
-def objects(monkeypatch):
-    store = PayloadStore(ObjectClient(), "test-payloads")
-    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: store)
-    return store
+from tests.managed_board_support import allow_managed_board_runs, bootstrapped_board_and_job
+from tests.payload_store_support import objects as objects
 
 
 def _payload(task_id: int) -> dict:
@@ -30,8 +23,8 @@ def _payload(task_id: int) -> dict:
 def test_admission_stores_candidates_as_a_verified_object_and_nothing_inline(
     client, admin_headers, f, monkeypatch, objects
 ):
-    _admissible(monkeypatch)
-    board, job_id, url = _board_and_job(client, admin_headers, f)
+    allow_managed_board_runs(monkeypatch)
+    board, job_id, url = bootstrapped_board_and_job(client, admin_headers, f)
 
     response = client.post(f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers)
 
@@ -48,8 +41,8 @@ def test_admission_stores_candidates_as_a_verified_object_and_nothing_inline(
 def test_a_title_the_review_gate_screens_never_enters_the_run(
     client, admin_headers, f, monkeypatch, objects, set_config
 ):
-    _admissible(monkeypatch)
-    board, job_id, _url = _board_and_job(client, admin_headers, f)
+    allow_managed_board_runs(monkeypatch)
+    board, job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
     f.make_ready_job(source="managed-source", title="Registered Nurse")
     set_config("title_screens", {board["prompt_hash"]: "nontechnical_occupations_v1"})
 
@@ -61,8 +54,8 @@ def test_a_title_the_review_gate_screens_never_enters_the_run(
 
 
 def test_storage_outage_at_admission_queues_nothing(client, admin_headers, f, monkeypatch, objects):
-    _admissible(monkeypatch)
-    board, _job_id, _url = _board_and_job(client, admin_headers, f)
+    allow_managed_board_runs(monkeypatch)
+    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
     pages = dict(objects.client.objects)
     objects.client.fail_put = True
 
@@ -79,8 +72,8 @@ def test_storage_outage_at_admission_queues_nothing(client, admin_headers, f, mo
 async def test_handler_runs_and_resumes_from_the_stored_candidates(
     client, admin_headers, f, monkeypatch, objects
 ):
-    _admissible(monkeypatch)
-    board, job_id, _url = _board_and_job(client, admin_headers, f)
+    allow_managed_board_runs(monkeypatch)
+    board, job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
     task_id = client.post(
         f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers
     ).json()["task_id"]
@@ -105,8 +98,8 @@ async def test_handler_runs_and_resumes_from_the_stored_candidates(
 async def test_unreadable_candidates_take_the_payload_recovery_path(
     client, admin_headers, f, monkeypatch, objects
 ):
-    _admissible(monkeypatch)
-    board, _job_id, _url = _board_and_job(client, admin_headers, f)
+    allow_managed_board_runs(monkeypatch)
+    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
     task_id = client.post(
         f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers
     ).json()["task_id"]

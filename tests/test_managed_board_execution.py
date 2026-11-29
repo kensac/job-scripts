@@ -11,6 +11,7 @@ from core.filters import compute_filter_hash
 from core.store import add_ai_result
 from tasks import managed_boards as managed_task
 from tests.factories import board_config, user_id_for_subject
+from tests.managed_board_support import allow_managed_board_runs, bootstrapped_board_and_job
 
 
 def test_worker_registry_declares_managed_board_handler():
@@ -20,28 +21,11 @@ def test_worker_registry_declares_managed_board_handler():
     assert HANDLERS["run_managed_board_batch"] is managed_task.handle_run_managed_board_batch
 
 
-def _admissible(monkeypatch) -> None:
-    from api import budget
-
-    monkeypatch.setattr("core.routing.server_key", lambda provider: "test-server-key")
-    monkeypatch.setattr(budget, "owner_budget", lambda groups: (True, 1_000_000))
-    monkeypatch.setattr(budget, "owner_allowed_models", lambda groups: ["gpt-6-luna"])
-
-
-def _board_and_job(client, admin_headers, f):
-    source = f.make_source("managed-source")
-    job_id, url = f.make_ready_job(source=source)
-    response = client.post("/v1/admin/managed-boards/bootstrap", headers=admin_headers)
-    assert response.status_code == 200, response.text
-    board = response.json()["boards"][0]
-    return board, job_id, url
-
-
 def test_run_admission_snapshots_board_candidates_and_refuses_overlap(
     client, admin_headers, f, monkeypatch
 ):
-    _admissible(monkeypatch)
-    board, job_id, _url = _board_and_job(client, admin_headers, f)
+    allow_managed_board_runs(monkeypatch)
+    board, job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
 
     response = client.post(f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers)
     assert response.status_code == 200, response.text
@@ -82,11 +66,11 @@ def test_a_board_on_an_anthropic_model_is_admitted_with_the_transport_effort(
 ):
     """Haiku declares no default effort; the run task requires one, so the
     batch transport's own default, medium, is snapshotted."""
-    _admissible(monkeypatch)
+    allow_managed_board_runs(monkeypatch)
     monkeypatch.setattr(
         "api.budget.owner_allowed_models", lambda groups: ["gpt-6-luna", "claude-haiku-5-5"]
     )
-    board, _job_id, _url = _board_and_job(client, admin_headers, f)
+    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
     patched = client.patch(
         f"/v1/admin/managed-boards/{board['id']}",
         headers=admin_headers,
@@ -104,8 +88,8 @@ def test_a_board_on_an_anthropic_model_is_admitted_with_the_transport_effort(
 
 
 def test_sponsor_budget_reserves_across_managed_boards(client, admin_headers, f, monkeypatch):
-    _admissible(monkeypatch)
-    boards = _board_and_job(client, admin_headers, f)[0]
+    allow_managed_board_runs(monkeypatch)
+    boards = bootstrapped_board_and_job(client, admin_headers, f)[0]
     first = client.post(f"/v1/admin/managed-boards/{boards['id']}/run", headers=admin_headers)
     assert first.status_code == 200
 
@@ -314,8 +298,8 @@ async def test_legacy_handler_refuses_versioned_managed_work(f):
 
 
 def test_admission_overlap_includes_legacy_task_kind(client, admin_headers, f, monkeypatch):
-    _admissible(monkeypatch)
-    board, _job_id, _url = _board_and_job(client, admin_headers, f)
+    allow_managed_board_runs(monkeypatch)
+    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
     legacy = f.make_task(
         "run_managed_board",
         {"managed_board_id": board["id"]},
@@ -430,8 +414,8 @@ def test_projection_revision_cas_preserves_previous_projection(f):
 
 
 def test_latest_and_cost_routes_are_board_scoped(client, admin_headers, f, monkeypatch):
-    _admissible(monkeypatch)
-    board, _job_id, _url = _board_and_job(client, admin_headers, f)
+    allow_managed_board_runs(monkeypatch)
+    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
     queued = client.post(
         f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers
     ).json()

@@ -5,12 +5,12 @@ from __future__ import annotations
 from decimal import Decimal
 
 from api import db
-from tests.test_verify_board_questions import _board
+from tests.verification_support import published_board_for_source
 
 
 def test_the_funnel_counts_screened_postings_and_paid_reviews(client, admin_headers, f, set_config):
     source = f.make_source("funnel-src")
-    board = _board(f, source, slug="funnel-board")
+    board = published_board_for_source(f, source, slug="funnel-board")
     other = f.make_source("funnel-elsewhere")
     f.make_job(source=source, title="Registered Nurse")
     f.make_job(source=source, title="Barista")  # not on this recipe's list

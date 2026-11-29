@@ -16,7 +16,7 @@ import pytest
 
 from api import db, managed_boards
 from api.db import pool
-from tests.test_public_job_lists import _published_board
+from tests.managed_board_support import published_board
 
 MODEL = "gpt-5.6-luna"
 HASH = "hash"
@@ -106,7 +106,7 @@ def _seed(rows: list[tuple]) -> None:
 def _fixture(f):
     """A published board, a second board, and seven jobs whose latest
     verdicts cover every branch of the membership rule."""
-    board = _published_board()
+    board = published_board()
     other = db.query_one(
         "INSERT INTO managed_boards (slug, name, sponsor_user_id, prompt, prompt_hash, "
         "requested_model) SELECT 'other', 'Other', sponsor_user_id, 'p', 'h2', %s "

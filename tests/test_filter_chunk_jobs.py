@@ -8,21 +8,15 @@ from types import SimpleNamespace
 import pytest
 
 from api import ai, db, run_configs, task_jobs
-from core.payloads.objects import PayloadStore, PayloadUnavailable
+from core.payloads.objects import PayloadUnavailable
 from core.store import add_ai_result
 from tasks.board import in_flight_urls, submission_exclusions
 from tasks.filtering import personal_runs as filters
 from tasks.runtime import payload_recovery
-from tests.factories import ObjectClient, make_task
+from tests.factories import make_task
+from tests.payload_store_support import objects as objects
 
 CHUNKS = task_jobs.FILTER_CHUNKS
-
-
-@pytest.fixture
-def objects(monkeypatch):
-    store = PayloadStore(ObjectClient(), "test-payloads")
-    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: store)
-    return store
 
 
 def _payload(task_id: int) -> dict:

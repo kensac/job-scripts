@@ -9,16 +9,9 @@ from api.ai import batch_results, request_snapshots
 from core import batch
 from core.batch import BatchSpec
 from core.payloads import objects as payload_store
-from core.payloads.objects import MAX_CONNECTIONS, BundleMemberRef, PayloadStore, encode_payload
+from core.payloads.objects import MAX_CONNECTIONS, BundleMemberRef, encode_payload
 from tasks import runtime
-from tests.factories import ObjectClient
-
-
-@pytest.fixture
-def objects(monkeypatch):
-    store = PayloadStore(ObjectClient(), "test-payloads")
-    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: store)
-    return store
+from tests.payload_store_support import objects as objects
 
 
 def rows(task_id):

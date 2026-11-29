@@ -11,7 +11,6 @@ against, because the behaviour under test is mostly SQL.
 
 from __future__ import annotations
 
-import io
 import itertools
 from typing import Any
 
@@ -455,25 +454,6 @@ def make_batch_result(
         for result in batch_results.unconsumed(task_id)
         if result.batch_id == batch_id and result.custom_id == spec.custom_id
     )
-
-
-class ObjectClient:
-    def __init__(self):
-        self.objects = {}
-        self.fail_put = False
-        self.fail_get = False
-        self.after_put = lambda: None
-
-    def put_object(self, *, Bucket, Key, Body, **kwargs):
-        if self.fail_put:
-            raise OSError("upload failed")
-        self.objects[Bucket, Key] = Body
-        self.after_put()
-
-    def get_object(self, *, Bucket, Key):
-        if self.fail_get:
-            raise OSError("read failed")
-        return {"Body": io.BytesIO(self.objects[Bucket, Key])}
 
 
 def ledger_input(row_id: int) -> str | None:
