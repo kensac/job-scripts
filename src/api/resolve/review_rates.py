@@ -1,3 +1,5 @@
+"""How often people confirm or reject each matcher tier's attachments."""
+
 from __future__ import annotations
 
 from typing import Any
