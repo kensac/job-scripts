@@ -1,15 +1,17 @@
-"""Which fill a submit belongs to.
+"""Which fill a submit belongs to, and how a submitted fill's fields compare
+with what the person finally sent.
 
-Before #1268, a Greenhouse dropdown that removed a hidden input made the
-extension think the form had moved to a new page. It dropped the fill it had
-made and, on Submit, opened a new fill with no fields and submitted that. The
-submission belongs to the earlier fill on the same url, the one holding what
-was filled.
+A submit that arrives on an open fill with no fields belongs to the newest
+earlier open fill with fields on the same url, the one holding what was
+filled. The extension opens such an empty fill when it mistakes a form
+change for a new page; until #1268 a Greenhouse dropdown that removed a
+hidden input did exactly that.
 
 A zero-field fill whose submission moved names the fill it moved to in
 `superseded_by` and keeps no `submitted_at` or `application_id` of its own.
 Every reader counts submitted fills by `submitted_at`, so each counts the
 submission once, on the fill that has the fields. The row itself stays.
+`repair` moves the submissions recorded the other way before #1268.
 """
 
 from __future__ import annotations
