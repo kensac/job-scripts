@@ -53,11 +53,17 @@ export function createAdapter(context) {
   const yesno = (box) => choiceButtons(box).filter((b) => /^(yes|no)$/i.test(b.innerText.trim()));
   const isOn = (b) =>
     b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-checked") === "true" || /_active_|selected|checked|active/.test(b.className);
+  // The SMS and WhatsApp consent radios Ashby nests under a phone input
+  // belong to neither the phone field nor its answer. They are optional,
+  // save through their own mutation, and are left to the person.
+  const TEXTING_CONSENT = ".ashby-application-form-texting-consent-description";
   const choices = (box) =>
-    [...box.querySelectorAll("input[type=radio], input[type=checkbox]")].map((input) => ({
-      input,
-      text: (box.querySelector(`label[for="${CSS.escape(input.id)}"]`)?.innerText || "").trim(),
-    }));
+    [...box.querySelectorAll("input[type=radio], input[type=checkbox]")]
+      .filter((input) => !input.closest(TEXTING_CONSENT))
+      .map((input) => ({
+        input,
+        text: ((input.id && box.querySelector(`label[for="${CSS.escape(input.id)}"]`)) || input.closest("label"))?.innerText.trim() || "",
+      }));
   const clean = (s) => (s || "").replace(/\s+/g, " ").replace(/\s*\*$/, "").trim();
   const labelOf = (box) => clean(box.querySelector("label, legend")?.innerText);
   const required = (box) => !!box.querySelector('[required], [aria-required="true"]') ||
