@@ -1,7 +1,14 @@
-"""Source ingest: fetch a board's postings and cache their pages.
+"""Source ingest: pull a board, record what it lists, and cache the pages
+of the postings it admits.
 
-Deliberately runs no AI - it arrives through the task queue, which makes it
-scheduled work, and scheduled work batches.
+The worker enqueues an ingest_source task for each active source whose own
+pull interval is due, once per ingest cycle. Its steps, in order: take this
+address's slot for the board's host, pull the listings (`_pull`, which
+defers the task when the failure is this address's rather than the
+board's), replace redirector links with their targets, record the listings,
+the admitted postings and what the pull observed of availability
+(`_record_pull`), store the admitted postings' page text (`_cache_pages`),
+and enqueue the cycle's filter runs (`schedule_filter_runs`).
 """
 
 from __future__ import annotations
@@ -11,7 +18,8 @@ import logging
 import re
 import socket
 import time
-from typing import Any
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any
 
 from api import ai_pause, db, filter_runs, hosts, metrics, queue, telemetry, user_settings
 from api.ai import verdicts
@@ -21,6 +29,9 @@ from core.fetching.hosts import pace_key
 from core.payloads.objects import encode_payload
 from tasks.board import content_ready_urls
 from tasks.runtime import Deferred, cancelled, checkpoint, set_progress
+
+if TYPE_CHECKING:
+    from core.fetching.posting import JobPosting
 
 logger = logging.getLogger(__name__)
 
@@ -74,8 +85,15 @@ def _switch_off_if_given_up(source: str, exc: Exception) -> None:
 
 
 async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
-    from core import catalog
-    from core.fetching import boards, client
+    """Pull one board and record what it lists, then cache the admitted
+    postings' pages and schedule the cycle's filter runs.
+
+    Ingest caches pages but runs NO AI. It reached here through the task
+    queue, which makes it scheduled work, and the rule for scheduled work is
+    that it batches: the hourly verify_new task settles closed+clearance as
+    one half-price call per job.
+    """
+    from core.fetching import client
     from core.fetching.posting import FALLBACK_CUTOFF_TS
 
     source = db.query_one("SELECT * FROM sources WHERE name = %s AND active", (payload["source"],))
@@ -96,6 +114,73 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
         return
     hosts.succeeded(host)
     listed, moved = await asyncio.to_thread(_resolve_redirects, listed)
+    pull = _record_pull(task_id, source, listed, moved, complete)
+
+    # Caching the page stays here on purpose. verify_new can only batch a job
+    # whose text is already stored, and leaving that to fetch_missing_content
+    # (100/cycle) would throttle verification far below the ingest rate.
+    # refresh_content also tags where the text came from, which is what keeps
+    # the ats_text_collapse detector fed with live-ingest data.
+    candidates = [
+        p for p in pull.admitted if p.active and p.url and p.date_posted >= FALLBACK_CUTOFF_TS
+    ]
+    cache_counts = await _cache_pages(task_id, source["name"], candidates)
+    if cache_counts is None:
+        return
+    # The counts the health detectors read: a feed that returned nothing, a
+    # pattern that admits nothing, a worker whose fetches stopped landing.
+    # Kept on the task because nothing else records what one ingest saw.
+    set_progress(
+        task_id,
+        len(candidates),
+        len(candidates),
+        source["name"],
+        extra={
+            "fetched": pull.fetched,
+            "kept": len(pull.pattern_matched),
+            "admitted": len(pull.admitted),
+            "pattern_enforced": pull.pattern_enforced,
+            **cache_counts,
+            "retired": pull.retired,
+            "complete": complete,
+            "observed": pull.observed,
+            "listings_inline": pull.listings_inline,
+        },
+    )
+
+    schedule_filter_runs(payload.get("cycle", "manual"))
+
+
+@dataclass(frozen=True)
+class _RecordedPull:
+    """What one pull put on record, and the postings it admitted to the catalog."""
+
+    fetched: int
+    pattern_matched: list[JobPosting]
+    admitted: list[JobPosting]
+    pattern_enforced: bool
+    observed: dict[str, int]
+    listings_inline: int
+
+    @property
+    def retired(self) -> int:
+        """Postings this pull recorded as no longer listed."""
+        return self.observed.get("unlisted", 0)
+
+
+def _record_pull(
+    task_id: int,
+    source: dict[str, Any],
+    listed: list[JobPosting],
+    moved: list[JobPosting],
+    complete: bool,
+) -> _RecordedPull:
+    """Store what the board listed: every listing as evidence, the postings
+    its title pattern admits in the catalog, and what the pull observed of
+    each posting's availability."""
+    from core import catalog
+    from core.fetching import boards
+
     fetched = len(listed)
     pattern_enforced = bool(db.get_config("source_title_patterns_enabled"))
     if source["title_pattern"]:
@@ -142,8 +227,10 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
         {p.url for p in pattern_matched},
         None if not (fetched and complete) else "unlisted" if authoritative else "not_listed",
     )
-    retired = observed.get("unlisted", 0)
-    metrics.INGEST_JOBS.labels(source["name"], "retired").inc(retired)
+    pull = _RecordedPull(
+        fetched, pattern_matched, admitted, pattern_enforced, observed, listings_inline
+    )
+    metrics.INGEST_JOBS.labels(source["name"], "retired").inc(pull.retired)
     metrics.INGEST_JOBS.labels(source["name"], "fetched").inc(fetched)
     metrics.INGEST_JOBS.labels(source["name"], "title_pattern_missed").inc(
         fetched - len(pattern_matched)
@@ -155,46 +242,10 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
         f"pattern missed {fetched - len(pattern_matched)}, "
         f"admitted {len(admitted)}, upserted {upserted}"
     )
-
-    # Ingest caches pages but runs NO AI. It reached here through the task
-    # queue, which makes it scheduled work, and the rule for scheduled work is
-    # that it batches: the hourly verify_new task settles closed+clearance as
-    # one half-price call per job.
-    #
-    # Caching the page stays here on purpose. verify_new can only batch a job
-    # whose text is already stored, and leaving that to fetch_missing_content
-    # (100/cycle) would throttle verification far below the ingest rate.
-    # refresh_content also tags where the text came from, which is what keeps
-    # the ats_text_collapse detector fed with live-ingest data.
-    candidates = [p for p in admitted if p.active and p.url and p.date_posted >= FALLBACK_CUTOFF_TS]
-    cache_counts = await _cache_pages(task_id, source["name"], candidates)
-    if cache_counts is None:
-        return
-    # The counts the health detectors read: a feed that returned nothing, a
-    # pattern that admits nothing, a worker whose fetches stopped landing.
-    # Kept on the task because nothing else records what one ingest saw.
-    set_progress(
-        task_id,
-        len(candidates),
-        len(candidates),
-        source["name"],
-        extra={
-            "fetched": fetched,
-            "kept": len(pattern_matched),
-            "admitted": len(admitted),
-            "pattern_enforced": pattern_enforced,
-            **cache_counts,
-            "retired": retired,
-            "complete": complete,
-            "observed": observed,
-            "listings_inline": listings_inline,
-        },
-    )
-
-    schedule_filter_runs(payload.get("cycle", "manual"))
+    return pull
 
 
-def _resolve_redirects(listed: list[Any]) -> tuple[list[Any], list[Any]]:
+def _resolve_redirects(listed: list[JobPosting]) -> tuple[list[JobPosting], list[JobPosting]]:
     """The pull with each redirector link (core.fetching.redirects) replaced
     by the posting it points to, its raw_url keeping the link; and, for each
     replaced, the link as an inactive posting, so a catalog row stored under
@@ -202,14 +253,12 @@ def _resolve_redirects(listed: list[Any]) -> tuple[list[Any], list[Any]]:
     its own URL now. A link that could not be resolved stays as listed and
     is asked again next pull. Two links to one posting, or a link to a
     posting the pull also lists, are one posting."""
-    from dataclasses import replace
-
     from core.fetching import redirects
 
     targets = redirects.resolve(p.url for p in listed if p.url)
     if not targets:
         return listed, []
-    out: list[Any] = []
+    out: list[JobPosting] = []
     seen: set[str] = set()
     moved = []
     for listed_posting in listed:
@@ -348,12 +397,12 @@ def refused_here(task_id: int, source: str) -> bool:
     return True
 
 
-async def _pull(task_id: int, source: dict[str, Any], host: str) -> tuple[list[Any], bool]:
+async def _pull(task_id: int, source: dict[str, Any], host: str) -> tuple[list[JobPosting], bool]:
     """The board's postings and whether the pull saw all of them. A refusal
     defers the task; any other failure is recorded and raised."""
     from core.fetching import boards, client
 
-    def read() -> list[Any]:
+    def read() -> list[JobPosting]:
         with client.on_request(_PullProgress(task_id, source["name"])):
             return boards.fetch_listings(source["listings_url"], source["company"])
 
@@ -402,7 +451,9 @@ async def _pull(task_id: int, source: dict[str, Any], host: str) -> tuple[list[A
         raise
 
 
-async def _cache_pages(task_id: int, source: str, candidates: list[Any]) -> dict[str, int] | None:
+async def _cache_pages(
+    task_id: int, source: str, candidates: list[JobPosting]
+) -> dict[str, int] | None:
     """Store the page text of every candidate that has none, and count what
     happened. None when the task was cancelled part way."""
     # One query to learn which postings already have text, instead of a
