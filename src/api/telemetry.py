@@ -145,6 +145,8 @@ def log_level() -> int:
 def quiet_request_loggers() -> None:
     """Libraries that log every request they send at INFO log from WARNING
     up, whether or not telemetry ships."""
+    for name in _REQUEST_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def _is_probe(record: logging.LogRecord) -> bool:
