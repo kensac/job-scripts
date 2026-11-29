@@ -22,6 +22,10 @@ from api.orm.base import Base, _now
 
 
 class Job(Base):
+    """A posting in the shared catalog, one row per canonical url, written
+    only through core.catalog. Availability is `available`, stored by
+    core.catalog.observations; `active` is frozen and written by nothing."""
+
     __tablename__ = "jobs"
     __table_args__ = (
         Index("idx_jobs_source", "source"),
