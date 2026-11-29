@@ -1,3 +1,5 @@
+"""Run the mail classifier over one stored message with canned model replies."""
+
 from __future__ import annotations
 
 import datetime
@@ -10,7 +12,9 @@ from tasks.mail.classification import handler as mail_classify
 from tests.factories import make_task
 
 
-class _Res:
+class ModelReply:
+    """What the provider returned for one message: text, or an error."""
+
     def __init__(self, text=None, error=None):
         self.text = text
         self.error = error
@@ -18,7 +22,9 @@ class _Res:
         self.batch_id = "b1"
 
 
-def _store(f, **kw) -> tuple[int, int]:
+def store_one_message(f, **kw) -> tuple[int, int]:
+    """Store one Gmail message for a new user; returns (user_id, message_id).
+    Keyword arguments override the message's id, sender, subject and body."""
     uid = f.make_user()
     mail_store.store_messages(
         uid,
@@ -38,11 +44,14 @@ def _store(f, **kw) -> tuple[int, int]:
     return uid, row["id"]
 
 
-def _events(message_id: int):
+def events_of(message_id: int):
     return db.query("SELECT * FROM email_events WHERE message_id = %s ORDER BY id", (message_id,))
 
 
-async def _run(monkeypatch, payload, results):
+async def run_classify_mail(monkeypatch, payload, results):
+    """Run the classify_mail handler with `results` (custom id to ModelReply)
+    checkpointed as the batch's answers, as a collected batch would be."""
+
     async def fake(task_id, shape, specs):
         from api.ai import batch_results
         from core.batch import BatchResult

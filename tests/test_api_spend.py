@@ -88,7 +88,7 @@ def spend_rows(f):
     )
 
 
-def test_totals_and_batching(client, admin_headers, spend_rows):
+def test_spend_totals_and_the_batched_and_sync_split(client, admin_headers, spend_rows):
     body = client.get("/v1/admin/spend?days=30", headers=admin_headers).json()
 
     assert Decimal(str(body["totals"]["cost_usd"])) == Decimal("0.68")

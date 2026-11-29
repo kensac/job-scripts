@@ -1,3 +1,4 @@
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
@@ -6,6 +7,7 @@ import sqlalchemy.exc
 from psycopg.errors import UniqueViolation
 
 from api import db
+from core import filters
 from tests.factories import user_id_for_subject
 
 
@@ -217,3 +219,10 @@ def test_repeating_enabled_filter_save_does_not_queue_another_judgement(client, 
     assert response.json()["run_blocked"] is None
     assert response.json()["prompt_hash"] == flt["prompt_hash"]
     assert db.query_one("SELECT count(*) AS n FROM tasks WHERE kind = 'run_filter'")["n"] == 0
+
+
+def test_build_custom_instructions_stable_hash():
+    first = filters.build_custom_instructions("must offer visa sponsorship", "filter")
+    second = filters.build_custom_instructions("must offer visa sponsorship", "filter")
+    assert first == second
+    assert hashlib.sha256(first.encode()).hexdigest() == hashlib.sha256(second.encode()).hexdigest()

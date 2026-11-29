@@ -1,3 +1,5 @@
+"""Mail, applications and classified events for application matcher tests."""
+
 from __future__ import annotations
 
 import itertools
@@ -8,7 +10,7 @@ from tests import mail_log
 _seq = itertools.count(1)
 
 
-def _message(user_id: int, *, subject="s", body="b", sent_at=None, thread=None) -> int:
+def insert_message(user_id: int, *, subject="s", body="b", sent_at=None, thread=None) -> int:
     row = db.query_one(
         """
         INSERT INTO email_messages (user_id, provider_message_id, provider_thread_id,
@@ -21,7 +23,7 @@ def _message(user_id: int, *, subject="s", body="b", sent_at=None, thread=None) 
     return row["id"]
 
 
-def _application(
+def insert_application(
     user_id: int, *, company=None, title=None, applied_at=None, provenance="email"
 ) -> int:
     row = db.query_one(
@@ -36,7 +38,7 @@ def _application(
     return row["id"]
 
 
-def _event(message_id: int, kind: str, *, company=None, title=None) -> int:
+def insert_event(message_id: int, kind: str, *, company=None, title=None) -> int:
     detail = {}
     if company:
         detail["company"] = company

@@ -15,7 +15,8 @@ import threading
 from api import db
 from api.board import visibility
 from api.db import pool
-from tests.job_board_support import _insert_job, _pass_closed, _subscribe
+from tests.factories import subscribe
+from tests.job_board_support import insert_job, pass_closed_check
 
 
 def _old_recompute(conn, user_id: int, ids: list[int]) -> None:
@@ -47,9 +48,9 @@ def _board(f, *, n: int = 3) -> tuple[int, list[int]]:
     jobs = []
     for i in range(n):
         url = f"https://x.test/diff-{uid}-{i}"
-        jobs.append(_insert_job("src-diff", url))
-        _pass_closed(url)
-    _subscribe(uid, "src-diff")
+        jobs.append(insert_job("src-diff", url))
+        pass_closed_check(url)
+    subscribe(uid, "src-diff")
     return uid, jobs
 
 
@@ -70,9 +71,9 @@ def test_an_unchanged_recompute_writes_no_rows_and_advances_computed_at(f):
 def test_added_and_removed_rows_are_written_and_unchanged_rows_are_not(f):
     uid, jobs = _board(f)
     url = f"https://x.test/diff-{uid}-gone"
-    gone = _insert_job("src-diff-gone", url)
-    _pass_closed(url)
-    _subscribe(uid, "src-diff-gone")
+    gone = insert_job("src-diff-gone", url)
+    pass_closed_check(url)
+    subscribe(uid, "src-diff-gone")
     visibility.recompute(uid)
     before = _physical(uid)
     assert set(before) == {*jobs, gone}
@@ -81,8 +82,8 @@ def test_added_and_removed_rows_are_written_and_unchanged_rows_are_not(f):
         "DELETE FROM user_sources WHERE user_id = %s AND source = %s", (uid, "src-diff-gone")
     )
     url = f"https://x.test/diff-{uid}-new"
-    new = _insert_job("src-diff", url)
-    _pass_closed(url)
+    new = insert_job("src-diff", url)
+    pass_closed_check(url)
     visibility.recompute(uid)
 
     after = _physical(uid)
@@ -103,8 +104,8 @@ def test_concurrent_recomputes_end_consistent(f):
     uid, jobs = _board(f)
     visibility.recompute(uid)
     url = f"https://x.test/diff-{uid}-race"
-    added = _insert_job("src-diff", url)
-    _pass_closed(url)
+    added = insert_job("src-diff", url)
+    pass_closed_check(url)
 
     errors: list[Exception] = []
 
@@ -135,8 +136,8 @@ def test_a_recompute_whose_transaction_began_first_but_wrote_last_wins_as_before
     uid, jobs = _board(f)
     ids = visibility.member_ids(uid)
     url = f"https://x.test/diff-{uid}-late"
-    _pass_closed(url)
-    later = _insert_job("src-diff", url)
+    pass_closed_check(url)
+    later = insert_job("src-diff", url)
 
     with pool.connection() as slow:
         began = slow.execute("SELECT now() AS at").fetchone()["at"]
@@ -163,8 +164,8 @@ def _assert_every_row_reads_computed_at(uid: int) -> None:
 def test_old_and_new_writers_coexist(f):
     uid, jobs = _board(f)
     url = f"https://x.test/diff-{uid}-mixed"
-    extra = _insert_job("src-diff", url)
-    _pass_closed(url)
+    extra = insert_job("src-diff", url)
+    pass_closed_check(url)
 
     # new, then old: the old writer's now() is what computed_at says.
     visibility.recompute(uid)

@@ -6,23 +6,13 @@ from __future__ import annotations
 import contextlib
 import threading
 
-import pytest
-
 from api import db, managed_boards
 from api.managed_boards import admission
-from core.payloads.objects import PayloadStore
 from core.pool import in_transaction
-from tests.factories import ObjectClient
-from tests.test_managed_board_execution import _admissible
+from tests.managed_board_support import allow_managed_board_runs
+from tests.payload_store_support import objects as objects
 
 RESERVED = 600
-
-
-@pytest.fixture
-def objects(monkeypatch):
-    store = PayloadStore(ObjectClient(), "test-payloads")
-    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: store)
-    return store
 
 
 def _board(sponsor: int, slug: str) -> int:
@@ -34,7 +24,7 @@ def _board(sponsor: int, slug: str) -> int:
 
 
 def test_two_boards_of_one_sponsor_cannot_both_spend_one_allowance(f, monkeypatch, objects):
-    _admissible(monkeypatch)
+    allow_managed_board_runs(monkeypatch)
     # Room for one run's reservation, not two.
     monkeypatch.setattr(admission.budget, "owner_budget", lambda groups: (True, RESERVED * 3 // 2))
     monkeypatch.setattr(admission, "_reservation", lambda board, candidates: RESERVED)

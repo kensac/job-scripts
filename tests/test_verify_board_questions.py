@@ -15,54 +15,12 @@ import pytest
 from api import db
 from core import store
 from core.answers import joint_question_key
-from core.filters import compute_filter_hash
 from core.store import decided_custom_urls
 from tasks import verify
 from tasks.verification import new_postings
 from tests.factories import make_batch_result
-
-PROMPT = "Entry-level software engineering roles."
-
-
-def _board(f, source: str, *, slug: str = "joint-board", title_gate: dict | None = None) -> dict:
-    sponsor = f.make_user()
-    board = db.query_one(
-        "INSERT INTO managed_boards (slug, name, sponsor_user_id, prompt, prompt_hash, "
-        "requested_model, title_gate, published, published_at, public_revision) "
-        "VALUES (%s, %s, %s, %s, %s, 'gpt-6-luna', %s, true, now(), 1) "
-        "RETURNING id, prompt_hash",
-        (
-            slug,
-            slug,
-            sponsor,
-            PROMPT,
-            compute_filter_hash(PROMPT, "keep"),
-            db.jsonb(title_gate) if title_gate else None,
-        ),
-    )
-    assert board is not None
-    db.execute(
-        "INSERT INTO managed_board_sources (managed_board_id, source) VALUES (%s, %s)",
-        (board["id"], source),
-    )
-    return board
-
-
-@pytest.fixture
-def submitted(monkeypatch):
-    # Production reaches postings through boards; the legacy branch reads subscriptions only.
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('verification_reachability_gate_enabled', "
-        "'true') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
-    specs: list = []
-
-    async def fake_run_batched(task_id, task, batch):
-        specs.extend(batch)
-        return [], None
-
-    monkeypatch.setattr(new_postings, "run_batched", fake_run_batched)
-    return specs
+from tests.verification_support import BOARD_PROMPT, published_board_for_source
+from tests.verification_support import submitted as submitted
 
 
 async def _sweep(f) -> None:
@@ -73,7 +31,7 @@ async def _sweep(f) -> None:
 @pytest.mark.asyncio
 async def test_a_board_that_admits_the_posting_is_asked_in_the_same_request(f, submitted):
     source = f.make_source("joint-src")
-    board = _board(f, source)
+    board = published_board_for_source(f, source)
     _, url = f.make_ready_job(source=source, closed="", clearance="")
 
     await _sweep(f)
@@ -82,14 +40,14 @@ async def test_a_board_that_admits_the_posting_is_asked_in_the_same_request(f, s
     assert spec.custom_id == url
     assert joint_question_key(board["id"]) in spec.schema["properties"]
     assert [b["prompt_hash"] for b in spec.context["boards"]] == [board["prompt_hash"]]
-    assert PROMPT in spec.instructions
+    assert BOARD_PROMPT in spec.instructions
     assert spec.input.startswith("Company: ")
 
 
 @pytest.mark.asyncio
 async def test_a_posting_no_board_admits_keeps_the_plain_request(f, submitted):
     source = f.make_source("joint-src-plain")
-    _board(f, f.make_source("another-src"))
+    published_board_for_source(f, f.make_source("another-src"))
     job_id, url = f.make_ready_job(source=source, closed="", clearance="")
     f.make_board_row(f.make_user(), job_id)
 
@@ -109,7 +67,7 @@ async def test_a_posting_no_board_admits_keeps_the_plain_request(f, submitted):
 @pytest.mark.asyncio
 async def test_switched_off_asks_no_board(f, submitted):
     source = f.make_source("joint-src-off")
-    _board(f, source)
+    published_board_for_source(f, source)
     f.make_ready_job(source=source, closed="", clearance="")
     db.execute(
         "INSERT INTO app_config (key, value) VALUES ('verify_answers_board_questions', 'false') "
@@ -124,7 +82,9 @@ async def test_switched_off_asks_no_board(f, submitted):
 @pytest.mark.asyncio
 async def test_enforced_title_gate_and_decided_postings_are_not_asked(f, submitted):
     source = f.make_source("joint-src-gated")
-    gated = _board(f, source, title_gate={"recipe": "internship_v1", "mode": "enforce"})
+    gated = published_board_for_source(
+        f, source, title_gate={"recipe": "internship_v1", "mode": "enforce"}
+    )
     f.make_ready_job(source=source, closed="", clearance="", title="Senior Staff Engineer")
     _, decided_url = f.make_ready_job(
         source=source, closed="", clearance="", title="Software Engineering Intern"
@@ -175,7 +135,7 @@ async def test_collection_writes_the_board_verdict_the_board_run_then_reuses(
     f, submitted, monkeypatch
 ):
     source = f.make_source("joint-src-collect")
-    board = _board(f, source)
+    board = published_board_for_source(f, source)
     _, url = f.make_ready_job(source=source, closed="", clearance="")
     await _sweep(f)
     [spec] = submitted
@@ -211,7 +171,7 @@ async def test_collection_writes_the_board_verdict_the_board_run_then_reuses(
 @pytest.mark.asyncio
 async def test_a_different_answering_model_writes_no_board_verdict(f, submitted, monkeypatch):
     source = f.make_source("joint-src-model")
-    _board(f, source)
+    published_board_for_source(f, source)
     _, url = f.make_ready_job(source=source, closed="", clearance="")
     await _sweep(f)
 

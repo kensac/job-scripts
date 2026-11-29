@@ -3,6 +3,8 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
+from pydantic import BaseModel
+
 from api import db
 
 
@@ -32,6 +34,25 @@ def fleet_spend_this_week() -> Decimal:
         "WHERE user_id IS NULL AND created_at >= date_trunc('week', now() AT TIME ZONE 'UTC')"
     )
     return Decimal(str((row or {}).get("spent") or 0))
+
+
+class FleetBudget(BaseModel):
+    """Where fleet spend sits against its ceiling, with what the ceiling does
+    not cover carried as data rather than left in a comment."""
+
+    enabled: bool
+    spent_usd: float
+    ceiling_usd: float
+    cycles: int
+    cycle_cost_usd: float
+    headroom_usd: float | None
+    used_fraction: float | None
+    projected_usd: float | None
+    projected_exceeds: bool
+    scope: str
+    excludes: str
+    shared_key_possible: bool
+    shared_key_note: str
 
 
 class FleetBudgetExceeded(RuntimeError):

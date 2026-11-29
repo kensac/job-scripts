@@ -6,6 +6,7 @@ import json
 import pytest
 
 from api import db
+from tests.managed_board_support import published_board
 
 
 @pytest.mark.parametrize(
@@ -21,7 +22,7 @@ from api import db
     ],
 )
 def test_public_discovery_filters_apply_before_pagination(client, query, expected):
-    board = _published_board()
+    board = published_board()
     now = datetime.datetime.now(datetime.UTC)
     ids = [_job(board, i, now) for i in range(1, 4)]
     db.execute("UPDATE jobs SET locations=ARRAY['Toronto Remote'] WHERE id=%s", (ids[1],))
@@ -47,7 +48,7 @@ def test_public_discovery_filters_apply_before_pagination(client, query, expecte
 
 
 def test_public_hide_restricted_drops_only_a_latest_clearance_rejection(client):
-    board = _published_board()
+    board = published_board()
     now = datetime.datetime.now(datetime.UTC)
     ids = [_job(board, i, now) for i in range(1, 4)]
     url = "https://boards.greenhouse.io/example/jobs/{}"
@@ -66,37 +67,19 @@ def test_public_hide_restricted_drops_only_a_latest_clearance_rejection(client):
 
 
 def test_public_compensation_filter_requires_units(client):
-    _published_board()
+    published_board()
     response = client.get("/v1/public/job-lists/engineering?min_comp=100000")
     assert response.status_code == 422
 
 
 @pytest.mark.parametrize("amount", ["invalid", "-1", "100000001"])
 def test_public_compensation_filter_rejects_invalid_amount(client, amount):
-    _published_board()
+    published_board()
     response = client.get(
         "/v1/public/job-lists/engineering",
         params={"min_comp": amount, "comp_currency": "USD", "comp_period": "year"},
     )
     assert response.status_code == 422
-
-
-def _published_board() -> int:
-    user = db.query_one(
-        "INSERT INTO users (sub, email) VALUES ('public-board-owner', 'owner@example.com') "
-        "RETURNING id"
-    )
-    assert user is not None
-    board = db.query_one(
-        "INSERT INTO managed_boards "
-        "(slug, name, description, sponsor_user_id, prompt, prompt_hash, requested_model, "
-        "published, public_revision, published_at, projection_updated_at) "
-        "VALUES ('engineering', 'Engineering', 'Selected roles', %s, 'prompt', 'hash', "
-        "'gpt-5.6-luna', true, 1, now(), now()) RETURNING id",
-        (user["id"],),
-    )
-    assert board is not None
-    return board["id"]
 
 
 def _job(
@@ -141,7 +124,7 @@ def _job(
 
 
 def test_public_index_requires_no_auth_and_does_not_provision(client):
-    _published_board()
+    published_board()
     before = db.query_one("SELECT count(*) AS n FROM users")
     assert before is not None
 
@@ -154,7 +137,7 @@ def test_public_index_requires_no_auth_and_does_not_provision(client):
 
 
 def test_public_detail_allowlists_fields_and_paginates_stably(client):
-    board_id = _published_board()
+    board_id = published_board()
     db.execute(
         "INSERT INTO sources (name, listings_url) VALUES ('public-test', 'https://example.com')"
     )
@@ -197,7 +180,7 @@ def test_public_detail_allowlists_fields_and_paginates_stably(client):
 
 
 def test_unknown_and_unpublished_have_identical_refusals(client):
-    board_id = _published_board()
+    board_id = published_board()
     unknown = client.get("/v1/public/job-lists/missing")
     db.execute("UPDATE managed_boards SET published = false WHERE id = %s", (board_id,))
     unpublished = client.get("/v1/public/job-lists/engineering")
@@ -212,7 +195,7 @@ def test_unknown_and_unpublished_have_identical_refusals(client):
 
 
 def test_public_etags_revalidate(client):
-    _published_board()
+    published_board()
     first = client.get("/v1/public/job-lists")
     cached = client.get("/v1/public/job-lists", headers={"If-None-Match": first.headers["etag"]})
 
@@ -221,14 +204,14 @@ def test_public_etags_revalidate(client):
 
 
 def test_public_detail_rejects_malformed_cursor(client):
-    _published_board()
+    published_board()
     response = client.get("/v1/public/job-lists/engineering?cursor=not-a-cursor")
     assert response.status_code == 400
     assert response.json()["detail"]["code"] == "INVALID_CURSOR"
 
 
 def test_public_list_filters_before_keyset_pagination(client):
-    board_id = _published_board()
+    board_id = published_board()
     db.execute(
         "INSERT INTO sources (name, listings_url) VALUES ('public-test', 'https://example.com')"
     )
@@ -254,7 +237,7 @@ def test_public_list_filters_before_keyset_pagination(client):
 
 
 def test_each_public_sort_has_stable_keyset_pagination(client):
-    board_id = _published_board()
+    board_id = published_board()
     db.execute(
         "INSERT INTO sources (name, listings_url) VALUES ('public-test', 'https://example.com')"
     )
@@ -293,7 +276,7 @@ def test_each_public_sort_has_stable_keyset_pagination(client):
 
 
 def test_cursor_is_bound_to_sort_and_direction(client):
-    board_id = _published_board()
+    board_id = published_board()
     db.execute(
         "INSERT INTO sources (name, listings_url) VALUES ('public-test', 'https://example.com')"
     )
@@ -313,7 +296,7 @@ def test_cursor_is_bound_to_sort_and_direction(client):
 
 
 def test_public_job_detail_is_projection_scoped_and_exposes_cached_content(client):
-    board_id = _published_board()
+    board_id = published_board()
     db.execute(
         "INSERT INTO sources (name, listings_url) VALUES ('public-test', 'https://example.com')"
     )
@@ -349,7 +332,7 @@ def test_public_job_detail_is_projection_scoped_and_exposes_cached_content(clien
 
 
 def test_public_place_and_company_picks_filter_and_count(client):
-    board = _published_board()
+    board = published_board()
     now = datetime.datetime.now(datetime.UTC)
     ids = [_job(board, i, now - datetime.timedelta(minutes=i)) for i in range(1, 4)]
     for text, places, remote in [

@@ -8,7 +8,7 @@ import uuid
 
 from api import db
 from tests.factories import user_id_for_subject
-from tests.job_board_support import _insert_job
+from tests.job_board_support import insert_job
 from tests.resume_support import create_text_resume
 
 
@@ -140,7 +140,7 @@ def test_a_submit_moves_the_board_row_without_a_reload(client, user_headers, mon
     published: list[tuple[str, dict]] = []
     monkeypatch.setattr(events, "_publish", lambda channel, data: published.append((channel, data)))
     uid = user_id_for_subject("test-user")
-    job_id = _insert_job("src-rt", "https://jobs.ashbyhq.com/rt/abc")
+    job_id = insert_job("src-rt", "https://jobs.ashbyhq.com/rt/abc")
     fill = client.post(
         "/v1/user/apply/resolve",
         json={
@@ -163,7 +163,7 @@ def test_a_submit_moves_the_board_row_without_a_reload(client, user_headers, mon
 
 def test_submission_retry_keeps_original_receipt_and_later_board_status(client, user_headers):
     uid = user_id_for_subject("test-user")
-    job_id = _insert_job("retry", "https://jobs.ashbyhq.com/retry/abc")
+    job_id = insert_job("retry", "https://jobs.ashbyhq.com/retry/abc")
     fill = client.post(
         "/v1/user/apply/resolve",
         json={"url": "https://jobs.ashbyhq.com/retry/abc/application", "fields": []},
@@ -195,7 +195,7 @@ def test_submission_failure_rolls_back_receipt_and_saved_answers(client, user_he
     from api.routers import apply as router
 
     uid = user_id_for_subject("test-user")
-    _insert_job("atomic", "https://jobs.ashbyhq.com/atomic/abc")
+    insert_job("atomic", "https://jobs.ashbyhq.com/atomic/abc")
     fill = client.post(
         "/v1/user/apply/resolve",
         json={
@@ -232,7 +232,7 @@ def test_a_submit_records_the_application_it_made(client, user_headers):
     form whose posting is not on the board makes one of provenance `apply`
     (8 such submits on production on 2026-10-10 had none)."""
     uid = user_id_for_subject("test-user")
-    job_id = _insert_job("linked", "https://jobs.ashbyhq.com/linked/abc")
+    job_id = insert_job("linked", "https://jobs.ashbyhq.com/linked/abc")
     for url in (
         "https://jobs.ashbyhq.com/linked/abc/application",
         "https://job-boards.greenhouse.io/embed/job_app?for=stripe&token=1",

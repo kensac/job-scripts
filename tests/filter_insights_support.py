@@ -3,7 +3,7 @@
 from core.store import add_ai_result
 
 
-def _reject(url: str, reason: str, prompt_hash: str, filter_name: str) -> None:
+def reject_with_reason(url: str, reason: str, prompt_hash: str, filter_name: str) -> None:
     add_ai_result(
         url,
         "rejected",
@@ -14,7 +14,7 @@ def _reject(url: str, reason: str, prompt_hash: str, filter_name: str) -> None:
     )
 
 
-def _get(client, admin_headers, **params):
+def get_rejection_reasons(client, admin_headers, **params):
     resp = client.get(
         "/v1/admin/filter-insights/rejection-reasons",
         params={"min_decisions": 1, **params},
@@ -24,7 +24,7 @@ def _get(client, admin_headers, **params):
     return resp.json()
 
 
-def _phrasings(client, admin_headers, **params):
+def get_phrasings(client, admin_headers, **params):
     resp = client.get("/v1/admin/filter-insights/phrasings", params=params, headers=admin_headers)
     assert resp.status_code == 200, resp.text
     return resp.json()

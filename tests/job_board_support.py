@@ -1,3 +1,9 @@
+"""Catalog rows for tests of the person's board (/v1/user/jobs) and its cuts.
+
+Board tests usually need a posting in a subscribed source whose closed check
+passed; subscribe with tests.factories.subscribe.
+"""
+
 from __future__ import annotations
 
 from api import db
@@ -5,7 +11,7 @@ from core.store import add_ai_result
 from tests import factories
 
 
-def _insert_job(
+def insert_job(
     source: str,
     url: str,
     active: bool = True,
@@ -16,6 +22,9 @@ def _insert_job(
     company: str = "Acme",
     title: str = "Engineer",
 ) -> int:
+    """Insert one posting with the listing fields board filters read
+    (locations, terms, date_posted). Unlike factories.make_job, a url already
+    in the catalog is an error rather than an update."""
     row = db.query_one(
         """
         INSERT INTO jobs (url, raw_url, company, title, locations, terms, source, active,
@@ -41,16 +50,11 @@ def _insert_job(
     return row["id"]
 
 
-def _subscribe(uid: int, source: str) -> None:
-    db.execute(
-        "INSERT INTO user_sources (user_id, source) VALUES (%s, %s) ON CONFLICT DO NOTHING",
-        (uid, source),
-    )
-
-
-def _pass_closed(url: str) -> None:
+def pass_closed_check(url: str) -> None:
+    """Record that the posting is still open, which the board requires."""
     add_ai_result(url, "passed", check_type="closed")
 
 
-def _job_ids(payload: dict) -> set:
+def board_job_ids(payload: dict) -> set:
+    """The job ids on one page of a /v1/user/jobs response."""
     return {r["job_id"] for r in payload["rows"]}

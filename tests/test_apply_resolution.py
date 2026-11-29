@@ -6,7 +6,7 @@ from api import apply, db
 from api.mail import applications
 from tests.apply_support import ada_profile
 from tests.factories import user_id_for_subject
-from tests.job_board_support import _insert_job
+from tests.job_board_support import insert_job
 
 ASHBY_FORM_FIELDS = [
     {"key": "_systemfield_name", "label": "Legal Name", "kind": "text", "required": True},
@@ -39,7 +39,7 @@ def test_a_form_is_filled_from_profile_drafts_and_bank_and_the_bank_learns(clien
     assert got["first_name"] == "Ada" and got["gender"] == apply.DECLINE
     assert got["experience"][0]["company"] == "Analytical Engines"
 
-    job_id = _insert_job("src-ap", "https://jobs.ashbyhq.com/rogo/abc")
+    job_id = insert_job("src-ap", "https://jobs.ashbyhq.com/rogo/abc")
     db.execute(
         "INSERT INTO application_answers (user_id, job_id, key, question, draft) "
         "VALUES (%s, %s, 'q-why', 'Why are you interested in Rogo?', 'Because engines.')",
@@ -119,7 +119,7 @@ def test_a_draft_never_names_a_gap_and_an_empty_draft_does_not_fill_a_form(clien
     assert "Writing style" in drafts.instructions("terse")
     db.execute("DELETE FROM app_config WHERE key = 'application_draft_instructions'")
     uid = user_id_for_subject("test-user")
-    job_id = _insert_job("src-gap", "https://jobs.ashbyhq.com/gap/abc")
+    job_id = insert_job("src-gap", "https://jobs.ashbyhq.com/gap/abc")
     db.execute(
         "INSERT INTO application_answers (user_id, job_id, key, question, draft) "
         "VALUES (%s, %s, 'q', 'Anything else?', '')",
@@ -245,7 +245,7 @@ def test_the_panel_can_see_its_three_sources_without_opening_a_fill(client, user
     assert (
         client.put("/v1/user/profile", json=ada_profile(), headers=user_headers).status_code == 200
     )
-    job_id = _insert_job("src-ctx", "https://jobs.ashbyhq.com/rogo/ctx")
+    job_id = insert_job("src-ctx", "https://jobs.ashbyhq.com/rogo/ctx")
     db.execute(
         "INSERT INTO application_answers (user_id, job_id, key, question, draft) "
         "VALUES (%s, %s, 'q-why', 'Why Rogo?', 'Because engines.')",
