@@ -1,3 +1,5 @@
+import { storeLocal } from "./worker";
+
 export function createApplicationPreferences(api) {
   // The panel's preferences: the AI switch, the page-advance switch and the
   // theme, in chrome.storage.local, which every ATS host shares, and in the
@@ -36,11 +38,8 @@ export function createApplicationPreferences(api) {
     const mine = res.ok && res.json && res.json.prefs && res.json.prefs.apply;
     if (!mine || typeof mine !== "object") return;
     for (const k of PREF_KEYS) if (k in mine) prefs[k] = mine[k];
-    try {
-      chrome.storage.local.set({ aiAll: prefs.aiAll, theme: prefs.theme, autoAdvance: prefs.autoAdvance });
-    } catch (_) {
-      // The cache is a convenience; the account has it.
-    }
+    // The cache is a convenience; the account has it.
+    storeLocal({ aiAll: prefs.aiAll, theme: prefs.theme, autoAdvance: prefs.autoAdvance });
   };
   const savePrefsToAccount = async () => {
     const res = await api("user/settings", "GET");
@@ -57,11 +56,8 @@ export function createApplicationPreferences(api) {
       }
       return;
     }
-    try {
-      chrome.storage.local.set({ [key]: value });
-    } catch (_) {
-      // Nothing to remember it in; it holds for this page.
-    }
+    // With nothing to remember it in, it holds for this page.
+    storeLocal({ [key]: value });
     savePrefsToAccount();
   };
   return { prefs, savePref, load: async () => { await loadPrefs(); await syncPrefsFromAccount(); } };

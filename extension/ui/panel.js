@@ -6,6 +6,7 @@
 // stays in runtime/application.js, beside the form.
 import { mountAnswerReview } from "./answer-review";
 import { placePanel } from "./placement.js";
+import { toWorker } from "../runtime/worker";
 
 export function panelSurface() {
   const key = Symbol.for("job-tracker.panel");
@@ -180,7 +181,7 @@ export function panelSurface() {
       served = create((event) => {
         // Nothing waits on the answer: the worker's reply exists only so the
         // message port closes cleanly.
-        chrome.runtime.sendMessage({ kind: "panel-event", event }).catch(() => {});
+        void toWorker({ kind: "panel-event", event });
       });
     }
     if (!["paint", "region", "mark", "ensure", "remove", "review", "appearance"].includes(msg.op) || !Array.isArray(msg.args)) {

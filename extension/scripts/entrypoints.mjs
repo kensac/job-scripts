@@ -49,6 +49,7 @@ await writeFile(path.join(root, "adapters/detectors.generated.json"), JSON.strin
 expected.set("reader-detector.content.ts", `// Built by scripts/entrypoints.mjs.
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { watchForReader } from "../runtime/detect";
+import { toWorker } from "../runtime/worker";
 import detectors from "../adapters/detectors.generated.json";
 export default defineContentScript({
   matches: ["https://*/*"],
@@ -56,7 +57,7 @@ export default defineContentScript({
   allFrames: true,
   runAt: "document_idle",
   main() {
-    watchForReader(detectors, name => { void chrome.runtime.sendMessage({ kind: "reader-detected", name }); });
+    watchForReader(detectors, name => { void toWorker({ kind: "reader-detected", name }); });
   },
 });
 `);
