@@ -101,10 +101,32 @@ def assemble_source_analytics(
     populations: _PopulationsRow | None,
     overlap: _OverlapRow | None,
 ) -> BoardAnalytics:
+    """One board's row from its aggregate rows. A missing aggregate row means
+    the board has none of that population, so its counts read as zero and its
+    timestamps as unknown."""
     total = inventory.total if inventory else 0
-    active = inventory.active if inventory else 0
-    inactive = inventory.inactive if inventory else 0
+    stages = _funnel_stages(funnel, custom, total, min_sample)
+    return BoardAnalytics(
+        source=source,
+        configured=config is not None,
+        listings_url=config.listings_url if config else None,
+        source_active=config.active if config else None,
+        inventory=_inventory(inventory, min_sample),
+        freshness=_freshness(inventory, min_sample),
+        ingest=_ingest(ingest, min_sample),
+        funnel=stages,
+        decay=_decay(first_closed, stages["closed"], min_sample),
+        spend=summarize_source_spend(spend, min_sample),
+        overlap=_overlap(overlap, min_sample),
+        board_yield=_board_yield(board, populations, min_sample),
+        drill=source_drill_links(source),
+    )
 
+
+def _funnel_stages(
+    funnel: dict[str, _FunnelRow], custom: _CustomRow | None, total: int, min_sample: int
+) -> dict[str, CustomCheckStage | CheckStage]:
+    """Each verdict check's stage, then the custom filters' stage."""
     stages: dict[str, CustomCheckStage | CheckStage] = {
         check_name: assemble_check_stage(funnel.get(check_name), total, min_sample)
         for check_name in _VERDICT_CHECKS
@@ -122,76 +144,87 @@ def assemble_source_analytics(
         evaluations=custom.evaluations if custom else 0,
         evaluations_passed=custom.evaluations_passed if custom else 0,
     )
+    return stages
 
+
+def _inventory(inventory: _InventoryRow | None, min_sample: int) -> BoardInventory:
+    total = inventory.total if inventory else 0
+    active = inventory.active if inventory else 0
+    inactive = inventory.inactive if inventory else 0
+    return BoardInventory(
+        total=total,
+        active=active,
+        inactive=inactive,
+        active_share=_rate(active, total, min_sample),
+        # False means every row this board has ever supplied is still
+        # marked active, which means the feed has no way to say otherwise -
+        # so active_share is a fact about the feed, not about the board.
+        reports_inactive=inactive > 0,
+    )
+
+
+def _freshness(inventory: _InventoryRow | None, min_sample: int) -> BoardFreshness:
+    total = inventory.total if inventory else 0
+    return BoardFreshness(
+        with_date_posted=_rate(inventory.with_date_posted if inventory else 0, total, min_sample),
+        median_age_days=rounded_days(inventory.median_age_days if inventory else None),
+        p90_age_days=rounded_days(inventory.p90_age_days if inventory else None),
+        posted_7d=inventory.posted_7d if inventory else 0,
+        posted_30d=inventory.posted_30d if inventory else 0,
+        first_loaded_at=inventory.first_loaded_at if inventory else None,
+        last_loaded_at=inventory.last_loaded_at if inventory else None,
+    )
+
+
+def _ingest(ingest: _IngestRow | None, min_sample: int) -> BoardIngest:
+    runs = ingest.runs if ingest else 0
+    succeeded = ingest.succeeded if ingest else 0
+    return BoardIngest(
+        runs=runs,
+        succeeded=succeeded,
+        failed=ingest.failed if ingest else 0,
+        last_success_at=ingest.last_success_at if ingest else None,
+        last_failure_at=ingest.last_failure_at if ingest else None,
+        success_rate=_rate(succeeded, runs, min_sample),
+    )
+
+
+def _decay(
+    first_closed: _FirstClosedRow | None,
+    closed_stage: CheckStage | CustomCheckStage,
+    min_sample: int,
+) -> BoardDecay:
     first_checked = first_closed.first_checked if first_closed else 0
     dead_on_arrival = first_closed.dead_on_arrival if first_closed else 0
+    return BoardDecay(
+        dead_on_arrival=_rate(dead_on_arrival, first_checked, min_sample),
+        still_open=closed_stage.pass_rate,
+    )
 
+
+def _overlap(overlap: _OverlapRow | None, min_sample: int) -> BoardOverlap:
     keyed_jobs = overlap.keyed_jobs if overlap else 0
     shared_with_other_source = overlap.shared_with_other_source if overlap else 0
+    return BoardOverlap(
+        keyed_jobs=keyed_jobs,
+        shared_with_other_source=shared_with_other_source,
+        duplicated_share=_rate(shared_with_other_source, keyed_jobs, min_sample),
+        exclusive=keyed_jobs - shared_with_other_source,
+    )
 
-    board_rows = board.board_rows if board else 0
+
+def _board_yield(
+    board: _YieldRow | None, populations: _PopulationsRow | None, min_sample: int
+) -> BoardYield:
     applied = board.applied if board else 0
-
-    return BoardAnalytics(
-        source=source,
-        configured=config is not None,
-        listings_url=config.listings_url if config else None,
-        source_active=config.active if config else None,
-        inventory=BoardInventory(
-            total=total,
-            active=active,
-            inactive=inactive,
-            active_share=_rate(active, total, min_sample),
-            # False means every row this board has ever supplied is still
-            # marked active, which means the feed has no way to say otherwise -
-            # so active_share is a fact about the feed, not about the board.
-            reports_inactive=inactive > 0,
-        ),
-        freshness=BoardFreshness(
-            with_date_posted=_rate(
-                inventory.with_date_posted if inventory else 0, total, min_sample
-            ),
-            median_age_days=rounded_days(inventory.median_age_days if inventory else None),
-            p90_age_days=rounded_days(inventory.p90_age_days if inventory else None),
-            posted_7d=inventory.posted_7d if inventory else 0,
-            posted_30d=inventory.posted_30d if inventory else 0,
-            first_loaded_at=inventory.first_loaded_at if inventory else None,
-            last_loaded_at=inventory.last_loaded_at if inventory else None,
-        ),
-        ingest=BoardIngest(
-            runs=ingest.runs if ingest else 0,
-            succeeded=ingest.succeeded if ingest else 0,
-            failed=ingest.failed if ingest else 0,
-            last_success_at=ingest.last_success_at if ingest else None,
-            last_failure_at=ingest.last_failure_at if ingest else None,
-            success_rate=_rate(
-                ingest.succeeded if ingest else 0,
-                ingest.runs if ingest else 0,
-                min_sample,
-            ),
-        ),
-        funnel=stages,
-        decay=BoardDecay(
-            dead_on_arrival=_rate(dead_on_arrival, first_checked, min_sample),
-            still_open=stages["closed"].pass_rate,
-        ),
-        spend=summarize_source_spend(spend, min_sample),
-        overlap=BoardOverlap(
-            keyed_jobs=keyed_jobs,
-            shared_with_other_source=shared_with_other_source,
-            duplicated_share=_rate(shared_with_other_source, keyed_jobs, min_sample),
-            exclusive=keyed_jobs - shared_with_other_source,
-        ),
-        board_yield=BoardYield(
-            with_status=board.with_status if board else 0,
-            applied=applied,
-            users=board.users if board else 0,
-            apply_rate=_rate(applied, board_rows, min_sample),
-            acted_on=populations.acted_on if populations else 0,
-            working_set=populations.working_set if populations else 0,
-            visible=populations.visible if populations else 0,
-        ),
-        drill=source_drill_links(source),
+    return BoardYield(
+        with_status=board.with_status if board else 0,
+        applied=applied,
+        users=board.users if board else 0,
+        apply_rate=_rate(applied, board.board_rows if board else 0, min_sample),
+        acted_on=populations.acted_on if populations else 0,
+        working_set=populations.working_set if populations else 0,
+        visible=populations.visible if populations else 0,
     )
 
 
@@ -315,25 +348,25 @@ TABLES: Stale[_SourceTables] = Stale(
 )
 
 
-def _assemble(t: _SourceTables, min_sample: int) -> list[BoardAnalytics]:
+def _assemble(tables: _SourceTables, min_sample: int) -> list[BoardAnalytics]:
     # A configured source with no postings is not an empty row to skip - it is
     # a board that is being ingested and returning nothing, which is the
     # loudest thing this endpoint can say about it.
-    names = set(t.configs) | set(t.inventory) | set(t.ingest)
+    names = set(tables.configs) | set(tables.inventory) | set(tables.ingest)
     return [
         assemble_source_analytics(
             name,
             min_sample=min_sample,
-            config=t.configs.get(name),
-            inventory=t.inventory.get(name),
-            funnel=t.funnel.get(name, {}),
-            custom=t.custom.get(name),
-            first_closed=t.first_closed.get(name),
-            spend=t.spend.get(name, []),
-            ingest=t.ingest.get(name),
-            board=t.board.get(name),
-            populations=t.populations.get(name),
-            overlap=t.overlap.get(name),
+            config=tables.configs.get(name),
+            inventory=tables.inventory.get(name),
+            funnel=tables.funnel.get(name, {}),
+            custom=tables.custom.get(name),
+            first_closed=tables.first_closed.get(name),
+            spend=tables.spend.get(name, []),
+            ingest=tables.ingest.get(name),
+            board=tables.board.get(name),
+            populations=tables.populations.get(name),
+            overlap=tables.overlap.get(name),
         )
         for name in sorted(names)
     ]
@@ -347,10 +380,10 @@ _ROWS: StaleByKey[tuple[int, int], list[BoardAnalytics]] = StaleByKey(
 )
 
 
-def _rows(t: _SourceTables, min_sample: int) -> list[BoardAnalytics]:
+def _rows(tables: _SourceTables, min_sample: int) -> list[BoardAnalytics]:
     if min_sample == DEFAULT_MIN_SAMPLE:
-        return t.rows
-    return _ROWS.get((min_sample, t.generation), lambda: _assemble(t, min_sample))
+        return tables.rows
+    return _ROWS.get((min_sample, tables.generation), lambda: _assemble(tables, min_sample))
 
 
 def collect_source_analytics(min_sample: int) -> list[BoardAnalytics]:
@@ -362,9 +395,9 @@ def source_detail(
     source: str, min_sample: int
 ) -> tuple[BoardAnalytics, list[OverlapPartner]] | None:
     """One board's row and the boards it overlaps, from one computation."""
-    t = TABLES.get()
-    row = next((r for r in _rows(t, min_sample) if r.source == source), None)
-    return None if row is None else (row, t.partners.get(source, []))
+    tables = TABLES.get()
+    row = next((r for r in _rows(tables, min_sample) if r.source == source), None)
+    return None if row is None else (row, tables.partners.get(source, []))
 
 
 def _rate_value(stage: CheckStage | CustomCheckStage | None) -> float | None:
