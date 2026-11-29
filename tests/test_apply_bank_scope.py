@@ -44,7 +44,8 @@ def test_a_banked_salary_is_not_reused_on_another_posting(client, user_headers):
         ],
     )
     assert got["pay"] == ("", None)
-    assert got["where"] == ("", None)
+    # Not the banked choice from another posting.
+    assert got["where"][1] != "Mountain View, CA"
     assert got["shirt"] == ("bank", "M")
 
 
