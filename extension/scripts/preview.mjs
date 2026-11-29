@@ -35,3 +35,9 @@ await build({
   format: "esm",
   outfile: new URL("../.output/autosave-fixture.js", import.meta.url).pathname,
 });
+await build({
+  entryPoints: [new URL("../tests/browser/location-fixture.tsx", import.meta.url).pathname],
+  bundle: true,
+  format: "esm",
+  outfile: new URL("../.output/location-fixture.js", import.meta.url).pathname,
+});
