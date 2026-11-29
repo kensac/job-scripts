@@ -10,6 +10,14 @@ on:
   # AUTOFIX_TOKEN when that secret is set.
   workflow_dispatch:
 
+# A newer push to the same pull request replaces the run for the older commit:
+# only the head commit's checks decide a merge, and a superseded run would hold
+# a runner the head commit is waiting for. Runs on main are never cancelled, so
+# every merged commit keeps its own result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # Pull requests run without production credentials. Forks receive only a
 # read-only workflow token; neither collection nor test lanes may read secrets.
 jobs:
