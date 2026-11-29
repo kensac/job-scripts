@@ -107,33 +107,7 @@ def _workday_slice(
     total: int | None = None
     available: list[dict] = []
     while True:
-        resp = paced_post_stdlib(
-            endpoint,
-            json={
-                "appliedFacets": facets,
-                "limit": _WORKDAY_PAGE,
-                "offset": offset,
-                "searchText": search,
-            },
-        )
-        resp.raise_for_status()
-        try:
-            data = resp.json()
-        except ValueError:
-            # Walmart answered a sliced search with an empty 200 on
-            # 2026-11-22; asked again it answers. Once, so a tenant that only
-            # ever answers this way still fails the pull.
-            resp = paced_post_stdlib(
-                endpoint,
-                json={
-                    "appliedFacets": facets,
-                    "limit": _WORKDAY_PAGE,
-                    "offset": offset,
-                    "searchText": search,
-                },
-            )
-            resp.raise_for_status()
-            data = resp.json()
+        data = _workday_search_page(endpoint, search, facets, offset)
         page = data.get("jobPostings") or []
         page_paths = {j.get("externalPath") for j in page}
         if page_paths & paths:
@@ -159,6 +133,29 @@ def _workday_slice(
         bound = total if total > _WORKDAY_WINDOW else min(total, _WORKDAY_WINDOW)
         if not page or offset >= bound:
             return out, total, available, offset >= bound
+
+
+def _workday_search_page(
+    endpoint: str, search: str, facets: dict[str, list[str]], offset: int
+) -> dict:
+    """One page of a search, as the tenant's JSON answer."""
+    query = {
+        "appliedFacets": facets,
+        "limit": _WORKDAY_PAGE,
+        "offset": offset,
+        "searchText": search,
+    }
+    resp = paced_post_stdlib(endpoint, json=query)
+    resp.raise_for_status()
+    try:
+        return resp.json()
+    except ValueError:
+        # Walmart answered a sliced search with an empty 200 on 2026-11-22;
+        # asked again it answers. Once, so a tenant that only ever answers
+        # this way still fails the pull.
+        resp = paced_post_stdlib(endpoint, json=query)
+        resp.raise_for_status()
+        return resp.json()
 
 
 def _workday_slicing_facets(facets: list[dict]) -> list[tuple[str, list[str]]]:
