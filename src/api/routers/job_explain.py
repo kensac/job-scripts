@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -40,6 +42,67 @@ class ExplainBody(BaseModel):
     check: str
 
 
+@dataclass(frozen=True)
+class _CheckPlan:
+    """What to run for one requested check, and where its answer is recorded."""
+
+    instructions: str
+    response_model: type[Any]
+    verdict_of: Callable[[Any], tuple[bool, str | None]]
+    # The check_type the answer is recorded under.
+    check_type: str
+    # The shared posting check whose standing verdict this run is compared
+    # with; None for a person's own filter, whose answer is theirs alone.
+    shared_check: str | None = None
+    filter_name: str | None = None
+    prompt_hash: str | None = None
+
+
+def _plan_check(check: str, user_id: int) -> _CheckPlan:
+    """Resolve a requested check: a shared posting check by name, or one of
+    the caller's own filters as `filter:<id>`."""
+    from core.answers import FilterVerdict
+    from core.checks import POSTING_CHECKS
+    from core.filters import build_custom_instructions
+
+    spec = POSTING_CHECKS.get(check)
+    if spec:
+        return _CheckPlan(
+            instructions=spec.instructions,
+            response_model=spec.response_model,
+            verdict_of=spec.verdict_of,
+            # ai_queries has no user column and every board takes the latest
+            # closed and clearance row per url, so a row under the shared name
+            # from this caller's model (any key, any base_url) would decide the
+            # posting for everyone. A distinct name keeps the audit row and
+            # leaves the shared verdict to the fleet.
+            check_type=f"explain:{spec.name}",
+            shared_check=spec.name,
+        )
+    if check.startswith("filter:"):
+        # Compared as text so a malformed id is an unknown filter, not a 500.
+        flt = db.query_one(
+            "SELECT name, prompt, on_ambiguous, prompt_hash FROM user_filters "
+            "WHERE user_id = %s AND id::text = %s",
+            (user_id, check.removeprefix("filter:")),
+        )
+        if not flt:
+            raise refuse(404, "NOT_FOUND", "unknown filter")
+        return _CheckPlan(
+            instructions=build_custom_instructions(flt["prompt"], flt["on_ambiguous"]),
+            response_model=FilterVerdict,
+            verdict_of=lambda verdict: (verdict.should_filter, verdict.reason),
+            check_type="custom",
+            filter_name=f"user{user_id}:{flt['name']}",
+            prompt_hash=flt["prompt_hash"],
+        )
+    raise refuse(
+        400,
+        "INVALID_CHECK",
+        f"check must be one of {', '.join(POSTING_CHECKS)}, or filter:<id>",
+    )
+
+
 @router.post("/user/jobs/{job_id}/explain", responses=AI_REFUSALS)
 async def explain_check(
     job_id: int, body: ExplainBody, user: AuthedUser = Depends(require_user)
@@ -58,49 +121,12 @@ async def explain_check(
     from api import budget, model_calls
     from api.ai import verdicts
     from core.answer_inputs import LIVE_CHECK_INPUT_CHARS
-    from core.answers import FilterVerdict
-    from core.checks import POSTING_CHECKS
-    from core.filters import build_custom_instructions
 
     # The gate keeps another person's private upload unreadable. It does not
     # make this caller's model an authority on a posting everyone sees: that
-    # is what recording shared checks under explain:<check> is for, below.
+    # is what recording shared checks under explain:<check> is for.
     job = require_visible_job(user, job_id, "j.id, j.url, j.company, j.title")
-    filter_name = prompt_hash = None
-    spec = POSTING_CHECKS.get(body.check)
-    if spec:
-        instructions, model_cls, verdict_of = (
-            spec.instructions,
-            spec.response_model,
-            spec.verdict_of,
-        )
-        # ai_queries has no user column and every board takes the latest
-        # closed and clearance row per url, so a row under the shared name
-        # from this caller's model (any key, any base_url) would decide the
-        # posting for everyone. A distinct name keeps the audit row and
-        # leaves the shared verdict to the fleet.
-        check = f"explain:{spec.name}"
-    elif body.check.startswith("filter:"):
-        # Compared as text so a malformed id is an unknown filter, not a 500.
-        flt = db.query_one(
-            "SELECT name, prompt, on_ambiguous, prompt_hash FROM user_filters "
-            "WHERE user_id = %s AND id::text = %s",
-            (user.id, body.check.removeprefix("filter:")),
-        )
-        if not flt:
-            raise refuse(404, "NOT_FOUND", "unknown filter")
-        instructions = build_custom_instructions(flt["prompt"], flt["on_ambiguous"])
-        model_cls = FilterVerdict
-        verdict_of = lambda p: (p.should_filter, p.reason)
-        filter_name = f"user{user.id}:{flt['name']}"
-        prompt_hash = flt["prompt_hash"]
-        check = "custom"
-    else:
-        raise refuse(
-            400,
-            "INVALID_CHECK",
-            f"check must be one of {', '.join(POSTING_CHECKS)}, or filter:<id>",
-        )
+    plan = _plan_check(body.check, user.id)
 
     fresh, closure_signal = await verdicts.refresh_page(
         job["url"], company=job["company"], job_title=job["title"], context="explain"
@@ -126,17 +152,17 @@ async def explain_check(
     parsed, _usage = await verdicts.run_check(
         cfg,
         url=job["url"],
-        check_type=check,
-        instructions=instructions,
+        check_type=plan.check_type,
+        instructions=plan.instructions,
         input_text=fresh.text[:LIVE_CHECK_INPUT_CHARS],
-        response_model=model_cls,
-        verdict_of=verdict_of,
+        response_model=plan.response_model,
+        verdict_of=plan.verdict_of,
         booking=budget.Booking(model_calls.Payer(user_id=user.id), cfg.key_source, "explain"),
         page_fetch_id=fresh.fetch_id,
         company=job["company"],
         job_title=job["title"],
-        filter_name=filter_name,
-        prompt_hash=prompt_hash,
+        filter_name=plan.filter_name,
+        prompt_hash=plan.prompt_hash,
         context="explain",
     )
     if parsed is None:
@@ -144,10 +170,10 @@ async def explain_check(
         # produces no parseable output; the tokens are already spent, so this
         # must read as a real outcome rather than an unhandled AttributeError.
         raise refuse(502, "NO_VERDICT", "the model returned no usable answer; try again")
-    rejected, reason = verdict_of(parsed)
+    rejected, reason = plan.verdict_of(parsed)
     status: Verdict = "rejected" if rejected else "passed"
-    if spec:
-        standing = verdict_reads.read_latest(job["url"], spec.name)
+    if plan.shared_check is not None:
+        standing = verdict_reads.read_latest(job["url"], plan.shared_check)
         if not standing or standing.status != status:
             request_recheck(job)
     return Explained(check=body.check, status=status, reason=reason)

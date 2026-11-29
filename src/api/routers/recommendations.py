@@ -179,6 +179,64 @@ def _ranking(user_id: int, model: TasteModel) -> bool:
     return True
 
 
+def _copies_by_posting(ids: list[int], params: dict[str, Any]) -> dict[int, list[Copy]]:
+    """The near copies folded into each ranked posting on the page, by its id."""
+    copies: dict[int, list[Copy]] = {}
+    for c in db.query(for_you.COPIES, {**params, "ids": ids}) if ids else []:
+        copies.setdefault(c["copy_of"], []).append(
+            Copy(
+                job_id=c["id"],
+                url=c["url"],
+                company=c["company"],
+                title=c["title"],
+                locations=c["locations"] or [],
+            )
+        )
+    return copies
+
+
+def _nearest_applications(urls: list[str], user_id: int) -> dict[str, dict[str, Any]]:
+    """The person's application nearest to each posting, by posting url."""
+    if not urls:
+        return {}
+    return {
+        r["url"]: r
+        for r in db.query(
+            recommendations.nearest_application_sql(), {"urls": urls, "user_id": user_id}
+        )
+    }
+
+
+def _recommendation(
+    row: dict[str, Any],
+    like: dict[str, Any] | None,
+    copies: list[Copy],
+    *,
+    has_filter: bool,
+) -> Recommendation:
+    return Recommendation(
+        job_id=row["id"],
+        url=row["url"],
+        company=row["company"],
+        title=row["title"],
+        locations=row["locations"] or [],
+        posted=row["posted"],
+        pay=_pay(row),
+        match=1 - (row["rank"] - 1) / row["postings"],
+        like=LikeApplication(
+            job_id=like["job_id"],
+            title=like["title"],
+            company=like["company"],
+            similarity=float(like["similarity"]),
+        )
+        if like
+        else None,
+        applied_copy=bool(like and like["similarity"] >= recommendations.NEAR_COPY),
+        filter=("kept" if row["kept"] else "unchecked") if has_filter else None,
+        copies=copies,
+    )
+
+
 @router.get("/user/recommendations")
 def recommendations_page(
     first: int | None = Query(None),
@@ -214,56 +272,13 @@ def recommendations_page(
     rows = db.query(for_you.PAGE, {**params, "limit": limit + 1})
     more = len(rows) > limit
     rows = rows[:limit]
-    ids = [r["id"] for r in rows]
-    copies: dict[int, list[Copy]] = {}
-    for c in db.query(for_you.COPIES, {**params, "ids": ids}) if ids else []:
-        copies.setdefault(c["copy_of"], []).append(
-            Copy(
-                job_id=c["id"],
-                url=c["url"],
-                company=c["company"],
-                title=c["title"],
-                locations=c["locations"] or [],
-            )
-        )
-    urls = [r["url"] for r in rows]
-    near = (
-        {
-            r["url"]: r
-            for r in db.query(
-                recommendations.nearest_application_sql(), {"urls": urls, "user_id": user.id}
-            )
-        }
-        if urls
-        else {}
-    )
+    copies = _copies_by_posting([r["id"] for r in rows], params)
+    nearest = _nearest_applications([r["url"] for r in rows], user.id)
     has_filter = for_you.has_filter(user.id)
-    nodes = []
-    for r in rows:
-        like = near.get(r["url"])
-        nodes.append(
-            Recommendation(
-                job_id=r["id"],
-                url=r["url"],
-                company=r["company"],
-                title=r["title"],
-                locations=r["locations"] or [],
-                posted=r["posted"],
-                pay=_pay(r),
-                match=1 - (r["rank"] - 1) / r["postings"],
-                like=LikeApplication(
-                    job_id=like["job_id"],
-                    title=like["title"],
-                    company=like["company"],
-                    similarity=float(like["similarity"]),
-                )
-                if like
-                else None,
-                applied_copy=bool(like and like["similarity"] >= recommendations.NEAR_COPY),
-                filter=("kept" if r["kept"] else "unchecked") if has_filter else None,
-                copies=copies.get(r["id"], []),
-            )
-        )
+    nodes = [
+        _recommendation(r, nearest.get(r["url"]), copies.get(r["id"], []), has_filter=has_filter)
+        for r in rows
+    ]
     total = db.query_one(for_you.ROWS, params)
     return Recommendations(
         nodes=nodes,
