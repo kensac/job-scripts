@@ -86,40 +86,13 @@ def _item(
     responses: _ResponseRow | None = None,
     min_sample: int = rates.DEFAULT_MIN_SAMPLE,
 ) -> Company:
-    total = base.total_postings_seen
-    applications = None
-    if base.applications_n >= APPLICATIONS_MIN:
-        applications = CompanyApplications(
-            n=base.applications_n,
-            last_applied_at=base.last_applied_at,
-            statuses={r.status: r.n for r in statuses},
-            responses=_response_block(responses, min_sample),
-        )
+    """One company's response row from its measured rows; a block whose
+    sample is under its floor (applications, open checks) is omitted."""
     return Company(
         company_key=base.company_key,
         company_name=base.company_name,
-        total_postings_seen=total,
-        comp=CompanyPay(
-            # The qualification travels WITH the number rather than in the
-            # response-level caveats list, because a caveat one refactor away
-            # from the datum it qualifies is a caveat that will eventually be
-            # dropped. n_extracted is a count of what OUR extractor found; it
-            # is not a count of what this employer published, and the two are
-            # not separable here.
-            measures="postings where our extractor found a pay range",
-            not_="what this company chooses to disclose",
-            n_extracted=base.comp_found,
-            n_total=total,
-            by_currency=[
-                CurrencyRange(
-                    currency=row.currency,
-                    n=row.n,
-                    min=row.min,
-                    max=row.max,
-                )
-                for row in sorted(currency, key=lambda r: -r.n)
-            ],
-        ),
+        total_postings_seen=base.total_postings_seen,
+        comp=_pay(base, currency),
         # Named for what the extractor did, because that is all these three
         # can honestly claim. They sum to total_postings_seen.
         extraction=CompanyExtraction(
@@ -128,25 +101,69 @@ def _item(
             ran_found_nothing=base.comp_ran_found_nothing,
             not_attempted=base.comp_not_attempted,
         ),
-        applications=applications,
-        open=(
-            CompanyOpen(
-                n_open=open_row.n_open,
-                n_checked=open_row.n_checked,
-                last_checked_at=open_row.last_checked_at,
+        applications=_applications(base, statuses, responses, min_sample),
+        open=_open(open_row),
+        repost=_repost(repost),
+    )
+
+
+def _pay(base: _CompanyRow, currency: list[_CurrencyRow]) -> CompanyPay:
+    return CompanyPay(
+        # The qualification travels WITH the number rather than in the
+        # response-level caveats list, because a caveat one refactor away
+        # from the datum it qualifies is a caveat that will eventually be
+        # dropped. n_extracted is a count of what OUR extractor found; it
+        # is not a count of what this employer published, and the two are
+        # not separable here.
+        measures="postings where our extractor found a pay range",
+        not_="what this company chooses to disclose",
+        n_extracted=base.comp_found,
+        n_total=base.total_postings_seen,
+        by_currency=[
+            CurrencyRange(
+                currency=row.currency,
+                n=row.n,
+                min=row.min,
+                max=row.max,
             )
-            if open_row and open_row.n_checked >= OPEN_MIN_CHECKED
-            else None
-        ),
-        repost=(
-            CompanyRepost(
-                title=repost.title,
-                url_count=repost.url_count,
-                first_posted_at=repost.first_posted_at,
-                last_posted_at=repost.last_posted_at,
-                span_days=repost.span_days,
-            )
-            if repost
-            else None
-        ),
+            for row in sorted(currency, key=lambda r: -r.n)
+        ],
+    )
+
+
+def _applications(
+    base: _CompanyRow,
+    statuses: list[_StatusRow],
+    responses: _ResponseRow | None,
+    min_sample: int,
+) -> CompanyApplications | None:
+    if base.applications_n < APPLICATIONS_MIN:
+        return None
+    return CompanyApplications(
+        n=base.applications_n,
+        last_applied_at=base.last_applied_at,
+        statuses={r.status: r.n for r in statuses},
+        responses=_response_block(responses, min_sample),
+    )
+
+
+def _open(open_row: _OpenRow | None) -> CompanyOpen | None:
+    if not open_row or open_row.n_checked < OPEN_MIN_CHECKED:
+        return None
+    return CompanyOpen(
+        n_open=open_row.n_open,
+        n_checked=open_row.n_checked,
+        last_checked_at=open_row.last_checked_at,
+    )
+
+
+def _repost(repost: _RepostRow | None) -> CompanyRepost | None:
+    if not repost:
+        return None
+    return CompanyRepost(
+        title=repost.title,
+        url_count=repost.url_count,
+        first_posted_at=repost.first_posted_at,
+        last_posted_at=repost.last_posted_at,
+        span_days=repost.span_days,
     )
