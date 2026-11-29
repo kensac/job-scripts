@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from api import db
-from tests.apply_support import ada_profile
+from tests.apply_support import ada_profile, owner_config
 
 
 def _save_profile_with_ethnicity(client, user_headers) -> None:
@@ -50,7 +50,7 @@ def test_the_model_fills_what_the_rules_could_not_in_one_call(client, user_heade
     monkeypatch.setattr(ai, "parse", fake_parse)
     monkeypatch.setattr(
         "api.budget.resolve_ai_config",
-        lambda uid, ent: type("Cfg", (), {"model": "m", "key_source": "owner"})(),
+        lambda uid, ent: owner_config(),
     )
     _save_profile_with_ethnicity(client, user_headers)
 
@@ -108,7 +108,7 @@ def test_a_multiselect_answer_keeps_each_offered_item(client, user_headers, monk
     monkeypatch.setattr(ai, "parse", fake_parse)
     monkeypatch.setattr(
         "api.budget.resolve_ai_config",
-        lambda uid, ent: type("Cfg", (), {"model": "m", "key_source": "owner"})(),
+        lambda uid, ent: owner_config(),
     )
     res = client.post(
         "/v1/user/apply/suggest",
@@ -155,7 +155,7 @@ def test_the_admin_list_keeps_the_model_off_a_field(client, user_headers, monkey
     monkeypatch.setattr(ai, "parse", fake_parse)
     monkeypatch.setattr(
         "api.budget.resolve_ai_config",
-        lambda uid, ent: type("Cfg", (), {"model": "m", "key_source": "owner"})(),
+        lambda uid, ent: owner_config(),
     )
     client.put("/v1/user/profile", json=ada_profile(), headers=user_headers)
     fields = [

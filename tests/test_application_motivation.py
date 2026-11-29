@@ -2,6 +2,7 @@ import pytest
 
 from api import db
 from api.apply import drafting
+from tests.apply_support import owner_config
 
 
 def test_shared_motivation_guidance_survives_saved_resume_only_instructions():
@@ -36,7 +37,7 @@ def test_extension_suggestions_receive_posting_and_personal_style(
     monkeypatch.setattr(ai, "parse", parse)
     monkeypatch.setattr(
         "api.budget.resolve_ai_config",
-        lambda uid, ent: type("Cfg", (), {"model": "m", "key_source": "owner"})(),
+        lambda uid, ent: owner_config(),
     )
     # Seed through the same raw-content cache read by the application drafts.
     db.execute(
@@ -104,7 +105,7 @@ def test_external_application_supplies_posting_without_creating_catalog_job(
     monkeypatch.setattr(ai, "parse", parse)
     monkeypatch.setattr(
         "api.budget.resolve_ai_config",
-        lambda uid, ent: type("Cfg", (), {"model": "m", "key_source": "owner"})(),
+        lambda uid, ent: owner_config(),
     )
     response = client.post(
         "/v1/user/apply/suggest",
