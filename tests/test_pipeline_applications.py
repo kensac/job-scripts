@@ -48,6 +48,47 @@ def test_paging_reports_a_total_over_the_whole_derivation(client, user_headers):
     assert last["has_more"] is False
 
 
+def test_the_list_is_a_connection_that_walks_every_application_once(client, user_headers):
+    """A cursor is the last node's sort key, so following page_info visits
+    every application once, in order, and the total describes the whole set."""
+    uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
+    made = {insert_application(uid, company=f"Co{i}", title="Engineer") for i in range(7)}
+    seen: list[int] = []
+    after = None
+    while True:
+        url = "/v1/user/pipeline?first=3&sort=company&dir=asc"
+        if after:
+            url += f"&after={after}"
+        body = client.get(url, headers=user_headers).json()
+        assert body["total_count"] == 7
+        seen += [a["id"] for a in body["nodes"]]
+        if not body["page_info"]["has_next_page"]:
+            assert body["page_info"]["end_cursor"] is None
+            break
+        after = body["page_info"]["end_cursor"]
+    assert len(seen) == 7
+    assert set(seen) == made
+    companies = [
+        db.query_one("SELECT company_name FROM applications WHERE id = %s", (i,))["company_name"]
+        for i in seen
+    ]
+    assert companies == sorted(companies, key=str.lower)
+
+
+def test_a_cursor_from_another_query_is_refused(client, user_headers):
+    uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
+    for i in range(3):
+        insert_application(uid, company=f"Co{i}", title="Engineer")
+    cursor = client.get("/v1/user/pipeline?first=1&sort=company", headers=user_headers).json()[
+        "page_info"
+    ]["end_cursor"]
+    refused = client.get(
+        f"/v1/user/pipeline?first=1&sort=title&after={cursor}", headers=user_headers
+    )
+    assert refused.status_code == 400
+    assert refused.json()["detail"]["code"] == "INVALID_CURSOR"
+
+
 def test_a_rematched_message_is_not_in_force_on_the_old_application(client, user_headers):
     """The bug this test exists for: computing in_force with a window over one
     application's rows makes a message that was rematched AWAY still look
