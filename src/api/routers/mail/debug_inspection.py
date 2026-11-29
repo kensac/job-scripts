@@ -52,6 +52,9 @@ def _mail_filters(
     classified: bool | None = None,
     user_ids: list[int] | None = None,
 ) -> tuple[str, dict[str, Any]]:
+    """The admin mail list's filters as one string of " AND ..." clauses (empty
+    for none) and its parameters, over the `m` message, `ev` current event and
+    `mt` current match aliases."""
     clauses: list[str] = []
     params: dict[str, Any] = {}
     kinds, sources, methods = params_.csv(kind), params_.csv(source), params_.csv(method)
