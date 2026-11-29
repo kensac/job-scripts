@@ -33,7 +33,7 @@ async def test_scheduled_splitter_never_sends_missing_content_live(setup, monkey
     async def record_live(*args, **kwargs):
         live.append(True)
 
-    monkeypatch.setattr(filters, "_process_jobs", record_live)
+    monkeypatch.setattr(filters, "_run_live", record_live)
     await filters._run_filters(parent, uid, [flt], batched=True)
     assert not live
     children = db.query(
@@ -68,7 +68,7 @@ async def test_legacy_scheduled_children_reject_changed_unsupported_config(
     async def forbidden(*args, **kwargs):
         pytest.fail("Unsupported scheduling must not fetch or submit")
 
-    monkeypatch.setattr(filters, "_process_jobs", no_op)
+    monkeypatch.setattr(filters, "_run_live", no_op)
     monkeypatch.setattr(filters, "submit_or_collect", forbidden)
     monkeypatch.setattr(filters.verdicts, "refresh_page", forbidden)
     tid = f.make_task(kind, payload, status="running")
@@ -182,7 +182,7 @@ async def test_interactive_child_keeps_live_execution(setup, f, monkeypatch):
     async def live(*args, **kwargs):
         called.append(True)
 
-    monkeypatch.setattr(filters, "_process_jobs", live)
+    monkeypatch.setattr(filters, "_run_live", live)
     tid = f.make_task("run_filter_chunk", payload, status="running")
     await filters.handle_run_filter_chunk(tid, payload)
     assert called == [True]
@@ -229,7 +229,7 @@ async def test_a_persons_own_key_keeps_scheduled_runs_live(setup, f, monkeypatch
     async def forbidden(*args, **kwargs):
         pytest.fail("a person's own key never reaches the shared batch collector")
 
-    monkeypatch.setattr(filters, "_process_jobs", live)
+    monkeypatch.setattr(filters, "_run_live", live)
     monkeypatch.setattr(filters, "submit_or_collect", forbidden)
     tid = f.make_task(kind, payload, status="running")
     handler = (

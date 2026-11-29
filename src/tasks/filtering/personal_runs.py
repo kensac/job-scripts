@@ -1,14 +1,29 @@
-"""User filter runs: sharding, per-job checks, and the batched variant."""
+"""A person's filter run, from the ingest that schedules it to the board it
+updates.
+
+Every ingest calls tasks.ingest.schedule_filter_runs, which enqueues one
+run_all_filters per entitled person per cycle. That run (`_run_filters`)
+takes the person's candidate postings, drops the ones already decided,
+screened out by title, or answered by a near copy, and splits the rest into
+chunks: run_filter_batch_chunk for scheduled work on the shared key,
+run_filter_chunk otherwise. A single live chunk runs inline; otherwise the
+parent parks as waiting. Each chunk judges its postings, live or through a
+provider batch that parks the chunk until poll_batches resumes it, and the
+worker finalizes the parent after its last chunk
+(tasks.runtime.lifecycle.maybe_finalize_parent). Both a finished chunk and the
+finalized parent add the postings that now pass every filter to the person's
+working set (tasks.board.materialize_passing).
+"""
 
 from __future__ import annotations
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
+from typing import Any, Literal, NamedTuple
 
-from api import budget, db, metrics, run_configs, task_jobs
+from api import ai, budget, db, metrics, run_configs, task_jobs
 from api.ai import verdicts
-from api.budget import load_config
+from api.budget import Entitlement, load_config
 from api.model_calls import Payer
 from api.task_jobs import run_jobs
 from api.verdict_equivalence import answering_models
@@ -49,13 +64,20 @@ logger = logging.getLogger(__name__)
 def _personal_hooks(
     task_id: int,
     user_id: int,
-    ent,
-    cfg,
-    flt,
-    parent_id,
+    ent: Entitlement | None,
+    cfg: ai.AIConfig | None,
+    flt: dict[str, Any],
+    parent_id: int | None,
     *,
     resumed_batch: bool = False,
 ) -> ExecutionHooks:
+    """The person-specific effects of judging a chunk: who pays, the weekly
+    budget, cancellation through the parent, and the parent's progress.
+
+    A resumed batch is collecting work already paid for on the shared key,
+    so it needs no entitlement or config and is never stopped by the budget.
+    """
+
     def progress(done: int, total: int, label: str) -> None:
         set_progress(task_id, done, total, label)
         if parent_id:
@@ -66,7 +88,7 @@ def _personal_hooks(
             materialize_passing(user_id)
             update_parent_progress(parent_id)
 
-    key_source = "owner" if resumed_batch or cfg.key_source == "owner" else cfg.key_source
+    key_source = "owner" if resumed_batch or cfg is None else cfg.key_source
     return ExecutionHooks(
         verdict_label=f"user{user_id}:{flt['name']}",
         key_source=key_source,
@@ -83,6 +105,7 @@ def _personal_hooks(
         budget_exceeded=lambda: bool(
             not resumed_batch
             and key_source == "owner"
+            and ent is not None
             and ent.weekly_token_budget is not None
             and budget.spent_this_week(user_id) >= ent.weekly_token_budget
         ),
@@ -92,15 +115,16 @@ def _personal_hooks(
     )
 
 
-async def _process_jobs(
+async def _run_live(
     task_id: int,
     user_id: int,
-    ent,
-    cfg,
+    ent: Entitlement,
+    cfg: ai.AIConfig,
     flt: dict[str, Any],
     jobs: list[dict[str, Any]],
     parent_id: int | None = None,
 ) -> None:
+    """Judge `jobs` with one live call each, charged as the person's config says."""
     await execute_live(
         task_id,
         cfg,
@@ -185,19 +209,35 @@ def _take_twin_verdicts(
     return still
 
 
-def _plan_filter_units(
+class Chunk(NamedTuple):
+    """One filter's share of a run, judged by one chunk task."""
+
+    transport: Literal["batch", "live"]
+    flt: dict[str, Any]
+    jobs: list[dict[str, Any]]
+
+
+def _plan_chunks(
     filters: list[dict[str, Any]],
     candidates: list[dict[str, Any]],
-    urls: list[str],
     model: str,
     held: set[str],
     use_batch: bool,
-) -> list[tuple[str, dict[str, Any], list[dict[str, Any]]]]:
-    units: list[tuple[str, dict[str, Any], list[dict[str, Any]]]] = []
+) -> list[Chunk]:
+    """Each filter's undecided candidates, cut to the configured chunk size.
+
+    A candidate leaves the plan when `model` (or a model grouped with it)
+    already answered this filter, when the filter's title screen skips it, or
+    when a near copy answers for it (`_take_twin_verdicts`).
+    """
+    chunks: list[Chunk] = []
     chunk_size = int(db.get_config("filter_chunk_size"))
     batch_chunk_size = int(db.get_config("filter_batch_chunk_size"))
     recipes = db.get_config("title_screens")
     models = answering_models("custom", model)
+    urls = [j["url"] for j in candidates]
+    transport: Literal["batch", "live"] = "batch" if use_batch else "live"
+    size = batch_chunk_size if use_batch else chunk_size
     for flt in filters:
         decided = decided_custom_urls(urls, flt["prompt_hash"], models)
         todo = [j for j in candidates if j["url"] not in decided]
@@ -210,50 +250,50 @@ def _plan_filter_units(
                 j for j in todo if not screen(recipe, title=j["title"], source=j["source"]).skip
             ]
         todo = _take_twin_verdicts(todo, flt, model, held)
-        mode = "batch" if use_batch else "live"
-        size = batch_chunk_size if use_batch else chunk_size
         for start in range(0, len(todo), size):
-            units.append((mode, flt, todo[start : start + size]))
-    return units
+            chunks.append(Chunk(transport, flt, todo[start : start + size]))
+    return chunks
 
 
-def _enqueue_filter_units(
+def _enqueue_chunks(
     task_id: int,
     user_id: int,
-    units: list[tuple[str, dict[str, Any], list[dict[str, Any]]]],
+    chunks: list[Chunk],
     *,
     batched: bool,
     ignore_budget: bool,
 ) -> bool:
+    """Enqueue one chunk task per planned chunk under parent `task_id`.
+    True when any of them is a batch chunk."""
     # A batch chunk's list is a verified object and its payload holds only the
     # reference and URLs (api.task_jobs): the chunk waits hours at the provider
     # while its payload is rewritten. Every upload finishes before the first
     # chunk exists, so a storage failure raises PayloadUnavailable with nothing
     # split or paid. A live chunk is interactive and keeps its short list inline.
-    batch_lists = [jobs for mode, _, jobs in units if mode == "batch"]
+    batch_lists = [chunk.jobs for chunk in chunks if chunk.transport == "batch"]
     refs = []
     if batch_lists:
         store = PayloadStore.from_env()
         with ThreadPoolExecutor(max_workers=MAX_CONNECTIONS) as executor:
             refs = list(executor.map(store.put_verified, batch_lists))
     batch_refs = iter(refs)
-    configs: dict[int, int] = {}
-    for mode, flt, jobs in units:
-        if flt["id"] not in configs:
-            configs[flt["id"]] = run_configs.intern(
+    config_ids: dict[int, int] = {}
+    for transport, flt, jobs in chunks:
+        if flt["id"] not in config_ids:
+            config_ids[flt["id"]] = run_configs.intern(
                 run_configs.FILTER,
                 {k: flt[k] for k in ("name", "prompt", "on_ambiguous", "prompt_hash")},
             )
         enqueue(
-            "run_filter_batch_chunk" if mode == "batch" else "run_filter_chunk",
+            "run_filter_batch_chunk" if transport == "batch" else "run_filter_chunk",
             {
                 "parent_id": task_id,
                 "user_id": user_id,
                 "filter_id": flt["id"],
-                "config_id": configs[flt["id"]],
+                "config_id": config_ids[flt["id"]],
                 **(
                     task_jobs.reference(task_jobs.FILTER_CHUNKS, jobs, next(batch_refs))
-                    if mode == "batch"
+                    if transport == "batch"
                     else {"jobs": jobs}
                 ),
                 "ignore_budget": ignore_budget,
@@ -270,25 +310,25 @@ async def _run_filters(
     batched: bool = False,
     ignore_budget: bool = False,
 ) -> None:
-    """Shard scheduled work for content preparation and batching; interactive work stays live."""
+    """Split a run of `filters` into chunks: scheduled work on the shared key
+    goes to batch chunks, everything else to live ones. A run that fits one
+    live chunk is judged here without splitting."""
     ent, cfg = load_config(user_id, ignore_budget)
     use_batch = batched and batch_policy.transport(task_id, cfg) == "batch"
     held = in_flight_urls(user_id)
     candidates = [j for j in candidates_for(user_id) if j["url"] not in held]
-    urls = [j["url"] for j in candidates]
-    units = _plan_filter_units(filters, candidates, urls, cfg.model, held, use_batch)
-    if not units:
+    chunks = _plan_chunks(filters, candidates, cfg.model, held, use_batch)
+    if not chunks:
         materialize_passing(user_id)
         set_progress(task_id, 0, 0, "everything already decided")
         return
-    if len(units) == 1 and units[0][0] == "live":
-        _, flt, jobs = units[0]
-        await _process_jobs(task_id, user_id, ent, cfg, flt, jobs)
+    if len(chunks) == 1 and chunks[0].transport == "live":
+        await _run_live(task_id, user_id, ent, cfg, chunks[0].flt, chunks[0].jobs)
         materialize_passing(user_id)
         return
-    total = sum(len(jobs) for _, _, jobs in units)
-    has_batch = _enqueue_filter_units(
-        task_id, user_id, units, batched=batched, ignore_budget=ignore_budget
+    total = sum(len(chunk.jobs) for chunk in chunks)
+    has_batch = _enqueue_chunks(
+        task_id, user_id, chunks, batched=batched, ignore_budget=ignore_budget
     )
     # Shown to the person on their filters page, beside done/total.
     park_waiting(
@@ -296,16 +336,17 @@ async def _run_filters(
         total,
         "answers arrive in batches, which can take hours"
         if has_batch
-        else f"checked in {len(units)} parts",
+        else f"checked in {len(chunks)} parts",
     )
 
 
 async def handle_run_filter_chunk(task_id: int, payload: dict[str, Any]) -> None:
+    """Judge a live chunk. A chunk whose run was scheduled takes the batch path."""
     if batch_policy.scheduled(payload):
         await handle_run_filter_batch_chunk(task_id, payload)
         return
     ent, cfg = load_config(payload["user_id"], bool(payload.get("ignore_budget")))
-    await _process_jobs(
+    await _run_live(
         task_id,
         payload["user_id"],
         ent,
@@ -353,61 +394,49 @@ def _settle_by_stated_pay(
 
 
 async def handle_run_filter_batch_chunk(task_id: int, payload: dict[str, Any]) -> None:
-    """Centralized half-price path: one worker submits the whole chunk to the
-    OpenAI Batch API (core/batch/__init__.py enforces the enqueued-token budget in
-    waves) and records every verdict when results land."""
-    user_id = payload["user_id"]
+    """Judge a chunk through one provider batch on the shared key
+    (tasks.filtering.execution.execute_batch): submit it and park, or, once
+    poll_batches resumes the task, record every verdict that landed."""
     flt = run_configs.filter_of(payload)
     jobs = run_jobs(payload)
+    if has_batch_work(task_id):
+        await _collect_batch_chunk(task_id, payload, flt, jobs)
+        return
+    user_id = payload["user_id"]
     parent_id = payload["parent_id"]
-    existing = has_batch_work(task_id)
-    cfg = None
-    ent = None
-    contents = {}
     unavailable = int(payload.get("content_unavailable") or 0)
-    if not existing:
-        ent, cfg = load_config(user_id, bool(payload.get("ignore_budget")))
-        cfg = fallback_config(cfg)
-        if batch_policy.scheduled(payload) and batch_policy.transport(task_id, cfg) == "batch":
-            contents, unavailable = await prepare_content(
-                task_id,
-                jobs,
-                cancelled=lambda: cancelled(task_id),
-                refresh_page=verdicts.refresh_page,
-            )
-            if cancelled(task_id) or (parent_id and parent_cancelled(parent_id)):
-                return
-        elif cfg.key_source != "owner" or cfg.provider != "openai":
-            await _process_jobs(task_id, user_id, ent, cfg, flt, jobs, parent_id=parent_id)
-            return
-        else:
-            contents = get_contents([job["url"] for job in jobs])
-    hooks = _personal_hooks(
-        task_id,
-        user_id,
-        ent if not existing else None,
-        cfg,
-        flt,
-        parent_id,
-        resumed_batch=existing,
-    )
-    if not existing:
-        assert cfg is not None
-        excluded = submission_exclusions(
-            task_id, user_id, [job["url"] for job in jobs], flt["prompt_hash"], cfg.model
+    ent, cfg = load_config(user_id, bool(payload.get("ignore_budget")))
+    cfg = fallback_config(cfg)
+    if batch_policy.scheduled(payload) and batch_policy.transport(task_id, cfg) == "batch":
+        contents, unavailable = await prepare_content(
+            task_id,
+            jobs,
+            cancelled=lambda: cancelled(task_id),
+            refresh_page=verdicts.refresh_page,
         )
-        jobs = [job for job in jobs if job["url"] not in excluded]
-        if excluded:
-            logger.info(
-                "Filter task %s excluded %s decided or owned postings before submission",
-                task_id,
-                len(excluded),
-            )
-        jobs = _settle_by_stated_pay(jobs, contents, flt, cfg.model)
-        if not jobs:
-            hooks.progress(0, 0, "no new reviews: already decided or owned by an earlier chunk")
-            hooks.complete()
+        if cancelled(task_id) or (parent_id and parent_cancelled(parent_id)):
             return
+    elif cfg.key_source != "owner" or cfg.provider != "openai":
+        await _run_live(task_id, user_id, ent, cfg, flt, jobs, parent_id=parent_id)
+        return
+    else:
+        contents = get_contents([job["url"] for job in jobs])
+    hooks = _personal_hooks(task_id, user_id, ent, cfg, flt, parent_id)
+    excluded = submission_exclusions(
+        task_id, user_id, [job["url"] for job in jobs], flt["prompt_hash"], cfg.model
+    )
+    jobs = [job for job in jobs if job["url"] not in excluded]
+    if excluded:
+        logger.info(
+            "Filter task %s excluded %s decided or owned postings before submission",
+            task_id,
+            len(excluded),
+        )
+    jobs = _settle_by_stated_pay(jobs, contents, flt, cfg.model)
+    if not jobs:
+        hooks.progress(0, 0, "no new reviews: already decided or owned by an earlier chunk")
+        hooks.complete()
+        return
     await execute_batch(
         task_id,
         cfg,
@@ -421,7 +450,29 @@ async def handle_run_filter_batch_chunk(task_id: int, payload: dict[str, Any]) -
     )
 
 
+async def _collect_batch_chunk(
+    task_id: int, payload: dict[str, Any], flt: dict[str, Any], jobs: list[dict[str, Any]]
+) -> None:
+    """Record the verdicts of a chunk's submitted batches. The work is paid
+    for, so the person's config and budget are not consulted again."""
+    hooks = _personal_hooks(
+        task_id, payload["user_id"], None, None, flt, payload["parent_id"], resumed_batch=True
+    )
+    await execute_batch(
+        task_id,
+        None,
+        FilterSnapshot.from_mapping(flt),
+        jobs,
+        hooks,
+        contents={},
+        unavailable=int(payload.get("content_unavailable") or 0),
+        collect=collect_pending,
+        submit=submit_or_collect,
+    )
+
+
 async def handle_run_filter(task_id: int, payload: dict[str, Any]) -> None:
+    """Run one of the person's filters."""
     flt = db.query_one(
         "SELECT * FROM user_filters WHERE id = %s AND user_id = %s",
         (payload["filter_id"], payload["user_id"]),
@@ -438,6 +489,7 @@ async def handle_run_filter(task_id: int, payload: dict[str, Any]) -> None:
 
 
 async def handle_run_all_filters(task_id: int, payload: dict[str, Any]) -> None:
+    """Run every enabled filter of the person; the run each ingest cycle schedules."""
     filters = db.query(
         "SELECT * FROM user_filters WHERE user_id = %s AND enabled ORDER BY id",
         (payload["user_id"],),

@@ -101,7 +101,7 @@ async def test_every_consumed_filter_result_records_transport_and_cached_usage(
     if batched:
         await filters.handle_run_filter_batch_chunk(task_id, payload)
     else:
-        await filters._process_jobs(task_id, uid, ent, cfg, flt, [job])
+        await filters._run_live(task_id, uid, ent, cfg, flt, [job])
 
     row = _one_priced_call(uid, batched)
     verdict = db.query_one("SELECT * FROM ledger_rows WHERE check_type = 'custom'")
