@@ -57,40 +57,26 @@ class UserMail(BaseModel):
     by_kind: dict[str, int]
 
 
-@router.get("/user/mail")
-def user_mail(
-    kind: str | None = Query(default=None),
-    matched: bool | None = Query(default=None),
-    classified: bool | None = Query(default=None),
-    application_id: int | None = Query(default=None),
-    sort: str = Query(default="sent_at"),
-    dir: str = Query(default="desc"),
-    q: str | None = Query(default=None),
-    limit: int = Query(default=50, ge=1, le=200),
-    offset: int = Query(default=0, ge=0),
-    user: AuthedUser = Depends(require_user),
-) -> UserMail:
-    """The user's own mail, and what the pipeline did with each message.
-
-    There was no way to see this without being an admin. `/admin/mail` is the
-    debug view - it exists to answer "why did the classifier decide that", it
-    spans every user, and it is gated behind infra-admin. Reading your own
-    inbox should not require the permission to read everyone's.
-
-    The two surfaces answer different questions and so are not the same query.
-    An admin asks which messages the pipeline handled badly; a person asks what
-    arrived and where it went. This returns the second: the current
-    classification, whether it reached an application, and which one.
-    """
+def _user_mail_predicate(
+    user_id: int,
+    *,
+    kind: str | None,
+    matched: bool | None,
+    classified: bool | None,
+    application_id: int | None,
+    q: str | None,
+) -> tuple[str, dict[str, Any]]:
+    """The WHERE clause and its parameters for one person's mail list, over
+    the `m` message, `ce` current event and `cm` current match aliases."""
     where = ["m.user_id = %(user)s"]
-    params: dict[str, Any] = {"user": user.id, "limit": limit, "offset": offset}
+    params: dict[str, Any] = {"user": user_id}
     if kind is None and classified is None and application_id is None:
         # The default lens is job mail, not the mailbox. Nothing is filtered at
         # ingest, on purpose (core/mail_prefilter.py): a missed job email is
-        # unrecoverable. That is a rule about what to STORE, and it was being
-        # read as a rule about what to show - 58,201 of 67,226 messages
-        # (86.6%, measured 2026-09-03) classify as not_job_related, so the
-        # unfiltered default handed a person their whole mailbox.
+        # unrecoverable. That is a rule about what to STORE, not about what to
+        # show - 58,201 of 67,226 messages (86.6%, measured 2026-09-03)
+        # classify as not_job_related, so an unfiltered default hands a person
+        # their whole mailbox.
         #
         # Nothing becomes unreachable: kind=not_job_related returns all 58,201
         # and classified=false returns the 158 nothing has looked at yet.
@@ -103,9 +89,8 @@ def user_mail(
         # Comma-separated for the same reason as stage: "replies" is rejection
         # AND offer AND interview_invite AND assessment_invite, and a lens the
         # client assembles from four requests is not the same set.
-        kinds = params_.csv(kind)
         where.append("ce.kind = ANY(%(kinds)s)")
-        params["kinds"] = kinds
+        params["kinds"] = params_.csv(kind)
     if q:
         where.append("(m.subject ILIKE %(q)s OR m.from_email ILIKE %(q)s)")
         params["q"] = f"%{q}%"
@@ -136,15 +121,50 @@ def user_mail(
         #   not_an_application   the matcher refused ON PURPOSE - a recruiter
         #                        approach belongs to no application by design
         #
-        # I fixed the third on /admin/mail in #237 and left this endpoint
-        # alone, which is how the queue built on it shipped useless.
+        # /admin/mail excludes the third for the same reason.
         where.append(
             "cm.application_id IS NULL "
             "AND ce.kind IS NOT NULL AND ce.kind <> 'not_job_related' "
             "AND COALESCE(cm.method, '') <> %(refused)s"
         )
         params["refused"] = mail_match.NOT_AN_APPLICATION
-    predicate = " AND ".join(where)
+    return " AND ".join(where), params
+
+
+@router.get("/user/mail")
+def user_mail(
+    kind: str | None = Query(default=None),
+    matched: bool | None = Query(default=None),
+    classified: bool | None = Query(default=None),
+    application_id: int | None = Query(default=None),
+    sort: str = Query(default="sent_at"),
+    dir: str = Query(default="desc"),
+    q: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    user: AuthedUser = Depends(require_user),
+) -> UserMail:
+    """The user's own mail, and what the pipeline did with each message.
+
+    There was no way to see this without being an admin. `/admin/mail` is the
+    debug view - it exists to answer "why did the classifier decide that", it
+    spans every user, and it is gated behind infra-admin. Reading your own
+    inbox should not require the permission to read everyone's.
+
+    The two surfaces answer different questions and so are not the same query.
+    An admin asks which messages the pipeline handled badly; a person asks what
+    arrived and where it went. This returns the second: the current
+    classification, whether it reached an application, and which one.
+    """
+    predicate, params = _user_mail_predicate(
+        user.id,
+        kind=kind,
+        matched=matched,
+        classified=classified,
+        application_id=application_id,
+        q=q,
+    )
+    params.update(limit=limit, offset=offset)
 
     base = f"""
         FROM email_messages m
@@ -157,7 +177,8 @@ def user_mail(
         LEFT JOIN applications a ON a.id = cm.application_id
         WHERE {predicate}
     """
-    total = db.query_one(f"SELECT count(*) AS n {base}", params)
+    counted = db.query_one(f"SELECT count(*) AS n {base}", params)
+    total = counted["n"] if counted else 0
     # A whitelist, not interpolation of whatever arrives: this string is
     # concatenated into SQL, and an unknown value falls back rather than
     # reaching the database.
@@ -188,7 +209,7 @@ def user_mail(
     }
     return UserMail(
         messages=rows,
-        total=(total or {}).get("n", 0),
-        has_more=offset + len(rows) < (total or {}).get("n", 0),
+        total=total,
+        has_more=offset + len(rows) < total,
         by_kind=by_kind,
     )
