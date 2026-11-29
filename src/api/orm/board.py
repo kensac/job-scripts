@@ -65,6 +65,10 @@ class UserJobWorkingSet(Base):
 
 
 class UserJob(Base):
+    """A person's own row on a posting: their tracker status, notes and
+    contacts, and whether they hid it. person_touched_at is set when the
+    person themselves acted on the row (api.board.person_state)."""
+
     __tablename__ = "user_jobs"
 
     user_id: Mapped[int] = mapped_column(
@@ -87,6 +91,9 @@ class UserJob(Base):
 
 
 class UserJobHistory(Base):
+    """Each change of a person's tracker status on a posting, appended as it
+    happens, so the posting's detail can show its history."""
+
     __tablename__ = "user_job_history"
     __table_args__ = (Index("idx_user_job_history_row", "user_id", "job_id", "id"),)
 
@@ -133,6 +140,10 @@ class SavedView(Base):
 
 
 class UserFilter(Base):
+    """A person's custom filter: the prompt a model judges each posting
+    against. At most one is enabled per person, and prompt_hash keys the
+    verdicts it produced."""
+
     __tablename__ = "user_filters"
     __table_args__ = (
         UniqueConstraint("user_id", "name"),
@@ -160,6 +171,9 @@ class UserFilter(Base):
 
 
 class FilterPreset(Base):
+    """A filter an administrator offers for people to adopt as their own
+    (user_filters.preset_id); active presets are the ones offered."""
+
     __tablename__ = "filter_presets"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
