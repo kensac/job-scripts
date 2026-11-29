@@ -23,6 +23,7 @@ from typing import Any
 
 
 def _arm(text: str) -> tuple[str, str]:
+    """An --arm value, model@effort, as (model, effort)."""
     model, sep, effort = text.rpartition("@")
     if not sep or not model or not effort:
         raise argparse.ArgumentTypeError("an arm is model@effort")
@@ -89,14 +90,16 @@ def _collect_arm_results(
     answered: list[dict[str, Any]],
     label: str | None,
 ) -> list[dict[str, Any]]:
+    """One result row per (arm, posting): the parsed answer or why there is
+    none, the usage, and its priced cost."""
     from api import experiments as exp
     from core import pricing
 
     results = []
     for (model, effort), by_url in zip(arms, answered, strict=True):
         arm = exp.arm_name(model, effort, label)
-        for url, res in by_url.items():
-            usage = exp.usage(res)
+        for url, result in by_url.items():
+            usage = exp.result_usage(result)
             cost = pricing.estimate_cost_usd(
                 model,
                 usage["input_tokens"],
@@ -105,12 +108,14 @@ def _collect_arm_results(
                 cache_write_tokens=usage["cache_write_tokens"],
                 batched=True,
             )
-            output, error = None, res.error
-            if res.text and not res.error:
+            output, error = None, result.error
+            if result.text and not result.error:
                 try:
-                    output = step.answer_model.model_validate_json(res.text).model_dump(mode="json")
-                except ValueError as e:
-                    error = f"unparsable: {str(e)[:200]}"
+                    output = step.answer_model.model_validate_json(result.text).model_dump(
+                        mode="json"
+                    )
+                except ValueError as exc:
+                    error = f"unparsable: {str(exc)[:200]}"
             results.append(
                 {
                     "arm": arm,
@@ -134,8 +139,8 @@ def _write_run_artifacts(
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "run.json").write_text(json.dumps({"purpose": step_name, "params": params}))
     with (out_dir / "results.jsonl").open("w") as f:
-        for r in results:
-            f.write(json.dumps(r) + "\n")
+        for result in results:
+            f.write(json.dumps(result) + "\n")
     summary = _score([out_dir], reference)
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2, default=str))
     return summary
@@ -149,38 +154,42 @@ async def _run(args: argparse.Namespace) -> int:
     if step is None:
         print(f"measurable steps: {sorted(exp.steps())}", file=sys.stderr)
         return 2
-    arms = [(m, e) for m, e in args.arm]
-    skipped = {exp.arm_name(m, e): why for m, e in arms if (why := exp.arm_ok(m, e))}
-    arms = [(m, e) for m, e in arms if exp.arm_name(m, e) not in skipped]
+    arms = list(args.arm)
+    skipped = {
+        exp.arm_name(model, effort): why
+        for model, effort in arms
+        if (why := exp.arm_refusal(model, effort))
+    }
+    arms = [(model, effort) for model, effort in arms if exp.arm_name(model, effort) not in skipped]
     if not arms:
         print(json.dumps({"no_arm_can_run": skipped}), file=sys.stderr)
         return 2
     params: dict[str, Any] = {
         "sample": args.sample,
         "seed": args.seed,
-        "arms": [{"model": m, "effort": e, "label": args.label} for m, e in arms],
+        "arms": [{"model": model, "effort": effort, "label": args.label} for model, effort in arms],
         "filter_id": args.filter_id,
         "reference": args.reference,
         "skipped": skipped,
     }
     instructions = step.instructions(params)
-    rows = exp.sample(args.sample, args.seed)
-    if not rows:
+    postings = exp.sample(args.sample, args.seed)
+    if not postings:
         print("no eligible postings to sample", file=sys.stderr)
         return 2
-    params["sampled"] = len(rows)
-    inputs = {r["url"]: step.build_input(r) for r in rows}
-    lengths = [len(i) for i in inputs.values()]
+    params["sampled"] = len(postings)
+    inputs = {posting["url"]: step.build_input(posting) for posting in postings}
+    lengths = [len(text) for text in inputs.values()]
     bound, unpriced_model = _bound_cost(arms, instructions, inputs, step.max_output_tokens)
     if bound is None:
         print(f"{unpriced_model} has no published price; spend cannot be bounded", file=sys.stderr)
         return 2
     plan = {
         "step": args.step,
-        "arms": [exp.arm_name(m, e, args.label) for m, e in arms],
+        "arms": [exp.arm_name(model, effort, args.label) for model, effort in arms],
         "skipped": skipped,
-        "postings": len(rows),
-        "requests": len(rows) * len(arms),
+        "postings": len(postings),
+        "requests": len(postings) * len(arms),
         # Check input_chars before submitting to catch truncated or header-only inputs.
         "input_chars": {
             "min": min(lengths),
@@ -197,11 +206,14 @@ async def _run(args: argparse.Namespace) -> int:
         return 2
 
     specs = [
-        structured_response_spec(r["url"], instructions, inputs[r["url"]], step.answer_model)
-        for r in rows
+        structured_response_spec(url, instructions, text, step.answer_model)
+        for url, text in inputs.items()
     ]
     answered = await asyncio.gather(
-        *(run_responses_batch(specs, m, e, step.max_output_tokens) for m, e in arms)
+        *(
+            run_responses_batch(specs, model, effort, step.max_output_tokens)
+            for model, effort in arms
+        )
     )
     results = _collect_arm_results(step, arms, answered, args.label)
     summary = _write_run_artifacts(args.out, args.step, params, results, args.reference)
@@ -214,19 +226,19 @@ def _score(runs: list[Path], reference: str | None) -> dict[str, Any]:
     is the before and after of a prompt change."""
     from api import experiments as exp
 
-    loaded = [json.loads((d / "run.json").read_text()) for d in runs]
-    purposes = {r["purpose"] for r in loaded}
+    loaded = [json.loads((run_dir / "run.json").read_text()) for run_dir in runs]
+    purposes = {run["purpose"] for run in loaded}
     if len(purposes) != 1:
         raise SystemExit(f"runs measure different steps: {sorted(purposes)}")
-    sampled = {r["params"]["sampled"] for r in loaded}
+    sampled = {run["params"]["sampled"] for run in loaded}
     params = {
         **loaded[0]["params"],
-        "arms": [a for r in loaded for a in r["params"]["arms"]],
-        "skipped": {k: v for r in loaded for k, v in r["params"]["skipped"].items()},
+        "arms": [arm for run in loaded for arm in run["params"]["arms"]],
+        "skipped": {arm: why for run in loaded for arm, why in run["params"]["skipped"].items()},
         "sampled": sampled.pop() if len(sampled) == 1 else None,
         "reference": reference or loaded[0]["params"].get("reference"),
     }
-    rows = [json.loads(line) for d in runs for line in (d / "results.jsonl").open()]
+    rows = [json.loads(line) for run_dir in runs for line in (run_dir / "results.jsonl").open()]
     return exp.score(purposes.pop(), params, rows)
 
 

@@ -100,10 +100,10 @@ def scrub(text: str) -> str:
         at = text.find(marker)
         if at != -1:
             cut = min(cut, at)
-    out = text[:cut].rstrip()
-    if len(out) > _MAX_MESSAGE:
-        out = out[:_MAX_MESSAGE] + " [truncated]"
-    return out
+    shipped = text[:cut].rstrip()
+    if len(shipped) > _MAX_MESSAGE:
+        shipped = shipped[:_MAX_MESSAGE] + " [truncated]"
+    return shipped
 
 
 def shipped_form(record: logging.LogRecord) -> logging.LogRecord | None:
@@ -127,12 +127,12 @@ def shipped_form(record: logging.LogRecord) -> logging.LogRecord | None:
     if record.exc_info and record.exc_info[1] is not None:
         exc = record.exc_info[1]
         message = f"{message} [{type(exc).__name__}: {scrub(str(exc))[:300]}]"
-    out = copy.copy(record)
-    out.msg = scrub(message)
-    out.args = ()
-    out.exc_info = None
-    out.exc_text = None
-    return out
+    shipped = copy.copy(record)
+    shipped.msg = scrub(message)
+    shipped.args = ()
+    shipped.exc_info = None
+    shipped.exc_text = None
+    return shipped
 
 
 def log_level() -> int:
@@ -188,6 +188,7 @@ def _root_sampler(ratio: float) -> Any:
 
 
 def _shipping_handler(level: int, logger_provider: Any) -> logging.Handler:
+    """The OTLP log handler, shipping each record in its shipped_form."""
     from opentelemetry.sdk._logs import LoggingHandler
 
     class ShippingHandler(LoggingHandler):
@@ -340,6 +341,8 @@ def instrument_app(app: Any) -> None:
 
 
 def shutdown() -> None:
+    """Flush and close whatever init() built, so a stopping process does not
+    drop what it still holds."""
     for name, thing in (
         ("client", _client),
         ("tracer", _tracer_provider),
@@ -409,6 +412,8 @@ def untraced() -> Iterator[None]:
 
 
 def _props(properties: dict[str, Any] | None) -> dict[str, Any]:
+    """What every event and exception carries: where and on which release it
+    happened, and the trace it happened inside, under the caller's own."""
     return {
         "host": HOST,
         "instance": INSTANCE,
@@ -435,6 +440,8 @@ def capture(
 def capture_exception(
     exc: BaseException, distinct_id: str = SERVICE, properties: dict[str, Any] | None = None
 ) -> None:
+    """An exception with its traceback, grouped with its siblings in the
+    error tracker. Never raises, as capture does not."""
     if _client is None:
         return
     try:
