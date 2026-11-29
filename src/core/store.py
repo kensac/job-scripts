@@ -12,13 +12,13 @@ from __future__ import annotations
 
 import logging
 import os
-import socket
 from collections.abc import Callable
 from typing import Any, LiteralString, NamedTuple, cast
 
 from psycopg import Connection
 
 from core import query_instructions, verdict_reads
+from core.env import WORKER_NAME
 from core.pool import connection
 
 logger = logging.getLogger(__name__)
@@ -54,8 +54,6 @@ _INSERT_COLUMNS = [
     "page_fetch_id",
     "model_call_id",
 ]
-
-WORKER = os.environ.get("JOBTRACKER_WORKER_NAME") or socket.gethostname()
 
 # A batch item's call is in model_calls before any consumer writes an answer
 # from it (api.ai.batch_results.checkpoint records it with the receipt), keyed
@@ -154,7 +152,7 @@ def ai_result_row(
         "instructions": instructions,
         "parsed_json": parsed_json,
         "error": error,
-        "worker": WORKER,
+        "worker": WORKER_NAME,
         "batch_id": batch_id,
         "request_sha256": request_sha256,
         "page_fetch_id": page_fetch_id,
