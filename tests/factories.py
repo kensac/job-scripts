@@ -488,12 +488,12 @@ def change_receipt_responses(task_id: int, change, store=None) -> None:
     stored the way checkpoints store one: a member of a verified bundle in
     `store` (the shared store unless given)."""
     from api.ai import batch_results
-    from core.payloads.objects import put_values, shared_store
+    from core.payloads.objects import payload_digest, put_values, shared_store
 
     rows = db.query("SELECT * FROM batch_result_receipts WHERE task_id = %s", (task_id,))
     for row in batch_results.resolve_responses(rows):
         response = change(row["response"])
-        digest = batch_results.response_digest(response)
+        digest = payload_digest(response)
         [(bundle, size)] = put_values({digest: response}, store or shared_store()).values()
         db.execute(
             "UPDATE batch_result_receipts SET response = NULL, response_sha256 = %s, "

@@ -21,7 +21,6 @@ length either way.
 from __future__ import annotations
 
 import bisect
-import hashlib
 import logging
 import re
 from collections.abc import Iterable, Mapping, Sequence
@@ -33,7 +32,7 @@ from core.payloads.objects import (
     Link,
     PayloadStore,
     PayloadUnavailable,
-    encode_payload,
+    payload_digest,
     put_values,
     shared_store,
 )
@@ -68,14 +67,10 @@ class Fetch(NamedTuple):
     content: str | None = None
 
 
-def digest(text: str) -> str:
-    return hashlib.sha256(encode_payload(text)).hexdigest()
-
-
 def upload(texts: Iterable[str], store: PayloadStore | None = None) -> dict[str, Link]:
     """Each text's bundle link, keyed by the text's digest: uploaded and read
     back before this returns (PayloadStore.put_bundle). Outside transactions."""
-    values = {digest(text): text for text in texts if text}
+    values = {payload_digest(text): text for text in texts if text}
     if not values:
         return {}
     return put_values(values, store or shared_store(WRITE_TIMEOUT_SECONDS), PAGE_BUNDLE_MAX_BYTES)
@@ -205,7 +200,7 @@ def _reject_new(ids: Sequence[int], fetches: Sequence[Fetch]) -> None:
     fetches are judged here; the text's older fetches are the sweep's
     (tasks.page_text_judging), which also undoes what was derived from them."""
     texts = {
-        bytes.fromhex(digest(f.content)): f.content
+        bytes.fromhex(payload_digest(f.content)): f.content
         for f in fetches
         if f.status == "passed" and f.content and f.method not in BOARD_RECORDS
     }
@@ -239,12 +234,12 @@ def record_many(fetches: Sequence[Fetch]) -> list[int]:
             logger.warning("Object storage unavailable; %s page texts stored inline", len(texts))
     columns: list[list[Any]] = [[] for _ in range(8)]
     for f in fetches:
-        link = links.get(digest(f.content)) if f.content else None
+        link = links.get(payload_digest(f.content)) if f.content else None
         if link is None:
             stored: tuple[Any, ...] = (f.content, None, None, None, None)
         else:
             assert f.content is not None
-            stored = (None, bytes.fromhex(digest(f.content)), *link, len(f.content))
+            stored = (None, bytes.fromhex(payload_digest(f.content)), *link, len(f.content))
         for column, value in zip(columns, (f.url, f.status, f.method, *stored), strict=True):
             column.append(value)
     # One statement for the whole list. Ids come from the sequence in the

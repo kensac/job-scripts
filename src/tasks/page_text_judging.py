@@ -33,6 +33,7 @@ from typing import Any
 
 from api import db
 from core import page_fetches
+from core.payloads.objects import payload_digest
 from core.pool import connection
 from tasks.runtime import cancelled, checkpoint
 
@@ -102,7 +103,7 @@ def step(after: int, through: int) -> tuple[int, int, int]:
     unheld: list[tuple[bytes, dict[str, Any]]] = []
     for r in rows:
         if r["inline"] is not None:
-            sha = bytes.fromhex(page_fetches.digest(r["inline"]))
+            sha = bytes.fromhex(payload_digest(r["inline"]))
             inline[sha] = r["inline"]
             if r["status"] == "passed" and r["title"] is not None:
                 unheld.append((sha, r))

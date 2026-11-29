@@ -11,7 +11,6 @@ no reference is "the board never carried the text".
 
 from __future__ import annotations
 
-import hashlib
 import logging
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
@@ -27,6 +26,7 @@ from core.payloads.objects import (
     PayloadStore,
     PayloadUnavailable,
     encode_payload,
+    payload_digest,
     put_values,
 )
 from core.pool import connection, in_transaction, transaction
@@ -72,10 +72,6 @@ def resolve(
             row[field] = value
         resolved.append(row)
     return resolved
-
-
-def _digest(value: Any) -> str:
-    return hashlib.sha256(encode_payload(value)).hexdigest()
 
 
 def reference_columns(
@@ -157,7 +153,7 @@ def _reference_digest(value: Any) -> str | None:
     record that is not finite JSON stays inline, where the database refuses
     it as it always has."""
     try:
-        return _digest(value)
+        return payload_digest(value)
     except PayloadUnavailable:
         return None
 
@@ -228,7 +224,11 @@ def _externalize(urls: list[str], store: PayloadStore) -> list[str]:
     }
     try:
         links = put_values(
-            {_digest(rows[url][f]): rows[url][f] for url, fields in work.items() for f in fields},
+            {
+                payload_digest(rows[url][f]): rows[url][f]
+                for url, fields in work.items()
+                for f in fields
+            },
             store,
         )
     except PayloadUnavailable:
@@ -248,7 +248,7 @@ def _externalize(urls: list[str], store: PayloadStore) -> list[str]:
                 outcomes.append("changed")
             else:
                 for field in work[url]:
-                    digest = _digest(rows[url][field])
+                    digest = payload_digest(rows[url][field])
                     conn.execute(
                         f"UPDATE listings SET {field} = DEFAULT, {field}_sha256 = %s, "
                         f"{field}_object = %s, {field}_object_size = %s WHERE url = %s",

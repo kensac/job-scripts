@@ -12,7 +12,6 @@ already paid for. A consumer then takes each receipt exactly once
 from __future__ import annotations
 
 import dataclasses
-import hashlib
 import json
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -31,6 +30,7 @@ from core.payloads.objects import (
     PayloadUnavailable,
     bundle_groups,
     encode_payload,
+    payload_digest,
     put_values,
     shared_store,
 )
@@ -153,12 +153,6 @@ def output_tokens_of(response: dict[str, Any]) -> int | None:
     return tokens if type(tokens) is int else None
 
 
-def response_digest(response: dict[str, Any]) -> str:
-    """The SHA-256 of a response's stored bytes: its member name in a bundle
-    and its response_sha256 on the receipt."""
-    return hashlib.sha256(encode_payload(response)).hexdigest()
-
-
 def checkpoint(
     task_id: int,
     results: list[BatchResult],
@@ -195,17 +189,17 @@ def checkpoint(
     links: dict[str, Link] = {}
     if responses and data_level.behind(data_level.LEVEL) == 0:
         links = put_values(
-            {response_digest(response): response for response in responses},
+            {payload_digest(response): response for response in responses},
             store or shared_store(),
             cache=cache,
         )
     with db.transaction():
         for result, response in zip(results, responses, strict=True):
-            link = links.get(response_digest(response))
+            link = links.get(payload_digest(response))
             stored = (
                 (db.jsonb(response), None, None, None)
                 if link is None
-                else (None, bytes.fromhex(response_digest(response)), *link)
+                else (None, bytes.fromhex(payload_digest(response)), *link)
             )
             db.execute(
                 "INSERT INTO batch_result_receipts (provider_batch_id, custom_id, task_id, "

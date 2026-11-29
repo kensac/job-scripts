@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import datetime
 import re
 from urllib.parse import urlparse
 
 from core.fetching.boards.common import (
     Board,
     PartialPull,
+    iso_posted_timestamp,
     location_label,
     paced_get,
     paced_post,
@@ -50,12 +50,6 @@ def harri_board_of(url: str) -> tuple[Board, ...]:
         return ()
     slug = segments[0].lower()
     return (Board(f"https://{HARRI_GATEWAY}{HARRI_PROFILE}{slug}", slug),)
-
-
-def _harri_posted(text: str | None) -> int:
-    if not text:
-        return 0
-    return int(datetime.datetime.fromisoformat(text).timestamp())
 
 
 def _harri_posting_url(job: dict) -> str | None:
@@ -117,7 +111,7 @@ def read_harri(url: str, company: str) -> list[JobPosting]:
             j.get("aliasPosition") or (j.get("position") or {}).get("name"),
             places,
             _harri_posting_url(j),
-            _harri_posted(j.get("publishTime")),
+            iso_posted_timestamp(j.get("publishTime")),
             raw={
                 k: j.get(k)
                 for k in (

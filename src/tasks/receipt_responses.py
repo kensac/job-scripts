@@ -17,12 +17,13 @@ import logging
 from typing import Any
 
 from api import data_level, db
-from api.ai.batch_results import output_tokens_of, response_digest
+from api.ai.batch_results import output_tokens_of
 from core.payloads.objects import (
     BUNDLE_MAX_BYTES,
     MAX_CONNECTIONS,
     PayloadStore,
     encode_payload,
+    payload_digest,
     put_values,
     shared_store,
 )
@@ -74,7 +75,7 @@ def move(store: PayloadStore) -> int:
     rows = _step()
     if not rows:
         return 0
-    digests = [response_digest(row["response"]) for row in rows]
+    digests = [payload_digest(row["response"]) for row in rows]
     links = put_values(
         {digest: row["response"] for digest, row in zip(digests, rows, strict=True)}, store
     )

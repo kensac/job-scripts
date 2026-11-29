@@ -42,6 +42,13 @@ def encode_payload(value: Any) -> bytes:
         raise PayloadUnavailable("Payload is not finite JSON") from exc
 
 
+def payload_digest(value: Any) -> str:
+    """The hex SHA-256 of a value's canonical encoding: the name a bundle
+    member is stored and verified under, and a batch response's
+    response_sha256 on its receipt."""
+    return hashlib.sha256(encode_payload(value)).hexdigest()
+
+
 @dataclass(frozen=True)
 class PayloadRef:
     bucket: str
@@ -312,7 +319,7 @@ class PayloadStore:
         if member_sha256 not in members:
             raise PayloadUnavailable("Payload bundle has no such member")
         value = members[member_sha256]
-        if hashlib.sha256(encode_payload(value)).hexdigest() != member_sha256:
+        if payload_digest(value) != member_sha256:
             raise PayloadUnavailable("Payload bundle member integrity check failed")
         return value
 
