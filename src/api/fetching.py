@@ -1,3 +1,8 @@
+"""Fetch a posting's page: with a browser (fetch_page) or, where the engine
+config allows, without one (fetch_static), and recognise a block or
+interstitial page that says nothing about the posting (looks_blocked).
+"""
+
 from __future__ import annotations
 
 import asyncio

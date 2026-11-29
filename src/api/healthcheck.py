@@ -1,3 +1,5 @@
+"""The container healthcheck: exit 0 when this host's API answers /healthz."""
+
 import os
 import sys
 import urllib.request

@@ -1,3 +1,6 @@
+"""The shapes an app_config entry is declared with (ConfigKey) and the
+structured values some entries hold. See docs/agents/config-registry.md."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
