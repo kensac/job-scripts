@@ -9,7 +9,7 @@ export function createPanelShell({ prefs, surface, operation, getPanelUp, getSub
     if (!getPanelUp()) return;
     surface.paint(`
       <div class="head">
-        <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span><div><h3>Job Tracker</h3><span class="eyebrow">Apply assistant</span></div></div>
+        <div class="brand" data-jt-drag><button id="jt-drag" class="drag-handle" data-jt-drag aria-label="Move panel" title="Drag to move. Arrow keys move it; Shift moves it farther."><span aria-hidden="true">⠿</span></button><span class="brand-mark" aria-hidden="true">↗</span><div><h3>Job Tracker</h3><span class="eyebrow">Apply assistant</span></div></div>
         <div class="head-actions"><button id="jt-theme" aria-label="${escapeHtml(themeTitle(prefs.theme))}" title="${escapeHtml(themeTitle(prefs.theme))}">${themeIcon(prefs.theme)}</button>
         <button id="jt-min" aria-label="${prefs.collapsed ? "Expand panel" : "Minimise panel"}" aria-expanded="${!prefs.collapsed}" title="${prefs.collapsed ? "Expand" : "Minimise"}">${prefs.collapsed ? "+" : "−"}</button></div>
         <div id="jt-operation" role="status">${operationControls()}</div>
@@ -22,7 +22,7 @@ export function createPanelShell({ prefs, surface, operation, getPanelUp, getSub
           <label class="switch"><span><span class="setting-title">Draft unanswered text</span><span class="setting-description">Use AI for free-text questions too. Review before submitting.</span></span><input type="checkbox" role="switch" id="jt-ai-all" ${prefs.aiAll ? "checked" : ""}></label>
           <label class="switch"><span><span class="setting-title">Continue between pages</span><span class="setting-description">Advance after filling. Always stop before Submit.</span></span><input type="checkbox" role="switch" id="jt-advance" ${prefs.autoAdvance ? "checked" : ""}></label>
         </details>
-        <div class="panel-footer"><div id="jt-report">${REPORT_BUTTON}</div></div>
+        <div class="panel-footer"><div id="jt-report">${REPORT_BUTTON}</div><button id="jt-reset-pos" class="quiet">Reset panel position</button></div>
       </div>`, { theme: prefs.theme, collapsed: prefs.collapsed });
   };
 

@@ -62,6 +62,7 @@ function fakeDom() {
       // Placement measures layout, which this DOM has none of (ui/placement.js
       // has its own tests).
       placePanel: () => {},
+      createMover: () => ({ load: async () => {}, reset() {}, applyAnchor() {}, avoid() {}, placed: false }),
       addEventListener: () => {},
       requestAnimationFrame: () => {},
       ResizeObserver: class { observe() {} },

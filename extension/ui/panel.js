@@ -7,6 +7,7 @@
 import { mountAnswerReview } from "./answer-review";
 import { placePanel } from "./placement.js";
 import { toWorker } from "../runtime/worker";
+import { createMover } from "./mover.js";
 
 export function panelSurface() {
   const key = Symbol.for("job-tracker.panel");
@@ -69,10 +70,18 @@ export function panelSurface() {
         panel.addEventListener(type, (ev) => {
           const el = ev.target.closest("[id]");
           if (!el) return;
+          // Where the panel sits is this frame's own business.
+          if (el.id === "jt-drag") return;
+          if (el.id === "jt-reset-pos") {
+            if (type === "click") { mover.reset(); place(); }
+            return;
+          }
           onEvent({ type, id: el.id, values: values(panel) });
         });
       }
       attach();
+      mover = createMover({ panel, root, host });
+      void mover.load();
       // The corner is chosen again whenever what it is chosen from moves: the
       // page scrolls or resizes, or the panel's own size changes with what it
       // shows. One measure per frame at most.
@@ -80,13 +89,20 @@ export function panelSurface() {
       place = () => {
         if (queued) return;
         queued = true;
-        requestAnimationFrame(() => { queued = false; placePanel(panel, host); });
+        requestAnimationFrame(() => {
+          queued = false;
+          // A panel the person placed stays placed, clamped to the window;
+          // until then, the corner that covers fewer of the page's actions.
+          if (mover.placed) mover.applyAnchor();
+          else placePanel(panel, host);
+        });
       };
       addEventListener("scroll", place, { passive: true, capture: true });
       addEventListener("resize", place, { passive: true });
       new ResizeObserver(place).observe(panel);
     };
     let place = () => {};
+    let mover = null;
 
     // By id without a selector: a field's key is its own, and keys carry
     // colons and other characters a selector would have to escape.

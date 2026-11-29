@@ -66,7 +66,10 @@ const request=async msg=>{
  return {ok:true,json:{id:1}};
 };
 const store=new SubmissionStore(memory,request);
-window.chrome={storage:{local:{get:(_keys,cb)=>cb({theme:new URLSearchParams(location.search).get('theme')||'light'}),set:()=>{}}},runtime:{sendMessage:(msg,cb)=>{const pending=msg.kind==='submission'?store.handle(msg,{tab:{id:1},frameId:0,url:location.href}):request(msg); if(cb)pending.then(cb); return pending;},getURL:p=>'../../extension/public/'+p,getManifest:()=>({version:'preview'}),onMessage:{addListener:()=>{}}}};
+// The panel's per-site position lives in chrome.storage.local; here it is the
+// origin's localStorage, so a second tab of the preview sees what the first saved.
+const site=k=>typeof k==='string'&&k.startsWith('jt-pos:');
+window.chrome={storage:{local:{get:(keys,cb)=>{const out={theme:new URLSearchParams(location.search).get('theme')||'light'};for(const k of [keys].flat())if(site(k)&&localStorage.getItem(k))out[k]=JSON.parse(localStorage.getItem(k));cb(out);},set:values=>{for(const [k,v] of Object.entries(values))if(site(k))localStorage.setItem(k,JSON.stringify(v));},remove:k=>localStorage.removeItem(k)}},runtime:{sendMessage:(msg,cb)=>{const pending=msg.kind==='submission'?store.handle(msg,{tab:{id:1},frameId:0,url:location.href}):request(msg); if(cb)pending.then(cb); return pending;},getURL:p=>'../../extension/public/'+p,getManifest:()=>({version:'preview'}),onMessage:{addListener:()=>{}}}};
 const operation=new Operation(()=>location.href,()=>{});
 const adapter={host:'preview',ready:()=>mode!=='confirmed',read:async()=>mode==='empty'?[]:entries.map(e=>({...e,required:e.required||new URLSearchParams(location.search).get('required')===e.key,_el:document.getElementById(e.key)})),fill:async(f,v)=>{await operation.sleep(new URLSearchParams(location.search).has('slow')?500:0);if(f.kind==='file')return false;f._el.value=v;return true;},current:f=>f._el?.tagName==='SELECT'?f._el.selectedOptions[0]?.textContent||'':f._el?.value||'',submitButton:()=>document.getElementById('demo-submit'),submitted:()=>mode==='confirmed'};
 document.getElementById('demo-form').onsubmit=event=>{event.preventDefault();setTimeout(()=>location.href=location.pathname+'?state=confirmed&fail=1',100);};
