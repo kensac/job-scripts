@@ -169,6 +169,61 @@ _DERIVED_FACTS: dict[str, Callable[[Profile], str]] = {
 }
 
 
+_MONTHS = (
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+)
+
+
+def date_part(text: str | None, part: str) -> str:
+    """The month name or the four-digit year in a profile date as people
+    write it ("August 2022", "Aug 2022", "2022-08", "08/2022"), "" when it
+    does not say."""
+    if not text:
+        return ""
+    low = text.lower()
+    if part == "year":
+        found = re.search(r"\b(19|20)\d{2}\b", low)
+        return found.group(0) if found else ""
+    for name in _MONTHS:
+        if re.search(rf"\b{name[:3]}", low):
+            return name.capitalize()
+    numeric = re.search(r"\b(\d{4})-(\d{1,2})\b|\b(\d{1,2})/(\d{4})\b", low)
+    if numeric:
+        month = int(numeric.group(2) or numeric.group(3))
+        if 1 <= month <= 12:
+            return _MONTHS[month - 1].capitalize()
+    return ""
+
+
+# A repeated education entry's date selects, as Greenhouse's current boards
+# name them: start-month--0, end-year--1. Index N is the profile's Nth row.
+_EDUCATION_DATE_KEY = re.compile(r"^(start|end)-(month|year)--(\d+)$")
+
+
+def education_date(profile: Profile, key: str) -> str | None:
+    """The profile's answer for an education date field by its key, "" when
+    the row or the date is missing, None when the key is not one."""
+    found = _EDUCATION_DATE_KEY.match(key)
+    if not found:
+        return None
+    edge, part, index = found.group(1), found.group(2), int(found.group(3))
+    if index >= len(profile.education):
+        return ""
+    row = profile.education[index]
+    return date_part(row.start if edge == "start" else row.end, part)
+
+
 def profile_value(profile: Profile, fact: str) -> str:
     """The profile's answer for a fact, "" when it has none. A few facts are
     not on the profile: consent (always given), today's date, "yes" (a

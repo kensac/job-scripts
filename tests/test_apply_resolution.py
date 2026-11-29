@@ -285,3 +285,58 @@ def test_a_page_with_no_matching_posting_has_no_drafts(client, user_headers):
         headers=user_headers,
     ).json()
     assert got["job"] is None and got["drafts"] == []
+
+
+def test_education_dates_come_from_the_profiles_rows(client, user_headers):
+    """Greenhouse's education date selects were left to the model, which
+    filled July 2026 for a degree begun August 2022 and left the end blank
+    (2026-11-29). They are the profile's education rows, by index."""
+    from api.apply.profile import date_part
+
+    profile = {
+        **ada_profile(),
+        "education": [
+            {"school": "Penn State", "start": "August 2022", "end": "May 2026"},
+            {"school": "Community College", "start": "2020-09", "end": "06/2022"},
+        ],
+    }
+    assert client.put("/v1/user/profile", json=profile, headers=user_headers).status_code == 200
+    months = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ]
+    fields = [
+        {"key": "start-month--0", "label": "Start date month", "kind": "select", "options": months},
+        {"key": "start-year--0", "label": "Start date year", "kind": "number"},
+        {"key": "end-month--0", "label": "End date month", "kind": "select", "options": months},
+        {"key": "end-year--0", "label": "End date year", "kind": "number"},
+        {"key": "end-month--1", "label": "End date month", "kind": "select", "options": months},
+        {"key": "start-year--2", "label": "Start date year", "kind": "number"},
+    ]
+    got = {
+        f["key"]: (f["rung"], f["value"])
+        for f in client.post(
+            "/v1/user/apply/resolve",
+            json={"url": "https://job-boards.greenhouse.io/x/jobs/1", "fields": fields},
+            headers=user_headers,
+        ).json()["fields"]
+    }
+    assert got["start-month--0"] == ("profile", "August")
+    assert got["start-year--0"] == ("profile", "2022")
+    assert got["end-month--0"] == ("profile", "May")
+    assert got["end-year--0"] == ("profile", "2026")
+    assert got["end-month--1"] == ("profile", "June")
+    # No third row: left for the person, never guessed.
+    assert got["start-year--2"] == ("", None)
+    assert date_part("Aug 2022", "month") == "August"
+    assert date_part("Summer 2024", "month") == ""
