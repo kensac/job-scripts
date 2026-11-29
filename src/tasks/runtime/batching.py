@@ -103,10 +103,14 @@ def park_awaiting_batch(task_id: int, batch_ids: list[str]) -> bool:
 
 @dataclasses.dataclass(frozen=True)
 class BatchProvenance:
+    """The model a collected run's batches were submitted on, read from their
+    stored rows: None when they disagree or none was recorded."""
+
     model: str | None
 
 
 def _batch_metadata(task_id: int, batch_ids: list[str]) -> dict[str, dict]:
+    """The stored row of each of the task's batches, by provider batch id."""
     return {
         row["provider_batch_id"]: row
         for row in db.query(
@@ -419,6 +423,7 @@ def _mark_exhausted_results(results: list[BatchResult]) -> None:
 
 
 def pending_batch_ids(task_id: int) -> list[str]:
+    """The provider batches the task submitted and has not yet collected."""
     row = db.query_one("SELECT payload->'batch_ids' AS ids FROM tasks WHERE id = %s", (task_id,))
     return list(row["ids"]) if row and row["ids"] else []
 
@@ -436,6 +441,10 @@ def resume_parked(task_id: int) -> None:
 
 
 def has_batch_work(task_id: int) -> bool:
+    """True when the task has paid batch work to collect rather than new work
+    to submit: batches still pending, a checkpointed collection, or result
+    receipts already stored. A handler that sees it skips selection and
+    submission and only collects."""
     row = db.query_one(
         "SELECT payload->'batch_ids' AS ids, "
         "payload->'batch_collection_checkpointed' AS collected FROM tasks WHERE id=%s",
