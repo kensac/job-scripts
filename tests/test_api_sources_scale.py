@@ -111,9 +111,10 @@ def test_the_queue_cuts_to_one_board_and_the_requests_badge_counts_everything(
             (uid, f"https://board{i}.example.com"),
         )
     page = client.get(
-        "/v1/admin/source-requests", params={"status": "open", "limit": 2}, headers=admin_headers
+        "/v1/admin/source-requests", params={"status": "open", "first": 2}, headers=admin_headers
     ).json()
-    assert len(page["rows"]) == 2 and page["has_more"] is True and page["total"] == 3
+    assert len(page["nodes"]) == 2
+    assert page["page_info"]["has_next_page"] is True and page["total_count"] == 3
 
 
 def test_a_batch_drill_down_is_paged(client, admin_headers):

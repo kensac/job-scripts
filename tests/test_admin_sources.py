@@ -4,7 +4,7 @@ from api import db
 from tests.factories import user_id_for_subject
 
 
-def test_admin_source_requests_pagination(client, admin_headers, user_headers):
+def test_admin_source_requests_are_a_connection(client, admin_headers, user_headers):
     uid = user_id_for_subject("test-user")
     for i in range(3):
         db.execute(
@@ -13,20 +13,50 @@ def test_admin_source_requests_pagination(client, admin_headers, user_headers):
         )
 
     page1 = client.get(
-        "/v1/admin/source-requests", params={"status": "open", "limit": 2}, headers=admin_headers
+        "/v1/admin/source-requests", params={"status": "open", "first": 2}, headers=admin_headers
     )
     data1 = page1.json()
-    assert len(data1["rows"]) == 2
-    assert data1["has_more"] is True
+    assert [r["url"] for r in data1["nodes"]] == [
+        "https://board2.example.com",
+        "https://board1.example.com",
+    ]
+    assert data1["page_info"]["has_next_page"] is True
 
+    # A request made between the two reads is newer than the cursor, so the
+    # next page neither repeats a row nor shifts one past the end.
+    db.execute(
+        "INSERT INTO source_requests (user_id, url) VALUES (%s, 'https://board3.example.com')",
+        (uid,),
+    )
     page2 = client.get(
         "/v1/admin/source-requests",
-        params={"status": "open", "limit": 2, "offset": 2},
+        params={"status": "open", "first": 2, "after": data1["page_info"]["end_cursor"]},
         headers=admin_headers,
     )
     data2 = page2.json()
-    assert len(data2["rows"]) == 1
-    assert data2["has_more"] is False
+    assert [r["url"] for r in data2["nodes"]] == ["https://board0.example.com"]
+    assert data2["page_info"]["has_next_page"] is False
+    assert data2["total_count"] == 4
+
+    other = client.get(
+        "/v1/admin/source-requests",
+        params={"status": "all", "first": 2, "after": data1["page_info"]["end_cursor"]},
+        headers=admin_headers,
+    )
+    assert other.status_code == 400
+
+    # The deployed admin pages still page by offset until they read the
+    # connection; the same order serves them.
+    legacy = client.get(
+        "/v1/admin/source-requests",
+        params={"status": "open", "limit": 2, "offset": 2},
+        headers=admin_headers,
+    ).json()
+    assert [r["url"] for r in legacy["rows"]] == [
+        "https://board1.example.com",
+        "https://board0.example.com",
+    ]
+    assert legacy["has_more"] is False and legacy["total"] == 4
 
 
 def test_delete_source_refuses_while_in_use_then_succeeds(client, admin_headers):

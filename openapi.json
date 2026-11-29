@@ -15692,6 +15692,7 @@
     "/v1/admin/source-requests": {
       "get": {
         "summary": "List Source Requests",
+        "description": "The `first` requests after the cursor `after`. Without either, `limit`\nand `offset` page the same order for the client that still sends them.",
         "operationId": "list_source_requests_v1_admin_source_requests_get",
         "parameters": [
           {
@@ -15718,6 +15719,40 @@
                 }
               ],
               "title": "User"
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
             }
           },
           {
@@ -56166,6 +56201,20 @@
             "type": "array",
             "title": "Filterable"
           },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/RequestedSource"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/RequestedSource"
@@ -56186,12 +56235,15 @@
         "required": [
           "filters",
           "filterable",
+          "nodes",
+          "page_info",
+          "total_count",
           "rows",
           "has_more",
           "total"
         ],
         "title": "RequestedSources",
-        "description": "`total` counts the whole selection, not the page. The Requests badge\nonce showed the page size as the queue count."
+        "description": "A connection (api.connections), newest request first. `total_count`\ncounts the whole selection, not the page. The Requests badge once showed\nthe page size as the queue count.\n\n`rows`, `has_more` and `total` are the same page under the offset paging\nthis route used to serve, kept while the deployed admin pages read them.\nThey go once those pages read the connection."
       },
       "ResolveAction": {
         "properties": {
