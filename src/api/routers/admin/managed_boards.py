@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import datetime
-from typing import Annotated
+from dataclasses import dataclass
+from typing import Annotated, NamedTuple
 
 from fastapi import APIRouter, Depends
 from psycopg.errors import UniqueViolation
@@ -21,13 +22,22 @@ from core.screening import TitleGateConfig
 
 router = APIRouter()
 
+
+class _BootstrapBoard(NamedTuple):
+    slug: str
+    execution_mode: str
+    name: str
+    description: str
+    prompt: str
+
+
 _BOOTSTRAP_MODEL = "gpt-6-luna"
 _BOOTSTRAP_CRITERIA = Criteria(
     max_age_days=7,
     included_locations=["United States", "Canada", "Remote"],
 )
-_BOOTSTRAP_DEFINITIONS = (
-    (
+_BOOTSTRAP_BOARDS = (
+    _BootstrapBoard(
         "software-engineering-internships",
         "managed_filter",
         "Tech Internships",
@@ -35,7 +45,7 @@ _BOOTSTRAP_DEFINITIONS = (
         """Managed board bootstrap prompt v2.
 Include only internship opportunities in software engineering, product management, data, infrastructure, machine learning, or closely adjacent technical or product roles at technology or technology-adjacent companies. Exclude PhD or doctoral opportunities, full-time, new-grad, entry-level, apprenticeship, clearly unrelated functions, and opportunities whose career stage or role family is unclear.""",
     ),
-    (
+    _BootstrapBoard(
         "software-engineering-new-grad",
         "managed_filter",
         "Tech New Grad",
@@ -43,7 +53,7 @@ Include only internship opportunities in software engineering, product managemen
         """Managed board bootstrap prompt v2.
 Include only full-time entry-level or new-graduate opportunities in software engineering, product management, data, infrastructure, machine learning, or closely adjacent technical or product roles at technology or technology-adjacent companies. Exclude internships, apprenticeships, experienced roles, clearly unrelated functions, and opportunities whose career stage or role family is unclear.""",
     ),
-    (
+    _BootstrapBoard(
         "kanishks-job-list",
         "sponsor_filter_reuse",
         "Kanishk's Job List",
@@ -240,23 +250,22 @@ def _require_board(board_id: int, *, lock: bool = False) -> ManagedBoard:
 
 def _matches_bootstrap_definition(
     board: ManagedBoard,
+    definition: _BootstrapBoard,
     *,
-    name: str,
-    description: str,
     sponsor_user_id: int,
-    prompt: str,
-    execution_mode: str,
     criteria_json: dict,
     sources: list[str],
 ) -> bool:
+    """Whether a board already at a bootstrap slug is still the untouched
+    draft bootstrap would have created."""
     return (
-        board.name == name
-        and board.description == description
+        board.name == definition.name
+        and board.description == definition.description
         and board.sponsor_user_id == sponsor_user_id
-        and board.prompt == prompt
-        and board.prompt_hash == compute_filter_hash(prompt, "filter")
+        and board.prompt == definition.prompt
+        and board.prompt_hash == compute_filter_hash(definition.prompt, "filter")
         and board.requested_model == _BOOTSTRAP_MODEL
-        and board.execution_mode == execution_mode
+        and board.execution_mode == definition.execution_mode
         and board.on_ambiguous == "filter"
         and board.fail_closed is True
         and board.criteria.model_dump(mode="json") == criteria_json
@@ -265,6 +274,35 @@ def _matches_bootstrap_definition(
         and board.published is False
         and board.revision == 1
     )
+
+
+def _insert_bootstrap_board(
+    definition: _BootstrapBoard, *, sponsor_user_id: int, criteria_json: dict, sources: list[str]
+) -> ManagedBoard:
+    """Create one bootstrap board as an unpublished draft over `sources`."""
+    row = db.query_one_as(
+        _Id,
+        "INSERT INTO managed_boards "
+        "(slug, name, description, sponsor_user_id, prompt, prompt_hash, requested_model, execution_mode, "
+        "on_ambiguous, fail_closed, criteria) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'filter', true, %s) RETURNING id",
+        (
+            definition.slug,
+            definition.name,
+            definition.description,
+            sponsor_user_id,
+            definition.prompt,
+            compute_filter_hash(definition.prompt, "filter"),
+            _BOOTSTRAP_MODEL,
+            definition.execution_mode,
+            db.jsonb(criteria_json),
+        ),
+    )
+    assert row is not None
+    source_selection.set_board_sources(row.id, sources)
+    board = _read_board(row.id)
+    assert board is not None
+    return board
 
 
 def _validate_patch_fields(fields: dict) -> None:
@@ -300,9 +338,18 @@ def _require_board_has_sources(board_id: int) -> None:
         raise refuse(400, "NO_SOURCES", "a published board needs a source")
 
 
-def _prepare_patch_update(
-    existing: ManagedBoard, body: ManagedBoardPatch, fields: dict
-) -> tuple[dict, int, int | None]:
+@dataclass(frozen=True)
+class _BoardPatch:
+    """The columns a patch writes, with the revisions it moves the board to.
+    The public revision advances only when the board was published before the
+    patch or is published by it."""
+
+    columns: dict
+    revision: int
+    public_revision: int | None
+
+
+def _board_patch(existing: ManagedBoard, body: ManagedBoardPatch, fields: dict) -> _BoardPatch:
     # Read from the body, not `fields`: model_dump turned the nested models
     # in `fields` into plain dicts. A null title_gate clears the gate.
     criteria = body.criteria if body.criteria is not None else existing.criteria
@@ -311,7 +358,7 @@ def _prepare_patch_update(
     effective_published = fields.get("published", existing.published)
     prompt = fields.get("prompt", existing.prompt)
     on_ambiguous = fields.get("on_ambiguous", existing.on_ambiguous)
-    updated = {
+    columns = {
         **fields,
         "criteria": db.jsonb(criteria.model_dump(mode="json")),
         "title_gate": db.jsonb(title_gate.model_dump(mode="json"))
@@ -320,12 +367,14 @@ def _prepare_patch_update(
         "prompt_hash": compute_filter_hash(prompt, on_ambiguous),
         "published": effective_published,
     }
-    next_revision = existing.revision + 1
     advance_public = existing.published or effective_published != existing.published
-    next_public_revision = (
-        (existing.public_revision or 0) + 1 if advance_public else existing.public_revision
+    return _BoardPatch(
+        columns=columns,
+        revision=existing.revision + 1,
+        public_revision=(
+            (existing.public_revision or 0) + 1 if advance_public else existing.public_revision
+        ),
     )
-    return updated, next_revision, next_public_revision
 
 
 _LISTED_COLS = (
@@ -362,48 +411,27 @@ def bootstrap_managed_boards(
         ]
         criteria_json = _BOOTSTRAP_CRITERIA.model_dump(mode="json")
         boards: list[ManagedBoard] = []
-        for slug, execution_mode, name, description, prompt in _BOOTSTRAP_DEFINITIONS:
+        for definition in _BOOTSTRAP_BOARDS:
             board = db.query_one_as(
                 ManagedBoard,
                 f"SELECT {_BOARD_COLS} FROM managed_boards b WHERE b.slug = %s FOR UPDATE",
-                (slug,),
+                (definition.slug,),
             )
-            if board is not None:
-                if not _matches_bootstrap_definition(
-                    board,
-                    name=name,
-                    description=description,
+            if board is None:
+                board = _insert_bootstrap_board(
+                    definition,
                     sponsor_user_id=user.id,
-                    prompt=prompt,
-                    execution_mode=execution_mode,
                     criteria_json=criteria_json,
                     sources=sources,
-                ):
-                    raise refuse(409, "BOOTSTRAP_DRIFT", f"{slug} differs from bootstrap v2")
-                boards.append(board)
-                continue
-            row = db.query_one_as(
-                _Id,
-                "INSERT INTO managed_boards "
-                "(slug, name, description, sponsor_user_id, prompt, prompt_hash, requested_model, execution_mode, "
-                "on_ambiguous, fail_closed, criteria) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'filter', true, %s) RETURNING id",
-                (
-                    slug,
-                    name,
-                    description,
-                    user.id,
-                    prompt,
-                    compute_filter_hash(prompt, "filter"),
-                    _BOOTSTRAP_MODEL,
-                    execution_mode,
-                    db.jsonb(criteria_json),
-                ),
-            )
-            assert row is not None
-            source_selection.set_board_sources(row.id, sources)
-            board = _read_board(row.id)
-            assert board is not None
+                )
+            elif not _matches_bootstrap_definition(
+                board,
+                definition,
+                sponsor_user_id=user.id,
+                criteria_json=criteria_json,
+                sources=sources,
+            ):
+                raise refuse(409, "BOOTSTRAP_DRIFT", f"{definition.slug} differs from bootstrap v2")
             boards.append(board)
     return ManagedBoards(boards=boards)
 
@@ -508,15 +536,14 @@ def patch_managed_board(
                 "managed board changed; reload it before saving",
                 current_revision=existing.revision,
             )
-        updated, next_revision, next_public_revision = _prepare_patch_update(existing, body, fields)
-        if "slug" in updated:
-            _lock_and_check_slug(board_id, updated["slug"])
-        sources = _validate_sources(requested_sources) if requested_sources is not None else None
-        if sources is not None:
-            source_selection.set_board_sources(board_id, sources)
-        if updated["published"]:
+        patch = _board_patch(existing, body, fields)
+        if "slug" in patch.columns:
+            _lock_and_check_slug(board_id, patch.columns["slug"])
+        if requested_sources is not None:
+            source_selection.set_board_sources(board_id, _validate_sources(requested_sources))
+        if patch.columns["published"]:
             _require_board_has_sources(board_id)
-        assignments = ", ".join(f"{key} = %({key})s" for key in updated)
+        assignments = ", ".join(f"{key} = %({key})s" for key in patch.columns)
         db.execute(
             f"UPDATE managed_boards SET {assignments}, revision = %(next_revision)s, "
             "public_revision = %(next_public_revision)s, "
@@ -527,9 +554,9 @@ def patch_managed_board(
             "updated_at = now() WHERE id = %(board_id)s",
             {
                 "board_id": board_id,
-                "next_revision": next_revision,
-                "next_public_revision": next_public_revision,
-                **updated,
+                "next_revision": patch.revision,
+                "next_public_revision": patch.public_revision,
+                **patch.columns,
             },
         )
         board = _read_board(board_id)
