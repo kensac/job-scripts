@@ -1,3 +1,14 @@
+"""Batch requests and results held durably across a task's provider batches.
+
+A paid batch moves through three records. Each request is frozen as a snapshot
+before submission (snapshot_specs), so what was asked is evidence that does
+not depend on the code that later reads the answer. Each collected result is
+written as a receipt before its provider batch stops being pending
+(checkpoint), so a crash between collecting and consuming loses nothing
+already paid for. A consumer then takes each receipt exactly once
+(consume_result, consume_results), recording its outcome.
+"""
+
 from __future__ import annotations
 
 import dataclasses
@@ -27,6 +38,8 @@ from core.pool import in_transaction
 
 
 def _encoded(spec: BatchSpec) -> bytes:
+    """The stored bytes of a request, without the fields a plain Responses
+    request leaves at their defaults."""
     snapshot = dataclasses.asdict(spec)
     if spec.endpoint == "/v1/responses":
         snapshot.pop("endpoint")
@@ -36,7 +49,8 @@ def _encoded(spec: BatchSpec) -> bytes:
 
 
 def snapshot_of(spec: BatchSpec) -> Any:
-    # The stored form is JSON, so freeze and verify the value JSON gives back.
+    """The request as it will be stored. The stored form is JSON, so this is
+    the value JSON gives back, which is what is frozen and verified."""
     return json.loads(_encoded(spec))
 
 
@@ -57,13 +71,7 @@ def snapshot_specs(task_id: int, specs: list[BatchSpec]) -> list[BatchSpec]:
     for spec in specs:
         if spec.custom_id not in existing:
             fresh.setdefault(spec.custom_id, snapshot_of(spec))
-    refs: dict[str, dict[str, Any]] = {}
-    if fresh:
-        store = PayloadStore.from_env()
-        with ThreadPoolExecutor(max_workers=MAX_CONNECTIONS) as executor:
-            groups = bundle_groups(fresh.items(), lambda item: len(encode_payload(item[1])))
-            for uploaded in executor.map(store.put_bundle, map(dict, groups)):
-                refs.update({name: dataclasses.asdict(ref) for name, ref in uploaded.items()})
+    refs = _upload_snapshots(fresh) if fresh else {}
     rows = []
     written: set[str] = set()
     with db.transaction():
@@ -111,7 +119,21 @@ def snapshot_specs(task_id: int, specs: list[BatchSpec]) -> list[BatchSpec]:
     return frozen
 
 
+def _upload_snapshots(fresh: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Upload new snapshots as verified bundles, concurrently; each request's
+    member reference by custom_id."""
+    refs: dict[str, dict[str, Any]] = {}
+    store = PayloadStore.from_env()
+    with ThreadPoolExecutor(max_workers=MAX_CONNECTIONS) as executor:
+        groups = bundle_groups(fresh.items(), lambda item: len(encode_payload(item[1])))
+        for uploaded in executor.map(store.put_bundle, map(dict, groups)):
+            refs.update({name: dataclasses.asdict(ref) for name, ref in uploaded.items()})
+    return refs
+
+
 def _response(result: BatchResult, vectors: PayloadRef | None) -> dict[str, Any]:
+    """The receipt's response object for one result; an embedding's vectors
+    are held by reference, never inline."""
     response: dict[str, Any] = {
         "text": result.text,
         "usage": result.usage,
@@ -124,12 +146,16 @@ def _response(result: BatchResult, vectors: PayloadRef | None) -> dict[str, Any]
 
 
 def output_tokens_of(response: dict[str, Any]) -> int | None:
+    """The output token count a response reports, or None when it reports no
+    integer count."""
     usage = response.get("usage")
     tokens = usage.get("output_tokens") if isinstance(usage, dict) else None
     return tokens if type(tokens) is int else None
 
 
 def response_digest(response: dict[str, Any]) -> str:
+    """The SHA-256 of a response's stored bytes: its member name in a bundle
+    and its response_sha256 on the receipt."""
     return hashlib.sha256(encode_payload(response)).hexdigest()
 
 
@@ -242,6 +268,8 @@ def resolve_responses(
 
 
 def response_payload(response: dict[str, Any], store: PayloadStore | None = None) -> dict[str, Any]:
+    """A stored response as BatchResult fields, with embedding vectors read
+    back from their object."""
     payload = dict(response)
     reference = payload.pop("embedding_vectors_ref", None)
     if reference is not None:
@@ -252,6 +280,8 @@ def response_payload(response: dict[str, Any], store: PayloadStore | None = None
 
 
 def unconsumed(task_id: int, cache: BundleCache | None = None) -> list[BatchResult]:
+    """Every receipt of the task not yet consumed, as a BatchResult carrying
+    the request it answers, in (provider batch, custom_id) order."""
     cache = {} if cache is None else cache
     rows = db.query(
         f"SELECT r.*, {request_snapshots.REF} AS snapshot_ref FROM batch_result_receipts r "
@@ -274,6 +304,7 @@ def unconsumed(task_id: int, cache: BundleCache | None = None) -> list[BatchResu
 
 
 def has_results(task_id: int) -> bool:
+    """Whether the task has checkpointed any result, consumed or not."""
     return bool(
         db.query_one(
             "SELECT 1 FROM batch_result_receipts WHERE task_id=%s LIMIT 1",
@@ -284,12 +315,22 @@ def has_results(task_id: int) -> bool:
 
 @dataclasses.dataclass
 class Receipt:
+    """A consumer's view of one receipt. pending is False when the result was
+    already consumed (or came earlier in the same chunk), and the consumer
+    must not apply it again; the consumer sets outcome, which is stored when
+    the receipt is acknowledged."""
+
     pending: bool
     outcome: str = "processed"
 
 
 @contextmanager
 def consume_result(task_id: int, result: BatchResult) -> Iterator[Receipt]:
+    """Consume one checkpointed result exactly once.
+
+    The receipt row stays locked for the block, which runs inside the same
+    transaction as the acknowledgement, so the consumer's writes and the
+    receipt's outcome commit together or not at all."""
     with db.transaction():
         row = db.query_one(
             "SELECT outcome FROM batch_result_receipts WHERE provider_batch_id=%s AND custom_id=%s "
@@ -356,6 +397,7 @@ def consume_results(task_id: int, results: list[BatchResult]) -> Iterator[list[R
 
 
 def outcome_counts(task_id: int) -> dict[str, int]:
+    """How many of the task's consumed receipts ended in each outcome."""
     return {
         row["outcome"]: row["count"]
         for row in db.query(
@@ -367,6 +409,8 @@ def outcome_counts(task_id: int) -> dict[str, int]:
 
 
 def progress_counts(task_id: int, successful: tuple[str, ...] = ("written",)) -> tuple[int, int]:
+    """(results consumed with a `successful` outcome, total): the total is the
+    larger of the results consumed and the requests submitted."""
     counts = outcome_counts(task_id)
     submitted = db.query_one(
         "SELECT COUNT(*) AS count FROM batch_requests WHERE task_id=%s", (task_id,)

@@ -1,3 +1,13 @@
+"""One structured model call, and the settings that choose it.
+
+The provider and model catalog projected from core.providers, the per-call
+AIConfig a person's settings resolve to, validation of the parameters a person
+may set, and parse(): one live request through the provider's declared wire,
+parsed into a Pydantic model, with its call counted and its cost metered.
+Batched calls go through core.batch; their results are stored by
+api.ai.batch_results.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -22,13 +32,13 @@ DEFAULT_MODELS: dict[str, str | None] = {
 } | {"openai_compatible": None}
 
 # The server's own workhorse model. Separate from DEFAULT_MODELS because that
-# map is legitimately nullable - openai_compatible has no default, the user
-# supplies one - while the internal batch paths need a concrete model and
+# map is legitimately nullable (openai_compatible has no default, the user
+# supplies one), while the internal batch paths need a concrete model and
 # should not each re-assert that this particular entry is not None.
 DEFAULT_OPENAI_MODEL: str = providers.PROVIDERS["openai"].models[0].name
 
 # Shown in the UI model picker; openai_compatible accepts any model string.
-# Projected from the registry rather than maintained beside it - a second list
+# Projected from the registry rather than maintained beside it: a second list
 # of models is a second list to forget to update.
 MODEL_CATALOG: dict[str, list[dict[str, str]]] = {
     name: [{"model": m.name, "note": m.note} for m in p.models if m.selectable]
@@ -41,17 +51,18 @@ MODEL_CATALOG: dict[str, list[dict[str, str]]] = {
 OWNER_KEY_MODELS = set(env_list("JOBTRACKER_OWNER_KEY_MODELS", "gpt-5-nano,gpt-5-mini,gpt-6-luna"))
 
 
-def owner_models(unlimited: bool) -> list:
-    """Models usable on the server's keys: everything for unlimited users,
-    the allowlist for budgeted ones - per provider with a key configured."""
-    out = []
+def owner_models(unlimited: bool) -> list[str]:
+    """Models usable on the server's keys, sorted: everything for unlimited
+    users, the allowlist for budgeted ones, from each provider with a key
+    configured."""
+    usable = []
     for provider in providers.PROVIDERS:
         if not routing.server_key(provider):
             continue
-        for m in MODEL_CATALOG[provider]:
-            if unlimited or m["model"] in OWNER_KEY_MODELS:
-                out.append(m["model"])
-    return sorted(out)
+        for entry in MODEL_CATALOG[provider]:
+            if unlimited or entry["model"] in OWNER_KEY_MODELS:
+                usable.append(entry["model"])
+    return sorted(usable)
 
 
 def _declared_efforts(provider: str, model: str | None) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -68,7 +79,7 @@ def _declared_efforts(provider: str, model: str | None) -> tuple[tuple[str, ...]
         return declared.reasoning.accepts, declared.reasoning.rejects
     if model:
         # A named model this registry has never heard of: validate nothing and
-        # let the provider answer. This is the case the rule exists for - a
+        # let the provider answer. This is the case the rule exists for: a
         # model that shipped after the table was last read must not be blocked
         # by the table's ignorance.
         return (), ()
@@ -83,6 +94,9 @@ def _declared_efforts(provider: str, model: str | None) -> tuple[tuple[str, ...]
 
 @dataclass
 class AIConfig:
+    """Everything one model call needs: who serves it, with whose key, which
+    model and parameters, and what was substituted on the way."""
+
     provider: str
     api_key: str
     key_source: str
@@ -108,7 +122,7 @@ class AIConfig:
 
 
 def validate_params(provider: str, params: dict[str, Any], model: str | None = None) -> str | None:
-    """Returns an error message, or None when valid.
+    """The reason `params` cannot be used with this provider, or None.
 
     `model` is optional because the settings route does not always know it. When
     it is given and declared, the reasoning value is checked against that
@@ -131,8 +145,8 @@ def validate_params(provider: str, params: dict[str, Any], model: str | None = N
         if accepts and value not in accepts:
             return f"{key} must be one of {accepts}"
     if "max_output_tokens" in params:
-        v = params["max_output_tokens"]
-        if not isinstance(v, int) or not 256 <= v <= 64000:
+        max_output = params["max_output_tokens"]
+        if not isinstance(max_output, int) or not 256 <= max_output <= 64000:
             return "max_output_tokens must be an integer between 256 and 64000"
     if "temperature" in params:
         known = providers.PROVIDERS.get(provider)
@@ -141,13 +155,13 @@ def validate_params(provider: str, params: dict[str, Any], model: str | None = N
         )
         if not supported:
             return "temperature is not supported for this provider"
-        v = params["temperature"]
-        if not isinstance(v, (int, float)) or not 0 <= v <= 2:
+        temperature = params["temperature"]
+        if not isinstance(temperature, (int, float)) or not 0 <= temperature <= 2:
             return "temperature must be between 0 and 2"
     return None
 
 
-def _usage_tuple(
+def _usage_counts(
     prompt: int,
     completion: int,
     total: int,
@@ -155,8 +169,12 @@ def _usage_tuple(
     cache_write: int | None = None,
     reasoning: int = 0,
 ) -> dict[str, int | None]:
-    """Cached and reasoning tokens are SUBSETS of prompt and completion
-    respectively, not additions - they are reported so spend can be attributed,
+    """The token counts every call records, with zero for a count the
+    provider left out. cache_write stays None when the provider does not
+    report it at all.
+
+    Cached and reasoning tokens are SUBSETS of prompt and completion
+    respectively, not additions: they are reported so spend can be attributed,
     never summed into the total."""
     return {
         "prompt_tokens": prompt or 0,
@@ -169,17 +187,18 @@ def _usage_tuple(
 
 
 def batch_usage(usage: dict | None) -> dict[str, int | None]:
+    """The token counts of one batch result line, from its Responses-shaped
+    usage object; empty when the line reported none."""
     if not usage:
         return {}
-    values = usage
-    details = values.get("input_tokens_details") or {}
-    return _usage_tuple(
-        values.get("input_tokens", 0),
-        values.get("output_tokens", 0),
-        values.get("total_tokens", 0),
+    details = usage.get("input_tokens_details") or {}
+    return _usage_counts(
+        usage.get("input_tokens", 0),
+        usage.get("output_tokens", 0),
+        usage.get("total_tokens", 0),
         details.get("cached_tokens", 0),
         details.get("cache_write_tokens") if "cache_write_tokens" in details else None,
-        (values.get("output_tokens_details") or {}).get("reasoning_tokens", 0),
+        (usage.get("output_tokens_details") or {}).get("reasoning_tokens", 0),
     )
 
 
@@ -190,6 +209,8 @@ def _detail(usage: Any, container: str, field: str) -> int:
 
 
 def _optional_detail(usage: Any, container: str, field: str) -> int | None:
+    """Like _detail, but None when the provider does not report the field,
+    so an absent count is not recorded as zero."""
     details = getattr(usage, container, None)
     if details is None or not hasattr(details, field):
         return None
@@ -211,6 +232,13 @@ async def parse[T: BaseModel](
     response_model: type[T],
     timeout: float = 120.0,
 ) -> tuple[T | None, dict[str, int | None]]:
+    """Send one structured request and return the parsed answer, or None when
+    the model returned nothing usable, with the call's token counts.
+
+    Raises AIPaused while AI is switched off, PaidParseError when a paid
+    response cannot be parsed, and the provider's own error otherwise; a
+    server-key error that says the account is out of credit also marks that
+    provider exhausted for the fleet (api.model_fallback)."""
     import time as _time
 
     from api import ai_pause, metrics
@@ -222,8 +250,8 @@ async def parse[T: BaseModel](
     try:
         result = await _parse(cfg, instructions, input_text, response_model, timeout)
     except Exception as exc:
-        s = str(exc).lower()
-        outcome = "rate_limited" if ("429" in s or "rate limit" in s) else "error"
+        message = str(exc).lower()
+        outcome = "rate_limited" if ("429" in message or "rate limit" in message) else "error"
         reason = exhaustion_reason(cfg.provider, exc) if cfg.key_source == "owner" else None
         if reason:
             # The server's account, so every worker should know. A person's
@@ -250,7 +278,7 @@ async def parse[T: BaseModel](
     return result
 
 
-def _chat_usage(cu: Any) -> dict[str, int | None]:
+def _chat_usage(usage: Any) -> dict[str, int | None]:
     """Chat Completions usage, billed as reported: prompt plus completion.
 
     Gemini's compatible endpoint fills the same fields. Whether its
@@ -258,18 +286,18 @@ def _chat_usage(cu: Any) -> dict[str, int | None]:
     read 2026-11-28); reasoning_tokens, when present, is read as a subset of
     completion as for every other provider, never added to it.
     """
-    return _usage_tuple(
-        getattr(cu, "prompt_tokens", 0) or 0,
-        getattr(cu, "completion_tokens", 0) or 0,
-        getattr(cu, "total_tokens", 0) or 0,
-        cached=_detail(cu, "prompt_tokens_details", "cached_tokens"),
-        cache_write=_optional_detail(cu, "prompt_tokens_details", "cache_write_tokens"),
-        reasoning=_detail(cu, "completion_tokens_details", "reasoning_tokens"),
+    return _usage_counts(
+        getattr(usage, "prompt_tokens", 0) or 0,
+        getattr(usage, "completion_tokens", 0) or 0,
+        getattr(usage, "total_tokens", 0) or 0,
+        cached=_detail(usage, "prompt_tokens_details", "cached_tokens"),
+        cache_write=_optional_detail(usage, "prompt_tokens_details", "cache_write_tokens"),
+        reasoning=_detail(usage, "completion_tokens_details", "reasoning_tokens"),
     )
 
 
 async def _parse_json_object[T: BaseModel](
-    oa: AsyncOpenAI,
+    client: AsyncOpenAI,
     cfg: AIConfig,
     instructions: str,
     input_text: str,
@@ -303,7 +331,7 @@ async def _parse_json_object[T: BaseModel](
         if effort:
             kwargs[effort_param] = effort
 
-    completion = await oa.chat.completions.create(
+    completion = await client.chat.completions.create(
         model=cfg.model,
         messages=[
             {"role": "system", "content": instructions},
@@ -361,7 +389,7 @@ async def _parse_anthropic[T: BaseModel](
     )
     cached = getattr(response.usage, "cache_read_input_tokens", 0) or 0
     writes = getattr(response.usage, "cache_creation_input_tokens", 0) or 0
-    usage = _usage_tuple(
+    usage = _usage_counts(
         (getattr(response.usage, "input_tokens", 0) or 0) + cached + writes,
         getattr(response.usage, "output_tokens", 0),
         0,
@@ -384,10 +412,11 @@ async def _parse_anthropic[T: BaseModel](
 
 
 def _openai_client(cfg: AIConfig, declared: providers.Provider | None) -> AsyncOpenAI:
+    """A client for any OpenAI-protocol provider, pointed at its endpoint."""
     client_kwargs: dict[str, Any] = {"api_key": cfg.api_key}
     if declared is not None and declared.base_url:
         # A declared provider's endpoint is our own constant, so it does not
-        # need the SSRF-pinned transport below - that exists because
+        # need the SSRF-pinned transport below, which exists because
         # openai_compatible takes a base_url from the user.
         client_kwargs["base_url"] = declared.base_url
     elif cfg.provider == "openai_compatible" and cfg.base_url:
@@ -399,14 +428,14 @@ def _openai_client(cfg: AIConfig, declared: providers.Provider | None) -> AsyncO
 
 
 async def _parse_openai_responses[T: BaseModel](
-    oa: AsyncOpenAI,
+    client: AsyncOpenAI,
     cfg: AIConfig,
     instructions: str,
     input_text: str,
     response_model: type[T],
     timeout: float,
 ) -> tuple[T | None, dict[str, int | None]]:
-    response = await oa.responses.parse(
+    response = await client.responses.parse(
         model=cfg.model,
         **cached_prompt(cfg.model, instructions, input_text),
         text_format=response_model,
@@ -420,20 +449,20 @@ async def _parse_openai_responses[T: BaseModel](
         prompt_cache_key=prompt_cache_key(instructions),
         timeout=timeout,
     )
-    u = response.usage
-    usage = _usage_tuple(
-        getattr(u, "input_tokens", 0) or 0,
-        getattr(u, "output_tokens", 0) or 0,
-        getattr(u, "total_tokens", 0) or 0,
-        cached=_detail(u, "input_tokens_details", "cached_tokens"),
-        cache_write=_optional_detail(u, "input_tokens_details", "cache_write_tokens"),
-        reasoning=_detail(u, "output_tokens_details", "reasoning_tokens"),
+    reported = response.usage
+    usage = _usage_counts(
+        getattr(reported, "input_tokens", 0) or 0,
+        getattr(reported, "output_tokens", 0) or 0,
+        getattr(reported, "total_tokens", 0) or 0,
+        cached=_detail(reported, "input_tokens_details", "cached_tokens"),
+        cache_write=_optional_detail(reported, "input_tokens_details", "cache_write_tokens"),
+        reasoning=_detail(reported, "output_tokens_details", "reasoning_tokens"),
     )
     return response.output_parsed, usage
 
 
 async def _parse_chat_completions[T: BaseModel](
-    oa: AsyncOpenAI,
+    client: AsyncOpenAI,
     cfg: AIConfig,
     instructions: str,
     input_text: str,
@@ -459,7 +488,7 @@ async def _parse_chat_completions[T: BaseModel](
         effort = cfg.params.get(effort_param, declared.reasoning.default)
         if effort:
             completion_kwargs[effort_param] = effort
-    completion = await oa.chat.completions.parse(
+    completion = await client.chat.completions.parse(
         model=cfg.model,
         messages=[
             {"role": "system", "content": instructions},
@@ -481,14 +510,16 @@ async def _parse[T: BaseModel](
     response_model: type[T],
     timeout: float = 120.0,
 ) -> tuple[T | None, dict[str, int | None]]:
+    """Dispatch to the request shape the provider's wire and the model's
+    declared output mode call for."""
     declared = providers.PROVIDERS.get(cfg.provider)
     if declared is not None and declared.wire is providers.Wire.ANTHROPIC_MESSAGES:
         return await _parse_anthropic(cfg, instructions, input_text, response_model, timeout)
 
-    oa = _openai_client(cfg, declared)
+    client = _openai_client(cfg, declared)
     if declared is not None and declared.wire is providers.Wire.OPENAI_RESPONSES:
         return await _parse_openai_responses(
-            oa, cfg, instructions, input_text, response_model, timeout
+            client, cfg, instructions, input_text, response_model, timeout
         )
 
     # Among the chat-wire providers, the DECLARED MODE decides whether the
@@ -502,6 +533,8 @@ async def _parse[T: BaseModel](
         and declared_model.structured_output.mode is StructuredOutput.JSON_OBJECT
     ):
         return await _parse_json_object(
-            oa, cfg, instructions, input_text, response_model, declared_model, timeout
+            client, cfg, instructions, input_text, response_model, declared_model, timeout
         )
-    return await _parse_chat_completions(oa, cfg, instructions, input_text, response_model, timeout)
+    return await _parse_chat_completions(
+        client, cfg, instructions, input_text, response_model, timeout
+    )
