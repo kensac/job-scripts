@@ -171,11 +171,13 @@ def backing_off(sources: list[str]) -> set[str]:
         return set()
     give_up = int(db.get_config("ingest_give_up_after_failures"))
     now = datetime.datetime.now(datetime.UTC)
-    return {
-        name
-        for name, run in failure_runs(sources).items()
-        if run["failures"] < give_up
-        and run["last_failed"]
-        > now
-        - datetime.timedelta(hours=pull_wait_hours(run["ingest_interval_hours"], run["failures"]))
-    }
+    waiting = set()
+    for name, run in failure_runs(sources).items():
+        if run["failures"] >= give_up:
+            continue
+        wait = datetime.timedelta(
+            hours=pull_wait_hours(run["ingest_interval_hours"], run["failures"])
+        )
+        if run["last_failed"] > now - wait:
+            waiting.add(name)
+    return waiting
