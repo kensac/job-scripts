@@ -14,6 +14,7 @@ import json
 import pytest
 
 from api import db, health
+from api.health import evidence as health_evidence
 
 
 def _raise_on_nth(monkeypatch, n: int) -> None:
@@ -149,7 +150,7 @@ def test_a_non_numeric_fetch_failure_count_does_not_break_board_detection(f):
 @pytest.mark.parametrize("column,key", [("progress", "total"), ("progress", "done")])
 def test_the_guarded_read_yields_null_for_a_non_number(column, key):
     """The helper the detectors share, checked directly against Postgres."""
-    sql = health._int_from(column, key)
+    sql = health_evidence._int_from(column, key)
     row = db.query_one(
         f"SELECT {sql} AS v FROM (SELECT %s::jsonb AS {column}) t",
         (json.dumps({key: "abc"}),),
