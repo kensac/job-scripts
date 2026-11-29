@@ -62,25 +62,23 @@ WITH seen AS (
 )
 """
 
-# Shared by page query (window total_names) and _COUNT_SQL (used when offset is past the end).
+# Every company name the cuts keep, unordered. The whole aggregate is the unit
+# of work: grouping the catalog costs the same for one row as for all of them,
+# so it is read once per cut and served stale, and pages are cut from it.
 _BASE_SQL = (
     _BASE_CTES
     + """
 SELECT base.company_key, base.company_name, base.total_postings_seen,
        base.comp_found, base.comp_ran_found_nothing, base.comp_not_attempted,
        COALESCE(apps.applications_n, 0) AS applications_n,
-       apps.last_applied_at,
-       count(*) OVER () AS total_names
+       apps.last_applied_at
 FROM base LEFT JOIN apps ON apps.company_key = base.company_key
 WHERE {cuts}
-ORDER BY {order}, base.company_key
-LIMIT %(limit)s OFFSET %(offset)s
 """
 )
 
-# Filter predicates shared between the page query and _COUNT_SQL.
-_CUTS = """(%(q)s::text IS NULL OR base.company_key LIKE %(q)s::text)
-  AND (NOT %(applied)s OR apps.applications_n IS NOT NULL)
+# The lenses. A name search is applied to the aggregate in memory, not here.
+_CUTS = """(NOT %(applied)s OR apps.applications_n IS NOT NULL)
   AND (NOT %(has_comp)s OR base.comp_found > 0)
   AND (NOT %(repost)s OR EXISTS (
       SELECT 1 FROM jobs r
@@ -162,12 +160,6 @@ SELECT company_key,
        ) AS p90_days
 FROM per_app GROUP BY company_key
 """
-
-_COUNT_SQL = (
-    _BASE_CTES
-    + "SELECT count(*) AS c\nFROM base LEFT JOIN apps ON apps.company_key = base.company_key\n"
-    + "WHERE {cuts}\n"
-)
 
 # Keeps NULL currency as its own bucket rather than assuming USD: currency is
 # present on 452 of 11,442 extracted rows, and an amount with no captured

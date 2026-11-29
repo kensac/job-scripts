@@ -12,7 +12,6 @@ import json
 
 from api import db, signals
 from api.routers import companies
-from tests.factories import user_id_for_subject
 from tests.job_board_support import insert_job
 
 _OLD_REPOST_SQL = """
@@ -100,29 +99,28 @@ def test_repost_rewrite_answers_as_the_grouped_mode_did():
     assert sorted(new, key=lambda r: r["company_key"]) == old
 
 
-def test_total_on_the_page_matches_the_separate_count(client, admin_headers):
+def test_every_page_reports_the_population_the_walk_reads(client, admin_headers):
+    """The total is the lens's whole population on every page, the empty one
+    after the last page included, and walking the pages reads exactly it."""
     _catalog()
-    for params in (
-        {},
-        {"limit": 2},
-        {"limit": 2, "cursor": "2"},
-        {"limit": 2, "cursor": "50"},  # past the end: no row carries the total
-        {"repost": "true"},
-        {"q": "nothing-matches"},
-        {"q": "co", "sort": "company_name", "dir": "asc", "limit": 1, "cursor": "1"},
-    ):
-        body = client.get("/v1/admin/companies", params=params, headers=admin_headers).json()
-        cut = {
-            "q": f"%{params['q']}%" if "q" in params else None,
-            "user_id": user_id_for_subject("test-admin"),
-            "applied": False,
-            "has_comp": False,
-            "repost": params.get("repost") == "true",
-            "min_urls": signals.REPOST_MIN_URLS,
-            "min_span": signals.REPOST_MIN_SPAN_DAYS,
-        }
-        count = db.query_one(companies._COUNT_SQL.format(cuts=companies._CUTS), cut)
-        assert body["total_names"] == count["c"], params
+
+    def read(params):
+        return client.get("/v1/admin/companies", params=params, headers=admin_headers).json()
+
+    for lens in ({}, {"repost": "true"}, {"q": "nothing-matches"}, {"q": "co"}):
+        params = {"first": 1, "sort": "company_name", "dir": "asc", **lens}
+        body = read(params)
+        walked = [n["company_key"] for n in body["nodes"]]
+        totals = {body["total_count"]}
+        while body["page_info"]["has_next_page"]:
+            body = read(params | {"after": body["page_info"]["end_cursor"]})
+            walked.extend(n["company_key"] for n in body["nodes"])
+            totals.add(body["total_count"])
+        if body["page_info"]["end_cursor"]:
+            past = read(params | {"after": body["page_info"]["end_cursor"]})
+            assert past["nodes"] == []
+            totals.add(past["total_count"])
+        assert totals == {len(walked)} and len(set(walked)) == len(walked), lens
 
 
 def test_output_token_percentiles_match_the_whole_response_read(client, admin_headers):

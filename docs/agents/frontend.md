@@ -91,8 +91,9 @@ recruiter, applied date and the rest of `user_jobs`), which it refuses with the
 same 422. Its `filter_fields` says which. `GET /admin/jobs` is the verdict
 ledger's view and never lists a posting nothing has checked; do not build a
 catalog browser on it. With `board_user`, each row says whether it is on that
-person's board and `on_board` filters by it. Totals are opt-in
-(`with_total`) because an exact count over the catalog takes over a second.
+person's board and `on_board` filters by it. It is a connection, and its
+`total_count` is opt-in (`with_total`) because an exact count over the
+catalog takes over a second.
 
 Date conditions use UTC calendar dates for posting and ingestion timestamps.
 Numeric pay comparisons require explicit currency and period equality

@@ -69,7 +69,10 @@ def test_managed_board_create_get_and_list_are_typed_and_deterministic(client, a
         client.get(f"/v1/admin/managed-boards/{board['id']}", headers=admin_headers).json() == board
     )
     assert client.get("/v1/admin/managed-boards", headers=admin_headers).json() == {
-        "boards": [board]
+        "boards": [
+            board
+            | {"jobs_on_board": 0, "open_feedback": 0, "week_cost_usd": 0.0, "latest_run": None}
+        ]
     }
 
 

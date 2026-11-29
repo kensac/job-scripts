@@ -1,6 +1,7 @@
 import { commitControl, setNative } from "./dom";
 import { alternatives } from "./alternatives";
 import { confirmAshbySave } from "./ashby-save";
+import { searchAshby, until } from "./ashby-search";
 // Ashby's hosted application form (jobs.ashbyhq.com/<org>/<id>/application).
 //
 // Field shapes observed on live forms on 2026-09-07: a labelled wrapper
@@ -20,6 +21,11 @@ export function createAdapter(context) {
   const EDU_ADD = 'button[class*="repeatableEducationAddButton"]';
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const sleep = (ms) => context.operation.sleep(ms);
+  // Ashby's system fields keep their path on every form, so the reader names
+  // their fact and the label is not read for them. The location question
+  // is worded "Location", "Where are you currently located?" or "Where do
+  // you plan on working from (for payroll tax purposes)?".
+  const FACT_BY_PATH = { _systemfield_name: "full_name", _systemfield_email: "email", _systemfield_location: "location" };
 
   const keydown = (el, key, keyCode) =>
     el.dispatchEvent(new KeyboardEvent("keydown", { key, code: key, keyCode, bubbles: true }));
@@ -121,7 +127,7 @@ export function createAdapter(context) {
       else if (isAuto(ctl) && box.tagName === "FIELDSET") options = await listOptions(ctl);
       out.push({
         key: keyOf(box, ctl, text),
-        fact: ctl?.id === "_systemfield_name" ? "full_name" : null,
+        fact: FACT_BY_PATH[box.getAttribute("data-field-path") || ctl?.id] || null,
         label: text,
         kind,
         required: required(box),
@@ -245,32 +251,27 @@ export function createAdapter(context) {
   // ("New York, NY, United States | New York") are tried in order until
   // one produces a result; a fixed list wants the exact option text. With
   // strict set, only a result that is the text or starts with it is taken.
+  // The next alternative is typed over the last one: emptying the input
+  // saves no value for the field.
   async function pickFromList(ctl, value, strict = false) {
-    const wants = alternatives(value);
-    for (const want of wants) {
-      ctl.focus();
-      setNative(ctl, want);
-      // The location box geocodes on the network; results take up to a
-      // second or two, or never come for a phrasing it does not know.
-      let found = [];
-      for (let i = 0; i < 10 && !found.length; i++) {
-        await sleep(250);
-        found = results();
-      }
+    for (const want of alternatives(value)) {
+      const found = await searchAshby(ctl, want, context.operation, () => {
+        ctl.focus();
+        setNative(ctl, want);
+      }, results);
       const low = want.toLowerCase();
       const hit =
         found.find((o) => o.innerText.trim().toLowerCase() === low) ||
         found.find((o) => o.innerText.trim().toLowerCase().startsWith(low)) ||
         (strict ? null : found[0]);
-      if (hit) {
-        pointer(hit);
-        await sleep(300);
-        if (ctl.value) return true;
-      }
-      setNative(ctl, "");
-      ctl.blur();
-      await sleep(250);
+      if (!hit) continue;
+      pointer(hit);
+      // Choosing a result closes the popup. The input shows the chosen name
+      // only when it differs from the saved one, until the input is left.
+      return until(context.operation, () => ctl.getAttribute("aria-expanded") !== "true" && !hit.isConnected);
     }
+    // Leaving the input puts back the saved value's name.
+    ctl.blur();
     return false;
   }
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -12,6 +13,7 @@ from api import params as params_
 from api.ai import verdicts
 from api.auth import AuthedUser
 from api.board import column_filters as column_filters_
+from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.problem import refuse
 from api.routers.admin.query_ledger import QueryRecord, query_records
 from api.routers.admin.shared import require_admin
@@ -316,14 +318,15 @@ def list_jobs(
     )
 
 
-# Catalog order. `added_at` is the id: ids are handed out as postings are first
+# Catalog order: sort key -> (expression, its type for the cursor, whether it
+# can be NULL). `added_at` is the id: ids are handed out as postings are first
 # seen, so the order is the same and the primary key serves it on 1.1M rows.
-_CATALOG_SORT_EXPRESSIONS = {
-    "added_at": "j.id",
-    "date_posted": "j.date_posted",
-    "company": "lower(j.company)",
-    "title": "lower(j.title)",
-    "source": "j.source",
+_CATALOG_SORTS = {
+    "added_at": ("j.id", "bigint", False),
+    "date_posted": ("j.date_posted", "timestamptz", True),
+    "company": ("lower(j.company)", "text", True),
+    "title": ("lower(j.title)", "text", True),
+    "source": ("j.source", "text", True),
 }
 
 
@@ -347,10 +350,13 @@ class CatalogPosting(BaseModel):
 
 
 class CatalogPostings(BaseModel):
-    rows: list[CatalogPosting]
-    has_more: bool
-    offset: int
-    total: int | None
+    """A connection (api.connections). `total_count` is null unless asked for
+    with `with_total`, because an exact count over the catalog takes over a
+    second."""
+
+    nodes: list[CatalogPosting]
+    page_info: PageInfo
+    total_count: int | None
     column_filters: list[column_filters_.ColumnFilter]
     filter_fields: list[column_filters_.FilterField]
     sorts: list[dict[str, str]]
@@ -359,29 +365,37 @@ class CatalogPostings(BaseModel):
 
 @router.get("/jobs/catalog")
 def list_catalog_jobs(
+    first: int = Query(ge=1, le=MAX_FIRST),
+    after: str | None = None,
     q: str | None = None,
     sources: str | None = None,
     column_filters: str | None = Query(default=None, max_length=12000),
     board_user: int | None = None,
     on_board: bool | None = None,
-    sort: str = "added_at",
-    dir: str = "desc",
-    limit: int = 50,
-    offset: int = 0,
+    sort: Literal["added_at", "date_posted", "company", "title", "source"] = "added_at",
+    dir: Literal["asc", "desc"] = "desc",
     with_total: bool = False,
     user: AuthedUser = Depends(require_admin),
 ) -> CatalogPostings:
     """Every posting in the catalog, checked or not, under the board's typed
     column filters. `/jobs` is the verdict ledger's view and never shows a
     posting nothing has checked; this is the catalog's."""
-    limit = max(1, min(limit, 500))
-    offset = max(0, offset)
     rules, extra, params = column_filters_.compile_filters(column_filters, catalog_only=True)
-    params.update({"limit": limit + 1, "offset": offset, "board_user": board_user})
+    params.update({"limit": first + 1, "board_user": board_user})
+    wanted_sources = params_.csv(sources)
+    query = {
+        "q": q or "",
+        "sources": wanted_sources,
+        "column_filters": [r.model_dump(mode="json") for r in rules],
+        "board_user": board_user,
+        "on_board": on_board,
+        "sort": sort,
+        "dir": dir,
+    }
+    position = decode_cursor(after, query) if after else None
     if q:
         extra.append("AND (j.company ILIKE %(q)s OR j.title ILIKE %(q)s OR j.url ILIKE %(q)s)")
         params["q"] = f"%{q}%"
-    wanted_sources = params_.csv(sources)
     if wanted_sources:
         extra.append("AND j.source = ANY(%(sources)s)")
         params["sources"] = wanted_sources
@@ -392,7 +406,15 @@ def list_catalog_jobs(
             f"AND {'' if on_board else 'NOT '}EXISTS (SELECT 1 FROM board_visible bv "
             "WHERE bv.user_id = %(board_user)s AND bv.job_id = j.id)"
         )
-    sorts = sorting.parse(sort, dir, _CATALOG_SORT_EXPRESSIONS, "added_at")
+    expression, expression_type, nullable = _CATALOG_SORTS[sort]
+    order = Keyset(
+        sort=expression,
+        sort_type=expression_type,
+        tie="j.id",
+        tie_type="bigint",
+        descending=dir == "desc",
+        nullable=nullable,
+    )
     where = "\n".join(extra)
     # job_comp is joined only for a pay filter. The planner removes an unused
     # LEFT JOIN but still keeps j.url, so the unfiltered count read the 256 MB
@@ -401,6 +423,8 @@ def list_catalog_jobs(
     tables = "jobs j" + (
         " LEFT JOIN job_comp pay ON pay.url = j.url" if column_filters_.reads_pay(rules) else ""
     )
+    count_params = dict(params)
+    after_clause = order.after(position, params)
     rows = db.query(
         f"""
         SELECT j.id AS job_id, j.url, j.company, j.title, j.source,
@@ -410,27 +434,30 @@ def list_catalog_jobs(
                CASE WHEN %(board_user)s::int IS NULL THEN NULL
                     ELSE EXISTS (SELECT 1 FROM board_visible bv
                                  WHERE bv.user_id = %(board_user)s AND bv.job_id = j.id) END
-                 AS on_board
+                 AS on_board,
+               {expression} AS sort_value
         FROM {tables}
-        WHERE TRUE {where}
-        ORDER BY {sorting.clause(sorts, _CATALOG_SORT_EXPRESSIONS, not_null={"added_at"})}, j.id DESC
-        LIMIT %(limit)s OFFSET %(offset)s
+        WHERE TRUE {where} AND {after_clause}
+        ORDER BY {order.order_by()}
+        LIMIT %(limit)s
         """,
         params,
+    )
+    nodes, page_info = page_of(
+        rows, first, query, lambda r: position_of(r["sort_value"], r["job_id"])
     )
     total = None
     if with_total:
         # Exact count, 0.23 s warm unfiltered on 1.48M rows (2026-11-01); opt-in for that reason.
-        total = _count(f"SELECT COUNT(*) AS c FROM {tables} WHERE TRUE {where}", params)
+        total = _count(f"SELECT COUNT(*) AS c FROM {tables} WHERE TRUE {where}", count_params)
     return CatalogPostings(
-        rows=[CatalogPosting(**r) for r in rows[:limit]],
-        has_more=len(rows) > limit,
-        offset=offset,
-        total=total,
+        nodes=[CatalogPosting(**r) for r in nodes],
+        page_info=page_info,
+        total_count=total,
         column_filters=rules,
         filter_fields=column_filters_.fields(catalog_only=True),
-        sorts=sorts,
-        sortable=sorted(_CATALOG_SORT_EXPRESSIONS),
+        sorts=[{"key": sort, "dir": dir}],
+        sortable=sorted(_CATALOG_SORTS),
     )
 
 
