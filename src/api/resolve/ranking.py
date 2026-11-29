@@ -1,3 +1,5 @@
+"""How much answering a queued row would change, which orders the queue."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -77,11 +79,13 @@ def _stage_would_move(kind: str | None, own: Sequence[mail_pipeline.Staged]) -> 
     return after != before
 
 
-def rank(
+def message_rank(
     kind: str,
     candidates: list[dict[str, Any]],
     events: Mapping[int, Sequence[mail_pipeline.Staged]],
 ) -> int:
+    """The rank of an unmatched message of event `kind`: whether attaching it
+    to any of the `candidates` would move that application's stage."""
     if not candidates:
         return RANK_REFUSAL_ONLY
     for app in candidates:

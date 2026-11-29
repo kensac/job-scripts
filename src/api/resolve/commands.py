@@ -1,3 +1,9 @@
+"""Apply a person's answer to one resolve queue item.
+
+Each answer appends to the log that owns it (matches, events or event
+answers) with the acting user, so a decision is never overwritten in place.
+"""
+
 from __future__ import annotations
 
 from api import db
@@ -35,13 +41,13 @@ def _resolve_message(
         # decoration: a client that ignored `eligible` got its way, and mail
         # landed on an application whose whole meaning is that it should never
         # have existed.
-        owner = db.query_one(
+        target_application = db.query_one(
             "SELECT id, dismissed_at FROM applications WHERE id = %s AND user_id = %s",
             (body.target, owner_id),
         )
-        if owner is None:
+        if target_application is None:
             raise refuse(404, "NOT_FOUND", "unknown application")
-        if owner["dismissed_at"] is not None:
+        if target_application["dismissed_at"] is not None:
             # 409 rather than 404: it exists and the caller may see it, but the
             # state it is in refuses the verb, and saying so is what lets them
             # restore it instead of guessing at a missing row.
@@ -170,8 +176,10 @@ _CHOICES_BY_KIND = {
 
 
 def resolve(item_id: str, body: ResolveRequest, owner_id: int, actor_user_id: int) -> ResolveResult:
-    kind, _, raw = item_id.partition(":")
-    parts = raw.split(":")
+    """Answer the queue item `item_id` ("message:7", "proposal:3:41") with the
+    verb in `body`, refusing a verb its kind does not accept."""
+    kind, _, ids = item_id.partition(":")
+    parts = ids.split(":")
     if kind not in _CHOICES_BY_KIND or not all(p.isdigit() for p in parts):
         raise refuse(404, "NOT_FOUND", "unknown queue item")
     if body.choice not in _CHOICES_BY_KIND[kind]:

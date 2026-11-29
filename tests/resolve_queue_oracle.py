@@ -19,7 +19,7 @@ from api import db
 from api.mail import match as mail_match
 from api.mail import pipeline as mail_pipeline
 from api.resolve import queue_items
-from api.resolve.choice_policy import _choice, _thread_sizes, by_company, choices_for_message
+from api.resolve.choice_policy import by_company, choices_for_message, offered_choice
 from api.resolve.contracts import (
     ACCEPT_STATUS,
     ACTION_ITEM,
@@ -38,10 +38,25 @@ from api.resolve.ranking import (
     RANK_ATTACHABLE,
     RANK_LABELS,
     RANK_MOVES_STAGE,
-    rank,
+    message_rank,
 )
 
 _EPOCH = datetime.datetime.min.replace(tzinfo=datetime.UTC)
+
+
+def _thread_sizes(user_id: int) -> dict[str, int]:
+    """How many messages each of a person's conversations holds, in one
+    GROUP BY rather than one count per queued message."""
+    return {
+        row["provider_thread_id"]: int(row["c"])
+        for row in db.query(
+            "SELECT provider_thread_id, count(*) AS c FROM email_messages "
+            "WHERE user_id = %s AND provider_thread_id IS NOT NULL "
+            "GROUP BY provider_thread_id",
+            (user_id,),
+        )
+    }
+
 
 _QUEUE_SQL = """
 WITH current_event AS (
@@ -118,7 +133,7 @@ def _message_items(owner_id, apps_by_company, events):
     items = []
     for row in rows:
         candidates = apps_by_company.get(mail_match.norm_company(row["company"]), [])
-        item_rank = rank(row["kind"], candidates, events)
+        item_rank = message_rank(row["kind"], candidates, events)
         items.append(
             {
                 "id": f"message:{row['id']}",
@@ -179,8 +194,8 @@ def _match_items(owner_id, events):
                 },
                 "implies": implies,
                 "choices": [
-                    _choice(CONFIRM_MATCH, "This is the right application"),
-                    _choice(REJECT_MATCH, "This does not belong here"),
+                    offered_choice(CONFIRM_MATCH, "This is the right application"),
+                    offered_choice(REJECT_MATCH, "This does not belong here"),
                 ],
             }
         )
@@ -222,8 +237,8 @@ def _proposal_items(owner_id, events):
                     "reason": row.board_reason,
                 },
                 "choices": [
-                    _choice(ACCEPT_STATUS, f"Move it to {row.suggested_status}"),
-                    _choice(DECLINE_STATUS, "Leave it where it is"),
+                    offered_choice(ACCEPT_STATUS, f"Move it to {row.suggested_status}"),
+                    offered_choice(DECLINE_STATUS, "Leave it where it is"),
                 ],
             }
         )
