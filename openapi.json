@@ -48479,6 +48479,106 @@
               }
             ],
             "title": "Submitted At"
+          },
+          "locations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Locations",
+            "default": []
+          },
+          "date_posted": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Posted"
+          },
+          "comp_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comp Min"
+          },
+          "comp_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comp Max"
+          },
+          "comp_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comp Text"
+          },
+          "comp_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comp Currency"
+          },
+          "comp_period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "hourly",
+                  "daily",
+                  "weekly",
+                  "biweekly",
+                  "semimonthly",
+                  "monthly",
+                  "yearly",
+                  "one_time"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comp Period"
+          },
+          "closed_verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "closed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Verdict"
           }
         },
         "type": "object",
@@ -48488,7 +48588,7 @@
           "title"
         ],
         "title": "MatchedPosting",
-        "description": "The posting the url matched, when the board holds one."
+        "description": "The posting the url matched, when the board holds one, with the facts\nthe panel shows before a fill: where, the pay the derivation read off it,\nwhen it was posted, and whether the closed check found it closed\n(`closed_verdict` is 'open', 'closed', or null for never checked)."
       },
       "MatchingCell": {
         "properties": {

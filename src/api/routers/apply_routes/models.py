@@ -8,6 +8,8 @@ from typing import Any
 from pydantic import BaseModel
 
 from api import apply
+from core.derivations.compensation import CompPeriod
+from core.verdict_reads import Openness
 
 
 class RememberedAnswer(BaseModel):
@@ -95,7 +97,10 @@ class ReportCreated(BaseModel):
 
 
 class MatchedPosting(BaseModel):
-    """The posting the url matched, when the board holds one."""
+    """The posting the url matched, when the board holds one, with the facts
+    the panel shows before a fill: where, the pay the derivation read off it,
+    when it was posted, and whether the closed check found it closed
+    (`closed_verdict` is 'open', 'closed', or null for never checked)."""
 
     id: int
     company: str | None
@@ -103,6 +108,15 @@ class MatchedPosting(BaseModel):
     status: str | None = None
     date_applied: datetime.date | None = None
     submitted_at: datetime.datetime | None = None
+    locations: list[str] = []
+    date_posted: datetime.datetime | None = None
+    # float, as on the board row: a Decimal would serialise as a string.
+    comp_min: float | None = None
+    comp_max: float | None = None
+    comp_text: str | None = None
+    comp_currency: str | None = None
+    comp_period: CompPeriod | None = None
+    closed_verdict: Openness | None = None
 
 
 class ContextDraft(BaseModel):

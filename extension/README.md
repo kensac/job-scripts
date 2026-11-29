@@ -144,6 +144,11 @@ opening on what it holds: the profile facts that are set, the answer bank
 with how often each answer has been used, and the drafts written for this
 posting. They used to be three words in a row that did nothing.
 
+A matched posting also shows its pay, where it is and when it was posted
+under the heading, and a warning when the board's closed check found it
+closed. An ended session is said there too, with a sign-in link, before
+Autofill is chosen rather than after it fails.
+
 One read answers all of it: `GET /user/apply/context?url=`, which matches the
 url to a posting and returns the profile, the bank and that posting's drafts.
 It opens no fill and writes nothing, which is what makes it safe to call the

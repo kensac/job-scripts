@@ -14,7 +14,7 @@ export function createPanelShell({ prefs, surface, operation, getPanelUp, getSub
         <button id="jt-min" aria-label="${prefs.collapsed ? "Expand panel" : "Minimise panel"}" aria-expanded="${!prefs.collapsed}" title="${prefs.collapsed ? "Expand" : "Minimise"}">${prefs.collapsed ? "+" : "−"}</button></div>
       </div>
       <div class="body">
-        <div class="application-context"><span class="eyebrow">Current application</span><div class="application-title">${escapeHtml(getApplicationContext().matchedTitle() || getSubmission()?.title || document.title || "Application form")}</div><span class="muted">${escapeHtml(location.hostname)}${getApplicationContext().current ? (getApplicationContext().current.job ? " · on your board" : " · not on your board") : ""}</span></div>
+        <div class="application-context"><span class="eyebrow">Current application</span><div class="application-title">${escapeHtml(getApplicationContext().matchedTitle() || getSubmission()?.title || document.title || "Application form")}</div><span class="muted">${escapeHtml(location.hostname)}${getApplicationContext().current ? (getApplicationContext().current.job ? " · on your board" : " · not on your board") : ""}</span>${getApplicationContext().postingFacts()}</div>
         ${getApplicationContext().previousApplicationNotice()}
         <div id="jt-operation" role="status">${operationControls()}</div>
         <div class="workspace">${html}</div>
