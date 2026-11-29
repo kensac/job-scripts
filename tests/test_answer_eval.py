@@ -63,7 +63,11 @@ class TestMeasures:
     def test_reuse_counts_sentences_shared_across_answers(self):
         shared = "I cut database load by seventy five percent with a cache"
         assert answer_eval.reuse([f"{shared} at THON.", f"At Loop and {shared}."]) > 0.5
-        assert answer_eval.reuse(["One thing entirely.", "Another matter, quite different."]) == 0
+        distinct = [
+            "I rendered the city in three dimensions with tiles.",
+            "We moved the judging system onto a managed database last fall.",
+        ]
+        assert answer_eval.reuse(distinct) == 0
         assert answer_eval.reuse(["Only one answer here."]) is None
 
     def test_stock_phrases(self):
