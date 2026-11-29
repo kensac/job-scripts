@@ -3,18 +3,28 @@ import pytest
 from api import db
 from api.apply import drafting
 from tests.apply_support import owner_config
+from tests.resume_support import seed_text_resume
 
 
-def test_shared_motivation_guidance_survives_saved_resume_only_instructions():
+def test_the_contract_survives_saved_resume_only_instructions(f):
     db.execute(
         "UPDATE app_config SET value = %s WHERE key = 'application_draft_instructions'",
         (db.jsonb("Write only about what the resume shows."),),
     )
-    rules = drafting.instructions("Short and conversational.")
-    assert "Motivation questions" in rules
-    assert "company-specific reason" in rules
-    assert "Short and conversational." in rules
-    assert "never invent" in rules.lower()
+    uid = f.make_user()
+    db.execute(
+        "INSERT INTO user_settings (user_id, writing_style) VALUES (%s, %s)",
+        (uid, "Short and conversational."),
+    )
+    seed_text_resume(uid, "main", "Built APIs.")
+    w = drafting.writer(uid, None)
+    assert w is not None
+    # A saved prompt replaces the rules, never the contract: the background
+    # is still evidence, and an empty answer still means "left for them".
+    assert w.instructions.startswith("Write only about what the resume shows.")
+    assert "own write-ups of their work" in w.instructions
+    assert "empty string" in w.instructions
+    assert "Short and conversational." in w.instructions
 
 
 def test_extension_suggestions_receive_posting_and_personal_style(
@@ -56,17 +66,16 @@ def test_extension_suggestions_receive_posting_and_personal_style(
     assert response.status_code == 200, response.text
     assert len(captured) == 1
     rules, text = captured[0]
-    assert "Motivation questions" in rules
+    assert "Motivation (why this company" in rules
     assert "Short and direct." in rules
     assert "Build reliable clinic scheduling software." in text
 
 
 def test_missing_company_evidence_is_explicit():
-    text = drafting.question_input("Why us?", "Example", "Engineer", "", "Built APIs.")
+    text = drafting.question_input("Why us?", "Example", "Engineer", "")
     assert "no posting text captured" in text
-    rules = drafting.instructions(None)
-    assert "Do not invent company details" in rules
-    assert "empty string" in rules
+    assert "Claims about the company come only from" in drafting.CONTRACT
+    assert "empty string" in drafting.CONTRACT
 
 
 def test_external_application_supplies_posting_without_creating_catalog_job(

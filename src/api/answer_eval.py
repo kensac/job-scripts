@@ -11,7 +11,9 @@ answers. `api.run_answer_eval` is the only caller.
 
 Drafts are built by `api.apply.drafting.writer` and `draft_input`, the
 functions the sweep and the button use, so a run on a branch measures the
-branch's request and a run on main measures main's.
+branch's request and a run on main measures main's. The judge checks claims
+against the candidate section the drafter is given (profile facts, resume and
+background write-ups).
 """
 
 from __future__ import annotations
@@ -243,34 +245,3 @@ def summarize(
             )
         out[arm] = summary
     return out
-
-
-# What the judge is shown of the profile: the facts an answer may cite.
-# Contact details, birthday and self-identification are never sent.
-_PROFILE_FACTS = {
-    "city",
-    "state",
-    "country",
-    "linkedin",
-    "github",
-    "website",
-    "work_authorized",
-    "needs_sponsorship",
-    "willing_to_relocate",
-    "willing_onsite",
-    "notes",
-    "experience",
-    "education",
-}
-
-
-def evidence(user_id: int, resume: str) -> str:
-    """Everything the applicant's answers may rest on, for the judge to check
-    claims against. Wider than any one drafter's view on purpose: an answer
-    that cites a profile fact is grounded whether or not the drafter that
-    wrote it was shown the profile."""
-    from api.apply import load_profile
-
-    profile = load_profile(user_id).model_dump(include=_PROFILE_FACTS)
-    facts = {k: v for k, v in profile.items() if v not in ("", None, [], {})}
-    return f"<resume>\n{resume}\n</resume>\n<profile>\n{facts}\n</profile>"

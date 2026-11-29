@@ -8,6 +8,7 @@ from tests.apply_support import ada_profile
 from tests.config_support import write_config
 from tests.factories import user_id_for_subject
 from tests.job_board_support import insert_job
+from tests.resume_support import seed_text_resume
 
 ASHBY_FORM_FIELDS = [
     {"key": "_systemfield_name", "label": "Legal Name", "kind": "text", "required": True},
@@ -102,20 +103,23 @@ def test_a_form_is_filled_from_profile_drafts_and_bank_and_the_bank_learns(clien
 
 def test_a_draft_never_names_a_gap_and_an_empty_draft_does_not_fill_a_form(client, user_headers):
     """A draft read "My resume does not include production LLM agents" on a live
-    form. The instructions used to ask for exactly that; now they forbid
-    naming a gap, and a question with no answer in the resume gets an empty
-    draft, which the form resolver treats as no draft at all."""
+    form. The rules forbid naming a gap, and a question with no answer in the
+    evidence gets an empty draft, which the form resolver treats as no draft
+    at all."""
     from api.apply import drafting as drafts
 
-    text = drafts.instructions(None)
-    assert "never name a gap" in text and "I have not worked with X" in text
-    assert "say so briefly" not in text
-    # The wording is a config row, so the next change is an admin edit.
+    assert "never write that the applicant lacks" in drafts.rules()
+    # The wording is a config row, so the next change is an admin edit; the
+    # contract is appended whatever the row says.
     write_config("application_draft_instructions", "Answer in haiku.")
-    assert drafts.instructions("terse").startswith("Answer in haiku.")
-    assert "Writing style" in drafts.instructions("terse")
-    db.execute("DELETE FROM app_config WHERE key = 'application_draft_instructions'")
     uid = user_id_for_subject("test-user")
+    seed_text_resume(uid, "main", "Built a ledger.")
+    w = drafts.writer(uid, None)
+    assert w is not None
+    assert w.instructions.startswith("Answer in haiku.")
+    assert drafts.CONTRACT in w.instructions
+    assert "Writing style" in w.instructions
+    db.execute("DELETE FROM app_config WHERE key = 'application_draft_instructions'")
     job_id = insert_job("src-gap", "https://jobs.ashbyhq.com/gap/abc")
     db.execute(
         "INSERT INTO application_answers (user_id, job_id, key, question, draft) "

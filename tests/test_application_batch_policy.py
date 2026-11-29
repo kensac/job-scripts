@@ -71,6 +71,8 @@ async def test_application_shape_is_independent_of_interactive_model(f, monkeypa
     cfg = ai.AIConfig("openai", "test", "owner", "interactive-only-model")
     monkeypatch.setattr(application, "load_config", lambda uid: (None, cfg))
     monkeypatch.setenv("OPENAI_API_KEY", "test")
+    # The shape's writer is an Anthropic model.
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     submitted = []
 
     async def submit(specs, model, effort, max_output, on_event=None):

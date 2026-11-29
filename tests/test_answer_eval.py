@@ -52,11 +52,20 @@ class TestCases:
         seed_text_resume(user, "main", "Built a ledger.")
         w = drafting.writer(user, None)
         assert w is not None
-        case = {"question": "Why Acme?", "company": "Acme", "title": "Eng", "posting": "P"}
-        assert drafting.draft_input(w, case) == drafting.question_input(
-            "Why Acme?", "Acme", "Eng", "P", "Built a ledger."
+        case = {
+            "question": "Why Acme?",
+            "company": "Acme",
+            "title": "Eng",
+            "posting": "P",
+            "required": True,
+            "siblings": ["Why Acme?", "What did you build?"],
+        }
+        assert drafting.draft_input(case) == drafting.question_input(
+            "Why Acme?", "Acme", "Eng", "P", required=True, siblings=case["siblings"]
         )
-        assert w.instructions == drafting.instructions(None)
+        assert w.instructions == drafting.system_text(
+            drafting.rules(), None, drafting.candidate(user, None)
+        )
 
 
 class TestMeasures:

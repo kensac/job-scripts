@@ -68,6 +68,11 @@ DEFAULT_SUGGEST = (
 )
 
 
+# A long field is a question on the form; it is written under the drafting
+# rules, so a box the extension fills reads like a draft the board wrote.
+LONG_FIELDS = "\n\nA long field is a question answered in prose, under these rules:\n\n"
+
+
 # The answers are split on this separator before each item is matched, so it
 # is part of the parsing contract and is appended whatever the configured
 # wording says.
@@ -141,7 +146,6 @@ async def _build_suggest_prompt(
     fields: list[SuggestField],
     saved: dict[str, Any],
     profile: apply.Profile,
-    resume: str,
 ) -> str:
     job = (
         db.query_one("SELECT company, title, url FROM jobs WHERE id = %s", (body.job_id,))
@@ -155,7 +159,9 @@ async def _build_suggest_prompt(
         posting = get_content(job["url"]) if job else None
         if not posting and body.fill_id is not None:
             posting = await posting_context.external_posting(user_id, body.fill_id)
-        parts.append(f"Posting:\n{(posting or '')[:6000] or '(no posting text captured)'}")
+        parts.append(
+            f"Posting:\n{(posting or '')[: drafts.POSTING_CHARS] or '(no posting text captured)'}"
+        )
     parts.append("Fields:\n" + json.dumps([f.model_dump() for f in fields], indent=1))
     if body.review_only:
         parts.append(
@@ -171,11 +177,10 @@ async def _build_suggest_prompt(
                 }
             )
         )
-    if profile.notes:
-        parts.append("The person's standing answers, in their own words:\n" + profile.notes)
+    # The whole profile, beside the candidate section in the instructions:
+    # a choice field (an EEO question, a postal code) is answered from facts
+    # the candidate section leaves out.
     parts.append("Profile:\n" + profile.model_dump_json(exclude={"default_resume_id", "notes"}))
-    if resume:
-        parts.append("Resume:\n" + resume)
     return "\n\n".join(parts)
 
 
@@ -187,10 +192,12 @@ def _match_suggested_answers(
     raw: dict[str, str] = {}
     for answer in parsed.answers:
         field = by_key.get(answer.key)
-        text = answer.answer.strip()
-        if not field or not text:
+        said = answer.answer.strip()
+        if not field or not said:
             continue
-        raw[answer.key] = text
+        # The ledger keeps what the model said; the form gets only an answer.
+        raw[answer.key] = said
+        text = drafts.answer_text(drafts.Draft(answer=said))
         if field.options:
             pick = apply.pick_options if field.kind == "multiselect" else apply.pick_option
             text = pick(text, field.options) or ""
@@ -225,11 +232,16 @@ async def suggest(body: SuggestBody, user: AuthedUser = Depends(require_user)) -
         )
         return Suggested(answers={}, skipped=skipped, model=None)
     profile = apply.load_profile(user.id)
-    resume = drafts.resume_text(user.id, profile.default_resume_id) or ""
+    candidate = drafts.candidate(user.id, profile.default_resume_id)
     cfg = ai_access.require_config(user)
-    prompt = await _build_suggest_prompt(user.id, body, fields, saved, profile, resume)
+    prompt = await _build_suggest_prompt(user.id, body, fields, saved, profile)
     rules = (db.get_config("application_suggest_instructions") or "").strip() or DEFAULT_SUGGEST
-    rules = drafts.with_answer_guidance(rules, drafts.writing_style(user.id)) + MULTI_CHOICE
+    rules = (
+        drafts.system_text(
+            rules + LONG_FIELDS + drafts.rules(), drafts.writing_style(user.id), candidate
+        )
+        + MULTI_CHOICE
+    )
     cfg = _with_output_room(cfg, fields)
     try:
         with budget.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):

@@ -43,7 +43,11 @@ class TestDrafting:
                     model="gpt-5.6-luna",
                 )
                 for s in specs
-                if "Blunt." in s.instructions and "Alice. Python." in s.input
+                # The candidate is in the shared instructions; the input is
+                # the question and its posting.
+                if "Blunt." in s.instructions
+                and "Alice. Python." in s.instructions
+                and "Alice. Python." not in s.input
             ], SimpleNamespace(model="gpt-5.6-luna")
 
         monkeypatch.setattr(drafts, "run_batched", fake_run_batched)
