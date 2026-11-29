@@ -46,7 +46,7 @@
       "head": "48a29a014e3e7eb6630d6db232ce97b5f9a33c01",
       "pr": 1617,
       "priority": 0,
-      "status_digest": "a0d2b7f2219c644f"
+      "status_digest": "1b222d25e5af49df"
     },
     "1621": {
       "batch_limit": null,
@@ -55,7 +55,7 @@
       "head": "bf5607a8faf722ddaf571a4cc28f6c59d155e1c8",
       "pr": 1621,
       "priority": 0,
-      "status_digest": "a0d2b7f2219c644f"
+      "status_digest": "1b222d25e5af49df"
     },
     "1622": {
       "batch_limit": null,
@@ -64,7 +64,7 @@
       "head": "39e754cd479f7ba699160fcd653d500d2c616edd",
       "pr": 1622,
       "priority": 0,
-      "status_digest": "a0d2b7f2219c644f"
+      "status_digest": "1b222d25e5af49df"
     },
     "1624": {
       "batch_limit": null,
@@ -73,7 +73,7 @@
       "head": "b5072e49c5abee9cd751459816a55f91184043ca",
       "pr": 1624,
       "priority": 0,
-      "status_digest": "a0d2b7f2219c644f"
+      "status_digest": "1b222d25e5af49df"
     },
     "1625": {
       "batch_limit": null,
@@ -82,7 +82,7 @@
       "head": "bd9679bc68e2f6a1d0c91ba0ffc6d9044ec7aa68",
       "pr": 1625,
       "priority": 0,
-      "status_digest": "a0d2b7f2219c644f"
+      "status_digest": "1b222d25e5af49df"
     },
     "1628": {
       "batch_limit": null,
@@ -91,7 +91,7 @@
       "head": "a3398ef2c73ba0da151349d139befeaa148f408f",
       "pr": 1628,
       "priority": 0,
-      "status_digest": "a0d2b7f2219c644f"
+      "status_digest": "1b222d25e5af49df"
     },
     "1635": {
       "batch_limit": null,
@@ -100,7 +100,7 @@
       "head": "9a90f8a8f701bce9e40c4b18e7919b7da7de6984",
       "pr": 1635,
       "priority": 0,
-      "status_digest": "a0d2b7f2219c644f"
+      "status_digest": "1b222d25e5af49df"
     },
     "1647": {
       "batch_limit": null,
@@ -109,7 +109,7 @@
       "head": "7b8e18ce44dde9100a7bccfda316636e400352ab",
       "pr": 1647,
       "priority": 0,
-      "status_digest": "a0d2b7f2219c644f"
+      "status_digest": "1b222d25e5af49df"
     },
     "1655": {
       "batch_limit": null,
@@ -118,7 +118,7 @@
       "head": "a26e4ed8ff1a03090d56c044c3f8099ff7c1a40d",
       "pr": 1655,
       "priority": 0,
-      "status_digest": "a0d2b7f2219c644f"
+      "status_digest": "1b222d25e5af49df"
     },
     "1659": {
       "batch_limit": null,
@@ -127,7 +127,7 @@
       "head": "4510006cb49f14e549d348b85e75032d6799bd73",
       "pr": 1659,
       "priority": 0,
-      "status_digest": "a0d2b7f2219c644f"
+      "status_digest": "1b222d25e5af49df"
     },
     "1726": {
       "batch_limit": null,
@@ -136,7 +136,7 @@
       "head": "d7b6e21586a5fe062edbbd434c095362f59557cf",
       "pr": 1726,
       "priority": 0,
-      "status_digest": "a0d2b7f2219c644f"
+      "status_digest": "1b222d25e5af49df"
     }
   },
   "next_batch": 5,
