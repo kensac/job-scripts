@@ -12,11 +12,12 @@ import datetime
 from decimal import Decimal
 
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from api import ai
 from core import pricing, providers
 from core.providers.spec import StructuredOutput
+from tests.deepseek_support import FakeCompletions, Reply, parse_json_object
 
 FLASH = "deepseek-v4-flash"
 PRO = "deepseek-v4-pro"
@@ -182,43 +183,6 @@ class TestPeakWindows:
         assert pricing.is_off_peak(rates, _at(MON, 12)) is False
 
 
-class _Reply(BaseModel):
-    ok: bool
-    note: str = ""
-
-
-class _FakeCompletions:
-    """Records what was sent and returns what the caller was told to expect."""
-
-    def __init__(self, content: str, finish_reason: str = "stop"):
-        self.content, self.finish_reason, self.sent = content, finish_reason, None
-
-    async def create(self, **kwargs):
-        self.sent = kwargs
-
-        class _M:
-            content = self.content
-
-        class _C:
-            message = _M()
-            finish_reason = self.finish_reason
-
-        class _U:
-            prompt_tokens = completion_tokens = total_tokens = 10
-            prompt_tokens_details = completion_tokens_details = None
-
-        class _R:
-            choices = (_C(),)
-            usage = _U()
-
-        return _R()
-
-
-class _FakeClient:
-    def __init__(self, completions):
-        self.chat = type("chat", (), {"completions": completions})()
-
-
 class TestJsonObjectPath:
     """The branch DeepSeek needs and the strict-schema path cannot give it.
 
@@ -226,39 +190,21 @@ class TestJsonObjectPath:
     are about a capability rather than about DeepSeek specifically.
     """
 
-    def _cfg(self, **params):
-        return ai.AIConfig(
-            provider="deepseek", api_key="k", key_source="owner", model=FLASH, params=params
-        )
-
-    async def _run(self, fake, instructions="Extract the fields.", **params):
-        declared = providers.model(FLASH)
-        assert declared is not None
-        return await ai._parse_json_object(
-            _FakeClient(fake),
-            self._cfg(**params),
-            instructions,
-            "some page text",
-            _Reply,
-            declared,
-            30.0,
-        )
-
     @pytest.mark.asyncio
     async def test_the_literal_word_is_added_when_missing(self):
         """DeepSeek refuses the request outright without it, so a caller
         forgetting is a 400 rather than a worse answer."""
-        fake = _FakeCompletions('{"ok": true}')
-        await self._run(fake, instructions="Extract the compensation.")
+        fake = FakeCompletions('{"ok": true}')
+        await parse_json_object(fake, instructions="Extract the compensation.")
         assert fake.sent is not None
         assert "json" in fake.sent["messages"][0]["content"].lower()
         assert fake.sent["response_format"] == {"type": "json_object"}
 
     @pytest.mark.asyncio
     async def test_an_instruction_that_already_says_json_is_left_alone(self):
-        fake = _FakeCompletions('{"ok": true}')
+        fake = FakeCompletions('{"ok": true}')
         original = "Reply in json with the fields."
-        await self._run(fake, instructions=original)
+        await parse_json_object(fake, instructions=original)
         assert fake.sent is not None
         assert fake.sent["messages"][0]["content"] == original
 
@@ -266,15 +212,15 @@ class TestJsonObjectPath:
     async def test_the_declared_reasoning_default_is_sent_when_unset(self):
         """Unset is not neutral on DeepSeek: it costs 79 extra input tokens a
         call against 'low'. Omitting the parameter pays that by omission."""
-        fake = _FakeCompletions('{"ok": true}')
-        await self._run(fake)
+        fake = FakeCompletions('{"ok": true}')
+        await parse_json_object(fake)
         assert fake.sent is not None
         assert fake.sent["reasoning_effort"] == "low"
 
     @pytest.mark.asyncio
     async def test_a_callers_choice_beats_the_default(self):
-        fake = _FakeCompletions('{"ok": true}')
-        await self._run(fake, reasoning_effort="high")
+        fake = FakeCompletions('{"ok": true}')
+        await parse_json_object(fake, reasoning_effort="high")
         assert fake.sent is not None
         assert fake.sent["reasoning_effort"] == "high"
 
@@ -283,9 +229,9 @@ class TestJsonObjectPath:
         """The provider guarantees the bytes parse as JSON, nothing more. A
         json_object response that does not match the model asked for has to be
         caught here, because nothing upstream enforced it."""
-        fake = _FakeCompletions('{"wrong_field": 1}')
+        fake = FakeCompletions('{"wrong_field": 1}')
         with pytest.raises(ai.PaidParseError) as exc:
-            await self._run(fake)
+            await parse_json_object(fake)
         assert isinstance(exc.value.__cause__, ValidationError)
 
     @pytest.mark.asyncio
@@ -293,13 +239,13 @@ class TestJsonObjectPath:
         """finish_reason='length' with a 200 and half a JSON object. Parsing it
         would raise pointing at a column in a string rather than at the token
         budget that caused it."""
-        fake = _FakeCompletions('{"ok": tr', finish_reason="length")
+        fake = FakeCompletions('{"ok": tr', finish_reason="length")
         with pytest.raises(ValueError, match="output limit"):
-            await self._run(fake)
+            await parse_json_object(fake)
 
     @pytest.mark.asyncio
     async def test_a_good_response_parses(self):
-        fake = _FakeCompletions('{"ok": true, "note": "hi"}')
-        parsed, usage = await self._run(fake)
-        assert parsed == _Reply(ok=True, note="hi")
+        fake = FakeCompletions('{"ok": true, "note": "hi"}')
+        parsed, usage = await parse_json_object(fake)
+        assert parsed == Reply(ok=True, note="hi")
         assert usage["prompt_tokens"] == 10

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from api import db
 from api.routers.job_board import default_sort
+from tests.config_support import write_config
 
 
 def test_the_board_opens_newest_posted_first_then_newest_seen():
@@ -22,10 +23,8 @@ def test_a_configured_key_the_board_cannot_sort_by_is_dropped_not_raised():
     """An admin editing this should get a board that ignores the typo, not one
     that 500s: `sorting.clause` looks the key up in `_SORTABLE` and would raise
     on a read path."""
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('board_default_sort', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (db.jsonb([{"key": "nonsense", "dir": "desc"}, {"key": "company", "dir": "asc"}]),),
+    write_config(
+        "board_default_sort", [{"key": "nonsense", "dir": "desc"}, {"key": "company", "dir": "asc"}]
     )
     try:
         assert default_sort() == [{"key": "company", "dir": "asc"}]
@@ -34,11 +33,7 @@ def test_a_configured_key_the_board_cannot_sort_by_is_dropped_not_raised():
 
 
 def test_a_default_of_nothing_usable_still_orders_the_board():
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('board_default_sort', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (db.jsonb([{"key": "nonsense", "dir": "desc"}]),),
-    )
+    write_config("board_default_sort", [{"key": "nonsense", "dir": "desc"}])
     try:
         assert default_sort() == [{"key": "added_at", "dir": "desc"}]
     finally:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from api import db
+from tests.config_support import write_config
 from tests.factories import user_id_for_subject
 
 
@@ -91,11 +92,7 @@ def test_an_admin_may_still_run(client, admin_headers):
 def test_opening_the_group_lets_a_non_admin_run(client, user_headers):
     """The rule is a config row rather than a code literal, so it can be
     opened without a deploy."""
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('filter_run_groups', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (db.jsonb(["*"]),),
-    )
+    write_config("filter_run_groups", ["*"])
     try:
         filter_id = _make_filter(client, user_headers, "now-permitted")
         started = client.post(f"/v1/user/filters/{filter_id}/run", headers=user_headers)

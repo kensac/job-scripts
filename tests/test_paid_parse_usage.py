@@ -2,8 +2,7 @@ import pytest
 
 from api import budget, db
 from api.ai import PaidParseError
-from tests.test_provider_deepseek import TestJsonObjectPath as _JsonObjectPath
-from tests.test_provider_deepseek import _FakeCompletions
+from tests.deepseek_support import FakeCompletions, parse_json_object
 
 
 @pytest.mark.asyncio
@@ -11,7 +10,7 @@ from tests.test_provider_deepseek import _FakeCompletions
 async def test_paid_parse_failure_preserves_usage(f, finish, content):
     uid = f.make_user()
     with pytest.raises(PaidParseError) as error:
-        await _JsonObjectPath()._run(_FakeCompletions(content, finish_reason=finish))
+        await parse_json_object(FakeCompletions(content, finish_reason=finish))
     assert error.value.usage["total_tokens"] == 10
     with (
         pytest.raises(ValueError),

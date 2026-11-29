@@ -17,6 +17,7 @@ import pytest
 from api import db
 from tasks import verify as tasks_verify
 from tasks.verification import new_postings
+from tests.config_support import write_config
 
 
 @pytest.fixture
@@ -43,10 +44,7 @@ def _post(url: str, days_ago: int | None) -> None:
 @pytest.mark.asyncio
 async def test_the_sweep_takes_the_freshest_postings_first(f, submitted):
     # Identical postings are twins (core.near_copy); this is about a different rule.
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('verify_near_copy_reuse', 'false') "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
+    write_config("verify_near_copy_reuse", False)
     source = f.make_source("verify-order-src")
     uid = f.make_user()
     f.subscribe(uid, source)
@@ -95,10 +93,7 @@ async def test_a_listed_backfill_verifies_the_named_postings_past_the_gate(f, su
     """A posting the gate holds back never gets a verdict, so its path records
     nothing. Named in the payload, it is verified; one already verified, one
     with no page text and one not named are not."""
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('verify_near_copy_reuse', 'false') "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
+    write_config("verify_near_copy_reuse", False)
     # Nobody subscribes to this source, so the sweep's gate admits nothing in it.
     source = f.make_source("verify-listed-src")
     _, gated = f.make_ready_job(source=source, closed="", clearance="")

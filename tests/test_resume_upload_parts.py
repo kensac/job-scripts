@@ -13,16 +13,14 @@ from api.apply.drafting import resume_text
 from api.resumes.text_versions import store_text
 from core.payloads.blob_parts import PART_BYTES, BlobPartStore
 from tasks import resume_uploads
+from tests.config_support import write_config
 from tests.factories import user_id_for_subject
 from tests.resume_support import seed_text_resume
 
 
 @pytest.fixture(autouse=True)
 def enable_verified_pdf_storage():
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('resume_pdf_uploads_enabled', 'true') "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
+    write_config("resume_pdf_uploads_enabled", True)
 
 
 class FakeClient:

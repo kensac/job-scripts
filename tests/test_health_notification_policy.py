@@ -4,6 +4,7 @@ import pytest
 
 from api import db, health, mail
 from tasks import health as health_task
+from tests.config_support import write_config
 
 
 def test_digest_catches_up_and_stall_ids_share_a_cooldown():
@@ -70,11 +71,7 @@ def test_finished_task_stall_resolves_without_waiting_for_grace(f):
 @pytest.mark.asyncio
 async def test_warning_waits_for_digest_without_being_marked_delivered(f, monkeypatch):
     row = db.query_one("SELECT EXTRACT(HOUR FROM now() AT TIME ZONE 'UTC')::int AS hour")
-    db.execute(
-        "INSERT INTO app_config(key,value) VALUES ('health_warning_digest_hour_utc',%s) "
-        "ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
-        (db.jsonb((row["hour"] + 1) % 24),),
-    )
+    write_config("health_warning_digest_hour_utc", (row["hour"] + 1) % 24)
     f.make_user(groups=["infra-admins"])
     finding = {
         "kind": "source_feed_empty",
