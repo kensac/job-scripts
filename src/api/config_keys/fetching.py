@@ -10,8 +10,8 @@ from api.config_types import ConfigKey
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
     # How long a posting whose page fetch came back empty waits before any
-    # automatic path tries it again, after its first failure. The hourly
-    # cycle used to be the retry: 24 attempts a day at the same dead URL from
+    # automatic path tries it again, after its first failure. Without it the
+    # hourly cycle is the retry: 24 attempts a day at the same dead URL from
     # every worker. Each further consecutive failure doubles the wait
     # (verdicts.fetch_parked_sql).
     "fetch_retry_after_hours": ConfigKey(
