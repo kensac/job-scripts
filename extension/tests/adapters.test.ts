@@ -54,6 +54,15 @@ test("Ashby's location system field names the location fact whatever its questio
   await window.happyDOM.close();
 });
 
+test("Ashby's phone field is its tel input, not the texting consent radios nested under it", async () => {
+  // Ramp's phone wrapper as reported on 2026-11-26, consent prose shortened.
+  const radio = (name: string, value: string, text: string) => `<label class="_label_1rwuy_6"><input class="_radio_1rwuy_12" type="radio" name="${name}" value="${value}"><div class="_consentRadioLabel_q1pga_38"><div contenteditable="false" role="textbox" class="tiptap ProseMirror"><p>${text}</p></div></div></label>`;
+  const { window, context } = dom(`<div class="_fieldEntry_1e3gg_28 ashby-application-form-field-entry" data-field-path="674bdb1c"><label class="_heading_f7cvd_52 _required_f7cvd_91 ashby-application-form-question-title" for="674bdb1c">Phone</label><input placeholder="1-415-555-1234..." name="674bdb1c" required="" id="674bdb1c" type="tel" class="ashby-application-form-input-text" value=""><div class="_phoneNumberConsentLegalText_q1pga_1 ashby-application-form-texting-consent-description"><div class="_consentBody_q1pga_8"><p>Check Yes or No to indicate your agreement to receive text message updates.</p></div><ul><li><p>SMS</p><div>${radio("smsConsent", "given", "<strong>Yes</strong> - I consent to receiving SMS text messages")}${radio("smsConsent", "notGiven", "<strong>No</strong> - I do not consent to receiving SMS text messages")}</div></li><li><p>WhatsApp</p><div>${radio("whatsAppConsent", "given", "<strong>Yes</strong> - I consent to receiving WhatsApp messages")}${radio("whatsAppConsent", "notGiven", "<strong>No</strong> - I do not consent to receiving WhatsApp messages")}</div></li></ul></div></div>`, "https://jobs.ashbyhq.com/example/application");
+  const fields = await ashby(context).read();
+  assert.deepEqual(fields.map(field => [field.key, field.label, field.kind, field.required]), [["674bdb1c", "Phone", "text", true]]);
+  await window.happyDOM.close();
+});
+
 test("Ashby required radio questions inherit the question label's required marker", async () => {
   const { window, context } = dom('<fieldset class="ashby-application-form-field-entry"><label class="ashby-application-form-question-title _required_example_91">Work authorization</label><input type="radio" name="authorization" id="yes"><label for="yes">Yes</label><input type="radio" name="authorization" id="no"><label for="no">No</label></fieldset>', "https://jobs.ashbyhq.com/example/application");
   const fields = await ashby(context).read();
