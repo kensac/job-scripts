@@ -133,6 +133,17 @@ _RULES: tuple[tuple[str, str], ...] = (
     (r"\bcity\b|\btown\b", "city"),
     (r"\bstate\b|\bprovince\b", "state"),
     (r"\bcountry\b", "country"),
+    # Questions that mention a place without asking where the person is.
+    # "If this role offers the option to work from a remote location, do you
+    # plan to work remotely?" took the location fact, which matches neither
+    # Yes nor No, and the admin's never-fill list kept it from the model too
+    # (Stripe, 2026-11-29). The profile holds no remote preference, so it is
+    # its own fact and the model answers it.
+    (r"\bremote(ly)?\b", "remote_work"),
+    # A posting's working model is the onsite question in other words.
+    (r"\bworking model\b|\bwork model\b", "willing_onsite"),
+    # "Based on your current impression" is an opinion, not a place.
+    (r"^based on\b", NOTHING),
     (r"\b(location|located|based|reside|residence|where do you live)\b", "location"),
 )
 
