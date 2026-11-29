@@ -6,6 +6,7 @@ import { createSubmissionTracker } from "./submission-tracker";
 import { createApplicationReview } from "./answer-review";
 import { createApplicationContext } from "./application-context";
 import { createPageFill } from "./page-fill";
+import { createOpenedFrom } from "./opened-from";
 import { createReportPanel } from "./report-panel";
 import { createPanelShell } from "./panel-shell";
 import { escapeHtml, workingStatus } from "./panel-markup.js";
@@ -309,7 +310,8 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     }
   }
 
-  const applicationContext = createApplicationContext(api, lifecycle, () => { if (visibleView === "offer") showAutofillOffer(offerNotice); });
+  const openedFrom = createOpenedFrom();
+  const applicationContext = createApplicationContext(api, lifecycle, () => { if (visibleView === "offer") showAutofillOffer(offerNotice); }, openedFrom);
 
   // Which view is painted, so a late answer cannot paint over a newer one.
   let visibleView = null;
@@ -389,6 +391,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       if (!fresh.length) return;
       const res = await apiInOperation("user/apply/resolve", "POST", {
         url: location.href,
+        opened_from: openedFrom(),
         fields: fresh.map(apiField),
         step: step,
         fill_id: fill.fill_id,
@@ -482,6 +485,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   const reportPanel = createReportPanel({ on, surface, reader, readFields, getFields: () => fields, queueReport });
 
   const runPage = createPageFill({
+    openedFrom,
     state: {
       get visibleView() { return visibleView; }, set visibleView(value) { visibleView = value; },
       get policy() { return policy; }, set policy(value) { policy = value; },

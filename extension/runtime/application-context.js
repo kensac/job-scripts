@@ -1,6 +1,6 @@
 import { escapeHtml } from "./panel-markup.js";
 
-export function createApplicationContext(api, lifecycle, onLoaded) {
+export function createApplicationContext(api, lifecycle, onLoaded, openedFrom = () => null) {
   // What this person already has for this page. Read once when the panel
   // appears and kept for the page: it opens no fill and writes nothing, so
   // asking again on every repaint would be a request that changes no answer.
@@ -18,7 +18,8 @@ export function createApplicationContext(api, lifecycle, onLoaded) {
     contextState = "loading";
     const url = location.href;
     const generation = contextGeneration;
-    const res = await api(`user/apply/context?url=${encodeURIComponent(url)}`);
+    const opener = openedFrom();
+    const res = await api(`user/apply/context?url=${encodeURIComponent(url)}${opener ? `&opened_from=${encodeURIComponent(opener)}` : ""}`);
     if (url !== location.href || generation !== contextGeneration || lifecycle.isInvalid) return;
     context = res.ok ? res.json : null;
     contextState = res.ok ? "ready" : "error";
