@@ -180,30 +180,74 @@ def test_a_bare_state_or_province_code_is_a_table_lookup_not_a_judgment(clean):
     assert (rows["ON"]["country"], rows["ON"]["region"]) == ("CA", "ON")
 
 
-def test_admin_locations_page_and_count_what_the_filters_keep(client, admin_headers, clean):
+def test_admin_locations_is_a_connection_over_what_the_filters_keep(client, admin_headers, clean):
     for i in range(5):
         locations.store(f"Town {i}", locations.LocationExtract(country="US", city=f"Town {i}"), "t")
     locations.store("Nowhere", locations.LocationExtract(), "t")
-    page = client.get("/v1/admin/locations", params={"limit": 4}, headers=admin_headers).json()
-    assert len(page["rows"]) == 4 and page["has_more"] is True
-    assert page["total"] == 6 and page["total_all"] == 6 and page["filters"] == {}
+    page = client.get("/v1/admin/locations", params={"first": 4}, headers=admin_headers).json()
+    assert len(page["nodes"]) == 4 and page["page_info"]["has_next_page"] is True
+    assert page["total_count"] == 6 and page["total_all"] == 6 and page["filters"] == {}
     rest = client.get(
-        "/v1/admin/locations", params={"limit": 4, "offset": 4}, headers=admin_headers
+        "/v1/admin/locations",
+        params={"first": 4, "after": page["page_info"]["end_cursor"]},
+        headers=admin_headers,
     ).json()
-    assert len(rest["rows"]) == 2 and rest["has_more"] is False and rest["offset"] == 4
-    assert {r["text"] for r in page["rows"]} | {r["text"] for r in rest["rows"]} == {
+    assert len(rest["nodes"]) == 2 and rest["page_info"]["has_next_page"] is False
+    assert {r["text"] for r in page["nodes"]} | {r["text"] for r in rest["nodes"]} == {
         *(f"Town {i}" for i in range(5)),
         "Nowhere",
     }
     unplaced = client.get(
-        "/v1/admin/locations", params={"unplaced": "true"}, headers=admin_headers
+        "/v1/admin/locations", params={"first": 10, "unplaced": "true"}, headers=admin_headers
     ).json()
-    assert [r["text"] for r in unplaced["rows"]] == ["Nowhere"]
-    assert unplaced["total"] == 1 and unplaced["total_all"] == 6
+    assert [r["text"] for r in unplaced["nodes"]] == ["Nowhere"]
+    assert unplaced["total_count"] == 1 and unplaced["total_all"] == 6
+    assert unplaced["unplaced_count"] == 1
     assert unplaced["filters"] == {"unplaced": ["true"]} and unplaced["filterable"] == [
         "q",
         "unplaced",
     ]
+
+
+def test_a_cursor_from_another_location_query_is_refused(client, admin_headers, clean):
+    for i in range(3):
+        locations.store(f"Town {i}", locations.LocationExtract(country="US"), "t")
+    page = client.get("/v1/admin/locations", params={"first": 1}, headers=admin_headers).json()
+    other = client.get(
+        "/v1/admin/locations",
+        params={"first": 1, "unplaced": "true", "after": page["page_info"]["end_cursor"]},
+        headers=admin_headers,
+    )
+    assert other.status_code == 400
+    assert other.json()["detail"]["code"] == "INVALID_CURSOR"
+
+
+def test_unplaced_strings_are_worked_by_the_open_postings_they_hold_back(
+    client, admin_headers, clean
+):
+    for text in ("Multiple locations", "EMEA", "Somewhere"):
+        locations.store(text, locations.LocationExtract(), "t")
+    locations.store("Austin, TX", locations.LocationExtract(country="US", region="TX"), "t")
+    _insert_job("src-un", "https://x.test/u1", locations=["EMEA"])
+    _insert_job("src-un", "https://x.test/u2", locations=["EMEA", "Austin, TX"])
+    _insert_job("src-un", "https://x.test/u3", locations=["Multiple locations"])
+    # A posting that is no longer listed holds nothing back.
+    _insert_job("src-un", "https://x.test/u4", locations=["Somewhere"], active=False)
+    first = client.get(
+        "/v1/admin/locations", params={"first": 2, "unplaced": "true"}, headers=admin_headers
+    ).json()
+    assert [(r["text"], r["open_postings"]) for r in first["nodes"]] == [
+        ("EMEA", 2),
+        ("Multiple locations", 1),
+    ]
+    assert first["unplaced_count"] == 3 and first["unplaced_open_postings"] == 3
+    rest = client.get(
+        "/v1/admin/locations",
+        params={"first": 2, "unplaced": "true", "after": first["page_info"]["end_cursor"]},
+        headers=admin_headers,
+    ).json()
+    assert [(r["text"], r["open_postings"]) for r in rest["nodes"]] == [("Somewhere", 0)]
+    assert rest["page_info"]["has_next_page"] is False
 
 
 def test_a_string_naming_several_places_matches_on_any_of_them(client, user_headers, clean):

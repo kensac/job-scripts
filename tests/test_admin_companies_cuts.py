@@ -11,7 +11,7 @@ from tests.job_board_support import insert_job
 
 
 def _names(body: dict) -> set[str]:
-    return {i["company_key"] if "company_key" in i else i["name"].lower() for i in body["items"]}
+    return {i["company_key"] if "company_key" in i else i["name"].lower() for i in body["nodes"]}
 
 
 def test_applied_has_comp_and_repost_cut_the_list_and_the_total(client, admin_headers):
@@ -39,7 +39,7 @@ def test_applied_has_comp_and_repost_cut_the_list_and_the_total(client, admin_he
     insert_job("src-cc", "https://x.test/cc9", company="Plainco")
 
     everything = client.get(
-        "/v1/admin/companies", params={"limit": 200}, headers=admin_headers
+        "/v1/admin/companies", params={"first": 200}, headers=admin_headers
     ).json()
     assert everything["filters"] == {} and everything["filterable"] == [
         "q",
@@ -51,12 +51,14 @@ def test_applied_has_comp_and_repost_cut_the_list_and_the_total(client, admin_he
 
     for flag, expect in (("applied", "appco"), ("has_comp", "payco"), ("repost", "repco")):
         body = client.get(
-            "/v1/admin/companies", params={flag: "true"}, headers=admin_headers
+            "/v1/admin/companies", params={flag: "true", "first": 200}, headers=admin_headers
         ).json()
         assert _names(body) == {expect}, flag
-        assert body["total_names"] == 1 and body["filters"] == {flag: ["true"]}
+        assert body["total_count"] == 1 and body["filters"] == {flag: ["true"]}
 
     both = client.get(
-        "/v1/admin/companies", params={"has_comp": "true", "q": "pay"}, headers=admin_headers
+        "/v1/admin/companies",
+        params={"has_comp": "true", "q": "pay", "first": 200},
+        headers=admin_headers,
     ).json()
     assert _names(both) == {"payco"} and both["filters"] == {"q": ["pay"], "has_comp": ["true"]}

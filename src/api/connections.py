@@ -13,7 +13,11 @@ from __future__ import annotations
 
 import base64
 import binascii
+import datetime
 import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel
@@ -51,3 +55,89 @@ def decode_cursor(cursor: str, query: dict[str, Any]) -> Any:
 
 def cursor_for(query: dict[str, Any], position: Any) -> str:
     return encode_cursor({"query": query, "position": position})
+
+
+def bounded_first(first: int) -> int:
+    """`first` as a list may serve it: at least one, at most MAX_FIRST."""
+    if not 0 < first <= MAX_FIRST:
+        raise refuse(400, "INVALID_FIRST", f"first must be between 1 and {MAX_FIRST}")
+    return first
+
+
+def _json_value(value: Any) -> Any:
+    """A sort value as a cursor can carry it. A timestamp travels as its ISO
+    text and is cast back by the column's type in `Keyset.after`."""
+    if isinstance(value, datetime.datetime | datetime.date):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return str(value)
+    return value
+
+
+@dataclass(frozen=True)
+class Keyset:
+    """The order a SQL list is read in as a connection: one sort expression,
+    then a unique tie-break that runs the same way, NULLs last whichever way
+    the sort runs (as api.sorting orders every list).
+
+    `sort_type` and `tie_type` are the Postgres types the cursor's values are
+    cast back to. `nullable=False` says the sort expression cannot be NULL,
+    which lets the position be one row comparison the planner can walk an
+    index with, where the NULL-aware form is a disjunction it cannot. A sort
+    that is its own tie-break (an id) is one column, compared alone, so the
+    primary key serves it."""
+
+    sort: str
+    sort_type: str
+    tie: str
+    tie_type: str
+    descending: bool
+    nullable: bool = True
+
+    def order_by(self) -> str:
+        way = "DESC" if self.descending else "ASC"
+        if self.sort == self.tie:
+            return f"{self.tie} {way}"
+        nulls = " NULLS LAST" if self.nullable else ""
+        return f"{self.sort} {way}{nulls}, {self.tie} {way}"
+
+    def after(self, position: list[Any] | None, params: dict[str, Any]) -> str:
+        """A predicate for the rows after `position`, a [sort, tie] pair from
+        `position_of`; TRUE with no position. Adds its values to `params`."""
+        if position is None:
+            return "TRUE"
+        if not isinstance(position, list) or len(position) != 2 or position[1] is None:
+            raise refuse(400, "INVALID_CURSOR", "the cursor is not from this query")
+        value, tie = position
+        params["after_sort"] = value
+        params["after_tie"] = tie
+        past = "<" if self.descending else ">"
+        sort = f"%(after_sort)s::{self.sort_type}"
+        after_tie = f"%(after_tie)s::{self.tie_type}"
+        if self.sort == self.tie:
+            return f"{self.tie} {past} {after_tie}"
+        if not self.nullable:
+            return f"({self.sort}, {self.tie}) {past} ({sort}, {after_tie})"
+        if value is None:
+            return f"({self.sort} IS NULL AND {self.tie} {past} {after_tie})"
+        return (
+            f"({self.sort} {past} {sort} OR ({self.sort} = {sort} AND {self.tie} {past} "
+            f"{after_tie}) OR {self.sort} IS NULL)"
+        )
+
+
+def position_of(sort_value: Any, tie_value: Any) -> list[Any]:
+    """A node's position under a Keyset, as a cursor carries it."""
+    return [_json_value(sort_value), _json_value(tie_value)]
+
+
+def page_of(
+    rows: list[Any], first: int, query: dict[str, Any], position: Callable[[Any], list[Any]]
+) -> tuple[list[Any], PageInfo]:
+    """The first `first` of `rows`, read with one extra to learn whether more
+    follow, and the page_info that continues after the last of them."""
+    nodes = rows[:first]
+    return nodes, PageInfo(
+        end_cursor=cursor_for(query, position(nodes[-1])) if nodes else None,
+        has_next_page=len(rows) > first,
+    )

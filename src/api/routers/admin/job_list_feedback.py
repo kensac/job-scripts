@@ -7,13 +7,15 @@ reads in the posting report queue (`/admin/reports`), beside people's own.
 from __future__ import annotations
 
 import datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import db, pagination
+from api import db
 from api import params as params_
 from api.auth import AuthedUser
+from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
 
@@ -36,38 +38,47 @@ class ListFeedbackNote(BaseModel):
 
 
 class ListFeedbackInbox(BaseModel):
-    rows: list[ListFeedbackNote]
-    page: int
-    page_size: int
-    total: int
-    has_more: bool
+    """A connection (api.connections), newest note first."""
+
+    nodes: list[ListFeedbackNote]
+    page_info: PageInfo
+    total_count: int
     filters: dict[str, list[str]]
     filterable: list[str]
 
 
+# Ids are handed out as notes arrive, so newest first is the id read backwards.
+_NEWEST = Keyset(
+    sort="f.id", sort_type="bigint", tie="f.id", tie_type="bigint", descending=True, nullable=False
+)
+
+
 @router.get("/job-list-feedback")
 def list_job_list_feedback(
+    first: int = Query(ge=1, le=MAX_FIRST),
+    after: str | None = None,
     status: str = "open",
     lists: str | None = Query(default=None, alias="list"),
-    page: int = 1,
-    page_size: int = 50,
     user: AuthedUser = Depends(require_admin),
 ) -> ListFeedbackInbox:
-    paging = pagination.Page.from_params(page, page_size, maximum=200)
+    """`status` is a comma list or `all`; `list` a comma list of board slugs."""
     statuses = [] if status.strip() == "all" else params_.csv(status)
     slugs = params_.csv(lists)
-    clauses = []
+    query = {"status": statuses, "list": slugs}
+    position = decode_cursor(after, query) if after else None
+    clauses = ["TRUE"]
     if statuses:
         clauses.append("f.status = ANY(%(status)s)")
     if slugs:
         clauses.append("b.slug = ANY(%(slugs)s)")
-    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-    args = {"status": statuses, "slugs": slugs}
+    args: dict[str, Any] = {"status": statuses, "slugs": slugs}
+    where = " AND ".join(clauses)
     total_row = db.query_one(
         "SELECT COUNT(*) AS c FROM job_list_feedback f "
-        f"JOIN managed_boards b ON b.id = f.managed_board_id {where}",
+        f"JOIN managed_boards b ON b.id = f.managed_board_id WHERE {where}",
         args,
     )
+    after_clause = _NEWEST.after(position, args)
     rows = db.query_as(
         ListFeedbackNote,
         f"""
@@ -75,15 +86,16 @@ def list_job_list_feedback(
                f.status, f.resolution_note, f.created_at, f.resolved_at
         FROM job_list_feedback f
         JOIN managed_boards b ON b.id = f.managed_board_id
-        {where}
-        ORDER BY f.id DESC LIMIT %(limit)s OFFSET %(offset)s
+        WHERE {where} AND {after_clause}
+        ORDER BY {_NEWEST.order_by()} LIMIT %(limit)s
         """,
-        args | {"limit": paging.size, "offset": paging.offset},
+        args | {"limit": first + 1},
     )
-    total = total_row["c"] if total_row else 0
+    nodes, page_info = page_of(rows, first, query, lambda r: position_of(r.id, r.id))
     return ListFeedbackInbox(
-        rows=rows,
-        **paging.metadata(total),
+        nodes=nodes,
+        page_info=page_info,
+        total_count=total_row["c"] if total_row else 0,
         filters=params_.applied(status=statuses, list=slugs),
         filterable=["status", "list"],
     )

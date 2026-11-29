@@ -6,6 +6,7 @@ import datetime
 
 from pydantic import BaseModel, Field
 
+from api.connections import PageInfo
 from api.rates import Rate
 
 
@@ -237,14 +238,13 @@ class CompanyCoverage(BaseModel):
 
 
 class CompanyList(BaseModel):
-    """`total_names` counts what the lenses show rather than the whole catalog:
-    same CTEs, same cuts, no page. `next_cursor` is an offset and says so."""
+    """A connection (api.connections). `total_count` counts what the lenses
+    show rather than the whole catalog: same CTEs, same cuts, no page."""
 
-    items: list[Company]
-    has_more: bool
-    next_cursor: str | None
+    nodes: list[Company]
+    page_info: PageInfo
+    total_count: int
     coverage: CompanyCoverage
-    total_names: int
     caveats: list[str]
     filters: dict[str, list[str]]
     filterable: list[str]

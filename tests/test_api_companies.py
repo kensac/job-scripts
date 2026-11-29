@@ -7,10 +7,16 @@ from tests.factories import user_id_for_subject
 ENDPOINT = "/v1/admin/companies"
 
 
+def _get(client, headers, query: str = ""):
+    """The list read with a page that holds every company these tests make."""
+    joiner = "&" if query else "?"
+    return client.get(f"{ENDPOINT}{query}{joiner}first=200", headers=headers)
+
+
 def _items(client, headers, query: str = "") -> list[dict]:
-    resp = client.get(f"{ENDPOINT}{query}", headers=headers)
+    resp = _get(client, headers, query)
     assert resp.status_code == 200, resp.text
-    return resp.json()["items"]
+    return resp.json()["nodes"]
 
 
 def _item(client, headers, key: str, query: str = "") -> dict:
@@ -30,7 +36,7 @@ def _set_comp(job_id: int, *, extracted: bool, low=None, high=None, currency=Non
 
 
 def test_requires_admin(client, user_headers):
-    assert client.get(ENDPOINT, headers=user_headers).status_code == 403
+    assert _get(client, user_headers).status_code == 403
 
 
 def test_names_are_casefolded_into_one_row(client, admin_headers, f):
@@ -258,57 +264,60 @@ def test_sorting_is_applied_across_the_whole_set_not_the_page(client, admin_head
         for i in range(n):
             f.make_job(source="s", company=name, title=f"t{i}")
 
-    first_page = _items(client, admin_headers, "?sort=total_postings_seen&dir=desc&limit=1")
-    assert [i["company_key"] for i in first_page] == ["big"]
-    ascending = _items(client, admin_headers, "?sort=total_postings_seen&dir=asc&limit=1")
-    assert [i["company_key"] for i in ascending] == ["small"]
+    first_page = _items(client, admin_headers, "?sort=total_postings_seen&dir=desc")
+    assert first_page[0]["company_key"] == "big"
+    ascending = _items(client, admin_headers, "?sort=total_postings_seen&dir=asc")
+    assert ascending[0]["company_key"] == "small"
 
 
-def test_sorting_takes_several_columns_and_echoes_them(client, admin_headers, f):
-    """The shared multi-column sort: ties on the first key break on the second,
-    an unknown key is dropped, and the response says what it applied."""
+def test_equal_sort_values_break_on_the_company_key_and_echo_the_sort(client, admin_headers, f):
     for name in ("Beta", "Alpha", "Solo"):
         f.make_job(source="s", company=name, title="a")
     f.make_job(source="s", company="Solo", title="b")
 
-    resp = client.get(
-        f"{ENDPOINT}?sort=total_postings_seen,nope,company_name&dir=desc,asc",
-        headers=admin_headers,
-    )
-    body = resp.json()
-    assert [i["company_key"] for i in body["items"]] == ["solo", "alpha", "beta"]
-    assert body["sorts"] == [
-        {"key": "total_postings_seen", "dir": "desc"},
-        {"key": "company_name", "dir": "asc"},
-    ]
+    body = _get(client, admin_headers, "?sort=total_postings_seen&dir=desc").json()
+    assert [i["company_key"] for i in body["nodes"]] == ["solo", "beta", "alpha"]
+    assert body["sorts"] == [{"key": "total_postings_seen", "dir": "desc"}]
     assert "company_name" in body["sortable"]
 
 
-def test_paging_walks_the_whole_set_without_repeating(client, admin_headers, f):
+def test_the_connection_walks_the_whole_set_without_repeating(client, admin_headers, f):
     for i in range(7):
         f.make_job(source="s", company=f"Co{i:02d}", title="a")
 
     seen: list[str] = []
-    cursor = None
+    after = None
     for _ in range(5):
-        query = f"?limit=3&sort=company_name&dir=asc{f'&cursor={cursor}' if cursor else ''}"
-        payload = client.get(f"{ENDPOINT}{query}", headers=admin_headers).json()
-        seen.extend(i["company_key"] for i in payload["items"])
-        cursor = payload["next_cursor"]
-        if not cursor:
+        params = {"first": 3, "sort": "company_name", "dir": "asc"}
+        if after:
+            params["after"] = after
+        payload = client.get(ENDPOINT, params=params, headers=admin_headers).json()
+        seen.extend(i["company_key"] for i in payload["nodes"])
+        assert payload["total_count"] == 7
+        after = payload["page_info"]["end_cursor"]
+        if not payload["page_info"]["has_next_page"]:
             break
-    assert len(seen) == len(set(seen)) == 7
+    assert seen == [f"co{i:02d}" for i in range(7)]
 
 
-def test_an_unparsable_cursor_is_rejected(client, admin_headers):
-    assert client.get(f"{ENDPOINT}?cursor=abc", headers=admin_headers).status_code == 400
-    assert client.get(f"{ENDPOINT}?cursor=-5", headers=admin_headers).status_code == 400
+def test_a_cursor_from_another_query_is_refused(client, admin_headers, f):
+    f.make_job(source="s", company="Acme", title="a")
+    f.make_job(source="s", company="Bolt", title="a")
+    page = _get(client, admin_headers, "?sort=company_name&dir=asc").json()
+    assert client.get(f"{ENDPOINT}?first=1&after=abc", headers=admin_headers).status_code == 400
+    one = client.get(ENDPOINT, params={"first": 1}, headers=admin_headers).json()
+    other = client.get(
+        ENDPOINT,
+        params={"first": 1, "dir": "asc", "after": one["page_info"]["end_cursor"]},
+        headers=admin_headers,
+    )
+    assert page["nodes"] and other.status_code == 400
 
 
 def test_response_carries_its_caveats(client, admin_headers, f):
     f.make_job(source="s", company="Acme", title="a")
 
-    payload = client.get(ENDPOINT, headers=admin_headers).json()
+    payload = _get(client, admin_headers).json()
     assert payload["caveats"]
     assert any("upper bound" in c for c in payload["caveats"])
 

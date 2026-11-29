@@ -18249,9 +18249,36 @@
     "/v1/admin/locations": {
       "get": {
         "summary": "List Locations",
-        "description": "The classified location strings, most recent first, paged; q searches\nthe text, unplaced narrows to strings the model could not place. total\ncounts what the filters keep, total_all the whole table.",
+        "description": "The classified location strings as a connection; q searches the text.\n\nUnplaced is a worklist, so it is ordered by what placing a string would\nreach: most open postings first, then the text. Every other read is the\nwhole table, newest classification first.",
         "operationId": "list_locations_v1_admin_locations_get",
         "parameters": [
+          {
+            "name": "first",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "First"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
           {
             "name": "q",
             "in": "query",
@@ -18259,7 +18286,8 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 200
                 },
                 {
                   "type": "null"
@@ -18276,26 +18304,6 @@
               "type": "boolean",
               "default": false,
               "title": "Unplaced"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 200,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 0,
-              "title": "Offset"
             }
           },
           {
@@ -20394,7 +20402,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ManagedBoards"
+                  "$ref": "#/components/schemas/ListedManagedBoards"
                 }
               }
             }
@@ -23009,6 +23017,33 @@
         "operationId": "list_catalog_jobs_v1_admin_jobs_catalog_get",
         "parameters": [
           {
+            "name": "first",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "First"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "required": false,
@@ -23094,6 +23129,13 @@
             "in": "query",
             "required": false,
             "schema": {
+              "enum": [
+                "added_at",
+                "date_posted",
+                "company",
+                "title",
+                "source"
+              ],
               "type": "string",
               "default": "added_at",
               "title": "Sort"
@@ -23104,29 +23146,13 @@
             "in": "query",
             "required": false,
             "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
               "type": "string",
               "default": "desc",
               "title": "Dir"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 0,
-              "title": "Offset"
             }
           },
           {
@@ -24344,8 +24370,36 @@
     "/v1/admin/job-list-feedback": {
       "get": {
         "summary": "List Job List Feedback",
+        "description": "`status` is a comma list or `all`; `list` a comma list of board slugs.",
         "operationId": "list_job_list_feedback_v1_admin_job_list_feedback_get",
         "parameters": [
+          {
+            "name": "first",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "First"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
           {
             "name": "status",
             "in": "query",
@@ -24370,26 +24424,6 @@
                 }
               ],
               "title": "List"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 1,
-              "title": "Page"
-            }
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 50,
-              "title": "Page Size"
             }
           },
           {
@@ -27037,7 +27071,7 @@
     "/v1/admin/companies": {
       "get": {
         "summary": "List Companies",
-        "description": "Served stale for admin_stats_cache_seconds per query and admin: the\npage groups the whole catalog and took 30 s on production (2026-10-13).",
+        "description": "A connection (api.connections) over the company names, sorted over the\nwhole aggregate. Served stale for admin_stats_cache_seconds per query and\nadmin: the page groups the whole catalog and took 30 s on production\n(2026-10-13).",
         "operationId": "list_companies_v1_admin_companies_get",
         "parameters": [
           {
@@ -27091,6 +27125,12 @@
             "in": "query",
             "required": false,
             "schema": {
+              "enum": [
+                "company_name",
+                "total_postings_seen",
+                "comp_extracted_n",
+                "applications"
+              ],
               "type": "string",
               "default": "total_postings_seen",
               "title": "Sort"
@@ -27101,23 +27141,28 @@
             "in": "query",
             "required": false,
             "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
               "type": "string",
               "default": "desc",
               "title": "Dir"
             }
           },
           {
-            "name": "limit",
+            "name": "first",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "integer",
-              "default": 50,
-              "title": "Limit"
+              "maximum": 500,
+              "minimum": 1,
+              "title": "First"
             }
           },
           {
-            "name": "cursor",
+            "name": "after",
             "in": "query",
             "required": false,
             "schema": {
@@ -27129,7 +27174,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Cursor"
+              "title": "After"
             }
           },
           {
@@ -38557,22 +38602,17 @@
       },
       "CatalogPostings": {
         "properties": {
-          "rows": {
+          "nodes": {
             "items": {
               "$ref": "#/components/schemas/CatalogPosting"
             },
             "type": "array",
-            "title": "Rows"
+            "title": "Nodes"
           },
-          "has_more": {
-            "type": "boolean",
-            "title": "Has More"
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
           },
-          "offset": {
-            "type": "integer",
-            "title": "Offset"
-          },
-          "total": {
+          "total_count": {
             "anyOf": [
               {
                 "type": "integer"
@@ -38581,7 +38621,7 @@
                 "type": "null"
               }
             ],
-            "title": "Total"
+            "title": "Total Count"
           },
           "column_filters": {
             "items": {
@@ -38617,16 +38657,16 @@
         },
         "type": "object",
         "required": [
-          "rows",
-          "has_more",
-          "offset",
-          "total",
+          "nodes",
+          "page_info",
+          "total_count",
           "column_filters",
           "filter_fields",
           "sorts",
           "sortable"
         ],
-        "title": "CatalogPostings"
+        "title": "CatalogPostings",
+        "description": "A connection (api.connections). `total_count` is null unless asked for\nwith `with_total`, because an exact count over the catalog takes over a\nsecond."
       },
       "CatalogSource": {
         "properties": {
@@ -39158,6 +39198,10 @@
             "type": "string",
             "format": "date-time",
             "title": "Classified At"
+          },
+          "open_postings": {
+            "type": "integer",
+            "title": "Open Postings"
           }
         },
         "type": "object",
@@ -39169,35 +39213,39 @@
           "remote",
           "places",
           "model",
-          "classified_at"
+          "classified_at",
+          "open_postings"
         ],
         "title": "ClassifiedLocation",
-        "description": "A list row, which also says when it was classified. The PUT does not\nreturn this field, so the two shapes are two models rather than one with\na field that is sometimes there."
+        "description": "A list row, which also says when it was classified and how many open\npostings carry the string. The PUT returns neither, so the two shapes are\ntwo models rather than one with fields that are sometimes there."
       },
       "ClassifiedLocations": {
         "properties": {
-          "rows": {
+          "nodes": {
             "items": {
               "$ref": "#/components/schemas/ClassifiedLocation"
             },
             "type": "array",
-            "title": "Rows"
+            "title": "Nodes"
           },
-          "has_more": {
-            "type": "boolean",
-            "title": "Has More"
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
           },
-          "offset": {
+          "total_count": {
             "type": "integer",
-            "title": "Offset"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
+            "title": "Total Count"
           },
           "total_all": {
             "type": "integer",
             "title": "Total All"
+          },
+          "unplaced_count": {
+            "type": "integer",
+            "title": "Unplaced Count"
+          },
+          "unplaced_open_postings": {
+            "type": "integer",
+            "title": "Unplaced Open Postings"
           },
           "filters": {
             "additionalProperties": {
@@ -39219,16 +39267,17 @@
         },
         "type": "object",
         "required": [
-          "rows",
-          "has_more",
-          "offset",
-          "total",
+          "nodes",
+          "page_info",
+          "total_count",
           "total_all",
+          "unplaced_count",
+          "unplaced_open_postings",
           "filters",
           "filterable"
         ],
         "title": "ClassifiedLocations",
-        "description": "`total` counts what the filters keep; `total_all` counts the whole\ntable, so the page can say \"40 unplaced of 12,000\" without a second\nrequest."
+        "description": "A connection (api.connections). `total_count` counts what the filters\nkeep; `total_all` counts the whole table. `unplaced_count` is every string\nthe model could not place, and `unplaced_open_postings` the open postings\ncarrying one, which no location criterion can match until someone places\nit: the size of the worklist in strings and in postings, whatever the\nfilters say."
       },
       "ClosePostingBody": {
         "properties": {
@@ -39430,34 +39479,22 @@
       },
       "CompanyList": {
         "properties": {
-          "items": {
+          "nodes": {
             "items": {
               "$ref": "#/components/schemas/Company"
             },
             "type": "array",
-            "title": "Items"
+            "title": "Nodes"
           },
-          "has_more": {
-            "type": "boolean",
-            "title": "Has More"
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
           },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
           },
           "coverage": {
             "$ref": "#/components/schemas/CompanyCoverage"
-          },
-          "total_names": {
-            "type": "integer",
-            "title": "Total Names"
           },
           "caveats": {
             "items": {
@@ -39503,11 +39540,10 @@
         },
         "type": "object",
         "required": [
-          "items",
-          "has_more",
-          "next_cursor",
+          "nodes",
+          "page_info",
+          "total_count",
           "coverage",
-          "total_names",
           "caveats",
           "filters",
           "filterable",
@@ -39515,7 +39551,7 @@
           "sortable"
         ],
         "title": "CompanyList",
-        "description": "`total_names` counts what the lenses show rather than the whole catalog:\nsame CTEs, same cuts, no page. `next_cursor` is an offset and says so."
+        "description": "A connection (api.connections). `total_count` counts what the lenses\nshow rather than the whole catalog: same CTEs, same cuts, no page."
       },
       "CompanyOpen": {
         "properties": {
@@ -45357,28 +45393,19 @@
       },
       "ListFeedbackInbox": {
         "properties": {
-          "rows": {
+          "nodes": {
             "items": {
               "$ref": "#/components/schemas/ListFeedbackNote"
             },
             "type": "array",
-            "title": "Rows"
+            "title": "Nodes"
           },
-          "page": {
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
+          },
+          "total_count": {
             "type": "integer",
-            "title": "Page"
-          },
-          "page_size": {
-            "type": "integer",
-            "title": "Page Size"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "has_more": {
-            "type": "boolean",
-            "title": "Has More"
+            "title": "Total Count"
           },
           "filters": {
             "additionalProperties": {
@@ -45400,15 +45427,14 @@
         },
         "type": "object",
         "required": [
-          "rows",
-          "page",
-          "page_size",
-          "total",
-          "has_more",
+          "nodes",
+          "page_info",
+          "total_count",
           "filters",
           "filterable"
         ],
-        "title": "ListFeedbackInbox"
+        "title": "ListFeedbackInbox",
+        "description": "A connection (api.connections), newest note first."
       },
       "ListFeedbackNote": {
         "properties": {
@@ -45504,6 +45530,213 @@
           "status"
         ],
         "title": "ListFeedbackResolved"
+      },
+      "ListedManagedBoard": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "sponsor_user_id": {
+            "type": "integer",
+            "title": "Sponsor User Id"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "prompt_hash": {
+            "type": "string",
+            "title": "Prompt Hash"
+          },
+          "requested_model": {
+            "type": "string",
+            "title": "Requested Model"
+          },
+          "execution_mode": {
+            "type": "string",
+            "title": "Execution Mode"
+          },
+          "on_ambiguous": {
+            "type": "string",
+            "title": "On Ambiguous"
+          },
+          "fail_closed": {
+            "type": "boolean",
+            "title": "Fail Closed"
+          },
+          "bypass_sponsorship_filter": {
+            "type": "boolean",
+            "title": "Bypass Sponsorship Filter"
+          },
+          "criteria": {
+            "$ref": "#/components/schemas/Criteria"
+          },
+          "title_gate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TitleGateConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published": {
+            "type": "boolean",
+            "title": "Published"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "public_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Revision"
+          },
+          "projection_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projection Updated At"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "unpublished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unpublished At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "jobs_on_board": {
+            "type": "integer",
+            "title": "Jobs On Board"
+          },
+          "open_feedback": {
+            "type": "integer",
+            "title": "Open Feedback"
+          },
+          "week_cost_usd": {
+            "type": "number",
+            "title": "Week Cost Usd"
+          },
+          "latest_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManagedBoardRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "description",
+          "sponsor_user_id",
+          "prompt",
+          "prompt_hash",
+          "requested_model",
+          "execution_mode",
+          "on_ambiguous",
+          "fail_closed",
+          "bypass_sponsorship_filter",
+          "criteria",
+          "title_gate",
+          "published",
+          "revision",
+          "public_revision",
+          "projection_updated_at",
+          "published_at",
+          "unpublished_at",
+          "created_at",
+          "updated_at",
+          "sources",
+          "jobs_on_board",
+          "open_feedback",
+          "week_cost_usd",
+          "latest_run"
+        ],
+        "title": "ListedManagedBoard",
+        "description": "A board as the list shows it: what an administrator scans the boards\nfor. `jobs_on_board` is the current projection, the rows a visitor sees\nwhen the board is published. `open_feedback` counts visitors' notes about\nthe board nobody has answered. `week_cost_usd` is the recorded model spend\nof its runs over the last seven days, and `latest_run` its newest run,\nnull when it has never run."
+      },
+      "ListedManagedBoards": {
+        "properties": {
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/ListedManagedBoard"
+            },
+            "type": "array",
+            "title": "Boards"
+          }
+        },
+        "type": "object",
+        "required": [
+          "boards"
+        ],
+        "title": "ListedManagedBoards"
       },
       "LocationPlace": {
         "properties": {

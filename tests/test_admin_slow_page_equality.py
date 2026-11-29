@@ -102,16 +102,27 @@ def test_repost_rewrite_answers_as_the_grouped_mode_did():
 
 def test_total_on_the_page_matches_the_separate_count(client, admin_headers):
     _catalog()
-    for params in (
-        {},
-        {"limit": 2},
-        {"limit": 2, "cursor": "2"},
-        {"limit": 2, "cursor": "50"},  # past the end: no row carries the total
-        {"repost": "true"},
-        {"q": "nothing-matches"},
-        {"q": "co", "sort": "company_name", "dir": "asc", "limit": 1, "cursor": "1"},
+
+    def read(params):
+        return client.get("/v1/admin/companies", params=params, headers=admin_headers).json()
+
+    def walked_past_the_end(params):
+        """The empty page after the last one, where no row carries the total."""
+        body = read(params)
+        while body["page_info"]["has_next_page"]:
+            body = read(params | {"after": body["page_info"]["end_cursor"]})
+        return read(params | {"after": body["page_info"]["end_cursor"]}), params
+
+    second = read({"first": 2})
+    for body, params in (
+        (read({"first": 50}), {}),
+        (second, {}),
+        (read({"first": 2, "after": second["page_info"]["end_cursor"]}), {}),
+        walked_past_the_end({"first": 2}),
+        (read({"first": 50, "repost": "true"}), {"repost": "true"}),
+        (read({"first": 50, "q": "nothing-matches"}), {"q": "nothing-matches"}),
+        (read({"first": 1, "q": "co", "sort": "company_name", "dir": "asc"}), {"q": "co"}),
     ):
-        body = client.get("/v1/admin/companies", params=params, headers=admin_headers).json()
         cut = {
             "q": f"%{params['q']}%" if "q" in params else None,
             "user_id": user_id_for_subject("test-admin"),
@@ -122,7 +133,7 @@ def test_total_on_the_page_matches_the_separate_count(client, admin_headers):
             "min_span": signals.REPOST_MIN_SPAN_DAYS,
         }
         count = db.query_one(companies._COUNT_SQL.format(cuts=companies._CUTS), cut)
-        assert body["total_names"] == count["c"], params
+        assert body["total_count"] == count["c"], params
 
 
 def test_output_token_percentiles_match_the_whole_response_read(client, admin_headers):

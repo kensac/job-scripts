@@ -62,19 +62,24 @@ WITH seen AS (
 )
 """
 
-# Shared by page query (window total_names) and _COUNT_SQL (used when offset is past the end).
+# Shared by page query (window total_names) and _COUNT_SQL (used when a cursor
+# is past the end). The total is counted before the cursor's position cuts the
+# rows, so every page reports the same population.
 _BASE_SQL = (
     _BASE_CTES
     + """
-SELECT base.company_key, base.company_name, base.total_postings_seen,
-       base.comp_found, base.comp_ran_found_nothing, base.comp_not_attempted,
-       COALESCE(apps.applications_n, 0) AS applications_n,
-       apps.last_applied_at,
-       count(*) OVER () AS total_names
-FROM base LEFT JOIN apps ON apps.company_key = base.company_key
-WHERE {cuts}
-ORDER BY {order}, base.company_key
-LIMIT %(limit)s OFFSET %(offset)s
+SELECT * FROM (
+    SELECT base.company_key, base.company_name, base.total_postings_seen,
+           base.comp_found, base.comp_ran_found_nothing, base.comp_not_attempted,
+           COALESCE(apps.applications_n, 0) AS applications_n,
+           apps.last_applied_at,
+           count(*) OVER () AS total_names
+    FROM base LEFT JOIN apps ON apps.company_key = base.company_key
+    WHERE {cuts}
+) named
+WHERE {after}
+ORDER BY {order}
+LIMIT %(limit)s
 """
 )
 

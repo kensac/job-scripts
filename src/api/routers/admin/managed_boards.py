@@ -100,6 +100,24 @@ class ManagedBoards(BaseModel):
     boards: list[ManagedBoard]
 
 
+class ListedManagedBoard(ManagedBoard):
+    """A board as the list shows it: what an administrator scans the boards
+    for. `jobs_on_board` is the current projection, the rows a visitor sees
+    when the board is published. `open_feedback` counts visitors' notes about
+    the board nobody has answered. `week_cost_usd` is the recorded model spend
+    of its runs over the last seven days, and `latest_run` its newest run,
+    null when it has never run."""
+
+    jobs_on_board: int
+    open_feedback: int
+    week_cost_usd: float
+    latest_run: managed_boards.ManagedBoardRun | None
+
+
+class ListedManagedBoards(BaseModel):
+    boards: list[ListedManagedBoard]
+
+
 class ManagedBoardLatestRun(BaseModel):
     run: managed_boards.ManagedBoardRun | None
 
@@ -310,12 +328,24 @@ def _prepare_patch_update(
     return updated, next_revision, next_public_revision
 
 
+_LISTED_COLS = (
+    f"{_BOARD_COLS}, "
+    "(SELECT count(*) FROM managed_board_jobs j WHERE j.managed_board_id = b.id) "
+    "AS jobs_on_board, "
+    "(SELECT count(*) FROM job_list_feedback f "
+    "WHERE f.managed_board_id = b.id AND f.status = 'open') AS open_feedback, "
+    "COALESCE((SELECT sum(c.cost_usd) FROM model_calls c WHERE c.managed_board_id = b.id "
+    "AND c.created_at >= now() - interval '7 days'), 0)::float8 AS week_cost_usd"
+)
+
+
 @router.get("/managed-boards")
-def list_managed_boards(user: AuthedUser = Depends(require_admin)) -> ManagedBoards:
-    return ManagedBoards(
-        boards=db.query_as(
-            ManagedBoard, f"SELECT {_BOARD_COLS} FROM managed_boards b ORDER BY b.slug"
-        )
+def list_managed_boards(user: AuthedUser = Depends(require_admin)) -> ListedManagedBoards:
+    rows = db.query(f"SELECT {_LISTED_COLS} FROM managed_boards b ORDER BY b.slug")
+    return ListedManagedBoards(
+        boards=[
+            ListedManagedBoard(**row, latest_run=managed_boards.latest(row["id"])) for row in rows
+        ]
     )
 
 

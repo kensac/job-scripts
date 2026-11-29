@@ -56,6 +56,9 @@ def _users() -> int:
     return row["n"]
 
 
+_INBOX = "/v1/admin/job-list-feedback?first=50"
+
+
 def test_a_list_note_is_stored_anonymously_and_reaches_the_inbox(client, admin_headers):
     _board()
     users = _users()
@@ -67,13 +70,15 @@ def test_a_list_note_is_stored_anonymously_and_reaches_the_inbox(client, admin_h
 
     assert sent.status_code == 200, sent.text
     assert _users() == users
-    inbox = client.get("/v1/admin/job-list-feedback", headers=admin_headers).json()
-    [note] = inbox["rows"]
+    inbox = client.get(_INBOX, headers=admin_headers).json()
+    [note] = inbox["nodes"]
     assert set(sent.json()) == {"created_at"}
     assert note["message"] == "More roles in Toronto, please"
     assert note["contact"] == "me@example.com"
     assert (note["job_list_slug"], note["job_list_name"]) == ("engineering", "Engineering")
     assert note["status"] == "open"
+    [listed] = client.get("/v1/admin/managed-boards", headers=admin_headers).json()["boards"]
+    assert listed["open_feedback"] == 1
 
     done = client.post(
         f"/v1/admin/job-list-feedback/{note['id']}/resolve",
@@ -81,9 +86,9 @@ def test_a_list_note_is_stored_anonymously_and_reaches_the_inbox(client, admin_h
         headers=admin_headers,
     )
     assert done.json() == {"id": note["id"], "status": "resolved"}
-    assert client.get("/v1/admin/job-list-feedback", headers=admin_headers).json()["rows"] == []
-    every = client.get("/v1/admin/job-list-feedback?status=all", headers=admin_headers).json()
-    assert every["rows"][0]["resolution_note"] == "added a Toronto source"
+    assert client.get(_INBOX, headers=admin_headers).json()["nodes"] == []
+    every = client.get(f"{_INBOX}&status=all", headers=admin_headers).json()
+    assert every["nodes"][0]["resolution_note"] == "added a Toronto source"
 
     again = client.post(
         f"/v1/admin/job-list-feedback/{note['id']}/resolve",
@@ -92,13 +97,13 @@ def test_a_list_note_is_stored_anonymously_and_reaches_the_inbox(client, admin_h
     )
     assert again.status_code == 409
     assert again.json()["detail"]["code"] == "ALREADY_ANSWERED"
-    kept = client.get("/v1/admin/job-list-feedback?status=all", headers=admin_headers).json()
-    assert kept["rows"][0]["status"] == "resolved"
-    assert kept["rows"][0]["resolution_note"] == "added a Toronto source"
+    kept = client.get(f"{_INBOX}&status=all", headers=admin_headers).json()
+    assert kept["nodes"][0]["status"] == "resolved"
+    assert kept["nodes"][0]["resolution_note"] == "added a Toronto source"
 
 
 def test_the_inbox_is_admin_only(client, user_headers):
-    response = client.get("/v1/admin/job-list-feedback", headers=user_headers)
+    response = client.get(_INBOX, headers=user_headers)
     assert response.status_code == 403
 
 
@@ -274,3 +279,20 @@ def test_the_list_says_whether_it_takes_feedback(client, set_config):
     set_config("public_feedback_hourly_limit", 0)
     closed = client.get("/v1/public/job-lists/engineering")
     assert closed.json()["accepts_feedback"] is False
+
+
+def test_the_inbox_reads_newest_first_a_cursor_at_a_time(client, admin_headers):
+    _board()
+    for n in range(3):
+        sent = client.post("/v1/public/job-lists/engineering/feedback", json={"message": f"n{n}"})
+        assert sent.status_code == 200, sent.text
+    first = client.get("/v1/admin/job-list-feedback?first=2", headers=admin_headers).json()
+    assert [r["message"] for r in first["nodes"]] == ["n2", "n1"]
+    assert first["total_count"] == 3 and first["page_info"]["has_next_page"] is True
+    rest = client.get(
+        "/v1/admin/job-list-feedback",
+        params={"first": 2, "after": first["page_info"]["end_cursor"]},
+        headers=admin_headers,
+    ).json()
+    assert [r["message"] for r in rest["nodes"]] == ["n0"]
+    assert rest["page_info"]["has_next_page"] is False
