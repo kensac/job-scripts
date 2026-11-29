@@ -55,6 +55,14 @@ def test_admin_users_are_a_connection(client, admin_headers):
         r["id"] for r in db.query("SELECT id FROM users")
     }
 
+    # The deployed admin pages still page by offset until they read the
+    # connection; the same order serves them.
+    legacy = client.get(
+        "/v1/admin/users", params={"limit": 2, "offset": 2}, headers=admin_headers
+    ).json()
+    assert legacy["users"] == data2["nodes"]
+    assert legacy["has_more"] is False
+
 
 def test_every_users_sort_walks_the_same_rows_as_one_read(client, admin_headers, f):
     """Page by page through cursors, each order returns exactly the rows a

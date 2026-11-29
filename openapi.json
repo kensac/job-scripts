@@ -16749,16 +16749,24 @@
     "/v1/admin/users": {
       "get": {
         "summary": "List Users",
+        "description": "The `first` people after the cursor `after`. Without either, `limit`\nand `offset` page the same order for the client that still sends them.",
         "operationId": "list_users_v1_admin_users_get",
         "parameters": [
           {
             "name": "first",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": "integer",
-              "maximum": 500,
-              "minimum": 1,
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "First"
             }
           },
@@ -16812,6 +16820,26 @@
                 }
               ],
               "title": "Ids"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Offset"
             }
           },
           {
@@ -62167,6 +62195,17 @@
             "type": "integer",
             "title": "Total Count"
           },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/UserLedgerRow"
+            },
+            "type": "array",
+            "title": "Users"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
           "sort": {
             "type": "string",
             "title": "Sort"
@@ -62198,13 +62237,15 @@
           "nodes",
           "page_info",
           "total_count",
+          "users",
+          "has_more",
           "sort",
           "dir",
           "sorts",
           "sortable"
         ],
         "title": "UserLedger",
-        "description": "A connection (api.connections), in the order of the sort stack and\nthen id. `sort`, `dir` and `sorts` echo the sort that was applied and\n`sortable` enumerates the keys, so the page renders the active sort\nwithout duplicating the default and never has to guess what it may ask\nfor."
+        "description": "A connection (api.connections), in the order of the sort stack and\nthen id. `sort`, `dir` and `sorts` echo the sort that was applied and\n`sortable` enumerates the keys, so the page renders the active sort\nwithout duplicating the default and never has to guess what it may ask\nfor.\n\n`users` and `has_more` are the same page under the offset paging this\nroute used to serve, kept while the deployed admin pages read them. They\ngo once those pages read the connection."
       },
       "UserLedgerRow": {
         "properties": {

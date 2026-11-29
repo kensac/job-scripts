@@ -626,8 +626,9 @@ repeat nor go missing. This is the owner's rule (2026-11-26): no pagination
 anywhere. Source analytics, For you, the apply queue (`GET /user/apply/queue`),
 a person's pipeline, mail and conversations (`GET /user/pipeline`,
 `/user/mail`, `/user/threads`), the admin companies, the catalog,
-the checked postings (`GET /admin/jobs`), the classified locations, the
-list feedback inbox and the source requests inbox are connections. A SQL list reads its order through
+the checked postings (`GET /admin/jobs`), the admin users ledger, the
+classified locations, the list feedback inbox and the source requests inbox
+are connections. A SQL list reads its order through
 `connections.Keyset` (one sort expression, then a unique tie-break, NULLs
 last) and cuts its page with `page_of`. A list that keeps `api.sorting`'s
 multi-key sort stack orders through `connections.SortStack` instead: each key
