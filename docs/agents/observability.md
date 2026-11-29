@@ -620,6 +620,13 @@ is waiting for it, and every turn is kept on the row so the next request
 starts from what they said. A draft is shown as editable text and never
 submitted anywhere by this code.
 
+**A person's background is theirs and is kept whole.** `background_entries`
+(`api.apply.background`, routes in `api.routers.apply_routes.background`)
+holds their own write-ups of projects, roles and stories, the paragraph
+behind each resume line. A body is bounded at the write (20,000
+characters) and never cut after it. The list is a connection; titles are
+unique per person, so a loader can update an entry by its title.
+
 **Answers are written ahead of need.** The hourly cycle queues an
 `application_sweep` per person who has a resume in (their switch is
 `prefs.auto_draft`, on unless set false): it reads the forms of the postings
