@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import replace
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -18,6 +19,7 @@ from api.board.person_state import touchable_job_ids
 from api.problem import AI_REFUSALS, refuse
 from api.routers.apply_routes.events import record_apply_event
 from api.routers.apply_routes.models import Suggested
+from core import providers
 from core.store import get_content
 
 router = APIRouter()
@@ -73,6 +75,37 @@ MULTI_CHOICE = (
     " A multiselect field's answer names every chosen option, each exactly as "
     "written, joined by ' | '."
 )
+
+
+# Output tokens one answer may take: a choice or a short box is a few words,
+# a long box a paragraph. Sized from the 90-field Dayforce form that was cut
+# at the 4,000-token default mid-answer (2026-11-29), with room for thinking.
+_BASE_OUTPUT_TOKENS = 2000
+_LONG_ANSWER_TOKENS = 500
+_SHORT_ANSWER_TOKENS = 60
+
+
+def output_room(fields: list[SuggestField]) -> int:
+    """Output tokens for one call over these fields."""
+    long = sum(1 for f in fields if f.kind == "long")
+    return (
+        _BASE_OUTPUT_TOKENS
+        + long * _LONG_ANSWER_TOKENS
+        + (len(fields) - long) * _SHORT_ANSWER_TOKENS
+    )
+
+
+def _with_output_room(cfg: ai.AIConfig, fields: list[SuggestField]) -> ai.AIConfig:
+    """The person's configuration with room for every answer, within what
+    the model can emit. A limit the person set themselves is theirs."""
+    if "max_output_tokens" in cfg.params:
+        return cfg
+    declared = providers.model(cfg.model)
+    ceiling = declared.output.max_output_tokens if declared else None
+    room = output_room(fields)
+    if ceiling:
+        room = min(room, ceiling)
+    return replace(cfg, params={**cfg.params, "max_output_tokens": room})
 
 
 def never_filled(fields: list[SuggestField]) -> list[str]:
@@ -197,8 +230,13 @@ async def suggest(body: SuggestBody, user: AuthedUser = Depends(require_user)) -
     prompt = await _build_suggest_prompt(user.id, body, fields, saved, profile, resume)
     rules = (db.get_config("application_suggest_instructions") or "").strip() or DEFAULT_SUGGEST
     rules = drafts.with_answer_guidance(rules, drafts.writing_style(user.id)) + MULTI_CHOICE
-    with budget.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):
-        parsed, usage = await ai.parse(cfg, rules, prompt, Suggestions)
+    cfg = _with_output_room(cfg, fields)
+    try:
+        with budget.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):
+            parsed, usage = await ai.parse(cfg, rules, prompt, Suggestions)
+    except ai.PaidParseError as exc:
+        # Booked by record_parse_failures; the form keeps what it has.
+        raise refuse(502, "NO_ANSWER", "the model returned no usable answer; try again") from exc
     budget.record_tokens(user.id, cfg.key_source, drafts.PURPOSE, cfg.model, usage)
     if parsed is None:
         raise refuse(502, "NO_ANSWER", "the model returned no usable answer; try again")

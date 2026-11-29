@@ -17,3 +17,11 @@ def ada_profile() -> dict:
         "experience": [{"company": "Analytical Engines", "title": "Engineer", "current": True}],
         "education": [{"school": "Home", "degree": "Bachelor's", "field": "Mathematics"}],
     }
+
+
+def owner_config():
+    """A live configuration on the fleet's key, for a route whose model call
+    a test fakes."""
+    from api import ai
+
+    return ai.AIConfig("openai", "test", "owner", "m")
