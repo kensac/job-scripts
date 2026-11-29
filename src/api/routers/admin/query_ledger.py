@@ -285,6 +285,20 @@ class QueryPage(BaseModel):
     filterable: list[str]
 
 
+_QUERIES_FILTERABLE = [
+    "check_type",
+    "status",
+    "config",
+    "url",
+    "q",
+    "sources",
+    "reason_group",
+    "evidence_missing",
+    "prompt_hash",
+    "user",
+]
+
+
 @router.get("/queries")
 def list_queries(
     check_type: str | None = None,
@@ -354,20 +368,6 @@ def list_queries(
         ),
         filterable=_QUERIES_FILTERABLE,
     )
-
-
-_QUERIES_FILTERABLE = [
-    "check_type",
-    "status",
-    "config",
-    "url",
-    "q",
-    "sources",
-    "reason_group",
-    "evidence_missing",
-    "prompt_hash",
-    "user",
-]
 
 
 # The columns of a whole model call that QueryRecord declares, named once.
