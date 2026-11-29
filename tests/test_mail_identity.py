@@ -11,8 +11,8 @@ from __future__ import annotations
 from api import db
 from core.identity import MAX_IDENTITIES, AddressCount, derive_identities
 from tasks.mail.classification.identity import (
-    _SELF_SENT,
-    _heal_self_sent,
+    SELF_SENT,
+    heal_self_sent,
     identities_by_owner,
     identities_for,
 )
@@ -102,7 +102,7 @@ class TestTheGuard:
         owner = db.query_one("SELECT user_id FROM email_messages WHERE id = %s", (mid,))
         assert owner is not None
         row = db.query_one(
-            f"SELECT {_SELF_SENT} AS s FROM email_messages m WHERE m.id = %(mid)s",
+            f"SELECT {SELF_SENT} AS s FROM email_messages m WHERE m.id = %(mid)s",
             {"mid": mid, "identities": db.jsonb({owner["user_id"]: identities})},
         )
         assert row is not None
@@ -156,7 +156,7 @@ class TestHealing:
 
     def _heal(self, identities: list[str]) -> int:
         owners = db.query("SELECT DISTINCT user_id FROM email_messages")
-        return _heal_self_sent({row["user_id"]: identities for row in owners})
+        return heal_self_sent({row["user_id"]: identities for row in owners})
 
     def _latest(self, mid: int):
         return db.query_one(
@@ -229,7 +229,7 @@ def test_a_user_with_no_address_has_no_identity(f):
         (uid, ["someone@corp.com"]),
     )
     row = db.query_one(
-        f"SELECT {_SELF_SENT} AS s FROM email_messages m WHERE m.user_id = %(uid)s",
+        f"SELECT {SELF_SENT} AS s FROM email_messages m WHERE m.user_id = %(uid)s",
         {"uid": uid, "identities": identities_for(uid)},
     )
     assert row is not None and row["s"] is False
@@ -287,7 +287,7 @@ def test_each_message_is_judged_by_its_own_owners_addresses(f):
     judged = {
         row["id"]: row["s"]
         for row in db.query(
-            f"SELECT m.id, {_SELF_SENT} AS s FROM email_messages m",
+            f"SELECT m.id, {SELF_SENT} AS s FROM email_messages m",
             {"identities": db.jsonb(identities)},
         )
     }
