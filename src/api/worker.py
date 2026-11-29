@@ -15,7 +15,6 @@ import datetime
 import logging
 import os
 import signal
-import socket
 import threading
 import time
 from queue import SimpleQueue
@@ -36,6 +35,7 @@ from api.worker_lifecycle.claims import EXCLUDE_KINDS, WORKER_KINDS
 from api.worker_lifecycle.claims import _kinds_clause as _kinds_clause
 from api.worker_lifecycle.execution import _is_transient as _is_transient
 from core import pool
+from core.env import WORKER_NAME
 from tasks import HANDLERS as HANDLERS
 from tasks.runtime import (
     AdaptiveLimiter,
@@ -55,11 +55,6 @@ logger = logging.getLogger(__name__)
 POLL_SECONDS = float(os.environ.get("JOBTRACKER_WORKER_POLL", "5"))
 _managed_board_schedule_attempts = worker_scheduling._managed_board_schedule_attempts
 schedule_ingest_cycle = worker_scheduling.schedule_ingest_cycle
-
-# Stamped on every claimed task so the admin UI can attribute work (and
-# failures, such as one host's IP getting blocked) to a fleet host. Set it in
-# compose; the container hostname fallback is a random hex id.
-WORKER_NAME = os.environ.get("JOBTRACKER_WORKER_NAME") or socket.gethostname()
 
 
 def _claim_task(too_heavy: list[str] | None = None) -> dict[str, Any] | None:
