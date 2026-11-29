@@ -171,6 +171,7 @@ def pytest_collection_modifyitems(config, items) -> None:
 
 
 from tests.auth_support import auth_headers  # noqa: E402
+from tests.config_support import write_config  # noqa: E402
 from tests.database_reset import reset_to_empty  # noqa: E402
 
 
@@ -330,7 +331,7 @@ def runs_permitted():
     filter edits cost $10.27 on 2026-09-08. Tests of run behavior temporarily
     open the app_config policy so permission does not mask their subject.
     """
-    _write_config("filter_run_groups", ["*"])
+    write_config("filter_run_groups", ["*"])
     yield
     db.execute("DELETE FROM app_config WHERE key = 'filter_run_groups'")
 
@@ -339,12 +340,4 @@ def runs_permitted():
 def set_config():
     """Write one app_config row for this test. The per-test reset reseeds the
     defaults, so nothing needs putting back."""
-    return _write_config
-
-
-def _write_config(key: str, value) -> None:
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES (%s, %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (key, db.jsonb(value)),
-    )
+    return write_config

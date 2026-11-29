@@ -10,6 +10,7 @@ from api.ai import verdicts
 from core.fetching import boards
 from core.fetching.posting import JobPosting
 from tasks import ingest
+from tests.config_support import write_config
 
 
 def _posting(title: str, date_posted: int = 0) -> JobPosting:
@@ -332,10 +333,7 @@ def test_a_partial_pull_admits_what_it_saw_and_retires_nothing(monkeypatch, f):
         ("https://capped.wd5.myworkdayjobs.com/wday/cxs/capped/External/jobs",),
     )
     # Three pulls back to back; the Workday floor would defer the second.
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('ingest_host_pace_seconds', '{}') "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
+    write_config("ingest_host_pace_seconds", {})
     seen, missed = _posting("Propulsion Engineer I"), _posting("Structures Engineer I")
     pulls = [[seen, missed], boards.PartialPull([seen]), [seen]]
 
