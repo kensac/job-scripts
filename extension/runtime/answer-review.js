@@ -1,18 +1,30 @@
-export function createApplicationReview({ state, render, on, api, surface, operation, fieldByKey, reader, boxOf, allowed, askable, entryByKey, execute, taskApi, put, esc, trackFilledJob, run }) {
-  function show() {
+import { escapeHtml } from "./panel-markup.js";
+
+// The kinds the person can edit from a review card; any other kind is
+// answered on the form itself.
+const EDITABLE_KINDS = ["text", "long", "number", "select", "yesno", "multiselect"];
+// What a review card calls the rung its answer came from.
+const RUNG_LABELS = { profile: "Profile", bank: "Saved answer", draft: "Job draft", ai: "Generated", manual: "Your edit" };
+const FOCUSABLE = 'input:not([type="hidden"]):not([type="file"]):not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled), [contenteditable="true"]';
+
+// The result of a fill and the saved-answer review beneath it: the person
+// sees where each answer came from, edits drafts, asks for a new one, and
+// applies an answer to the form.
+export function createApplicationReview({ state, render, on, api, surface, operation, fieldByKey, reader, fieldContainer, featureAllowed, isModelAnswerable, entryByKey, runOperation, apiInOperation, fillEntry, trackFilledJob, runAutofill }) {
+  function showFillResult() {
     const unconfirmed = state.fill.fields.filter(entry => state.filled.get(entry.key)?.error);
     render(`
       ${state.fill.board_saved ? `<p class="muted">Saved to your board. Existing status and application date preserved.</p>` : ""}
       ${state.fill.board_error ? `<p class="notice warn" role="alert">Your form was filled, but saving this job to your board failed.</p><button id="jt-track-retry">Retry saving to board</button>` : ""}
-      ${state.fill.ai_error ? `<p class="notice warn" role="alert">Could not prepare AI answers: ${esc(state.fill.ai_error)}.</p>` : ""}
-      ${state.fill.stopped ? `<p class="notice warn" role="alert">${esc(state.fill.stopped)}</p>` : ""}
-      ${unconfirmed.length ? `<div class="notice warn" role="alert"><p>Some fields could not be confirmed. Review these before submitting:</p><ul>${unconfirmed.map(entry => `<li>${esc(entry.label || entry.key)}: ${esc(state.filled.get(entry.key).error)}</li>`).join("")}</ul></div>` : ""}
+      ${state.fill.ai_error ? `<p class="notice warn" role="alert">Could not prepare AI answers: ${escapeHtml(state.fill.ai_error)}.</p>` : ""}
+      ${state.fill.stopped ? `<p class="notice warn" role="alert">${escapeHtml(state.fill.stopped)}</p>` : ""}
+      ${unconfirmed.length ? `<div class="notice warn" role="alert"><p>Some fields could not be confirmed. Review these before submitting:</p><ul>${unconfirmed.map(entry => `<li>${escapeHtml(entry.label || entry.key)}: ${escapeHtml(state.filled.get(entry.key).error)}</li>`).join("")}</ul></div>` : ""}
       <div id="jt-answer-review"></div>
       <button id="jt-again">Fill remaining blanks</button>
       <details class="help"><summary>What gets remembered?</summary><p>Drafts and suggestions are saved with this application. After submission, choices and short answers can be reused for the same question. The final submission record keeps the values actually on the form.</p></details>
     `);
-    on("click", "jt-again", run);
-    on("click", "jt-track-retry", async () => { await trackFilledJob(); show(); });
+    on("click", "jt-again", runAutofill);
+    on("click", "jt-track-retry", async () => { await trackFilledJob(); showFillResult(); });
     drawReview();
     if (!state.reviewState) loadReview();
   }
@@ -35,7 +47,6 @@ export function createApplicationReview({ state, render, on, api, surface, opera
 
   function drawReview() {
     if (!state.fill || !state.panelUp) return;
-    const names = { profile: "Profile", bank: "Saved answer", draft: "Job draft", ai: "Generated", manual: "Your edit" };
     surface.review({
       fillId: state.fill.fill_id, state: state.reviewState?.state || "loading", message: state.reviewMessage,
       busy: operation.busy || !!state.reviewState?.submitted_at,
@@ -43,14 +54,14 @@ export function createApplicationReview({ state, render, on, api, surface, opera
         const saved = state.reviewState?.fields.find(f => f.key === entry.key) || entry;
         const field = fieldByKey(entry.key);
         const current = String((field && reader.current(field)) || "");
-        const node = field && (field._el || field._ctl || field._box || boxOf(field));
+        const node = field && (field._el || field._ctl || field._box || fieldContainer(field));
         return { key: entry.key, label: entry.label || entry.key, kind: entry.kind, current,
           required: field?.required === true, present: !!node?.isConnected,
           saveUnconfirmed: !!state.filled.get(entry.key)?.error,
           value: saved.review_value ?? current ?? entry.value ?? "", feedback: saved.feedback || "",
-          source: state.filled.get(entry.key)?.error ? "Save unconfirmed" : state.touched.has(entry.key) || state.filled.get(entry.key)?.kept ? "Kept on form" : names[entry.rung] || "Filled",
-          editable: !field?._person && ["text", "long", "number", "select", "yesno", "multiselect"].includes(entry.kind),
-          canGenerate: allowed("ai_suggestions") && !saved.never_ai && !field?._person && (entry.kind === "long" || askable(entry)), history: saved.answer_history || [] };
+          source: state.filled.get(entry.key)?.error ? "Save unconfirmed" : state.editedByPerson.has(entry.key) || state.filled.get(entry.key)?.kept ? "Kept on form" : RUNG_LABELS[entry.rung] || "Filled",
+          editable: !field?._person && EDITABLE_KINDS.includes(entry.kind),
+          canGenerate: featureAllowed("ai_suggestions") && !saved.never_ai && !field?._person && (entry.kind === "long" || isModelAnswerable(entry)), history: saved.answer_history || [] };
       }),
     });
   }
@@ -62,24 +73,23 @@ export function createApplicationReview({ state, render, on, api, surface, opera
     const field = fieldByKey(key);
     if (!entry || !field) return;
     if (action === "locate") {
-      const node = field._el || field._ctl || field._box || boxOf(field);
+      const node = field._el || field._ctl || field._box || fieldContainer(field);
       if (node) {
         node.scrollIntoView?.({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        const selector = 'input:not([type="hidden"]):not([type="file"]):not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled), [contenteditable="true"]';
-        const target = node.matches(selector) ? node : [...node.querySelectorAll(selector)].find(el => el.getClientRects().length);
+        const target = node.matches(FOCUSABLE) ? node : [...node.querySelectorAll(FOCUSABLE)].find(el => el.getClientRects().length);
         target?.focus({ preventScroll: true });
       }
       return;
     }
     if (state.reviewState?.state !== "ready") return;
-    if (field._person || !["text", "long", "number", "select", "yesno", "multiselect"].includes(entry.kind)) return;
+    if (field._person || !EDITABLE_KINDS.includes(entry.kind)) return;
     const before = reader.current(field);
     const originalFill = state.fill.fill_id;
-    return execute(async () => {
+    return runOperation(async () => {
       const saved = state.reviewState.fields.find(f => f.key === key);
       if (!saved) throw new Error("The field is no longer part of this application.");
       const answer = action === "refill" ? (saved.review_value ?? saved.value ?? "") : String(value ?? "");
-      const response = await taskApi(`user/apply/fills/${originalFill}/answer`, "PUT", {
+      const response = await apiInOperation(`user/apply/fills/${originalFill}/answer`, "PUT", {
         key, revision: saved.answer_revision || 0, value: answer, feedback: String(feedback ?? ""),
       });
       if (!response.ok) {
@@ -89,8 +99,8 @@ export function createApplicationReview({ state, render, on, api, surface, opera
       }
       state.reviewState = { ...response.json, state: "ready" };
       if (action === "generate") {
-        if (!allowed("ai_suggestions") || saved.never_ai || !(entry.kind === "long" || askable(entry))) return;
-        const generated = await taskApi("user/apply/suggest", "POST", {
+        if (!featureAllowed("ai_suggestions") || saved.never_ai || !(entry.kind === "long" || isModelAnswerable(entry))) return;
+        const generated = await apiInOperation("user/apply/suggest", "POST", {
           fill_id: originalFill, job_id: state.fill.job_id, review_only: true,
           revision: state.reviewState.fields.find(f => f.key === key).answer_revision,
           fields: [{ key, label: entry.label || key, kind: entry.kind, options: entry.options || [] }],
@@ -101,8 +111,8 @@ export function createApplicationReview({ state, render, on, api, surface, opera
         if (state.fill.fill_id !== originalFill || reader.current(field) !== before) {
           state.reviewMessage = "The form changed while saving. Your newer answer was kept. Review and apply again if needed.";
         } else {
-          const ok = await put(entry, answer, null, true);
-          if (ok) state.touched.add(key);
+          const ok = await fillEntry(entry, answer, null, true);
+          if (ok) state.editedByPerson.add(key);
           state.reviewMessage = ok ? "Answer applied. Check the employer's form before submitting." : "The form did not accept this answer. Choose its value directly on the page.";
         }
       } else state.reviewMessage = "Draft and suggestions saved. The form was not changed.";
@@ -110,5 +120,5 @@ export function createApplicationReview({ state, render, on, api, surface, opera
     });
   }
 
-  return { show, drawReview, reviewAction };
+  return { showFillResult, drawReview, reviewAction };
 }
