@@ -379,14 +379,7 @@ def pipeline_detail(
             """,
         {"app": application_id},
     )
-    # Every match carries what it was decided FROM, not just what it decided.
-    # Without this a person has to open their mail client to check a match,
-    # which is the same as not being able to check it.
     evidence = evidence_for(sorted({m.message_id for m in matches}))
-    # Both additions kept: #227 wraps actions in their settling state, this
-    # branch adds who corrected each match. Independent answers to the same
-    # question - what does this row let a person question.
-    actions = [item.model_dump() for item in mail_pipeline.action_items(user.id, application_id)]
     return PipelineDetail(
         **app.model_dump(),
         stage=mail_pipeline.stage_for(events, app.board_status),
@@ -406,5 +399,8 @@ def pipeline_detail(
             )
             for m in matches
         ],
-        actions=[ApplicationAction(**action) for action in actions],
+        actions=[
+            ApplicationAction(**item.model_dump())
+            for item in mail_pipeline.action_items(user.id, application_id)
+        ],
     )

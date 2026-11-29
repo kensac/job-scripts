@@ -85,6 +85,57 @@ class Candidates(BaseModel):
 _SAME_COMPANY = "same company as this mail"
 
 
+def _ranked_applications(
+    apps: list[dict[str, Any]], owner_id: int, company_key: str | None, needle: str
+) -> list[CandidateApplication]:
+    """The owner's applications that match the search: same company as the
+    mail first, then alphabetically by company."""
+    events = mail_pipeline.events_by_application(owner_id)
+    scored: list[tuple[tuple[int, str], CandidateApplication]] = []
+    for app in apps:
+        haystack = f"{app['company_name'] or ''} {app['title'] or ''}".lower()
+        if needle and needle not in haystack:
+            continue
+        same_company = (
+            bool(company_key) and mail_match.norm_company(app["company_name"]) == company_key
+        )
+        own = events.get(app["id"], [])
+        scored.append(
+            (
+                (0 if same_company else 1, app["company_name"] or ""),
+                CandidateApplication(
+                    **app,
+                    stage=mail_pipeline.stage_for(own, app["board_status"]),
+                    event_count=len(own),
+                    reason=_SAME_COMPANY if same_company else "search match",
+                ),
+            )
+        )
+    scored.sort(key=lambda r: r[0])
+    return [row for _, row in scored]
+
+
+def _unapplied_board_jobs(
+    owner_id: int, q: str | None, needle: str, limit: int
+) -> list[CandidateJob]:
+    """Postings on the owner's board with no application yet, newest first."""
+    return db.query_as(
+        CandidateJob,
+        """
+        SELECT j.id, j.company, j.title, j.url, uj.status
+        FROM user_jobs uj JOIN jobs j ON j.id = uj.job_id
+        WHERE uj.user_id = %(user)s
+          AND NOT EXISTS (
+              SELECT 1 FROM applications a WHERE a.user_id = uj.user_id AND a.job_id = uj.job_id
+          )
+          AND (%(q)s::text IS NULL OR lower(j.company) LIKE %(like)s OR lower(j.title) LIKE %(like)s)
+        ORDER BY uj.updated_at DESC, j.id DESC
+        LIMIT %(limit)s
+        """,
+        {"user": owner_id, "q": q, "like": f"%{needle}%", "limit": limit},
+    )
+
+
 def candidates_payload(
     message: dict[str, Any], owner_id: int, q: str | None, limit: int
 ) -> Candidates:
@@ -102,7 +153,6 @@ def candidates_payload(
     )
     detail = (event or {}).get("detail") or {}
     company = detail.get("company")
-    key = mail_match.norm_company(company)
 
     apps = db.query(
         """
@@ -114,47 +164,9 @@ def candidates_payload(
         """,
         (owner_id,),
     )
-    events = mail_pipeline.events_by_application(owner_id)
     needle = (q or "").lower().strip()
-    # Ranked on a key that never reaches the response: same company first, then
-    # alphabetically.
-    scored: list[tuple[tuple[int, str], CandidateApplication]] = []
-    for app in apps:
-        haystack = f"{app['company_name'] or ''} {app['title'] or ''}".lower()
-        if needle and needle not in haystack:
-            continue
-        same_company = bool(key) and mail_match.norm_company(app["company_name"]) == key
-        own = events.get(app["id"], [])
-        scored.append(
-            (
-                (0 if same_company else 1, app["company_name"] or ""),
-                CandidateApplication(
-                    **app,
-                    stage=mail_pipeline.stage_for(own, app["board_status"]),
-                    event_count=len(own),
-                    reason=_SAME_COMPANY if same_company else "search match",
-                ),
-            )
-        )
-    scored.sort(key=lambda r: r[0])
-    ranked = [row for _, row in scored]
-    ambiguous = sum(1 for row in ranked if row.reason == _SAME_COMPANY)
-
-    jobs = db.query_as(
-        CandidateJob,
-        """
-        SELECT j.id, j.company, j.title, j.url, uj.status
-        FROM user_jobs uj JOIN jobs j ON j.id = uj.job_id
-        WHERE uj.user_id = %(user)s
-          AND NOT EXISTS (
-              SELECT 1 FROM applications a WHERE a.user_id = uj.user_id AND a.job_id = uj.job_id
-          )
-          AND (%(q)s::text IS NULL OR lower(j.company) LIKE %(like)s OR lower(j.title) LIKE %(like)s)
-        ORDER BY uj.updated_at DESC, j.id DESC
-        LIMIT %(limit)s
-        """,
-        {"user": owner_id, "q": q, "like": f"%{needle}%", "limit": limit},
-    )
+    ranked = _ranked_applications(apps, owner_id, mail_match.norm_company(company), needle)
+    jobs = _unapplied_board_jobs(owner_id, q, needle, limit)
     # The verbs available here, decided by the server. The modal is the surface
     # a person actually makes this decision on, and it is reached from the mail
     # list and the unmatched queue rather than only from a queue page - so it
@@ -183,6 +195,6 @@ def candidates_payload(
         applications=ranked[:limit],
         choices=[ResolveChoice.model_validate(choice) for choice in choices],
         total_applications=len(ranked),
-        same_company_candidates=ambiguous,
+        same_company_candidates=sum(1 for row in ranked if row.reason == _SAME_COMPANY),
         board_jobs=jobs,
     )

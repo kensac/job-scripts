@@ -77,26 +77,22 @@ def _mail_filters(
             clauses.append("mt.application_id IS NULL AND COALESCE(mt.method, '') <> %(refused)s")
             params["refused"] = mail_match.NOT_AN_APPLICATION
     if classified is not None:
-        # THREE states, not two. "Not job related" and "nothing has looked at
-        # it yet" are different facts and I collapsed them - the same mistake
-        # as unmatched versus not_an_application, made in the filter written to
-        # fix that one. e3 found it from the frontend: the prefilter matrix
-        # inner-joins email_events and so counts only CLASSIFIED messages,
-        # while job_related=false also matched the 16,182 unclassified, so the
-        # cell linked to a larger set than the number it displayed.
+        # THREE states, not two: "not job related" and "nothing has looked at
+        # it yet" are different facts. The prefilter matrix inner-joins
+        # email_events and so counts only CLASSIFIED messages; a filter that
+        # let unclassified mail through (16,182 rows when measured) linked its
+        # cells to a larger set than the number they displayed.
         clauses.append("ev.kind IS NOT NULL" if classified else "ev.kind IS NULL")
     if job_related is not None:
         # `kind` is an equality filter, so "job-related" - the whole point of
-        # the prefilter matrix - was not expressible: a person could open
-        # "prefilter did not match" and not "job-related AND prefilter did not
-        # match", which IS the 2,244 messages a gate would have dropped. That
-        # is the number the gate decision rests on.
+        # the prefilter matrix - needs its own: "job-related AND prefilter did
+        # not match" is the 2,244 messages a gate would have dropped, the
+        # number the gate decision rests on.
         #
-        # NULL kind is not job-related here: nothing has classified it, so it
-        # cannot be evidence either way.
-        # Both branches now require a classification, so job_related is a
+        # Both branches require a classification, so job_related is a
         # statement about what the classifier SAID rather than about whether it
-        # has spoken. Ask `classified=false` for the backlog.
+        # has spoken: NULL kind cannot be evidence either way. Ask
+        # `classified=false` for the backlog.
         clauses.append(
             "ev.kind IS NOT NULL AND ev.kind <> 'not_job_related'"
             if job_related

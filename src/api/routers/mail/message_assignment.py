@@ -66,6 +66,75 @@ class MessageAssigned(BaseModel):
     messages_assigned: int
 
 
+def _target_application(message_id: int, body: Assignment, user_id: int) -> int:
+    """The application the assignment names, creating it from a board job or
+    from a company and title when that is what was given."""
+    if body.application_id is not None:
+        owned = db.query_one(
+            "SELECT id FROM applications WHERE id = %s AND user_id = %s",
+            (body.application_id, user_id),
+        )
+        if owned is None:
+            raise refuse(404, "NOT_FOUND", "application not found")
+        return body.application_id
+    if body.job_id is not None:
+        job = db.query_one(
+            "SELECT 1 FROM user_jobs WHERE user_id = %s AND job_id = %s",
+            (user_id, body.job_id),
+        )
+        if job is None:
+            raise refuse(404, "NOT_FOUND", "job not on your board")
+        return applications.from_board(user_id, body.job_id, None, set_date=False)
+    if body.company_name:
+        created = db.query_one(
+            "INSERT INTO applications (user_id, job_id, company_name, title, "
+            "source_provenance, applied_at) VALUES (%s, NULL, %s, %s, 'manual', "
+            "(SELECT sent_at FROM email_messages WHERE id = %s)) RETURNING id",
+            (user_id, body.company_name, body.title, message_id),
+        )
+        assert created is not None
+        return created["id"]
+    raise refuse(
+        400,
+        "TARGET_REQUIRED",
+        "give an application_id, a job_id, or a company_name to create one",
+    )
+
+
+def _conversation_siblings(message_id: int, user_id: int) -> list[int]:
+    """The other messages of this message's conversation, or none when the
+    conversation is too large to be one.
+
+    The provider's own thread id, never a derived one. Grouping threadless
+    mail by normalised subject and sender was measured and is unsafe: "thank
+    you for applying!" from myworkday.com is 49 messages from 49 DIFFERENT
+    employers, and merging those would attach 49 unrelated applications to
+    one. The correct signal is the References/In-Reply-To chain. Takeout
+    stores it (`headers` on all 38,190 Takeout rows, 2026-10-10) and takes
+    its thread id from it; .olm stores none (28,451 rows), so threadless mail
+    is assigned one message at a time.
+    """
+    siblings = db.query(
+        f"""
+        SELECT m.id FROM email_messages m
+        WHERE m.user_id = %(user)s
+          AND {CONVERSATION_KEY_SQL} = (
+              SELECT {CONVERSATION_KEY_SQL} FROM email_messages m WHERE m.id = %(msg)s
+          )
+          AND m.id <> %(msg)s
+        ORDER BY m.id
+        LIMIT %(cap)s
+        """,
+        {"user": user_id, "msg": message_id, "cap": MAX_THREAD_FANOUT},
+    )
+    # A group over the cap is not a conversation. Moving the first few dozen
+    # of its messages by id would attach unrelated mail, so only the message
+    # itself moves.
+    if len(siblings) >= MAX_THREAD_FANOUT:
+        return []
+    return [r["id"] for r in siblings]
+
+
 @router.post("/user/messages/{message_id}/assign")
 def assign_message(
     message_id: int, body: Assignment, user: AuthedUser = Depends(require_user)
@@ -82,67 +151,10 @@ def assign_message(
     invent a `jobs` row.
     """
     owned_message(message_id, user.id)
-    application_id = body.application_id
-
-    if application_id is not None:
-        owned = db.query_one(
-            "SELECT id FROM applications WHERE id = %s AND user_id = %s",
-            (application_id, user.id),
-        )
-        if owned is None:
-            raise refuse(404, "NOT_FOUND", "application not found")
-    elif body.job_id is not None:
-        job = db.query_one(
-            "SELECT 1 FROM user_jobs WHERE user_id = %s AND job_id = %s",
-            (user.id, body.job_id),
-        )
-        if job is None:
-            raise refuse(404, "NOT_FOUND", "job not on your board")
-        application_id = applications.from_board(user.id, body.job_id, None, set_date=False)
-    elif body.company_name:
-        created = db.query_one(
-            "INSERT INTO applications (user_id, job_id, company_name, title, "
-            "source_provenance, applied_at) VALUES (%s, NULL, %s, %s, 'manual', "
-            "(SELECT sent_at FROM email_messages WHERE id = %s)) RETURNING id",
-            (user.id, body.company_name, body.title, message_id),
-        )
-        assert created is not None
-        application_id = created["id"]
-    else:
-        raise refuse(
-            400,
-            "TARGET_REQUIRED",
-            "give an application_id, a job_id, or a company_name to create one",
-        )
-
-    # The provider's own thread id, never a derived one. Grouping threadless
-    # mail by normalised subject and sender was measured and is unsafe: "thank
-    # you for applying!" from myworkday.com is 49 messages from 49 DIFFERENT
-    # employers, and merging those would attach 49 unrelated applications to
-    # one. The correct signal is the References/In-Reply-To chain. Takeout
-    # stores it (`headers` on all 38,190 Takeout rows, 2026-10-10) and takes
-    # its thread id from it; .olm stores none (28,451 rows), so threadless mail
-    # is assigned one message at a time.
+    application_id = _target_application(message_id, body, user.id)
     targets = [message_id]
     if body.whole_thread:
-        siblings = db.query(
-            f"""
-            SELECT m.id FROM email_messages m
-            WHERE m.user_id = %(user)s
-              AND {CONVERSATION_KEY_SQL} = (
-                  SELECT {CONVERSATION_KEY_SQL} FROM email_messages m WHERE m.id = %(msg)s
-              )
-              AND m.id <> %(msg)s
-            ORDER BY m.id
-            LIMIT %(cap)s
-            """,
-            {"user": user.id, "msg": message_id, "cap": MAX_THREAD_FANOUT},
-        )
-        # A group over the cap is not a conversation. Moving the first few
-        # dozen of its messages by id would attach unrelated mail, so only
-        # the message itself moves.
-        if len(siblings) < MAX_THREAD_FANOUT:
-            targets.extend(r["id"] for r in siblings)
+        targets.extend(_conversation_siblings(message_id, user.id))
 
     rationale = body.note or "assigned by the user"
     for index, target in enumerate(targets):
