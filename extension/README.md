@@ -29,8 +29,9 @@ and your configured model, but leaves the employer's form unchanged until you
 choose Apply this answer. Copy and answer history are available in each editor.
 Files, dates, manual-only controls and repeated sections stay on the form.
 
-Autofill keeps existing answers. Typing or changing a control during an active
-fill stops automation; Fill remaining blanks will not overwrite that edit.
+Autofill keeps existing answers. Clicking into a text field, typing, or
+changing a control during an active fill stops automation; Fill remaining
+blanks will not overwrite that field.
 Explicitly applying or refilling one field is the way to replace its value.
 Theme changes, minimising and search keep an unsaved editor open in memory.
 Reload saved answers discards unsaved editor changes and reads the server copy.
