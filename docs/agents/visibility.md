@@ -16,8 +16,7 @@ Never group by subject or sender.
 `api.mail.store.owned_message`; mailbox and conversation queries constrain
 `email_messages.user_id` to the authenticated person. A conversation key may
 exist for another person, so the key alone never grants access. Keep manual
-classification as an append-only correction. The automatic mail classifier
-remains paused.
+classification as an append-only correction.
 
 ## The working set is scope, not visibility
 
