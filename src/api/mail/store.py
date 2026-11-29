@@ -13,8 +13,8 @@ lacked; nothing may overwrite a body with NULL.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Iterator
-from itertools import islice
+from collections.abc import Iterable
+from itertools import batched
 from typing import Any
 
 from api import db
@@ -31,12 +31,6 @@ logger = logging.getLogger(__name__)
 INSERT_CHUNK = 1000
 
 
-def _chunks(items: Iterable[ImportedMessage], size: int) -> Iterator[list[ImportedMessage]]:
-    iterator = iter(items)
-    while chunk := list(islice(iterator, size)):
-        yield chunk
-
-
 def store_messages(user_id: int, messages: Iterable[ImportedMessage]) -> int:
     """Insert or improve rows, returning how many were written.
 
@@ -47,7 +41,7 @@ def store_messages(user_id: int, messages: Iterable[ImportedMessage]) -> int:
     later against rules that may since have changed.
     """
     written = 0
-    for chunk in _chunks(messages, INSERT_CHUNK):
+    for chunk in batched(messages, INSERT_CHUNK, strict=False):
         rows = []
         for message in chunk:
             verdict = looks_job_related(
