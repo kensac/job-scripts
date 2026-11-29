@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from core.fetching import boards
-from core.fetching.boards.jobscore import _jobscore, jobscore_board_of
+from core.fetching.boards.jobscore import jobscore_board_of, read_jobscore
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://careers.jobscore.com/jobs/finalsite/feed.json"
@@ -71,7 +71,7 @@ def _serve(monkeypatch, body):
 
 def test_jobscore_reads_every_posting_with_its_text(monkeypatch):
     asked = _serve(monkeypatch, _FEED)
-    fpa, storefront = _jobscore(_URL, "Finalsite")
+    fpa, storefront = read_jobscore(_URL, "Finalsite")
     assert asked == [_URL]
     assert fpa.title == "Sr. Manager Financial Planning & Analysis"
     # The feed's referrer tag is not part of the posting's URL.
@@ -89,13 +89,13 @@ def test_jobscore_reads_every_posting_with_its_text(monkeypatch):
 
 def test_jobscore_empty_feed_is_an_empty_board(monkeypatch):
     _serve(monkeypatch, {**_FEED, "jobs": []})
-    assert _jobscore(_URL, "Finalsite") == []
+    assert read_jobscore(_URL, "Finalsite") == []
 
 
 def test_jobscore_reply_that_is_not_a_feed_fails(monkeypatch):
     _serve(monkeypatch, {"error": "not found"})
     with pytest.raises(ValueError):
-        _jobscore(_URL, "Finalsite")
+        read_jobscore(_URL, "Finalsite")
 
 
 @pytest.mark.parametrize(

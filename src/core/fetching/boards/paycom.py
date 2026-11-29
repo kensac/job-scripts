@@ -63,7 +63,7 @@ def paycom_board_of(url: str) -> tuple[Board, ...]:
     return (Board(f"https://{PAYCOM_HOST}/v4/ats/web.php/portal/{key}/career-page", key),)
 
 
-def _paycom(url: str, company: str) -> list[JobPosting]:
+def read_paycom(url: str, company: str) -> list[JobPosting]:
     """GET https://www.paycomonline.net/v4/ats/web.php/portal/{client key}/career-page,
     then POST {service}/api/ats/job-posting-previews/search
 

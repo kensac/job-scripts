@@ -16,7 +16,11 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 
-def _lever(url: str, company: str) -> list[JobPosting]:
+def read_lever(url: str, company: str) -> list[JobPosting]:
+    """GET https://api.lever.co/v0/postings/{board}?mode=json
+
+    One unpaged JSON list of every open posting, each with its text.
+    """
     resp = _get(url)
     resp.raise_for_status()
     out = []

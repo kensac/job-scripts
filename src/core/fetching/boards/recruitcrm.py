@@ -51,7 +51,7 @@ def recruitcrm_board_of(url: str) -> tuple[Board, ...]:
     return (Board(f"https://{RECRUITCRM_HOST}/{RECRUITCRM_SITE}/{quote(page)}", page),)
 
 
-def _recruitcrm(url: str, company: str) -> list[JobPosting]:
+def read_recruitcrm(url: str, company: str) -> list[JobPosting]:
     """POST https://albatross.recruitcrm.io/v1/external-pages/jobs-by-account/get?account={page}&batch=true
 
     The call the jobs page makes, `limit`/`offset` in the body; it states no

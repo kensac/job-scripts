@@ -1,4 +1,4 @@
-"""Fetch listings from the Ibm board format."""
+"""Fetch listings from IBM's careers search API."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ _IBM_FIELDS = [
 ]
 
 
-def _ibm(url: str, company: str) -> list[JobPosting]:
+def read_ibm(url: str, company: str) -> list[JobPosting]:
     """POST https://www-api.ibm.com/search/api/v2, the search behind
     www.ibm.com/careers/search.
 

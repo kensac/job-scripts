@@ -41,7 +41,7 @@ def paycor_board_of(url: str) -> tuple[Board, ...]:
     return (Board(f"https://{PAYCOR_HOST}{PAYCOR_FEED}?clientId={client}", client),)
 
 
-def _paycor(url: str, company: str) -> list[JobPosting]:
+def read_paycor(url: str, company: str) -> list[JobPosting]:
     """GET https://recruitingbypaycor.com/career/CareerAtomFeed.action?clientId={client}
 
     One Atom document of every posting the careers page lists, each with its

@@ -8,7 +8,7 @@ import pytest
 
 from core.fetching import boards
 from core.fetching.boards.common import PartialPull
-from core.fetching.boards.harri import _harri, harri_board_of
+from core.fetching.boards.harri import harri_board_of, read_harri
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://gateway.harri.com/core/api/v1/profile/slug/swig"
@@ -85,7 +85,7 @@ def _serve(monkeypatch, profile: dict, search: dict | None = None):
 
 def test_harri_names_the_brand_then_searches_it(monkeypatch):
     asked = _serve(monkeypatch, _PROFILE, _search([_SHIFT_LEAD, _TEAM_MEMBER], 2))
-    lead, member = _harri(_URL, "Swig")
+    lead, member = read_harri(_URL, "Swig")
     assert [(m, u) for m, u, _ in asked] == [("GET", _URL), ("POST", _SEARCH)]
     body = asked[1][2]["json"]
     assert body["brand_level_ids"] == [15214297]
@@ -106,7 +106,7 @@ def test_harri_search_short_of_its_hits_is_partial(monkeypatch):
     # Asked past the window, the search answers no rows with the true count.
     _serve(monkeypatch, _PROFILE, _search([_SHIFT_LEAD], 2))
     with pytest.raises(PartialPull) as pulled:
-        _harri(_URL, "Swig")
+        read_harri(_URL, "Swig")
     assert len(pulled.value.postings) == 1
 
 
@@ -115,13 +115,15 @@ def test_harri_store_without_a_portal_is_no_board(monkeypatch):
     store = {"data": {**_PROFILE["data"], "id": 6536319, "career_portal_enabled": False}}
     asked = _serve(monkeypatch, store)
     with pytest.raises(ValueError, match="no Harri career portal"):
-        _harri("https://gateway.harri.com/core/api/v1/profile/slug/via313-cedar-park", "Via 313")
+        read_harri(
+            "https://gateway.harri.com/core/api/v1/profile/slug/via313-cedar-park", "Via 313"
+        )
     assert len(asked) == 1
 
 
 def test_harri_empty_portal_is_empty(monkeypatch):
     _serve(monkeypatch, _PROFILE, _search([], 0))
-    assert _harri(_URL, "Swig") == []
+    assert read_harri(_URL, "Swig") == []
 
 
 @pytest.mark.parametrize(

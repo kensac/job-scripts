@@ -17,7 +17,7 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 # The listings URL is the careers page, jobs.jobvite.com/{slug}/jobs.
-_JOBVITE_BOARD = re.compile(r"/([^/]+)/jobs/?")
+JOBVITE_BOARD = re.compile(r"/([^/]+)/jobs/?")
 # The fields kept as the raw record. A row also names its hiring team, its
 # referral bonus plan and its agency access, which are not the posting's.
 _JOBVITE_FIELDS = (
@@ -45,7 +45,7 @@ def _jobvite_posted(text: str | None) -> int:
     return int(day.timestamp())
 
 
-def _jobvite(url: str, company: str) -> list[JobPosting]:
+def read_jobvite(url: str, company: str) -> list[JobPosting]:
     """GET https://jobs.jobvite.com/{slug}/jobs, then
     GET https://app.jobvite.com/CompanyJobs/Xml.aspx?c={company id}
 
@@ -63,7 +63,7 @@ def _jobvite(url: str, company: str) -> list[JobPosting]:
     (2026-11-01). Every Jobvite listings URL is on jobs.jobvite.com, so the
     one pace key backs all of them off together.
     """
-    slug = _JOBVITE_BOARD.fullmatch(urlparse(url).path)
+    slug = JOBVITE_BOARD.fullmatch(urlparse(url).path)
     if not slug:
         raise ValueError(f"not a Jobvite careers page: {url}")
     page = _get(url, headers={"Accept": "text/html"})

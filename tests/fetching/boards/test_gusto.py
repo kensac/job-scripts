@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from core.fetching import boards
-from core.fetching.boards.gusto import _gusto, gusto_board_of, gusto_board_on_page
+from core.fetching.boards.gusto import gusto_board_of, gusto_board_on_page, read_gusto
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://jobs.gusto.com/boards/noble-west-56a914cb-be8c-4022-ac94-307591de1e02"
@@ -73,7 +73,7 @@ def _serve(monkeypatch, page: str):
 
 def test_gusto_reads_every_posting_on_its_board(monkeypatch):
     asked = _serve(monkeypatch, _BOARD)
-    planner, social = _gusto(_URL, "Noble West")
+    planner, social = read_gusto(_URL, "Noble West")
     assert asked == [_URL]
     assert planner.title == "Media Planner"
     assert planner.url == (
@@ -89,7 +89,7 @@ def test_gusto_reads_every_posting_on_its_board(monkeypatch):
 
 def test_gusto_empty_board_is_empty(monkeypatch):
     _serve(monkeypatch, _EMPTY)
-    assert _gusto(_URL, "Foghorn Labs") == []
+    assert read_gusto(_URL, "Foghorn Labs") == []
 
 
 def test_gusto_page_that_no_longer_reads_fails(monkeypatch):
@@ -97,7 +97,7 @@ def test_gusto_page_that_no_longer_reads_fails(monkeypatch):
     # reader cannot read, never an empty board.
     _serve(monkeypatch, "<body><div id='job-board-header'><h1>Noble West</h1></div></body>")
     with pytest.raises(ValueError):
-        _gusto(_URL, "Noble West")
+        read_gusto(_URL, "Noble West")
 
 
 @pytest.mark.parametrize(

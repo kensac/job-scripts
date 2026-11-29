@@ -1,4 +1,4 @@
-"""Fetch listings from the Icims board format."""
+"""Fetch listings from the iCIMS board format."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ _ICIMS_LOCATION = re.compile(r"^(job\s+)?locations?$", re.I)
 _ICIMS_DATE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
 
 
-def _icims(url: str, company: str) -> list[JobPosting]:
+def read_icims(url: str, company: str) -> list[JobPosting]:
     """GET https://careers-{tenant}.icims.com/jobs/search?pr={page}&in_iframe=1
 
     HTML, a page of 20 or 50 cards as the tenant configured it (GDMS 20,

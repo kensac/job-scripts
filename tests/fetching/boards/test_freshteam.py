@@ -10,7 +10,7 @@ import json
 import pytest
 
 from core.fetching import boards
-from core.fetching.boards.freshteam import _freshteam, freshteam_board_of
+from core.fetching.boards.freshteam import freshteam_board_of, read_freshteam
 
 _URL = "https://engagedly.freshteam.com/hire/widgets/jobs.json"
 
@@ -67,7 +67,7 @@ def _serve(monkeypatch, body: str):
 def test_freshteam_reads_the_feed_with_its_offices(monkeypatch):
     feed = {"jobs": [_JOB, _REMOTE, _DELETED], "branches": [_BRANCH], "job_roles": []}
     asked = _serve(monkeypatch, json.dumps(feed))
-    other, remote = _freshteam(_URL, "Engagedly")
+    other, remote = read_freshteam(_URL, "Engagedly")
     assert asked == [_URL]
     assert other.url == "https://engagedly.freshteam.com/jobs/flaJD5VBohtF"
     assert other.locations == ["Bengaluru, Karnataka, IN"]
@@ -79,7 +79,7 @@ def test_freshteam_reads_the_feed_with_its_offices(monkeypatch):
 def test_freshteam_empty_board_is_empty(monkeypatch):
     _serve(monkeypatch, json.dumps({"jobs": []}))
     assert (
-        _freshteam("https://marketsmiths.freshteam.com/hire/widgets/jobs.json", "MarketSmiths")
+        read_freshteam("https://marketsmiths.freshteam.com/hire/widgets/jobs.json", "MarketSmiths")
         == []
     )
 
@@ -87,7 +87,7 @@ def test_freshteam_empty_board_is_empty(monkeypatch):
 def test_freshteam_host_with_no_tenant_fails_the_pull(monkeypatch):
     _serve(monkeypatch, _NO_TENANT)
     with pytest.raises(ValueError):
-        _freshteam("https://kubikware.freshteam.com/hire/widgets/jobs.json", "Kubikware")
+        read_freshteam("https://kubikware.freshteam.com/hire/widgets/jobs.json", "Kubikware")
 
 
 @pytest.mark.parametrize(

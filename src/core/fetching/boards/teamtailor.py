@@ -28,7 +28,7 @@ def _xml_root_end(raw: bytes) -> int:
     return raw.find(b">", start) + 1 if start >= 0 else 0
 
 
-def _teamtailor(url: str, company: str) -> list[JobPosting]:
+def read_teamtailor(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.teamtailor.com/jobs.rss
 
     One RSS document of every published posting with its whole text and

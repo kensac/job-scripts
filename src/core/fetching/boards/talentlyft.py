@@ -49,7 +49,7 @@ def _talentlyft_setting(page: str, name: str) -> str:
     return found.group(1)
 
 
-def _talentlyft(url: str, company: str) -> list[JobPosting]:
+def read_talentlyft(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.talentlyft.com/JobList?layoutId=&themeId=&language=&subdomain=&page=&pageSize=
 
     The career site names its jobs section's layout and theme, and the list

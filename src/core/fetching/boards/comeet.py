@@ -57,7 +57,7 @@ def _comeet_places(position: dict) -> list[str]:
     return places
 
 
-def _comeet(url: str, company: str) -> list[JobPosting]:
+def read_comeet(url: str, company: str) -> list[JobPosting]:
     """GET https://www.comeet.com/jobs/{slug}/{company uid}
 
     The company's hosted careers page, which carries every published
