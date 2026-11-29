@@ -16,8 +16,9 @@ const request=async msg=>{
  if(msg.kind==='recipe')return {ok:false,unavailable:true,reason:'NOT_PUBLISHED'};
  if(msg.path&&msg.path.startsWith('user/apply/context')){
   if(new URLSearchParams(location.search).get('context')==='error')return {ok:false,status:503};
+  if(new URLSearchParams(location.search).get('context')==='signin')return {ok:false,status:401,signin:'https://www.kanishksachdev.com/job-tracker'};
   return {ok:true,json:{
-   job:mode==='empty'?null:{id:20,company:'Example Company',title:'Software Engineer',...(new URLSearchParams(location.search).has('applied')?{status:'Application Submitted',date_applied:'2026-09-01',submitted_at:'2026-09-01T12:00:00Z'}:{})},
+   job:mode==='empty'?null:{id:20,company:'Example Company',title:'Software Engineer',locations:['New York, NY','Remote (US)'],date_posted:new Date(Date.now()-3*86400000).toISOString(),comp_min:140000,comp_max:175000,comp_currency:'USD',comp_period:'yearly',closed_verdict:new URLSearchParams(location.search).has('closed')?'closed':'open',...(new URLSearchParams(location.search).has('applied')?{status:'Application Submitted',date_applied:'2026-09-01',submitted_at:'2026-09-01T12:00:00Z'}:{})},
    profile:{first_name:'Alex',last_name:'Morgan',email:'alex@example.com',phone:'+1 555 0100',city:'Jersey City',state:'NJ',linkedin:'https://linkedin.com/in/example',education:[{school:'Example University'},{school:'Another School'}]},
    answers:[{id:1,label:'Are you excited to work in an office?',kind:'yesno',value:'Yes',times_used:3},{id:2,label:'Do you require sponsorship?',kind:'yesno',value:'No',times_used:5}],
    drafts:mode==='empty'?[]:[{key:'q-why',question:'Why are you interested in this role?',draft:'Because the work is close to what I already build.'}],
