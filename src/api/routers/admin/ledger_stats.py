@@ -166,13 +166,13 @@ def _compute_stats() -> LedgerStats:
     )
 
     def folded(rows: list[dict[str, Any]]) -> dict[str, Any]:
-        acc = grouped.fold(rows, _STATS_SUMS, _STATS_COUNTS)
+        sums = grouped.fold(rows, _STATS_SUMS, _STATS_COUNTS)
         # COALESCE(SUM(...), 0) for tokens; cache_write_tokens and cost_usd
         # keep NULL, which means nobody recorded or priced them.
-        for k in _STATS_SUMS:
-            if k not in ("cache_write_tokens", "cost_usd") and acc[k] is None:
-                acc[k] = 0
-        return acc
+        for column in _STATS_SUMS:
+            if column not in ("cache_write_tokens", "cost_usd") and sums[column] is None:
+                sums[column] = 0
+        return sums
 
     # Usage is grouped here for the dashboard. Cost is read from the stored
     # per-call values rather than recomputed from aggregate tokens, because
@@ -188,32 +188,34 @@ def _compute_stats() -> LedgerStats:
     by_check_type = sorted(
         (
             grouped.shaped(
-                CheckTypeTotals, (a := folded(rows)) | {"check_type": k, "count": a["queries"]}
+                CheckTypeTotals,
+                (sums := folded(rows)) | {"check_type": check_type, "count": sums["queries"]},
             )
-            for k, rows in grouped.by(groups, "check_type").items()
+            for check_type, rows in grouped.by(groups, "check_type").items()
         ),
         key=lambda r: (-r.count, r.check_type is None, r.check_type or ""),
     )
     by_status = sorted(
         (
-            StatusTotals(status=k, count=sum(g["queries"] for g in rows))
-            for k, rows in grouped.by(groups, "status").items()
+            StatusTotals(status=status, count=sum(g["queries"] for g in rows))
+            for status, rows in grouped.by(groups, "status").items()
         ),
         key=lambda r: (-r.count, r.status is None, r.status or ""),
     )
     by_day = []
     for day, rows in sorted(grouped.by(groups, "day").items()):
-        a = folded(rows)
-        a["failed"] = sum(g["queries"] for g in rows if g["status"] == "failed")
-        a["rejected"] = sum(g["queries"] for g in rows if g["status"] == "rejected")
-        by_day.append(grouped.shaped(DayTotals, a | {"day": day}))
+        sums = folded(rows)
+        sums["failed"] = sum(g["queries"] for g in rows if g["status"] == "failed")
+        sums["rejected"] = sum(g["queries"] for g in rows if g["status"] == "rejected")
+        by_day.append(grouped.shaped(DayTotals, sums | {"day": day}))
     by_model = sorted(
         (
             grouped.shaped(
-                ModelTotals, (a := folded(rows)) | {"model": k, "cost_usd": cost(a["cost_usd"])}
+                ModelTotals,
+                (sums := folded(rows)) | {"model": model, "cost_usd": cost(sums["cost_usd"])},
             )
-            for k, rows in grouped.by(groups, "model").items()
-            if k is not None
+            for model, rows in grouped.by(groups, "model").items()
+            if model is not None
         ),
         key=lambda r: (-r.queries, r.model),
     )
