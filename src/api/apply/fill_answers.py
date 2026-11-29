@@ -1,4 +1,11 @@
-"""Serialize answer intent without holding a transaction across model calls."""
+"""Serialize answer intent without holding a transaction across model calls.
+
+Each field of an application fill keeps an `answer_revision` that every
+edit and generated answer advances. Generating answers is reserve, call the
+model outside any transaction, then complete: `reserve` stamps the fields
+with a generation token, and `complete` writes only to fields still holding
+it, so an edit made while the model ran is never overwritten.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +18,7 @@ from api.problem import refuse
 
 
 def read(user_id: int, fill_id: int, *, lock: bool = False) -> dict[str, Any]:
+    """The person's fill, optionally locked, or a 404."""
     row = db.query_one(
         "SELECT id, job_id, fields, submitted_at FROM application_fills "
         "WHERE id = %s AND user_id = %s" + (" FOR UPDATE" if lock else ""),
@@ -21,7 +29,7 @@ def read(user_id: int, fill_id: int, *, lock: bool = False) -> dict[str, Any]:
     return row
 
 
-def _open(row: dict[str, Any]) -> None:
+def _refuse_submitted(row: dict[str, Any]) -> None:
     if row["submitted_at"] is not None:
         raise refuse(409, "FILL_SUBMITTED", "This application was submitted and cannot be edited.")
 
@@ -40,9 +48,11 @@ def _history(field: dict[str, Any], kind: str, **values: Any) -> None:
 
 
 def edit(user_id: int, fill_id: int, key: str, revision: int, value: str, feedback: str) -> dict:
+    """Save a person's reviewed value for one field, refusing an edit made
+    against an older revision. Cancels any generation in flight for it."""
     with db.transaction():
         row = read(user_id, fill_id, lock=True)
-        _open(row)
+        _refuse_submitted(row)
         field = next((f for f in row["fields"] if f["key"] == key), None)
         if field is None:
             raise refuse(404, "NOT_FOUND", "unknown field")
@@ -65,9 +75,11 @@ def reserve(
     *,
     expected_revision: int | None = None,
 ) -> tuple[str, dict]:
+    """Stamp `keys` with a new generation token before the model is called.
+    Returns the token and a copy of each reserved field."""
     with db.transaction():
         row = read(user_id, fill_id, lock=True)
-        _open(row)
+        _refuse_submitted(row)
         if row["job_id"] != job_id:
             raise refuse(409, "FILL_JOB_CHANGED", "The request does not match this application.")
         by_key = {f["key"]: f for f in row["fields"]}
@@ -95,6 +107,9 @@ def complete(
     *,
     review_only: bool,
 ) -> bool:
+    """Write generated answers to the fields still holding `token`. False,
+    writing nothing, when the fill was submitted or any field was edited or
+    reserved again since."""
     with db.transaction():
         row = read(user_id, fill_id, lock=True)
         by_key = {f["key"]: f for f in row["fields"]}

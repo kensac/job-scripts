@@ -25,16 +25,7 @@ def resolve(user_id: int, job_id: int | None, fields: list[Field_]) -> list[Reso
             (user_id,),
         )
     }
-    drafts_by_field_key: dict[str, str] = {}
-    drafts_by_question: dict[str, str] = {}
-    if job_id is not None:
-        for row in db.query(
-            "SELECT key, question, draft FROM application_answers "
-            "WHERE user_id = %s AND job_id = %s AND COALESCE(draft, '') <> ''",
-            (user_id, job_id),
-        ):
-            drafts_by_field_key[row["key"]] = row["draft"]
-            drafts_by_question[normalize(row["question"])] = row["draft"]
+    drafts_by_field_key, drafts_by_question = _drafts(user_id, job_id)
     resolved_fields = []
     for form_field in fields:
         normalized_label = normalize(form_field.label)
@@ -69,6 +60,23 @@ def resolve(user_id: int, job_id: int | None, fields: list[Field_]) -> list[Reso
             ResolvedField(**form_field.model_dump(), rung=rung, value=value, hint=hint)
         )
     return resolved_fields
+
+
+def _drafts(user_id: int, job_id: int | None) -> tuple[dict[str, str], dict[str, str]]:
+    """The person's non-empty drafts for this job, by field key and by
+    normalised question."""
+    drafts_by_field_key: dict[str, str] = {}
+    drafts_by_question: dict[str, str] = {}
+    if job_id is None:
+        return drafts_by_field_key, drafts_by_question
+    for row in db.query(
+        "SELECT key, question, draft FROM application_answers "
+        "WHERE user_id = %s AND job_id = %s AND COALESCE(draft, '') <> ''",
+        (user_id, job_id),
+    ):
+        drafts_by_field_key[row["key"]] = row["draft"]
+        drafts_by_question[normalize(row["question"])] = row["draft"]
+    return drafts_by_field_key, drafts_by_question
 
 
 def _stored_answer(
