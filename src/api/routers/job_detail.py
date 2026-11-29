@@ -12,6 +12,8 @@ from api import db, signals
 from api.auth import AuthedUser, require_user
 from api.board.access import require_visible_job
 from api.mail import applications
+from api.mail import pipeline as mail_pipeline
+from api.mail.pipeline import ApplicationState
 from core import catalog, page_fetches, verdict_reads
 from core.derivations.compensation import CompBasis, CompPeriod
 from core.verdict_reads import Openness
@@ -103,6 +105,18 @@ class JobDetail(BaseModel):
     content_fetched_at: datetime.datetime | None
     checks: list[CheckVerdict]
     filter_verdicts: list[FilterVerdictRow]
+    # The person's application to this posting (one at most: applications
+    # are unique per person and posting) and the stage its mail puts it at,
+    # so the posting leads to where it stands. A dismissed one is none.
+    application: ApplicationState | None
+
+
+def _application(user_id: int, job_id: int) -> ApplicationState | None:
+    row = db.query_one(
+        "SELECT id FROM applications WHERE user_id = %s AND job_id = %s AND dismissed_at IS NULL",
+        (user_id, job_id),
+    )
+    return mail_pipeline.state_of(row["id"]) if row else None
 
 
 @router.get("/user/jobs/{job_id}/detail")
@@ -171,4 +185,5 @@ def job_detail(job_id: int, user: AuthedUser = Depends(require_user)) -> JobDeta
         content_fetched_at=(content_row or {}).get("created_at"),
         checks=checks,
         filter_verdicts=filter_verdicts,
+        application=_application(user.id, job_id),
     )

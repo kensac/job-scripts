@@ -36582,6 +36582,43 @@
         "title": "ApplicationEvent",
         "description": "One event reaching an application, through the message it was read from.\n\nThe row `events_for` and `events_by_application` both select, declared\nonce because a list and a detail view disagreeing about an application's\nevents is worse than either being wrong alone. `stage_for` reads `kind`\nand `id`; everything else is what a reader needs to check the stage\nagainst the mail that produced it."
       },
+      "ApplicationState": {
+        "properties": {
+          "application_id": {
+            "type": "integer",
+            "title": "Application Id"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          },
+          "event_count": {
+            "type": "integer",
+            "title": "Event Count"
+          },
+          "last_event_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Event At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "application_id",
+          "stage",
+          "event_count",
+          "last_event_at"
+        ],
+        "title": "ApplicationState",
+        "description": "What the events say about one application, and how much they say it\nfrom. `last_event_at` is null when nothing has arrived, which is not the\nsame as nothing having been looked at."
+      },
       "AppliedWeek": {
         "properties": {
           "week": {
@@ -44978,6 +45015,16 @@
             },
             "type": "array",
             "title": "Filter Verdicts"
+          },
+          "application": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationState"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -44989,7 +45036,8 @@
           "content",
           "content_fetched_at",
           "checks",
-          "filter_verdicts"
+          "filter_verdicts",
+          "application"
         ],
         "title": "JobDetail",
         "description": "Everything behind one board row: the posting, the content that was\njudged, this person's own row and its history, and why the checks and\nfilters let it through."
