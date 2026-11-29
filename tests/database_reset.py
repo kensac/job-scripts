@@ -1,10 +1,15 @@
-"""Reset mutable test tables after schema provisioning."""
+"""Empty what the previous test filled, so every unmarked test starts clean.
+
+conftest imports this only after the schema is provisioned: the table list and
+the dirty-table query below are built once, at import, from the migrated
+schema.
+"""
 
 from __future__ import annotations
 
 from api import db
 
-# Tables that must SURVIVE a truncate. Everything else is derived, because a
+# Tables that must SURVIVE the reset. Everything else is derived, because a
 # hand-maintained enumeration silently rots: ai_batches was missing from the
 # old list and leaked rows between tests until a unique constraint failed, and
 # all five email tables were missing too - their tests only passed because
@@ -24,12 +29,12 @@ def _mutable_tables() -> list[str]:
     return [r["tablename"] for r in rows if r["tablename"] not in _PERSISTENT_TABLES]
 
 
-def _names(tables: list[str]) -> str:
+def _quoted_list(tables: list[str]) -> str:
     return ", ".join(f'"{t}"' for t in tables)
 
 
 # Read once: the migrations ran above, and no test adds a table.
-_TABLES = _mutable_tables()
+_MUTABLE_TABLES = _mutable_tables()
 
 # Emptying a table costs about the same whether it held one row or none -
 # roughly 5 ms per relation for TRUNCATE, which over 51 tables and 1,650 tests
@@ -52,18 +57,18 @@ _BULK_ROWS = 5_000
 
 # One round trip: which tables have rows, and how many, counting no further
 # than the threshold that changes the decision.
-_DIRTY_TABLES = " UNION ALL ".join(
+_DIRTY_TABLES_SQL = " UNION ALL ".join(
     f"SELECT '{t}' AS t, "
     f'(SELECT count(*) FROM (SELECT 1 FROM "{t}" LIMIT {_BULK_ROWS + 1}) s) AS n '
     f'WHERE EXISTS (SELECT 1 FROM "{t}")'
-    for t in _TABLES
+    for t in _MUTABLE_TABLES
 )
 
 # RESTART IDENTITY only resets the sequences of the tables it truncates, and a
 # test that inserted and then deleted leaves an advanced sequence behind an
 # empty table. Restarting those keeps every id starting from 1, as it did when
 # every table was truncated every time.
-_USED_SEQUENCES = (
+_ADVANCED_SEQUENCES_SQL = (
     "SELECT sequencename FROM pg_sequences WHERE schemaname = 'public' AND last_value IS NOT NULL"
 )
 
@@ -76,16 +81,16 @@ _CAN_SKIP_CONSTRAINTS = bool(
 )
 
 
-def _reset_to_empty() -> None:
+def reset_to_empty() -> None:
     """Leave the database as a truncate-everything reset left it: no rows
     outside the persistent tables, every sequence back at its start, and the
     seeded defaults present."""
-    rows = db.query(_DIRTY_TABLES)
+    rows = db.query(_DIRTY_TABLES_SQL)
     if rows:
         bulk = [r["t"] for r in rows if r["n"] > _BULK_ROWS]
         small = [r["t"] for r in rows if r["n"] <= _BULK_ROWS]
         if bulk:
-            db.execute(f"TRUNCATE TABLE {_names(bulk)} RESTART IDENTITY CASCADE")
+            db.execute(f"TRUNCATE TABLE {_quoted_list(bulk)} RESTART IDENTITY CASCADE")
         if small and _CAN_SKIP_CONSTRAINTS:
             # One statement, so one transaction: a failure rolls the session
             # setting back with the deletes, and a pooled connection never
@@ -96,12 +101,8 @@ def _reset_to_empty() -> None:
                 + "; SET session_replication_role = origin"
             )
         elif small:
-            db.execute(f"TRUNCATE TABLE {_names(small)} RESTART IDENTITY CASCADE")
-    advanced = [r["sequencename"] for r in db.query(_USED_SEQUENCES)]
+            db.execute(f"TRUNCATE TABLE {_quoted_list(small)} RESTART IDENTITY CASCADE")
+    advanced = [r["sequencename"] for r in db.query(_ADVANCED_SEQUENCES_SQL)]
     if advanced:
         db.execute("; ".join(f'ALTER SEQUENCE "{s}" RESTART' for s in advanced))
-    _reseed()
-
-
-def _reseed() -> None:
     db.seed_defaults()

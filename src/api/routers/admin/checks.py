@@ -114,6 +114,16 @@ def _resolve_check(check: str, with_reason: bool) -> _ResolvedCheck:
     )
 
 
+class RunCheckBody(BaseModel):
+    job_id: int
+    check: str
+    with_reason: bool = True
+    # The model to run on. Omitted: the model last chosen for this check
+    # option, else the default. Given: must be one the caller may run, and
+    # becomes the default for this option once it has run.
+    model: str | None = None
+
+
 def _build_recheck_config(user: AuthedUser, body: RunCheckBody) -> ai.AIConfig:
     allowed = _recheck_models(user)
     if body.model is not None:
@@ -189,16 +199,6 @@ class PostingGone(BaseModel):
     closure_signal: str
 
 
-class RunCheckBody(BaseModel):
-    job_id: int
-    check: str
-    with_reason: bool = True
-    # The model to run on. Omitted: the model last chosen for this check
-    # option, else the default. Given: must be one the caller may run, and
-    # becomes the default for this option once it has run.
-    model: str | None = None
-
-
 # 503 is this route's own: no other route refuses because the fleet holds no
 # server key for the provider the re-check would run on.
 @router.post("/checks/run", responses=UNAVAILABLE_REFUSALS | PROVIDER_REFUSALS)
@@ -219,27 +219,27 @@ async def run_single_check(
         job["url"], company=job["company"], job_title=job["title"], context="manual"
     )
     if fresh is None:
-        gone = db.query_one(
-            "SELECT status, reason FROM ai_queries WHERE url = %s AND check_type = 'closed' "
-            "ORDER BY id DESC LIMIT 1",
-            (job["url"],),
-        )
         if closure_signal:
+            closed_verdict = db.query_one(
+                "SELECT status, reason FROM ai_queries WHERE url = %s AND check_type = 'closed' "
+                "ORDER BY id DESC LIMIT 1",
+                (job["url"],),
+            )
             return PostingGone(
                 check=body.check,
                 status="rejected",
-                reason=(gone or {}).get("reason", ""),
+                reason=(closed_verdict or {}).get("reason", ""),
                 tokens=0,
                 refetched=True,
                 closure_signal=closure_signal,
             )
         raise refuse(409, "NO_CONTENT", "could not fetch this posting just now")
-    cfg = _build_recheck_config(user, body)
+    recheck_config = _build_recheck_config(user, body)
 
-    # The re-check runs on the server's key for the admin who asked, and
-    # until the call ledger it was booked nowhere but its verdict row.
+    # The re-check runs on the server's key and is booked to the admin who
+    # asked.
     parsed, usage = await verdicts.run_check(
-        cfg,
+        recheck_config,
         url=job["url"],
         check_type=target.check_type,
         instructions=target.instructions,
@@ -260,11 +260,11 @@ async def run_single_check(
     if body.model is not None:
         # Only a run that happened sets the default: a refused or failed
         # choice is not the one the person "last used".
-        _remember_recheck_model(user.id, body.check, cfg.model)
+        _remember_recheck_model(user.id, body.check, recheck_config.model)
     return CheckRerun(
         check=body.check,
         status="rejected" if rejected else "passed",
         reason=reason,
         tokens=usage.get("total_tokens", 0) or 0,
-        model=cfg.model,
+        model=recheck_config.model,
     )

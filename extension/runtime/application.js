@@ -8,6 +8,24 @@ import { createApplicationContext } from "./application-context";
 import { createPageFill } from "./page-fill";
 import { createReportPanel } from "./report-panel";
 import { createPanelShell } from "./panel-shell";
+import { escapeHtml, workingStatus } from "./panel-markup.js";
+
+// The model is asked about these; free text has the drafts, and a file
+// or a date picker is the person's.
+const MODEL_ANSWERABLE_KINDS = new Set(["text", "number", "select", "yesno", "multiselect"]);
+// The form is quiet when its fingerprint holds for QUIET_CHECKS checks in a
+// row, read every QUIET_CHECK_MS, giving up after QUIET_MAX_CHECKS (eight
+// seconds) on a form that never stops changing.
+const QUIET_CHECK_MS = 500;
+const QUIET_CHECKS = 3;
+const QUIET_MAX_CHECKS = 16;
+// A field answered can reveal another, which can reveal another; the form is
+// read again for new fields this many times after a fill pass.
+const REVEAL_ROUNDS = 3;
+const REVEAL_RENDER_MS = 300;
+// Time for a form to reset a value it rejected before the fill is checked.
+const RESET_CHECK_MS = 400;
+
 // The generic half of the extension. It runs on every page of an ATS
 // host, watches for the application form to appear (the ATS is a single-
 // page app, so the posting page becomes the form without a reload), and
@@ -45,8 +63,8 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       }
     });
   const api = (path, method, body) => send({ path, method, body });
-  const pdf = (path) => send({ kind: "pdf", path });
-  const taskApi = (path, method, body) => operation.wait(api(path, method, body));
+  const fetchPdf = (path) => send({ kind: "pdf", path });
+  const apiInOperation = (path, method, body) => operation.wait(api(path, method, body));
 
   // Bound by id rather than by node, so a repaint never loses a handler and
   // the same registration works whether the control is in this document or
@@ -97,11 +115,6 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   }
   if (!adapter && !submission) return;
   const sleep = (ms) => operation.sleep(ms);
-  const esc = (s) =>
-    String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  // The model is asked about these; free text has the drafts, and a file
-  // or a date picker is the person's.
-  const ASKABLE = new Set(["text", "number", "select", "yesno", "multiselect"]);
   const { prefs, savePref, load: loadPreferences } = createApplicationPreferences(api);
   await loadPreferences();
   if (lifecycle.isInvalid) return;
@@ -111,7 +124,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   // drafts cover the ones the board knew about). The admin's never-fill
   // list (location, for one) is applied by the API, which names the
   // fields it kept back so the panel lists them as the person's.
-  const askable = (e) => !e.never_ai && (ASKABLE.has(e.kind) || (prefs.aiAll && e.kind === "long"));
+  const isModelAnswerable = (e) => !e.never_ai && (MODEL_ANSWERABLE_KINDS.has(e.kind) || (prefs.aiAll && e.kind === "long"));
 
   let panelUp = false;
   let step = 0;
@@ -120,27 +133,27 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   let filled = new Map();
   let reviewState = null;
   let reviewMessage = "";
-  const touched = new Set();
-  let humanGesture = false;
+  const editedByPerson = new Set();
+  let sawHumanGesture = false;
   let lastError = null;
   // The server's switches, pinned per fill (docs/agents/frontend.md, #494):
   // refreshed before each Autofill, held for that fill, nothing without it.
   let policy = null;
   // Which recipe table this fill ran from: the published revision, or "bundled".
   let recipeRevision = "bundled";
-  const allowed = (name) => !!(policy && policy.features && policy.features[name] && policy.features[name].allowed);
+  const featureAllowed = (name) => !!(policy && policy.features && policy.features[name] && policy.features[name].allowed);
   const VERSION = (() => { try { return chrome.runtime.getManifest().version; } catch (_) { return "unknown"; } })();
   let mountedFor = null;
 
-  const { THEME_NEXT, themeIcon, themeTitle, render, operationControls } = createPanelShell({ prefs, surface, operation, esc, getPanelUp: () => panelUp, getSubmission: () => submission, getApplicationContext: () => applicationContext });
+  const { THEME_NEXT, themeIcon, themeTitle, render, operationControls } = createPanelShell({ prefs, surface, operation, getPanelUp: () => panelUp, getSubmission: () => submission, getApplicationContext: () => applicationContext });
 
   operation.subscribe(() => { surface.region("jt-operation", operationControls()); drawReview(); });
   on("click", "jt-pause", () => operation.state === "paused" ? operation.resume() : operation.pause());
   on("click", "jt-stop", () => operation.stop());
 
-  async function execute(task) {
+  async function runOperation(task) {
     if (operation.busy) return;
-    humanGesture = false;
+    sawHumanGesture = false;
     operation.start();
     try {
       await task();
@@ -150,12 +163,12 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
         fill.stopped = isStopped(error)
           ? "Autofill stopped. Existing answers are unchanged. A request already sent may still be processed, but its answer will not be applied."
           : "Autofill could not finish. Your existing answers are still on the form. You can try again.";
-        show();
+        showFillResult();
       } else {
-        offer(isStopped(error) ? "Autofill stopped. Nothing further will be filled." : "Could not fill this page. You can try again.");
+        showAutofillOffer(isStopped(error) ? "Autofill stopped. Nothing further will be filled." : "Could not fill this page. You can try again.");
       }
     } finally {
-      pageSig = pageSignature();
+      filledPageSignature = pageSignature();
       operation.finish();
     }
   }
@@ -180,9 +193,9 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   });
 
   // Underscore keys are the reader's DOM handles; the API never sees them.
-  const plain = (f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("_")));
-  const boxOf = (f) => f._box || (f._ctl && (f._ctl.closest("fieldset, .field, .application-question, .select-shell") || f._ctl.parentElement)) || null;
-  const onScreen = (f) => {
+  const apiField = (f) => Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith("_")));
+  const fieldContainer = (f) => f._box || (f._ctl && (f._ctl.closest("fieldset, .field, .application-question, .select-shell") || f._ctl.parentElement)) || null;
+  const isOnScreen = (f) => {
     const node = f._el || f._ctl || f._box;
     return !!node?.isConnected && node.getClientRects().length > 0;
   };
@@ -193,11 +206,11 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   };
   const protectManualEdit = (event) => {
     if (!event.isTrusted || !(event.target instanceof HTMLElement) || event.target.id === "jt-apply-host") return;
-    if (event.type === "beforeinput") humanGesture = true;
-    if (!humanGesture) return;
+    if (event.type === "beforeinput") sawHumanGesture = true;
+    if (!sawHumanGesture) return;
     for (const field of fields) {
       const nodes = [field._el, field._ctl, field._box, ...(field._inputs || [])].filter(node => node instanceof Element);
-      if (nodes.some(node => node === event.target || node.contains(event.target))) touched.add(field.key);
+      if (nodes.some(node => node === event.target || node.contains(event.target))) editedByPerson.add(field.key);
     }
     if (operation.active) operation.stop();
     drawReview();
@@ -206,7 +219,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   // Chromium. Only a preceding human gesture or trusted beforeinput proves
   // an edit came from the person rather than the adapter's click.
   for (const type of ["pointerdown", "keydown"]) lifecycle.addEventListener(document, type, event => {
-    if (event.isTrusted && event.target instanceof HTMLElement && event.target.id !== "jt-apply-host" && event.target.closest("input, textarea, select, label, button, [role]")) humanGesture = true;
+    if (event.isTrusted && event.target instanceof HTMLElement && event.target.id !== "jt-apply-host" && event.target.closest("input, textarea, select, label, button, [role]")) sawHumanGesture = true;
   }, true);
   for (const type of ["beforeinput", "input", "change"]) lifecycle.addEventListener(document, type, protectManualEdit, true);
 
@@ -224,8 +237,8 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     // reset the flow - and that guarantee should not come to depend on one
     // subtle fact about where the panel is mounted.
     [...document.querySelectorAll("input, textarea, select")].filter((e) => !e.closest("#jt-apply")).map((e) => e.id || e.name || e.type).join("|");
-  let pageSig = null;
-  const clickThrough = (el) => {
+  let filledPageSignature = null;
+  const clickLikeAPerson = (el) => {
     for (const t of ["mousedown", "mouseup"]) el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true }));
     el.click();
   };
@@ -245,21 +258,21 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       // can throw the panel out of the body with the rest of the markup it
       // did not render; put it back rather than believing it is there.
       surface.ensure();
-      if (mountedFor === here && panelUp && fill && pageSig && pageSignature() !== pageSig) {
+      if (mountedFor === here && panelUp && fill && filledPageSignature && pageSignature() !== filledPageSignature) {
         // A control coming or going beside the filled ones is the same page:
         // a required react-select drops its hidden input once the person
         // answers it (Greenhouse's location). Treating that as a new page
         // dropped the fill, and the Submit that followed recorded an empty one.
-        if (fields.some(onScreen)) {
-          pageSig = pageSignature();
+        if (fields.some(isOnScreen)) {
+          filledPageSignature = pageSignature();
           return;
         }
-        pageSig = null;
+        filledPageSignature = null;
         step += 1;
         fields = [];
         fill = null;
         filled = new Map();
-        offer("The form moved to a new page.");
+        showAutofillOffer("The form moved to a new page.");
         return;
       }
       if (mountedFor === here && panelUp) return;
@@ -269,7 +282,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       fill = null;
       filled = new Map();
       panelUp = true;
-      offer();
+      showAutofillOffer();
     } else if (!fill && reader.applyButton && reader.applyButton()) {
       // The posting page, with the button that opens the form on it (the
       // selector table clicks it on 25 ATSs). Offered, never pressed unasked;
@@ -283,7 +296,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       `);
       on("click", "jt-open", () => {
         const btn = reader.applyButton();
-        if (btn) clickThrough(btn);
+        if (btn) clickLikeAPerson(btn);
         mountedFor = null;
       });
     } else if (panelUp && !fill) {
@@ -295,34 +308,34 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     }
   }
 
-  const applicationContext = createApplicationContext(api, lifecycle, esc, () => { if (showing === "offer") offer(offerLead); });
+  const applicationContext = createApplicationContext(api, lifecycle, () => { if (visibleView === "offer") showAutofillOffer(offerNotice); });
 
   // Which view is painted, so a late answer cannot paint over a newer one.
-  let showing = null;
-  let offerLead = undefined;
-  function offer(lead) {
-    offerLead = lead;
-    showing = "offer";
+  let visibleView = null;
+  let offerNotice = undefined;
+  function showAutofillOffer(lead) {
+    offerNotice = lead;
+    visibleView = "offer";
     render(`
-      ${lead ? `<p class="notice" role="status">${esc(lead)}</p>` : ""}
+      ${lead ? `<p class="notice" role="status">${escapeHtml(lead)}</p>` : ""}
       <button id="jt-autofill" class="primary">Autofill this page <span aria-hidden="true">↗</span></button>
       ${applicationContext.sources()}
     `);
-    on("click", "jt-autofill", run);
+    on("click", "jt-autofill", runAutofill);
     applicationContext.load();
   }
 
   // A reader's trace of a fill, kept by key: the fields are read again
   // after a fill pass (revealed fields), and a fresh field object has no
   // trace, which left report 10 blank where report 8 had them.
-  const traces = new Map();
-  async function put(entry, value, file, explicit = false) {
+  const fillTraces = new Map();
+  async function fillEntry(entry, value, file, explicit = false) {
     const field = fieldByKey(entry.key);
     if (!field) return false;
     const current = reader.current(field);
     const previous = filled.get(entry.key);
     if (!explicit && previous?.error && current === previous.value) return false;
-    if (!explicit && (touched.has(entry.key) || filled.get(entry.key)?.kept || (current && current !== filled.get(entry.key)?.value))) {
+    if (!explicit && (editedByPerson.has(entry.key) || filled.get(entry.key)?.kept || (current && current !== filled.get(entry.key)?.value))) {
       filled.set(entry.key, { ok: !!current, value: current, kept: true });
       return false;
     }
@@ -334,28 +347,28 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       if (isStopped(e)) throw e;
       lastError = String(e);
       error = String(e.message || e);
-      traces.set(entry.key, [...(field._trace || []), `threw: ${String(e)}`]);
+      fillTraces.set(entry.key, [...(field._trace || []), `threw: ${String(e)}`]);
     }
-    if (field._trace && field._trace.length) traces.set(entry.key, field._trace);
+    if (field._trace && field._trace.length) fillTraces.set(entry.key, field._trace);
     filled.set(entry.key, { ok, value: file ? file.name : value, ...(error ? { error } : {}) });
     return ok;
   }
 
-  function run() {
-    return execute(runPage);
+  function runAutofill() {
+    return runOperation(runPage);
   }
 
   // DOM quiet is only a rendering heuristic, not a server-save receipt.
-  const fingerprint = () =>
+  const formFingerprint = () =>
     [...document.querySelectorAll("input, textarea, select, button[aria-pressed]")]
       .map((e) => (e.value || "") + (e.getAttribute("aria-pressed") || ""))
       .join("") + document.querySelectorAll("*").length;
-  async function settle() {
-    let last = fingerprint();
+  async function waitForQuietForm() {
+    let last = formFingerprint();
     let quiet = 0;
-    for (let i = 0; i < 16 && quiet < 3; i++) {
-      await sleep(500);
-      const now = fingerprint();
+    for (let i = 0; i < QUIET_MAX_CHECKS && quiet < QUIET_CHECKS; i++) {
+      await sleep(QUIET_CHECK_MS);
+      const now = formFingerprint();
       quiet = now === last ? quiet + 1 : 0;
       last = now;
     }
@@ -366,17 +379,16 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   // A form reveals fields as it is filled: Greenhouse's EEO block shows the
   // race question once Hispanic/Latino is answered (Bloomreach, 2026-09-08).
   // After a fill pass the form is read again; what appeared is resolved onto
-  // the same ledger row and filled, and a reveal can reveal more, so up to
-  // three rounds.
-  async function revealed(file) {
-    for (let round = 0; round < 3; round++) {
-      await sleep(300);
+  // the same ledger row and filled.
+  async function fillRevealedFields(file) {
+    for (let round = 0; round < REVEAL_ROUNDS; round++) {
+      await sleep(REVEAL_RENDER_MS);
       await readFields();
       const fresh = fields.filter((f) => !entryByKey(f.key));
       if (!fresh.length) return;
-      const res = await taskApi("user/apply/resolve", "POST", {
+      const res = await apiInOperation("user/apply/resolve", "POST", {
         url: location.href,
-        fields: fresh.map(plain),
+        fields: fresh.map(apiField),
         step: step,
         fill_id: fill.fill_id,
       });
@@ -384,8 +396,8 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       for (const entry of res.json.fields) {
         if (fieldByKey(entry.key)?._person) entry.never_ai = true;
         fill.fields.push(entry);
-        if (entry.rung === "resume") await put(entry, null, file);
-        else if (entry.value != null) await put(entry, entry.value, null);
+        if (entry.rung === "resume") await fillEntry(entry, null, file);
+        else if (entry.value != null) await fillEntry(entry, entry.value, null);
       }
     }
   }
@@ -394,23 +406,23 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     const f = filled.get(entry.key);
     return !!(f && f.ok && f.value != null && f.value !== "");
   };
-  async function verify() {
-    await sleep(400);
+  async function refillLostValues() {
+    await sleep(RESET_CHECK_MS);
     const lost = fill.fields.filter((e) => {
       const field = fieldByKey(e.key);
       return field && e.value != null && e.rung !== "resume" && isFilled(e) && !reader.current(field);
     });
     if (!lost.length) return;
     await readFields();
-    for (const entry of lost) await put(entry, entry.value, null);
+    for (const entry of lost) await fillEntry(entry, entry.value, null);
   }
 
   // One call for everything still blank. The answers land in the form
   // like any other rung, marked "ai" so the panel and the ledger say so.
   async function askModel(entries) {
     if (!entries.length) return;
-    render(`<div class="working" role="status"><span class="spinner" aria-hidden="true"></span><div><h4>Preparing answers</h4><p>Working through ${entries.length} unanswered form items…</p></div></div>`);
-    const res = await taskApi("user/apply/suggest", "POST", {
+    render(workingStatus("Preparing answers", `Working through ${entries.length} unanswered form items…`));
+    const res = await apiInOperation("user/apply/suggest", "POST", {
       job_id: fill.job_id,
       fill_id: fill.fill_id,
       fields: entries.map((e) => ({ key: e.key, label: e.label || e.key, kind: e.kind, options: e.options, hint: e.hint })),
@@ -427,7 +439,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     for (const [key, answer] of Object.entries(res.json.answers || {})) {
       const entry = entryByKey(key);
       if (!entry) continue;
-      if (await put(entry, answer, null)) {
+      if (await fillEntry(entry, answer, null)) {
         entry.rung = "ai";
         entry.value = answer;
       }
@@ -447,26 +459,30 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     } else fill.board_error = true;
   }
 
-  const { show, drawReview, reviewAction } = createApplicationReview({
+  const { showFillResult, drawReview, reviewAction } = createApplicationReview({
     state: {
       get fill() { return fill; },
       get filled() { return filled; },
       get reviewState() { return reviewState; }, set reviewState(value) { reviewState = value; },
       get reviewMessage() { return reviewMessage; }, set reviewMessage(value) { reviewMessage = value; },
       get panelUp() { return panelUp; },
-      touched,
+      editedByPerson,
     },
-    render, on, api, surface, operation, fieldByKey, reader, boxOf, allowed,
-    askable, entryByKey, execute, taskApi, put, esc, trackFilledJob, run,
+    render, on, api, surface, operation, fieldByKey, reader, fieldContainer, featureAllowed,
+    isModelAnswerable, entryByKey, runOperation, apiInOperation, fillEntry, trackFilledJob, runAutofill,
   });
 
-  const { queueReport, autoReport } = createApplicationReportCapture({ reader, boxOf, plain, traces, send, VERSION, BUILD, getFields: () => fields, getFill: () => fill, getReviewState: () => reviewState, getFilled: () => filled, getLastError: () => lastError, getPolicy: () => policy, getRecipeRevision: () => recipeRevision });
+  const { queueReport, autoReport } = createApplicationReportCapture({
+    reader, fieldContainer, apiField, fillTraces, send, VERSION, BUILD,
+    getFields: () => fields, getFill: () => fill, getReviewState: () => reviewState, getFilled: () => filled,
+    getLastError: () => lastError, getPolicy: () => policy, getRecipeRevision: () => recipeRevision,
+  });
 
-  const reportPanel = createReportPanel({ on, surface, reader, readFields, getFields: () => fields, queueReport, esc });
+  const reportPanel = createReportPanel({ on, surface, reader, readFields, getFields: () => fields, queueReport });
 
   const runPage = createPageFill({
     state: {
-      get showing() { return showing; }, set showing(value) { showing = value; },
+      get visibleView() { return visibleView; }, set visibleView(value) { visibleView = value; },
       get policy() { return policy; }, set policy(value) { policy = value; },
       get recipeRevision() { return recipeRevision; }, set recipeRevision(value) { recipeRevision = value; },
       get fields() { return fields; }, set fields(value) { fields = value; },
@@ -476,19 +492,19 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       get filled() { return filled; }, set filled(value) { filled = value; },
       get reviewState() { return reviewState; }, set reviewState(value) { reviewState = value; },
       get reviewMessage() { return reviewMessage; }, set reviewMessage(value) { reviewMessage = value; },
-      get pageSig() { return pageSig; }, set pageSig(value) { pageSig = value; },
+      get filledPageSignature() { return filledPageSignature; }, set filledPageSignature(value) { filledPageSignature = value; },
     },
-    render, operation, send, reader, allowed, readFields, taskApi, plain, esc,
-    on, run, fieldByKey, adapterContext, pdf, put, settle, revealed, isFilled,
-    askable, askModel, verify, trackFilledJob, show, autoReport, pageSignature,
-    prefs, fingerprint, clickThrough, sleep,
+    render, operation, send, reader, featureAllowed, readFields, apiInOperation, apiField,
+    on, runAutofill, fieldByKey, adapterContext, fetchPdf, fillEntry, waitForQuietForm, fillRevealedFields, isFilled,
+    isModelAnswerable, askModel, refillLostValues, trackFilledJob, showFillResult, autoReport, pageSignature,
+    prefs, formFingerprint, clickLikeAPerson, sleep,
   });
 
   const submissionTracker = createSubmissionTracker({
-    on, reader, surface, lifecycle, send, render, esc, mount, fieldByKey,
+    on, reader, surface, lifecycle, send, render, mount, fieldByKey,
     getFill: () => fill, getSubmission: () => submission,
     setSubmission: (value) => { submission = value; },
-    setShowing: (value) => { showing = value; },
+    setVisibleView: (value) => { visibleView = value; },
     setPanelUp: (value) => { panelUp = value; },
     setMountedFor: (value) => { mountedFor = value; },
   });

@@ -172,14 +172,15 @@ def distinct_query_values(col: str, recent: bool = False) -> list[str]:
     one more descent. Every column passed here needs an index that leads with
     it on ai_queries, and on page_fetches when the fetch arm reads a column.
 
-    The two arms of ledger_rows are scanned on their own tables: through the
-    view, while its fetch arm was not flattened (before 58e4e8b6b54d), each
-    step sorted every fetch and the four vocabularies took 30 s on production
-    (2026-10-13). A fetch value
-    counts only if a fetch other than a verification copy carries it, as in
-    the view. Measured before that, against 2.07M rows (2026-10-04, warm):
-    DISTINCT check_type 2.0 s became 66 ms, status 0.3 s became 3 ms. `col` is
-    a literal in this module, never request input.
+    Against 2.07M rows (2026-10-04, warm) the skip scan took DISTINCT
+    check_type from 2.0 s to 66 ms and status from 0.3 s to 3 ms.
+
+    The two arms of ledger_rows are scanned on their own tables, and a fetch
+    value counts only if a fetch other than a verification copy carries it, as
+    in the view. Through the view, while its fetch arm was planned sealed,
+    each step sorted every fetch and the four vocabularies took 30 s on
+    production (2026-10-13). `col` is a literal in this module, never request
+    input.
     """
     window = "AND r.created_at > now() - interval '30 days'" if recent else ""
     fetch = _FETCH_ARM[col]
@@ -284,6 +285,20 @@ class QueryPage(BaseModel):
     filterable: list[str]
 
 
+_QUERIES_FILTERABLE = [
+    "check_type",
+    "status",
+    "config",
+    "url",
+    "q",
+    "sources",
+    "reason_group",
+    "evidence_missing",
+    "prompt_hash",
+    "user",
+]
+
+
 @router.get("/queries")
 def list_queries(
     check_type: str | None = None,
@@ -355,22 +370,7 @@ def list_queries(
     )
 
 
-_QUERIES_FILTERABLE = [
-    "check_type",
-    "status",
-    "config",
-    "url",
-    "q",
-    "sources",
-    "reason_group",
-    "evidence_missing",
-    "prompt_hash",
-    "user",
-]
-
-
-# Every column of ai_queries, named once. Two routes returned the whole row
-# through SELECT *, which cannot be typed and drifts from whatever reads it.
+# The columns of a whole model call that QueryRecord declares, named once.
 # The instructions come from instructions_id through query_instructions.hydrate.
 _QUERY_DETAIL_COLUMNS = (
     "id, created_at, config_name, url, check_type, status, reason, model, "

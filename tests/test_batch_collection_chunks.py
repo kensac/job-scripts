@@ -34,7 +34,7 @@ from api.model_calls import Payer
 from core.answers import FilterDecision
 from core.batch import BatchResult, structured_response_spec
 from tasks.filtering import execution as filter_execution
-from tests.conftest import _reset_to_empty
+from tests.database_reset import reset_to_empty
 
 SNAPSHOT = filter_execution.FilterSnapshot("chunked", "prompt", "filter", "chunk-hash")
 MODEL = "gpt-5-nano"
@@ -201,7 +201,7 @@ def _state() -> dict[str, list[str]]:
 async def _run(
     f, monkeypatch, n: int, *, per_result: bool, poison: str | None = None
 ) -> tuple[dict, list, type | None, int]:
-    _reset_to_empty()
+    reset_to_empty()
     with monkeypatch.context() as patch:
         if per_result:
             _per_result(patch)
@@ -289,13 +289,13 @@ def _rows(task: int) -> dict:
 
 @pytest.mark.asyncio
 async def test_a_crash_mid_chunk_replays_exactly_once(f, monkeypatch):
-    _reset_to_empty()
+    reset_to_empty()
     task, ledger, results = _scenario(f, 13)
     await _collect(task, ledger, results)
     clean = _rows(task)
     assert len(clean["verdicts"]) == 12
 
-    _reset_to_empty()
+    reset_to_empty()
     task, ledger, results = _scenario(f, 13)
     before = _rows(task)
     hooks = ledger.hooks()
@@ -404,7 +404,7 @@ def _through(proxy: LatencyProxy, monkeypatch):
 
 
 async def _timed(f, monkeypatch, n: int, delay: float) -> float:
-    _reset_to_empty()
+    reset_to_empty()
     task, ledger, results = _scenario(f, n)
     target = conninfo_to_dict(os.environ["DATABASE_URL"])
     proxy = LatencyProxy(
