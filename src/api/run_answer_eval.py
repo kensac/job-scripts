@@ -120,7 +120,7 @@ def _priced(model: str, res: Any) -> tuple[dict[str, Any], float | None]:
     from api import experiments
     from core import pricing
 
-    usage = experiments.usage(res)
+    usage = experiments.result_usage(res)
     cost = pricing.estimate_cost_usd(
         model,
         usage["input_tokens"],
@@ -141,7 +141,7 @@ async def _run(args: argparse.Namespace) -> int:
     meta = json.loads((args.cases / "meta.json").read_text())
     cases = _read_jsonl(args.cases / "cases.jsonl")
     arms = [(m, e) for m, e in args.arm]
-    refused = {f"{m}@{e}": why for m, e in arms if (why := experiments.arm_ok(m, e))}
+    refused = {f"{m}@{e}": why for m, e in arms if (why := experiments.arm_refusal(m, e))}
     if refused:
         print(json.dumps({"arms_cannot_run": refused}), file=sys.stderr)
         return 2
@@ -225,7 +225,7 @@ async def _judge(args: argparse.Namespace) -> int:
     from core.batch import run_responses_batch, structured_response_spec
 
     model, effort = args.judge
-    if why := experiments.arm_ok(model, effort):
+    if why := experiments.arm_refusal(model, effort):
         print(why, file=sys.stderr)
         return 2
     meta = json.loads((args.cases / "meta.json").read_text())
