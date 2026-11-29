@@ -55,10 +55,10 @@ def test_admin_user_sort_applies_multiple_keys_and_echoes_them(client, admin_hea
     b = f.make_user(email="a@test.invalid")
     body = client.get(
         "/v1/admin/users",
-        params={"ids": f"{a},{b}", "sort": "name,email", "dir": "asc,asc"},
+        params={"ids": f"{a},{b}", "sort": "name,email", "dir": "asc,asc", "first": 50},
         headers=admin_headers,
     ).json()
-    assert [row["id"] for row in body["users"]] == [b, a]
+    assert [row["id"] for row in body["nodes"]] == [b, a]
     assert body["sorts"] == [{"key": "name", "dir": "asc"}, {"key": "email", "dir": "asc"}]
 
 

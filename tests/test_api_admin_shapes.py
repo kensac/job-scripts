@@ -18,12 +18,16 @@ def test_admin_users_by_ids_skips_junk_ids_and_an_empty_list_is_empty(
     ids = [r["id"] for r in db.query("SELECT id FROM users ORDER BY id")]
     assert len(ids) >= 2
     body = client.get(
-        "/v1/admin/users", params={"ids": f"{ids[0]},junk,{ids[-1]}"}, headers=admin_headers
+        "/v1/admin/users",
+        params={"ids": f"{ids[0]},junk,{ids[-1]}", "first": 50},
+        headers=admin_headers,
     ).json()
-    assert {u["id"] for u in body["users"]} == {ids[0], ids[-1]}
+    assert {u["id"] for u in body["nodes"]} == {ids[0], ids[-1]}
     # An empty selection is an empty answer, not the whole ledger.
     assert (
-        client.get("/v1/admin/users", params={"ids": ""}, headers=admin_headers).json()["users"]
+        client.get(
+            "/v1/admin/users", params={"ids": "", "first": 50}, headers=admin_headers
+        ).json()["nodes"]
         == []
     )
 

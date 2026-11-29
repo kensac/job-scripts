@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from api import db
+
 SERVICE_TOKEN = os.environ["JOBTRACKER_SERVICE_TOKEN"]
 
 
@@ -26,24 +28,74 @@ def _bootstrap(client, sub: str, groups=("jobtracker-users-internal",)) -> dict:
 
 
 def test_admin_route_forbidden_for_regular_user(client, user_headers):
-    resp = client.get("/v1/admin/users", headers=user_headers)
+    resp = client.get("/v1/admin/users", params={"first": 50}, headers=user_headers)
     assert resp.status_code == 403
     assert resp.json()["detail"]["code"] == "FORBIDDEN"
 
 
-def test_admin_users_pages_say_whether_more_follow(client, admin_headers):
+def test_admin_users_are_a_connection(client, admin_headers):
     _bootstrap(client, "user-a")
     _bootstrap(client, "user-b")
 
-    page1 = client.get("/v1/admin/users", params={"limit": 2}, headers=admin_headers)
+    page1 = client.get("/v1/admin/users", params={"first": 2}, headers=admin_headers)
     data1 = page1.json()
-    assert len(data1["users"]) == 2
-    assert data1["has_more"] is True
+    assert len(data1["nodes"]) == 2
+    assert data1["page_info"]["has_next_page"] is True
+    assert data1["total_count"] == 3
 
-    page2 = client.get("/v1/admin/users", params={"limit": 2, "offset": 2}, headers=admin_headers)
+    page2 = client.get(
+        "/v1/admin/users",
+        params={"first": 2, "after": data1["page_info"]["end_cursor"]},
+        headers=admin_headers,
+    )
     data2 = page2.json()
-    assert len(data2["users"]) == 1
-    assert data2["has_more"] is False
+    assert len(data2["nodes"]) == 1
+    assert data2["page_info"]["has_next_page"] is False
+    assert {u["id"] for u in data1["nodes"] + data2["nodes"]} == {
+        r["id"] for r in db.query("SELECT id FROM users")
+    }
+
+    # The deployed admin pages still page by offset until they read the
+    # connection; the same order serves them.
+    legacy = client.get(
+        "/v1/admin/users", params={"limit": 2, "offset": 2}, headers=admin_headers
+    ).json()
+    assert [u["id"] for u in legacy["users"]] == [u["id"] for u in data2["nodes"]]
+    assert legacy["has_more"] is False
+
+
+def test_every_users_sort_walks_the_same_rows_as_one_read(client, admin_headers, f):
+    """Page by page through cursors, each order returns exactly the rows a
+    single read returns, with a NULL name and tied counts among them."""
+    f.make_user(email="b@test.invalid")
+    f.make_user(email="A@test.invalid")
+    f.make_user(email="c@test.invalid")
+    db.execute("UPDATE users SET name = NULL WHERE email = 'c@test.invalid'")
+    for sort, dir in (
+        ("name", "asc"),
+        ("name", "desc"),
+        ("email", "asc"),
+        ("sources,email", "desc,desc"),
+        ("last_seen_at", "desc"),
+    ):
+        params = {"sort": sort, "dir": dir}
+        whole = client.get(
+            "/v1/admin/users", params={**params, "first": 50}, headers=admin_headers
+        ).json()["nodes"]
+        walked, after = [], None
+        while True:
+            body = client.get(
+                "/v1/admin/users",
+                params={**params, "first": 1, **({"after": after} if after else {})},
+                headers=admin_headers,
+            ).json()
+            walked += body["nodes"]
+            if not body["page_info"]["has_next_page"]:
+                break
+            after = body["page_info"]["end_cursor"]
+        # Ids, not whole rows: each request moves the admin's own last_seen_at.
+        assert [u["id"] for u in walked] == [u["id"] for u in whole], (sort, dir)
+        assert len(walked) == len(whole) >= 3
 
 
 def test_admin_signups_toggle_blocks_new_but_not_existing(client, admin_headers, user_headers):

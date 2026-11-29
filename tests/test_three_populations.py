@@ -48,7 +48,9 @@ def test_admin_surfaces_name_all_three(client, admin_headers, user_headers, f):
     uid = user_id_for_subject("test-user")
     _seed(f, uid)
 
-    users = client.get("/v1/admin/users", headers=admin_headers).json()["users"]
+    users = client.get("/v1/admin/users", params={"first": 50}, headers=admin_headers).json()[
+        "nodes"
+    ]
     person = next(u for u in users if u["id"] == uid)
     assert (person["acted_on"], person["working_set"], person["visible"]) == (2, 1, 2)
     assert "board_rows" not in person

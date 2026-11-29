@@ -5,32 +5,34 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from api import budget, db, model_calls, scoping, sorting, user_settings
 from api.auth import AuthedUser
 from api.board import populations
+from api.connections import MAX_FIRST, PageInfo, SortKey, SortStack, decode_cursor, page_of
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
 
 router = APIRouter()
 
 
-# Whitelisted sort keys for the users ledger; the SQL names the computed
-# columns of the query below, so a key cannot reach anything the row does not
-# already show.
+# Whitelisted sort keys for the users ledger: key -> (expression over the
+# columns of the query below, its type for the cursor, whether it can be
+# NULL). A key cannot reach anything the row does not already show. Email and
+# name are the only nullable columns; the counts are counts.
 _USERS_SORTABLE = {
-    "last_seen_at": "u.last_seen_at",
-    "created_at": "u.created_at",
-    "email": "lower(u.email)",
-    "name": "lower(u.name)",
-    "acted_on": "acted_on",
-    "working_set": "working_set",
-    "visible": "visible",
-    "enabled_filters": "enabled_filters",
-    "sources": "sources",
-    "owner_tokens_week": "owner_tokens_week",
+    "last_seen_at": ("last_seen_at", "timestamptz", False),
+    "created_at": ("created_at", "timestamptz", False),
+    "email": ("lower(email)", "text", True),
+    "name": ("lower(name)", "text", True),
+    "acted_on": ("acted_on", "bigint", False),
+    "working_set": ("working_set", "bigint", False),
+    "visible": ("visible", "bigint", False),
+    "enabled_filters": ("enabled_filters", "bigint", False),
+    "sources": ("sources", "bigint", False),
+    "owner_tokens_week": ("owner_tokens_week", "numeric", False),
 }
 
 
@@ -68,10 +70,19 @@ class UserLedgerRow(BaseModel):
 
 
 class UserLedger(BaseModel):
-    """`sort`, `dir` and `sorts` echo the sort that was applied and `sortable`
-    enumerates the keys, so the page renders the active sort without
-    duplicating the default and never has to guess what it may ask for."""
+    """A connection (api.connections), in the order of the sort stack and
+    then id. `sort`, `dir` and `sorts` echo the sort that was applied and
+    `sortable` enumerates the keys, so the page renders the active sort
+    without duplicating the default and never has to guess what it may ask
+    for.
 
+    `users` and `has_more` are the same page under the offset paging this
+    route used to serve, kept while the deployed admin pages read them. They
+    go once those pages read the connection."""
+
+    nodes: list[UserLedgerRow]
+    page_info: PageInfo
+    total_count: int
     users: list[UserLedgerRow]
     has_more: bool
     sort: str
@@ -82,14 +93,19 @@ class UserLedger(BaseModel):
 
 @router.get("/users")
 def list_users(
-    limit: int = 50,
-    offset: int = 0,
+    first: int | None = Query(default=None, ge=1, le=MAX_FIRST),
+    after: str | None = None,
     sort: str = "last_seen_at",
     dir: str = "desc",
     ids: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
     user: AuthedUser = Depends(require_admin),
 ) -> UserLedger:
-    limit = max(1, min(limit, 200))
+    """The `first` people after the cursor `after`. Without either, `limit`
+    and `offset` page the same order for the client that still sends them."""
+    connection = first is not None or after is not None
+    size = (first or 50) if connection else max(1, min(limit, 200))
     sorts = sorting.parse(sort, dir, _USERS_SORTABLE, "last_seen_at")
     # ids= is a bulk lookup, so a page naming many people (the queue names
     # each task's user) reads them in one request. Ids that are not integers
@@ -97,9 +113,27 @@ def list_users(
     # it can.
     wanted = scoping.user_ids(ids)
     scope = "WHERE u.id = ANY(%(ids)s)" if ids is not None else ""
-    rows = db.query_as(
-        UserLedgerRow,
+    query = {"ids": wanted if ids is not None else None, "sorts": sorts}
+    position = decode_cursor(after, query) if after else None
+    keys = [
+        SortKey(
+            _USERS_SORTABLE[s["key"]][0],
+            _USERS_SORTABLE[s["key"]][1],
+            s["dir"] == "desc",
+            _USERS_SORTABLE[s["key"]][2],
+        )
+        for s in sorts
+    ]
+    # The id is unique, so it ends every order.
+    order = SortStack((*keys, SortKey("id", "bigint", descending=False, nullable=False)))
+    params = {"limit": size + 1, "offset": 0 if connection else max(0, offset), "ids": wanted}
+    after_clause = order.after(position, params)
+    # Each row's position is read as the order computes it, so a cursor
+    # cannot disagree with the database's lower().
+    sort_columns = ", ".join(f"{k.expression} AS sort_{i}" for i, k in enumerate(order.keys))
+    rows = db.query(
         f"""
+        SELECT ledger.*, {sort_columns} FROM (
         SELECT u.id, u.sub, u.email, u.name, u.groups, u.created_at, u.last_seen_at,
                s.api_key_enc IS NOT NULL AS has_byo_key,
                s.ai_provider, s.ai_model, s.bypass_sponsorship_filter,
@@ -112,13 +146,24 @@ def list_users(
                            AND a.created_at > now() - interval '7 days'), 0) AS owner_tokens_week
         FROM users u {user_settings.join("s", "u.id")}
         {scope}
-        ORDER BY {sorting.clause(sorts, _USERS_SORTABLE)}, u.id LIMIT %(limit)s OFFSET %(offset)s
+        ) ledger
+        WHERE {after_clause}
+        ORDER BY {order.order_by()} LIMIT %(limit)s OFFSET %(offset)s
         """,
-        {"limit": limit + 1, "offset": max(0, offset), "ids": wanted},
+        params,
     )
+    positions = {
+        r["id"]: order.position([r.pop(f"sort_{i}") for i in range(len(order.keys))]) for r in rows
+    }
+    nodes, page_info = page_of(rows, size, query, lambda r: positions[r["id"]])
+    total = db.query_one(f"SELECT count(*) AS n FROM users u {scope}", {"ids": wanted})
+    people = [UserLedgerRow(**r) for r in nodes]
     return UserLedger(
-        users=rows[:limit],
-        has_more=len(rows) > limit,
+        nodes=people,
+        page_info=page_info,
+        total_count=total["n"] if total else 0,
+        users=people,
+        has_more=page_info.has_next_page,
         sort=sorts[0]["key"],
         dir=sorts[0]["dir"],
         sorts=sorts,
