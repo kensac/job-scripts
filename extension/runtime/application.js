@@ -47,8 +47,9 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
 
   const reader = adapter || { ready: () => false, submitButton: () => null, submitted: () => false };
   // Stamped into every report, so a report from a build the person has not
-  // reloaded yet is told apart from a bug (reports 9 to 11, 2026-09-08).
-  const BUILD = "0.4.0 apply queue and popup";
+  // reloaded yet is told apart from a bug (reports 9 to 11, 2026-09-08). The
+  // build writes version, commit and day into version_name (build-version.ts).
+  const BUILD = (() => { try { const m = chrome.runtime.getManifest(); return m.version_name || m.version; } catch (_) { return "unknown"; } })();
 
   // A message to the extension's background worker; one the worker cannot
   // take comes back stale, which the panel turns into "reload this page".

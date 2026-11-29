@@ -20,6 +20,12 @@ submit button; the extension never does.
    resume. A resume must be uploaded as a PDF for the extension to attach
    it; a pasted one has no file.
 
+Each build names itself: `chrome://extensions`, the panel's footer and every
+report show the version, the commit it was built from and the day, such as
+`0.5.0 · 08473d25 · built 2026-11-29`. If yours names an older commit than
+main, rebuild and Reload. A builder that copies the tree without `.git` can set
+`JT_BUILD_ID` to the commit instead.
+
 ## Use it
 
 The answer-review panel lets you search the form, show only unanswered fields,

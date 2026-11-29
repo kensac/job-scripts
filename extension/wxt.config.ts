@@ -1,9 +1,14 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "wxt";
+import { versionName } from "./build-version";
+
+const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
 
 export default defineConfig({
   imports: false,
   manifest: {
     name: "Job Tracker Apply",
+    version_name: versionName(version, import.meta.dirname),
     description: "Fill application forms from your Job Tracker profile and saved answers.",
     permissions: ["storage", "scripting", "alarms", "unlimitedStorage"],
     // The queue enumerates keys without loading every saved report.

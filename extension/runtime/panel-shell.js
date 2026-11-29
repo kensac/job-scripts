@@ -2,6 +2,8 @@ import { escapeHtml, REPORT_BUTTON } from "./panel-markup.js";
 
 export function createPanelShell({ prefs, surface, operation, getPanelUp, getSubmission, getApplicationContext }) {
   const THEME_NEXT = { light: "dark", dark: null, null: "light" };
+  // Which build is loaded, so a stale one is visible at a glance.
+  const buildLabel = (() => { try { const m = chrome.runtime.getManifest(); return m.version_name || m.version; } catch (_) { return ""; } })();
   const themeLabel = (t) => (t === "light" ? "Light" : t === "dark" ? "Dark" : "System");
   const themeIcon = (t) => (t === "light" ? "☀" : t === "dark" ? "☾" : "◐");
   const themeTitle = (t) => `Theme: ${themeLabel(t)}. Switch to ${themeLabel(THEME_NEXT[String(t)])}`;
@@ -22,7 +24,7 @@ export function createPanelShell({ prefs, surface, operation, getPanelUp, getSub
           <label class="switch"><span><span class="setting-title">Draft unanswered text</span><span class="setting-description">Use AI for free-text questions too. Review before submitting.</span></span><input type="checkbox" role="switch" id="jt-ai-all" ${prefs.aiAll ? "checked" : ""}></label>
           <label class="switch"><span><span class="setting-title">Continue between pages</span><span class="setting-description">Advance after filling. Always stop before Submit.</span></span><input type="checkbox" role="switch" id="jt-advance" ${prefs.autoAdvance ? "checked" : ""}></label>
         </details>
-        <div class="panel-footer"><div id="jt-report">${REPORT_BUTTON}</div><button id="jt-reset-pos" class="quiet">Reset panel position</button></div>
+        <div class="panel-footer"><div id="jt-report">${REPORT_BUTTON}</div><button id="jt-reset-pos" class="quiet">Reset panel position</button><span class="muted build-label" title="Extension build">${escapeHtml(buildLabel)}</span></div>
       </div>`, { theme: prefs.theme, collapsed: prefs.collapsed });
   };
 
