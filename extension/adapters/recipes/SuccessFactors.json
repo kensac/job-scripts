@@ -2,7 +2,9 @@
   "name": "SuccessFactors",
   "matches": [
     "https://*.successfactors.com/*",
-    "https://*.successfactors.eu/*"
+    "https://*.successfactors.eu/*",
+    "https://*.sapsf.com/*",
+    "https://*.sapsf.eu/*"
   ],
   "fields": [
     {
