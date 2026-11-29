@@ -36,6 +36,8 @@ jobs:
     # api/export_schema.py points the pool at a closed port itself.
     env:
       PYTHONPATH: src
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -43,6 +45,30 @@ jobs:
           # to a real branch. Every other job judges github.sha, which on a
           # pull request is the head merged into main.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Which jobs this run needs (tools/ci_scope.py). On a pull request,
+      # what the merge result changes against main: github.sha is that merge
+      # and its first parent is main as it was merged into. A push to main and
+      # a dispatched run (the merge queue's batches) run everything, so every
+      # commit that lands is judged in full. Every other job waits on this;
+      # `check` refuses a run whose scope is missing or malformed.
+      - name: Scope the run to what changed
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            git fetch --no-tags --quiet --depth=2 origin "$MERGE_SHA"
+            git diff --name-status --no-renames "$MERGE_SHA^1" "$MERGE_SHA" > changes.txt
+            scope=$(python3 tools/ci_scope.py < changes.txt)
+            rm changes.txt
+          else
+            scope='{"extension": true, "python": true, "reason": "'"$EVENT"' runs everything"}'
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "### Scope" >> "$GITHUB_STEP_SUMMARY"
+          echo "$scope" >> "$GITHUB_STEP_SUMMARY"
+          echo "$scope"
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
@@ -114,12 +140,20 @@ jobs:
         run: ruff check src tests
       - name: Format check
         run: ruff format --check src tests
-  # No job waits on `gate`. Only `check` reads its result, so a run whose
-  # gate fails (an auto-fix push, an unfixable lint error) still ends red
-  # and judges nothing. Waiting cost every run about 18 s of wall time, the
-  # gate plus a second job hand-off, to save the lanes' runner time on the
-  # 1 run in 200 where the gate failed (measured 2026-11-01).
+      # Here, not in `static`, because they apply to every file and a
+      # documentation-only change runs nothing else.
+      - name: No em dashes
+        run: make prose
+      - name: Relative links in Markdown resolve
+        run: python3 tools/check_md_links.py
+  # Every job waits on `gate` for the scope. That costs the gate's ~18 s of
+  # wall time, and buys a run that skips what a change cannot affect: an
+  # extension change runs 3 of the 12 jobs, a documentation change 2. A run
+  # whose gate fails (an auto-fix push, an unfixable lint error) judged
+  # nothing, and now also spends no runner on the lanes.
   static:
+    needs: gate
+    if: fromJSON(needs.gate.outputs.scope).python
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -173,8 +207,6 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/jobtracker_ci
         run: make migrations-check
-      - name: No em dashes
-        run: make prose
       - name: Collect the complete test manifest
         env:
           TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/jobtracker_ci
@@ -190,6 +222,8 @@ jobs:
           if-no-files-found: error
 
   extension:
+    needs: gate
+    if: fromJSON(needs.gate.outputs.scope).extension
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -218,6 +252,8 @@ jobs:
           include-hidden-files: true
 
   tests:
+    needs: gate
+    if: fromJSON(needs.gate.outputs.scope).python
     strategy:
       fail-fast: false
       matrix:
@@ -234,10 +270,12 @@ jobs:
       shards: 6
       revision: ${{ github.sha }}
 
-  # Preserve the required check name. Every job must pass and the lanes must
-  # account for the complete collection before this gate can be green. There
-  # is no exemption for an auto-fix push: that run fails in `gate`, so a green
-  # `check` only ever comes from a run that judged the commit it started from.
+  # Preserve the required check name. tools/ci_verdict.py decides: gate must
+  # pass and publish a scope that parses, every job the scope needed must
+  # pass, and a job it did not need must be skipped. When the lanes ran, they
+  # must also account for the complete collection. There is no exemption for
+  # an auto-fix push: that run fails in `gate`, so a green `check` only ever
+  # comes from a run that judged the commit it started from.
   check:
     if: always()
     needs: [gate, static, extension, tests]
@@ -245,27 +283,25 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Require successful preparation and execution
-        env:
-          GATE_RESULT: ${{ needs.gate.result }}
-          STATIC_RESULT: ${{ needs.static.result }}
-          EXTENSION_RESULT: ${{ needs.extension.result }}
-          TEST_RESULT: ${{ needs.tests.result }}
-        run: |
-          test "$GATE_RESULT" = success
-          test "$STATIC_RESULT" = success
-          test "$EXTENSION_RESULT" = success
-          test "$TEST_RESULT" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.sha }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - name: Require every needed job, and only skips for the rest
+        id: verdict
+        env:
+          SCOPE: ${{ needs.gate.outputs.scope }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 tools/ci_verdict.py --scope "$SCOPE" --needs "$NEEDS" --output "$GITHUB_OUTPUT"
+      - if: steps.verdict.outputs.tests == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: test-manifest
           path: collection
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - if: steps.verdict.outputs.tests == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: timings-*
           path: measurements
       - name: Verify every collected test executed exactly once
+        if: steps.verdict.outputs.tests == 'true'
         run: python tools/test_performance.py measurements --shards=6 --manifest=collection/manifest.json | tee "$GITHUB_STEP_SUMMARY"
