@@ -68,7 +68,9 @@ class LedgerWithTotals(Ledger):
     verdict_total_usd: float | None
 
 
-def read_ledger_breakdowns(params: dict) -> Ledger:
+def read_ledger_breakdowns(params: dict[str, Any]) -> Ledger:
+    """The window's recorded usage: totals, and the same measures by purpose,
+    by model and by UTC day. `params` carries the window's `days`."""
     # One snapshot keeps the breakdowns reconcilable. Reduce to daily model
     # groups before rolling up: DISTINCT model across raw grouping sets caused
     # a 160 ms ledger query on 99,831 duplicated corpus rows versus 54 ms for the old
@@ -122,7 +124,15 @@ def read_ledger_breakdowns(params: dict) -> Ledger:
     )
     # Which dimension a row carries, and the shape that says so. The other
     # two columns are null on that row and are dropped rather than declared.
-    dimensions = {3: ("purpose", LedgerPurpose), 5: ("model", LedgerModel), 6: ("day", LedgerDay)}
+    # GROUPING(purpose, model, day) sets a bit, purpose highest, for each
+    # column a row is NOT grouped by: the purpose rows leave model and day
+    # (0b011), the model rows purpose and day (0b101), the day rows purpose
+    # and model (0b110), and the totals row all three.
+    dimensions = {
+        0b011: ("purpose", LedgerPurpose),
+        0b101: ("model", LedgerModel),
+        0b110: ("day", LedgerDay),
+    }
     buckets: dict[str, list[Any]] = {"purpose": [], "model": [], "day": []}
     totals = None
     for row in rows:
