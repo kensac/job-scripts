@@ -618,6 +618,22 @@ is waiting for it, and every turn is kept on the row so the next request
 starts from what they said. A draft is shown as editable text and never
 submitted anywhere by this code.
 
+**Measuring the answers.** A change to how drafts are written (the rules,
+what the request carries, the model) is measured with
+`api.run_answer_eval`, not by reading a few drafts. `cases` draws distinct
+real questions from one person's forms and freezes them with their postings;
+`run` drafts each case per arm through `drafting.writer` and `draft_input`,
+the request the sweep sends; `judge` scores every answer against the rubric
+in `api.answer_eval` (answers the question, specific, grounded with each
+unsupported claim quoted, fits the posting, voice, length, and whether an
+empty answer was right) and adds measures no judge is needed for: empty
+answers, words, stock phrases, and reuse of the same sentences across
+answers. Run main and the branch on the same cases with different
+`--label`s and judge both runs in one call. It reads under a read-only
+session and writes only files, so it runs inside `jobtracker-api` with a
+checkout's `src` on `PYTHONPATH`, where the provider keys are; its spend is
+in its files, not `model_calls`. Put the summary in the PR.
+
 **A person's background is theirs and is kept whole.** `background_entries`
 (`api.apply.background`, routes in `api.routers.apply_routes.background`)
 holds their own write-ups of projects, roles and stories, the paragraph

@@ -22,7 +22,7 @@ from typing import Any
 
 from api import ai, budget, db, user_settings
 from api.apply import writes as application_writes
-from api.apply.drafting import Draft, instructions, question_input, resume_text, writing_style
+from api.apply.drafting import Draft, Writer, draft_input, resume_text, writer
 from api.board import visibility
 from api.budget import load_config
 from api.model_calls import Payer
@@ -164,12 +164,11 @@ def _scheduled_config(task_id: int, user_id: int) -> ai.AIConfig:
 
 
 def _draft_requests(
-    task_id: int, user_id: int, rows: list[dict[str, Any]], resume: str
+    task_id: int, user_id: int, rows: list[dict[str, Any]], w: Writer
 ) -> list[BatchSpec]:
     """One request per row this task holds the reservation for, keyed
     "job_id|key" (a key never carries a bar), with the reservation as its
     context."""
-    text = instructions(writing_style(user_id))
     postings: dict[str, str] = {}
     specs = []
     reserved = application_writes.reserve_task(task_id, user_id, rows)
@@ -182,9 +181,15 @@ def _draft_requests(
         specs.append(
             structured_response_spec(
                 f"{row['job_id']}|{row['key']}",
-                text,
-                question_input(
-                    request["question"], row["company"], row["title"], postings[row["url"]], resume
+                w.instructions,
+                draft_input(
+                    w,
+                    {
+                        "question": request["question"],
+                        "company": row["company"],
+                        "title": row["title"],
+                        "posting": postings[row["url"]],
+                    },
                 ),
                 Draft,
                 context=request,
@@ -236,10 +241,10 @@ async def draft_rows(
     if has_batch_work(task_id):
         return await _batch_drafts(task_id, user_id, [], kind, resumed=True)
     config = _scheduled_config(task_id, user_id) if scheduled else None
-    resume = resume_text(user_id, resume_id)
-    if not resume:
+    w = writer(user_id, resume_id)
+    if w is None:
         raise RuntimeError("no resume on file; add one under settings first")
-    specs = _draft_requests(task_id, user_id, rows, resume)
+    specs = _draft_requests(task_id, user_id, rows, w)
     if not specs:
         return 0
     if config is None:
