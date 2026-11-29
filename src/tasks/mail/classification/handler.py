@@ -11,12 +11,13 @@ import logging
 from typing import Any
 
 from api import db
-from api.ai.batch_results import progress_counts
+from api.ai.batch_results import Receipt, progress_counts
 from api.mail import events as mail_events
 from api.task_config import configured_shape
+from core.batch import BatchResult, BatchSpec, structured_response_spec
 from core.shapes import BACKFILL_TASK, ONGOING_TASK
 from tasks.mail.classification.dates import is_appointment, parse_when
-from tasks.mail.classification.identity import _SELF_SENT, _heal_self_sent, identities_by_owner
+from tasks.mail.classification.identity import SELF_SENT, heal_self_sent, identities_by_owner
 from tasks.mail.classification.spec import (
     CLASSIFICATION_INSTRUCTIONS,
     MailClassification,
@@ -38,7 +39,7 @@ _SELECTION = f"""
             FROM email_messages m
             JOIN users u ON u.id = m.user_id
             WHERE NOT EXISTS (SELECT 1 FROM email_events e WHERE e.message_id = m.id)
-              AND NOT {_SELF_SENT}
+              AND NOT {SELF_SENT}
               -- Not already paid for. "No events yet" is true of a message the
               -- moment it is submitted and stays true for the hours it waits in
               -- the provider's queue, so a later sweep selected the SAME
@@ -70,8 +71,6 @@ _SELECTION = f"""
 
 
 async def handle_classify_mail(task_id: int, payload: dict[str, Any]) -> None:
-    from core.batch import structured_response_spec
-
     backfill = bool(payload.get("backfill"))
     shape = BACKFILL_TASK if backfill else ONGOING_TASK
     # Before this resume-first gate, an empty fresh selection skipped paid
@@ -89,67 +88,94 @@ async def handle_classify_mail(task_id: int, payload: dict[str, Any]) -> None:
     # rejected parameter.
     per_cycle = configured_shape(shape).per_cycle
     cap = min(int(payload.get("cap") or per_cycle), per_cycle)
-    # Re-classifying an EXPLICIT set of messages, for repairing events that were
-    # written wrong rather than for finding ones that are missing. The set is
-    # computed by the caller and recorded in the payload, so the task row says
-    # exactly what was re-classified and why it was expected to be that many.
-    #
-    # An explicit id list rather than a "reclassify" mode carrying its own WHERE
-    # clause: a predicate the handler evaluates can match the whole mailbox if
-    # someone later widens it, and the cost of that mistake is a re-paid
-    # backfill discovered on the bill. A list cannot grow on its own.
-    #
-    # Events are append-only and the latest per message wins
-    # (api.mail.current.current_event), so a corrected event
-    # supersedes the old one. Nothing is deleted and nothing is migrated.
     # Once per owner per run rather than per message: the derivation is an
     # aggregate over that owner's mailbox, and the sweep spans every owner.
     identities = identities_by_owner()
     logger.info(f"Task {task_id}: mailbox identities {identities}")
     requested = payload.get("message_ids")
-    if not requested:
+    if requested:
+        rows = _requested_rows(task_id, requested, cap, identities)
+    else:
         # Only on the ordinary sweep. An explicit repair already corrects the
-        # ids it was handed further down, and running both would write the same
-        # correction twice - which is not wrong, exactly, but it makes "what
-        # changed and why" read as two retractions of one mistake.
-        healed = _heal_self_sent(identities)
+        # ids it was handed (_write_self_sent), and running both would write
+        # the same correction twice - which is not wrong, exactly, but it
+        # makes "what changed and why" read as two retractions of one mistake.
+        healed = heal_self_sent(identities)
         if healed:
             logger.info(f"Task {task_id}: superseded {healed} event(s) on mail the owner sent")
-
-    if requested:
-        ids = sorted({int(i) for i in requested})
-        if len(ids) > cap:
-            # Refused rather than truncated. Silently doing part of a repair
-            # leaves the rest wrong with nothing recording which half ran.
-            raise ValueError(
-                f"message_ids has {len(ids)} entries, over the cap of {cap}; "
-                "split it into several tasks"
-            )
-        rows = db.query(
-            f"""
-            SELECT m.id, m.from_email, m.subject, m.sent_at, m.body_text,
-                   {_SELF_SENT} AS self_sent
-            FROM email_messages m
-            JOIN users u ON u.id = m.user_id
-            WHERE m.id = ANY(%(ids)s) ORDER BY m.id
-            """,
-            {"ids": ids, "identities": db.jsonb(identities)},
-        )
-        logger.info(f"Task {task_id}: re-classifying {len(rows)} of {len(ids)} requested messages")
-    else:
         rows = db.query(
             _SELECTION,
             {"cap": cap, "identities": db.jsonb(identities), "task_id": task_id},
         )
-    # Self-sent mail only reaches here through an explicit message_ids repair,
-    # because the sweep excludes it. Correcting one needs no model: the header
-    # already settles direction, so the event is written directly, costs
-    # nothing, and supersedes the wrong one by the same latest-wins rule. Left
-    # to the model these come back as offers and interviews - that is what the
-    # 137 already-written events are.
-    corrected = [r for r in rows if r["self_sent"]]
+    corrected = _write_self_sent(task_id, [r for r in rows if r["self_sent"]])
     rows = [r for r in rows if not r["self_sent"]]
-    for row in corrected:
+    if not rows:
+        set_progress(task_id, corrected, corrected, "nothing to classify")
+        return
+    # Claim before submission: the historical duplicate-spend incident had
+    # three tasks an hour apart carrying the same 1,156 requests. Resume must
+    # not replace these IDs with a fresh selection that was never submitted.
+    merge_payload(task_id, {"claimed_message_ids": [r["id"] for r in rows]})
+    specs = _requests(rows)
+    set_progress(task_id, 0, len(specs), "mail classification submitted")
+    results, _ = await run_batched(task_id, shape, specs)
+    _record_results(task_id, results)
+
+
+def _requested_rows(
+    task_id: int, requested: list[Any], cap: int, identities: dict[int, list[str]]
+) -> list[dict[str, Any]]:
+    """The messages of an explicit repair, each marked whether its owner sent it.
+
+    Re-classifying an EXPLICIT set of messages is for repairing events that
+    were written wrong rather than for finding ones that are missing. The set
+    is computed by the caller and recorded in the payload, so the task row
+    says exactly what was re-classified and why it was expected to be that
+    many.
+
+    An explicit id list rather than a "reclassify" mode carrying its own WHERE
+    clause: a predicate the handler evaluates can match the whole mailbox if
+    someone later widens it, and the cost of that mistake is a re-paid
+    backfill discovered on the bill. A list cannot grow on its own.
+
+    Events are append-only and the latest per message wins
+    (api.mail.current.current_event), so a corrected event supersedes the old
+    one. Nothing is deleted and nothing is migrated.
+    """
+    ids = sorted({int(i) for i in requested})
+    if len(ids) > cap:
+        # Refused rather than truncated. Silently doing part of a repair
+        # leaves the rest wrong with nothing recording which half ran.
+        raise ValueError(
+            f"message_ids has {len(ids)} entries, over the cap of {cap}; "
+            "split it into several tasks"
+        )
+    rows = db.query(
+        f"""
+        SELECT m.id, m.from_email, m.subject, m.sent_at, m.body_text,
+               {SELF_SENT} AS self_sent
+        FROM email_messages m
+        JOIN users u ON u.id = m.user_id
+        WHERE m.id = ANY(%(ids)s) ORDER BY m.id
+        """,
+        {"ids": ids, "identities": db.jsonb(identities)},
+    )
+    logger.info(f"Task {task_id}: re-classifying {len(rows)} of {len(ids)} requested messages")
+    return rows
+
+
+def _write_self_sent(task_id: int, rows: list[dict[str, Any]]) -> int:
+    """Writes a not-job-related event for each message its owner sent,
+    returning how many.
+
+    Self-sent mail only reaches here through an explicit message_ids repair,
+    because the sweep excludes it. Correcting one needs no model: the header
+    already settles direction, so the event is written directly, costs
+    nothing, and supersedes the wrong one by the same latest-wins rule. Left
+    to the model these come back as offers and interviews - that is what the
+    137 already-written events are.
+    """
+    for row in rows:
         mail_events.append(
             row["id"],
             "not_job_related",
@@ -157,18 +183,14 @@ async def handle_classify_mail(task_id: int, payload: dict[str, Any]) -> None:
             detail={"reason": "self_sent"},
             model=mail_events.SELF_SENT_RULE,
         )
-    if corrected:
-        logger.info(f"Task {task_id}: corrected {len(corrected)} self-sent message(s)")
+    if rows:
+        logger.info(f"Task {task_id}: corrected {len(rows)} self-sent message(s)")
+    return len(rows)
 
-    if not rows:
-        set_progress(task_id, len(corrected), len(corrected), "nothing to classify")
-        return
-    # Claim before submission: the historical duplicate-spend incident had
-    # three tasks an hour apart carrying the same 1,156 requests. Resume must
-    # not replace these IDs with a fresh selection that was never submitted.
-    merge_payload(task_id, {"claimed_message_ids": [r["id"] for r in rows]})
 
-    specs = [
+def _requests(rows: list[dict[str, Any]]) -> list[BatchSpec]:
+    """One classification request per message, keyed by its id."""
+    return [
         structured_response_spec(
             str(r["id"]),
             CLASSIFICATION_INSTRUCTIONS,
@@ -178,41 +200,37 @@ async def handle_classify_mail(task_id: int, payload: dict[str, Any]) -> None:
         )
         for r in rows
     ]
-    set_progress(task_id, 0, len(specs), "mail classification submitted")
-    results, _ = await run_batched(task_id, shape, specs)
-
-    _record_results(task_id, results)
 
 
-def _record_results(task_id: int, results: list) -> None:
+def _record_results(task_id: int, results: list[BatchResult]) -> None:
     # One malformed row must not lose 4,999 other paid classifications in a
     # 5,000-result batch, the scale behind the original per-row guard. Durable
     # receipts now preserve unread results on storage failure and skip earlier
     # acknowledgments on retry; do not restore a catch that drops failed writes.
-    for res in results:
-        with consume_result(task_id, res) as receipt:
+    for result in results:
+        with consume_result(task_id, result) as receipt:
             if not receipt.pending:
                 continue
-            if res.request is None or res.request.context is None:
+            if result.request is None or result.request.context is None:
                 receipt.outcome = "unknown_request"
                 continue
-            if not res.custom_id.isdigit() or not db.query_one(
-                "SELECT 1 FROM email_messages WHERE id = %s", (int(res.custom_id),)
+            if not result.custom_id.isdigit() or not db.query_one(
+                "SELECT 1 FROM email_messages WHERE id = %s", (int(result.custom_id),)
             ):
                 receipt.outcome = "subject_missing"
                 continue
-            _record_result(res, receipt)
+            _record_result(result, result.request.context, receipt)
     done, total = progress_counts(task_id)
     set_progress(task_id, done, total, "mail classified")
 
 
-def _record_result(res, receipt) -> None:
-    key = res.custom_id
-    if res.error or not res.text:
+def _record_result(result: BatchResult, context: dict[str, Any], receipt: Receipt) -> None:
+    key = result.custom_id
+    if result.error or not result.text:
         receipt.outcome = "failed"
         return
     try:
-        parsed = MailClassification.model_validate_json(res.text)
+        parsed = MailClassification.model_validate_json(result.text)
     except ValueError:
         logger.warning(f"mail classify: unparsable output for message {key}")
         receipt.outcome = "invalid_output"
@@ -222,8 +240,8 @@ def _record_result(res, receipt) -> None:
     # like a completed classification.
     when = parse_when(
         parsed.deadline,
-        sent_at=datetime.datetime.fromisoformat(res.request.context["sent_at"])
-        if res.request.context.get("sent_at")
+        sent_at=datetime.datetime.fromisoformat(context["sent_at"])
+        if context.get("sent_at")
         else None,
         kind=parsed.kind,
     )
@@ -273,6 +291,6 @@ def _record_result(res, receipt) -> None:
         deadline_inferred=deadline_at is not None
         and (year_inferred or not parsed.deadline_is_explicit),
         detail=detail,
-        model=res.model,
+        model=result.model,
     )
     receipt.outcome = "written"

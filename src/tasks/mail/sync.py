@@ -129,7 +129,12 @@ def _store_unseen(user_id: int, messages: list[ImportedMessage], limit: int) -> 
 
 
 def _reconcile_one(task_id: int, user_id: int) -> None:
-    """Scan the mailbox in date ranges that resume without provider tokens."""
+    """Scan the mailbox in date ranges that resume without provider tokens.
+
+    The cursor holds the ranges still to list and the ids listed but not yet
+    read. Each step reads the cursor afresh and moves it with a
+    compare-and-swap on both columns, so two syncs of one mailbox never
+    advance it from the same state twice."""
     db.execute(
         "INSERT INTO gmail_scan_cursors (user_id) VALUES (%s) ON CONFLICT DO NOTHING",
         (user_id,),
@@ -146,68 +151,88 @@ def _reconcile_one(task_id: int, user_id: int) -> None:
         pending = list(cursor["pending_ids"])
         ranges = list(cursor["ranges"])
         if pending:
-            batch_ids = pending[:messages_left]
-            messages = [gmail.fetch_message(user_id, message_id) for message_id in batch_ids]
-            _store_unseen(user_id, messages, len(messages))
-            checked += len(batch_ids)
-            messages_left -= len(batch_ids)
-            remaining = pending[len(batch_ids) :]
-            advanced = db.execute_count(
-                "UPDATE gmail_scan_cursors SET pending_ids = %s, updated_at = now() "
-                "WHERE user_id = %s AND pending_ids = %s AND ranges = %s",
-                (db.jsonb(remaining), user_id, db.jsonb(pending), db.jsonb(ranges)),
-            )
-            if advanced and not remaining and not ranges:
-                _finish_reconciliation(user_id)
+            read, finished = _read_pending(user_id, pending, ranges, messages_left)
+            checked += read
+            messages_left -= read
+            if finished:
                 break
             continue
-
         if not ranges:
-            # A completed traversal starts again on the next scheduled sync.
-            db.execute_count(
-                "UPDATE gmail_scan_cursors SET ranges = '[[null, null]]'::jsonb, "
-                "completed_at = NULL, updated_at = now() "
-                "WHERE user_id = %s AND ranges = '[]'::jsonb AND pending_ids = '[]'::jsonb",
-                (user_id,),
-            )
+            _restart_traversal(user_id)
             continue
-
         if not ranges_left:
             break
-
-        start_epoch, end_epoch = ranges[-1]
-        ids, next_token = gmail.list_message_page(
-            user_id, after_epoch=start_epoch, before_epoch=end_epoch
-        )
         ranges_left -= 1
-        if next_token:
-            midpoint = _split_epoch(start_epoch, end_epoch)
-            if midpoint is None:
-                raise gmail.GmailError(
-                    "gmail has more than one page in a one-second range; "
-                    "the scan cannot safely advance"
-                )
-            # The last range is read first. Check the newer half first.
-            replacement = [*ranges[:-1], [start_epoch, midpoint], [midpoint, end_epoch]]
-            db.execute_count(
-                "UPDATE gmail_scan_cursors SET ranges = %s, updated_at = now() "
-                "WHERE user_id = %s AND pending_ids = '[]'::jsonb AND ranges = %s",
-                (db.jsonb(replacement), user_id, db.jsonb(ranges)),
-            )
-            continue
-
-        replacement = ranges[:-1]
-        claimed = db.execute_count(
-            "UPDATE gmail_scan_cursors SET pending_ids = %s, ranges = %s, "
-            "completed_at = NULL, updated_at = now() "
-            "WHERE user_id = %s AND pending_ids = '[]'::jsonb AND ranges = %s",
-            (db.jsonb(ids), db.jsonb(replacement), user_id, db.jsonb(ranges)),
-        )
-        if claimed and not ids and not replacement:
-            _finish_reconciliation(user_id)
+        if _list_last_range(user_id, ranges):
             break
     set_progress(task_id, checked, checked, "gmail reconciliation")
     logger.info("gmail reconciliation: checked %s message(s) for user %s", checked, user_id)
+
+
+def _read_pending(
+    user_id: int, pending: list[str], ranges: list[list[int | None]], limit: int
+) -> tuple[int, bool]:
+    """Stores the unseen messages among the first `limit` pending ids and
+    drops them from the cursor. Returns how many ids were read, and whether
+    that finished the traversal."""
+    batch_ids = pending[:limit]
+    messages = [gmail.fetch_message(user_id, message_id) for message_id in batch_ids]
+    _store_unseen(user_id, messages, len(messages))
+    remaining = pending[len(batch_ids) :]
+    advanced = db.execute_count(
+        "UPDATE gmail_scan_cursors SET pending_ids = %s, updated_at = now() "
+        "WHERE user_id = %s AND pending_ids = %s AND ranges = %s",
+        (db.jsonb(remaining), user_id, db.jsonb(pending), db.jsonb(ranges)),
+    )
+    finished = bool(advanced and not remaining and not ranges)
+    if finished:
+        _finish_reconciliation(user_id)
+    return len(batch_ids), finished
+
+
+def _restart_traversal(user_id: int) -> None:
+    """A completed traversal starts again on the next scheduled sync."""
+    db.execute_count(
+        "UPDATE gmail_scan_cursors SET ranges = '[[null, null]]'::jsonb, "
+        "completed_at = NULL, updated_at = now() "
+        "WHERE user_id = %s AND ranges = '[]'::jsonb AND pending_ids = '[]'::jsonb",
+        (user_id,),
+    )
+
+
+def _list_last_range(user_id: int, ranges: list[list[int | None]]) -> bool:
+    """Lists the last range: one that fits a page becomes pending ids, one
+    that does not is split in two. Returns whether that finished the
+    traversal."""
+    start_epoch, end_epoch = ranges[-1]
+    ids, next_token = gmail.list_message_page(
+        user_id, after_epoch=start_epoch, before_epoch=end_epoch
+    )
+    if next_token:
+        midpoint = _split_epoch(start_epoch, end_epoch)
+        if midpoint is None:
+            raise gmail.GmailError(
+                "gmail has more than one page in a one-second range; the scan cannot safely advance"
+            )
+        # The last range is read first. Check the newer half first.
+        replacement = [*ranges[:-1], [start_epoch, midpoint], [midpoint, end_epoch]]
+        db.execute_count(
+            "UPDATE gmail_scan_cursors SET ranges = %s, updated_at = now() "
+            "WHERE user_id = %s AND pending_ids = '[]'::jsonb AND ranges = %s",
+            (db.jsonb(replacement), user_id, db.jsonb(ranges)),
+        )
+        return False
+    replacement = ranges[:-1]
+    claimed = db.execute_count(
+        "UPDATE gmail_scan_cursors SET pending_ids = %s, ranges = %s, "
+        "completed_at = NULL, updated_at = now() "
+        "WHERE user_id = %s AND pending_ids = '[]'::jsonb AND ranges = %s",
+        (db.jsonb(ids), db.jsonb(replacement), user_id, db.jsonb(ranges)),
+    )
+    finished = bool(claimed and not ids and not replacement)
+    if finished:
+        _finish_reconciliation(user_id)
+    return finished
 
 
 def _split_epoch(start_epoch: int | None, end_epoch: int | None) -> int | None:

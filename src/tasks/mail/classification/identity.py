@@ -20,7 +20,7 @@ from api.mail.current import current_event
 # Binds `identities` as the jsonb map identities_by_owner returns: each
 # message is judged by its own owner's addresses.
 _OWNED = "ARRAY(SELECT jsonb_array_elements_text(%(identities)s::jsonb -> m.user_id::text))"
-_SELF_SENT = f"""(
+SELF_SENT = f"""(
         (COALESCE(m.from_email, '') <> '' AND EXISTS (
             SELECT 1 FROM unnest({_OWNED}) ident
             WHERE position(ident IN lower(m.from_email)) > 0))
@@ -67,14 +67,14 @@ def identities_for(user_id: int) -> list[str]:
 
 
 def identities_by_owner() -> dict[int, list[str]]:
-    """Each mailbox owner's addresses, keyed by user id, for `_SELF_SENT`."""
+    """Each mailbox owner's addresses, keyed by user id, for `SELF_SENT`."""
     return {
         row["user_id"]: identities_for(row["user_id"])
         for row in db.query("SELECT DISTINCT user_id FROM email_messages ORDER BY user_id")
     }
 
 
-def _heal_self_sent(identities: dict[int, list[str]]) -> int:
+def heal_self_sent(identities: dict[int, list[str]]) -> int:
     """Supersede events already booked on mail the owner sent.
 
     The ordinary sweep selects messages with no events. An earlier corpus
@@ -91,7 +91,7 @@ def _heal_self_sent(identities: dict[int, list[str]]) -> int:
             {current_event("kind", "detail")}
         )
         SELECT m.id FROM email_messages m JOIN latest l ON l.message_id = m.id
-        WHERE {_SELF_SENT}
+        WHERE {SELF_SENT}
           AND NOT (l.kind = 'not_job_related' AND l.detail ->> 'reason' = 'self_sent')
         """,
         {"identities": db.jsonb(identities)},
