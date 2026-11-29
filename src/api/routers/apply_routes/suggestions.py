@@ -113,17 +113,27 @@ def _with_output_room(cfg: ai.AIConfig, fields: list[SuggestField]) -> ai.AIConf
     return replace(cfg, params={**cfg.params, "max_output_tokens": room})
 
 
+# Facts that are questions about the person's plans, never a place to type.
+QUESTION_FACTS = frozenset({*apply.YESNO_FACTS, "remote_work"})
+
+
 def never_filled(fields: list[SuggestField]) -> list[str]:
     """The keys of the fields the admin list keeps from the model."""
     raw = db.get_config("application_ai_never_fills") or ""
     words = [w.strip().lower() for w in re.split(r"[\n,]", raw) if w.strip()]
     if not words:
         return []
-    return [
-        f.key
-        for f in fields
-        if any(re.search(rf"\b{re.escape(w)}\b", f"{f.label} {f.key}".lower()) for w in words)
-    ]
+    kept = []
+    for f in fields:
+        if apply.rule_for(f.label) in QUESTION_FACTS:
+            # A yes/no question about the person's plans names a place
+            # without asking for one: "do you plan to work remotely from a
+            # remote location" is not the city search box the list is for.
+            continue
+        text = f"{f.label} {f.key}".lower()
+        if any(re.search(rf"\b{re.escape(w)}\b", text) for w in words):
+            kept.append(f.key)
+    return kept
 
 
 def _validate_suggest_request(body: SuggestBody, user_id: int) -> None:
