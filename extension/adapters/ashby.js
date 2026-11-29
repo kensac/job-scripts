@@ -1,6 +1,7 @@
 import { commitControl, setNative } from "./dom";
 import { alternatives } from "./alternatives";
 import { confirmAshbySave } from "./ashby-save";
+import { searchAshby, until } from "./ashby-search";
 // Ashby's hosted application form (jobs.ashbyhq.com/<org>/<id>/application).
 //
 // Field shapes observed on live forms on 2026-09-07: a labelled wrapper
@@ -245,32 +246,27 @@ export function createAdapter(context) {
   // ("New York, NY, United States | New York") are tried in order until
   // one produces a result; a fixed list wants the exact option text. With
   // strict set, only a result that is the text or starts with it is taken.
+  // The next alternative is typed over the last one: emptying the input
+  // saves no value for the field.
   async function pickFromList(ctl, value, strict = false) {
-    const wants = alternatives(value);
-    for (const want of wants) {
-      ctl.focus();
-      setNative(ctl, want);
-      // The location box geocodes on the network; results take up to a
-      // second or two, or never come for a phrasing it does not know.
-      let found = [];
-      for (let i = 0; i < 10 && !found.length; i++) {
-        await sleep(250);
-        found = results();
-      }
+    for (const want of alternatives(value)) {
+      const found = await searchAshby(ctl, want, context.operation, () => {
+        ctl.focus();
+        setNative(ctl, want);
+      }, results);
       const low = want.toLowerCase();
       const hit =
         found.find((o) => o.innerText.trim().toLowerCase() === low) ||
         found.find((o) => o.innerText.trim().toLowerCase().startsWith(low)) ||
         (strict ? null : found[0]);
-      if (hit) {
-        pointer(hit);
-        await sleep(300);
-        if (ctl.value) return true;
-      }
-      setNative(ctl, "");
-      ctl.blur();
-      await sleep(250);
+      if (!hit) continue;
+      pointer(hit);
+      // Choosing a result closes the popup. The input shows the chosen name
+      // only when it differs from the saved one, until the input is left.
+      return until(context.operation, () => ctl.getAttribute("aria-expanded") !== "true" && !hit.isConnected);
     }
+    // Leaving the input puts back the saved value's name.
+    ctl.blur();
     return false;
   }
 
