@@ -12,25 +12,60 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 from api import crypto, db, user_settings
-from api.budget.booking import Booking as Booking
-from api.budget.booking import book_live as book_live
-from api.budget.booking import record_managed_board_tokens as record_managed_board_tokens
-from api.budget.booking import record_parse_failures as record_parse_failures
-from api.budget.booking import record_tokens as record_tokens
-from api.budget.fleet import FleetBudgetExceeded as FleetBudgetExceeded
-from api.budget.fleet import check_fleet_budget as check_fleet_budget
-from api.budget.fleet import fleet_budget_status as fleet_budget_status
-from api.budget.fleet import fleet_cycle_cost_usd as fleet_cycle_cost_usd
-from api.budget.fleet import fleet_spend_this_week as fleet_spend_this_week
+from api.budget.booking import (
+    Booking,
+    book_live,
+    record_managed_board_tokens,
+    record_parse_failures,
+    record_tokens,
+)
+from api.budget.fleet import (
+    FleetBudgetExceeded,
+    check_fleet_budget,
+    fleet_budget_status,
+    fleet_cycle_cost_usd,
+    fleet_spend_this_week,
+)
 from core import providers, routing
 lazy from api.auth import AuthedUser
 
 if TYPE_CHECKING:
     from api import ai
+    from api.user_settings import Credentials
+
+__all__ = [
+    "BUDGET_EXCEEDED",
+    "AIAccessError",
+    "AIBudgetExceeded",
+    "AIConfigUnavailable",
+    "AccessReason",
+    "Booking",
+    "Entitlement",
+    "FleetBudgetExceeded",
+    "access_failure",
+    "access_message",
+    "book_live",
+    "check_fleet_budget",
+    "fleet_budget_status",
+    "fleet_cycle_cost_usd",
+    "fleet_spend_this_week",
+    "get_entitlement",
+    "load_config",
+    "owner_allowed_models",
+    "owner_budget",
+    "record_managed_board_tokens",
+    "record_parse_failures",
+    "record_tokens",
+    "resolve_ai_config",
+    "spent_this_week",
+]
 
 
 @dataclass
 class Entitlement:
+    """What a person may spend: the shared (owner) key and its weekly token
+    cap through their groups, and whether they brought their own key."""
+
     owner_key: bool
     weekly_token_budget: int | None
     spent_this_week: int
@@ -76,14 +111,15 @@ class AIBudgetExceeded(AIAccessError, PermissionError):
     pass
 
 
-def access_message(reason: AccessReason, ent: Entitlement) -> str:
+def access_message(reason: AccessReason, entitlement: Entitlement) -> str:
+    """The sentence a person is shown for an access refusal."""
     if reason == "NO_MODEL":
         return "Choose a model for your provider under AI & keys."
     if reason == "NO_API_KEY":
         return "There is no available key to run on. Add your own API key under AI & keys."
-    cap = ent.weekly_token_budget or 0
+    cap = entitlement.weekly_token_budget or 0
     return (
-        f"The shared weekly AI budget is used up: {ent.spent_this_week:,} of {cap:,} tokens "
+        f"The shared weekly AI budget is used up: {entitlement.spent_this_week:,} of {cap:,} tokens "
         "counted over the last seven days. Tokens free up as older use passes seven days. "
         "To keep going now, add your own API key under AI & keys; your own key has no cap "
         "and is billed to you."
@@ -91,6 +127,7 @@ def access_message(reason: AccessReason, ent: Entitlement) -> str:
 
 
 def access_failure(user: AuthedUser) -> AIAccessError | None:
+    """Why this person cannot run AI work now, or None when they can."""
     try:
         resolve_ai_config(user.id, get_entitlement(user))
     except AIAccessError as exc:
@@ -115,6 +152,7 @@ def owner_budget(groups: list[str]) -> tuple[bool, int | None]:
 
 
 def spent_this_week(user_id: int) -> int:
+    """Tokens this person ran on the owner key over the last seven days."""
     row = db.query_one(
         "SELECT COALESCE(SUM(total_tokens), 0) AS spent FROM model_calls "
         "WHERE user_id = %s AND key_source = 'owner' "
@@ -163,31 +201,46 @@ def owner_allowed_models(groups: list[str]) -> list[str]:
     return sorted(allowed & keyed)
 
 
-def resolve_ai_config(user_id: int, entitlement: Entitlement):
-    """Resolve the effective model and credentials or a typed access refusal."""
+def resolve_ai_config(user_id: int, entitlement: Entitlement) -> ai.AIConfig:
+    """Resolve the effective model and credentials or a typed access refusal.
 
-    from api import ai
-
+    A person's own key wins whenever they have one stored; otherwise the
+    owner key, within their groups' cap and allowed models."""
     creds = user_settings.credentials(user_id)
-    params = creds.ai_params
-
     if entitlement.has_byo_key and creds.api_key_enc:
-        provider = creds.ai_provider
-        model = creds.ai_model or ai.DEFAULT_MODELS.get(provider)
-        if not model:
-            raise AIConfigUnavailable("NO_MODEL", entitlement)
-        return ai.AIConfig(
-            provider=provider,
-            api_key=crypto.decrypt(creds.api_key_enc),
-            key_source="byo",
-            model=model,
-            base_url=creds.ai_base_url,
-            params=params,
-        )
+        return _own_key_config(creds, creds.api_key_enc, entitlement)
     if not entitlement.owner_key:
         raise AIConfigUnavailable("NO_API_KEY", entitlement)
     if entitlement.budget_exhausted:
         raise AIBudgetExceeded(BUDGET_EXCEEDED, entitlement)
+    return _owner_key_config(creds, entitlement)
+
+
+def _own_key_config(
+    creds: Credentials, api_key_enc: bytes, entitlement: Entitlement
+) -> ai.AIConfig:
+    """The person's own key, with their chosen model or the provider default."""
+    from api import ai
+
+    provider = creds.ai_provider
+    model = creds.ai_model or ai.DEFAULT_MODELS.get(provider)
+    if not model:
+        raise AIConfigUnavailable("NO_MODEL", entitlement)
+    return ai.AIConfig(
+        provider=provider,
+        api_key=crypto.decrypt(api_key_enc),
+        key_source="byo",
+        model=model,
+        base_url=creds.ai_base_url,
+        params=creds.ai_params,
+    )
+
+
+def _owner_key_config(creds: Credentials, entitlement: Entitlement) -> ai.AIConfig:
+    """The owner key, on the person's chosen model when their groups allow it
+    and otherwise on an allowed substitute, reported as a substitution."""
+    from api import ai
+
     allowed = owner_allowed_models(entitlement.groups)
     chosen = creds.ai_model
     model = chosen
@@ -215,7 +268,7 @@ def resolve_ai_config(user_id: int, entitlement: Entitlement):
         api_key=routing.server_key(provider),
         key_source="owner",
         model=model,
-        params={k: v for k, v in params.items() if k != "temperature"},
+        params={k: v for k, v in creds.ai_params.items() if k != "temperature"},
         substituted_from=substituted_from,
         substitution_reason=reason,
     )
@@ -237,7 +290,7 @@ def load_config(user_id: int, ignore_budget: bool = False) -> tuple[Entitlement,
         name=user["name"] or "",
         groups=user["groups"] or [],
     )
-    ent = get_entitlement(authed)
-    if ignore_budget and ent.owner_key:
-        ent = dataclasses.replace(ent, weekly_token_budget=None)
-    return ent, resolve_ai_config(user_id, ent)
+    entitlement = get_entitlement(authed)
+    if ignore_budget and entitlement.owner_key:
+        entitlement = dataclasses.replace(entitlement, weekly_token_budget=None)
+    return entitlement, resolve_ai_config(user_id, entitlement)
