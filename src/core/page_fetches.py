@@ -27,6 +27,7 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
 
+from core.env import WORKER_NAME
 from core.payloads.objects import (
     BundleCache,
     Link,
@@ -37,7 +38,6 @@ from core.payloads.objects import (
     shared_store,
 )
 from core.pool import connection, in_transaction
-from core.store import WORKER
 
 logger = logging.getLogger(__name__)
 
@@ -259,7 +259,7 @@ def record_many(fetches: Sequence[Fetch]) -> list[int]:
             "%s::bytea[], %s::int[], %s::int[]) WITH ORDINALITY "
             "AS f(url, status, method, content, sha256, object, size, chars, n) "
             "ORDER BY n RETURNING id",
-            (WORKER, *columns),
+            (WORKER_NAME, *columns),
         ).fetchall()
     ids = sorted(row["id"] for row in rows)
     # The fetches are stored; judging them now only spares a reader a page
