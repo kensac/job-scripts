@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 from core.fetching.ats import greenhouse_text
-from core.fetching.boards.common import _get, iso_posted_timestamp, posting_from_listing
+from core.fetching.boards.common import (
+    Board,
+    _get,
+    iso_posted_timestamp,
+    posting_from_listing,
+    url_segments,
+)
 from core.fetching.posting import JobPosting
 
 
@@ -31,3 +39,22 @@ def _gem(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+GEM_API = "api.gem.com"
+GEM_BOARD = "/job_board/v0/"
+
+
+def gem_board_of(url: str) -> tuple[Board, ...]:
+    """The board a Gem page or posting names in its first path segment."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    if host == GEM_API and parsed.path.startswith(GEM_BOARD):
+        segments = url_segments(parsed.path.removeprefix(GEM_BOARD))
+    elif host == "jobs.gem.com":
+        segments = url_segments(parsed.path)
+    else:
+        return ()
+    if not segments:
+        return ()
+    return (Board(f"https://{GEM_API}{GEM_BOARD}{segments[0]}/job_posts/", segments[0]),)

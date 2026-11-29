@@ -216,6 +216,39 @@ the internal careers site and is not a board. A Teamtailor site on the
 employer's own domain is not matched; store its `<tenant>.teamtailor.com`
 feed, which serves the same postings.
 
+**A payroll suite's careers site is read through the call its own page
+makes.** Each answers JSON to the careers page's script, which the reader
+calls as the page does; every board needs its company and is authoritative
+(2026-11-28):
+
+| Kind | Listings URL | What the call needs | Text |
+|---|---|---|---|
+| `paycom` | `https://www.paycomonline.net/v4/ats/web.php/portal/<client key>/career-page` | the session token the page carries | static page (JSON-LD) |
+| `applicantpro` | `https://<tenant>.applicantpro.com/core/jobs/<domain id>` (or `isolvedhire.com`) | nothing | static page |
+| `dayforce` | `https://jobs.dayforcehcm.com/<culture>/<client>/<site code>` | the site's CSRF token | listing |
+| `hirebridge` | `https://hbapi.hirebridge.com/careercenter/v2/GetJobListings?cid=<cid>` | nothing | listing |
+
+Dayforce's search stops at 500 postings, so a board stating 500 is partial.
+An ApplicantPro domain id or a Hirebridge cid that no tenant has answers an
+empty list, exactly as an empty board does, so both are only ever read off
+the tenant's own page, never guessed.
+
+**Every format reduces its own pages to its listings URL.** A
+`BoardFormat`'s `board_of` maps any URL on its hosts (a careers page, a
+posting, an embed script, an older API) to the `Board` its matcher accepts,
+and maps that listings URL to itself; `board_on_page` reads a tenant id that
+only the HTML carries (ApplicantPro's domain id, Rippling's embed container).
+Both live beside the reader and are built from its matcher's constants, so
+they cannot disagree (`tests/fetching/boards/test_board_of.py` holds each to
+its matcher). `core.fetching.boards.resolve` uses them to find the board a
+switched-off source's stored URL points at: a URL on a platform is reduced
+directly; any other URL is fetched as the employer's page, every URL in it
+reduced, and one level of its own careers links followed. A candidate counts
+only once its reader pulled it (zero postings is a board), to at most 24
+requests. It writes nothing:
+`python -m core.fetching.boards.resolve --csv <name,url rows> --out <report.json>`
+writes a report an administrator applies.
+
 ## A posting has one URL, whichever feed spelled it
 
 `jobs.url` is the posting's identity, and every row, verdict and link keys on

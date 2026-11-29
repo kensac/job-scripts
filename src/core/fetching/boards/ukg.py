@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import urlparse
 
 from core.fetching.ats.common import ukg_place
 from core.fetching.boards.common import (
+    Board,
     PartialPull,
     _post,
     iso_posted_timestamp,
@@ -77,3 +79,20 @@ def _ukg(url: str, company: str) -> list[JobPosting]:
     if len(postings) < total:
         raise PartialPull(postings)
     return postings
+
+
+# A board page or posting: /{tenant}/JobBoard/{board id}/...
+_UKG_BOARD_PAGE = re.compile(r"/([^/]+)/JobBoard/([0-9a-fA-F-]{36})(?:/.*)?", re.IGNORECASE)
+
+
+def ukg_board_of(url: str) -> tuple[Board, ...]:
+    """The board a UKG board page or posting names."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    page = _UKG_BOARD_PAGE.fullmatch(parsed.path)
+    if not _UKG_HOST.fullmatch(host) or not page:
+        return ()
+    tenant, board = page.groups()
+    return (
+        Board(f"https://{host}/{tenant}/JobBoard/{board}/JobBoardView/LoadSearchResults", tenant),
+    )

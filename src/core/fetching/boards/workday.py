@@ -6,9 +6,11 @@ import re
 from urllib.parse import parse_qs, urlparse, urlunparse
 
 from core.fetching.boards.common import (
+    Board,
     PartialPull,
     _post_stdlib,
     posting_from_listing,
+    url_segments,
 )
 from core.fetching.boards.dates import posted_ts
 from core.fetching.posting import JobPosting
@@ -187,3 +189,30 @@ def _workday_slicing_facets(facets: list[dict]) -> list[tuple[str, list[str]]]:
                 usable.append((sum(counts), parameter, [v["id"] for v in values]))
     usable.sort(key=lambda u: u[0], reverse=True)
     return [(parameter, ids) for _, parameter, ids in usable[:2]]
+
+
+WORKDAY_DOMAIN = "myworkdayjobs.com"
+WORKDAY_SEARCH = "/wday/cxs/"
+# A locale a career site page names before its site: en-US, fr-CA.
+_WORKDAY_LOCALE = re.compile(r"[a-z]{2}-[A-Z]{2}")
+
+
+def workday_board_of(url: str) -> tuple[Board, ...]:
+    """The career site a Workday page or posting belongs to: the tenant is
+    the host's first label and the site the first path segment after an
+    optional locale, as in {tenant}.wd5.myworkdayjobs.com/en-US/{site}/job/..."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    if not host.endswith(f".{WORKDAY_DOMAIN}"):
+        return ()
+    tenant = host.split(".")[0]
+    if parsed.path.startswith(WORKDAY_SEARCH):
+        segments = url_segments(parsed.path.removeprefix(WORKDAY_SEARCH))[1:]
+    else:
+        segments = url_segments(parsed.path)
+        if segments and _WORKDAY_LOCALE.fullmatch(segments[0]):
+            segments = segments[1:]
+    if not segments or segments[0] == "wday":
+        return ()
+    site = segments[0]
+    return (Board(f"https://{host}{WORKDAY_SEARCH}{tenant}/{site}/jobs", f"{tenant}/{site}"),)

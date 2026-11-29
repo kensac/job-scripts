@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 from core.fetching.ats import clean_html, join
-from core.fetching.boards.common import _get, iso_posted_timestamp, posting_from_listing
+from core.fetching.boards.common import (
+    PLATFORM_LABELS,
+    Board,
+    _get,
+    iso_posted_timestamp,
+    posting_from_listing,
+    tenant_label,
+)
 from core.fetching.posting import JobPosting
 
 # Bulk that repeats the text or belongs to the application form.
@@ -40,3 +49,15 @@ def _recruitee(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+RECRUITEE_DOMAIN = "recruitee.com"
+RECRUITEE_OFFERS = "/api/offers"
+
+
+def recruitee_board_of(url: str) -> tuple[Board, ...]:
+    """The offers of the Recruitee tenant host a page is served from."""
+    tenant = tenant_label(urlparse(url).netloc, RECRUITEE_DOMAIN, PLATFORM_LABELS)
+    if not tenant:
+        return ()
+    return (Board(f"https://{tenant}.{RECRUITEE_DOMAIN}{RECRUITEE_OFFERS}/", tenant),)

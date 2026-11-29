@@ -5,7 +5,13 @@ from __future__ import annotations
 from urllib.parse import urlparse
 
 from core.fetching.ats import clean_html, join
-from core.fetching.boards.common import _get, posting_from_listing
+from core.fetching.boards.common import (
+    PLATFORM_LABELS,
+    Board,
+    _get,
+    posting_from_listing,
+    tenant_label,
+)
 from core.fetching.posting import JobPosting
 
 # The posting's sections, each under the heading the board gives it.
@@ -47,3 +53,15 @@ def _pinpoint(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+PINPOINT_DOMAIN = "pinpointhq.com"
+PINPOINT_FEED = "/postings.json"
+
+
+def pinpoint_board_of(url: str) -> tuple[Board, ...]:
+    """The board on the Pinpoint tenant host a page is served from."""
+    tenant = tenant_label(urlparse(url).netloc, PINPOINT_DOMAIN, PLATFORM_LABELS)
+    if not tenant:
+        return ()
+    return (Board(f"https://{tenant}.{PINPOINT_DOMAIN}{PINPOINT_FEED}", tenant),)

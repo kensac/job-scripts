@@ -7,7 +7,13 @@ import re
 from urllib.parse import urlparse
 
 from core.fetching.ats import clean_html, join
-from core.fetching.boards.common import _get, _xml, posting_from_listing
+from core.fetching.boards.common import (
+    Board,
+    _get,
+    _xml,
+    posting_from_listing,
+    url_segments,
+)
 from core.fetching.posting import JobPosting
 
 # The listings URL is the careers page, jobs.jobvite.com/{slug}/jobs.
@@ -99,3 +105,22 @@ def _jobvite(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+JOBVITE_HOST = "jobs.jobvite.com"
+# Paths on jobs.jobvite.com that are Jobvite's own, not a company's slug.
+# `careers` is a prefix older links carry before the slug.
+_JOBVITE_NOT_SLUGS = frozenset({"careers", "api", "static", "assets"})
+
+
+def jobvite_board_of(url: str) -> tuple[Board, ...]:
+    """The careers page a Jobvite page or posting belongs to."""
+    parsed = urlparse(url)
+    if parsed.netloc.lower() != JOBVITE_HOST:
+        return ()
+    segments = url_segments(parsed.path)
+    if segments[:1] == ["careers"]:
+        segments = segments[1:]
+    if not segments or segments[0] in _JOBVITE_NOT_SLUGS:
+        return ()
+    return (Board(f"https://{JOBVITE_HOST}/{segments[0]}/jobs", segments[0]),)

@@ -3,9 +3,17 @@
 from __future__ import annotations
 
 from email.utils import parsedate_to_datetime
+from urllib.parse import urlparse
 
 from core.fetching.ats import clean_html, join
-from core.fetching.boards.common import _get, _xml, location_label, posting_from_listing
+from core.fetching.boards.common import (
+    PLATFORM_LABELS,
+    Board,
+    _get,
+    _xml,
+    location_label,
+    posting_from_listing,
+)
 from core.fetching.posting import JobPosting
 
 _TT = "{https://teamtailor.com/locations}"
@@ -56,3 +64,26 @@ def _teamtailor(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+TEAMTAILOR_DOMAIN = "teamtailor.com"
+TEAMTAILOR_FEED = "/jobs.rss"
+# A tenant outside the EU is served under a region label: acme.na.teamtailor.com.
+_TEAMTAILOR_REGIONS = frozenset({"na"})
+# Teamtailor's own labels beside the common ones: tt.teamtailor.com redirects
+# to its marketing site (2026-11-28).
+_TEAMTAILOR_OWN = PLATFORM_LABELS | {"tt"}
+
+
+def teamtailor_board_of(url: str) -> tuple[Board, ...]:
+    """The feed of the Teamtailor tenant host a page is served from. The
+    app.teamtailor.com dashboard and the marketing site are not a tenant."""
+    host = urlparse(url).netloc.lower()
+    labels = host.removesuffix(f".{TEAMTAILOR_DOMAIN}").split(".")
+    if host == TEAMTAILOR_DOMAIN or not host.endswith(f".{TEAMTAILOR_DOMAIN}"):
+        return ()
+    if len(labels) == 2 and labels[1] in _TEAMTAILOR_REGIONS:
+        labels = labels[:1]
+    if len(labels) != 1 or labels[0] in _TEAMTAILOR_OWN:
+        return ()
+    return (Board(f"https://{host}{TEAMTAILOR_FEED}", labels[0]),)

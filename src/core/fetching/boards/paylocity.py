@@ -4,8 +4,14 @@ from __future__ import annotations
 
 import json
 import re
+from urllib.parse import urlparse
 
-from core.fetching.boards.common import _get, iso_posted_timestamp, posting_from_listing
+from core.fetching.boards.common import (
+    Board,
+    _get,
+    iso_posted_timestamp,
+    posting_from_listing,
+)
 from core.fetching.posting import JobPosting
 
 # The board page, recruiting.paylocity.com/Recruiting/Jobs/All/{guid}, with or
@@ -55,3 +61,23 @@ def _paylocity(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+PAYLOCITY_HOST = "recruiting.paylocity.com"
+# The pages that name a company's board id: the board itself, its job feed
+# and its talent-community form. A posting names only its own id; its page
+# links the board.
+_PAYLOCITY_PAGES = re.compile(
+    r"/recruiting/(?:jobs/all|v2/api/feed/jobs|publicleads/new)/([0-9a-f-]{36})(?:/.*)?",
+    re.IGNORECASE,
+)
+
+
+def paylocity_board_of(url: str) -> tuple[Board, ...]:
+    """The board a Paylocity page names by its id."""
+    parsed = urlparse(url)
+    page = _PAYLOCITY_PAGES.fullmatch(parsed.path)
+    if parsed.netloc.lower() != PAYLOCITY_HOST or not page:
+        return ()
+    board = page.group(1).lower()
+    return (Board(f"https://{PAYLOCITY_HOST}/Recruiting/Jobs/All/{board}", board),)

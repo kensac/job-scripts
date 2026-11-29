@@ -7,45 +7,102 @@ from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
 from core.fetching.ats.adp import ADP_HOSTS, ADP_REQUISITIONS
-from core.fetching.boards.adp import _adp
+from core.fetching.boards.adp import _adp, adp_board_of
 from core.fetching.boards.amazon import _amazon
 from core.fetching.boards.apple import _apple
-from core.fetching.boards.ashby import _ashby
+from core.fetching.boards.applicantpro import (
+    APPLICANTPRO_DOMAINS,
+    APPLICANTPRO_LIST,
+    _applicantpro,
+    applicantpro_board_of,
+    applicantpro_board_on_page,
+)
+from core.fetching.boards.ashby import ASHBY_API, _ashby, ashby_board_of
 from core.fetching.boards.avature import _avature
-from core.fetching.boards.bamboohr import _bamboohr
+from core.fetching.boards.bamboohr import (
+    BAMBOOHR_DOMAIN,
+    BAMBOOHR_LIST,
+    _bamboohr,
+    bamboohr_board_of,
+)
 from core.fetching.boards.brassring import _brassring
-from core.fetching.boards.breezy import _breezy
+from core.fetching.boards.breezy import BREEZY_DOMAIN, BREEZY_FEED, _breezy, breezy_board_of
 from core.fetching.boards.bytedance import _BYTEDANCE_HOSTS, _BYTEDANCE_SEARCH, _bytedance
-from core.fetching.boards.eightfold import _eightfold
-from core.fetching.boards.gem import _gem
+from core.fetching.boards.common import Board
+from core.fetching.boards.dayforce import (
+    DAYFORCE_BOARD,
+    DAYFORCE_HOST,
+    _dayforce,
+    dayforce_board_of,
+)
+from core.fetching.boards.eightfold import _eightfold, eightfold_board_of
+from core.fetching.boards.gem import GEM_API, GEM_BOARD, _gem, gem_board_of
 from core.fetching.boards.goldman import _goldman
 from core.fetching.boards.google import _google
-from core.fetching.boards.greenhouse import _greenhouse
+from core.fetching.boards.greenhouse import GREENHOUSE_API, _greenhouse, greenhouse_board_of
+from core.fetching.boards.hirebridge import (
+    HIREBRIDGE_API,
+    HIREBRIDGE_LIST,
+    _hirebridge,
+    hirebridge_board_of,
+)
 from core.fetching.boards.ibm import _ibm
-from core.fetching.boards.icims import _icims
-from core.fetching.boards.jazzhr import _jazzhr
+from core.fetching.boards.icims import ICIMS_DOMAIN, ICIMS_SEARCH, _icims, icims_board_of
+from core.fetching.boards.jazzhr import JAZZHR_FEED, JAZZHR_HOST, _jazzhr, jazzhr_board_of
 from core.fetching.boards.jibe import _jibe
-from core.fetching.boards.jobvite import _JOBVITE_BOARD, _jobvite
-from core.fetching.boards.lever import _lever
+from core.fetching.boards.jobvite import _JOBVITE_BOARD, JOBVITE_HOST, _jobvite, jobvite_board_of
+from core.fetching.boards.lever import LEVER_API, _lever, lever_board_of
 from core.fetching.boards.markdown import _markdown
 from core.fetching.boards.oracle import _oracle
-from core.fetching.boards.pageup import _PAGEUP_FEED, _pageup
-from core.fetching.boards.paylocity import PAYLOCITY_BOARD, _paylocity
+from core.fetching.boards.pageup import _PAGEUP_FEED, PAGEUP_HOST, _pageup, pageup_board_of
+from core.fetching.boards.paycom import PAYCOM_BOARD, PAYCOM_HOST, _paycom, paycom_board_of
+from core.fetching.boards.paylocity import (
+    PAYLOCITY_BOARD,
+    PAYLOCITY_HOST,
+    _paylocity,
+    paylocity_board_of,
+)
 from core.fetching.boards.phenom import _phenom
-from core.fetching.boards.pinpoint import _pinpoint
-from core.fetching.boards.recruitee import _recruitee
-from core.fetching.boards.rippling import _RIPPLING_BOARD, _rippling
-from core.fetching.boards.smartrecruiters import _smartrecruiters
+from core.fetching.boards.pinpoint import (
+    PINPOINT_DOMAIN,
+    PINPOINT_FEED,
+    _pinpoint,
+    pinpoint_board_of,
+)
+from core.fetching.boards.recruitee import (
+    RECRUITEE_DOMAIN,
+    RECRUITEE_OFFERS,
+    _recruitee,
+    recruitee_board_of,
+)
+from core.fetching.boards.rippling import (
+    _RIPPLING_BOARD,
+    RIPPLING_HOST,
+    _rippling,
+    rippling_board_of,
+    rippling_board_on_page,
+)
+from core.fetching.boards.smartrecruiters import (
+    SMARTRECRUITERS_API,
+    _smartrecruiters,
+    smartrecruiters_board_of,
+)
 from core.fetching.boards.successfactors import (
     _successfactors,
     _successfactors_portal,
     is_successfactors_portal,
+    successfactors_portal_board_of,
 )
 from core.fetching.boards.taleo import _TALEO_SECTION, _taleo
-from core.fetching.boards.teamtailor import _teamtailor
-from core.fetching.boards.ukg import _UKG_HOST, _UKG_SEARCH, _ukg
-from core.fetching.boards.workable import _workable
-from core.fetching.boards.workday import _workday
+from core.fetching.boards.teamtailor import (
+    TEAMTAILOR_DOMAIN,
+    TEAMTAILOR_FEED,
+    _teamtailor,
+    teamtailor_board_of,
+)
+from core.fetching.boards.ukg import _UKG_HOST, _UKG_SEARCH, _ukg, ukg_board_of
+from core.fetching.boards.workable import WORKABLE_HOST, _workable, workable_board_of
+from core.fetching.boards.workday import WORKDAY_DOMAIN, WORKDAY_SEARCH, _workday, workday_board_of
 from core.fetching.hosts import EIGHTFOLD_PCSX, EIGHTFOLD_V2, PHENOM_SEARCH
 from core.fetching.posting import JobPosting
 
@@ -70,6 +127,15 @@ class BoardFormat:
     fetcher: Callable[[str, str], list[JobPosting]] | None
     needs_company: bool = field(default=False, kw_only=True)
     authoritative: bool = field(default=False, kw_only=True)
+    # The boards a URL on this format's own hosts names: its careers page, a
+    # posting, an embed script, an older API. Each is a listings URL this
+    # format matches, and the listings URL itself maps to itself.
+    board_of: Callable[[str], tuple[Board, ...]] | None = field(default=None, kw_only=True)
+    # The boards a page on this format's hosts names only in its HTML, for a
+    # tenant id that no URL of the site carries.
+    board_on_page: Callable[[str, str], tuple[Board, ...]] | None = field(
+        default=None, kw_only=True
+    )
 
     def __post_init__(self) -> None:
         if self.needs_company and not self.authoritative:
@@ -84,36 +150,41 @@ class BoardFormat:
 FORMATS = (
     BoardFormat(
         "greenhouse",
-        lambda a: a.host == "boards-api.greenhouse.io",
+        lambda a: a.host == GREENHOUSE_API,
         _greenhouse,
         authoritative=True,
+        board_of=greenhouse_board_of,
     ),
     BoardFormat(
         "lever",
-        lambda a: a.host in ("api.lever.co", "api.eu.lever.co"),
+        lambda a: a.host in LEVER_API.values(),
         _lever,
         needs_company=True,
         authoritative=True,
+        board_of=lever_board_of,
     ),
     BoardFormat(
         "ashby",
-        lambda a: a.host == "api.ashbyhq.com",
+        lambda a: a.host == ASHBY_API,
         _ashby,
         needs_company=True,
         authoritative=True,
+        board_of=ashby_board_of,
     ),
     BoardFormat(
         "workday",
-        lambda a: a.host.endswith("myworkdayjobs.com") and "/wday/cxs/" in a.path,
+        lambda a: a.host.endswith(WORKDAY_DOMAIN) and WORKDAY_SEARCH in a.path,
         _workday,
         needs_company=True,
         authoritative=True,
+        board_of=workday_board_of,
     ),
     BoardFormat(
         "smartrecruiters",
-        lambda a: a.host == "api.smartrecruiters.com",
+        lambda a: a.host == SMARTRECRUITERS_API,
         _smartrecruiters,
         authoritative=True,
+        board_of=smartrecruiters_board_of,
     ),
     BoardFormat(
         "oracle",
@@ -124,24 +195,28 @@ FORMATS = (
     ),
     BoardFormat(
         "workable",
-        lambda a: a.host == "apply.workable.com" and a.path.startswith("/api/"),
+        lambda a: a.host == WORKABLE_HOST and a.path.startswith("/api/"),
         _workable,
         needs_company=True,
         authoritative=True,
+        board_of=workable_board_of,
     ),
     BoardFormat(
         "gem",
-        lambda a: a.host == "api.gem.com" and a.path.startswith("/job_board/v0/"),
+        lambda a: a.host == GEM_API and a.path.startswith(GEM_BOARD),
         _gem,
         needs_company=True,
         authoritative=True,
+        board_of=gem_board_of,
     ),
     BoardFormat(
         "rippling",
-        lambda a: a.host == "ats.rippling.com" and bool(_RIPPLING_BOARD.fullmatch(a.path)),
+        lambda a: a.host == RIPPLING_HOST and bool(_RIPPLING_BOARD.fullmatch(a.path)),
         _rippling,
         needs_company=True,
         authoritative=True,
+        board_of=rippling_board_of,
+        board_on_page=rippling_board_on_page,
     ),
     BoardFormat(
         "avature",
@@ -163,6 +238,7 @@ FORMATS = (
         _ukg,
         needs_company=True,
         authoritative=True,
+        board_of=ukg_board_of,
     ),
     BoardFormat(
         "apple",
@@ -181,10 +257,11 @@ FORMATS = (
     # An iCIMS portal can use any tenant subdomain. Its search path identifies it.
     BoardFormat(
         "icims",
-        lambda a: a.host.endswith(".icims.com") and a.path.rstrip("/") == "/jobs/search",
+        lambda a: a.host.endswith(f".{ICIMS_DOMAIN}") and a.path.rstrip("/") == ICIMS_SEARCH,
         _icims,
         needs_company=True,
         authoritative=True,
+        board_of=icims_board_of,
     ),
     # Jibe runs on employer domains. Only its API path identifies the format.
     BoardFormat("jibe", lambda a: a.path.rstrip("/") == "/api/jobs", _jibe, authoritative=True),
@@ -234,6 +311,7 @@ FORMATS = (
         _successfactors_portal,
         needs_company=True,
         authoritative=True,
+        board_of=successfactors_portal_board_of,
     ),
     # Eightfold's listing path is the marker across its tenant domains.
     BoardFormat(
@@ -242,6 +320,7 @@ FORMATS = (
         _eightfold,
         needs_company=True,
         authoritative=True,
+        board_of=eightfold_board_of,
     ),
     BoardFormat(
         "adp",
@@ -249,6 +328,7 @@ FORMATS = (
         _adp,
         needs_company=True,
         authoritative=True,
+        board_of=adp_board_of,
     ),
     # BrassRing runs on sjobs.brassring.com and employer hosts (jobs.ubs.com).
     BoardFormat(
@@ -260,66 +340,113 @@ FORMATS = (
     ),
     BoardFormat(
         "paylocity",
-        lambda a: a.host == "recruiting.paylocity.com" and bool(PAYLOCITY_BOARD.fullmatch(a.path)),
+        lambda a: a.host == PAYLOCITY_HOST and bool(PAYLOCITY_BOARD.fullmatch(a.path)),
         _paylocity,
         needs_company=True,
         authoritative=True,
+        board_of=paylocity_board_of,
     ),
     BoardFormat(
         "jazzhr",
-        lambda a: a.host == "app.jazz.co" and a.path.startswith("/feeds/export/jobs/"),
+        lambda a: a.host == JAZZHR_HOST and a.path.startswith(JAZZHR_FEED),
         _jazzhr,
         needs_company=True,
         authoritative=True,
+        board_of=jazzhr_board_of,
     ),
     BoardFormat(
         "jobvite",
-        lambda a: a.host == "jobs.jobvite.com" and bool(_JOBVITE_BOARD.fullmatch(a.path)),
+        lambda a: a.host == JOBVITE_HOST and bool(_JOBVITE_BOARD.fullmatch(a.path)),
         _jobvite,
         needs_company=True,
         authoritative=True,
+        board_of=jobvite_board_of,
     ),
     BoardFormat(
         "bamboohr",
-        lambda a: a.host.endswith(".bamboohr.com") and a.path == "/careers/list",
+        lambda a: a.host.endswith(f".{BAMBOOHR_DOMAIN}") and a.path == BAMBOOHR_LIST,
         _bamboohr,
         needs_company=True,
         authoritative=True,
+        board_of=bamboohr_board_of,
     ),
     BoardFormat(
         "pinpoint",
-        lambda a: a.host.endswith(".pinpointhq.com") and a.path == "/postings.json",
+        lambda a: a.host.endswith(f".{PINPOINT_DOMAIN}") and a.path == PINPOINT_FEED,
         _pinpoint,
         needs_company=True,
         authoritative=True,
+        board_of=pinpoint_board_of,
     ),
     BoardFormat(
         "breezy",
-        lambda a: a.host.endswith(".breezy.hr") and a.path == "/json",
+        lambda a: a.host.endswith(f".{BREEZY_DOMAIN}") and a.path == BREEZY_FEED,
         _breezy,
         needs_company=True,
         authoritative=True,
+        board_of=breezy_board_of,
     ),
     BoardFormat(
         "teamtailor",
-        lambda a: a.host.endswith(".teamtailor.com") and a.path == "/jobs.rss",
+        lambda a: a.host.endswith(f".{TEAMTAILOR_DOMAIN}") and a.path == TEAMTAILOR_FEED,
         _teamtailor,
         needs_company=True,
         authoritative=True,
+        board_of=teamtailor_board_of,
     ),
     BoardFormat(
         "pageup",
-        lambda a: a.host == "careers.pageuppeople.com" and bool(_PAGEUP_FEED.fullmatch(a.path)),
+        lambda a: a.host == PAGEUP_HOST and bool(_PAGEUP_FEED.fullmatch(a.path)),
         _pageup,
         needs_company=True,
         authoritative=True,
+        board_of=pageup_board_of,
     ),
     BoardFormat(
         "recruitee",
-        lambda a: a.host.endswith(".recruitee.com") and a.path.rstrip("/") == "/api/offers",
+        lambda a: (
+            a.host.endswith(f".{RECRUITEE_DOMAIN}") and a.path.rstrip("/") == RECRUITEE_OFFERS
+        ),
         _recruitee,
         needs_company=True,
         authoritative=True,
+        board_of=recruitee_board_of,
+    ),
+    BoardFormat(
+        "paycom",
+        lambda a: a.host == PAYCOM_HOST and bool(PAYCOM_BOARD.fullmatch(a.path)),
+        _paycom,
+        needs_company=True,
+        authoritative=True,
+        board_of=paycom_board_of,
+    ),
+    BoardFormat(
+        "applicantpro",
+        lambda a: (
+            a.host.endswith(tuple(f".{domain}" for domain in APPLICANTPRO_DOMAINS))
+            and bool(APPLICANTPRO_LIST.fullmatch(a.path))
+        ),
+        _applicantpro,
+        needs_company=True,
+        authoritative=True,
+        board_of=applicantpro_board_of,
+        board_on_page=applicantpro_board_on_page,
+    ),
+    BoardFormat(
+        "dayforce",
+        lambda a: a.host == DAYFORCE_HOST and bool(DAYFORCE_BOARD.fullmatch(a.path)),
+        _dayforce,
+        needs_company=True,
+        authoritative=True,
+        board_of=dayforce_board_of,
+    ),
+    BoardFormat(
+        "hirebridge",
+        lambda a: a.host == HIREBRIDGE_API and a.path == HIREBRIDGE_LIST,
+        _hirebridge,
+        needs_company=True,
+        authoritative=True,
+        board_of=hirebridge_board_of,
     ),
     # Phenom runs on employer domains. Its search page path is the marker.
     BoardFormat(

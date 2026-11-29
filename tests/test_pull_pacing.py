@@ -29,6 +29,7 @@ def clock(monkeypatch):
     monkeypatch.setattr(client.time, "sleep", sleep)
     monkeypatch.setattr(client, "_last_call", {})
     monkeypatch.setattr(client, "_PACE_SECONDS", {})
+    monkeypatch.setattr(client, "_DEFAULT_PACE", 0.0)
     return slept
 
 
@@ -56,6 +57,22 @@ def test_a_workday_tenant_waits_on_its_own_pages_and_not_on_another_tenants(cloc
     assert clock == []
     client.pace(WALMART_PAGE_2)
     assert clock == [1.0]
+
+
+def test_a_survey_floor_paces_every_host_nobody_named(clock):
+    """The board resolver reads thousands of employer hosts no administrator
+    named; its floor holds on each, and a named floor still wins."""
+    client.set_pace({"api.lever.co": 3}, default=1)
+    client.pace("https://acme.com/careers")
+    client.pace("https://other.com/jobs")
+    client.pace("https://acme.com/jobs")
+    client.pace("https://api.lever.co/v0/postings/a")
+    client.pace("https://api.lever.co/v0/postings/b")
+    assert clock == [1.0, 3.0]
+    # Ingest's own floors carry no default, so an unnamed host is unpaced again.
+    client.set_pace({"api.lever.co": 3})
+    client.pace("https://acme.com/about")
+    assert clock == [1.0, 3.0]
 
 
 def test_eightfold_tenants_still_take_turns(clock):

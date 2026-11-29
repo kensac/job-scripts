@@ -1,0 +1,303 @@
+"""Each format's canonicaliser (`BoardFormat.board_of`): the careers pages,
+postings and embeds the switched-off sources stored on 2026-11-28 reduce to
+the listings URL the format's own matcher accepts."""
+
+from __future__ import annotations
+
+import pytest
+
+from core.fetching import boards
+
+# (stored URL, format, listings URL, slug). The stored URLs are the shapes the
+# switched-off sources held, one or more per format.
+CASES = [
+    (
+        "https://boards.greenhouse.io/andurilindustries/jobs/4802172007",
+        "greenhouse",
+        "https://boards-api.greenhouse.io/v1/boards/andurilindustries/jobs",
+        "andurilindustries",
+    ),
+    (
+        "https://job-boards.greenhouse.io/ClarityAI",
+        "greenhouse",
+        "https://boards-api.greenhouse.io/v1/boards/clarityai/jobs",
+        "clarityai",
+    ),
+    (
+        "https://boards.greenhouse.io/embed/job_board/js?for=acme",
+        "greenhouse",
+        "https://boards-api.greenhouse.io/v1/boards/acme/jobs",
+        "acme",
+    ),
+    (
+        "https://jobs.lever.co/palantir/ac978161-6f46-4f6b-ad9e-a258e642751c",
+        "lever",
+        "https://api.lever.co/v0/postings/palantir?mode=json",
+        "palantir",
+    ),
+    (
+        "https://jobs.eu.lever.co/acme",
+        "lever",
+        "https://api.eu.lever.co/v0/postings/acme?mode=json",
+        "acme",
+    ),
+    (
+        "https://jobs.ashbyhq.com/quora/b2462dc7-08d7-4060-8ceb-9a1fa16615fb",
+        "ashby",
+        "https://api.ashbyhq.com/posting-api/job-board/quora",
+        "quora",
+    ),
+    (
+        "https://apply.workable.com/zego/j/BCEAC9B2D1/",
+        "workable",
+        "https://apply.workable.com/api/v3/accounts/zego/jobs",
+        "zego",
+    ),
+    (
+        "https://zego.workable.com/",
+        "workable",
+        "https://apply.workable.com/api/v3/accounts/zego/jobs",
+        "zego",
+    ),
+    (
+        "https://jobs.smartrecruiters.com/BoschGroup/744000147613789",
+        "smartrecruiters",
+        "https://api.smartrecruiters.com/v1/companies/BoschGroup/postings",
+        "BoschGroup",
+    ),
+    (
+        "https://boeing.wd1.myworkdayjobs.com/en-US/EXTERNAL_CAREERS/job/USA---NAS-JRB/",
+        "workday",
+        "https://boeing.wd1.myworkdayjobs.com/wday/cxs/boeing/EXTERNAL_CAREERS/jobs",
+        "boeing/EXTERNAL_CAREERS",
+    ),
+    (
+        "https://jobs.gem.com/function-health/am9icG9zdDramAtjvaEx5CaiubYzZIC0",
+        "gem",
+        "https://api.gem.com/job_board/v0/function-health/job_posts/",
+        "function-health",
+    ),
+    (
+        "https://nuvitek.pinpointhq.com/#js-careers-jobs-block",
+        "pinpoint",
+        "https://nuvitek.pinpointhq.com/postings.json",
+        "nuvitek",
+    ),
+    (
+        "https://ats.rippling.com/en-CA/loop/jobs",
+        "rippling",
+        "https://ats.rippling.com/api/v2/board/loop/jobs",
+        "loop",
+    ),
+    (
+        "https://ats.rippling.com/theguarantors-open-positions/jobs/40594c89-8739-4809-ba63-e20f0ea5e735",
+        "rippling",
+        "https://ats.rippling.com/api/v2/board/theguarantors-open-positions/jobs",
+        "theguarantors-open-positions",
+    ),
+    (
+        "https://ats.rippling.com/bonusly",
+        "rippling",
+        "https://ats.rippling.com/api/v2/board/bonusly/jobs",
+        "bonusly",
+    ),
+    (
+        "https://api.rippling.com/platform/api/ats/v1/board/redesigncareers/jobs",
+        "rippling",
+        "https://ats.rippling.com/api/v2/board/redesigncareers/jobs",
+        "redesigncareers",
+    ),
+    (
+        "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html"
+        "?cid=ecbf2a64-52b7-4778-9d18-6461dbd43f0b&ccId=19000101_000001&type=JS&lang=en_US",
+        "adp",
+        "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/"
+        "job-requisitions?cid=ecbf2a64-52b7-4778-9d18-6461dbd43f0b",
+        "ecbf2a64-52b7-4778-9d18-6461dbd43f0b",
+    ),
+    (
+        "https://recruiting2.ultipro.com/TRI1026TAGE/JobBoard/ea99d9d7-8281-44bc-8c5b-2dd2b13104b9/"
+        "?q=&o=postedDateDesc",
+        "ukg",
+        "https://recruiting2.ultipro.com/TRI1026TAGE/JobBoard/ea99d9d7-8281-44bc-8c5b-2dd2b13104b9/"
+        "JobBoardView/LoadSearchResults",
+        "TRI1026TAGE",
+    ),
+    (
+        "https://recruiting.paylocity.com/recruiting/v2/api/feed/jobs/6cb5b6f3-7a3e-4331-b17e-47eb113b0fed",
+        "paylocity",
+        "https://recruiting.paylocity.com/Recruiting/Jobs/All/6cb5b6f3-7a3e-4331-b17e-47eb113b0fed",
+        "6cb5b6f3-7a3e-4331-b17e-47eb113b0fed",
+    ),
+    (
+        "https://recruiting.paylocity.com/Recruiting/PublicLeads/New/be8c528f-de92-49e0-bb94-70b1bc20bc91",
+        "paylocity",
+        "https://recruiting.paylocity.com/Recruiting/Jobs/All/be8c528f-de92-49e0-bb94-70b1bc20bc91",
+        "be8c528f-de92-49e0-bb94-70b1bc20bc91",
+    ),
+    (
+        "https://app.jazz.co/widgets/basic/create/calyxcontainers",
+        "jazzhr",
+        "https://app.jazz.co/feeds/export/jobs/calyxcontainers",
+        "calyxcontainers",
+    ),
+    (
+        "https://spacedynamicslaboratory.applytojob.com/apply/RbPzFtYi1v/GNC-Controls-Engineer",
+        "jazzhr",
+        "https://app.jazz.co/feeds/export/jobs/spacedynamicslaboratory",
+        "spacedynamicslaboratory",
+    ),
+    (
+        "https://jobs.jobvite.com/careers/ciconix/jobs?__jvst=Career%20Site",
+        "jobvite",
+        "https://jobs.jobvite.com/ciconix/jobs",
+        "ciconix",
+    ),
+    (
+        "https://jobs.jobvite.com/exabeam/#openings",
+        "jobvite",
+        "https://jobs.jobvite.com/exabeam/jobs",
+        "exabeam",
+    ),
+    (
+        "https://digacore.bamboohr.com/js/embed.js",
+        "bamboohr",
+        "https://digacore.bamboohr.com/careers/list",
+        "digacore",
+    ),
+    (
+        "https://rcmowers.bamboohr.com/careers/87",
+        "bamboohr",
+        "https://rcmowers.bamboohr.com/careers/list",
+        "rcmowers",
+    ),
+    (
+        "https://review-wave.breezy.hr/embed/js?inline=true&group_by=none",
+        "breezy",
+        "https://review-wave.breezy.hr/json",
+        "review-wave",
+    ),
+    (
+        "https://searchatlas.na.teamtailor.com/",
+        "teamtailor",
+        "https://searchatlas.na.teamtailor.com/jobs.rss",
+        "searchatlas",
+    ),
+    (
+        "https://vincitoyj.teamtailor.com/jobs/2294929-open-application-eu",
+        "teamtailor",
+        "https://vincitoyj.teamtailor.com/jobs.rss",
+        "vincitoyj",
+    ),
+    (
+        "https://soundboks.recruitee.com/",
+        "recruitee",
+        "https://soundboks.recruitee.com/api/offers/",
+        "soundboks",
+    ),
+    (
+        "https://careers-entarian.icims.com/jobs/intro?hashed=-625979001",
+        "icims",
+        "https://careers-entarian.icims.com/jobs/search",
+        "careers-entarian",
+    ),
+    (
+        "https://career8.successfactors.com/careers?company=S003808746P",
+        "successfactors_portal",
+        "https://career8.successfactors.com/career?company=S003808746P",
+        "S003808746P",
+    ),
+    (
+        "https://amgen.eightfold.ai/careers/join?domain=amgen.com&jtn_form_id=GeneralTNF",
+        "eightfold",
+        "https://amgen.eightfold.ai/api/pcsx/search?domain=amgen.com",
+        "amgen.com",
+    ),
+    (
+        "https://careers.pageuppeople.com/513/cw/en-us/job/494187",
+        "pageup",
+        "https://careers.pageuppeople.com/513/cw/en-us/rss",
+        "513",
+    ),
+]
+
+
+@pytest.mark.parametrize("url, name, listings_url, slug", CASES)
+def test_a_stored_url_reduces_to_its_formats_listings_url(url, name, listings_url, slug):
+    board_format = next(f for f in boards.FORMATS if f.name == name)
+    assert board_format.board_of is not None
+    board = board_format.board_of(url)[0]
+    assert (board.listings_url, board.slug) == (listings_url, slug)
+    # The stored URL is no reader's, and the reduced one is this format's.
+    assert boards.kind(url) == "sheet_era"
+    assert boards.kind(board.listings_url) == name
+
+
+@pytest.mark.parametrize("url, name, listings_url, slug", CASES)
+def test_a_listings_url_reduces_to_itself(url, name, listings_url, slug):
+    board_format = next(f for f in boards.FORMATS if f.name == name)
+    assert board_format.board_of is not None
+    assert board_format.board_of(listings_url)[0].listings_url == listings_url
+
+
+def test_an_eightfold_tenant_is_tried_in_both_generations():
+    (eightfold,) = [f for f in boards.FORMATS if f.name == "eightfold"]
+    assert eightfold.board_of is not None
+    assert [
+        b.listings_url
+        for b in eightfold.board_of("https://ngc.eightfold.ai/careers?domain=ngc.com")
+    ] == [
+        "https://ngc.eightfold.ai/api/pcsx/search?domain=ngc.com",
+        "https://ngc.eightfold.ai/api/apply/v2/jobs?domain=ngc.com",
+    ]
+    # The domain is not the host's: without it the page names no tenant.
+    assert eightfold.board_of("https://ngc.eightfold.ai/careerhub") == ()
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        # Platform pages that name no tenant, from the switched-off sources.
+        "https://app.teamtailor.com/companies/CoiP51vV6JY@na/dashboard",
+        "https://www.teamtailor.com/?utm_campaign=poweredby",
+        "https://recruitee.com",
+        "https://app.jazz.co",
+        "https://info.jazzhr.com/job-seekers.html",
+        "https://workforcenow.adp.com/mascsr/default/mdf/recwebcomponents/recruitment/main-config/recruitment.js",
+        "https://n31.ultipro.com/Login.aspx",
+        "https://access.paylocity.com/?ReturnUrl=%2FSignIn",
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/4365966",
+        "https://performancemanager4.successfactors.com/verp/vmod_v1/ui/extlib/jquery_3.5.1/jquery.js",
+        "https://www.bamboohr.com/",
+        "https://boards.greenhouse.io/embed/job_board/js",
+        "https://jobs.lever.co/",
+        "https://www.ycombinator.com/companies/porter/jobs",
+    ],
+)
+def test_a_platform_page_that_names_no_tenant_reduces_to_nothing(url):
+    assert [
+        (f.name, b) for f in boards.FORMATS if f.board_of is not None for b in f.board_of(url)
+    ] == []
+
+
+def test_eightfolds_own_app_host_is_not_the_tenants():
+    (eightfold,) = [f for f in boards.FORMATS if f.name == "eightfold"]
+    assert eightfold.board_of is not None
+    # Starbucks' page links app.eightfold.ai with its domain (2026-11-28).
+    assert eightfold.board_of("https://app.eightfold.ai/careers?domain=starbucks.com") == ()
+
+
+def test_a_rippling_embed_names_its_board_in_its_container():
+    from core.fetching.boards.rippling import rippling_board_on_page
+
+    # Avicado's careers page, 2026-11-28.
+    page = (
+        '<div id="rr-job-board" data-job-board-id="avicado-join-our-team"></div>\n'
+        '<script data-cookieconsent="ignore" '
+        'src="https://static-assets.ripplingcdn.com/ats/embeds/job-board.v1.js" async></script>'
+    )
+    (board,) = rippling_board_on_page("https://avicado.com/who-we-are/join-our-team/", page)
+    assert board.listings_url == "https://ats.rippling.com/api/v2/board/avicado-join-our-team/jobs"
+    assert boards.kind(board.listings_url) == "rippling"
+    # The attribute alone, without Rippling's embed, is some other widget's.
+    assert rippling_board_on_page("https://acme.com/", page.split("\n")[0]) == ()

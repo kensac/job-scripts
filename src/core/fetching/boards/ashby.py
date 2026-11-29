@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 from core.fetching.ats import (
     ashby_text,
 )
 from core.fetching.boards.common import (
+    Board,
     _get,
     iso_posted_timestamp,
     posting_from_listing,
+    url_segments,
     with_query_parameters,
 )
 from core.fetching.posting import JobPosting
@@ -35,3 +39,23 @@ def _ashby(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+ASHBY_API = "api.ashbyhq.com"
+ASHBY_BOARD = "/posting-api/job-board/"
+
+
+def ashby_board_of(url: str) -> tuple[Board, ...]:
+    """The board an Ashby page, posting or embed names in its first path
+    segment."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    if host == ASHBY_API and parsed.path.startswith(ASHBY_BOARD):
+        segments = url_segments(parsed.path.removeprefix(ASHBY_BOARD))
+    elif host == "jobs.ashbyhq.com":
+        segments = url_segments(parsed.path)
+    else:
+        return ()
+    if not segments or segments[0] == "api":
+        return ()
+    return (Board(f"https://{ASHBY_API}{ASHBY_BOARD}{segments[0]}", segments[0]),)

@@ -122,6 +122,10 @@ stdlib_session = _StdlibSession()
 # Shared across concurrent pull threads: `_PACE_SECONDS` is replaced atomically
 # and each caller reserves its slot timestamp under `_pace_lock` before sleeping.
 _PACE_SECONDS: dict[str, float] = {}
+# The floor of a host with no entry. Ingest leaves it at none: its floors are
+# the hosts an administrator named. A survey over thousands of hosts nobody
+# named (core.fetching.boards.resolve) sets one so no host is asked faster.
+_DEFAULT_PACE = 0.0
 _last_call: dict[str, float] = {}
 _pace_lock = threading.Lock()
 # A pull runs in one thread (asyncio.to_thread copies the context), so a watcher
@@ -141,9 +145,10 @@ def on_request(watcher: Callable[[str], None]) -> Iterator[None]:
         _on_request.reset(token)
 
 
-def set_pace(floors: dict) -> None:
-    global _PACE_SECONDS
+def set_pace(floors: dict, default: float = 0.0) -> None:
+    global _PACE_SECONDS, _DEFAULT_PACE
     _PACE_SECONDS = {str(h): float(s) for h, s in (floors or {}).items() if s}
+    _DEFAULT_PACE = float(default)
 
 
 def pace(url: str, request: str | None = None) -> None:
@@ -151,7 +156,7 @@ def pace(url: str, request: str | None = None) -> None:
     watcher = _on_request.get()
     if watcher is not None:
         watcher(request or url)
-    wait = _PACE_SECONDS.get(pace_key(url))
+    wait = _PACE_SECONDS.get(pace_key(url), _DEFAULT_PACE)
     if not wait:
         return
     slot = slot_key(url)
