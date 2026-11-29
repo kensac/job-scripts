@@ -129,7 +129,7 @@ def vendor(monkeypatch):
     monkeypatch.setattr(batch, "_client", lambda: pytest.fail("reached the OpenAI client"))
     recorded: dict = {}
     monkeypatch.setattr(
-        gemini_batches.store, "record_batch_errors", lambda bid, errors: recorded.update(errors)
+        batch.store, "record_batch_errors", lambda bid, errors: recorded.update(errors)
     )
     seen["recorded"] = recorded
     # The submitting task's frozen requests (store.submitted_custom_ids).

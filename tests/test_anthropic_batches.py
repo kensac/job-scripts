@@ -108,7 +108,7 @@ def vendor(monkeypatch):
     )
     monkeypatch.setattr(anthropic_batches, "_batch_client", client)
     monkeypatch.setattr(batch, "_client", lambda: pytest.fail("reached the OpenAI client"))
-    monkeypatch.setattr(anthropic_batches.store, "record_batch_errors", lambda *a: None)
+    monkeypatch.setattr(batch.store, "record_batch_errors", lambda *a: None)
     # The submitting task's frozen requests (store.submitted_custom_ids).
     monkeypatch.setattr(batch.store, "submitted_custom_ids", lambda _: [URL, "plain_id"])
     return seen

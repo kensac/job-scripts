@@ -160,12 +160,34 @@ async def _collect_batch(
             if _unanswered(result) and result.error is None:
                 result.error = f"batch {batch.status}"
 
-    for result in results.values():
-        if result.batch_id is None:
-            result.batch_id = batch.id
-
+    stamp_batch(results, batch.id)
     _record_errors(batch, results)
     return results
+
+
+def stamp_batch(results: dict[str, BatchResult], batch_id: str) -> None:
+    """Name `batch_id` on every result not already claimed by another batch."""
+    for result in results.values():
+        if result.batch_id is None:
+            result.batch_id = batch_id
+
+
+def batch_errors(results: dict[str, BatchResult], batch_id: str) -> dict[str, str]:
+    """Each error this batch's own results carry, by custom_id."""
+    return {cid: r.error for cid, r in results.items() if r.error and r.batch_id == batch_id}
+
+
+def record_errors(batch_id: str, errors: dict[str, str]) -> None:
+    """Store a batch's errors as the provider wrote them (store.record_batch_errors).
+
+    A failed write is logged, not raised: the results are collected either
+    way, and losing them over their receipt would be worse."""
+    if not errors:
+        return
+    try:
+        store.record_batch_errors(batch_id, errors)
+    except Exception as exc:
+        logger.warning(f"Failed to record batch errors for {batch_id}: {exc}")
 
 
 def _record_errors(batch: Batch, results: dict[str, BatchResult]) -> None:
@@ -177,18 +199,13 @@ def _record_errors(batch: Batch, results: dict[str, BatchResult]) -> None:
     whole; it is written onto every result and stored once under an empty
     custom_id, so the whole failure keeps its reason.
     """
-    batch_errors = getattr(getattr(batch, "errors", None), "data", None) or []
-    messages = [getattr(e, "message", None) or str(e) for e in batch_errors]
+    rejections = getattr(getattr(batch, "errors", None), "data", None) or []
+    messages = [getattr(e, "message", None) or str(e) for e in rejections]
     placeholder = f"batch {batch.status}"
     for result in results.values():
         if _unanswered(result) and messages and result.error in (None, "", placeholder):
             result.error = "; ".join(messages)
-    errors = {cid: r.error for cid, r in results.items() if r.error and r.batch_id == batch.id}
+    errors = batch_errors(results, batch.id)
     if messages and not errors:
         errors = {"": "; ".join(messages)}
-    if not errors:
-        return
-    try:
-        store.record_batch_errors(batch.id, errors)
-    except Exception as exc:
-        logger.warning(f"Failed to record batch errors for {batch.id}: {exc}")
+    record_errors(batch.id, errors)

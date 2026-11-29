@@ -24,7 +24,8 @@ lazy from anthropic import AsyncAnthropic
 lazy from anthropic.lib._parse._transform import transform_schema
 lazy from anthropic.types.messages import MessageBatch
 
-from core import providers, store
+from core import providers
+from core.batch.collection import batch_errors, record_errors, stamp_batch
 from core.batch.progress import BatchProgress
 from core.batch.specs import BatchResult, BatchSpec
 from core.batch.transport import BatchEventHook, emit_progress, emit_submitted
@@ -204,13 +205,6 @@ async def collect(
         result.text = "".join(texts) if texts else None
         if result.text is None:
             result.error = "no output text"
-    for result in results.values():
-        if result.batch_id is None:
-            result.batch_id = batch.id
-    errors = {cid: r.error for cid, r in results.items() if r.error and r.batch_id == batch.id}
-    if errors:
-        try:
-            store.record_batch_errors(batch.id, errors)
-        except Exception as exc:
-            logger.warning(f"Failed to record batch errors for {batch.id}: {exc}")
+    stamp_batch(results, batch.id)
+    record_errors(batch.id, batch_errors(results, batch.id))
     return results
