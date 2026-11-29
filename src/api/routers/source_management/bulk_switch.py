@@ -38,6 +38,46 @@ class SourceSwitchBody(BaseModel):
     names: list[str] | None = None
 
 
+def _selected_sources(body: SourceSwitchBody) -> set[str]:
+    """The union of the named sources, the group's members, and every source
+    whose listings URL is of the given kind."""
+    selected: set[str] = set(body.names or [])
+    if body.group is not None:
+        source_group = db.query_one(
+            "SELECT members FROM source_groups WHERE name = %s", (body.group,)
+        )
+        if not source_group:
+            raise refuse(404, "NOT_FOUND", "unknown group")
+        selected |= set(source_group["members"])
+    if body.kind is not None:
+        selected |= {
+            source_row["name"]
+            for source_row in db.query("SELECT name, listings_url FROM sources")
+            if boards.kind(source_row["listings_url"]) == body.kind
+        }
+    return selected
+
+
+def _copies_left_off(selected: set[str]) -> list[str]:
+    """The selected sources a switch on must leave off.
+
+    Switching on never makes a second active reader of one board (see
+    catalog.check_one_active_per_board): a selected copy of a board that an
+    active source, or an earlier-created selected one, already reads stays
+    off. A bundle holds a switched-off copy beside its keeper.
+    """
+    return [
+        row["name"]
+        for row in db.query(
+            "SELECT s.name FROM sources s WHERE s.name = ANY(%(names)s) AND NOT s.active "
+            "AND EXISTS (SELECT 1 FROM sources o WHERE o.name <> s.name "
+            "AND lower(o.listings_url) = lower(s.listings_url) AND (o.active "
+            "OR (o.name = ANY(%(names)s) AND (o.created_at, o.name) < (s.created_at, s.name))))",
+            {"names": sorted(selected)},
+        )
+    ]
+
+
 @router.post("/sources/switch")
 def switch_sources(
     body: SourceSwitchBody, user: AuthedUser = Depends(require_admin)
@@ -57,38 +97,8 @@ def switch_sources(
         raise refuse(400, "NO_SELECTION", "give a kind, a group, or names")
     if body.active is None and body.ingest_interval_hours is None:
         raise refuse(400, "NOTHING_TO_SET", "give active, ingest_interval_hours, or both")
-    selected_sources: set[str] = set(body.names or [])
-    if body.group is not None:
-        source_group = db.query_one(
-            "SELECT members FROM source_groups WHERE name = %s", (body.group,)
-        )
-        if not source_group:
-            raise refuse(404, "NOT_FOUND", "unknown group")
-        selected_sources |= set(source_group["members"])
-    if body.kind is not None:
-        selected_sources |= {
-            source_row["name"]
-            for source_row in db.query("SELECT name, listings_url FROM sources")
-            if boards.kind(source_row["listings_url"]) == body.kind
-        }
-    # Switching on never makes a second active reader of one board (see
-    # catalog.check_one_active_per_board): a selected copy of a board that an
-    # active source, or an earlier-created selected one, already reads stays
-    # off. A bundle holds a switched-off copy beside its keeper.
-    copies = (
-        [
-            row["name"]
-            for row in db.query(
-                "SELECT s.name FROM sources s WHERE s.name = ANY(%(names)s) AND NOT s.active "
-                "AND EXISTS (SELECT 1 FROM sources o WHERE o.name <> s.name "
-                "AND lower(o.listings_url) = lower(s.listings_url) AND (o.active "
-                "OR (o.name = ANY(%(names)s) AND (o.created_at, o.name) < (s.created_at, s.name))))",
-                {"names": sorted(selected_sources)},
-            )
-        ]
-        if body.active
-        else []
-    )
+    selected_sources = _selected_sources(body)
+    copies = _copies_left_off(selected_sources) if body.active else []
     fields_to_set = {
         column: value
         for column, value in (
