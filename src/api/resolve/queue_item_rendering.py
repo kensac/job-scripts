@@ -6,7 +6,7 @@ from typing import Any
 
 from api import db
 from api.mail import pipeline as mail_pipeline
-from api.resolve.choice_policy import _choice, choices_for_message
+from api.resolve.choice_policy import choices_for_message, offered_choice
 from api.resolve.contracts import (
     ACCEPT_STATUS,
     ACTION_ITEM,
@@ -25,7 +25,8 @@ from api.resolve.ranking import MESSAGE_RANK_REASONS, RANK_MOVES_STAGE
 # rather than keyed by message, because one message can be on the page twice:
 # as an attachment to confirm and as the evidence for a proposal.
 #
-# `thread_size` keeps `_thread_sizes`'s reading exactly, including its
+# `thread_size` keeps the reading of the per-thread GROUP BY it replaced
+# (`_thread_sizes` in tests/resolve_queue_oracle.py) exactly, including its
 # fallback: a message with no thread counts the owner's messages whose thread
 # is the empty string, and one when there are none.
 _DETAIL_SQL = """
@@ -53,28 +54,29 @@ def build(
     events: dict[int, list[QueueEvent]],
 ) -> list[dict[str, Any]]:
     """The page's rows as the queue shows them, reading their columns once."""
-    asked = [r.row for r in page if r.kind != ACTION_ITEM]
-    details: dict[int, dict[str, Any]] = {}
-    if asked:
-        for d in db.query(
+    # Action items arrive finished; every other row needs its shown columns.
+    needs_detail = [r.row for r in page if r.kind != ACTION_ITEM]
+    details_by_position: dict[int, dict[str, Any]] = {}
+    if needs_detail:
+        for detail in db.query(
             _DETAIL_SQL,
             {
                 "user": owner_id,
-                "messages": [r["message_id"] for r in asked],
-                "events": [r["event_id"] for r in asked],
-                "matches": [r["match_id"] for r in asked],
-                "applications": [r["application_id"] for r in asked],
+                "messages": [r["message_id"] for r in needs_detail],
+                "events": [r["event_id"] for r in needs_detail],
+                "matches": [r["match_id"] for r in needs_detail],
+                "applications": [r["application_id"] for r in needs_detail],
             },
         ):
-            details[d["n"]] = d
+            details_by_position[detail["n"]] = detail
     out = []
-    n = 0
+    position = 0
     for ranked in page:
         if ranked.kind == ACTION_ITEM:
             out.append(ranked.row)
             continue
-        n += 1
-        row, detail = ranked.row, details[n]
+        position += 1
+        row, detail = ranked.row, details_by_position[position]
         message = {
             "id": row["message_id"],
             "subject": detail["subject"],
@@ -154,8 +156,8 @@ def _match_item(ranked: Ranked, message: dict[str, Any], detail: dict[str, Any])
         # change with it and a person should know that first.
         "implies": implies,
         "choices": [
-            _choice(CONFIRM_MATCH, "This is the right application"),
-            _choice(REJECT_MATCH, "This does not belong here"),
+            offered_choice(CONFIRM_MATCH, "This is the right application"),
+            offered_choice(REJECT_MATCH, "This does not belong here"),
         ],
     }
 
@@ -166,14 +168,12 @@ def _proposal_item(
     detail: dict[str, Any],
     events: dict[int, list[QueueEvent]],
 ) -> dict[str, Any]:
-    """The row carries the SAME message block the other kinds carry - subject,
-    sender, what it was read as - and the stage the application's mail puts
-    it at. It shipped with a bare message id and a null stage, so a person
-    deciding whether an application was rejected saw the company name, the
-    proposed status, and nothing to check either against. Measured
-    2026-09-04: 664 of 1,159 waiting proposals sit on an application with
-    two or more matched messages, and none of that history was reachable
-    from the row.
+    """A status proposal, carrying the same message block the other kinds
+    carry (subject, sender, what it was read as) and the stage the
+    application's mail puts it at, so a person deciding whether an
+    application was rejected has the evidence to check the proposal against.
+    Measured 2026-09-04: 664 of 1,159 waiting proposals sit on an application
+    with two or more matched messages.
     """
     row = ranked.row
     suggested = mail_pipeline.STATUS_FROM_EVENT[row["kind"]]
@@ -200,7 +200,7 @@ def _proposal_item(
             "reason": None if row["on_board"] else mail_pipeline.NOT_ON_BOARD,
         },
         "choices": [
-            _choice(ACCEPT_STATUS, f"Move it to {suggested}"),
-            _choice(DECLINE_STATUS, "Leave it where it is"),
+            offered_choice(ACCEPT_STATUS, f"Move it to {suggested}"),
+            offered_choice(DECLINE_STATUS, "Leave it where it is"),
         ],
     }

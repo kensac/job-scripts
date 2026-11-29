@@ -1,4 +1,4 @@
-"""Fetch listings from the Successfactors board format."""
+"""Fetch listings from the SAP SuccessFactors board formats."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def _successfactors_id(link: str) -> str:
     return urlparse(link).path.rstrip("/").rsplit("/", 1)[-1]
 
 
-def _successfactors(url: str, company: str) -> list[JobPosting]:
+def read_successfactors(url: str, company: str) -> list[JobPosting]:
     """GET https://{host}/services/rss/job/ on a SuccessFactors Career Site Builder site.
 
     One call carries every posting with its text and date, across all of the
@@ -158,7 +158,7 @@ def successfactors_portal_board_of(url: str) -> tuple[Board, ...]:
     return (Board(f"https://{host}{SUCCESSFACTORS_PORTAL}?company={quote(tenant)}", tenant),)
 
 
-def _successfactors_portal(url: str, company: str) -> list[JobPosting]:
+def read_successfactors_portal(url: str, company: str) -> list[JobPosting]:
     """GET https://{host}/career?company={tenant}&career_ns=job_listing_summary&resultType=XML
 
     A Career Portal tenant (Moody's: careers.moodys.com is a Radancy site

@@ -70,7 +70,7 @@ def _harri_posting_url(job: dict) -> str | None:
     return f"https://harri.com/{store}/job/{re.sub(r'\s+', '-', words).lower()}"
 
 
-def _harri(url: str, company: str) -> list[JobPosting]:
+def read_harri(url: str, company: str) -> list[JobPosting]:
     """GET https://gateway.harri.com/core/api/v1/profile/slug/{slug}, then
     POST https://gateway.harri.com/core/api/v1/harri_search/search_jobs
 

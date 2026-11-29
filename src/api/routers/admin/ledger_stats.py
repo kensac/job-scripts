@@ -136,19 +136,14 @@ _STATS_COUNTS = ("queries", "unpriced_queries", "cache_write_unknown_queries")
 
 
 def _compute_stats() -> LedgerStats:
-    """Every cut from ONE scan grouped by (day, model, check_type, status).
-
-    It was five full scans, about 9.6 s on a cache miss against production on
-    2026-10-04; one pass measured 3.98 s there. Day is `created_at::date`:
-    created_at is timestamptz since a7c1e9d40b22, and ::date makes the bucket
-    a real calendar day in the session timezone rather than the first ten
-    characters of whatever string the writer produced.
+    """Every cut from ONE pass grouped by (day, model, check_type, status).
 
     Read from the hourly sums (api.ledger_rollup), exact by construction:
     the lifetime scan through model_calls.answers_with_usage took 15 to 33 s
     on production (2026-10-13), and through ledger_rows 116 s at p90. A day
-    is `hour::date`, the answer's own `created_at::date` in any timezone
-    whose offset is whole hours.
+    is `hour::date`, a calendar day in the session timezone, which is the
+    answer's own `created_at::date` in any timezone whose offset is whole
+    hours.
     """
     groups = db.query(
         f"""
@@ -189,8 +184,7 @@ def _compute_stats() -> LedgerStats:
     totals = grouped.shaped(
         LedgerTotals, whole | {"cost_usd": round(float(whole["cost_usd"] or 0), 6)}
     )
-    # Ties in the count had no order in SQL (ORDER BY count alone); the key
-    # breaks them now so the order is at least stable.
+    # Ties in the count break on the key, so the order is stable.
     by_check_type = sorted(
         (
             grouped.shaped(

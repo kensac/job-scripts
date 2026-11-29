@@ -8,9 +8,9 @@ import pytest
 
 from core.fetching import boards
 from core.fetching.boards.clearcompany import (
-    _clearcompany,
     clearcompany_board_of,
     clearcompany_board_on_page,
+    read_clearcompany,
 )
 from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse
@@ -85,7 +85,7 @@ def _serve(monkeypatch, *pages: dict):
 
 def test_clearcompany_reads_a_site_with_its_text(monkeypatch):
     asked = _serve(monkeypatch, _reply([_SALES, _RECRUITER, _TECHNICIAN], 3))
-    sales, recruiter, technician = _clearcompany(_URL, "Musco")
+    sales, recruiter, technician = read_clearcompany(_URL, "Musco")
     assert asked == [(_URL, {"params": {"pageIndex": "0", "pageSize": "1000"}})]
     assert sales.url == (
         "https://musco.clearcompany.com/careers/jobs/24fadb6d-5d65-88d6-8992-724380520d6f"
@@ -105,7 +105,7 @@ def test_clearcompany_pages_until_the_count(monkeypatch):
 
     monkeypatch.setattr(clearcompany, "_CLEARCOMPANY_PAGE", 2)
     asked = _serve(monkeypatch, _reply([_SALES, _RECRUITER], 3), _reply([_TECHNICIAN], 3, 1))
-    assert len(_clearcompany(_URL, "Musco")) == 3
+    assert len(read_clearcompany(_URL, "Musco")) == 3
     assert [kw["params"]["pageIndex"] for _, kw in asked] == ["0", "1"]
 
 
@@ -115,13 +115,13 @@ def test_clearcompany_page_short_of_the_count_is_partial(monkeypatch):
     monkeypatch.setattr(clearcompany, "_CLEARCOMPANY_PAGE", 2)
     _serve(monkeypatch, _reply([_SALES], 3))
     with pytest.raises(PartialPull) as pulled:
-        _clearcompany(_URL, "Musco")
+        read_clearcompany(_URL, "Musco")
     assert len(pulled.value.postings) == 1
 
 
 def test_clearcompany_empty_site_is_empty(monkeypatch):
     _serve(monkeypatch, _reply([], 0))
-    assert _clearcompany(_URL, "Musco") == []
+    assert read_clearcompany(_URL, "Musco") == []
 
 
 @pytest.mark.parametrize(

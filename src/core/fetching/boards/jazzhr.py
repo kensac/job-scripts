@@ -18,7 +18,7 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 
-def _jazzhr(url: str, company: str) -> list[JobPosting]:
+def read_jazzhr(url: str, company: str) -> list[JobPosting]:
     """GET https://app.jazz.co/feeds/export/jobs/{subdomain}
 
     The export feed JazzHR publishes for job boards: one XML document of every

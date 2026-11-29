@@ -1,11 +1,20 @@
-"""Public batch orchestration with provider calls and durable collection."""
+"""Batch model calls: submit waves, read their progress, collect their results.
+
+The public entry points here route each call to the transport of the vendor
+that holds it: OpenAI's file batches (`specs`, `transport`, `collection`),
+Anthropic's Message Batches (`anthropic_batches`) and Gemini's Batch API
+(`gemini_batches`). Scheduled work submits with `submit_batches` and collects
+with `collect_finished_batches` on a later sweep, so no worker waits on a
+provider queue; `run_responses_batch` submits and waits, for the experiment
+runner.
+"""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 import os
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 
 lazy from openai import AsyncOpenAI
 
@@ -137,9 +146,7 @@ async def _run_chunk(
     max_output_tokens: int,
     on_event: BatchEventHook = None,
 ) -> dict[str, BatchResult]:
-    """Submit-and-wait, retained for callers that genuinely need a result in
-    hand. The scheduled paths use submit_batches + collect_finished_batches
-    instead so they do not hold a worker while the provider queues."""
+    """One OpenAI wave of run_responses_batch: submit it and wait for its results."""
     results: dict[str, BatchResult] = {
         spec.custom_id: BatchResult(spec.custom_id) for spec in specs
     }
@@ -226,29 +233,52 @@ async def submit_batches(
     return ids
 
 
+def _by_holder(batch_ids: Iterable[str]) -> dict[str, list[str]]:
+    """Batch ids grouped by the vendor that holds each (holder), in order."""
+    grouped: dict[str, list[str]] = {}
+    for batch_id in batch_ids:
+        grouped.setdefault(holder(batch_id), []).append(batch_id)
+    return grouped
+
+
+async def _vendor_progress[Retrieved](
+    batch_ids: list[str],
+    retrieve: Callable[[str], Awaitable[Retrieved]],
+    read: Callable[[Retrieved], BatchProgress],
+) -> dict[str, BatchProgress]:
+    """Status and counts per batch id from one vendor; an unreadable batch is left out."""
+    progress: dict[str, BatchProgress] = {}
+    for batch_id in batch_ids:
+        try:
+            progress[batch_id] = read(await retrieve(batch_id))
+        except Exception as exc:
+            logger.warning(f"Batch {batch_id} status check failed: {exc}")
+    return progress
+
+
 async def batch_progress(batch_ids: list[str]) -> dict[str, BatchProgress]:
-    out: dict[str, BatchProgress] = {}
-    theirs = [b for b in batch_ids if holder(b) == "anthropic"]
-    google = [b for b in batch_ids if holder(b) == "gemini"]
-    ours = [b for b in batch_ids if holder(b) == "openai"]
-    client = _client() if ours else None
-    if client:
-        out.update(await read_batch_progress(client, ours))
-    claude = anthropic.client() if theirs else None
-    if claude is not None:
-        for batch_id in theirs:
-            try:
-                out[batch_id] = anthropic.progress(await claude.messages.batches.retrieve(batch_id))
-            except Exception as exc:
-                logger.warning(f"Batch {batch_id} status check failed: {exc}")
-    gem = gemini.client() if google else None
-    if gem is not None:
-        for batch_id in google:
-            try:
-                out[batch_id] = gemini.progress(await gem.get(batch_id))
-            except Exception as exc:
-                logger.warning(f"Batch {batch_id} status check failed: {exc}")
-    return out
+    """Provider status and counts per batch id, each asked of the vendor holding
+    it. A batch whose vendor has no key here, or whose status cannot be read, is
+    left out."""
+    held = _by_holder(batch_ids)
+    progress: dict[str, BatchProgress] = {}
+    openai_ids = held.get("openai", [])
+    openai_client = _client() if openai_ids else None
+    if openai_client:
+        progress.update(await read_batch_progress(openai_client, openai_ids))
+    anthropic_ids = held.get("anthropic", [])
+    anthropic_client = anthropic.client() if anthropic_ids else None
+    if anthropic_client is not None:
+        progress.update(
+            await _vendor_progress(
+                anthropic_ids, anthropic_client.messages.batches.retrieve, anthropic.progress
+            )
+        )
+    gemini_ids = held.get("gemini", [])
+    gemini_client = gemini.client() if gemini_ids else None
+    if gemini_client is not None:
+        progress.update(await _vendor_progress(gemini_ids, gemini_client.get, gemini.progress))
+    return progress
 
 
 async def run_responses_batch(
@@ -258,6 +288,10 @@ async def run_responses_batch(
     max_output_tokens: int,
     on_event: BatchEventHook = None,
 ) -> dict[str, BatchResult]:
+    """Submit every request and wait for all of them, for the experiment runner.
+
+    A wave that fails leaves its requests unanswered rather than failing the
+    waves beside it."""
     reason = batch_capabilities.unavailable_reason(model)
     if reason:
         raise ValueError(f"BATCH_UNSUPPORTED: {model}: {reason}")
@@ -349,24 +383,31 @@ async def collect_finished_batches(
     batch, not the request: take what finished, hand the rest back to be
     parked on again.
     """
+    held = _by_holder(batch_ids)
     results: list[BatchResult] = []
     unfinished: list[str] = []
-    theirs = [b for b in batch_ids if holder(b) == "anthropic"]
-    if theirs:
-        done, waiting = await _collect_anthropic(theirs, on_event)
-        results.extend(done)
-        unfinished.extend(waiting)
-    google = [b for b in batch_ids if holder(b) == "gemini"]
-    if google:
-        done, waiting = await _collect_gemini(google, on_event)
-        results.extend(done)
-        unfinished.extend(waiting)
-    batch_ids = [b for b in batch_ids if holder(b) == "openai"]
-    if not batch_ids:
-        return results, unfinished
+    for vendor, collect in (
+        ("anthropic", _collect_anthropic),
+        ("gemini", _collect_gemini),
+        ("openai", _collect_openai),
+    ):
+        if held.get(vendor):
+            done, waiting = await collect(held[vendor], on_event)
+            results.extend(done)
+            unfinished.extend(waiting)
+    return results, unfinished
+
+
+async def _collect_openai(
+    batch_ids: list[str], on_event: BatchEventHook
+) -> tuple[list[BatchResult], list[str]]:
+    """OpenAI results name a request by its custom_id, or by the digest it was
+    sent under (specs.wire_id), which _collect_batch maps back."""
     client = _client()
     if not client:
-        return results, unfinished + batch_ids
+        return [], list(batch_ids)
+    results: list[BatchResult] = []
+    unfinished: list[str] = []
     for batch_id in batch_ids:
         try:
             batch = await client.batches.retrieve(batch_id)
@@ -411,7 +452,7 @@ async def _collect_anthropic(
             collected: dict[str, BatchResult] = {}
             await anthropic.collect(claude, batch, collected, known, create_missing=True)
         except Exception as exc:
-            # Unreadable is unfinished, as for the OpenAI batches above.
+            # Unreadable is unfinished, as for the OpenAI batches.
             logger.warning(f"Batch {batch_id} collection failed: {exc}")
             unfinished.append(batch_id)
             continue
@@ -444,7 +485,7 @@ async def _collect_gemini(
             collected: dict[str, BatchResult] = {}
             await gemini.collect(gem, job, collected, known, create_missing=True)
         except Exception as exc:
-            # Unreadable is unfinished, as for the OpenAI batches above.
+            # Unreadable is unfinished, as for the OpenAI batches.
             logger.warning(f"Batch {batch_id} collection failed: {exc}")
             unfinished.append(batch_id)
             continue

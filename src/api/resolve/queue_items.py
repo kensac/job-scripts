@@ -1,3 +1,9 @@
+"""The rows the resolve queue ranks, one reader per queue kind.
+
+Each reader returns `Ranked` rows carrying only what ordering and counting
+need; `queue_item_rendering` reads the shown columns for one page.
+"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -5,7 +11,7 @@ from typing import Any
 from api import db
 from api.mail import match as mail_match
 from api.mail import pipeline as mail_pipeline
-from api.resolve.choice_policy import _choice
+from api.resolve.choice_policy import offered_choice
 from api.resolve.contracts import (
     ACTION_ITEM,
     MARK_DONE,
@@ -13,12 +19,11 @@ from api.resolve.contracts import (
     UNCONFIRMED_MATCH,
     UNMATCHED_MESSAGE,
 )
-from api.resolve.queue_item_rendering import build as build
 from api.resolve.queue_types import QueueEvent, Ranked
 from api.resolve.ranking import (
     RANK_ATTACHABLE,
     RANK_MOVES_STAGE,
-    rank,
+    message_rank,
 )
 
 # Job-related event kinds eligible for the queue (excludes not_job_related).
@@ -111,7 +116,7 @@ def message_items(
         out.append(
             Ranked(
                 UNMATCHED_MESSAGE,
-                rank(row["kind"], candidates, events),
+                message_rank(row["kind"], candidates, events),
                 row["sent_at"],
                 {**row, "candidates": candidates},
             )
@@ -229,7 +234,7 @@ def action_items(owner_id: int, events: dict[int, list[QueueEvent]]) -> list[Ran
                 "due_at": ask.due_at,
                 "settles_on": ask.settles_on,
             },
-            "choices": [_choice(MARK_DONE, "Done")],
+            "choices": [offered_choice(MARK_DONE, "Done")],
         }
         items.append(Ranked(ACTION_ITEM, RANK_ATTACHABLE, ask.sent_at, item))
     return items

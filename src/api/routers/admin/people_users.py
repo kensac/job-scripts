@@ -91,8 +91,8 @@ def list_users(
 ) -> UserLedger:
     limit = max(1, min(limit, 200))
     sorts = sorting.parse(sort, dir, _USERS_SORTABLE, "last_seen_at")
-    # ids= is a bulk lookup: the queue page names workers' tasks by user and
-    # was walking up to 40 pages to build that map. Ids that are not integers
+    # ids= is a bulk lookup, so a page naming many people (the queue names
+    # each task's user) reads them in one request. Ids that are not integers
     # are ignored rather than refused, so a malformed selection returns what
     # it can.
     wanted = scoping.user_ids(ids)
@@ -119,9 +119,6 @@ def list_users(
     return UserLedger(
         users=rows[:limit],
         has_more=len(rows) > limit,
-        # Echoed and enumerated for the same reason as /admin/jobs: the page
-        # renders the active sort without duplicating the default and never
-        # has to guess the accepted keys.
         sort=sorts[0]["key"],
         dir=sorts[0]["dir"],
         sorts=sorts,
@@ -260,10 +257,6 @@ def user_detail(user_id: int, user: AuthedUser = Depends(require_admin)) -> User
     )
     if not profile:
         raise refuse(404, "NOT_FOUND", "unknown user")
-    # The Users page showed a weekly token total one click from a page showing
-    # a 5,000,000 budget, with nothing saying which cap applied to whom - which
-    # invited the reading that the owner was over budget when his group is
-    # uncapped. Resolve it here rather than leaving the UI to infer.
     member_groups = profile.groups
     owner_key, weekly_cap = budget.owner_budget(member_groups)
     uploads = db.query_one_as(

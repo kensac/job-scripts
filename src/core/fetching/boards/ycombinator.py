@@ -58,7 +58,7 @@ def ycombinator_employer_site(url: str, text: str) -> str | None:
     return site if urlparse(site).scheme in ("http", "https") else None
 
 
-def _ycombinator(url: str, company: str) -> list[JobPosting]:
+def read_ycombinator(url: str, company: str) -> list[JobPosting]:
     """GET https://www.ycombinator.com/companies/{slug}/jobs
 
     The page is server rendered with every open posting the company

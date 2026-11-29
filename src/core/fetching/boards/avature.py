@@ -15,7 +15,7 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 
-def _avature(url: str, company: str) -> list[JobPosting]:
+def read_avature(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.avature.net/[{locale}/]{portal}/{search page}
 
     The listings URL is the tenant's own search page (SearchJobs at Bloomberg,

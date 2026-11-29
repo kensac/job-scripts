@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from core.fetching import boards
-from core.fetching.boards.careerplug import _careerplug, careerplug_board_of
+from core.fetching.boards.careerplug import careerplug_board_of, read_careerplug
 from core.fetching.boards.common import PartialPull
 
 _HOST = "ellie-careers.careerplug.com"
@@ -105,7 +105,7 @@ def test_careerplug_reads_every_page_the_pager_names(monkeypatch):
         _page([_CLINIC, _LICSW], _pager(1, 2)),
         _page([_THERAPIST], _pager(2, 2)),
     )
-    clinic, licsw, therapist = _careerplug(_URL, "Ellie Mental Health")
+    clinic, licsw, therapist = read_careerplug(_URL, "Ellie Mental Health")
     assert [a.get("params") for a in asked] == [None, {"page": "2"}]
     assert clinic.url == f"https://{_HOST}/jobs/3555479"
     assert clinic.title == "Clinic Director - Mental Health Operations & Clinical Leadership"
@@ -123,7 +123,7 @@ def test_careerplug_list_of_one_page_has_no_pager(monkeypatch):
     host = "legaleaseplan.apscareerportal.com"
     row = _row("2665785", "Junior Software Developer", "Houston, TX", "Houston-TX", None)
     asked = _serve(monkeypatch, _page([row]))
-    (posting,) = _careerplug(f"https://{host}/jobs", "LegalEase")
+    (posting,) = read_careerplug(f"https://{host}/jobs", "LegalEase")
     assert len(asked) == 1
     assert posting.url == f"https://{host}/jobs/2665785"
     assert posting.locations == ["Houston, TX"]
@@ -138,7 +138,7 @@ def test_careerplug_short_middle_page_is_partial(monkeypatch):
         _page([], _pager(3, 3)),
     )
     with pytest.raises(PartialPull) as pulled:
-        _careerplug(_URL, "Ellie Mental Health")
+        read_careerplug(_URL, "Ellie Mental Health")
     assert len(pulled.value.postings) == 3
 
 
@@ -150,7 +150,7 @@ def test_careerplug_posting_seen_twice_is_partial(monkeypatch):
         _page([_LICSW], _pager(2, 2)),
     )
     with pytest.raises(PartialPull) as pulled:
-        _careerplug(_URL, "Ellie Mental Health")
+        read_careerplug(_URL, "Ellie Mental Health")
     assert [p.url.rsplit("/", 1)[1] for p in pulled.value.postings] == ["3555479", "3708560"]
 
 
@@ -158,7 +158,7 @@ def test_careerplug_missing_tenant_fails(monkeypatch):
     # A tenant that does not exist redirects to the platform's sign in.
     _serve(monkeypatch, "<html>Sign in</html>", landed="https://app.careerplug.com/user/sign_in")
     with pytest.raises(ValueError, match="no CareerPlug tenant"):
-        _careerplug("https://no-such-tenant.careerplug.com/jobs", "Nobody")
+        read_careerplug("https://no-such-tenant.careerplug.com/jobs", "Nobody")
 
 
 @pytest.mark.parametrize(

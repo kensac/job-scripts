@@ -8,7 +8,7 @@ import pytest
 
 from core.fetching import boards
 from core.fetching.boards.common import PartialPull
-from core.fetching.boards.talentlyft import _talentlyft, talentlyft_board_of
+from core.fetching.boards.talentlyft import read_talentlyft, talentlyft_board_of
 
 _URL = "https://parcil-safety.talentlyft.com/"
 _LIST = "https://parcil-safety.talentlyft.com/JobList"
@@ -75,7 +75,7 @@ def _serve(monkeypatch, *bodies: str):
 
 def test_talentlyft_reads_the_list_to_a_page_with_no_card(monkeypatch):
     asked = _serve(monkeypatch, _SITE, _fragment(_HEAD, _LEAD), _EMPTY)
-    head, lead = _talentlyft(_URL, "Parcil Safety")
+    head, lead = read_talentlyft(_URL, "Parcil Safety")
     assert [url for url, _ in asked] == [_URL, _LIST, _LIST]
     params = asked[1][1]
     assert params is not None
@@ -93,13 +93,13 @@ def test_talentlyft_reads_the_list_to_a_page_with_no_card(monkeypatch):
 
 def test_talentlyft_empty_board_is_empty(monkeypatch):
     _serve(monkeypatch, _SITE, _EMPTY)
-    assert _talentlyft(_URL, "Parcil Safety") == []
+    assert read_talentlyft(_URL, "Parcil Safety") == []
 
 
 def test_talentlyft_repeated_card_is_a_partial_pull(monkeypatch):
     _serve(monkeypatch, _SITE, _fragment(_HEAD), _fragment(_HEAD, _LEAD))
     with pytest.raises(PartialPull) as pulled:
-        _talentlyft(_URL, "Parcil Safety")
+        read_talentlyft(_URL, "Parcil Safety")
     assert [p.title for p in pulled.value.postings] == [
         "Founding Head of B2B Sales and Partnerships"
     ]
@@ -111,13 +111,13 @@ def test_talentlyft_card_without_a_title_fails_the_pull(monkeypatch):
     )
     _serve(monkeypatch, _SITE, _fragment(card))
     with pytest.raises(ValueError):
-        _talentlyft(_URL, "Parcil Safety")
+        read_talentlyft(_URL, "Parcil Safety")
 
 
 def test_talentlyft_site_without_its_settings_fails_the_pull(monkeypatch):
     _serve(monkeypatch, "<html><body>Parcil Safety | Error</body></html>")
     with pytest.raises(ValueError):
-        _talentlyft(_URL, "Parcil Safety")
+        read_talentlyft(_URL, "Parcil Safety")
 
 
 @pytest.mark.parametrize(

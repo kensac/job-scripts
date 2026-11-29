@@ -1,3 +1,5 @@
+"""A person's decision history, read from the append-only logs that hold it."""
+
 from __future__ import annotations
 
 from typing import Any

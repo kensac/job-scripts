@@ -46,7 +46,7 @@ def _hirebridge_posted(text: str | None) -> int:
     return int(day.timestamp())
 
 
-def _hirebridge(url: str, company: str) -> list[JobPosting]:
+def read_hirebridge(url: str, company: str) -> list[JobPosting]:
     """GET https://hbapi.hirebridge.com/careercenter/v2/GetJobListings?cid={cid}&language=en&startrow=&endrow=
 
     The call the career center makes: a JSON string whose content is the

@@ -1,3 +1,5 @@
+"""The resolve queue: every row a person could decide, ranked, then paged."""
+
 from __future__ import annotations
 
 import datetime
@@ -13,16 +15,16 @@ from api.resolve.contracts import (
     UNCONFIRMED_MATCH,
     UNMATCHED_MESSAGE,
 )
+from api.resolve.queue_item_rendering import build
 from api.resolve.queue_items import (
-    Ranked,
     action_items,
-    build,
     current_rows,
     events_by_application,
     match_items,
     message_items,
     proposal_items,
 )
+from api.resolve.queue_types import Ranked
 from api.resolve.ranking import RANK_LABELS
 
 _EPOCH = datetime.datetime.min.replace(tzinfo=datetime.UTC)

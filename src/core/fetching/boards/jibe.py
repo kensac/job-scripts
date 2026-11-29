@@ -21,7 +21,7 @@ from core.fetching.posting import JobPosting
 _JIBE_PAGE = 100
 
 
-def _jibe(url: str, company: str) -> list[JobPosting]:
+def read_jibe(url: str, company: str) -> list[JobPosting]:
     """GET https://{careers site}/api/jobs?limit=100&page={n}
 
     iCIMS's hosted career sites (Jibe). page= is one-based (page=0 is a 422),
