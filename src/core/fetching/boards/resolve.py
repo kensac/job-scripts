@@ -546,7 +546,6 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--pace", type=float, default=_SURVEY_PACE, help="seconds per host")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", stream=sys.stderr)
-    logging.getLogger("urllib3").setLevel(logging.ERROR)
     rows = _read_rows(args.csv)
     labels = {i: label for i, (_, _, label) in enumerate(rows)}
     resolved = resolve_many([(n, u) for n, u, _ in rows], workers=args.workers, pace=args.pace)
