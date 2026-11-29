@@ -64,6 +64,8 @@ def drop_unchanged(rows: list[dict[str, Any]], *, table: str, limit: int) -> lis
 
 
 def content_is_current(url: str, content_row_id: int | None) -> bool:
+    """True when `content_row_id` is still the url's current page text row,
+    so an answer computed from it has not been overtaken by a newer scrape."""
     if content_row_id is None:
         return False
     row = db.query_one(
