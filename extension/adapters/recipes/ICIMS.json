@@ -1,12 +1,7 @@
 {
   "name": "ICIMS",
   "matches": [
-    "https://*.icims.com/jobs/candidate*",
-    "https://*.icims.com/jobs/*/*/candidate*",
-    "https://*.icims.com/jobs/*/*/form*",
-    "https://*.icims.com/jobs/*/*/questions*",
-    "https://*.icims.com/jobs/*/*/eeo*",
-    "https://*.icims.com/jobs/*/*/job*",
+    "https://*.icims.com/jobs/*",
     "https://*.icims.com/forms*",
     "https://*.jibeapply.com/jobs/candidate*",
     "https://*.jibeapply.com/jobs/*/*/candidate*",
@@ -4721,5 +4716,9 @@
       "UP": "Uttar Pradesh",
       "WB": "West Bengal"
     }
-  }
+  },
+  "urlsExcluded": [
+    "*://*.icims.com/jobs/search*",
+    "*://*.icims.com/jobs/intro*"
+  ]
 }
