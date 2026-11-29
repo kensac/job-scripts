@@ -27,6 +27,7 @@ from api.board import visibility
 from api.budget import load_config
 from api.model_calls import Payer
 from core import catalog
+from core.batch import BatchSpec, structured_response_spec
 from core.shapes import APPLICATION_TASK
 from core.store import get_content
 from tasks import batch_policy
@@ -50,6 +51,10 @@ PURPOSE = application_writes.PURPOSE
 def ensure_answer_rows(
     user_id: int, job_id: int, questions: list[dict[str, Any]], *, task_id: int | None = None
 ) -> None:
+    """An answer row for each form question (key, label, required), its
+    question text kept current. A row whose question text changed moves to a
+    new draft revision, unless task `task_id` holds the reservation for its
+    current revision."""
     with db.transaction():
         # Admission locks job -> task -> answers. Inserts also acquire a job
         # foreign-key lock, so take that first rather than after answer locks.
@@ -59,13 +64,13 @@ def ensure_answer_rows(
             if task_id
             else None
         )
-        requests = (task["payload"].get("draft_requests") or {}) if task else {}
+        reserved = (task["payload"].get("draft_requests") or {}) if task else {}
         db.query(
             "SELECT id FROM application_answers WHERE user_id = %s AND job_id = %s ORDER BY id FOR UPDATE",
             (user_id, job_id),
         )
-        for q in sorted(questions, key=lambda value: value["key"]):
-            owned_revision = requests.get(f"{job_id}|{q['key']}", {}).get("revision")
+        for question in sorted(questions, key=lambda value: value["key"]):
+            owned_revision = reserved.get(f"{job_id}|{question['key']}", {}).get("revision")
             db.execute(
                 """
                 INSERT INTO application_answers (user_id, job_id, key, question, source, required)
@@ -78,7 +83,14 @@ def ensure_answer_rows(
                             THEN application_answers.draft_revision + 1
                             ELSE application_answers.draft_revision END
                 """,
-                (user_id, job_id, q["key"], q["label"], bool(q.get("required")), owned_revision),
+                (
+                    user_id,
+                    job_id,
+                    question["key"],
+                    question["label"],
+                    bool(question.get("required")),
+                    owned_revision,
+                ),
             )
 
 
@@ -96,25 +108,30 @@ def _set_draft_progress(task_id: int, label: str, minimum_total: int) -> None:
 
 
 async def _batch_drafts(
-    task_id: int, user_id: int, specs: list, kind: str, *, resumed: bool
+    task_id: int, user_id: int, specs: list[BatchSpec], kind: str, *, resumed: bool
 ) -> int:
+    """Submits `specs` as one batch, or collects the task's parked one, and
+    applies each draft to its reserved generation. Returns how many were
+    written."""
     results, chosen = await run_batched(
         task_id, APPLICATION_TASK, specs, payer=Payer(user_id=user_id)
     )
     done = 0
-    for res in results:
-        with consume_result(task_id, res) as receipt:
+    for result in results:
+        with consume_result(task_id, result) as receipt:
             if not receipt.pending:
                 continue
             parsed = None
-            if res.error or not res.text:
-                logger.warning("application draft %s: %s", res.custom_id, res.error or "empty")
+            if result.error or not result.text:
+                logger.warning(
+                    "application draft %s: %s", result.custom_id, result.error or "empty"
+                )
             else:
                 try:
-                    parsed = Draft.model_validate_json(res.text)
+                    parsed = Draft.model_validate_json(result.text)
                 except ValueError:
-                    logger.warning("application draft %s: unparsable", res.custom_id)
-            request = res.request.context if res.request is not None else None
+                    logger.warning("application draft %s: unparsable", result.custom_id)
+            request = result.request.context if result.request is not None else None
             if request is None:
                 # Earlier submissions may have an original task reservation
                 # without a full request snapshot. Never invent a generation.
@@ -122,14 +139,14 @@ async def _batch_drafts(
                     "SELECT payload->'draft_requests' AS requests FROM tasks WHERE id = %s",
                     (task_id,),
                 )
-                request = ((task or {}).get("requests") or {}).get(res.custom_id)
+                request = ((task or {}).get("requests") or {}).get(result.custom_id)
             receipt.outcome = application_writes.apply_result(
                 user_id,
                 request,
                 parsed.answer if parsed is not None else None,
-                ai.batch_usage(res.usage),
+                ai.batch_usage(result.usage),
                 "owner",
-                res.model if resumed else chosen.model,
+                result.model if resumed else chosen.model,
                 kind,
                 batched=True,
             )
@@ -138,12 +155,67 @@ async def _batch_drafts(
 
 
 def _scheduled_config(task_id: int, user_id: int) -> ai.AIConfig:
-    _, cfg = load_config(user_id)
-    if cfg.key_source == "owner":
+    _, config = load_config(user_id)
+    if config.key_source == "owner":
         # Application batches resolve APPLICATION_TASK independently of the
         # person's interactive model; only credential transport gates this run.
-        batch_policy.require_transport(task_id, cfg)
-    return cfg
+        batch_policy.require_transport(task_id, config)
+    return config
+
+
+def _draft_requests(
+    task_id: int, user_id: int, rows: list[dict[str, Any]], resume: str
+) -> list[BatchSpec]:
+    """One request per row this task holds the reservation for, keyed
+    "job_id|key" (a key never carries a bar), with the reservation as its
+    context."""
+    text = instructions(writing_style(user_id))
+    postings: dict[str, str] = {}
+    specs = []
+    reserved = application_writes.reserve_task(task_id, user_id, rows)
+    for row in rows:
+        request = reserved.get(f"{row['job_id']}|{row['key']}")
+        if request is None:
+            continue
+        if row["url"] not in postings:
+            postings[row["url"]] = get_content(row["url"]) or ""
+        specs.append(
+            structured_response_spec(
+                f"{row['job_id']}|{row['key']}",
+                text,
+                question_input(
+                    request["question"], row["company"], row["title"], postings[row["url"]], resume
+                ),
+                Draft,
+                context=request,
+            )
+        )
+    return specs
+
+
+async def _draft_live(
+    task_id: int, user_id: int, specs: list[BatchSpec], config: ai.AIConfig, kind: str
+) -> int:
+    """One live call per request, on the person's own key: it has no batch
+    endpoint we can bill to them, so drafts run the way their filters do.
+    Returns how many drafts were written."""
+    done = 0
+    for spec in specs:
+        with budget.record_parse_failures(user_id, config.key_source, PURPOSE, config.model):
+            parsed, usage = await ai.parse(config, spec.instructions, spec.input, Draft)
+        done += application_writes.record_result(
+            task_id,
+            user_id,
+            spec.custom_id,
+            parsed.answer if parsed is not None else None,
+            usage,
+            config.key_source,
+            config.model,
+            kind,
+            batched=False,
+        )
+        _set_draft_progress(task_id, "drafting", len(specs))
+    return done
 
 
 async def draft_rows(
@@ -158,70 +230,27 @@ async def draft_rows(
     """Write a draft for each row (job_id, url, company, title, key,
     question), for one person, from their resume and style: one half-price
     batch on the fleet's key, or live one at a time on their own. Returns
-    how many drafts were written. Scheduled callers require batch transport on the shared key.
-    Safe to run again from the top: a resumed
-    task collects its original results and applies only its own generations."""
-    from core.batch import structured_response_spec
-
+    how many drafts were written. Scheduled callers require batch transport
+    on the shared key. Safe to run again from the top: a resumed task
+    collects its original results and applies only its own generations."""
     if has_batch_work(task_id):
         return await _batch_drafts(task_id, user_id, [], kind, resumed=True)
-    cfg = _scheduled_config(task_id, user_id) if scheduled else None
+    config = _scheduled_config(task_id, user_id) if scheduled else None
     resume = resume_text(user_id, resume_id)
     if not resume:
         raise RuntimeError("no resume on file; add one under settings first")
-    text = instructions(writing_style(user_id))
-    postings: dict[str, str] = {}
-    specs = []
-    reserved = application_writes.reserve_task(task_id, user_id, rows)
-    for r in rows:
-        # job first, then the key: a key never carries a bar.
-        request = reserved.get(f"{r['job_id']}|{r['key']}")
-        if request is None:
-            continue
-        if r["url"] not in postings:
-            postings[r["url"]] = get_content(r["url"]) or ""
-        specs.append(
-            structured_response_spec(
-                f"{r['job_id']}|{r['key']}",
-                text,
-                question_input(
-                    request["question"], r["company"], r["title"], postings[r["url"]], resume
-                ),
-                Draft,
-                context=request,
-            )
-        )
+    specs = _draft_requests(task_id, user_id, rows, resume)
     if not specs:
         return 0
-    if cfg is None:
-        _, cfg = load_config(user_id)
-    total = len(specs)
-    done = 0
-    if cfg.key_source == "owner" and cfg.provider == "openai":
+    if config is None:
+        _, config = load_config(user_id)
+    if config.key_source == "owner" and config.provider == "openai":
         # The fleet's sanctioned writer, overridable from the task screen like
         # any other step; the tokens are the person's, booked below, so the
         # standard caller is told not to book them against the fleet as well.
-        _set_draft_progress(task_id, f"{total} draft(s) submitted (half price)", total)
-        done = await _batch_drafts(task_id, user_id, specs, kind, resumed=False)
-    else:
-        # A person's own key has no batch endpoint we can bill to them; one
-        # live call per question, the way their filters run.
-        for spec in specs:
-            with budget.record_parse_failures(user_id, cfg.key_source, PURPOSE, cfg.model):
-                parsed, usage = await ai.parse(cfg, spec.instructions, spec.input, Draft)
-            done += application_writes.record_result(
-                task_id,
-                user_id,
-                spec.custom_id,
-                parsed.answer if parsed is not None else None,
-                usage,
-                cfg.key_source,
-                cfg.model,
-                kind,
-                batched=False,
-            )
-            _set_draft_progress(task_id, "drafting", total)
-    return done
+        _set_draft_progress(task_id, f"{len(specs)} draft(s) submitted (half price)", len(specs))
+        return await _batch_drafts(task_id, user_id, specs, kind, resumed=False)
+    return await _draft_live(task_id, user_id, specs, config, kind)
 
 
 async def handle_application_draft(task_id: int, payload: dict[str, Any]) -> None:
