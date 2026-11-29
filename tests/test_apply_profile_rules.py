@@ -195,6 +195,39 @@ def test_a_yes_no_question_about_a_place_is_not_answered_with_the_place(client, 
     assert got["prev"] == ("", None, None)
 
 
+def test_a_fact_the_reader_names_is_the_profile_not_an_earlier_forms_answer(client, user_headers):
+    """The bank remembers what an earlier form was given under a label. A
+    field the reader identified by its structure (Ashby's location system
+    field) is the profile's fact, so it takes the profile's current value
+    even where the bank holds an older answer for the same label. A field
+    identified only by its label still takes the person's banked answer."""
+    uid = user_id_for_subject("test-user")
+    client.put(
+        "/v1/user/profile",
+        json={**ada_profile(), "city": "Jersey City", "state": "NJ", "country": "United States"},
+        headers=user_headers,
+    )
+    db.execute(
+        "INSERT INTO application_answer_bank (user_id, label, label_norm, kind, value) VALUES "
+        "(%s, 'Location', 'location', 'select', 'State College, Pennsylvania, United States')",
+        (uid,),
+    )
+    fields = [
+        {"key": "named", "label": "Location", "kind": "select", "fact": "location"},
+        {"key": "label:Location", "label": "Location", "kind": "select"},
+    ]
+    got = {
+        f["key"]: (f["rung"], f["value"])
+        for f in client.post(
+            "/v1/user/apply/resolve",
+            json={"url": "https://jobs.ashbyhq.com/x/a/application", "fields": fields},
+            headers=user_headers,
+        ).json()["fields"]
+    }
+    assert got["named"] == ("profile", "Jersey City, NJ, United States | Jersey City | NJ")
+    assert got["label:Location"] == ("bank", "State College, Pennsylvania, United States")
+
+
 def test_a_consent_paragraph_is_a_label_too(client, user_headers):
     """A Lever consent card's label is the whole certification paragraph, 600
     characters; the 500 cap answered the extension with a 422 on a live form

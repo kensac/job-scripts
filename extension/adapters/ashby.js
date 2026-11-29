@@ -21,6 +21,11 @@ export function createAdapter(context) {
   const EDU_ADD = 'button[class*="repeatableEducationAddButton"]';
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const sleep = (ms) => context.operation.sleep(ms);
+  // Ashby's system fields keep their path on every form, so the reader names
+  // their fact and the label is not read for them. The location question
+  // is worded "Location", "Where are you currently located?" or "Where do
+  // you plan on working from (for payroll tax purposes)?".
+  const FACT_BY_PATH = { _systemfield_name: "full_name", _systemfield_email: "email", _systemfield_location: "location" };
 
   const keydown = (el, key, keyCode) =>
     el.dispatchEvent(new KeyboardEvent("keydown", { key, code: key, keyCode, bubbles: true }));
@@ -122,7 +127,7 @@ export function createAdapter(context) {
       else if (isAuto(ctl) && box.tagName === "FIELDSET") options = await listOptions(ctl);
       out.push({
         key: keyOf(box, ctl, text),
-        fact: ctl?.id === "_systemfield_name" ? "full_name" : null,
+        fact: FACT_BY_PATH[box.getAttribute("data-field-path") || ctl?.id] || null,
         label: text,
         kind,
         required: required(box),
