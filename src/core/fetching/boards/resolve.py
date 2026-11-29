@@ -329,6 +329,13 @@ def _unsupported_on_page(text: str) -> str | None:
     return named.most_common(1)[0][0] if named else None
 
 
+def _platform_site(host: str) -> bool:
+    """Whether a host is a reader platform's own site rather than a tenant's."""
+    host = host.lower()
+    platform = _on(host, _PLATFORM_DOMAINS)
+    return bool(platform) and (host == platform or host.split(".")[0] in _PLATFORM_SITES)
+
+
 def _tenant_links(text: str) -> list[str]:
     """The page's links to a reader's platform on a tenant's own host that
     name no board by themselves: a tenant whose id only its own page
@@ -338,8 +345,7 @@ def _tenant_links(text: str) -> list[str]:
     found: dict[str, None] = {}
     for link in _page_links(text):
         host = urlparse(link).netloc.lower()
-        platform = _on(host, _PLATFORM_DOMAINS)
-        if not platform or host == platform or host.split(".")[0] in _PLATFORM_SITES:
+        if not _on(host, _PLATFORM_DOMAINS) or _platform_site(host):
             continue
         if not boards_of(link):
             found.setdefault(link.split("#", 1)[0], None)
@@ -539,6 +545,11 @@ def _from_page(url: str, company: str, *, own_site: bool = True) -> Resolution:
         linked = _fetch_page(link)
         if isinstance(linked, str):
             continue
+        # A link that lands on a platform's own site (a bare ats.rippling.com
+        # redirects to Rippling's marketing pages, which link Rippling's own
+        # boards: citrine.io, 2026-11-28) names no board of this employer's.
+        if _platform_site(urlparse(linked[0]).netloc) and not boards_of(linked[0]):
+            continue
         texts.append(linked[1])
         found = _from_board_page(url, linked[0], linked[1], "linked page", company, own_site)
         if found:
@@ -588,8 +599,7 @@ def resolve_board(url: str, company: str = "") -> Resolution:
     unsupported = _on(host, _UNSUPPORTED_ATS)
     if unsupported:
         return Resolution(url, reason=Reason.UNSUPPORTED, detail=_UNSUPPORTED_ATS[unsupported])
-    platform = _on(host, _PLATFORM_DOMAINS)
-    if platform and (host == platform or host.split(".")[0] in _PLATFORM_SITES):
+    if _platform_site(host):
         login = _LOGIN_PATH.search(f"{parsed.path}?{parsed.query}")
         return Resolution(url, reason=Reason.LOGIN if login else Reason.PLATFORM_NO_TENANT)
     return _from_page(url, company)
