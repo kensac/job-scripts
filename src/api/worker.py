@@ -15,7 +15,6 @@ import datetime
 import logging
 import os
 import signal
-import socket
 import threading
 import time
 from queue import SimpleQueue
@@ -36,6 +35,7 @@ from api.worker_lifecycle.claims import EXCLUDE_KINDS, WORKER_KINDS
 from api.worker_lifecycle.claims import _kinds_clause as _kinds_clause
 from api.worker_lifecycle.execution import _is_transient as _is_transient
 from core import pool
+from core.env import WORKER_NAME
 from tasks import HANDLERS as HANDLERS
 from tasks.runtime import (
     AdaptiveLimiter,
