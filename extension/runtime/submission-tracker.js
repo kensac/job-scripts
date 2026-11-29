@@ -8,7 +8,7 @@ const CONFIRMATION_OVERDUE_MS = 30000;
 const WATCH_INTERVAL_MS = 700;
 // The ATS's own words for a received application, read when the reader has
 // no submitted() signal of its own for the page.
-const CONFIRMED = /thank you for (applying|your application)|application (has been )?(received|submitted)|we('ve| have) received your application|we got your application|successfully submitted/i;
+const CONFIRMED = /thanks? (you )?for (applying|your application)|application (has been )?(received|submitted)|we('ve| have) received your application|we got your application|successfully submitted/i;
 
 // The person's submission attempt: armed by their own click or form submit,
 // watched until the ATS confirms it, then recorded by the background worker.

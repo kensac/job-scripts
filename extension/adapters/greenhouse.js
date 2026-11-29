@@ -361,9 +361,15 @@ export function createAdapter(context) {
   }
 
   const submitButton = () => document.querySelector(`${FORM} button[type=submit]`);
-  // The confirmation Greenhouse shows in place of the form.
+  // The confirmation Greenhouse shows in place of the form. A received
+  // application lands on <job>/confirmation with a .confirmation block whose
+  // words are the employer's own: Avante's read "Thanks for applying to
+  // Avante!" (report 157, 2026-11-29), which the wording check missed.
   const submitted = () =>
-    !document.querySelector(FORM)?.getClientRects().length && /thank you for applying|application has been submitted|application received/i.test(document.body.innerText);
+    !document.querySelector(FORM)?.getClientRects().length &&
+    (/\/confirmation\/?$/.test(location.pathname) ||
+      !!document.querySelector(".confirmation__content, main .confirmation") ||
+      /thanks? (you )?for applying|application has been submitted|application received/i.test(document.body.innerText));
 
   return {
     host: "greenhouse",

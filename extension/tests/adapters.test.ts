@@ -187,3 +187,28 @@ test("Greenhouse still reads an uploaded resume after the page drops its file in
   assert.equal(adapter.current(fields.find(f => f.key === "cover_letter")!), "");
   await window.happyDOM.close();
 });
+
+// Avante's confirmation page as captured in report 157 (2026-11-29), its
+// links and logo trimmed. Its words match no generic thank-you phrase.
+const AVANTE_CONFIRMATION = '<main class="main font-secondary"><div class="confirmation"><div class="image-container"><img alt="Avante Logo" class="logo"></div>' +
+  '<div class="confirmation__content"><div><div class="body"><span><h1>Thanks for applying to Avante!</h1>' +
+  "<p>Your application is in, and a real person on our team will read it. If it looks like a match, someone from our Talent Acquisition team will be in touch.</p></span></div>" +
+  '<div class="confirmation__links"><a href="https://job-boards.greenhouse.io/avante" target="_top" class="btn btn--pill">View more jobs at Avante</a>' +
+  '<a class="link" target="_top" href="https://job-boards.greenhouse.io/avante/jobs/4502314009">Back to job post</a></div></div></div></main>';
+
+for (const url of [
+  "https://job-boards.greenhouse.io/avante/jobs/4502314009/confirmation",
+  "https://job-boards.greenhouse.io/embed/job_app/confirmation?for=avante&token=4502314009",
+]) {
+  test(`Greenhouse's confirmation page is a submitted application: ${new URL(url).pathname}`, async () => {
+    const { window, context } = dom(AVANTE_CONFIRMATION, url);
+    assert.equal(greenhouse(context).submitted(), true);
+    await window.happyDOM.close();
+  });
+}
+
+test("Greenhouse's application form is not a confirmation", async () => {
+  const { window, context } = dom('<form id="application-form"><label for="first_name">First Name</label><input id="first_name"></form>', "https://job-boards.greenhouse.io/avante/jobs/4502314009");
+  assert.equal(greenhouse(context).submitted(), false);
+  await window.happyDOM.close();
+});
