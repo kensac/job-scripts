@@ -125,9 +125,10 @@ def _never_produced_sources() -> list[dict[str, Any]]:
 
 
 def _feed_and_pattern_anomalies() -> list[dict[str, Any]]:
-    # The fetch succeeding and returning nothing, or a title pattern that
-    # admits nothing. Only for a board that has produced before: a board
-    # that never has is 'never produced' on the admin list, not an alert.
+    """A fetch that succeeded and returned nothing, or a title pattern that
+    admits every title or none, judged on each board's latest ingest of the
+    last day. Only for a board that has produced before: a board that never
+    has is 'never produced' on the admin list, not an alert."""
     found: list[dict[str, Any]] = []
     for r in db.query(
         f"""
