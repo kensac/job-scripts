@@ -20,15 +20,11 @@ from tasks.runtime import SCRAPE_CONCURRENCY, AdaptiveLimiter, cancelled, set_pr
 logger = logging.getLogger(__name__)
 
 
-async def handle_fetch_missing_content(task_id: int, payload: dict[str, Any]) -> None:
-    """Jobs nobody ever scraped are invisible to every AI check. They can't be
-    verified, filtered, or comp-extracted. This walks that backlog newest-first
-    and caches their pages; the existing sweeps then pick them up for free.
-    Self-limiting: once every job has content it finds nothing and costs
-    nothing."""
-
-    cap = max(1, payload.get("limit") or db.get_config("content_backfill_per_cycle"))
-    rows = db.query(
+def _backlog(cap: int) -> list[dict[str, Any]]:
+    """Up to `cap` available postings with no page text, freshest first,
+    leaving out those fetched within the retry window, parked after empty
+    fetches, or reported gone by their board."""
+    return db.query(
         f"""
         SELECT j.url, j.company, j.title FROM jobs j
         WHERE {catalog.IS_AVAILABLE.format(job="j")}
@@ -72,6 +68,15 @@ async def handle_fetch_missing_content(task_id: int, payload: dict[str, Any]) ->
             **screening.PARAMS,
         },
     )
+
+
+async def handle_fetch_missing_content(task_id: int, payload: dict[str, Any]) -> None:
+    """Walks the backlog of postings nobody ever scraped and caches their
+    pages, so the verification, filter and pay sweeps reach them.
+    Self-limiting: once every posting has content it finds nothing and costs
+    nothing."""
+    cap = max(1, payload.get("limit") or db.get_config("content_backfill_per_cycle"))
+    rows = _backlog(cap)
     if not rows:
         set_progress(task_id, 0, 0, "no content gaps")
         return
@@ -79,40 +84,40 @@ async def handle_fetch_missing_content(task_id: int, payload: dict[str, Any]) ->
     done = fetched = 0
     scrape_sem = asyncio.Semaphore(SCRAPE_CONCURRENCY)
 
-    async def one(r: dict[str, Any]) -> bool:
+    async def fetch(row: dict[str, Any]) -> bool:
         content, _closure = await verdicts.refresh_content(
-            r["url"],
-            company=r["company"],
-            job_title=r["title"],
+            row["url"],
+            company=row["company"],
+            job_title=row["title"],
             context="content-backfill",
             scrape_sem=scrape_sem,
         )
         return bool(content)
 
     limiter = AdaptiveLimiter()
-    idx = 0
-    pending: dict[asyncio.Task, dict[str, Any]] = {}
-    while idx < total or pending:
-        while idx < total and len(pending) < limiter.limit:
-            pending[asyncio.create_task(one(rows[idx]))] = rows[idx]
-            idx += 1
+    next_row = 0
+    pending: dict[asyncio.Task[bool], dict[str, Any]] = {}
+    while next_row < total or pending:
+        while next_row < total and len(pending) < limiter.limit:
+            pending[asyncio.create_task(fetch(rows[next_row]))] = rows[next_row]
+            next_row += 1
         if not pending:
             break
         finished, _ = await asyncio.wait(pending.keys(), return_when=asyncio.FIRST_COMPLETED)
-        for tk in finished:
-            r = pending.pop(tk)
+        for fetching in finished:
+            row = pending.pop(fetching)
             done += 1
             try:
-                if tk.result():
+                if fetching.result():
                     fetched += 1
                 limiter.record()
             except Exception:
                 limiter.record(error=True)
-                logger.exception(f"content backfill failed for {r['url']}")
+                logger.exception(f"content backfill failed for {row['url']}")
             if done % 10 == 0:
                 set_progress(task_id, done, total, f"fetched {fetched} pages")
         if cancelled(task_id):
-            for tk in pending:
-                tk.cancel()
+            for fetching in pending:
+                fetching.cancel()
             return
     set_progress(task_id, total, total, f"cached {fetched} of {total} pages")

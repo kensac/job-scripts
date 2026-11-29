@@ -15,9 +15,8 @@ from core.store import get_content
 
 
 class UploadedJob(BaseModel):
-    """The four columns this handler reads. It read `SELECT *` and took these
-    four out of it, which on a table this wide is a page of text fetched to be
-    thrown away."""
+    """The four columns this handler reads, selected by name: `jobs` is wide
+    enough that `SELECT *` fetches a page of text only to throw it away."""
 
     id: int
     url: str
@@ -26,6 +25,9 @@ class UploadedJob(BaseModel):
 
 
 async def handle_extract_upload(payload: dict[str, Any]) -> None:
+    """Fills in a submitted posting's company, title, locations and terms
+    from its page, read on the submitter's model and budget; the posting is
+    marked failed when the page or the extraction yields nothing."""
     job = db.query_one_as(
         UploadedJob, "SELECT id, url, company, title FROM jobs WHERE id = %s", (payload["job_id"],)
     )
