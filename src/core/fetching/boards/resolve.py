@@ -202,9 +202,11 @@ _CAREERS_DEPTH = 2
 # names its careers page, a jobs page and an open-positions page at most.
 _LINKED_PAGES = 3
 # More distinct candidate boards than this on one page is a list of several
-# employers, not one employer's careers page. Measured on the 2026-11-28 run
-# (see the module's report): an employer page named one board, or its board
-# and one sister or stale board.
+# employers, not one employer's careers page, and none is pulled. Over the
+# 4,186 switched-off sources on 2026-11-28, 299 pages resolved to a board and
+# two named more than three: a blog post linking other companies' boards, and
+# setnaio.com, which links one Paylocity board per subsidiary and is left for
+# an administrator to pick.
 _BOARDS_PER_PAGE = 3
 # How many titles a report carries per board, as a reader's sample.
 _SAMPLE_TITLES = 5
