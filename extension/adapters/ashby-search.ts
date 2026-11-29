@@ -1,22 +1,9 @@
 import type { Operation } from "../runtime/operation";
 import { SEARCH_EVENT, SEARCH_PROBE } from "../runtime/ashby-save-events";
+import { until } from "./dom";
 
-// A safety deadline, not an assumption about when a search answers.
-const DEADLINE_MS = 30_000;
-// How often a wait re-reads the page. Each read is a few DOM queries.
-const POLL_MS = 50;
 const LOADING = ".ashby-application-form-input-autocomplete-popup-loading";
 const EMPTY = ".ashby-application-form-input-autocomplete-popup-empty";
-
-/** Wait until the page shows what `done` checks for, or the deadline passes. */
-export async function until(operation: Operation, done: () => boolean): Promise<boolean> {
-  const deadline = Date.now() + DEADLINE_MS;
-  for (;;) {
-    if (done()) return true;
-    if (Date.now() >= deadline) return false;
-    await operation.sleep(POLL_MS);
-  }
-}
 
 /**
  * Type `text` into an Ashby autocomplete and return the options it offers
