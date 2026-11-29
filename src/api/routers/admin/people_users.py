@@ -74,17 +74,11 @@ class UserLedger(BaseModel):
     then id. `sort`, `dir` and `sorts` echo the sort that was applied and
     `sortable` enumerates the keys, so the page renders the active sort
     without duplicating the default and never has to guess what it may ask
-    for.
-
-    `users` and `has_more` are the same page under the offset paging this
-    route used to serve, kept while the deployed admin pages read them. They
-    go once those pages read the connection."""
+    for."""
 
     nodes: list[UserLedgerRow]
     page_info: PageInfo
     total_count: int
-    users: list[UserLedgerRow]
-    has_more: bool
     sort: str
     dir: str
     sorts: list[dict[str, str]]
@@ -93,19 +87,14 @@ class UserLedger(BaseModel):
 
 @router.get("/users")
 def list_users(
-    first: int | None = Query(default=None, ge=1, le=MAX_FIRST),
+    first: int = Query(ge=1, le=MAX_FIRST),
     after: str | None = None,
     sort: str = "last_seen_at",
     dir: str = "desc",
     ids: str | None = None,
-    limit: int = 50,
-    offset: int = 0,
     user: AuthedUser = Depends(require_admin),
 ) -> UserLedger:
-    """The `first` people after the cursor `after`. Without either, `limit`
-    and `offset` page the same order for the client that still sends them."""
-    connection = first is not None or after is not None
-    size = (first or 50) if connection else max(1, min(limit, 200))
+    """The `first` people after the cursor `after`."""
     sorts = sorting.parse(sort, dir, _USERS_SORTABLE, "last_seen_at")
     # ids= is a bulk lookup, so a page naming many people (the queue names
     # each task's user) reads them in one request. Ids that are not integers
@@ -126,7 +115,7 @@ def list_users(
     ]
     # The id is unique, so it ends every order.
     order = SortStack((*keys, SortKey("id", "bigint", descending=False, nullable=False)))
-    params = {"limit": size + 1, "offset": 0 if connection else max(0, offset), "ids": wanted}
+    params = {"limit": first + 1, "ids": wanted}
     after_clause = order.after(position, params)
     # Each row's position is read as the order computes it, so a cursor
     # cannot disagree with the database's lower().
@@ -148,22 +137,20 @@ def list_users(
         {scope}
         ) ledger
         WHERE {after_clause}
-        ORDER BY {order.order_by()} LIMIT %(limit)s OFFSET %(offset)s
+        ORDER BY {order.order_by()} LIMIT %(limit)s
         """,
         params,
     )
     positions = {
         r["id"]: order.position([r.pop(f"sort_{i}") for i in range(len(order.keys))]) for r in rows
     }
-    nodes, page_info = page_of(rows, size, query, lambda r: positions[r["id"]])
+    nodes, page_info = page_of(rows, first, query, lambda r: positions[r["id"]])
     total = db.query_one(f"SELECT count(*) AS n FROM users u {scope}", {"ids": wanted})
     people = [UserLedgerRow(**r) for r in nodes]
     return UserLedger(
         nodes=people,
         page_info=page_info,
         total_count=total["n"] if total else 0,
-        users=people,
-        has_more=page_info.has_next_page,
         sort=sorts[0]["key"],
         dir=sorts[0]["dir"],
         sorts=sorts,

@@ -39,20 +39,13 @@ class RequestedSource(BaseModel):
 class RequestedSources(BaseModel):
     """A connection (api.connections), newest request first. `total_count`
     counts the whole selection, not the page. The Requests badge once showed
-    the page size as the queue count.
-
-    `rows`, `has_more` and `total` are the same page under the offset paging
-    this route used to serve, kept while the deployed admin pages read them.
-    They go once those pages read the connection."""
+    the page size as the queue count."""
 
     filters: dict[str, list[str]]
     filterable: list[str]
     nodes: list[RequestedSource]
     page_info: PageInfo
     total_count: int
-    rows: list[RequestedSource]
-    has_more: bool
-    total: int
 
 
 # Newest first by id, which is its own tie-break, so the primary key serves it.
@@ -65,26 +58,21 @@ _REQUEST_ORDER = Keyset(
 def list_source_requests(
     status: str = "open",
     users: str | None = Query(default=None, alias="user"),
-    first: int | None = Query(default=None, ge=1, le=MAX_FIRST),
+    first: int = Query(ge=1, le=MAX_FIRST),
     after: str | None = None,
-    limit: int = 50,
-    offset: int = 0,
     user: AuthedUser = Depends(require_admin),
 ) -> RequestedSources:
-    """The `first` requests after the cursor `after`. Without either, `limit`
-    and `offset` page the same order for the client that still sends them."""
+    """The `first` requests after the cursor `after`."""
     statuses = [] if status.strip() == "all" else params_.csv(status)
     ids = scoping.user_ids(users)
     query = {"status": statuses, "user": ids}
-    connection = first is not None or after is not None
-    size = (first or 50) if connection else max(1, min(limit, 200))
     position = decode_cursor(after, query) if after else None
     clauses = ["sr.status = ANY(%(status)s)"] if statuses else []
     if ids:
         clauses.append(scoping.column("sr.user_id"))
     where = "WHERE " + " AND ".join(clauses) if clauses else ""
     selection = {"status": statuses, "user_ids": ids}
-    params = {**selection, "limit": size + 1, "offset": 0 if connection else max(0, offset)}
+    params = {**selection, "limit": first + 1}
     after_clause = _REQUEST_ORDER.after(position, params)
     rows = db.query_as(
         RequestedSource,
@@ -94,11 +82,11 @@ def list_source_requests(
                u.email AS requester_email, u.name AS requester_name
         FROM source_requests sr JOIN users u ON u.id = sr.user_id
         {where or "WHERE TRUE"} AND {after_clause}
-        ORDER BY {_REQUEST_ORDER.order_by()} LIMIT %(limit)s OFFSET %(offset)s
+        ORDER BY {_REQUEST_ORDER.order_by()} LIMIT %(limit)s
         """,
         params,
     )
-    nodes, page_info = page_of(rows, size, query, lambda r: position_of(r.id, r.id))
+    nodes, page_info = page_of(rows, first, query, lambda r: position_of(r.id, r.id))
     total = count_of(f"SELECT count(*) AS c FROM source_requests sr {where}", selection)
     return RequestedSources(
         filters=params_.applied(status=statuses, user=scoping.echo(ids)),
@@ -106,9 +94,6 @@ def list_source_requests(
         nodes=nodes,
         page_info=page_info,
         total_count=total,
-        rows=nodes,
-        has_more=page_info.has_next_page,
-        total=total,
     )
 
 

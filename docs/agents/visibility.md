@@ -643,7 +643,7 @@ Older lists still page in other shapes and are to be converted, not copied:
 |---|---|---|---|
 | Page number | `page`, `page_size` | `page`, `page_size`, `total`, `has_more` | `api.pagination.Page`: admin queries, catalog reports |
 | Id or keyset cursor | `limit` and `before_id` or `cursor` | `has_more`, and `next_cursor` where there is a cursor | the task queue (`before_id`), public job lists (opaque keyset on the sort value and id) |
-| Limit and offset | `limit`, `offset` | `has_more`, sometimes `total` | `GET /user/jobs`, and older admin lists: users, sources, screened postings, batch rows, spend rows, filter insights |
+| Limit and offset | `limit`, `offset` | `has_more`, sometimes `total` | `GET /user/jobs`, and older admin lists: sources, screened postings, batch rows, spend rows, filter insights |
 
 Rows, totals and summaries share the same selection: a cursor never narrows
 a total or summary.
