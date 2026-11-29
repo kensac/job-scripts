@@ -23,28 +23,10 @@ from tasks.derivations.sweep import Derivation, Row
 logger = logging.getLogger(__name__)
 
 
-# The original synchronous exception was measured at $0.47 for the corpus
-# versus $0.23 batched, with calls returning in about a second. It avoided
-# widening the then response-only batch collector for twenty-four cents.
-# The shared collector now preserves endpoint-specific snapshots and results;
-# scheduled embeddings use it so the worker can release its slot while waiting.
+# Embeddings run through the shared batch collector, like every other
+# derivation, so the worker releases its slot while the provider works.
 
 
-# Postings never embedded, plus postings whose page has been scraped again
-# since they were. Same shape as the requirements sweep, for the same reason.
-#
-# The scope is the personal similarity reader's membership, including
-# ownership exceptions. A url with no job row is excluded because no
-# similarity route can address it.
-#
-# The first stage projects only the current content ID and compares it with
-# stored provenance before returning text for capped survivors. This limits
-# returned text, not database detoasting: CONTENT_LATERAL's length predicate
-# still inspects historical text. Do not claim an index-only scan here.
-#
-# `stored_hash` rides along so the handler can tell a re-scrape that changed the
-# page from one that did not. An identical re-scrape refreshes the id and pays
-# for nothing.
 # posting_embeddings is embedded without its company's shared text
 # (core.derivations.company_text), so a row embedded before its company's
 # profile was last rebuilt is a candidate too.
@@ -60,7 +42,23 @@ def candidate_sql(
     scope: str, table: Literal["job_embeddings", "posting_embeddings"] = "job_embeddings"
 ) -> str:
     """The candidates of an embeddings table: one literal per table, so no
-    name from elsewhere is formatted into SQL."""
+    name from elsewhere is formatted into SQL.
+
+    Postings in `scope` never embedded, plus postings whose page has been
+    scraped again since they were. Same shape as the requirements sweep, for
+    the same reason. For job_embeddings the scope is the personal similarity
+    reader's membership, including ownership exceptions; a url with no job
+    row is excluded because no similarity route can address it.
+
+    The first stage projects only the current content ID and compares it
+    with stored provenance before returning text for capped survivors. This
+    limits returned text, not database detoasting: CONTENT_LATERAL's length
+    predicate still inspects historical text. Do not claim an index-only scan
+    here.
+
+    `stored_hash` rides along so the handler can tell a re-scrape that
+    changed the page from one that did not. An identical re-scrape refreshes
+    the id and pays for nothing."""
     return f"""
     WITH current_row AS (
         SELECT c.url, q.content_row_id
