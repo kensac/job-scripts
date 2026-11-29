@@ -49,6 +49,10 @@ class UserResume(Base):
 
 
 class ResumeUpload(Base):
+    """A resume file arriving in parts (resume_upload_parts), each verified
+    against its digest; when every byte is in, the upload completes into
+    the resume named by completed_resume_id."""
+
     __tablename__ = "resume_uploads"
 
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
@@ -65,6 +69,9 @@ class ResumeUpload(Base):
 
 
 class ResumeUploadPart(Base):
+    """One received part of a resume upload, with the digest it is verified
+    against."""
+
     __tablename__ = "resume_upload_parts"
 
     upload_id: Mapped[uuid.UUID] = mapped_column(
@@ -77,6 +84,9 @@ class ResumeUploadPart(Base):
 
 
 class ResumeTextVersion(Base):
+    """The text extracted from one resume, held as immutable parts
+    (resume_text_parts); ready once every part is stored."""
+
     __tablename__ = "resume_text_versions"
 
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
@@ -88,6 +98,8 @@ class ResumeTextVersion(Base):
 
 
 class ResumeTextPart(Base):
+    """One part of a resume's extracted text, in order by part_index."""
+
     __tablename__ = "resume_text_parts"
 
     version_id: Mapped[uuid.UUID] = mapped_column(
@@ -98,6 +110,9 @@ class ResumeTextPart(Base):
 
 
 class UserResumeRevision(Base):
+    """A resume as it was before a write replaced or deleted it, pointing at
+    the same PDF upload and text version (api.resumes.revisions)."""
+
     __tablename__ = "user_resume_revisions"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)

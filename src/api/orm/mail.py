@@ -23,6 +23,9 @@ from api.orm.base import Base, _now
 
 
 class EmailMessage(Base):
+    """One imported mail message and the pointers to the event and match in
+    force for it."""
+
     __tablename__ = "email_messages"
     __table_args__ = (
         UniqueConstraint("user_id", "provider_message_id", name="uq_email_messages_provider_id"),
@@ -117,6 +120,10 @@ class GmailScanCursor(Base):
 
 
 class EmailEvent(Base):
+    """What a message was read to mean, by a model or a person: its kind,
+    dates and detail, appended as a log. The newest row for a message is the
+    one in force."""
+
     __tablename__ = "email_events"
     __table_args__ = (Index("idx_email_events_latest", "message_id", "kind", text("id DESC")),)
 
@@ -140,6 +147,9 @@ class EmailEvent(Base):
 
 
 class Application(Base):
+    """An application a person made, from their tracker or read out of their
+    mail, and the posting it was for when the catalog has one."""
+
     __tablename__ = "applications"
     __table_args__ = (
         # One application per posting a person applied to: the board write
@@ -176,6 +186,9 @@ class Application(Base):
 
 
 class ApplicationMatch(Base):
+    """Which application a message belongs to, appended as a log by the
+    matcher or a person: the newest row for a message is the one in force."""
+
     __tablename__ = "application_matches"
     __table_args__ = (
         Index("idx_application_matches_latest", "message_id", text("id DESC")),

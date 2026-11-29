@@ -21,6 +21,10 @@ from api.orm.base import Base, _now
 
 
 class ManagedBoard(Base):
+    """A public board a sponsor defines and pays for: its filter prompt and
+    criteria, the model it runs on, and whether and at which revision it is
+    published."""
+
     __tablename__ = "managed_boards"
     __table_args__ = (
         UniqueConstraint("slug", name="uq_managed_boards_slug"),
@@ -78,6 +82,8 @@ class ManagedBoard(Base):
 
 
 class ManagedBoardSource(Base):
+    """A source a managed board reads, written only by api.source_selection."""
+
     __tablename__ = "managed_board_sources"
     __table_args__ = (Index("idx_managed_board_sources_source", "source", "managed_board_id"),)
 
@@ -90,6 +96,9 @@ class ManagedBoardSource(Base):
 
 
 class ManagedBoardJob(Base):
+    """A posting on a managed board: the rebuildable projection its runs
+    write, ordered by sort_at."""
+
     __tablename__ = "managed_board_jobs"
 
     managed_board_id: Mapped[int] = mapped_column(
