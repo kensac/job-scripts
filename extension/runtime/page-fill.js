@@ -11,7 +11,7 @@ const REFUSALS_SHOWN = 6;
 
 // One page of autofill: confirm the server allows it, resolve every field,
 // fill, ask the model for what is still blank, and decide whether to advance.
-export function createPageFill({ state, render, operation, send, reader, featureAllowed, readFields, apiInOperation, apiField, on, runAutofill, fieldByKey, adapterContext, fetchPdf, fillEntry, waitForQuietForm, fillRevealedFields, isFilled, isModelAnswerable, askModel, refillLostValues, trackFilledJob, showFillResult, autoReport, pageSignature, prefs, formFingerprint, clickLikeAPerson, sleep }) {
+export function createPageFill({ openedFrom, state, render, operation, send, reader, featureAllowed, readFields, apiInOperation, apiField, on, runAutofill, fieldByKey, adapterContext, fetchPdf, fillEntry, waitForQuietForm, fillRevealedFields, isFilled, isModelAnswerable, askModel, refillLostValues, trackFilledJob, showFillResult, autoReport, pageSignature, prefs, formFingerprint, clickLikeAPerson, sleep }) {
   async function runPage() {
     state.visibleView = "flow";
     if (!(await confirmAutofillAllowed())) return;
@@ -65,6 +65,7 @@ export function createPageFill({ state, render, operation, send, reader, feature
     render(workingStatus("Filling your application", `Matching ${state.fields.length} form items with your profile and saved answers…`));
     const resolved = await apiInOperation("user/apply/resolve", "POST", {
       url: location.href,
+      opened_from: openedFrom(),
       fields: state.fields.map(apiField),
       step: state.step,
       fill_id: state.fill?.fill_id || null,
