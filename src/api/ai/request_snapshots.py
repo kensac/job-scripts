@@ -57,6 +57,8 @@ def object_id(ref: dict[str, Any]) -> int:
 
 
 def member_fields(ref: dict[str, Any]) -> dict[str, Any]:
+    """The part of a member reference its own row keeps once the bundle's
+    fields live on batch_objects."""
     return {k: v for k, v in ref.items() if k not in OBJECT_FIELDS}
 
 
@@ -71,9 +73,10 @@ def load(row: dict[str, Any], store: PayloadStore, cache: BundleCache | None = N
 def resolve(
     row: dict[str, Any], store: PayloadStore | None = None, cache: BundleCache | None = None
 ) -> BatchSpec | None:
-    """Pass one cache to every call over a task's rows so each bundle is read once.
-
-    None when the row holds no request (a receipt with no request row)."""
+    """The request a row's snapshot_ref holds, read and verified from its
+    bundle; None when the row holds no request (a receipt with no request
+    row). Pass one cache to every call over a task's rows so each bundle is
+    read once."""
     if row.get("snapshot_ref") is None:
         return None
     if in_transaction():

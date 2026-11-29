@@ -1,3 +1,18 @@
+"""Live checks and the verdict rows they write, and the page fetch they read.
+
+run_check is THE single way any worker or API path runs a live AI check and
+records its verdict, and Verdict.row the one shape every verdict row takes,
+batched or live. Every row carries the full column set (company, title,
+model, duration, tokens, context) so audit surfaces never show gaps, and
+metrics are incremented in exactly one place (Verdict.count). Do not call
+add_ai_result directly from new code paths; route them through here.
+
+The second half is the fetch a check reads: refresh_page re-reads a posting,
+from its board's own API where one answers and with a browser otherwise, and
+fetch_parked_sql is the backoff that keeps automatic paths off a page whose
+fetches keep coming back empty.
+"""
+
 from __future__ import annotations
 
 import asyncio
@@ -20,12 +35,6 @@ from core.store import Page, add_ai_result, add_ai_results, ai_result_row
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
-
-# THE single way any worker/API path runs an AI check and records its verdict.
-# Every row it writes carries the full column set (company, title, model,
-# duration, tokens, context) so audit surfaces never show gaps, and metrics
-# are incremented in exactly one place. Do not call add_ai_result directly
-# from new code paths - route them through here.
 
 
 async def run_check[T: BaseModel](
@@ -180,9 +189,11 @@ class Verdict:
 
     @property
     def status(self) -> str:
+        """The verdict row's status: failed when no decision was reached."""
         return "failed" if self.rejected is None else "rejected" if self.rejected else "passed"
 
     def row(self) -> dict[str, Any]:
+        """The ai_queries row this verdict writes."""
         return ai_result_row(
             self.url,
             self.status,
@@ -230,6 +241,8 @@ class Verdict:
 
 
 def record_ai_verdict(verdict: Verdict) -> int:
+    """Write one verdict row and count it in the process metrics; the row's
+    id."""
     with db.transaction():
         (query_id,) = add_ai_results([verdict.row()])
     verdict.count()
@@ -374,10 +387,10 @@ async def refresh_page(
     which is the one thing a recheck is usually asked to do.
 
     Returns (page, closure_signal): the text and the fetch that stored it.
-    closure_signal is 'ats_gone' and only
-    that: it is set when the BOARD ITSELF reports the posting deleted, which is
-    a fact rather than an inference. A redirect is explicitly not a closure -
-    the page comes back and the closed-check judges it.
+    closure_signal is 'ats_gone' and only that: it is set when the BOARD
+    ITSELF reports the posting deleted, which is a fact rather than an
+    inference. A redirect is explicitly not a closure: the page comes back
+    and the closed-check judges it.
 
     scrape_sem, when given, is held ONLY around the browser fetch. ATS
     resolution is cheap and is the common path, so gating it on the scrape
@@ -385,26 +398,7 @@ async def refresh_page(
     from api import fetching
     from core.fetching import ats
 
-    ats_url = url
-    listings_url = None
-    if "gh_jid=" in url:
-        source = db.query_one(
-            "SELECT s.listings_url FROM jobs j JOIN sources s ON s.name = j.source "
-            "WHERE j.url = %s",
-            (url,),
-        )
-        ats_url = ats.source_posting_url(url, source["listings_url"] if source else None)
-    elif prefixes := ats.listing_prefixes(url):
-        # An Eightfold or Phenom site is known by a source listing it on this
-        # host, never by the posting URL's shape: a guessed endpoint on a host
-        # that is not theirs would answer 404 and read as a closure.
-        source = db.query_one(
-            "SELECT listings_url FROM sources "
-            "WHERE starts_with(listings_url, %s) OR starts_with(listings_url, %s) "
-            "ORDER BY name LIMIT 1",
-            prefixes,
-        )
-        listings_url = source["listings_url"] if source else None
+    ats_url, listings_url = _board_read_target(url)
     ats_res = await (
         asyncio.to_thread(ats.resolve_listed, url, listings_url)
         if listings_url
@@ -441,6 +435,46 @@ async def refresh_page(
         # park the posting (fetch_parked_sql) and count toward giving up on
         # it, for a host that only asked to be fed slowly.
         return None, None
+    return await _fetch_page_itself(url, listings_url, context, scrape_sem), None
+
+
+def _board_read_target(url: str) -> tuple[str, str | None]:
+    """(the url the board resolver reads, the listing url of a site known
+    only by a source that lists it on this host, else None)."""
+    from core.fetching import ats
+
+    if "gh_jid=" in url:
+        source = db.query_one(
+            "SELECT s.listings_url FROM jobs j JOIN sources s ON s.name = j.source "
+            "WHERE j.url = %s",
+            (url,),
+        )
+        return ats.source_posting_url(url, source["listings_url"] if source else None), None
+    if prefixes := ats.listing_prefixes(url):
+        # An Eightfold or Phenom site is known by a source listing it on this
+        # host, never by the posting URL's shape: a guessed endpoint on a host
+        # that is not theirs would answer 404 and read as a closure.
+        source = db.query_one(
+            "SELECT listings_url FROM sources "
+            "WHERE starts_with(listings_url, %s) OR starts_with(listings_url, %s) "
+            "ORDER BY name LIMIT 1",
+            prefixes,
+        )
+        return url, source["listings_url"] if source else None
+    return url, None
+
+
+async def _fetch_page_itself(
+    url: str,
+    listings_url: str | None,
+    context: str,
+    scrape_sem: asyncio.Semaphore | None,
+) -> Page | None:
+    """Fetch the posting's own page, without a browser where the engine
+    config allows and the browser otherwise; None, with a failed fetch
+    recorded, when nothing came back."""
+    from api import fetching
+
     # The browserless tier, when the engine config asks for it: a fetch with
     # a real Chrome fingerprint, accepted only when the page plainly came
     # back whole (api.fetching.fetch_static). Anything short of that goes to
@@ -454,39 +488,38 @@ async def refresh_page(
         static = await fetching.fetch_static(url, int(db.get_config("static_fetch_min_chars")))
         if static:
             fetch_id = await asyncio.to_thread(page_fetches.record, url, "passed", "static", static)
-            return await _page(fetch_id, static), None
+            return await _page(fetch_id, static)
     if scrape_sem is not None:
         async with scrape_sem:
             content, redirected = await fetching.fetch_page(url)
     else:
         content, redirected = await fetching.fetch_page(url)
     if content:
-        # A redirect is no longer a verdict. It used to record a closure here
-        # without the page being read, which marked 74 live jobs dead - boards
-        # rewrite posting URLs constantly and no URL comparison separates a
-        # canonicalisation from a bounce. The browser followed the redirect and
-        # has the page, so the closed-check reads it and decides. That costs an
-        # AI call on redirecting postings and is worth it: the model can tell a
-        # posting from a careers index, and a URL cannot.
+        # A redirect is not a verdict. Recording a closure here without the
+        # page being read marked 74 live jobs dead: boards rewrite posting
+        # URLs constantly and no URL comparison separates a canonicalisation
+        # from a bounce. The browser followed the redirect and has the page,
+        # so the closed-check reads it and decides. That costs an AI call on
+        # redirecting postings and is worth it: the model can tell a posting
+        # from a careers index, and a URL cannot.
         if redirected:
             logger.info(f"{url} landed elsewhere; letting the check judge the page")
         fetch_id = await asyncio.to_thread(page_fetches.record, url, "passed", "scraped", content)
-        return await _page(fetch_id, content), None
-    else:
-        # A fetch that came back with nothing (blocked, timed out, empty) left
-        # no record, so every hourly ingest and every backfill tried it again:
-        # fulltime had 52 such postings on 2026-09-04 and spent 20 minutes an
-        # hour on them, from every worker, which is also most of the fleet's
-        # block rate. The row is the memory the callers key off to wait
-        # before retrying, and the run of them decides how long and whether
-        # to stop (fetch_parked_sql). No input_content, so nothing downstream reads it as
-        # a page; extraction_failing counts it, which it could never do before.
-        page_fetches.record(url, "failed", "fetch returned nothing")
-        telemetry.capture(
-            "fetch_failed",
-            properties={"url": url, "fetch_host": hostname(url), "context": context},
-        )
-    return None, None
+        return await _page(fetch_id, content)
+    # A fetch that came back with nothing (blocked, timed out, empty) is
+    # recorded, because without a record every hourly ingest and every
+    # backfill tried it again: fulltime had 52 such postings on 2026-09-04
+    # and spent 20 minutes an hour on them, from every worker, which was also
+    # most of the fleet's block rate. The row is the memory the callers key
+    # off to wait before retrying, and the run of them decides how long and
+    # whether to stop (fetch_parked_sql). No input_content, so nothing
+    # downstream reads it as a page; extraction_failing counts it.
+    page_fetches.record(url, "failed", "fetch returned nothing")
+    telemetry.capture(
+        "fetch_failed",
+        properties={"url": url, "fetch_host": hostname(url), "context": context},
+    )
+    return None
 
 
 def record_manual(
@@ -499,8 +532,8 @@ def record_manual(
     job_title: str = "",
     context: str = "worker",
 ) -> None:
-    """For verdicts decided without an AI call (e.g. ATS says the posting is
-    gone) - same complete row shape, same metrics."""
+    """Record a verdict decided without an AI call (the board says the
+    posting is gone, say): the same complete row shape, the same metrics."""
     status = "rejected" if rejected else "passed"
     add_ai_result(
         url,

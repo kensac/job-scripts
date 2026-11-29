@@ -2,7 +2,7 @@ from api import ai
 
 
 def test_sync_usage_tuple_preserves_reported_cache_write_tokens():
-    usage = ai._usage_tuple(1174, 52, 1226, cache_write=1171)
+    usage = ai._usage_counts(1174, 52, 1226, cache_write=1171)
     assert usage["cache_write_tokens"] == 1171
 
 
