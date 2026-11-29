@@ -1,3 +1,12 @@
+"""Session bootstrap and the fixtures every test can ask for.
+
+At import, before any test module loads: pick and validate a disposable
+database, set DATABASE_URL, claim the database for this process, and migrate
+it. Then the autouse fixtures give each test an empty database (or the corpus,
+for corpus-marked tests), in-memory object storage, and no network or browser.
+Row builders live in tests/factories.py, reached through the `f` fixture.
+"""
+
 from __future__ import annotations
 
 import hashlib
@@ -20,6 +29,7 @@ os.environ.setdefault("JOBTRACKER_SERVICE_TOKEN", "test-service-token")
 os.environ.setdefault("APP_ENCRYPTION_KEY", Fernet.generate_key().decode())
 os.environ.setdefault("JOBTRACKER_METRICS_PORT", "19391")
 
+from core.disposable_db import require_disposable_dsn  # noqa: E402
 from tests import database_bootstrap  # noqa: E402
 
 # gw0, gw1 ... under xdist; unset in a serial run. A scratch server is already
@@ -27,20 +37,22 @@ from tests import database_bootstrap  # noqa: E402
 _XDIST_WORKER = os.environ.get("PYTEST_XDIST_WORKER")
 
 if os.environ.get("TEST_DATABASE_URL"):
-    _dsn = database_bootstrap._assert_disposable(os.environ["TEST_DATABASE_URL"])
+    # The per-test reset empties tables, so validate before opening the pool.
+    _dsn = os.environ["TEST_DATABASE_URL"]
+    require_disposable_dsn(_dsn)
     os.environ["DATABASE_URL"] = (
-        database_bootstrap._worker_database(_dsn, _XDIST_WORKER) if _XDIST_WORKER else _dsn
+        database_bootstrap.worker_database(_dsn, _XDIST_WORKER) if _XDIST_WORKER else _dsn
     )
 else:
-    os.environ["DATABASE_URL"] = database_bootstrap._start_scratch_postgres()
+    os.environ["DATABASE_URL"] = database_bootstrap.start_scratch_postgres()
 
 from api import db  # noqa: E402  (import only after DATABASE_URL is set)
 
 # One pytest process per database, enforced rather than assumed.
 #
-# The autouse fixture below TRUNCATEs every mutable table between tests. Two
+# The autouse fixture below empties every mutable table between tests. Two
 # runs sharing a database therefore delete each other's rows mid-test, and the
-# symptom is never a truncation error - it is a foreign key violation on an id
+# symptom is never a reset error - it is a foreign key violation on an id
 # that existed when the row was read and did not when it was written, with the
 # id varying run to run. Reproduced deterministically: two concurrent runs of
 # tests/test_mail_match_*.py against one database produced 1 and 3 failures
@@ -70,7 +82,7 @@ def _claim_database_exclusively() -> None:
         raise RuntimeError(
             "another pytest run is already using this database "
             f"({urlparse(os.environ['DATABASE_URL']).path.lstrip('/')}).\n"
-            "Two runs sharing one database TRUNCATE each other's rows between "
+            "Two runs sharing one database empty each other's tables between "
             "tests, which surfaces as foreign key violations on ids that "
             "vanished mid-test - in whichever test happened to lose the race, "
             "not in the one that caused it.\n"
@@ -108,13 +120,13 @@ def _provision() -> None:
     try:
         db.init_schema()
     except Exception as exc:
-        text = " ".join(str(e) for e in _causes(exc))
+        text = " ".join(str(e) for e in _exception_chain(exc))
         if "vector.control" not in text and 'extension "vector"' not in text:
             raise
         raise RuntimeError(_PGVECTOR_HELP) from exc
 
 
-def _causes(exc: BaseException) -> list[BaseException]:
+def _exception_chain(exc: BaseException) -> list[BaseException]:
     chain, seen = [], set()
     while exc is not None and id(exc) not in seen:
         seen.add(id(exc))
@@ -127,8 +139,7 @@ _provision()
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:
-    if database_bootstrap._stop_scratch_pg is not None:
-        database_bootstrap._stop_scratch_pg()
+    database_bootstrap.stop_scratch_postgres()
 
 
 def pytest_configure(config) -> None:
@@ -159,7 +170,8 @@ def pytest_collection_modifyitems(config, items) -> None:
     items[:] = [item for item in items if not item.get_closest_marker("corpus")] + corpus
 
 
-from tests.database_reset import _reset_to_empty  # noqa: E402
+from tests.auth_support import auth_headers  # noqa: E402
+from tests.database_reset import reset_to_empty  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -239,7 +251,7 @@ def _clean_db(request):
         yield
         return
 
-    _reset_to_empty()
+    reset_to_empty()
     yield
 
 
@@ -275,25 +287,17 @@ def client(request):
     return tc
 
 
-SERVICE_TOKEN = os.environ["JOBTRACKER_SERVICE_TOKEN"]
-
-
-def _auth_headers(sub: str, email: str, groups: list) -> dict:
-    return {
-        "X-Service-Token": SERVICE_TOKEN,
-        "X-User-Sub": sub,
-        "X-User-Email": email,
-        "X-User-Name": sub,
-        "X-User-Groups": ",".join(groups),
-    }
+def _signed_in(client, sub: str, email: str, groups: list[str]) -> dict[str, str]:
+    """Headers for a person whose user row the bootstrap route has created."""
+    headers = auth_headers(sub, email, groups)
+    resp = client.post("/v1/users/bootstrap", headers=headers)
+    assert resp.status_code == 200, resp.text
+    return headers
 
 
 @pytest.fixture
 def user_headers(client) -> dict:
-    headers = _auth_headers("test-user", "user@example.com", ["jobtracker-users-internal"])
-    resp = client.post("/v1/users/bootstrap", headers=headers)
-    assert resp.status_code == 200, resp.text
-    return headers
+    return _signed_in(client, "test-user", "user@example.com", ["jobtracker-users-internal"])
 
 
 @pytest.fixture
@@ -301,18 +305,12 @@ def other_user_headers(client) -> dict:
     """A second, unrelated signed-in user. Every object-level authorization
     test needs one, and the suite had none - which is why four cross-user
     holes sat open behind fully-correct route-level gating."""
-    headers = _auth_headers("test-user-2", "user2@example.com", ["jobtracker-users-internal"])
-    resp = client.post("/v1/users/bootstrap", headers=headers)
-    assert resp.status_code == 200, resp.text
-    return headers
+    return _signed_in(client, "test-user-2", "user2@example.com", ["jobtracker-users-internal"])
 
 
 @pytest.fixture
 def admin_headers(client) -> dict:
-    headers = _auth_headers("test-admin", "admin@example.com", ["infra-admins"])
-    resp = client.post("/v1/users/bootstrap", headers=headers)
-    assert resp.status_code == 200, resp.text
-    return headers
+    return _signed_in(client, "test-admin", "admin@example.com", ["infra-admins"])
 
 
 @pytest.fixture
@@ -332,11 +330,7 @@ def runs_permitted():
     filter edits cost $10.27 on 2026-09-08. Tests of run behavior temporarily
     open the app_config policy so permission does not mask their subject.
     """
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('filter_run_groups', %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (db.jsonb(["*"]),),
-    )
+    _write_config("filter_run_groups", ["*"])
     yield
     db.execute("DELETE FROM app_config WHERE key = 'filter_run_groups'")
 
@@ -345,12 +339,12 @@ def runs_permitted():
 def set_config():
     """Write one app_config row for this test. The per-test reset reseeds the
     defaults, so nothing needs putting back."""
+    return _write_config
 
-    def write(key: str, value) -> None:
-        db.execute(
-            "INSERT INTO app_config (key, value) VALUES (%s, %s) "
-            "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-            (key, db.jsonb(value)),
-        )
 
-    return write
+def _write_config(key: str, value) -> None:
+    db.execute(
+        "INSERT INTO app_config (key, value) VALUES (%s, %s) "
+        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+        (key, db.jsonb(value)),
+    )
