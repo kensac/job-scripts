@@ -16752,23 +16752,30 @@
         "operationId": "list_users_v1_admin_users_get",
         "parameters": [
           {
-            "name": "limit",
+            "name": "first",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
               "type": "integer",
-              "default": 50,
-              "title": "Limit"
+              "maximum": 500,
+              "minimum": 1,
+              "title": "First"
             }
           },
           {
-            "name": "offset",
+            "name": "after",
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer",
-              "default": 0,
-              "title": "Offset"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
             }
           },
           {
@@ -62146,16 +62153,19 @@
       },
       "UserLedger": {
         "properties": {
-          "users": {
+          "nodes": {
             "items": {
               "$ref": "#/components/schemas/UserLedgerRow"
             },
             "type": "array",
-            "title": "Users"
+            "title": "Nodes"
           },
-          "has_more": {
-            "type": "boolean",
-            "title": "Has More"
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
           },
           "sort": {
             "type": "string",
@@ -62185,15 +62195,16 @@
         },
         "type": "object",
         "required": [
-          "users",
-          "has_more",
+          "nodes",
+          "page_info",
+          "total_count",
           "sort",
           "dir",
           "sorts",
           "sortable"
         ],
         "title": "UserLedger",
-        "description": "`sort`, `dir` and `sorts` echo the sort that was applied and `sortable`\nenumerates the keys, so the page renders the active sort without\nduplicating the default and never has to guess what it may ask for."
+        "description": "A connection (api.connections), in the order of the sort stack and\nthen id. `sort`, `dir` and `sorts` echo the sort that was applied and\n`sortable` enumerates the keys, so the page renders the active sort\nwithout duplicating the default and never has to guess what it may ask\nfor."
       },
       "UserLedgerRow": {
         "properties": {
