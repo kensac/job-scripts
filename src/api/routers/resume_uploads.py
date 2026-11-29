@@ -71,6 +71,18 @@ def upload_state(
 
 
 def _store_part(upload_id: uuid.UUID, index: int, data: bytes, user_id: int) -> ResumeUploadState:
+    """Receive one part in three steps, so a retry of the same bytes is safe
+    at any point.
+
+    1. Under the upload's row lock, check the part is the next one (or an
+       exact replay of an earlier one) and record an unverified receipt.
+    2. Outside any transaction, write the bytes to the object store.
+    3. Under the lock again, verify the receipt and advance `next_part` and
+       `received_size`, unless a concurrent retry already did.
+
+    A replay of an earlier part returns the upload as it stands without
+    advancing anything.
+    """
     digest = hashlib.sha256(data).hexdigest()
     replay = False
     with db.transaction():

@@ -167,6 +167,8 @@ def _filter_pipeline_rows(
     silent_days: int | None,
     q: str | None,
 ) -> tuple[list[PipelineApplication], list[str], list[str]]:
+    """The derived rows under the list's lenses, and the provenance and tier
+    values as parsed, which the response echoes as applied filters."""
     # Comma-separated, because every lens worth having is multi-valued:
     # "waiting" is applied AND acknowledged, "over" is rejected AND closed AND
     # withdrawn. A single-valued filter makes a lens either impossible or a
