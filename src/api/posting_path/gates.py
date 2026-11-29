@@ -64,11 +64,14 @@ def _volume_step(job: dict[str, Any], gate: VolumeGate, prompt_hash: str) -> Pat
 
 
 def _volume_decision(job: dict[str, Any], gate: VolumeGate) -> PathStep | None:
-    row = db.query_one(
+    """The volume gate's rules in order: an unrelated occupation's title, a
+    title this source never keeps, a source that rarely keeps anything. None
+    when no rule applies. A posting in the fixed audit sample is still read."""
+    audit = db.query_one(
         "SELECT abs(hashtext(j.url)) %% 100 < %(audit)s AS audited FROM jobs j WHERE j.id = %(jid)s",
         {"audit": gate.audit_percent, "jid": job["id"]},
     )
-    assert row is not None
+    assert audit is not None
     if (
         gate.occupation_titles
         and screen("occupation_words_v1", title=job["title"], source=job["source"]).skip
@@ -81,41 +84,55 @@ def _volume_decision(job: dict[str, Any], gate: VolumeGate) -> PathStep | None:
             basis="evaluated_now",
         )
     window = {"days": gate.window_days, "source": job["source"]}
-    if gate.title_min_judged:
-        title = db.query_one(
-            "SELECT count(*) AS judged, count(*) FILTER (WHERE q.status = 'passed') AS kept "
-            "FROM verdicts q JOIN jobs j ON j.url = q.url WHERE j.source = %(source)s "
-            "AND lower(regexp_replace(j.title, '\\s+', ' ', 'g')) = "
-            "lower(regexp_replace(%(title)s, '\\s+', ' ', 'g')) "
-            "AND q.check_type = 'custom' "
-            "AND q.created_at >= now() - make_interval(days => %(days)s)",
-            {**window, "title": job["title"] or ""},
+    if gate.title_min_judged and (why := _title_never_kept(job, gate, window)):
+        return _volume_sample_step(audit["audited"], why)
+    if gate.source_min_judged and (why := _source_rarely_kept(job, gate, window)):
+        return _volume_sample_step(audit["audited"], why)
+    return None
+
+
+def _title_never_kept(job: dict[str, Any], gate: VolumeGate, window: dict[str, Any]) -> str | None:
+    """Why the gate skips this title, when the source's postings with it were
+    judged often enough in the window and none was kept."""
+    title = db.query_one(
+        "SELECT count(*) AS judged, count(*) FILTER (WHERE q.status = 'passed') AS kept "
+        "FROM verdicts q JOIN jobs j ON j.url = q.url WHERE j.source = %(source)s "
+        "AND lower(regexp_replace(j.title, '\\s+', ' ', 'g')) = "
+        "lower(regexp_replace(%(title)s, '\\s+', ' ', 'g')) "
+        "AND q.check_type = 'custom' "
+        "AND q.created_at >= now() - make_interval(days => %(days)s)",
+        {**window, "title": job["title"] or ""},
+    )
+    if title and title["judged"] >= gate.title_min_judged and not title["kept"]:
+        return (
+            f"This title at {job['source']} was judged {title['judged']} times "
+            f"in {gate.window_days} days and never kept"
         )
-        if title and title["judged"] >= gate.title_min_judged and not title["kept"]:
-            return _volume_sample_step(
-                row["audited"],
-                f"This title at {job['source']} was judged {title['judged']} times "
-                f"in {gate.window_days} days and never kept",
-            )
-    if gate.source_min_judged:
-        source = db.query_one(
-            "SELECT count(DISTINCT q.url) AS judged, "
-            "count(DISTINCT q.url) FILTER (WHERE q.status = 'passed') AS kept "
-            "FROM verdicts q JOIN jobs j ON j.url = q.url WHERE j.source = %(source)s "
-            "AND q.check_type = 'custom' "
-            "AND q.created_at >= now() - make_interval(days => %(days)s)",
-            window,
+    return None
+
+
+def _source_rarely_kept(
+    job: dict[str, Any], gate: VolumeGate, window: dict[str, Any]
+) -> str | None:
+    """Why the gate skips this source, when enough of its postings were judged
+    in the window and at most `source_max_keep_rate` of them kept."""
+    source = db.query_one(
+        "SELECT count(DISTINCT q.url) AS judged, "
+        "count(DISTINCT q.url) FILTER (WHERE q.status = 'passed') AS kept "
+        "FROM verdicts q JOIN jobs j ON j.url = q.url WHERE j.source = %(source)s "
+        "AND q.check_type = 'custom' "
+        "AND q.created_at >= now() - make_interval(days => %(days)s)",
+        window,
+    )
+    if (
+        source
+        and source["judged"] >= gate.source_min_judged
+        and source["kept"] <= gate.source_max_keep_rate * source["judged"]
+    ):
+        return (
+            f"{job['source']}: {source['kept']} of {source['judged']} postings kept "
+            f"in {gate.window_days} days"
         )
-        if (
-            source
-            and source["judged"] >= gate.source_min_judged
-            and source["kept"] <= gate.source_max_keep_rate * source["judged"]
-        ):
-            return _volume_sample_step(
-                row["audited"],
-                f"{job['source']}: {source['kept']} of {source['judged']} postings kept "
-                f"in {gate.window_days} days",
-            )
     return None
 
 
