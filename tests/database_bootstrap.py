@@ -1,4 +1,10 @@
-"""Create and validate disposable databases for the test session."""
+"""Create the disposable databases a test session runs against.
+
+conftest picks one of two: a scratch Postgres started here when no
+TEST_DATABASE_URL is set, or a database derived from that URL for each xdist
+worker. Nothing here imports api.db, because api.db reads DATABASE_URL once at
+import and conftest sets it from what these functions return.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +13,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
@@ -14,10 +21,11 @@ import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-_stop_scratch_pg = None
+# Set once a scratch server is running; stop_scratch_postgres calls it.
+_stop_scratch_server: Callable[[], None] | None = None
 
 
-def _run(cmd: list) -> None:
+def _run_or_raise(cmd: list[str]) -> None:
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"{' '.join(cmd)} failed:\n{result.stderr}")
@@ -38,17 +46,20 @@ def _pg_bindir() -> str:
     return out.stdout.strip()
 
 
-def _start_scratch_postgres() -> str:
-    global _stop_scratch_pg
+def start_scratch_postgres() -> str:
+    """Start a throwaway Postgres on a free port and return its URL."""
+    global _stop_scratch_server
     bindir = _pg_bindir()
     scratch_dir = Path(tempfile.mkdtemp(prefix="jobtracker-test-pg-"))
     data_dir = scratch_dir / "data"
     port = _free_port()
-    _run([f"{bindir}/initdb", "-D", str(data_dir), "-U", "postgres", "--auth=trust", "-E", "UTF8"])
+    _run_or_raise(
+        [f"{bindir}/initdb", "-D", str(data_dir), "-U", "postgres", "--auth=trust", "-E", "UTF8"]
+    )
     # -l redirects postgres's own stdout/stderr to a file; without it, the
     # daemonized postmaster inherits our pipe fds and subprocess.run() (which
     # waits for the pipes to close) hangs forever since postgres never exits.
-    _run(
+    _run_or_raise(
         [
             f"{bindir}/pg_ctl",
             "-D",
@@ -61,7 +72,7 @@ def _start_scratch_postgres() -> str:
             "start",
         ]
     )
-    _run(
+    _run_or_raise(
         [
             f"{bindir}/createdb",
             "-h",
@@ -80,23 +91,21 @@ def _start_scratch_postgres() -> str:
         )
         shutil.rmtree(scratch_dir, ignore_errors=True)
 
-    _stop_scratch_pg = _stop
+    _stop_scratch_server = _stop
     return f"postgresql://postgres@127.0.0.1:{port}/jobtracker_test"
 
 
-def _assert_disposable(url: str) -> str:
-    """The autouse fixture truncates tables, so validate before opening the pool."""
-    from core.disposable_db import require_disposable_dsn
-
-    require_disposable_dsn(url)
-    return url
+def stop_scratch_postgres() -> None:
+    """Stop the scratch server, if this session started one."""
+    if _stop_scratch_server is not None:
+        _stop_scratch_server()
 
 
-def _worker_database(dsn: str, worker: str) -> str:
+def worker_database(dsn: str, worker: str) -> str:
     """Create a disposable database for each xdist worker.
 
-    The advisory lock prevents concurrent runs from truncating each other's
-    rows. Separate databases preserve that rule under parallel execution.
+    The advisory lock prevents concurrent runs from emptying each other's
+    tables. Separate databases preserve that rule under parallel execution.
     An empty migration was measured at about 1.3 seconds. Derived names such
     as jobtracker_gw0_test satisfy the disposable database guard.
     """
