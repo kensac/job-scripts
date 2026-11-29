@@ -5,7 +5,13 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from core.fetching.boards.common import Board, PartialPull, _get, posting_from_listing, url_segments
+from core.fetching.boards.common import (
+    Board,
+    PartialPull,
+    paced_get,
+    posting_from_listing,
+    url_segments,
+)
 from core.fetching.posting import JobPosting
 
 # Every Dover careers page is a script shell on app.dover.com (or jobs.dover.com,
@@ -84,13 +90,13 @@ def read_dover(url: str, company: str) -> list[JobPosting]:
     """
     path = urlparse(url).path.rstrip("/")
     if by_slug := DOVER_BY_SLUG.fullmatch(path):
-        resp = _get(_slug_page(by_slug.group(1)))
+        resp = paced_get(_slug_page(by_slug.group(1)))
         resp.raise_for_status()
         client = str(resp.json()["id"])
         slug = by_slug.group(1).lower()
     elif by_id := DOVER_JOBS.fullmatch(path):
         client = by_id.group(1).lower()
-        resp = _get(f"https://{DOVER_HOST}/api/v1/careers-page/{client}")
+        resp = paced_get(f"https://{DOVER_HOST}/api/v1/careers-page/{client}")
         resp.raise_for_status()
         slug = str(resp.json().get("slug") or client)
     else:
@@ -101,7 +107,7 @@ def read_dover(url: str, company: str) -> list[JobPosting]:
     page: str | None = _client_page(client)
     params: dict[str, str] | None = {"offset": "0", "limit": str(_DOVER_PAGE)}
     while page:
-        resp = _get(page, params=params)
+        resp = paced_get(page, params=params)
         resp.raise_for_status()
         data = resp.json()
         stated = max(stated, int(data["count"]))

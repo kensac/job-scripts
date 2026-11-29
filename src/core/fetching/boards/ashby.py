@@ -9,8 +9,8 @@ from core.fetching.ats import (
 )
 from core.fetching.boards.common import (
     Board,
-    _get,
     iso_posted_timestamp,
+    paced_get,
     posting_from_listing,
     url_segments,
     with_query_parameters,
@@ -25,7 +25,7 @@ def read_ashby(url: str, company: str) -> list[JobPosting]:
     asking for compensation too makes it the same text the resolver
     assembles. A posting the board marks unlisted is skipped.
     """
-    resp = _get(with_query_parameters(url, includeCompensation="true"))
+    resp = paced_get(with_query_parameters(url, includeCompensation="true"))
     resp.raise_for_status()
     out = []
     for j in resp.json().get("jobs", []):

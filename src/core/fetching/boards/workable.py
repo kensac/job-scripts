@@ -7,9 +7,9 @@ from urllib.parse import urlparse
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
-    _post,
     iso_posted_timestamp,
     location_label,
+    paced_post,
     posting_from_listing,
     tenant_label,
     url_segments,
@@ -29,7 +29,7 @@ def read_workable(url: str, company: str) -> list[JobPosting]:
     body: dict = {"query": "", "location": [], "department": [], "worktype": [], "remote": []}
     out: list[JobPosting] = []
     while True:
-        resp = _post(url, json=body)
+        resp = paced_post(url, json=body)
         resp.raise_for_status()
         data = resp.json()
         page = data.get("results") or []

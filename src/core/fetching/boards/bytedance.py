@@ -9,7 +9,7 @@ from core.fetching.ats import (
 )
 from core.fetching.boards.common import (
     PartialPull,
-    _post,
+    paced_post,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -57,7 +57,7 @@ def read_bytedance(url: str, company: str) -> list[JobPosting]:
     offset = 0
     total: int | None = None
     while True:
-        resp = _post(
+        resp = paced_post(
             endpoint,
             json={"limit": min(_BYTEDANCE_PAGE, _BYTEDANCE_WINDOW - offset), "offset": offset},
             headers={"website-path": board},

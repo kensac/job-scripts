@@ -7,7 +7,7 @@ from urllib.parse import urlparse, urlunparse
 
 from core.fetching.boards.common import (
     PartialPull,
-    _post,
+    paced_post,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -65,7 +65,7 @@ def read_ibm(url: str, company: str) -> list[JobPosting]:
     out: list[JobPosting] = []
     total: int | None = None
     while True:
-        resp = _post(endpoint, json=body)
+        resp = paced_post(endpoint, json=body)
         resp.raise_for_status()
         hits = resp.json()["hits"]
         page = hits.get("hits") or []

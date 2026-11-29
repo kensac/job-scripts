@@ -8,8 +8,8 @@ from core.fetching.ats import (
 )
 from core.fetching.boards.common import (
     PartialPull,
-    _post,
     iso_posted_timestamp,
+    paced_post,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -52,7 +52,7 @@ def read_goldman(url: str, company: str) -> list[JobPosting]:
     total: int | None = None
     number = 0
     while True:
-        resp = _post(
+        resp = paced_post(
             url,
             json={
                 "operationName": "GetRoles",

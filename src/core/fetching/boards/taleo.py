@@ -10,8 +10,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from core.fetching.boards.common import (
     PartialPull,
-    _get,
-    _post,
+    paced_get,
+    paced_post,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -21,7 +21,7 @@ TALEO_SECTION = re.compile(r"^/careersection/([^/]+)/jobsearch\.ftl$")
 
 def _taleo_search_page(endpoint: str, lang: str, portal: str, page_no: int) -> dict:
     # No pageSize, and a `tz` header: `read_taleo`'s docstring has the measurements.
-    resp = _post(
+    resp = paced_post(
         f"{endpoint}?lang={lang}&portal={portal}",
         json={
             "multilineEnabled": False,
@@ -104,7 +104,7 @@ def read_taleo(url: str, company: str) -> list[JobPosting]:
     detail = f"https://{parsed.netloc}/careersection/{section.group(1)}/jobdetail.ftl?job="
     portal = (query.get("portal") or [""])[0]
     if not portal:
-        page = _get(url)
+        page = paced_get(url)
         page.raise_for_status()
         match = re.search(r"portalNo: '(\d+)'", page.text)
         if not match:
@@ -142,7 +142,7 @@ _TALEO_CODE = re.compile(r"%5C: ([^()]+)\)$")
 
 
 def _taleo_list_page(ajax: str, page_id: str, page_no: int, lang: str) -> list[list[str]]:
-    resp = _post(
+    resp = paced_post(
         ajax,
         data={
             "ftlpageid": page_id,
