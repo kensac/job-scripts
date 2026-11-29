@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -147,29 +147,21 @@ class ThreadSummary(BaseModel):
 
 
 class Threads(BaseModel):
-    """The conversations as a connection (api.connections). `threads`,
-    `total` and `has_more` are the same page under the offset paging this
-    route used to serve, kept while the deployed client still reads them
-    and removed once it reads `nodes`."""
+    """The conversations as a connection (api.connections)."""
 
     nodes: list[ThreadSummary]
     page_info: PageInfo
     total_count: int
-    threads: list[ThreadSummary]
-    total: int
-    has_more: bool
 
 
 @router.get("/user/threads")
 def list_threads(
     needs_attention: bool | None = Query(default=None),
     q: str | None = Query(default=None),
-    sort: str = Query(default="last_activity_at"),
-    dir: str = Query(default="desc"),
-    first: int | None = Query(default=None, ge=1, le=MAX_FIRST),
+    sort: Literal["last_activity_at", "started_at", "message_count"] = "last_activity_at",
+    dir: Literal["asc", "desc"] = "desc",
+    first: int = Query(ge=1, le=MAX_FIRST),
     after: str | None = Query(default=None),
-    limit: int = Query(default=50, ge=1, le=200),
-    offset: int = Query(default=0, ge=0),
     user: AuthedUser = Depends(require_user),
 ) -> Threads:
     """Conversations, newest activity first.
@@ -215,11 +207,8 @@ def list_threads(
 
     counted = db.query_one(f"SELECT count(*) AS n FROM (SELECT 1 {grouped(having)}) s", params)
     total = counted["n"] if counted else 0
-    # Whitelisted, because these are aggregates concatenated into SQL and an
-    # unknown value must fall back rather than reach the database. A tie
-    # runs the sort's way, so the order is the one keyset a cursor names.
-    if sort not in _THREAD_SORTS:
-        sort = "last_activity_at"
+    # A declared set, because these are aggregates concatenated into SQL. A
+    # tie runs the sort's way, so the order is the one keyset a cursor names.
     expression, sort_type = _THREAD_SORTS[sort]
     order = Keyset(
         sort=expression,
@@ -236,8 +225,6 @@ def list_threads(
         "dir": "desc" if order.descending else "asc",
     }
     position = decode_cursor(after, query) if after else None
-    paged = first is not None or after is not None
-    size = first or limit
     page_params = dict(params)
     past = order.after(position, page_params)
     rows = db.query(
@@ -257,12 +244,12 @@ def list_threads(
                {expression} AS sort_value
         {grouped(f"({having}) AND {past}")}
         ORDER BY {order.order_by()}
-        LIMIT %(size)s OFFSET %(offset)s
+        LIMIT %(size)s
         """,
-        {**page_params, "size": size + 1, "offset": 0 if paged else offset},
+        {**page_params, "size": first + 1},
     )
     found, page_info = page_of(
-        rows, size, query, lambda r: position_of(r["sort_value"], r["thread_id"])
+        rows, first, query, lambda r: position_of(r["sort_value"], r["thread_id"])
     )
     if not page_info.has_next_page:
         page_info = PageInfo(end_cursor=None, has_next_page=False)
@@ -271,7 +258,4 @@ def list_threads(
         nodes=threads,
         page_info=page_info,
         total_count=total,
-        threads=threads,
-        total=total,
-        has_more=page_info.has_next_page,
     )

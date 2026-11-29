@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -52,18 +52,11 @@ class MailMessage(BaseModel):
 class UserMail(BaseModel):
     """The messages as a connection (api.connections), and the per-kind
     counts over the SAME predicate - so a tab's number and its contents
-    cannot disagree.
-
-    `messages`, `total` and `has_more` are the same page under the offset
-    paging this route used to serve, kept while the deployed client still
-    reads them and removed once it reads `nodes`."""
+    cannot disagree."""
 
     nodes: list[MailMessage]
     page_info: PageInfo
     total_count: int
-    messages: list[MailMessage]
-    total: int
-    has_more: bool
     by_kind: dict[str, int]
 
 
@@ -147,13 +140,11 @@ def user_mail(
     matched: bool | None = Query(default=None),
     classified: bool | None = Query(default=None),
     application_id: int | None = Query(default=None),
-    sort: str = Query(default="sent_at"),
-    dir: str = Query(default="desc"),
+    sort: Literal["sent_at", "from_email", "subject", "kind", "company"] = "sent_at",
+    dir: Literal["asc", "desc"] = "desc",
     q: str | None = Query(default=None),
-    first: int | None = Query(default=None, ge=1, le=MAX_FIRST),
+    first: int = Query(ge=1, le=MAX_FIRST),
     after: str | None = Query(default=None),
-    limit: int = Query(default=50, ge=1, le=200),
-    offset: int = Query(default=0, ge=0),
     user: AuthedUser = Depends(require_user),
 ) -> UserMail:
     """The user's own mail, and what the pipeline did with each message.
@@ -176,11 +167,8 @@ def user_mail(
         application_id=application_id,
         q=q,
     )
-    # A whitelist, not interpolation of whatever arrives: this string is
-    # concatenated into SQL, and an unknown value falls back rather than
-    # reaching the database.
-    if sort not in _USER_MAIL_SORTS:
-        sort = "sent_at"
+    # A declared set, not interpolation of whatever arrives: the expression
+    # is concatenated into SQL.
     expression, sort_type = _USER_MAIL_SORTS[sort]
     order = Keyset(
         sort=expression,
@@ -200,10 +188,6 @@ def user_mail(
         "dir": "desc" if order.descending else "asc",
     }
     position = decode_cursor(after, query) if after else None
-    # The cursor when one is asked for; the offset only for the client that
-    # predates it.
-    paged = first is not None or after is not None
-    size = first or limit
 
     base = f"""
         FROM email_messages m
@@ -231,11 +215,11 @@ def user_mail(
         {base}
         AND {past}
         ORDER BY {order.order_by()}
-        LIMIT %(size)s OFFSET %(offset)s
+        LIMIT %(size)s
         """,
-        {**page_params, "size": size + 1, "offset": 0 if paged else offset},
+        {**page_params, "size": first + 1},
     )
-    found, page_info = page_of(rows, size, query, lambda r: position_of(r["sort_value"], r["id"]))
+    found, page_info = page_of(rows, first, query, lambda r: position_of(r["sort_value"], r["id"]))
     if not page_info.has_next_page:
         page_info = PageInfo(end_cursor=None, has_next_page=False)
     messages = [MailMessage(**{k: v for k, v in r.items() if k != "sort_value"}) for r in found]
@@ -252,8 +236,5 @@ def user_mail(
         nodes=messages,
         page_info=page_info,
         total_count=total,
-        messages=messages,
-        total=total,
-        has_more=page_info.has_next_page,
         by_kind=by_kind,
     )
