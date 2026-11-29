@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import enum
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 
 STATE_VERSION = 1
 
@@ -80,11 +80,13 @@ class State:
         return cls(
             version=STATE_VERSION,
             next_batch=int(data["next_batch"]),
-            entries={int(pr): Entry(**entry) for pr, entry in data["entries"].items()},
+            entries={
+                int(pr): Entry(**_known(Entry, entry)) for pr, entry in data["entries"].items()
+            },
             batches=[
                 Batch(
                     **{
-                        **batch,
+                        **_known(Batch, batch),
                         "prs": [int(pr) for pr in batch["prs"]],
                         "commits": {int(k): v for k, v in batch["commits"].items()},
                     }
@@ -92,6 +94,17 @@ class State:
                 for batch in data["batches"]
             ],
         )
+
+
+def _known(cls, data: dict) -> dict:
+    """The keys `cls` still has. A field a later version dropped is ignored.
+
+    The state outlives the code that wrote it: the run that replaced dispatched
+    CI with batch pull requests found batches carrying `dispatched` and could
+    not start (2026-11-29). Adding a field needs a default for the same reason.
+    """
+    names = {item.name for item in fields(cls)}
+    return {key: value for key, value in data.items() if key in names}
 
 
 class Verdict(enum.Enum):

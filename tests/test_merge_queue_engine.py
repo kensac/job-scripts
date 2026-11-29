@@ -410,6 +410,16 @@ def test_state_round_trips_through_json():
     assert State.from_json(state.to_json()) == state
 
 
+def test_state_written_by_an_older_version_still_loads():
+    state = State()
+    enqueue(state, 1)
+    build_batch(state, observe(pr(1)))
+    data = state.to_json()
+    data["batches"][0]["dispatched"] = {"ci.yml": 1}
+    data["entries"]["1"]["retired_field"] = True
+    assert State.from_json(data) == state
+
+
 def test_the_store_refuses_a_write_based_on_a_stale_read():
     store = MemoryStore()
     state, version = store.load()
