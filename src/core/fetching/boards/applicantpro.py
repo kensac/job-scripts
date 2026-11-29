@@ -11,7 +11,7 @@ from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
     PartialPull,
-    _get,
+    paced_get,
     posting_from_listing,
     tenant_label,
 )
@@ -76,7 +76,7 @@ def read_applicantpro(url: str, company: str) -> list[JobPosting]:
     read off the tenant's own page. The posting page is server rendered and
     the static tier reads it.
     """
-    resp = _get(url, params=_APPLICANTPRO_PARAMS)
+    resp = paced_get(url, params=_APPLICANTPRO_PARAMS)
     resp.raise_for_status()
     body = resp.json()
     if not body.get("success"):

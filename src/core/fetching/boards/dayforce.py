@@ -9,9 +9,9 @@ from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _get,
-    _post,
     iso_posted_timestamp,
+    paced_get,
+    paced_post,
     posting_from_listing,
     url_segments,
 )
@@ -73,14 +73,14 @@ def read_dayforce(url: str, company: str) -> list[JobPosting]:
     if not board:
         raise ValueError(f"not a Dayforce careers site: {url}")
     culture, client, site = board.groups()
-    csrf = _get(f"https://{DAYFORCE_HOST}/api/auth/csrf")
+    csrf = paced_get(f"https://{DAYFORCE_HOST}/api/auth/csrf")
     csrf.raise_for_status()
     token = csrf.json()["csrfToken"]
     seen: dict[str, JobPosting] = {}
     stated = 0
     start = 0
     while True:
-        resp = _post(
+        resp = paced_post(
             f"https://{DAYFORCE_HOST}/api/geo/{client}/jobposting/search",
             json={
                 "clientNamespace": client,

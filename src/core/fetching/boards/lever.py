@@ -9,7 +9,7 @@ from core.fetching.ats import (
 )
 from core.fetching.boards.common import (
     Board,
-    _get,
+    paced_get,
     posting_from_listing,
     url_segments,
 )
@@ -21,7 +21,7 @@ def read_lever(url: str, company: str) -> list[JobPosting]:
 
     One unpaged JSON list of every open posting, each with its text.
     """
-    resp = _get(url)
+    resp = paced_get(url)
     resp.raise_for_status()
     out = []
     for j in resp.json():

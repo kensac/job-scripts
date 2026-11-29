@@ -365,7 +365,7 @@ same refusal: an AWS WAF challenge, which Eightfold answers with a 405.
 Counted as a failure it would switch the board off.
 
 **Workday listing pulls and posting reads go through the standard library,
-not the requests session** (`client.stdlib_session`, used by `_post_stdlib`
+not the requests session** (`client.stdlib_session`, used by `paced_post_stdlib`
 and `ats.Workday.get`). From
 2026-11-16 Workday's Cloudflare answered the session 429 from every fleet
 address while urllib from the same address got 200; on 2026-11-20 FHLBNY

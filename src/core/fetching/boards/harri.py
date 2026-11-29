@@ -9,9 +9,9 @@ from urllib.parse import urlparse
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _get,
-    _post,
     location_label,
+    paced_get,
+    paced_post,
     posting_from_listing,
     url_segments,
 )
@@ -82,12 +82,12 @@ def read_harri(url: str, company: str) -> list[JobPosting]:
     listed 554 of 554 in one reply on 2026-11-28. The posting page is a
     script shell the browser reads.
     """
-    resp = _get(url)
+    resp = paced_get(url)
     resp.raise_for_status()
     profile = resp.json()["data"]
     if profile.get("type") != "brand" or not profile.get("career_portal_enabled"):
         raise ValueError(f"no Harri career portal at {url}: {profile}")
-    resp = _post(
+    resp = paced_post(
         _HARRI_SEARCH,
         json={
             "size": _HARRI_WINDOW,

@@ -6,10 +6,10 @@ from typing import Any
 
 from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
-    _get,
-    _xml,
     iso_posted_timestamp,
     location_label,
+    paced_get,
+    parse_board_xml,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -35,9 +35,9 @@ def read_google(url: str, company: str) -> list[JobPosting]:
     A truncated download cannot be read as a short board: the document then
     never closes, and parsing it fails the pull.
     """
-    resp = _get(url, headers={"Accept": "text/xml"})
+    resp = paced_get(url, headers={"Accept": "text/xml"})
     resp.raise_for_status()
-    root = _xml(resp.content)
+    root = parse_board_xml(resp.content)
     if root.tag != "jobs":
         raise ValueError(f"not Google's jobs feed: {resp.content[:200]!r}")
     out: list[JobPosting] = []

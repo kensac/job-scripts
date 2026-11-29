@@ -8,8 +8,8 @@ from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
-    _get,
     iso_posted_timestamp,
+    paced_get,
     posting_from_listing,
     tenant_label,
 )
@@ -27,7 +27,7 @@ def read_recruitee(url: str, company: str) -> list[JobPosting]:
     careers page's 62 offers on Hard Rock Digital on 2026-11-01. A tenant
     that does not exist, or has left Recruitee, answers 404.
     """
-    resp = _get(url)
+    resp = paced_get(url)
     resp.raise_for_status()
     out: list[JobPosting] = []
     for j in resp.json()["offers"]:

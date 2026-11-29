@@ -7,7 +7,13 @@ import re
 from urllib.parse import urlparse
 
 from core.fetching.ats import clean_html, join
-from core.fetching.boards.common import Board, PartialPull, _get, posting_from_listing, query_value
+from core.fetching.boards.common import (
+    Board,
+    PartialPull,
+    paced_get,
+    posting_from_listing,
+    query_value,
+)
 from core.fetching.posting import JobPosting
 
 # The career site script's own API: one site's postings at /v1/<site id>,
@@ -95,7 +101,9 @@ def read_clearcompany(url: str, company: str) -> list[JobPosting]:
     complete = True
     index = 0
     while True:
-        resp = _get(endpoint, params={"pageIndex": str(index), "pageSize": str(_CLEARCOMPANY_PAGE)})
+        resp = paced_get(
+            endpoint, params={"pageIndex": str(index), "pageSize": str(_CLEARCOMPANY_PAGE)}
+        )
         resp.raise_for_status()
         body = resp.json()
         page = body["results"]

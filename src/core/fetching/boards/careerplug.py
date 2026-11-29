@@ -12,7 +12,7 @@ from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
     PartialPull,
-    _get,
+    paced_get,
     posting_from_listing,
     query_value,
     tenant_label,
@@ -153,7 +153,7 @@ def read_careerplug(url: str, company: str) -> list[JobPosting]:
     last = 1
     page = 1
     while page <= last:
-        resp = _get(
+        resp = paced_get(
             f"https://{host}{CAREERPLUG_LIST}",
             params={"page": str(page)} if page > 1 else None,
             headers=_HTML,

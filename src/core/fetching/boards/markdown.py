@@ -6,7 +6,7 @@ import re
 
 import ftfy
 
-from core.fetching.boards.common import _get, posting_from_listing
+from core.fetching.boards.common import paced_get, posting_from_listing
 from core.fetching.boards.dates import posted_ts
 from core.fetching.posting import JobPosting
 
@@ -90,6 +90,6 @@ def parse_markdown(text: str) -> list[JobPosting]:
 
 
 def read_markdown(url: str, company: str) -> list[JobPosting]:
-    resp = _get(url)
+    resp = paced_get(url)
     resp.raise_for_status()
     return parse_markdown(resp.text)
