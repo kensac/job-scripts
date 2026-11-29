@@ -313,7 +313,6 @@
           "paths": [
             ".//select[contains(@id, \"PersonProfileFields.PhoneType\")]"
           ],
-          "value": "Mobile",
           "valuePath": [
             "%INPUTPATH%/option[text()=\"%VALUE%\"]",
             "%INPUTPATH%/option[starts-with(translate(normalize-space(translate(., \"Â \", \" \")), \"%UPPERVALUE%\", \"%LOWERVALUE%\"), \"%LOWERVALUE%\")]",

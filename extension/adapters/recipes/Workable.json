@@ -126,8 +126,7 @@
         {
           "paths": [
             ".//strong[contains(translate(., \"SALARY\", \"salary\"), \"salary\")]/ancestor::label//input[@type=\"text\"]"
-          ],
-          "value": "100000"
+          ]
         }
       ]
     },

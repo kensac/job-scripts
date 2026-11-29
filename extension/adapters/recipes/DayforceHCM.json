@@ -265,8 +265,7 @@
           "paths": [
             ".//input[@id=\"jobPostingApplication_personalInfo_candidateSourceDescription\"]"
           ],
-          "method": "react",
-          "value": "Simplify.jobs"
+          "method": "react"
         }
       ]
     },
