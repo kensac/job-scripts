@@ -13,7 +13,12 @@ from typing import Any
 
 from api import metrics
 
+# In-flight jobs per worker inside a chunk (network time dominates, so calls
+# overlap); the adaptive limiter tunes the actual level per host up to this.
 MAX_CONCURRENCY = int(os.environ.get("JOBTRACKER_MAX_CONCURRENCY", "6"))
+
+# Page fetches in flight at once inside one chunk, under the limiter's level.
+SCRAPE_CONCURRENCY = int(os.environ.get("JOBTRACKER_SCRAPE_CONCURRENCY", "2"))
 
 
 class AdaptiveLimiter:
@@ -95,10 +100,3 @@ def available_memory_mb(
     except OSError, ValueError:
         pass
     return min(readings) if readings else None
-
-
-# In-flight jobs per worker inside a chunk (network time dominates, so calls
-# overlap); the adaptive limiter tunes the actual level per host.
-
-
-SCRAPE_CONCURRENCY = int(os.environ.get("JOBTRACKER_SCRAPE_CONCURRENCY", "2"))

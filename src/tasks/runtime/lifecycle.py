@@ -19,6 +19,9 @@ from tasks.board import demote_closed, materialize_passing
 logger = logging.getLogger(__name__)
 
 
+# The kinds a splitter enqueues under a waiting parent (park_waiting). A
+# parent's progress sums its children of these kinds, and it is finalized once
+# none of them is still live.
 CHUNK_KINDS = ["run_filter_chunk", "reverify_chunk", "run_filter_batch_chunk"]
 
 
@@ -108,6 +111,9 @@ def finish(task_id: int, status: str, error: str | None = None) -> None:
 
 
 def fail_unavailable_payload(task_id: int, error: str) -> None:
+    """Fails a task whose stored payload could not be read, without spending
+    the attempt, and marks it for operator recovery
+    (tasks.runtime.payload_recovery.retry)."""
     owned, owned_params = claim_guard(task_id)
     db.execute(
         "UPDATE tasks SET status='failed',error=%(error)s,finished_at=now(),"
@@ -121,16 +127,22 @@ def fail_unavailable_payload(task_id: int, error: str) -> None:
 
 
 def cancelled(task_id: int) -> bool:
+    """True once this task is no longer running: cancelled, finished, or
+    requeued by the reaper. A handler checks it between steps and stops."""
     row = db.query_one("SELECT status FROM tasks WHERE id = %s", (task_id,))
     return not row or row["status"] != "running"
 
 
 def parent_cancelled(parent_id: int) -> bool:
+    """True when the parent was cancelled (or is gone). Unlike `cancelled`, a
+    parent that is waiting on its chunks is not running and still counts as
+    live."""
     row = db.query_one("SELECT status FROM tasks WHERE id = %s", (parent_id,))
     return not row or row["status"] == "cancelled"
 
 
 def update_parent_progress(parent_id: int) -> None:
+    """Sets a waiting parent's `done` to the sum of its chunks' `done`."""
     agg = db.query_one(
         "SELECT COALESCE(SUM((progress->>'done')::int), 0) AS done FROM tasks "
         "WHERE kind = ANY(%s) AND parent_id = %s",
@@ -146,6 +158,10 @@ def update_parent_progress(parent_id: int) -> None:
 
 
 def maybe_finalize_parent(parent_id: int) -> None:
+    """Ends a waiting parent once none of its chunks is live: failed if any
+    chunk failed, done otherwise. Then projects what the run decided: a
+    re-verification parent demotes the postings found closed, and a filter
+    run adds the postings that now pass to its person's working set."""
     update_parent_progress(parent_id)
     # Serialize the live-child check with explicit payload recovery. Otherwise
     # a finalizer can count a failed child, then overwrite the parent's state
@@ -191,6 +207,9 @@ def maybe_finalize_parent(parent_id: int) -> None:
 
 
 def reconcile_chunks() -> None:
+    """Worker housekeeping: cancels the pending chunks of a cancelled parent,
+    and finalizes any waiting parent whose chunks all ended without the
+    worker finalizing it (a chunk cancelled or reaped, for instance)."""
     db.execute(
         "UPDATE tasks SET status = 'cancelled', error = 'parent cancelled', finished_at = now() "
         "WHERE kind = ANY(%s) AND status = 'pending' "
@@ -239,9 +258,11 @@ def _write_progress(
 def set_progress(
     task_id: int, done: int, total: int, label: str, extra: dict[str, Any] | None = None
 ) -> None:
-    # `extra` is for counts a handler wants queryable afterwards (what an
-    # ingest fetched, kept, cached, failed to fetch). The label is for a
-    # person; the health detectors read the keys.
+    """Records how far the task has got, and its heartbeat.
+
+    `extra` is for counts a handler wants queryable afterwards (what an
+    ingest fetched, kept, cached, failed to fetch). The label is for a
+    person; the health detectors read the keys."""
     _write_progress(
         task_id,
         {"done": done, "total": total, "label": label, **(extra or {})},
