@@ -5,8 +5,6 @@ items, and sender evidence each have one owner.
 """
 
 from api.mail.pipeline.actions import (
-    _EVENT_TO_ACTION,
-    _RESOLVING_EVENTS,
     ACTION_QUESTION,
     DONE,
     REOPENED,
@@ -19,7 +17,6 @@ from api.mail.pipeline.actions import (
     settles_on,
 )
 from api.mail.pipeline.events import (
-    _EVENT_TO_STAGE,
     STAGE_ORDER,
     TERMINAL,
     WITHDRAWN_STATUSES,
@@ -64,9 +61,6 @@ __all__ = [
     "TERMINAL",
     "UNRESOLVED_BOARD_STATUSES",
     "WITHDRAWN_STATUSES",
-    "_EVENT_TO_ACTION",
-    "_EVENT_TO_STAGE",
-    "_RESOLVING_EVENTS",
     "ActionItem",
     "ApplicationEvent",
     "ApplicationState",

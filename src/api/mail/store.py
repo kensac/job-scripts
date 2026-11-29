@@ -26,8 +26,8 @@ logger = logging.getLogger(__name__)
 
 # Rows per INSERT. Large enough that 38,685 messages is ~39 statements rather
 # than 38,685 round trips, small enough that one failed batch re-does little
-# and the parameter count stays far below Postgres's 65535 limit (13 columns
-# here, so the ceiling is ~5000 rows).
+# and the parameter count stays far below Postgres's 65535 limit (15 columns
+# here, so the ceiling is ~4,300 rows).
 INSERT_CHUNK = 1000
 
 

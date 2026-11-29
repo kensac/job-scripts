@@ -240,9 +240,10 @@ def test_every_declared_stage_has_something_that_produces_it():
     """A stage the API names and nothing can reach is a column the frontend
     renders forever at zero, and a total its parts never sum to."""
     from api.mail import pipeline as mail_pipeline
+    from api.mail.pipeline import events as pipeline_events
 
     declared = set(mail_pipeline.STAGE_ORDER) | set(mail_pipeline.TERMINAL)
-    from_events = set(mail_pipeline._EVENT_TO_STAGE.values())
+    from_events = set(pipeline_events._EVENT_TO_STAGE.values())
     # "applied" is the floor stage_for falls back to; "withdrawn" comes from the
     # board rather than from mail. Everything else must have an event.
     producible = from_events | {"applied", "withdrawn"}
@@ -273,7 +274,7 @@ def test_every_action_kind_declares_what_settles_it():
     """A kind that opens items but is absent from _RESOLVING_EVENTS would be
     silently never-closeable, which is the same defect as an empty list but
     without saying so."""
-    from api.mail.pipeline import _EVENT_TO_ACTION, _RESOLVING_EVENTS
+    from api.mail.pipeline.actions import _EVENT_TO_ACTION, _RESOLVING_EVENTS
 
     assert set(_EVENT_TO_ACTION.values()) <= set(_RESOLVING_EVENTS), (
         "an action kind with no _RESOLVING_EVENTS entry cannot declare itself never-closeable"

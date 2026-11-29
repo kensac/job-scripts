@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import logging
 from collections.abc import Iterator
+from email.utils import getaddresses
 from typing import Any
 
 import requests
@@ -86,9 +87,9 @@ def _body(payload: dict[str, Any]) -> tuple[str | None, str | None]:
 
     text/plain if present, else HTML converted - ATS mail is frequently
     HTML-only, so preferring plain text but accepting HTML is the difference
-    between reading most rejections and missing them. The HTML is now kept
-    alongside rather than discarded: the plain part winning for the classifier
-    is no reason to throw away the part a reader wants to see.
+    between reading most rejections and missing them. The HTML is kept
+    alongside even when the plain part is the text, because it is the part a
+    reader wants to see.
     """
     plain: list[str] = []
     html: list[str] = []
@@ -103,10 +104,7 @@ def _body(payload: dict[str, Any]) -> tuple[str | None, str | None]:
             html.append(data)
     markup = "\n".join(html) if html else None
     text = "\n".join(plain) if plain else html_to_text(markup or "")
-    return (
-        clean_text(text) or None,
-        markup or None,
-    )
+    return clean_text(text) or None, markup
 
 
 def to_imported(message: dict[str, Any]) -> ImportedMessage:
@@ -119,8 +117,6 @@ def to_imported(message: dict[str, Any]) -> ImportedMessage:
     payload = message.get("payload") or {}
     rfc_id = (_header(payload, "Message-ID") or "").strip()
     to_line = ", ".join(v for v in (_header(payload, "To"), _header(payload, "Cc")) if v)
-    from email.utils import getaddresses
-
     sender = getaddresses([_header(payload, "From") or ""])
     from_name, from_email = sender[0] if sender else ("", "")
     text, html_source = _body(payload)
