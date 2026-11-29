@@ -204,7 +204,7 @@ def _validate_sources(sources: list[str]) -> list[str]:
     return ordered
 
 
-def _get(board_id: int, *, lock: bool = False) -> ManagedBoard | None:
+def _read_board(board_id: int, *, lock: bool = False) -> ManagedBoard | None:
     suffix = " FOR UPDATE" if lock else ""
     return db.query_one_as(
         ManagedBoard,
@@ -213,8 +213,8 @@ def _get(board_id: int, *, lock: bool = False) -> ManagedBoard | None:
     )
 
 
-def _require(board_id: int, *, lock: bool = False) -> ManagedBoard:
-    board = _get(board_id, lock=lock)
+def _require_board(board_id: int, *, lock: bool = False) -> ManagedBoard:
+    board = _read_board(board_id, lock=lock)
     if board is None:
         raise refuse(404, "NOT_FOUND", "unknown managed board")
     return board
@@ -372,7 +372,7 @@ def bootstrap_managed_boards(
             )
             assert row is not None
             source_selection.set_board_sources(row.id, sources)
-            board = _get(row.id)
+            board = _read_board(row.id)
             assert board is not None
             boards.append(board)
     return ManagedBoards(boards=boards)
@@ -380,7 +380,7 @@ def bootstrap_managed_boards(
 
 @router.get("/managed-boards/{board_id}")
 def get_managed_board(board_id: int, user: AuthedUser = Depends(require_admin)) -> ManagedBoard:
-    return _require(board_id)
+    return _require_board(board_id)
 
 
 @router.post("/managed-boards/{board_id}/run")
@@ -398,7 +398,7 @@ def run_managed_board(
 def latest_managed_board_run(
     board_id: int, user: AuthedUser = Depends(require_admin)
 ) -> ManagedBoardLatestRun:
-    _require(board_id)
+    _require_board(board_id)
     return ManagedBoardLatestRun(run=managed_boards.latest(board_id))
 
 
@@ -406,7 +406,7 @@ def latest_managed_board_run(
 def managed_board_cost(
     board_id: int, user: AuthedUser = Depends(require_admin)
 ) -> managed_boards.ManagedBoardCost:
-    _require(board_id)
+    _require_board(board_id)
     return managed_boards.cost(board_id)
 
 
@@ -452,7 +452,7 @@ def create_managed_board(
             )
             assert row is not None
             source_selection.set_board_sources(row.id, sources)
-            board = _get(row.id)
+            board = _read_board(row.id)
             assert board is not None
     except UniqueViolation as exc:
         raise refuse(409, "DUPLICATE_SLUG", "managed board slug exists") from exc
@@ -470,7 +470,7 @@ def patch_managed_board(
     _validate_patch_fields(fields)
     requested_sources = fields.pop("sources") if "sources" in fields else None
     with db.transaction():
-        existing = _require(board_id, lock=True)
+        existing = _require_board(board_id, lock=True)
         if existing.revision != body.expected_revision:
             raise refuse(
                 409,
@@ -502,6 +502,6 @@ def patch_managed_board(
                 **updated,
             },
         )
-        board = _get(board_id)
+        board = _read_board(board_id)
         assert board is not None
     return board
