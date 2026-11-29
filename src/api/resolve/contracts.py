@@ -1,3 +1,5 @@
+"""The resolve queue's vocabulary: its verbs, item kinds and response shapes."""
+
 from __future__ import annotations
 
 import datetime
@@ -33,18 +35,11 @@ ACTION_ITEM = "action_item"
 ITEM_KINDS = (UNMATCHED_MESSAGE, UNCONFIRMED_MATCH, STATUS_PROPOSAL, ACTION_ITEM)
 
 
-# DECLARED RESPONSE SCHEMAS, which is not the house style yet and should be.
-# 123 of the 128 operations in openapi.json ship `"schema": {}`, so a client
-# and this server can disagree about an envelope and nothing mechanical
-# notices - four such mismatches were found by hand in one day, every one
-# silent. A generated schema is the only place that drift becomes detectable,
-# and the newest surface is the cheapest place to start rather than a
-# retrofit.
 class ResolveChoiceAffects(BaseModel):
     messages: int
 
 
-# exclude_none on the routes below is load-bearing, not tidiness. `affects`
+# exclude_none on the `api.routers.resolve` routes is load-bearing. `affects`
 # omitted means one message and `reason` omitted means the verb is available;
 # serialising either as an explicit null would say something the contract does
 # not - and the picker reads presence, not value.
@@ -66,10 +61,9 @@ class ResolveChoice(BaseModel):
     # and cannot say so makes every client wrong the first time there are two
     # of them.
     needs_target: bool | None = None
-    # WHERE the options come from, named rather than assumed. Every target
-    # comes from the row's own `candidates` today; a verb that picked from
-    # somewhere else would otherwise be a second silent assumption stacked on
-    # the first.
+    # WHERE the options come from, named rather than assumed: the queue's
+    # `candidates` or the picker's `applications`. A client that assumed one
+    # would pick from the wrong list on the other surface.
     target_source: str | None = None
 
 

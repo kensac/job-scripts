@@ -15,15 +15,15 @@ from core.fetching.boards.common import (
 )
 from core.fetching.posting import JobPosting
 
-_UKG_HOST = re.compile(r"recruiting\d*\.ultipro\.(?:com|ca)")
+UKG_HOST = re.compile(r"recruiting\d*\.ultipro\.(?:com|ca)")
 # The listings URL is the board's search endpoint, never its public page.
-_UKG_SEARCH = re.compile(r"/[^/]+/JobBoard/[0-9a-fA-F-]{36}/JobBoardView/LoadSearchResults")
+UKG_SEARCH = re.compile(r"/[^/]+/JobBoard/[0-9a-fA-F-]{36}/JobBoardView/LoadSearchResults")
 # The board page asks for 50; 100 is two of its pages. Every size up to 1,000
 # answered whole on Salas O'Brien's 447 postings (2026-11-01).
 _UKG_PAGE = 100
 
 
-def _ukg(url: str, company: str) -> list[JobPosting]:
+def read_ukg(url: str, company: str) -> list[JobPosting]:
     """POST https://recruiting.ultipro.com/{tenant}/JobBoard/{board}/JobBoardView/LoadSearchResults
 
     The search the board page itself calls; it takes Top and Skip and states
@@ -90,7 +90,7 @@ def ukg_board_of(url: str) -> tuple[Board, ...]:
     parsed = urlparse(url)
     host = parsed.netloc.lower()
     page = _UKG_BOARD_PAGE.fullmatch(parsed.path)
-    if not _UKG_HOST.fullmatch(host) or not page:
+    if not UKG_HOST.fullmatch(host) or not page:
         return ()
     tenant, board = page.groups()
     return (

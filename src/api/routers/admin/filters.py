@@ -18,9 +18,8 @@ from api.updates import NonNullUpdate
 router = APIRouter()
 
 
-# Every column of filter_presets, named once. Three routes return a whole
-# preset row and all three read this; the star select they used before could
-# not be typed and could not say what it returned.
+# Every column of filter_presets, named once: three routes return a whole
+# preset row as a FilterPreset.
 _PRESET_COLS = (
     "id, name, description, prompt, on_ambiguous, fail_closed, active, created_at, updated_at"
 )

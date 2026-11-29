@@ -16,7 +16,7 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 
-def _bamboohr(url: str, company: str) -> list[JobPosting]:
+def read_bamboohr(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.bamboohr.com/careers/list
 
     One JSON reply of every open posting and `meta.totalCount`, with no

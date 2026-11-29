@@ -8,7 +8,7 @@ import pytest
 
 from core.fetching import boards
 from core.fetching.boards.common import PartialPull
-from core.fetching.boards.dover import _dover, dover_board_of
+from core.fetching.boards.dover import dover_board_of, read_dover
 from tests.fetching.boards.responses import BoardResponse
 
 _CLIENT = "a16ef450-d946-4108-84e7-e57845bcc8cd"
@@ -64,7 +64,7 @@ def _serve(monkeypatch, replies: dict[str, list]):
 
 def test_dover_reads_a_slug_board_through_its_client_id(monkeypatch):
     asked = _serve(monkeypatch, {_BY_SLUG: [_CLIENT_INFO], _BY_ID: [_page(_JOBS, 2)]})
-    engineer, people = _dover(_BY_SLUG, "IOMETE")
+    engineer, people = read_dover(_BY_SLUG, "IOMETE")
     assert asked == [(_BY_SLUG, None), (_BY_ID, {"offset": "0", "limit": "300"})]
     assert engineer.url == (
         "https://app.dover.com/apply/iomete/c3567e4c-efd7-48dc-9a07-b0ae7e346eaa"
@@ -76,7 +76,7 @@ def test_dover_reads_a_slug_board_through_its_client_id(monkeypatch):
 def test_dover_reads_an_id_board_with_its_slug_in_posting_urls(monkeypatch):
     info = f"https://app.dover.com/api/v1/careers-page/{_CLIENT}"
     _serve(monkeypatch, {info: [_CLIENT_INFO], _BY_ID: [_page(_JOBS, 2)]})
-    engineer, _ = _dover(_BY_ID, "IOMETE")
+    engineer, _ = read_dover(_BY_ID, "IOMETE")
     assert engineer.url.startswith("https://app.dover.com/apply/iomete/")
 
 
@@ -90,21 +90,21 @@ def test_dover_follows_next_until_the_api_names_none(monkeypatch):
             second: [_page(_JOBS[1:], 2)],
         },
     )
-    assert len(_dover(_BY_SLUG, "IOMETE")) == 2
+    assert len(read_dover(_BY_SLUG, "IOMETE")) == 2
     assert asked[-1] == (second, None)
 
 
 def test_dover_short_of_its_count_is_partial(monkeypatch):
     _serve(monkeypatch, {_BY_SLUG: [_CLIENT_INFO], _BY_ID: [_page(_JOBS, 3)]})
     with pytest.raises(PartialPull) as pulled:
-        _dover(_BY_SLUG, "IOMETE")
+        read_dover(_BY_SLUG, "IOMETE")
     assert len(pulled.value.postings) == 2
 
 
 def test_dover_skips_a_sample_job_but_counts_it(monkeypatch):
     sample = _job("0b7e0a43-21f3-4b38-9e9b-2c2b0d2b9b11", "Sample Job", "Remote", is_sample=True)
     _serve(monkeypatch, {_BY_SLUG: [_CLIENT_INFO], _BY_ID: [_page([*_JOBS, sample], 3)]})
-    assert [p.title for p in _dover(_BY_SLUG, "IOMETE")] == [
+    assert [p.title for p in read_dover(_BY_SLUG, "IOMETE")] == [
         "AI Software Engineer",
         "Head of People Operations",
     ]

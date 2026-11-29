@@ -16,12 +16,12 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 # The listings URL is the board's jobs endpoint, never its public page.
-_RIPPLING_BOARD = re.compile(r"/api/v2/board/[^/]+/jobs/?")
+RIPPLING_BOARD = re.compile(r"/api/v2/board/[^/]+/jobs/?")
 # The largest pageSize the board answers; 1,001 is a 400 (2026-10-16).
 _RIPPLING_PAGE = 1000
 
 
-def _rippling(url: str, company: str) -> list[JobPosting]:
+def read_rippling(url: str, company: str) -> list[JobPosting]:
     """GET https://ats.rippling.com/api/v2/board/{board}/jobs?page=&pageSize=
 
     A row is one posting at one place: a posting open in three cities is

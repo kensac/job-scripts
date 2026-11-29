@@ -211,6 +211,3 @@ def queue_summary(hours: int = 6, user: AuthedUser = Depends(require_admin)) -> 
             {"fresh": health.WORKER_FRESH},
         ),
     )
-
-
-# A batch's columns and its totals from the call ledger, named once, for the

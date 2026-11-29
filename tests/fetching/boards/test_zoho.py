@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from core.fetching import boards
-from core.fetching.boards.zoho import _zoho, zoho_board_of
+from core.fetching.boards.zoho import read_zoho, zoho_board_of
 
 _URL = "https://growwithfusion.zohorecruit.com/recruit/v2/public/Job_Openings?pagename=Careers"
 _LIST = "https://growwithfusion.zohorecruit.com/recruit/v2/public/Job_Openings"
@@ -99,7 +99,7 @@ def _serve(monkeypatch, reply: _Reply):
 
 def test_zoho_reads_the_open_postings_of_one_reply(monkeypatch):
     asked = _serve(monkeypatch, _Reply({"code": "success", "data": [_OPEN, _FILLED, _TEASER]}))
-    assistant, developer = _zoho(_URL, "Fusion Growth Partners")
+    assistant, developer = read_zoho(_URL, "Fusion Growth Partners")
     assert [url for url, _ in asked] == [_LIST]
     assert asked[0][1]["params"]["pagename"] == "Careers"
     assert "Job_Description" in asked[0][1]["params"]["extra_fields"]
@@ -122,7 +122,7 @@ def test_zoho_reads_the_open_postings_of_one_reply(monkeypatch):
 
 def test_zoho_empty_board_is_empty(monkeypatch):
     _serve(monkeypatch, _Reply({"code": "success", "data": []}))
-    assert _zoho(_URL, "Fusion Growth Partners") == []
+    assert read_zoho(_URL, "Fusion Growth Partners") == []
 
 
 @pytest.mark.parametrize(
@@ -150,7 +150,7 @@ def test_zoho_empty_board_is_empty(monkeypatch):
 def test_zoho_refusal_fails_the_pull(monkeypatch, status, body):
     _serve(monkeypatch, _Reply(body, status))
     with pytest.raises(Exception):  # noqa: B017 - an HTTP error or a refusal both fail
-        _zoho(_URL, "Fusion Growth Partners")
+        read_zoho(_URL, "Fusion Growth Partners")
 
 
 @pytest.mark.parametrize(

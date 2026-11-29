@@ -1,3 +1,9 @@
+"""The verbs a person may answer a queued message with, and when each is offered.
+
+The review queue and the mail candidate picker both build their choices here,
+so the two surfaces cannot disagree about which verbs a message accepts.
+"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -7,7 +13,7 @@ from api.mail import match as mail_match
 from api.resolve.contracts import ASSIGN, NOT_AN_APPLICATION, NOT_JOB_RELATED
 
 
-def _choice(
+def offered_choice(
     choice: str,
     label: str,
     *,
@@ -40,32 +46,14 @@ def _choice(
     return out
 
 
-def _thread_sizes(user_id: int) -> dict[str, int]:
-    """How many messages each conversation holds, in one query.
-
-    Asked per message it was one round trip per row, and the queue ranks
-    before it pages - so a fifty-row page cost a query for every one of the
-    3,251 rows behind it. The count is a property of the thread, not of the
-    message, so it is one GROUP BY.
-    """
-    return {
-        row["provider_thread_id"]: int(row["c"])
-        for row in db.query(
-            "SELECT provider_thread_id, count(*) AS c FROM email_messages "
-            "WHERE user_id = %s AND provider_thread_id IS NOT NULL "
-            "GROUP BY provider_thread_id",
-            (user_id,),
-        )
-    }
-
-
 def thread_size(user_id: int, thread: str | None) -> int:
     """How many messages one assign would actually move.
 
     Assign carries the whole conversation by default, so the count belongs in
     the button rather than in the response afterwards - a person deciding one
-    message should know before clicking that it moves fourteen. For a whole
-    queue page use `_thread_sizes`, which asks once instead of once per row.
+    message should know before clicking that it moves fourteen. The queue
+    counts threads for its whole page in one statement instead
+    (`queue_item_rendering._DETAIL_SQL`).
     """
     if not thread:
         return 1
@@ -98,7 +86,7 @@ def by_company(apps: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
 def choices_for_message(
     apps_by_company: dict[str, list[dict[str, Any]]],
     company: str | None,
-    thread_size: int,
+    messages_in_thread: int,
     target_source: str,
 ) -> list[dict[str, Any]]:
     """Return the actions available for a message.
@@ -106,7 +94,8 @@ def choices_for_message(
     Both the review queue and candidate picker use this policy. The server
     decides eligibility so their action lists cannot drift.
 
-    Callers provide the application index, thread size, and `target_source`.
+    Callers provide the application index, the thread's message count, and
+    `target_source`.
     Neither surface may imply an absent value means an empty value. The queue
     names its target list `candidates`; the picker names it `applications`.
 
@@ -117,14 +106,14 @@ def choices_for_message(
     """
     key = mail_match.norm_company(company)
     if key and apps_by_company.get(key):
-        assign = _choice(
+        assign = offered_choice(
             ASSIGN,
             "Belongs to an application",
-            messages=thread_size,
+            messages=messages_in_thread,
             target_source=target_source,
         )
     else:
-        assign = _choice(
+        assign = offered_choice(
             ASSIGN,
             "Belongs to an application",
             eligible=False,
@@ -133,6 +122,6 @@ def choices_for_message(
         )
     return [
         assign,
-        _choice(NOT_AN_APPLICATION, "Belongs to no application"),
-        _choice(NOT_JOB_RELATED, "Not job mail"),
+        offered_choice(NOT_AN_APPLICATION, "Belongs to no application"),
+        offered_choice(NOT_JOB_RELATED, "Not job mail"),
     ]

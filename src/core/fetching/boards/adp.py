@@ -40,7 +40,7 @@ def _adp_location(loc: dict) -> str:
     return place or (loc.get("nameCode") or {}).get("shortName") or ""
 
 
-def _adp(url: str, company: str) -> list[JobPosting]:
+def read_adp(url: str, company: str) -> list[JobPosting]:
     """GET https://workforcenow.adp.com/mascsr/default/careercenter/public/
     events/staffing/v1/job-requisitions?cid={cid}
 

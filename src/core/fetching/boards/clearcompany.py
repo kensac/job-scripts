@@ -76,7 +76,7 @@ def _clearcompany_places(job: dict) -> list[str]:
     return places or [job.get("location") or ""]
 
 
-def _clearcompany(url: str, company: str) -> list[JobPosting]:
+def read_clearcompany(url: str, company: str) -> list[JobPosting]:
     """GET https://careers-api.clearcompany.com/v1/{site id}?pageIndex={n}&pageSize={size}
 
     The call the career site script makes: a page of postings, each with

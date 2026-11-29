@@ -1,4 +1,4 @@
-"""Fetch listings from the Bytedance board format."""
+"""Fetch listings from the ByteDance board format."""
 
 from __future__ import annotations
 
@@ -20,8 +20,8 @@ from core.fetching.posting import JobPosting
 # (measured 2026-10-05). So the listings URL names the board in a website-path
 # query parameter, which is sent as the header, and the public posting page is
 # the one that board's own site links to.
-_BYTEDANCE_HOSTS = frozenset({"api.lifeattiktok.com", "jobs.bytedance.com"})
-_BYTEDANCE_SEARCH = "/api/v1/public/supplier/search/job/posts"
+BYTEDANCE_HOSTS = frozenset({"api.lifeattiktok.com", "jobs.bytedance.com"})
+BYTEDANCE_SEARCH = "/api/v1/public/supplier/search/job/posts"
 _BYTEDANCE_POSTING = {
     "tiktok": "https://lifeattiktok.com/search/",
     # jobs.bytedance.com/en/position/{id}/detail redirects here.
@@ -42,7 +42,7 @@ _BYTEDANCE_PAGE = 500
 _BYTEDANCE_WINDOW = 10_000
 
 
-def _bytedance(url: str, company: str) -> list[JobPosting]:
+def read_bytedance(url: str, company: str) -> list[JobPosting]:
     """POST https://api.lifeattiktok.com/api/v1/public/supplier/search/job/posts?website-path=tiktok
 
     Every row carries the posting's text (description and requirement), so

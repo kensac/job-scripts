@@ -41,7 +41,7 @@ def jobscore_board_of(url: str) -> tuple[Board, ...]:
     return (Board(f"https://{JOBSCORE_HOST}/jobs/{code}/feed.json", code),)
 
 
-def _jobscore(url: str, company: str) -> list[JobPosting]:
+def read_jobscore(url: str, company: str) -> list[JobPosting]:
     """GET https://careers.jobscore.com/jobs/{company code}/feed.json
 
     The company's job feed: every open posting in one unpaged reply with

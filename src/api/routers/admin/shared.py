@@ -1,7 +1,7 @@
 """The parts more than one of these surfaces needs, spelled once.
 
-The gate is here because every module in this package depends on it, and ten
-routers outside it import it from the package. The summary window is here
+The gate is here because every module in this package depends on it, and the
+routers outside it that are gated by it import it from the package. The summary window is here
 because the queue and the ingest summaries agree on it and neither owns it.
 """
 

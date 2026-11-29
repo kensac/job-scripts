@@ -27,7 +27,7 @@ def brassring_site(url: str) -> tuple[str, str]:
     return partner, site
 
 
-def _brassring(url: str, company: str) -> list[JobPosting]:
+def read_brassring(url: str, company: str) -> list[JobPosting]:
     """GET https://{host}/TGnewUI/Search/Home/Home?partnerid={p}&siteid={s}, then
     POST https://{host}/TgNewUI/Search/Ajax/ProcessSortAndShowMoreJobs per page.
 
