@@ -17,6 +17,13 @@ from api.routers.admin.shared import require_admin
 router = APIRouter()
 
 
+# Every task status in lifecycle order, which is the order the queue page
+# lists them in.
+TASK_STATUSES = task_admission.TASK_STATUSES
+# The active statuses, in the same order: what a cancel reaches.
+CANCELLABLE = tuple(status for status in TASK_STATUSES if status in task_admission.ACTIVE_STATUSES)
+
+
 class QueuedTask(BaseModel):
     """One row of the queue. `payload` is the task's subject and `progress` is
     what the handler has said about itself so far, both shaped by the kind, so
@@ -141,13 +148,6 @@ def list_tasks(
         filterable=["status", "kind", "source", "worker", "user"],
         statuses=list(TASK_STATUSES),
     )
-
-
-# Preserve lifecycle order in queue metadata and cancellation validation.
-TASK_STATUSES = task_admission.TASK_STATUSES
-
-
-CANCELLABLE = tuple(status for status in TASK_STATUSES if status in task_admission.ACTIVE_STATUSES)
 
 
 class CancelTasksBody(BaseModel):

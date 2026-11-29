@@ -12,7 +12,7 @@ returning the same `JobPosting` as the rest.
 
 **Keep board format identity and its rules together.**
 `core/fetching/boards/formats.py` owns each `BoardFormat`: its listings URL
-matcher, fetcher, whether the source must name its company, and whether a
+matcher, reader, whether the source must name its company, and whether a
 complete pull can mark absent postings unlisted. Resolve the format once with
 `boards.format_for_url` when a caller needs a rule; do not keep a second
 provider-name list at a call site. `core/fetching/boards/__init__.py` keeps
