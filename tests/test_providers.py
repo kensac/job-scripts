@@ -272,3 +272,39 @@ def test_xai_cached_rate_is_not_the_openai_tenth():
     assert tier.rate_cached_in / tier.rate_in == Decimal("0.25")
     openai_tier = pricing.rates_for("gpt-5-nano").tiers[0]
     assert openai_tier.rate_cached_in / openai_tier.rate_in == Decimal("0.1")
+
+
+def test_validate_params_rejects_unknown():
+    error = ai.validate_params("openai", {"bogus": 1})
+    assert error is not None
+
+
+def test_validate_params_accepts_valid_openai():
+    assert ai.validate_params("openai", {"reasoning_effort": "medium"}) is None
+
+
+def test_validate_params_accepts_valid_anthropic():
+    assert ai.validate_params("anthropic", {"effort": "high"}) is None
+
+
+def test_validate_params_rejects_invalid_effort():
+    assert ai.validate_params("anthropic", {"effort": "bogus"}) is not None
+
+
+def test_validate_params_temperature_follows_the_declared_capability():
+    """Declared per provider now rather than a hardcoded provider name, so a
+    provider that does accept temperature says so in its descriptor."""
+    assert ai.validate_params("openai_compatible", {"temperature": 0.5}) is None
+    assert ai.validate_params("openai", {"temperature": 0.5}) is not None
+
+
+def test_provider_of_model():
+    assert providers.provider_of("gpt-5-nano") == "openai"
+    assert providers.provider_of("claude-sonnet-5") == "anthropic"
+    assert providers.provider_of("no-such-model") is None
+
+
+def test_prices_cover_every_catalog_model():
+    for models in ai.MODEL_CATALOG.values():
+        for entry in models:
+            assert pricing.rates_for(entry["model"]) is not None, entry["model"]

@@ -24493,6 +24493,137 @@
         }
       }
     },
+    "/v1/admin/overview": {
+      "get": {
+        "summary": "Overview",
+        "description": "Everything the admin home shows, as counts: what needs a person, the\nfleet, each task kind's backlog and last day, provider batches, and\nrecorded spend against the weekly fleet ceiling.",
+        "operationId": "overview_v1_admin_overview_get",
+        "parameters": [
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOverview"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/sources": {
       "get": {
         "summary": "Admin List Sources",
@@ -35060,6 +35191,55 @@
         "title": "AdminMailMessage",
         "description": "The stored message, whole, for the one surface that may see everybody's.\n\nThe columns were a `SELECT *`, so what reached the client was whatever the\ntable happened to hold on the day. `body_html` is the markup as it\narrived: the user-facing reader sanitises on read, this one does not,\nbecause an administrator debugging a classification needs what the\nclassifier saw."
       },
+      "AdminOverview": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "recent_hours": {
+            "type": "integer",
+            "title": "Recent Hours"
+          },
+          "kinds_computed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Kinds Computed At"
+          },
+          "attention": {
+            "$ref": "#/components/schemas/AttentionCounts"
+          },
+          "fleet": {
+            "$ref": "#/components/schemas/FleetOverview"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/KindActivity"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "batches": {
+            "$ref": "#/components/schemas/BatchOverview"
+          },
+          "spend": {
+            "$ref": "#/components/schemas/SpendOverview"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "recent_hours",
+          "kinds_computed_at",
+          "attention",
+          "fleet",
+          "kinds",
+          "batches",
+          "spend"
+        ],
+        "title": "AdminOverview"
+      },
       "Answer": {
         "properties": {
           "key": {
@@ -35704,6 +35884,40 @@
         "title": "Attached",
         "description": "What still hangs off a source, and therefore what deleting it would\norphan."
       },
+      "AttentionCounts": {
+        "properties": {
+          "alerts_critical": {
+            "type": "integer",
+            "title": "Alerts Critical"
+          },
+          "alerts_warning": {
+            "type": "integer",
+            "title": "Alerts Warning"
+          },
+          "reports_open": {
+            "type": "integer",
+            "title": "Reports Open"
+          },
+          "list_feedback_open": {
+            "type": "integer",
+            "title": "List Feedback Open"
+          },
+          "source_requests_open": {
+            "type": "integer",
+            "title": "Source Requests Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alerts_critical",
+          "alerts_warning",
+          "reports_open",
+          "list_feedback_open",
+          "source_requests_open"
+        ],
+        "title": "AttentionCounts",
+        "description": "What is waiting on a person. Alerts are the open data-health alerts by\nseverity; the rest are open items in each inbox."
+      },
       "AuthorizationUrl": {
         "properties": {
           "authorization_url": {
@@ -35834,6 +36048,53 @@
           "has_more"
         ],
         "title": "BatchJobs"
+      },
+      "BatchOverview": {
+        "properties": {
+          "in_flight": {
+            "type": "integer",
+            "title": "In Flight"
+          },
+          "in_flight_requests": {
+            "type": "integer",
+            "title": "In Flight Requests"
+          },
+          "oldest_in_flight_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest In Flight At"
+          },
+          "completed_recent": {
+            "type": "integer",
+            "title": "Completed Recent"
+          },
+          "failed_recent": {
+            "type": "integer",
+            "title": "Failed Recent"
+          },
+          "expired_recent": {
+            "type": "integer",
+            "title": "Expired Recent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "in_flight",
+          "in_flight_requests",
+          "oldest_in_flight_at",
+          "completed_recent",
+          "failed_recent",
+          "expired_recent"
+        ],
+        "title": "BatchOverview",
+        "description": "Provider batches. `in_flight` are not yet terminal at the provider;\nthe recent counts are batches that reached a terminal state in the window,\nby the time the poller last saw them change."
       },
       "BatchRecord": {
         "properties": {
@@ -42001,6 +42262,38 @@
         "title": "FleetBudget",
         "description": "Where fleet spend sits against its ceiling, with what the ceiling does\nnot cover carried as data rather than left in a comment."
       },
+      "FleetOverview": {
+        "properties": {
+          "workers": {
+            "type": "integer",
+            "title": "Workers"
+          },
+          "alive": {
+            "type": "integer",
+            "title": "Alive"
+          },
+          "busy": {
+            "type": "integer",
+            "title": "Busy"
+          },
+          "releases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Releases"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workers",
+          "alive",
+          "busy",
+          "releases"
+        ],
+        "title": "FleetOverview",
+        "description": "`alive` is a heartbeat younger than the health detectors' freshness\nwindow. `releases` is the distinct releases the live workers report, so\nmore than one means a roll is half done."
+      },
       "FleetWorker": {
         "properties": {
           "name": {
@@ -44027,6 +44320,65 @@
         "title": "JobReport"
       },
       "JsonValue": {},
+      "KindActivity": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "oldest_pending_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Pending Minutes"
+          },
+          "in_flight": {
+            "type": "integer",
+            "title": "In Flight"
+          },
+          "done_recent": {
+            "type": "integer",
+            "title": "Done Recent"
+          },
+          "failed_recent": {
+            "type": "integer",
+            "title": "Failed Recent"
+          },
+          "last_failed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "pending",
+          "oldest_pending_minutes",
+          "in_flight",
+          "done_recent",
+          "failed_recent",
+          "last_failed_at"
+        ],
+        "title": "KindActivity",
+        "description": "One task kind: what waits, what runs, and how the last day went.\n\n`in_flight` counts running, waiting and awaiting_batch together: all three\nare held by a worker or a provider rather than waiting for one."
+      },
       "KindStatusCount": {
         "properties": {
           "kind": {
@@ -57296,6 +57648,42 @@
           "calls"
         ],
         "title": "SpendDay"
+      },
+      "SpendOverview": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "computed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Computed At"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/LedgerBucket"
+          },
+          "by_day": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerDay"
+            },
+            "type": "array",
+            "title": "By Day"
+          },
+          "fleet_budget": {
+            "$ref": "#/components/schemas/FleetBudget"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "computed_at",
+          "totals",
+          "by_day",
+          "fleet_budget"
+        ],
+        "title": "SpendOverview",
+        "description": "Recorded spend over the trend window, and the fleet ceiling for the\ncurrent UTC week. Both are this application's recorded estimates; the\nbudget says what it does not cover in its own fields."
       },
       "SpendPurpose": {
         "properties": {

@@ -28,6 +28,7 @@ from api.routers.admin import (
     job_list_feedback,
     job_profiles,
     managed_boards,
+    overview,
     people,
     queries,
     review_gates,
@@ -51,5 +52,6 @@ router.include_router(queries.router)
 router.include_router(review_gates.router)
 router.include_router(data_flow.router)
 router.include_router(job_list_feedback.router)
+router.include_router(overview.router)
 
 __all__ = ["require_admin", "router"]

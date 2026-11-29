@@ -48,7 +48,9 @@ FUTURE = "interview_invite"
         ("February 30, 2024", None, False),
     ],
 )
-def test_deadline_parsing(raw, expected_date, expected_inferred):
+def test_parse_when_reads_iso_and_prose_dates_and_drops_the_unresolvable(
+    raw, expected_date, expected_inferred
+):
     got = mail_classify.parse_when(raw, sent_at=SENT, kind=FUTURE)
     assert (got.at.date() if got else None) == expected_date
     assert (got.year_inferred if got else False) is expected_inferred
