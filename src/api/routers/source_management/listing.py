@@ -216,7 +216,7 @@ def _list_source_ledgers() -> SourceLedgers:
     )
     # The pull still queued or running per board, so the page disables its
     # button from server state and POST /admin/ingest's refusal is not a
-    # surprise. The last_ingest CTE answers "how did the last one go";
+    # surprise. The latest-ingest lateral answers "how did the last one go";
     # this answers "is one going".
     ingest_tasks_in_flight = {
         task_row["source"]: Ingesting(
