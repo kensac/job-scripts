@@ -14,6 +14,14 @@ permissions:
   # GET /pulls/{n}/commits to work out the scan range.
   pull-requests: read
 
+# A newer push to the same pull request replaces the run for the older commit:
+# only the head commit's checks decide a merge, and a superseded run would hold
+# a runner the head commit is waiting for. Runs on main are never cancelled, so
+# every merged commit keeps its own result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   scan:
     runs-on: ubuntu-latest
