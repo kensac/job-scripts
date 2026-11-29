@@ -9,7 +9,7 @@ from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
-    _get,
+    paced_get,
     posting_from_listing,
     query_value,
     tenant_label,
@@ -106,7 +106,7 @@ def read_zoho(url: str, company: str) -> list[JobPosting]:
     """
     parsed = urlparse(url)
     page = query_value(parsed.query, "pagename") or _ZOHO_DEFAULT_PAGE
-    resp = _get(
+    resp = paced_get(
         f"https://{parsed.netloc}{ZOHO_LIST}",
         params={"pagename": page, "extra_fields": _ZOHO_EXTRA},
     )

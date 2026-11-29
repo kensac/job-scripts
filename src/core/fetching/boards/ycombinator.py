@@ -7,7 +7,7 @@ import json
 import re
 from urllib.parse import urljoin, urlparse
 
-from core.fetching.boards.common import Board, _get, posting_from_listing
+from core.fetching.boards.common import Board, paced_get, posting_from_listing
 from core.fetching.posting import JobPosting
 
 YC_HOST = "www.ycombinator.com"
@@ -70,7 +70,7 @@ def read_ycombinator(url: str, company: str) -> list[JobPosting]:
     answers 404, and a company hiring nobody answers 200 with no postings. The posting page carries the whole
     text as JobPosting JSON-LD, so the static tier reads it.
     """
-    resp = _get(url)
+    resp = paced_get(url)
     resp.raise_for_status()
     props = yc_page(resp.text)
     if "jobPostings" not in props:

@@ -8,9 +8,9 @@ from urllib.parse import urlparse
 from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     Board,
-    _get,
-    _xml,
     iso_posted_timestamp,
+    paced_get,
+    parse_board_xml,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -32,9 +32,9 @@ def read_pageup(url: str, company: str) -> list[JobPosting]:
     snippet), unpaged and with no count. Mutual of Omaha's held 68 on
     2026-11-01, the 20 the listing page showed plus the 48 it said were more.
     """
-    resp = _get(url, headers={"Accept": "application/rss+xml"})
+    resp = paced_get(url, headers={"Accept": "application/rss+xml"})
     resp.raise_for_status()
-    root = _xml(resp.content)
+    root = parse_board_xml(resp.content)
     if root.tag != "rss":
         raise ValueError(f"not an RSS feed: {resp.content[:200]!r}")
     out: list[JobPosting] = []

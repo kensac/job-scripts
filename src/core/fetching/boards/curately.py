@@ -10,8 +10,8 @@ from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _get,
-    _post,
+    paced_get,
+    paced_post,
     posting_from_listing,
     url_segments,
 )
@@ -69,7 +69,7 @@ def _curately_posted(text: str | None) -> int:
 
 
 def _curately_search(client_id: str, offset: int) -> dict:
-    resp = _post(
+    resp = paced_post(
         f"{_CURATELY_API}sovrenjobsearch",
         json={
             "query": "",
@@ -106,7 +106,7 @@ def read_curately(url: str, company: str) -> list[JobPosting]:
     source names the company.
     """
     short = url_segments(urlparse(url).path)[0]
-    resp = _get(f"{_CURATELY_API}getByShortName/{short}")
+    resp = paced_get(f"{_CURATELY_API}getByShortName/{short}")
     resp.raise_for_status()
     client = resp.json()
     if not client.get("Success") or not client.get("clientId"):

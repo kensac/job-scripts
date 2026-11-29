@@ -10,7 +10,7 @@ from core.fetching.ats import (
 )
 from core.fetching.boards.common import (
     PartialPull,
-    _get,
+    paced_get,
     posting_from_listing,
 )
 from core.fetching.boards.dates import posted_ts
@@ -58,7 +58,7 @@ def read_amazon(url: str, company: str) -> list[JobPosting]:
 
 
 def _amazon_get(url: str, params: dict) -> dict:
-    resp = _get(url, params=params)
+    resp = paced_get(url, params=params)
     resp.raise_for_status()
     data = resp.json()
     if data.get("error"):

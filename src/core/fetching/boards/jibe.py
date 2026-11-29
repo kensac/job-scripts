@@ -10,8 +10,8 @@ from core.fetching.ats import (
 )
 from core.fetching.boards.common import (
     PartialPull,
-    _get,
     iso_posted_timestamp,
+    paced_get,
     posting_from_listing,
     with_query_parameters,
 )
@@ -35,7 +35,7 @@ def read_jibe(url: str, company: str) -> list[JobPosting]:
     rows = total = 0
     page = 1
     while True:
-        resp = _get(with_query_parameters(url, limit=str(_JIBE_PAGE), page=str(page)))
+        resp = paced_get(with_query_parameters(url, limit=str(_JIBE_PAGE), page=str(page)))
         resp.raise_for_status()
         data = resp.json()
         jobs = [j.get("data") or {} for j in data.get("jobs") or []]

@@ -15,8 +15,8 @@ from core.fetching.ats import (
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _get,
-    _xml,
+    paced_get,
+    parse_board_xml,
     posting_from_listing,
     query_value,
     with_query_parameters,
@@ -73,9 +73,9 @@ def read_successfactors(url: str, company: str) -> list[JobPosting]:
     costs a partial pull, never a wrong retirement.
     """
     parsed = urlparse(url)
-    sitemap = _get(f"{parsed.scheme}://{parsed.netloc}/sitemap.xml")
+    sitemap = paced_get(f"{parsed.scheme}://{parsed.netloc}/sitemap.xml")
     sitemap.raise_for_status()
-    root = _xml(sitemap.content)
+    root = parse_board_xml(sitemap.content)
     # Two shapes, each listing every posting url. A urlset of <loc>s, whose
     # namespace is not the standard one everywhere (ULA's is
     # http://www.google.com/schemas/sitemap/0.9), so the local name is
@@ -94,12 +94,12 @@ def read_successfactors(url: str, company: str) -> list[JobPosting]:
     }
 
     # The feed answers 406 to the session's JSON Accept and to application/xml.
-    resp = _get(
+    resp = paced_get(
         with_query_parameters(url, rows=str(_SUCCESSFACTORS_ROWS)),
         headers={"Accept": "application/rss+xml"},
     )
     resp.raise_for_status()
-    feed = _xml(resp.content)
+    feed = parse_board_xml(resp.content)
     # A malformed query answers 200 with <xml>Error: There is a problem with a
     # jobs query</xml> (keywords=() on ULA, 2026-10-05): a broken fetch, not
     # an empty board.
@@ -201,9 +201,9 @@ def read_successfactors_portal(url: str, company: str) -> list[JobPosting]:
     posting = f"https://{parsed.netloc}/sfcareer/jobreqcareer?jobId={{}}&company={quote(tenant)}"
     out: dict[str, JobPosting] = {}
     for lang in langs or [""]:
-        resp = _get(export + (f"&lang={quote(lang)}" if lang else ""))
+        resp = paced_get(export + (f"&lang={quote(lang)}" if lang else ""))
         resp.raise_for_status()
-        root = _xml(_UNNAMED_FIELD.sub(b"", resp.content))
+        root = parse_board_xml(_UNNAMED_FIELD.sub(b"", resp.content))
         if root.tag != "Job-Listing":
             raise ValueError(f"not a Career Portal job export: {resp.content[:200]!r}")
         for job in root.iterfind("Job"):

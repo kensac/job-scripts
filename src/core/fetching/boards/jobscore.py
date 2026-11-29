@@ -8,9 +8,9 @@ from urllib.parse import urlparse
 from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     Board,
-    _get,
     iso_posted_timestamp,
     location_label,
+    paced_get,
     posting_from_listing,
     url_segments,
 )
@@ -49,7 +49,7 @@ def read_jobscore(url: str, company: str) -> list[JobPosting]:
     its careers page's 13 postings one for one on 2026-11-28. A code no
     company has answers 404.
     """
-    resp = _get(url)
+    resp = paced_get(url)
     resp.raise_for_status()
     data = resp.json()
     if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):

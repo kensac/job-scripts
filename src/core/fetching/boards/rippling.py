@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _get,
+    paced_get,
     posting_from_listing,
     url_segments,
     with_query_parameters,
@@ -35,7 +35,7 @@ def read_rippling(url: str, company: str) -> list[JobPosting]:
     rows = page = 0
     total = None
     while total is None or rows < total:
-        resp = _get(with_query_parameters(url, page=str(page), pageSize=str(_RIPPLING_PAGE)))
+        resp = paced_get(with_query_parameters(url, page=str(page), pageSize=str(_RIPPLING_PAGE)))
         resp.raise_for_status()
         data = resp.json()
         total = data["totalItems"] if total is None else total
