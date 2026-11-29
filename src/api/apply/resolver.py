@@ -9,7 +9,7 @@ from api import db
 from api.apply.fields import Field_, ResolvedField
 from api.apply.options import pick_option
 from api.apply.profile import CONSENT, Profile, education_date, load_profile, profile_value
-from api.apply.rules import YESNO_FACTS, normalize, rule_for
+from api.apply.rules import YESNO_FACTS, normalize, posting_specific, rule_for
 
 _CHOICE_KINDS = ("select", "yesno", "multiselect")
 
@@ -102,13 +102,35 @@ def _stored_answer(
         # committed State College, New York City or New Jersey from the bank
         # or the model while the profile said Jersey City.
         return "profile", profile_answer
-    if normalized_label in saved_answers_by_label:
-        return "bank", saved_answers_by_label[normalized_label]["value"]
-    if (
-        (fact := rule_for(form_field.label))
+    fact = rule_for(form_field.label)
+    profile_answer = (
+        profile_value(profile, fact)
+        if fact
         and (form_field.kind != "yesno" or fact in YESNO_FACTS)
         and (fact not in YESNO_FACTS or form_field.kind in _CHOICE_KINDS)
-        and (profile_answer := profile_value(profile, fact))
-    ):
+        else ""
+    )
+    # An answer about the posting (pay, which location or team) is not
+    # carried from an earlier form: a banked "$200,000" filled a junior role
+    # paying CAD 65-85k (2026-11-29).
+    banked = (
+        None
+        if posting_specific(form_field.label)
+        else saved_answers_by_label.get(normalized_label, {}).get("value")
+    )
+    if banked is not None:
+        if profile_answer and _more_specific(profile_answer, banked):
+            # "New Jersey, United States" was typed once; the profile says
+            # "Jersey City, New Jersey, United States", which says more.
+            return "profile", profile_answer
+        return "bank", banked
+    if profile_answer:
         return "profile", profile_answer
     return "", None
+
+
+def _more_specific(profile_answer: str, banked: str) -> bool:
+    """Whether the profile's answer contains the banked one and says more."""
+    first = profile_answer.split("|")[0].strip().lower()
+    stored = banked.strip().lower()
+    return bool(stored) and stored in first and len(first) > len(stored)

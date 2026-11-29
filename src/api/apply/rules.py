@@ -141,6 +141,22 @@ DECLINED = re.compile(
 )
 
 
+# Answers that belong to one posting: what pay to ask for, which of its
+# locations or teams. The bank carried "$200,000" from one posting into the
+# desired-salary box of a junior role paying CAD 65-85k (2026-11-29).
+_POSTING_SPECIFIC = re.compile(
+    r"\b(salary|compensation|pay|wage|rate)\b"
+    r"|\b(applying|apply) (for|to)\b|\bpreferred (work |working |office )?locations?\b"
+    r"|\bwhich (location|office|team|role|position)s?\b"
+)
+
+
+def posting_specific(label: str) -> bool:
+    """Whether an answer to this label is about the posting rather than the
+    person, so the bank neither keeps nor reuses it."""
+    return bool(_POSTING_SPECIFIC.search(normalize(label)))
+
+
 def rule_for(label: str) -> str | None:
     norm = normalize(label)
     for pattern, fact in _RULES:

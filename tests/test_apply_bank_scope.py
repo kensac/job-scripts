@@ -1,0 +1,71 @@
+"""The answer bank keeps what is about the person, not one posting, and a
+more specific profile value beats a vaguer banked one (extension sweep,
+2026-11-29)."""
+
+from __future__ import annotations
+
+from api import apply, db
+from tests.apply_support import ada_profile
+from tests.factories import user_id_for_subject
+
+
+def _bank(uid: int, label: str, value: str) -> None:
+    db.execute(
+        "INSERT INTO application_answer_bank (user_id, label, label_norm, kind, value) "
+        "VALUES (%s, %s, %s, 'text', %s)",
+        (uid, label, apply.normalize(label), value),
+    )
+
+
+def _resolve(client, headers, fields):
+    return {
+        f["key"]: (f["rung"], f["value"])
+        for f in client.post(
+            "/v1/user/apply/resolve",
+            json={"url": "https://x.test/apply", "fields": fields},
+            headers=headers,
+        ).json()["fields"]
+    }
+
+
+def test_a_banked_salary_is_not_reused_on_another_posting(client, user_headers):
+    client.put("/v1/user/profile", json=ada_profile(), headers=user_headers)
+    uid = user_id_for_subject("test-user")
+    _bank(uid, "Desired salary", "$200,000")
+    _bank(uid, "Which location are you applying for?", "Mountain View, CA")
+    _bank(uid, "T-shirt size", "M")
+    got = _resolve(
+        client,
+        user_headers,
+        [
+            {"key": "pay", "label": "Desired salary"},
+            {"key": "where", "label": "Which location are you applying for?"},
+            {"key": "shirt", "label": "T-shirt size"},
+        ],
+    )
+    assert got["pay"] == ("", None)
+    assert got["where"] == ("", None)
+    assert got["shirt"] == ("bank", "M")
+
+
+def test_a_more_specific_profile_value_beats_a_vaguer_banked_one(client, user_headers):
+    profile = {**ada_profile(), "city": "Jersey City", "state": "New Jersey", "country": "US"}
+    client.put("/v1/user/profile", json=profile, headers=user_headers)
+    uid = user_id_for_subject("test-user")
+    _bank(uid, "Location", "New Jersey")
+    _bank(uid, "Current city", "Hoboken")
+    got = _resolve(
+        client,
+        user_headers,
+        [{"key": "loc", "label": "Location"}, {"key": "city", "label": "Current city"}],
+    )
+    assert got["loc"] == ("profile", "Jersey City, New Jersey, US")
+    # A different banked answer is the person's own choice and stays.
+    assert got["city"] == ("bank", "Hoboken")
+
+
+def test_posting_specific_labels():
+    assert apply.posting_specific("What is your salary expectation?")
+    assert apply.posting_specific("Please select your preferred working location")
+    assert not apply.posting_specific("Where do you plan on working from for payroll tax purposes")
+    assert not apply.posting_specific("How did you hear about us?")
