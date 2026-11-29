@@ -1,14 +1,14 @@
 """Measure one AI step across models and efforts, on a sample, through the
 production path.
 
-The 2026-09-06 filter comparison was a hand export and a script, and the
-script fed every request the posting's first line; its headline was wrong
-and was nearly acted on. The step declarations here build each request with
-the step's own instructions, schema and input, and `score` reports per arm
-(model and effort): cost, tokens, parse failures, and agreement with a
-reference arm and with what production decided. The sample is drawn by seed,
-so the same postings can be re-measured later. `api.run_experiment` is the
-only caller.
+The step declarations here build each request with the step's own
+instructions, schema and input, because a comparison that builds its own
+requests measures something production never sends: the 2026-09-06 filter
+comparison fed every request the posting's first line, and its wrong headline
+was nearly acted on. `score` reports per arm (model and effort): cost,
+tokens, parse failures, and agreement with a reference arm and with what
+production decided. The sample is drawn by seed, so the same postings can be
+re-measured later. `api.run_experiment` is the only caller.
 """
 
 from __future__ import annotations
@@ -31,6 +31,10 @@ Deployed = dict[str, Comparison]
 
 @dataclass(frozen=True, slots=True)
 class ExperimentStep:
+    """One measurable step: how its request is built from the run's params and
+    a posting, and how its answer and production's are put in one comparable
+    shape (`project` for an arm's answer, `load_deployed` for production's)."""
+
     instructions: Callable[[Params], str]
     answer_model: type[BaseModel]
     build_input: Callable[[Posting], str]
@@ -50,41 +54,41 @@ def _filter_instructions(params: dict[str, Any]) -> str:
     return build_custom_decision_instructions(row["prompt"], row["on_ambiguous"])
 
 
-def _posting_input(r: dict[str, Any]) -> str:
+def _posting_input(posting: Posting) -> str:
     from core.filters import build_custom_input
 
-    return build_custom_input(r["company"], r["title"], r["input_content"])
+    return build_custom_input(posting["company"], posting["title"], posting["input_content"])
 
 
-def _filter_fields(p: dict[str, Any]) -> dict[str, Any]:
-    return {"should_filter": p.get("should_filter")}
+def _filter_fields(answer: Comparison) -> Comparison:
+    return {"should_filter": answer.get("should_filter")}
 
 
-def _verify_fields(p: dict[str, Any]) -> dict[str, Any]:
+def _verify_fields(answer: Comparison) -> Comparison:
     return {
-        "is_closed": p.get("is_closed"),
-        "requires_clearance_or_restrictions": p.get("requires_clearance_or_restrictions"),
+        "is_closed": answer.get("is_closed"),
+        "requires_clearance_or_restrictions": answer.get("requires_clearance_or_restrictions"),
     }
 
 
-def _comp_fields(p: dict[str, Any]) -> dict[str, Any]:
+def _comp_fields(answer: Comparison) -> Comparison:
     return {
-        "has_comp": p.get("has_comp"),
-        "comp_min": p.get("comp_min"),
-        "comp_max": p.get("comp_max"),
-        "period": p.get("period"),
+        "has_comp": answer.get("has_comp"),
+        "comp_min": answer.get("comp_min"),
+        "comp_max": answer.get("comp_max"),
+        "period": answer.get("period"),
     }
 
 
-def _requirements_fields(p: dict[str, Any]) -> dict[str, Any]:
+def _requirements_fields(answer: Comparison) -> Comparison:
     return {
-        "degree_min": p.get("degree_min") or "",
-        "degree_required": bool(p.get("degree_required")),
-        "seniority": p.get("seniority") or "",
-        "employment_type": p.get("employment_type") or "",
-        "clearance": p.get("clearance") or "",
-        "yoe_min": p.get("yoe_min"),
-        "skills_required": sorted(s.lower() for s in (p.get("skills_required") or [])),
+        "degree_min": answer.get("degree_min") or "",
+        "degree_required": bool(answer.get("degree_required")),
+        "seniority": answer.get("seniority") or "",
+        "employment_type": answer.get("employment_type") or "",
+        "clearance": answer.get("clearance") or "",
+        "yoe_min": answer.get("yoe_min"),
+        "skills_required": sorted(skill.lower() for skill in (answer.get("skills_required") or [])),
     }
 
 
@@ -113,7 +117,7 @@ def steps() -> Mapping[str, ExperimentStep]:
         "verify": ExperimentStep(
             instructions=lambda params: VERIFICATION_REQUEST.instructions,
             answer_model=VERIFICATION_REQUEST.response_model,
-            build_input=lambda r: VERIFICATION_REQUEST.build_input(r["input_content"]),
+            build_input=lambda posting: VERIFICATION_REQUEST.build_input(posting["input_content"]),
             max_output_tokens=VERIFICATION_REQUEST.max_output_tokens,
             project=_verify_fields,
             load_deployed=_verify_deployed,
@@ -121,7 +125,7 @@ def steps() -> Mapping[str, ExperimentStep]:
         "comp": ExperimentStep(
             instructions=lambda params: COMP_INSTRUCTIONS,
             answer_model=CompExtract,
-            build_input=lambda r: r["input_content"][:COMP_INPUT_CHARS],
+            build_input=lambda posting: posting["input_content"][:COMP_INPUT_CHARS],
             max_output_tokens=COMP_TASK.max_output_tokens,
             project=_comp_fields,
             load_deployed=_comp_deployed,
@@ -129,7 +133,7 @@ def steps() -> Mapping[str, ExperimentStep]:
         "requirements": ExperimentStep(
             instructions=lambda params: REQUIREMENTS_INSTRUCTIONS,
             answer_model=RequirementsExtract,
-            build_input=lambda r: r["input_content"][:REQUIREMENTS_INPUT_CHARS],
+            build_input=lambda posting: posting["input_content"][:REQUIREMENTS_INPUT_CHARS],
             max_output_tokens=REQUIREMENTS_TASK.max_output_tokens,
             project=_requirements_fields,
             load_deployed=_requirements_deployed,
@@ -138,12 +142,12 @@ def steps() -> Mapping[str, ExperimentStep]:
 
 
 def arm_name(model: str, effort: str, label: str | None = None) -> str:
-    """`label` names the checkout a run came from, so the same arm measured
+    """An arm's key in a run's results, `model@effort`. `label` names the checkout a run came from, so the same arm measured
     on main and on a branch can be scored side by side."""
     return f"{label}:{model}@{effort}" if label else f"{model}@{effort}"
 
 
-def arm_ok(model: str, effort: str) -> str | None:
+def arm_refusal(model: str, effort: str) -> str | None:
     """Why an arm cannot run, or None. A batch fails whole on a rejected
     effort, so an arm the model refuses is dropped before submission."""
     declared = providers.model(model)
@@ -179,12 +183,12 @@ def sample(n: int, seed: str) -> list[dict[str, Any]]:
         """,
         {"seed": seed},
     )
-    out: list[dict[str, Any]] = []
+    drawn: list[Posting] = []
     for start in range(0, len(order), _SAMPLE_CHUNK):
-        chunk = [r["url"] for r in order[start : start + _SAMPLE_CHUNK]]
+        chunk = [row["url"] for row in order[start : start + _SAMPLE_CHUNK]]
         found = {
-            r["url"]: r
-            for r in page_fetches.resolve(
+            posting["url"]: posting
+            for posting in page_fetches.resolve(
                 db.query(
                     f"""
                 SELECT j.url, j.company, j.title, q.input_content, q.content_ref
@@ -196,25 +200,30 @@ def sample(n: int, seed: str) -> list[dict[str, Any]]:
                 )
             )
         }
-        out += [found[u] for u in chunk if u in found]
-        if len(out) >= n:
+        drawn += [found[url] for url in chunk if url in found]
+        if len(drawn) >= n:
             break
-    return out[:n]
+    return drawn[:n]
 
 
-def usage(res: Any) -> dict[str, int | None]:
-    u = res.usage or {}
-    input_details = u.get("input_tokens_details") or {}
+def result_usage(result: Any) -> dict[str, int | None]:
+    """A batch result's token counts, as the experiment stores them. A count
+    the result omits is zero, except cache_write_tokens, which stays None
+    when the provider does not report it."""
+    reported = result.usage or {}
+    input_details = reported.get("input_tokens_details") or {}
     return {
-        "input_tokens": u.get("input_tokens", 0),
-        "output_tokens": u.get("output_tokens", 0),
+        "input_tokens": reported.get("input_tokens", 0),
+        "output_tokens": reported.get("output_tokens", 0),
         "cached_tokens": input_details.get("cached_tokens", 0) or 0,
         "cache_write_tokens": (
             input_details.get("cache_write_tokens")
             if "cache_write_tokens" in input_details
             else None
         ),
-        "reasoning_tokens": (u.get("output_tokens_details") or {}).get("reasoning_tokens", 0),
+        "reasoning_tokens": (reported.get("output_tokens_details") or {}).get(
+            "reasoning_tokens", 0
+        ),
     }
 
 
@@ -230,7 +239,7 @@ def _filter_deployed(urls: list[str], params: Params) -> Deployed:
         ),
         (urls, row["prompt_hash"]),
     )
-    return {r["url"]: {"should_filter": r["status"] == "rejected"} for r in rows}
+    return {row["url"]: {"should_filter": row["status"] == "rejected"} for row in rows}
 
 
 def _verify_deployed(urls: list[str], params: Params) -> Deployed:
@@ -247,13 +256,13 @@ def _comp_deployed(urls: list[str], params: Params) -> Deployed:
         (urls,),
     )
     return {
-        r["url"]: {
-            "has_comp": r["comp_text"] is not None,
-            "comp_min": r["comp_min"],
-            "comp_max": r["comp_max"],
-            "period": r["comp_period"],
+        row["url"]: {
+            "has_comp": row["comp_text"] is not None,
+            "comp_min": row["comp_min"],
+            "comp_max": row["comp_max"],
+            "period": row["comp_period"],
         }
-        for r in rows
+        for row in rows
     }
 
 
@@ -266,15 +275,15 @@ def _requirements_deployed(urls: list[str], params: Params) -> Deployed:
         (urls,),
     )
     return {
-        r["url"]: {
-            "degree_min": r["degree_min"] or "",
-            "degree_required": bool(r["degree_required"]),
-            "seniority": r["seniority"] or "",
-            "employment_type": r["employment_type"] or "",
-            "clearance": r["clearance"] or "",
-            "yoe_min": r["yoe_min"],
+        row["url"]: {
+            "degree_min": row["degree_min"] or "",
+            "degree_required": bool(row["degree_required"]),
+            "seniority": row["seniority"] or "",
+            "employment_type": row["employment_type"] or "",
+            "clearance": row["clearance"] or "",
+            "yoe_min": row["yoe_min"],
         }
-        for r in rows
+        for row in rows
     }
 
 
@@ -287,29 +296,35 @@ def deployed_verdicts(purpose: str, urls: list[str], params: Params) -> Deployed
 def _agreement(a: dict[str, Any], b: dict[str, Any]) -> dict[str, float]:
     """Per-field agreement between two answers. A list field scores by
     Jaccard overlap; anything else by equality."""
-    out: dict[str, float] = {}
+    agreement: dict[str, float] = {}
     # Only fields both sides carry: production's requirements row has no
     # skills, and a field one side never answered is not a disagreement.
-    for k in a:
-        if k not in b:
+    for name in a:
+        if name not in b:
             continue
-        x, y = a.get(k), b.get(k)
-        if isinstance(x, list) or isinstance(y, list):
-            sx, sy = set(x or []), set(y or [])
-            out[k] = 1.0 if not sx and not sy else len(sx & sy) / len(sx | sy)
+        left, right = a.get(name), b.get(name)
+        if isinstance(left, list) or isinstance(right, list):
+            left_set, right_set = set(left or []), set(right or [])
+            agreement[name] = (
+                1.0
+                if not left_set and not right_set
+                else len(left_set & right_set) / len(left_set | right_set)
+            )
         else:
-            out[k] = 1.0 if x == y else 0.0
-    return out
+            agreement[name] = 1.0 if left == right else 0.0
+    return agreement
 
 
 def _accumulate_arm_rows(
     step: ExperimentStep, rows: list[dict[str, Any]]
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, dict]]]:
+    """(each arm's running totals, each arm's projected answers by url) from
+    the collected rows."""
     by_arm: dict[str, dict[str, Any]] = {}
     fields_by_arm: dict[str, dict[str, dict]] = {}
-    for r in rows:
-        a = by_arm.setdefault(
-            r["arm"],
+    for row in rows:
+        totals = by_arm.setdefault(
+            row["arm"],
             {
                 "n": 0,
                 "ok": 0,
@@ -322,30 +337,33 @@ def _accumulate_arm_rows(
                 "reasoning_tokens": 0,
             },
         )
-        a["n"] += 1
-        u = r["usage"] or {}
-        a["input_tokens"] += u.get("input_tokens", 0)
-        a["output_tokens"] += u.get("output_tokens", 0)
-        a["reasoning_tokens"] += u.get("reasoning_tokens", 0)
-        if r["cost_usd"] is None:
-            a["unpriced_results"] += 1
+        totals["n"] += 1
+        usage = row["usage"] or {}
+        totals["input_tokens"] += usage.get("input_tokens", 0)
+        totals["output_tokens"] += usage.get("output_tokens", 0)
+        totals["reasoning_tokens"] += usage.get("reasoning_tokens", 0)
+        if row["cost_usd"] is None:
+            totals["unpriced_results"] += 1
         else:
-            a["known_cost_usd"] += float(r["cost_usd"])
-        if r["output"] is None:
-            a["failed"] += 1
+            totals["known_cost_usd"] += float(row["cost_usd"])
+        if row["output"] is None:
+            totals["failed"] += 1
         else:
-            a["ok"] += 1
-            fields_by_arm.setdefault(r["arm"], {})[r["url"]] = step.project(r["output"])
+            totals["ok"] += 1
+            fields_by_arm.setdefault(row["arm"], {})[row["url"]] = step.project(row["output"])
     return by_arm, fields_by_arm
 
 
 def _select_reference_arm(
     by_arm: dict[str, dict[str, Any]], params: Params
 ) -> tuple[str | None, str | None]:
+    """(the arm others are scored against, why there is none). The run's
+    named reference when it gives one, else the most expensive arm, which is
+    only knowable when every result was priced."""
     explicit_reference = params.get("reference")
-    incomplete_costs = any(a["unpriced_results"] for a in by_arm.values())
+    incomplete_costs = any(totals["unpriced_results"] for totals in by_arm.values())
     reference = explicit_reference or (
-        max(by_arm, key=lambda k: by_arm[k]["known_cost_usd"])
+        max(by_arm, key=lambda arm: by_arm[arm]["known_cost_usd"])
         if by_arm and not incomplete_costs
         else None
     )
@@ -356,14 +374,19 @@ def _select_reference_arm(
 def _mean_agreement(
     mine: dict[str, dict[str, Any]], other: dict[str, dict[str, Any]]
 ) -> dict[str, Any] | None:
-    common = [u for u in mine if u in other]
+    """Per-field agreement averaged over the postings both answered, with
+    their count as n; None when they share no posting."""
+    common = [url for url in mine if url in other]
     if not common:
         return None
     per_field: dict[str, float] = {}
-    for u in common:
-        for k, v in _agreement(mine[u], other[u]).items():
-            per_field[k] = per_field.get(k, 0.0) + v
-    return {"n": len(common), **{k: round(v / len(common), 3) for k, v in per_field.items()}}
+    for url in common:
+        for name, agreed in _agreement(mine[url], other[url]).items():
+            per_field[name] = per_field.get(name, 0.0) + agreed
+    return {
+        "n": len(common),
+        **{name: round(total / len(common), 3) for name, total in per_field.items()},
+    }
 
 
 def _finalize_arm_stats(
@@ -373,6 +396,7 @@ def _finalize_arm_stats(
     deployed: Deployed,
     purpose: str,
 ) -> None:
+    """Turn an arm's running totals into its reported figures, in place."""
     n = arm_stats["n"] or 1
     known_cost = arm_stats["known_cost_usd"]
     arm_stats["cost_per_100_usd"] = (
@@ -387,7 +411,7 @@ def _finalize_arm_stats(
     arm_stats["agreement_with_deployed"] = _mean_agreement(mine, deployed)
     if purpose == "filter" and mine:
         arm_stats["pass_rate"] = round(
-            sum(1 for f in mine.values() if not f.get("should_filter")) / len(mine), 3
+            sum(1 for fields in mine.values() if not fields.get("should_filter")) / len(mine), 3
         )
 
 
@@ -397,7 +421,7 @@ def score(purpose: str, params: Params, rows: list[dict[str, Any]]) -> dict[str,
     row carries arm, url, output, usage, cost_usd and error."""
     step = steps()[purpose]
     by_arm, fields_by_arm = _accumulate_arm_rows(step, rows)
-    urls = sorted({r["url"] for r in rows})
+    urls = sorted({row["url"] for row in rows})
     deployed = deployed_verdicts(purpose, urls, params)
     reference, reference_reason = _select_reference_arm(by_arm, params)
     reference_fields = fields_by_arm.get(reference or "", {})
