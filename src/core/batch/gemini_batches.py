@@ -28,7 +28,8 @@ from typing import Any
 
 lazy import httpx
 
-from core import providers, store
+from core import providers
+from core.batch.collection import batch_errors, record_errors, stamp_batch
 from core.batch.progress import BatchProgress
 from core.batch.specs import BatchResult, BatchSpec, wire_id
 from core.batch.transport import BatchEventHook, emit_progress, emit_submitted
@@ -384,18 +385,12 @@ async def collect(
         for result in results.values():
             if result.text is None and result.error is None:
                 result.error = job_error or f"batch {status}"
-    for result in results.values():
-        if result.batch_id is None:
-            result.batch_id = name
-    errors = {cid: r.error for cid, r in results.items() if r.error and r.batch_id == name}
+    stamp_batch(results, name)
+    errors = batch_errors(results, name)
     if job_error and not errors:
         errors[""] = job_error
     elif status != "completed" and not errors:
         # Nothing came back to carry the reason: an expired job returns no results.
         errors[""] = f"batch {status}"
-    if errors:
-        try:
-            store.record_batch_errors(name, errors)
-        except Exception as exc:
-            logger.warning(f"Failed to record batch errors for {name}: {exc}")
+    record_errors(name, errors)
     return results
