@@ -46,6 +46,11 @@ def _post_stdlib(url: str, **kwargs: Any) -> requests.Response:
     return _stdlib_session.post(url, **kwargs)
 
 
+def _get_stdlib(url: str, **kwargs: Any) -> requests.Response:
+    pace(url, _request(url, kwargs))
+    return _stdlib_session.get(url, **kwargs)
+
+
 # The listing fields that are the posting's text, or bulk that duplicates it.
 # They go into JobPosting.description (as text) rather than into raw.
 _TEXT_FIELDS = frozenset(

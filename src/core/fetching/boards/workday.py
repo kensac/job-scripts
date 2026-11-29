@@ -195,14 +195,26 @@ WORKDAY_DOMAIN = "myworkdayjobs.com"
 WORKDAY_SEARCH = "/wday/cxs/"
 # A locale a career site page names before its site: en-US, fr-CA.
 _WORKDAY_LOCALE = re.compile(r"[a-z]{2}-[A-Z]{2}")
+# Workday also serves a career site on its data center's shared host, with
+# the tenant in the path: wd1.myworkdaysite.com/en-US/recruiting/clorox/Clorox.
+# The same site is served on the tenant's own host under the same data center
+# label, search included (Clorox, Sysco, Syssero answered the same search on
+# both on 2026-11-28), so a page there reduces to the one listings URL shape.
+_WORKDAY_SITE_DOMAIN = "myworkdaysite.com"
+_WORKDAY_SITE_PATH = "recruiting"
+_WORKDAY_DATA_CENTER = re.compile(r"wd\d+")
 
 
 def workday_board_of(url: str) -> tuple[Board, ...]:
     """The career site a Workday page or posting belongs to: the tenant is
     the host's first label and the site the first path segment after an
-    optional locale, as in {tenant}.wd5.myworkdayjobs.com/en-US/{site}/job/..."""
+    optional locale, as in {tenant}.wd5.myworkdayjobs.com/en-US/{site}/job/...,
+    or, on the shared host, the two path segments after `recruiting`, as in
+    wd5.myworkdaysite.com/en-US/recruiting/{tenant}/{site}/job/..."""
     parsed = urlparse(url)
     host = parsed.netloc.lower()
+    if host.endswith(f".{_WORKDAY_SITE_DOMAIN}"):
+        return _workday_site_board_of(host, parsed.path)
     if not host.endswith(f".{WORKDAY_DOMAIN}"):
         return ()
     tenant = host.split(".")[0]
@@ -216,3 +228,25 @@ def workday_board_of(url: str) -> tuple[Board, ...]:
         return ()
     site = segments[0]
     return (Board(f"https://{host}{WORKDAY_SEARCH}{tenant}/{site}/jobs", f"{tenant}/{site}"),)
+
+
+def _workday_site_board_of(host: str, path: str) -> tuple[Board, ...]:
+    data_center = host.removesuffix(f".{_WORKDAY_SITE_DOMAIN}")
+    if not _WORKDAY_DATA_CENTER.fullmatch(data_center):
+        return ()
+    segments = url_segments(path)
+    if path.startswith(WORKDAY_SEARCH):
+        segments = segments[2:]
+    else:
+        if segments and _WORKDAY_LOCALE.fullmatch(segments[0]):
+            segments = segments[1:]
+        if not segments or segments[0] != _WORKDAY_SITE_PATH:
+            return ()
+        segments = segments[1:]
+    if len(segments) < 2:
+        return ()
+    tenant, site = segments[0].lower(), segments[1]
+    tenant_host = f"{tenant}.{data_center}.{WORKDAY_DOMAIN}"
+    return (
+        Board(f"https://{tenant_host}{WORKDAY_SEARCH}{tenant}/{site}/jobs", f"{tenant}/{site}"),
+    )

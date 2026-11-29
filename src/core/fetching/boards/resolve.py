@@ -13,6 +13,16 @@ inside it. `resolve_board` reduces one URL to the board in two layers:
    format whose tenant id only the page carries reads it (`board_on_page`).
    A page that names no board has one level of its own careers links
    followed.
+3. A page whose static HTML names no board is rendered in the browser
+   (`rendered.render`), and layer 2's detection runs over its DOM and every
+   request it made: a script that loads the board names it only there. The
+   page is rendered once, and its best careers link once more when the page
+   itself names nothing.
+
+A board that is a listing site's page for one company (a YC company's jobs
+page) is a fallback: the company's own website, as that page names it, is
+resolved first, and the listing site's board is taken only where the site
+names no board of its own.
 
 A candidate is a board only once its reader has pulled it: a parse, of zero
 postings or more, is a board, and a failure is not. Nothing is invented: a
@@ -44,6 +54,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from core.fetching import client
+from core.fetching.boards import rendered
 from core.fetching.boards.common import Board, PartialPull, _get, query_value, url_segments
 from core.fetching.boards.formats import FORMATS, SHEET_ERA, BoardFormat, format_for_url
 from core.fetching.posting import JobPosting
@@ -79,7 +90,9 @@ class Resolution:
     partial: bool = False
     titles: tuple[str, ...] = ()
     # Where the board was found: "reader" (the URL already was one), "url"
-    # (layer 1), "page" or "linked page" (layer 2).
+    # (layer 1), "page" or "linked page" (layer 2), "rendered page" or
+    # "rendered linked page" (layer 3), or "company site" (a listing site's
+    # company page that named the company's own board).
     via: str | None = None
     reason: str | None = None
     detail: str | None = None
@@ -109,32 +122,18 @@ _DOCUMENTS = ("docs.google.com", "airtable.com", "notion.site", "notion.so")
 # are served on: the ones the switched-off sources named on 2026-11-28, so a
 # report counts what a new reader would reach.
 _UNSUPPORTED_ATS = {
-    "dover.com": "Dover",
-    "gusto.com": "Gusto",
-    "careerplug.com": "CareerPlug",
-    "zohorecruit.com": "Zoho Recruit",
-    "hrmdirect.com": "HRMDirect",
+    # JobDiva's portal API asks a Cloudflare Turnstile token of every call
+    # and answered 403 "Captcha verification failed" without one (2026-11-28).
     "jobdiva.com": "JobDiva",
-    "trinethire.com": "TriNet Hire",
-    "harri.com": "Harri",
-    "apscareerportal.com": "APS",
-    "curately.ai": "Curately",
-    "jobscore.com": "JobScore",
-    "comeet.com": "Comeet",
     "personio.de": "Personio",
     "personio.com": "Personio",
-    "freshteam.com": "Freshteam",
     "manatal.com": "Manatal",
-    "myworkdaysite.com": "Workday (myworkdaysite.com)",
-    "clearcompany.com": "ClearCompany",
     "paycor.com": "Paycor",
-    "recruitcrm.io": "Recruit CRM",
-    "talentlyft.com": "TalentLyft",
     "homerun.co": "Homerun",
-    "join.com": "JOIN",
     "factorialhr.com": "Factorial",
     # A Teamtailor career site on the employer's own domain loads its assets
-    # from here and names no tenant host the format could read.
+    # from here; one whose head links no feed names no board the format
+    # could read.
     "teamtailor-cdn.com": "Teamtailor (on the employer's domain)",
 }
 # The domains of the platforms that do have a reader. A URL on one that no
@@ -148,6 +147,7 @@ _PLATFORM_DOMAINS = (
     "workable.com",
     "smartrecruiters.com",
     "myworkdayjobs.com",
+    "myworkdaysite.com",
     "gem.com",
     "pinpointhq.com",
     "rippling.com",
@@ -170,6 +170,30 @@ _PLATFORM_DOMAINS = (
     "isolvedhire.com",
     "dayforcehcm.com",
     "hirebridge.com",
+    "dover.com",
+    "gusto.com",
+    "trinethire.com",
+    "jobscore.com",
+    "comeet.com",
+    "comeet.co",
+    "careerplug.com",
+    "apscareerportal.com",
+    "clearcompany.com",
+    "hrmdirect.com",
+    "harri.com",
+    "zohorecruit.com",
+    "zohorecruit.eu",
+    "zohorecruit.in",
+    "zohorecruit.com.au",
+    "zohorecruit.jp",
+    "zohorecruit.ca",
+    "recruitcrm.io",
+    "freshteam.com",
+    "recruitingbypaycor.com",
+    "newtonsoftware.com",
+    "talentlyft.com",
+    "join.com",
+    "curately.ai",
 )
 # A platform's "powered by" link names the career site that carried it in
 # `utm_content`; that site is the employer's page (Teamtailor, 2026-11-28).
@@ -305,6 +329,23 @@ def _unsupported_on_page(text: str) -> str | None:
     return named.most_common(1)[0][0] if named else None
 
 
+def _tenant_links(text: str) -> list[str]:
+    """The page's links to a reader's platform on a tenant's own host that
+    name no board by themselves: a tenant whose id only its own page
+    carries (a <tenant>.hrmdirect.com link, which redirects to the
+    ClearCompany page naming its site id). The platform's own sites name
+    no tenant and are skipped."""
+    found: dict[str, None] = {}
+    for link in _page_links(text):
+        host = urlparse(link).netloc.lower()
+        platform = _on(host, _PLATFORM_DOMAINS)
+        if not platform or host == platform or host.split(".")[0] in _PLATFORM_SITES:
+            continue
+        if not boards_of(link):
+            found.setdefault(link.split("#", 1)[0], None)
+    return list(found)[:_LINKED_PAGES]
+
+
 def _careers_links(url: str, text: str) -> list[str]:
     """The page's links to its own site's careers pages, best first."""
     site = _domain(urlparse(url).netloc)
@@ -391,10 +432,23 @@ def _pull(board_format: BoardFormat, board: Board, company: str) -> Resolution |
 
 
 def _first_board(
-    url: str, candidates: list[tuple[BoardFormat, Board]], via: str, company: str
+    url: str,
+    candidates: list[tuple[BoardFormat, Board]],
+    via: str,
+    company: str,
+    *,
+    own_site: bool = True,
 ) -> Resolution:
+    """The first candidate whose reader pulls it. A listing site's company
+    page defers to the company's own board when `own_site` holds; the
+    company's site is resolved with it off, so a site linking back to its
+    listing page does not loop."""
     rejected: list[str] = []
     for board_format, board in candidates:
+        if own_site and board_format.employer_site is not None:
+            found = _from_employer_site(url, board_format, board, company)
+            if found:
+                return found
         pulled = _pull(board_format, board, company)
         if isinstance(pulled, Resolution):
             return Resolution(
@@ -406,35 +460,93 @@ def _first_board(
     )
 
 
+def _from_employer_site(
+    url: str, board_format: BoardFormat, board: Board, company: str
+) -> Resolution | None:
+    """The company's own board, found through the website its listing-site
+    page names, or None when the page names no site or the site no board."""
+    assert board_format.employer_site is not None
+    fetched = _fetch_page(board.listings_url)
+    if isinstance(fetched, str):
+        return None
+    site = board_format.employer_site(*fetched)
+    if not site:
+        return None
+    found = _from_page(site, company, own_site=False)
+    if found.listings_url is None:
+        return None
+    return Resolution(**{**asdict(found), "url": url, "via": "company site"})
+
+
 def _from_board_page(
-    url: str, page_url: str, text: str, via: str, company: str
+    url: str, page_url: str, text: str, via: str, company: str, own_site: bool
 ) -> Resolution | None:
     """The board one fetched page names, or None when it names none."""
     candidates = boards_of(page_url) or _boards_on_page(page_url, text)
+    if not own_site:
+        candidates = [c for c in candidates if c[0].employer_site is None]
     if _distinct_boards(candidates) > _BOARDS_PER_PAGE:
         listed = ", ".join(board.listings_url for _, board in candidates)
         return Resolution(url, via=via, reason=Reason.SEVERAL, detail=listed[:_DETAIL])
-    return _first_board(url, candidates, via, company) if candidates else None
+    if not candidates:
+        return None
+    return _first_board(url, candidates, via, company, own_site=own_site)
 
 
-def _from_page(url: str, company: str) -> Resolution:
-    """Layer 2: the board an employer's page, or one of its careers pages, names."""
+def _from_render(
+    url: str, page: str, links: list[str], company: str, own_site: bool
+) -> tuple[Resolution | None, list[str]]:
+    """Layer 3: the board the rendered page, or its best careers link
+    rendered, names; and the rendered texts, for naming an ATS with no
+    reader. A request the page made is read as one more URL in it."""
+    texts: list[str] = []
+
+    def board_in(target: str, via: str) -> tuple[Resolution | None, list[str]]:
+        shown = rendered.render(target)
+        if isinstance(shown, str):
+            logger.info(f"{target}: {shown}")
+            return None, []
+        text = "\n".join((shown.html, *shown.requests))
+        texts.append(text)
+        found = _from_board_page(url, shown.url, text, via, company, own_site)
+        return found, _careers_links(shown.url, shown.html)
+
+    found, shown_links = board_in(page, "rendered page")
+    if found:
+        return found, texts
+    linked = next(
+        (link for link in shown_links + links if link.rstrip("/") != page.rstrip("/")), None
+    )
+    if linked:
+        found, _ = board_in(linked, "rendered linked page")
+    return found, texts
+
+
+def _from_page(url: str, company: str, *, own_site: bool = True) -> Resolution:
+    """Layers 2 and 3: the board an employer's page, or one of its careers
+    pages, names, statically and then rendered."""
     fetched = _fetch_page(url)
     if isinstance(fetched, str):
-        return Resolution(url, reason=Reason.FETCH_FAILED, detail=fetched)
+        found, _ = _from_render(url, url, [], company, own_site)
+        return found or Resolution(url, reason=Reason.FETCH_FAILED, detail=fetched)
     final, text = fetched
-    found = _from_board_page(url, final, text, "page", company)
+    found = _from_board_page(url, final, text, "page", company, own_site)
     if found:
         return found
     texts = [text]
-    for link in _careers_links(final, text):
+    links = _careers_links(final, text)
+    for link in _tenant_links(text) + links:
         linked = _fetch_page(link)
         if isinstance(linked, str):
             continue
         texts.append(linked[1])
-        found = _from_board_page(url, linked[0], linked[1], "linked page", company)
+        found = _from_board_page(url, linked[0], linked[1], "linked page", company, own_site)
         if found:
             return found
+    found, shown = _from_render(url, final, links, company, own_site)
+    if found:
+        return found
+    texts += shown
     unsupported = next((name for t in texts if (name := _unsupported_on_page(t))), None)
     if unsupported:
         return Resolution(url, reason=Reason.UNSUPPORTED, detail=unsupported)
@@ -488,6 +600,7 @@ def resolve_many(
     *,
     workers: int = _SURVEY_WORKERS,
     pace: float = _SURVEY_PACE,
+    renders: int | None = None,
 ) -> list[tuple[str, Resolution]]:
     """Resolve (name, url) rows concurrently, one host's requests `pace`
     seconds apart.
@@ -496,10 +609,13 @@ def resolve_many(
     runs in one thread, so the platform a hundred rows share (every BambooHR
     tenant) is read one row at a time. A floor of `pace` on every host
     (`client.set_pace`) spaces the requests the groups make to a reader's
-    shared host. Results keep the input order.
+    shared host. At most `renders` browsers run at once across the groups
+    (`rendered.set_renders`). Results keep the input order.
     """
     rows = list(rows)
     client.set_pace({}, default=pace)
+    if renders is not None:
+        rendered.set_renders(renders)
     groups: dict[str, list[int]] = defaultdict(list)
     for i, (_, url) in enumerate(rows):
         groups[_domain(urlparse(url.strip()).netloc) or url].append(i)
@@ -562,11 +678,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--out", required=True, help="the JSON report to write")
     parser.add_argument("--workers", type=int, default=_SURVEY_WORKERS)
     parser.add_argument("--pace", type=float, default=_SURVEY_PACE, help="seconds per host")
+    parser.add_argument("--renders", type=int, default=None, help="browsers at once")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", stream=sys.stderr)
     rows = _read_rows(args.csv)
     labels = {i: label for i, (_, _, label) in enumerate(rows)}
-    resolved = resolve_many([(n, u) for n, u, _ in rows], workers=args.workers, pace=args.pace)
+    resolved = resolve_many(
+        [(n, u) for n, u, _ in rows], workers=args.workers, pace=args.pace, renders=args.renders
+    )
     report = [report_row(name, labels[i], r) for i, (name, r) in enumerate(resolved)]
     with open(args.out, "w") as handle:
         json.dump(report, handle, indent=1)

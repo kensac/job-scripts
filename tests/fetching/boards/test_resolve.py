@@ -1,18 +1,21 @@
 """The board resolver (`core.fetching.boards.resolve`) over employer pages
 shaped like the ones the switched-off sources pointed at on 2026-11-28: an
 embed script, a frame, a bare tenant host, a careers link one level down, a
-page that names its tenant only in its HTML, and the pages that name no
-board at all."""
+page that names its tenant only in its HTML, a page that loads its board
+with a script, a YC company page, and the pages that name no board at all.
+The browser is never started: `web` serves rendered pages from a map too."""
 
 from __future__ import annotations
 
+import html
 import json
 
 import pytest
 import requests
 
 from core.fetching import boards, client
-from core.fetching.boards import resolve
+from core.fetching.boards import rendered, resolve
+from core.fetching.boards.rendered import Rendered
 from core.fetching.boards.resolve import Reason, resolve_board
 
 
@@ -46,7 +49,22 @@ def _json(body, status: int = 200) -> Page:
 
 
 @pytest.fixture
-def web(monkeypatch):
+def shown(monkeypatch):
+    """Rendered pages by URL; record every URL rendered. A page not in the
+    map fails to render, as a page the browser cannot load does."""
+    pages: dict[str, Rendered] = {}
+    asked: list[str] = []
+
+    def render(url):
+        asked.append(url)
+        return pages.get(url, "render failed: not served")
+
+    monkeypatch.setattr(rendered, "render", render)
+    return pages, asked
+
+
+@pytest.fixture
+def web(monkeypatch, shown):
     """Serve pages by URL without its query; record every URL asked."""
     pages: dict[str, Page] = {}
     asked: list[str] = []
@@ -223,9 +241,9 @@ def test_a_reader_url_is_verified_as_it_is(web):
     [
         ("https://www.instagram.com/p/DcKHxU4lrhQ/", Reason.SOCIAL),
         ("https://www.linkedin.com/company/shipcoldtrack/jobs/", Reason.SOCIAL),
-        ("https://www.ycombinator.com/companies/porter/jobs", Reason.AGGREGATOR),
+        ("https://www.ycombinator.com/jobs", Reason.AGGREGATOR),
         ("https://docs.google.com/document/d/17upw/", Reason.DOCUMENT),
-        ("https://app.dover.com/jobs/leadsimple", Reason.UNSUPPORTED),
+        ("https://acme.manatal.com/jobs/1234", Reason.UNSUPPORTED),
         ("https://app.teamtailor.com/companies/CoiP51vV6JY@na/dashboard", Reason.LOGIN),
         ("https://www.jazzhr.com/", Reason.PLATFORM_NO_TENANT),
         ("unresolved://unresolved_blossom", Reason.NOT_A_URL),
@@ -240,10 +258,10 @@ def test_a_url_that_cannot_name_a_board_is_classified_without_a_request(web, url
 def test_a_page_that_links_an_ats_with_no_reader_says_which(web):
     pages, _ = web
     pages["https://acme.com/careers"] = Page(
-        '<a href="https://app.dover.com/apply/acme/1234">Apply</a>'
+        '<a href="https://acme.manatal.com/jobs/1234">Apply</a>'
     )
     found = resolve_board("https://acme.com/careers")
-    assert (found.reason, found.detail) == (Reason.UNSUPPORTED, "Dover")
+    assert (found.reason, found.detail) == (Reason.UNSUPPORTED, "Manatal")
 
 
 def test_a_page_with_no_board_says_so(web):
@@ -364,3 +382,173 @@ def test_a_careers_page_with_a_site_login_widget_is_not_a_login_page(web):
         "<p>We are hiring.</p><form><input type='password' name='pw'></form>"
     )
     assert resolve_board("https://acme.com/careers").reason == Reason.NO_ATS
+
+
+def test_a_board_a_script_loads_is_named_by_the_rendered_page(web, shown):
+    pages, _ = web
+    rendered_pages, renders = shown
+    # The static page carries only the embed's loader; the board id is in
+    # the script's arguments, and the embed asks Ashby's API once it runs.
+    pages["https://acme.com/careers"] = Page(
+        '<div id="jobs"></div><script src="/assets/careers.js"></script>'
+    )
+    rendered_pages["https://acme.com/careers"] = Rendered(
+        "https://acme.com/careers",
+        '<div id="jobs"><div class="ashby-job-posting-brief-list"></div></div>',
+        (
+            "https://acme.com/assets/careers.js",
+            "https://api.ashbyhq.com/posting-api/job-board/acme?includeCompensation=true",
+        ),
+    )
+    pages["https://api.ashbyhq.com/posting-api/job-board/acme"] = _json({"jobs": []})
+    found = resolve_board("https://acme.com/careers", "Acme")
+    assert (found.listings_url, found.format, found.via) == (
+        "https://api.ashbyhq.com/posting-api/job-board/acme",
+        "ashby",
+        "rendered page",
+    )
+    assert renders == ["https://acme.com/careers"]
+
+
+def test_a_page_with_a_board_in_its_static_html_is_never_rendered(web, shown):
+    pages, _ = web
+    _, renders = shown
+    pages["https://acme.com/careers"] = Page(
+        '<script src="https://boards.greenhouse.io/embed/job_board/js?for=acme"></script>'
+    )
+    pages["https://boards-api.greenhouse.io/v1/boards/acme/jobs"] = _json(_GREENHOUSE_JOBS)
+    assert resolve_board("https://acme.com/careers", "Acme").via == "page"
+    assert renders == []
+
+
+def test_the_rendered_pages_careers_link_is_rendered_once_more(web, shown):
+    pages, _ = web
+    rendered_pages, renders = shown
+    pages["https://acme.com/"] = Page("<div id='root'></div>")
+    # The home page's navigation exists only once rendered.
+    rendered_pages["https://acme.com/"] = Rendered(
+        "https://acme.com/", '<nav><a href="/join-us">Careers</a></nav>', ()
+    )
+    rendered_pages["https://acme.com/join-us"] = Rendered(
+        "https://acme.com/join-us",
+        '<iframe src="https://jobs.lever.co/acme?embed=true"></iframe>',
+        (),
+    )
+    pages["https://api.lever.co/v0/postings/acme"] = _json([])
+    found = resolve_board("https://acme.com/", "Acme")
+    assert (found.listings_url, found.via) == (
+        "https://api.lever.co/v0/postings/acme?mode=json",
+        "rendered linked page",
+    )
+    assert renders == ["https://acme.com/", "https://acme.com/join-us"]
+
+
+def test_a_page_that_names_no_board_rendered_says_so_after_two_renders(web, shown):
+    pages, _ = web
+    rendered_pages, renders = shown
+    pages["https://acme.com/"] = Page('<a href="/careers">Careers</a>')
+    pages["https://acme.com/careers"] = Page("<p>Email jobs@acme.com.</p>")
+    rendered_pages["https://acme.com/"] = Rendered(
+        "https://acme.com/", '<a href="/careers">Careers</a>', ()
+    )
+    rendered_pages["https://acme.com/careers"] = Rendered(
+        "https://acme.com/careers", "<p>Email jobs@acme.com.</p>", ()
+    )
+    assert resolve_board("https://acme.com/").reason == Reason.NO_ATS
+    assert renders == ["https://acme.com/", "https://acme.com/careers"]
+
+
+def test_a_page_the_static_fetch_is_refused_is_rendered(web, shown):
+    pages, _ = web
+    rendered_pages, _ = shown
+    # A bot wall answers the plain request and lets the browser through.
+    pages["https://acme.com/careers"] = Page("Forbidden", status=403)
+    rendered_pages["https://acme.com/careers"] = Rendered(
+        "https://acme.com/careers",
+        '<div id="BambooHR" data-domain="acme.bamboohr.com"></div>',
+        (),
+    )
+    pages["https://acme.bamboohr.com/careers/list"] = _json(
+        {"meta": {"totalCount": 0}, "result": []}
+    )
+    found = resolve_board("https://acme.com/careers", "Acme")
+    assert (found.format, found.via) == ("bamboohr", "rendered page")
+
+
+def _yc_page(slug: str, website: str, postings: list[dict]) -> Page:
+    props = {
+        "company": {"slug": slug, "name": "Porter", "website": website},
+        "jobPostings": postings,
+    }
+    data = html.escape(json.dumps({"props": props}), quote=True)
+    return Page(f'<div id="app" data-page="{data}"></div>')
+
+
+_YC_POSTING = {
+    "id": 92849,
+    "title": "Founding Security Engineer",
+    "url": "/companies/porter/jobs/UdlFqlr-founding-security-engineer",
+    "location": "New York, NY, US",
+    "companyName": "Porter",
+}
+
+
+def test_a_yc_company_page_defers_to_the_companys_own_board(web):
+    pages, _ = web
+    yc = "https://www.ycombinator.com/companies/porter/jobs"
+    pages[yc] = _yc_page("porter", "https://porter.run", [_YC_POSTING])
+    pages["https://porter.run"] = Page(
+        '<a href="https://jobs.ashbyhq.com/porter">Careers</a>'
+        # The company's site links its YC page back.
+        f'<a href="{yc}">YC</a>'
+    )
+    pages["https://api.ashbyhq.com/posting-api/job-board/porter"] = _json({"jobs": []})
+    found = resolve_board("https://www.ycombinator.com/companies/porter", "Porter")
+    assert (found.listings_url, found.format, found.via) == (
+        "https://api.ashbyhq.com/posting-api/job-board/porter",
+        "ashby",
+        "company site",
+    )
+    assert found.url == "https://www.ycombinator.com/companies/porter"
+
+
+def test_a_yc_company_with_no_board_of_its_own_is_read_on_yc(web):
+    pages, asked = web
+    yc = "https://www.ycombinator.com/companies/porter/jobs"
+    pages[yc] = _yc_page("porter", "https://porter.run", [_YC_POSTING])
+    # The site links only its YC page back: it names no board of its own,
+    # and the YC page is not taken as one from there.
+    pages["https://porter.run"] = Page(f'<a href="{yc}">We are hiring</a>')
+    found = resolve_board(yc, "")
+    assert (found.listings_url, found.format, found.via, found.postings) == (
+        yc,
+        "ycombinator",
+        "reader",
+        1,
+    )
+    assert found.titles == ("Founding Security Engineer",)
+    assert "https://porter.run" in asked
+
+
+def test_a_platform_link_whose_tenant_only_its_page_names_is_followed(web):
+    pages, _ = web
+    site = "b7275efc-9cca-0714-50de-696bb4c81e2d"
+    # musco.com links its HRMDirect host, which redirects to the ClearCompany
+    # page that names the site id (2026-11-28).
+    pages["https://www.musco.com/careers/"] = Page(
+        '<a href="https://musco.hrmdirect.com/employment/job-openings.php">Openings</a>'
+    )
+    pages["https://musco.hrmdirect.com/employment/job-openings.php"] = Page(
+        '<script src="https://careers-content.clearcompany.com/js/v1/career-site.js?hosted=true" '
+        f'data-site-id="{site}"></script>',
+        url="https://apply.clearcompany.com/musco",
+    )
+    pages[f"https://careers-api.clearcompany.com/v1/{site}"] = _json(
+        {"results": [], "totalCount": 0}
+    )
+    found = resolve_board("https://www.musco.com/careers/", "Musco")
+    assert (found.listings_url, found.format, found.via) == (
+        f"https://careers-api.clearcompany.com/v1/{site}",
+        "clearcompany",
+        "linked page",
+    )
