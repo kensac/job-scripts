@@ -1,4 +1,3 @@
-import type { Operation } from "../runtime/operation";
 export const SAVE_EVENT = "job-tracker:ashby-save";
 export const SAVE_PROBE = "job-tracker:ashby-save-probe";
 export const SEARCH_EVENT = "job-tracker:ashby-search";
