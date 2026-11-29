@@ -53,12 +53,18 @@ export function createApplicationReview({ state, render, on, api, surface, opera
       fields: state.fill.fields.map(entry => {
         const saved = state.reviewState?.fields.find(f => f.key === entry.key) || entry;
         const field = fieldByKey(entry.key);
-        const current = String((field && reader.current(field)) || "");
+        // A native select still on its placeholder option ("No answer",
+        // "Select...") reads as that option's text but holds no answer: its
+        // value is empty, which is what the form submits.
+        const select = [field?._ctl, field?._el].find((node) => node?.tagName === "SELECT");
+        const current = select && select.value === "" ? "" : String((field && reader.current(field)) || "");
         const node = field && (field._el || field._ctl || field._box || fieldContainer(field));
         return { key: entry.key, label: entry.label || entry.key, kind: entry.kind, current,
           required: field?.required === true, present: !!node?.isConnected,
           saveUnconfirmed: !!state.filled.get(entry.key)?.error,
           value: saved.review_value ?? current ?? entry.value ?? "", feedback: saved.feedback || "",
+          // A model answer still on the form as the model wrote it.
+          generated: entry.rung === "ai" && !state.editedByPerson.has(entry.key) && !state.filled.get(entry.key)?.kept,
           source: state.filled.get(entry.key)?.error ? "Save unconfirmed" : state.editedByPerson.has(entry.key) || state.filled.get(entry.key)?.kept ? "Kept on form" : RUNG_LABELS[entry.rung] || "Filled",
           editable: !field?._person && EDITABLE_KINDS.includes(entry.kind),
           canGenerate: featureAllowed("ai_suggestions") && !saved.never_ai && !field?._person && (entry.kind === "long" || isModelAnswerable(entry)), history: saved.answer_history || [] };

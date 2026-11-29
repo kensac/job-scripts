@@ -3,6 +3,7 @@ import { startApplication, Operation, SubmissionStore } from '../../extension/.o
 const mode=new URLSearchParams(location.search).get('state');
 let resolveRequests=0;
 const entries=[{key:'name',label:'Full name',kind:'text',rung:'profile',value:'Alex Morgan'},{key:'email',label:'Email address',kind:'text',rung:'profile',value:'alex@example.com'},{key:'linkedin',label:'LinkedIn profile',kind:'text',rung:'bank',value:'https://www.linkedin.com/in/example'},{key:'interest',label:'Why are you interested in joining our team?',kind:'long',rung:'draft',value:'I enjoy building reliable tools that make everyday work easier. This role brings together product engineering and the chance to learn from a collaborative team.'},{key:'portfolio',label:'Portfolio URL',kind:'text',value:null},{key:'resume',label:'Resume / CV',kind:'file',value:null}];
+if(new URLSearchParams(location.search).has('select')){document.getElementById('portfolio').closest('label').insertAdjacentHTML('afterend','<label>Work authorization<select id="authorization"><option value="">No answer</option><option value="yes">Yes</option><option value="no">No</option></select></label>');entries.push({key:'authorization',label:'Work authorization',kind:'select',value:null});}
 let savedFields=structuredClone(entries);
 if(new URLSearchParams(location.search).has('reset'))sessionStorage.clear();
 const memory={get:async key=>({[key]:JSON.parse(sessionStorage.getItem(key)||'null')}),set:async values=>{for(const [k,v]of Object.entries(values))sessionStorage.setItem(k,JSON.stringify(v));},remove:async key=>sessionStorage.removeItem(key)};
@@ -53,14 +54,14 @@ const request=async msg=>{
  if(msg.path.endsWith('/submitted'))return new URLSearchParams(location.search).has('fail')?{ok:false,status:503}:{ok:true,json:{job_id:20,fields:[]}};
  if(msg.path==='user/apply/suggest'){
   if(msg.body.review_only){const key=msg.body.fields[0].key;const f=savedFields.find(f=>f.key===key);f.review_value='A revised answer based on my backend project.';f.answer_revision=(f.answer_revision||0)+1;return {ok:true,json:{answers:{[key]:f.review_value},skipped:[],model:'preview'}};}
-  return {ok:true,json:{answers:{}}};
+  return {ok:true,json:{answers:new URLSearchParams(location.search).has('ai')&&msg.body.fields.some(f=>f.key==='portfolio')?{portfolio:'https://alex.example.com'}:{}}};
  }
  return {ok:true,json:{id:1}};
 };
 const store=new SubmissionStore(memory,request);
 window.chrome={storage:{local:{get:(_keys,cb)=>cb({theme:new URLSearchParams(location.search).get('theme')||'light'}),set:()=>{}}},runtime:{sendMessage:(msg,cb)=>{const pending=msg.kind==='submission'?store.handle(msg,{tab:{id:1},frameId:0,url:location.href}):request(msg); if(cb)pending.then(cb); return pending;},getURL:p=>'../../extension/public/'+p,getManifest:()=>({version:'preview'}),onMessage:{addListener:()=>{}}}};
 const operation=new Operation(()=>location.href,()=>{});
-const adapter={host:'preview',ready:()=>mode!=='confirmed',read:async()=>mode==='empty'?[]:entries.map(e=>({...e,_el:document.getElementById(e.key)})),fill:async(f,v)=>{await operation.sleep(new URLSearchParams(location.search).has('slow')?500:0);if(f.kind==='file')return false;f._el.value=v;return true;},current:f=>f._el?.value||'',submitButton:()=>document.getElementById('demo-submit'),submitted:()=>mode==='confirmed'};
+const adapter={host:'preview',ready:()=>mode!=='confirmed',read:async()=>mode==='empty'?[]:entries.map(e=>({...e,required:new URLSearchParams(location.search).get('required')===e.key,_el:document.getElementById(e.key)})),fill:async(f,v)=>{await operation.sleep(new URLSearchParams(location.search).has('slow')?500:0);if(f.kind==='file')return false;f._el.value=v;return true;},current:f=>f._el?.tagName==='SELECT'?f._el.selectedOptions[0]?.textContent||'':f._el?.value||'',submitButton:()=>document.getElementById('demo-submit'),submitted:()=>mode==='confirmed'};
 document.getElementById('demo-form').onsubmit=event=>{event.preventDefault();setTimeout(()=>location.href=location.pathname+'?state=confirmed&fail=1',100);};
 if(new URLSearchParams(location.search).has('apply-top-right'))document.body.insertAdjacentHTML('beforeend','<a href="#" id="page-apply" style="position:fixed;top:72px;right:72px;padding:10px 16px;background:#0b6;color:#fff">Apply for this job</a>');
 if(mode==='confirmed')document.querySelector('main').innerHTML='<h1>Thank you for applying!</h1><p>Your application has been received.</p>';
