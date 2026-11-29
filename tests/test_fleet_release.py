@@ -6,17 +6,7 @@ from __future__ import annotations
 
 import datetime
 
-import pytest
-
 from api import db, health, telemetry
-
-
-@pytest.fixture
-def clean():
-    db.execute("DELETE FROM worker_status WHERE name LIKE 'test-%'")
-    yield
-    db.execute("DELETE FROM worker_status WHERE name LIKE 'test-%'")
-
 
 # A worker started exactly fleet_roll_minutes ago sits on the boundary the
 # detector tests, and the two sides of that comparison come from different
@@ -48,7 +38,7 @@ def _mixed():
     return {f["subject"]: f for f in health.detect() if f["kind"] == "fleet_mixed_release"}
 
 
-def test_only_a_fresh_worker_off_the_fleet_release_past_the_roll_window_alerts(clean):
+def test_only_a_fresh_worker_off_the_fleet_release_past_the_roll_window_alerts():
     _worker("test-a", "abc1234", PAST_ROLL)
     _worker("test-b", "abc1234", PAST_ROLL)
     _worker("test-behind", "0ld0000", PAST_ROLL)
@@ -70,7 +60,7 @@ def test_only_a_fresh_worker_off_the_fleet_release_past_the_roll_window_alerts(c
     assert health.subject_kind_for("fleet_mixed_release") == health.SUBJECT_WORKER
 
 
-def test_the_worker_running_the_check_is_not_the_reference(clean, monkeypatch):
+def test_the_worker_running_the_check_is_not_the_reference(monkeypatch):
     """data_health runs on whichever worker claims it. On 2026-11-21 one a
     bump behind flagged hetzner, a bump ahead, as a host that did not deploy."""
     monkeypatch.setattr(telemetry, "RELEASE", "0ld0000")
@@ -79,7 +69,7 @@ def test_the_worker_running_the_check_is_not_the_reference(clean, monkeypatch):
     assert _mixed() == {}
 
 
-def test_a_local_build_is_not_compared(clean):
+def test_a_local_build_is_not_compared():
     _worker("test-a", "abc1234", PAST_ROLL)
     _worker("test-local", "unknown", PAST_ROLL)
     assert _mixed() == {}

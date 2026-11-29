@@ -13,13 +13,6 @@ from tests.factories import make_batch_result, subscribe, user_id_for_subject
 from tests.job_board_support import board_job_ids, insert_job, pass_closed_check
 
 
-@pytest.fixture
-def clean():
-    db.execute("DELETE FROM locations")
-    yield
-    db.execute("DELETE FROM locations")
-
-
 def _criteria(client, user_headers, excluded):
     r = client.put(
         "/v1/user/settings",
@@ -36,7 +29,7 @@ def _board(client, user_headers, source):
 
 
 def test_a_country_criterion_hides_its_cities_and_an_unclassified_string_hides_nothing(
-    client, user_headers, clean
+    client, user_headers
 ):
     uid = user_id_for_subject("test-user")
     london = insert_job("src-loc", "https://x.test/l1", locations=["London"])
@@ -73,7 +66,7 @@ def test_a_country_criterion_hides_its_cities_and_an_unclassified_string_hides_n
     assert unknown in visible and london not in visible and toronto in visible
 
 
-def test_an_include_list_keeps_only_those_places(client, user_headers, clean):
+def test_an_include_list_keeps_only_those_places(client, user_headers):
     uid = user_id_for_subject("test-user")
     us = insert_job("src-inc", "https://x.test/i1", locations=["Austin, TX"])
     remote = insert_job("src-inc", "https://x.test/i2", locations=["Remote"])
@@ -107,7 +100,7 @@ def test_an_include_list_keeps_only_those_places(client, user_headers, clean):
     assert india not in visible and unknown not in visible
 
 
-def test_a_remote_criterion_hides_remote_postings_only(client, user_headers, clean):
+def test_a_remote_criterion_hides_remote_postings_only(client, user_headers):
     uid = user_id_for_subject("test-user")
     remote = insert_job("src-rem", "https://x.test/r1", locations=["Remote in USA"])
     office = insert_job("src-rem", "https://x.test/r2", locations=["Austin, TX"])
@@ -125,9 +118,7 @@ def test_a_remote_criterion_hides_remote_postings_only(client, user_headers, cle
 
 
 @pytest.mark.asyncio
-async def test_the_sweep_classifies_every_unseen_string_once(
-    clean, monkeypatch, client, user_headers
-):
+async def test_the_sweep_classifies_every_unseen_string_once(monkeypatch, client, user_headers):
     insert_job("src-sw", "https://x.test/s1", locations=["Bengaluru", "Hyderabad"])
     insert_job("src-sw", "https://x.test/s2", locations=["Bengaluru"])
     _criteria(client, user_headers, ["India"])
@@ -164,13 +155,13 @@ async def test_the_sweep_classifies_every_unseen_string_once(
     assert rows["Hyderabad"]["model"] == "test"
 
 
-def test_a_place_without_a_country_is_stored_empty(clean):
+def test_a_place_without_a_country_is_stored_empty():
     locations.store("EMEA", locations.LocationExtract(region="CA", city="Somewhere"), "test")
     row = db.query_one("SELECT * FROM locations WHERE text = 'EMEA'")
     assert row["country"] is None and row["region"] is None and row["city"] is None
 
 
-def test_a_bare_state_or_province_code_is_a_table_lookup_not_a_judgment(clean):
+def test_a_bare_state_or_province_code_is_a_table_lookup_not_a_judgment():
     locations.store("CA", locations.LocationExtract(country="CA", city="Canada"), "gpt-5-nano")
     locations.store("in", locations.LocationExtract(country="IN"), "gpt-5-nano")
     locations.store("ON", locations.LocationExtract(country="US", region="ON"), "gpt-5-nano")
@@ -180,7 +171,7 @@ def test_a_bare_state_or_province_code_is_a_table_lookup_not_a_judgment(clean):
     assert (rows["ON"]["country"], rows["ON"]["region"]) == ("CA", "ON")
 
 
-def test_admin_locations_is_a_connection_over_what_the_filters_keep(client, admin_headers, clean):
+def test_admin_locations_is_a_connection_over_what_the_filters_keep(client, admin_headers):
     for i in range(5):
         locations.store(f"Town {i}", locations.LocationExtract(country="US", city=f"Town {i}"), "t")
     locations.store("Nowhere", locations.LocationExtract(), "t")
@@ -209,7 +200,7 @@ def test_admin_locations_is_a_connection_over_what_the_filters_keep(client, admi
     ]
 
 
-def test_a_cursor_from_another_location_query_is_refused(client, admin_headers, clean):
+def test_a_cursor_from_another_location_query_is_refused(client, admin_headers):
     for i in range(3):
         locations.store(f"Town {i}", locations.LocationExtract(country="US"), "t")
     page = client.get("/v1/admin/locations", params={"first": 1}, headers=admin_headers).json()
@@ -222,9 +213,7 @@ def test_a_cursor_from_another_location_query_is_refused(client, admin_headers, 
     assert other.json()["detail"]["code"] == "INVALID_CURSOR"
 
 
-def test_unplaced_strings_are_worked_by_the_open_postings_they_hold_back(
-    client, admin_headers, clean
-):
+def test_unplaced_strings_are_worked_by_the_open_postings_they_hold_back(client, admin_headers):
     for text in ("Multiple locations", "EMEA", "Somewhere"):
         locations.store(text, locations.LocationExtract(), "t")
     locations.store("Austin, TX", locations.LocationExtract(country="US", region="TX"), "t")
@@ -250,7 +239,7 @@ def test_unplaced_strings_are_worked_by_the_open_postings_they_hold_back(
     assert rest["page_info"]["has_next_page"] is False
 
 
-def test_a_string_naming_several_places_matches_on_any_of_them(client, user_headers, clean):
+def test_a_string_naming_several_places_matches_on_any_of_them(client, user_headers):
     uid = user_id_for_subject("test-user")
     both = insert_job("src-mp", "https://x.test/mp1", locations=["New York, London"])
     abroad = insert_job("src-mp", "https://x.test/mp2", locations=["London, Singapore"])
@@ -301,9 +290,7 @@ def test_a_string_naming_several_places_matches_on_any_of_them(client, user_head
 
 
 @pytest.mark.asyncio
-async def test_a_reclassify_cycle_re_asks_every_model_row_and_keeps_hand_corrections(
-    clean, monkeypatch
-):
+async def test_a_reclassify_cycle_re_asks_every_model_row_and_keeps_hand_corrections(monkeypatch):
     locations.store("Golden", locations.LocationExtract(), "gpt-5-nano")
     locations.store("EMEA", locations.LocationExtract(), "admin")
     asked: list[str] = []
@@ -335,7 +322,7 @@ async def test_a_reclassify_cycle_re_asks_every_model_row_and_keeps_hand_correct
     assert row["places"] == [{"country": "US", "region": "CO", "city": "Golden"}]
 
 
-def test_an_untouched_board_row_obeys_the_verdicts_too(client, user_headers, clean):
+def test_an_untouched_board_row_obeys_the_verdicts_too(client, user_headers):
     """The untouched branch re-checked the criteria and nothing else, so a
     filter that later rejected a posting could not remove the row the
     earlier pass had materialised: 614 such rows on 2026-09-07, one of
@@ -372,7 +359,7 @@ def test_an_untouched_board_row_obeys_the_verdicts_too(client, user_headers, cle
 
 
 def test_a_materialised_board_row_obeys_the_criteria_and_an_acted_on_row_does_not(
-    client, user_headers, clean
+    client, user_headers
 ):
     """The worker writes an empty board row for every passing posting; that
     row is not a decision, so the person's location and date criteria still

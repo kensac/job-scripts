@@ -10,18 +10,7 @@ credibility, and this one's would have been a false alarm on the newest host.
 
 import datetime
 
-import pytest
-
 from api import db, health
-
-
-@pytest.fixture
-def clean():
-    db.execute("DELETE FROM worker_status WHERE name LIKE 'test-%'")
-    db.execute("DELETE FROM tasks WHERE kind = 'test_kind_excluded'")
-    yield
-    db.execute("DELETE FROM worker_status WHERE name LIKE 'test-%'")
-    db.execute("DELETE FROM tasks WHERE kind = 'test_kind_excluded'")
 
 
 def _worker(name, kinds=None, excluded=None):
@@ -47,25 +36,25 @@ def _stalled_names():
     return {f["subject"] for f in health.detect() if f["kind"] == "queue_stalled"}
 
 
-def test_a_worker_that_refuses_the_queued_kind_is_not_stalled(clean):
+def test_a_worker_that_refuses_the_queued_kind_is_not_stalled():
     _old_pending_task()
     _worker("test-excluder", excluded=["test_kind_excluded"])
     assert "test-excluder" not in _stalled_names()
 
 
-def test_a_worker_that_could_claim_it_is_stalled(clean):
+def test_a_worker_that_could_claim_it_is_stalled():
     _old_pending_task()
     _worker("test-claimer")
     assert "test-claimer" in _stalled_names()
 
 
-def test_an_allowlist_that_omits_the_kind_is_not_stalled(clean):
+def test_an_allowlist_that_omits_the_kind_is_not_stalled():
     _old_pending_task()
     _worker("test-allowlisted", kinds=["something_else"])
     assert "test-allowlisted" not in _stalled_names()
 
 
-def test_an_allowlist_that_includes_the_kind_is_stalled(clean):
+def test_an_allowlist_that_includes_the_kind_is_stalled():
     _old_pending_task()
     _worker("test-allowed", kinds=["test_kind_excluded"])
     assert "test-allowed" in _stalled_names()
