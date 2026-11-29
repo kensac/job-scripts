@@ -1,3 +1,11 @@
+"""Realtime pushes to open pages, through Centrifugo.
+
+A task's state goes to the admin channel and to its person's channel, and a
+board row change to its person's channel, so an open page moves without a
+reload. Off without CENTRIFUGO_API_URL and CENTRIFUGO_API_KEY, and never
+raises: a page that misses a push still shows the truth on its next read.
+"""
+
 from __future__ import annotations
 
 import logging

@@ -1,3 +1,12 @@
+"""Raw SQL for the API and the worker, the schema at startup, and app_config.
+
+The helpers run hand-written SQL and return rows as dicts (or as a named row
+type, with query_as); they never build a query. Each runs in the open
+transaction() when there is one and otherwise as one autocommit statement
+(core.pool.statement). init_schema migrates to head and seeds defaults, and
+get_config reads a setting with its registered default as the fallback.
+"""
+
 from __future__ import annotations
 
 import datetime
@@ -40,7 +49,10 @@ _SCHEMA_LOCK_POLL_SECONDS = 1.0
 
 
 def init_schema() -> None:
-    # Wait, never skip: running against a half-migrated schema is wrong.
+    """Migrate to head, one process at a time across the fleet, then seed
+    defaults.
+
+    Wait, never skip: running against a half-migrated schema is wrong."""
     # Poll pg_try_advisory_lock and commit every attempt so neither waiters nor
     # the lock holder keep an open snapshot that blocks CREATE INDEX CONCURRENTLY
     # (reproduced 2026-10-03). The session advisory lock outlives the commit.
@@ -60,7 +72,8 @@ def init_schema() -> None:
 
 
 def seed_defaults() -> None:
-    # Seed both tables in one transaction while preserving existing overrides.
+    """Insert each group budget and app_config key that is missing, in one
+    transaction, leaving every existing value as an administrator set it."""
     with transaction(), _connection() as conn, conn.cursor() as cursor:
         cursor.executemany(
             "INSERT INTO group_budgets (group_name, weekly_token_budget) "
@@ -106,11 +119,13 @@ def _as_query(sql: str) -> LiteralString:
 
 
 def query(sql: str, params: Any = None) -> list[dict[str, Any]]:
+    """Every row the statement returns."""
     with statement() as conn:
         return [dict(r) for r in conn.execute(_as_query(sql), params).fetchall()]
 
 
 def query_one(sql: str, params: Any = None) -> dict[str, Any] | None:
+    """The statement's first row, or None."""
     with statement() as conn:
         row = conn.execute(_as_query(sql), params).fetchone()
     return dict(row) if row else None
@@ -127,12 +142,14 @@ def query_as[Row](row: type[Row], sql: str, params: Any = None) -> list[Row]:
 
 
 def query_one_as[Row](row: type[Row], sql: str, params: Any = None) -> Row | None:
+    """query_as for the first row, or None."""
     with statement() as conn:
         got = conn.execute(_as_query(sql), params).fetchone()
     return row(**got) if got else None
 
 
 def execute(sql: str, params: Any = None) -> None:
+    """Run a statement whose result is not read."""
     with statement() as conn:
         conn.execute(_as_query(sql), params)
 
@@ -160,9 +177,12 @@ def _json_default(value: Any) -> Any:
 
 
 def jsonb(value: Any) -> Jsonb:
+    """A value to bind as jsonb, with the SQL types json.dumps rejects
+    coerced (_json_default)."""
     return Jsonb(value, dumps=lambda v: json.dumps(v, default=_json_default))
 
 
 def executemany(sql: str, params: Any) -> None:
+    """Run one statement for each parameter set, on one connection."""
     with _connection() as conn:
         conn.cursor().executemany(_as_query(sql), params)

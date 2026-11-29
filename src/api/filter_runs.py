@@ -1,3 +1,12 @@
+"""Whether a person's filter run may start, and starting it.
+
+A run is refused while an overlapping one (the same filter, or a run of all
+of the person's filters) is in flight, and when the caller found the person
+has no AI access. The user row is locked while checking and enqueueing, so
+two requests cannot both start a run. RunDecision is what the run button is
+drawn from.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
