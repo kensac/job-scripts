@@ -116,10 +116,10 @@ def test_the_sample_is_fixed_by_its_seed(f):
 def test_an_arm_the_model_refuses_is_named_before_submission():
     """A batch fails whole on a rejected effort: nano refuses "none", luna
     refuses "minimal"."""
-    assert exp.arm_ok("gpt-5-nano", "none")
-    assert exp.arm_ok("gpt-5.6-luna", "minimal")
-    assert exp.arm_ok("gpt-5.6-luna", "none") is None
-    assert exp.arm_ok("no-such-model", "low") == "unknown model"
+    assert exp.arm_refusal("gpt-5-nano", "none")
+    assert exp.arm_refusal("gpt-5.6-luna", "minimal")
+    assert exp.arm_refusal("gpt-5.6-luna", "none") is None
+    assert exp.arm_refusal("no-such-model", "low") == "unknown model"
 
 
 def test_a_filter_run_is_scored_against_production_and_the_dearer_arm(f):
