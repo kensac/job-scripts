@@ -1,3 +1,11 @@
+"""Writes to a person's own board rows: field edits, one row or a selection,
+and removals.
+
+Edits go through `api.board.person_state`, which owns which rows a person
+may touch; a removal deletes only the caller's own `user_jobs` rows and
+leaves the catalog posting alone.
+"""
+
 from __future__ import annotations
 
 import datetime

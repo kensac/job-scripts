@@ -1,3 +1,8 @@
+"""Which boards a person reads: the catalog of sources, the groups they can
+take in one press, their own selection, and their requests for boards the
+catalog does not have.
+"""
+
 from __future__ import annotations
 
 import datetime

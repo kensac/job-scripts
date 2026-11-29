@@ -1,3 +1,7 @@
+"""A person's account: first-sign-in bootstrap, and what they may spend and
+have spent.
+"""
+
 from __future__ import annotations
 
 import datetime
