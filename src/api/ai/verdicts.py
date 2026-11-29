@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from api import ai, budget, db, hosts, metrics, telemetry
 from api.ai import AIConfig
 from core import catalog, page_fetches, pricing
+from core import providers as core_providers
 from core.fetching.hosts import hostname, pace_key
 from core.store import Page, add_ai_result, add_ai_results, ai_result_row
 
@@ -141,7 +142,10 @@ class Verdict:
     parsed_json: str | None
     usage: dict[str, int | None]
     model: str | None
-    provider: str = "openai"
+    # None takes the provider that declares `model`. A batch result names only
+    # its model, and a fixed default labelled every Anthropic batch verdict's
+    # metrics as OpenAI's.
+    provider: str | None = None
     key_source: str = "owner"
     company: str = ""
     job_title: str = ""
@@ -162,6 +166,10 @@ class Verdict:
     model_call_id: int | None = None
 
     def __post_init__(self) -> None:
+        if self.provider is None:
+            object.__setattr__(
+                self, "provider", core_providers.provider_of(self.model) or "unknown"
+            )
         if self.shared_call:
             if self.usage:
                 raise ValueError("a companion verdict cannot carry its own provider usage")

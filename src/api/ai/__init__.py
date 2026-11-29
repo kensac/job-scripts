@@ -250,6 +250,13 @@ async def parse[T: BaseModel](
 
 
 def _chat_usage(cu: Any) -> dict[str, int | None]:
+    """Chat Completions usage, billed as reported: prompt plus completion.
+
+    Gemini's compatible endpoint fills the same fields. Whether its
+    completion_tokens includes thinking is not documented (compatibility page,
+    read 2026-11-28); reasoning_tokens, when present, is read as a subset of
+    completion as for every other provider, never added to it.
+    """
     return _usage_tuple(
         getattr(cu, "prompt_tokens", 0) or 0,
         getattr(cu, "completion_tokens", 0) or 0,
@@ -413,17 +420,25 @@ async def _parse_chat_completions[T: BaseModel](
     response_model: type[T],
     timeout: float,
 ) -> tuple[T | None, dict[str, int | None]]:
-    # Everything that is not OpenAI's Responses API lands here: xAI and any
-    # user-configured openai_compatible endpoint. Both accept a strict
-    # json_schema response_format, which is what .parse() sends, so neither
-    # needs a branch of its own. DeepSeek is the provider that will: it accepts
-    # only response_format json_object and rejects json_schema outright, so it
-    # cannot use this path at all.
+    # Every chat-wire provider that enforces a schema lands here: xAI, Gemini
+    # and any user-configured openai_compatible endpoint. Each accepts a strict
+    # json_schema response_format, which is what .parse() sends. DeepSeek
+    # accepts only json_object and takes _parse_json_object instead.
     completion_kwargs: dict[str, Any] = {}
     if "temperature" in cfg.params:
         completion_kwargs["temperature"] = cfg.params["temperature"]
     if "max_output_tokens" in cfg.params:
         completion_kwargs["max_tokens"] = cfg.params["max_output_tokens"]
+    # The declared reasoning value is sent as _parse_json_object sends it, so a
+    # model runs at the effort the caller chose or the datasheet's default
+    # rather than the vendor's own (gemini-4-neon's is "high"). A model with no
+    # parameter, or no published value, sends nothing.
+    declared = providers.model(cfg.model)
+    effort_param = declared.reasoning.param if declared is not None else None
+    if declared is not None and effort_param and declared.reasoning.accepts:
+        effort = cfg.params.get(effort_param, declared.reasoning.default)
+        if effort:
+            completion_kwargs[effort_param] = effort
     completion = await oa.chat.completions.parse(
         model=cfg.model,
         messages=[

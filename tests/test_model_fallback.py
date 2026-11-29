@@ -18,6 +18,7 @@ from api import db, model_fallback
 from api.model_calls import Payer
 from core import batch
 from core.batch.collection import _line_error
+from core.batch.gemini_batches import GeminiError
 from core.fallback import (
     ProviderExhausted,
     custom_filter_shape,
@@ -132,6 +133,19 @@ EXHAUSTED = [
     ),
 ]
 
+_GEMINI_402 = (
+    '{"error": {"code": 402, "message": "Your Prepay credit balance is depleted.", '
+    '"status": "PAYMENT_REQUIRED"}}'
+)
+EXHAUSTED += [
+    # A refused native batch submission (gemini_batches.GeminiError).
+    ("gemini", GeminiError(402, _GEMINI_402)),
+    # A live call through the compatible endpoint, as the OpenAI client words it.
+    ("gemini", f"Error code: 402 - [{_GEMINI_402}]"),
+    # A refused request inside an accepted batch, as collection stores it.
+    ("gemini", "PAYMENT_REQUIRED: Your Prepay credit balance is depleted."),
+]
+
 TRANSIENT = [
     (
         "openai",
@@ -174,6 +188,24 @@ TRANSIENT = [
         _anthropic_error(
             429,
             {"type": "error", "error": {"type": "rate_limit_error", "message": "Rate limited"}},
+        ),
+    ),
+    # A rate or quota limit clears on its own; an unmet precondition is not
+    # necessarily billing.
+    (
+        "gemini",
+        GeminiError(
+            429,
+            '{"error": {"code": 429, "message": "Resource has been exhausted (e.g. check '
+            'quota).", "status": "RESOURCE_EXHAUSTED"}}',
+        ),
+    ),
+    (
+        "gemini",
+        GeminiError(
+            400,
+            '{"error": {"code": 400, "message": "User location is not supported for the API '
+            'use.", "status": "FAILED_PRECONDITION"}}',
         ),
     ),
     # No shape recorded for xAI, so nothing it says is exhaustion.

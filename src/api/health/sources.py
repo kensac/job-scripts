@@ -230,7 +230,7 @@ def _invalid_oauth_tokens() -> list[dict[str, Any]]:
     return found
 
 
-def _parked_batches(window: int) -> list[dict[str, Any]]:
+def _parked_batches() -> list[dict[str, Any]]:
     # A task parked on a provider batch, past the provider's own guarantee.
     #
     # This matters more now that every batched sweep refuses to start while one
@@ -239,37 +239,50 @@ def _parked_batches(window: int) -> list[dict[str, Any]]:
     # nothing else says so. comp, requirements and mail classification have had
     # that property for a while and verify_new now has it too.
     #
-    # The threshold is the provider's completion window rather than a picked
-    # number of hours. Inside it, waiting is what a batch is supposed to do;
-    # past it, the provider has broken its own promise AND poll_batches has
-    # failed to give up on it, which is two things wrong at once. It moves
-    # automatically if BATCH_COMPLETION_WINDOW ever changes.
-    found: list[dict[str, Any]] = []
+    # The threshold is the completion window of the vendor holding each of the
+    # task's batches (core.batch.completion_window_seconds), the longest of
+    # them when it waits on several, rather than a picked number of hours.
+    # Inside it, waiting is what a batch is supposed to do; past it, the vendor
+    # has broken its own promise AND poll_batches has failed to give up on it,
+    # which is two things wrong at once. A Gemini batch is allowed its 48 hours.
+    from core.batch import completion_window_seconds
+
+    by_kind: dict[str, dict[str, Any]] = {}
     for r in db.query(
         """
-        SELECT kind, COUNT(*) AS parked,
-               MAX(EXTRACT(epoch FROM now() - COALESCE(started_at, created_at))) AS oldest_secs
+        SELECT kind, payload->'batch_ids' AS ids,
+               EXTRACT(epoch FROM now() - COALESCE(started_at, created_at)) AS secs
         FROM tasks
         WHERE status = 'awaiting_batch'
-          AND COALESCE(started_at, created_at) < now() - make_interval(secs => %(window)s)
-        GROUP BY kind
-        """,
-        {"window": window},
+        """
     ):
-        hours = (r["oldest_secs"] or 0) / 3600
+        ids = list(r["ids"] or [])
+        window = max(
+            (completion_window_seconds(b) for b in ids), default=completion_window_seconds()
+        )
+        secs = float(r["secs"] or 0)
+        if secs <= window:
+            continue
+        kind = by_kind.setdefault(r["kind"], {"parked": 0, "oldest_secs": 0.0, "window": 0})
+        kind["parked"] += 1
+        kind["oldest_secs"] = max(kind["oldest_secs"], secs)
+        kind["window"] = max(kind["window"], window)
+    found: list[dict[str, Any]] = []
+    for name, r in by_kind.items():
+        hours = r["oldest_secs"] / 3600
         found.append(
             {
                 "kind": "batch_parked_too_long",
-                "subject": r["kind"],
+                "subject": name,
                 "severity": "critical",
                 "message": (
-                    f"{r['parked']} {r['kind']} task(s) have been waiting on a provider "
-                    f"batch for up to {hours:.0f}h, past the {window / 3600:.0f}h completion "
+                    f"{r['parked']} {name} task(s) have been waiting on a provider "
+                    f"batch for up to {hours:.0f}h, past the {r['window'] / 3600:.0f}h completion "
                     "window. The sweep does not start another while one is in flight, so "
                     "this task is not running at all."
                 ),
                 "detail": {
-                    "kind": r["kind"],
+                    "kind": name,
                     "parked": r["parked"],
                     "oldest_hours": round(hours, 1),
                 },
@@ -296,7 +309,10 @@ def _whole_failed_batches(window: int) -> list[dict[str, Any]]:
     #
     # Bounded to one completion window for the same reason the parked detector
     # uses it: inside that window the work can still be resubmitted, so the
-    # alert is actionable. Older ones are history and would alarm forever.
+    # alert is actionable. Older ones are history and would alarm forever. The
+    # OpenAI window serves every vendor here: a whole failure is a rejection at
+    # submission, so the bound says how recent the alert is, not when a vendor
+    # gives up on a batch.
     #
     # And bounded by the purpose's own recovery: a whole failure that a later
     # batch for the same purpose survived is fixed, whatever fixed it, and an
@@ -379,6 +395,6 @@ def _detect_sources() -> list[dict[str, Any]]:
         *_verdict_rate_spikes(),
         *_failing_extractions(),
         *_invalid_oauth_tokens(),
-        *_parked_batches(window),
+        *_parked_batches(),
         *_whole_failed_batches(window),
     ]

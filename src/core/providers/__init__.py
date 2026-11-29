@@ -7,12 +7,13 @@ price table, an effort union and a key-env map in four files that can disagree.
 
 from __future__ import annotations
 
-from core.providers import anthropic, deepseek, openai, xai
+from core.providers import anthropic, deepseek, gemini, openai, xai
 from core.providers.spec import (
     Model,
     Output,
     PeakWindow,
     Provider,
+    RateChange,
     Rates,
     Reasoning,
     Source,
@@ -29,6 +30,7 @@ __all__ = [
     "Output",
     "PeakWindow",
     "Provider",
+    "RateChange",
     "Rates",
     "Reasoning",
     "Source",
@@ -41,7 +43,7 @@ __all__ = [
 ]
 
 # Declaration order is the order the UI offers them in.
-_MODULES = (openai, anthropic, xai, deepseek)
+_MODULES = (openai, anthropic, xai, deepseek, gemini)
 
 PROVIDERS: dict[str, Provider] = {m.PROVIDER.name: m.PROVIDER for m in _MODULES}
 

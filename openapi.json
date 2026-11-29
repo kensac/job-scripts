@@ -47070,6 +47070,17 @@
             ],
             "title": "Pricing Verified On"
           },
+          "next_rate_change_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Rate Change On"
+          },
           "structured_output": {
             "anyOf": [
               {

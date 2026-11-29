@@ -8,15 +8,18 @@ than anything in this code.
 
 from __future__ import annotations
 
+import json
+
 from api import db
 
 
-def _park(kind: str, hours: float = 0.5) -> int:
+def _park(kind: str, hours: float = 0.5, batch_ids: list[str] | None = None) -> int:
+    payload = json.dumps({"batch_ids": batch_ids} if batch_ids else {})
     row = db.query_one(
         "INSERT INTO tasks (kind, payload, status, started_at) "
-        "VALUES (%s, '{}'::jsonb, 'awaiting_batch', now() - make_interval(secs => %s)) "
+        "VALUES (%s, %s::jsonb, 'awaiting_batch', now() - make_interval(secs => %s)) "
         "RETURNING id",
-        (kind, int(hours * 3600)),
+        (kind, payload, int(hours * 3600)),
     )
     assert row is not None
     return row["id"]
@@ -113,8 +116,17 @@ class TestAStalledSweepIsVisible:
 
         _park("extract_comp", hours=7)
         assert self._alerts() == []
-        monkeypatch.setattr(core.batch, "completion_window_seconds", lambda: 6 * 3600)
+        monkeypatch.setattr(core.batch, "completion_window_seconds", lambda batch_id=None: 6 * 3600)
         assert len(self._alerts()) == 1
+
+    def test_a_gemini_batch_is_allowed_its_48_hours(self, f):
+        """Gemini expires a job at 48 hours; its 24-hour target is best effort."""
+        _park("extract_comp", hours=30, batch_ids=["batches/abc"])
+        assert self._alerts() == []
+        _park("classify_mail", hours=50, batch_ids=["batches/def"])
+        alerts = self._alerts()
+        assert [a["subject"] for a in alerts] == ["classify_mail"]
+        assert "48h completion window" in alerts[0]["message"]
 
     def test_each_kind_is_its_own_alert(self, f):
         from core.batch import completion_window_seconds

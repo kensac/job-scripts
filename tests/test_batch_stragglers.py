@@ -234,3 +234,32 @@ async def test_same_custom_id_in_distinct_provider_batches_preserves_both_calls(
     results, unfinished = await batch.collect_finished_batches(["a", "b"])
     assert unfinished == []
     assert [(r.batch_id, r.custom_id) for r in results] == [("a", "u1"), ("b", "u1")]
+
+
+@pytest.mark.asyncio
+async def test_a_gemini_batch_is_judged_by_its_own_48_hour_window(monkeypatch):
+    """Gemini's 24-hour target is best effort and it expires a job only at 48
+    hours, so neither the orphan sweep nor the overdue check may give up on it
+    at OpenAI's 24."""
+
+    async def progress(ids):
+        return {bid: BatchProgress(status="in_progress", total=1) for bid in ids}
+
+    monkeypatch.setattr("core.batch.batch_progress", progress)
+    poll = make_task("poll_batches", {}, status="running")
+    dead = make_task("run_filter", {"batch_ids": []}, status="failed")
+    for bid, hours in (("batches/day-old", 30), ("batches/two-days-old", 50)):
+        _ai_batch(bid, "in_progress", hours)
+        db.execute("UPDATE ai_batches SET task_id = %s WHERE provider_batch_id = %s", (dead, bid))
+    waiting = make_task("run_filter", {"batch_ids": ["batches/parked"]}, status="awaiting_batch")
+    _ai_batch("batches/parked", "in_progress", 30)
+    await tasks_batches.handle_poll_batches(poll, {})
+    rows = {
+        r["provider_batch_id"]: r["status"]
+        for r in db.query("SELECT provider_batch_id, status FROM ai_batches")
+    }
+    assert rows["batches/day-old"] == "in_progress"
+    assert rows["batches/two-days-old"] == "expired"
+    label = db.query_one("SELECT progress->>%s AS l FROM tasks WHERE id = %s", ("label", poll))["l"]
+    assert "0 past the completion window with nothing finished" in label
+    assert _status(waiting) == "awaiting_batch"
