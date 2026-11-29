@@ -9,7 +9,7 @@ from tests.factories import make_job
 
 
 def test_fills_only_the_sources_nameless_rows_in_chunks(monkeypatch):
-    monkeypatch.setattr(catalog_jobs, "_BATCH", 2)
+    monkeypatch.setattr(catalog_jobs, "_ROWS_PER_TRANSACTION", 2)
     board = "https://jobs.lever.co/sonarsource"
     for i in range(5):
         make_job(url=f"{board}/{i}", source="lever_sonarsource", company="")
