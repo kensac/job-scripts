@@ -73,7 +73,9 @@ test("failed draft refresh preserves open editors and unsaved text", async ({ pa
   await answer.getByText("Edit or improve answer", { exact: true }).click();
   const editor = answer.getByRole("textbox", { name: "Answer for Portfolio URL", exact: true });
   await editor.fill("My unfinished edit");
-  await page.evaluate(() => history.replaceState(null, "", location.href + "&review-error=1"));
+  // The failure is switched on in place: a changed URL is a navigation the
+  // panel answers by starting over.
+  await page.evaluate(() => { document.body.dataset.reviewError = "1"; });
   await page.getByRole("button", { name: "Reload saved answers", exact: true }).click();
   await expect(page.getByText(/Could not load saved answers/)).toBeVisible();
   await expect(editor).toHaveValue("My unfinished edit");

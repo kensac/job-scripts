@@ -29,7 +29,7 @@ const request=async msg=>{
  }
  if(msg.path==='user/apply/fills/1'){
   if(new URLSearchParams(location.search).has('review-delay'))await new Promise(resolve=>setTimeout(resolve,250));
-  if(new URLSearchParams(location.search).has('review-error'))return {ok:false,status:503};
+  if(new URLSearchParams(location.search).has('review-error')||document.body.dataset.reviewError)return {ok:false,status:503};
   return {ok:true,json:{id:1,job_id:20,submitted_at:null,fields:structuredClone(savedFields)}};
  }
  if(msg.path==='user/apply/fills/1/answer'){
