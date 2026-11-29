@@ -7,6 +7,7 @@ let savedFields=structuredClone(entries);
 if(new URLSearchParams(location.search).has('reset'))sessionStorage.clear();
 const memory={get:async key=>({[key]:JSON.parse(sessionStorage.getItem(key)||'null')}),set:async values=>{for(const [k,v]of Object.entries(values))sessionStorage.setItem(k,JSON.stringify(v));},remove:async key=>sessionStorage.removeItem(key)};
 const request=async msg=>{
+ if(msg.kind==='queue'){document.body.dataset.queueAction=msg.action;return new URLSearchParams(location.search).get('next')==='empty'?{ok:false,empty:true}:{ok:true,job:{job_id:21,url:'https://jobs.example.com/21'}};}
  if(msg.kind==='policy'){
   const on={allowed:true,reason:null};
   if(new URLSearchParams(location.search).get('policy')==='off')return {ok:false,unavailable:true,reason:'NETWORK'};

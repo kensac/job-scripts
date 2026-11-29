@@ -61,6 +61,32 @@ alternative the form offers, a text box takes the first alternative.
 for triage: use it whenever a field was read wrong, filled wrong, or not
 filled at all.
 
+## The toolbar popup and the apply queue
+
+Click the toolbar icon (Alt+Shift+J) for two things. **This page** says what
+the current tab is: a form Job Tracker fills (with Autofill this page and Show
+the panel), a posting on a site it fills, a filled or submitted application,
+or a site it does not fill. **Apply queue** lists the postings on your board
+you have not applied to, newest first: open, not hidden, no status or
+application day, no submitted fill, and on a system this build has a reader
+for. Each row shows the company, the system, where, the pay when the board
+knows it, and how long it has been up. Click a row to open it in this tab;
+Ctrl or Cmd-click opens it in a background tab. Hide hides the posting on
+your board.
+
+Open the next job (Alt+Shift+N, from anywhere) opens the newest posting you
+have not opened this browser session, so a posting you looked at and left is
+not offered again until the session ends or you start the queue over. After a
+recorded submission the panel offers the same button, so the loop is open,
+Autofill (Alt+Shift+F), check, Submit, next. Shortcuts are rebound at
+`chrome://extensions/shortcuts`.
+
+The queue is `GET /user/apply/queue`, a connection (`first`, `after`) the
+popup reads one popup-height of rows at a time. The extension sends the names
+of its own readers as `ats`; the server keeps the ones a board row can carry.
+A signed-out read says to sign in, a failed one says so with Try again, and
+neither is shown as an empty queue.
+
 ## Submission tracking
 
 The panel separates an attempted submission, a confirmed application, and a

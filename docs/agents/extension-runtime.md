@@ -27,8 +27,18 @@ The page under one URL changes only when none of the filled controls remain on
 screen. A control appearing or leaving beside them is the same page and keeps
 the fill, so the submission records against it.
 
+The popup and the keyboard commands reach a tab's flow only through the
+background worker, which sends `{kind: "tab", action}` (`status`, `autofill`,
+`show`) to the tab. Only a frame with a reader listens, so the frame holding
+the form answers; no answer means a page the extension does not fill. The
+flow starts Autofill only from a mounted, idle form with no tracked
+submission, and reports whether it started. The apply queue lives in
+`background/queue.js`; the popup holds no queue or session of its own.
+
 Verify a runtime split with extension typecheck, build, unit tests, and the
-browser tests. The browser suite exercises startup, form filling, review,
+browser tests (`npm run test:e2e` in `extension`; CI does not run them, and
+`PREVIEW_PORT` moves the preview server off 8769 when another checkout holds
+it). The browser suite exercises the popup, startup, form filling, review,
 manual edits, and submission tracking, which static checks do not establish.
 
 ## Page reports

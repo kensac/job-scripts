@@ -624,7 +624,7 @@ names the query it was read under (a cursor from another query is refused
 with 400) and the last node's position in the order (its sort value, then a
 unique tie-break), so rows added or recomputed between requests neither
 repeat nor go missing. This is the owner's rule (2026-11-26): no pagination
-anywhere. Source analytics is a connection.
+anywhere. Source analytics and the apply queue (`GET /user/apply/queue`) are connections.
 
 Older lists still page in other shapes and are to be converted, not copied:
 

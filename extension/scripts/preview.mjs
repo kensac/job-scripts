@@ -18,6 +18,12 @@ await build({
   outfile: new URL("../.output/preview.js", import.meta.url).pathname,
 });
 await build({
+  stdin: { contents: 'export { mountPopup } from "./ui/popup.tsx";', resolveDir: root, loader: "ts" },
+  bundle: true,
+  format: "esm",
+  outfile: new URL("../.output/popup-preview.js", import.meta.url).pathname,
+});
+await build({
   entryPoints: [new URL("../tests/browser/field-fixture.tsx", import.meta.url).pathname],
   bundle: true,
   format: "esm",

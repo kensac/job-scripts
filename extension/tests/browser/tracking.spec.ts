@@ -44,6 +44,22 @@ test("a control appearing beside the filled ones keeps the fill for Submit", asy
   await expect(page.locator("body")).not.toHaveAttribute("data-resolve-requests", /./);
 });
 
+test("a recorded submission offers the next job in the queue", async ({ page }) => {
+  await page.goto("/tests/extension/panel-preview.html?reset=1");
+  await page.locator("#jt-autofill").click();
+  await expect(page.getByText("Saved to your board. Existing status and application date preserved.", { exact: true })).toBeVisible();
+  await page.locator("#demo-submit").click();
+  await expect(page.getByRole("button", { name: "Retry saving" })).toBeVisible();
+  await page.goto("/tests/extension/panel-preview.html?state=confirmed&next=empty");
+  await expect(page.getByRole("heading", { name: "Saved to your board" })).toBeVisible();
+  const next = page.getByRole("button", { name: /Open the next job in your queue/ });
+  await next.click();
+  await expect(page.locator("body")).toHaveAttribute("data-queue-action", "next");
+  await expect(page.getByText("Your queue is empty: every open posting on your board that Job Tracker can fill has an application.")).toBeVisible();
+  await expect(next).toBeEnabled();
+  await page.locator("#jt-apply").screenshot({ path: "test-results/screens/panel-next-job.png" });
+});
+
 test("a new page under the same url offers Autofill again", async ({ page }) => {
   await page.goto("/tests/extension/panel-preview.html?reset=1");
   await page.locator("#jt-autofill").click();
