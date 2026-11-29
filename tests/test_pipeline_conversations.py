@@ -328,8 +328,9 @@ def test_conversations_sort_on_the_set(client, user_headers):
 
 
 def test_conversations_page_in_one_order_when_the_sort_ties(client, user_headers):
-    """Equal message counts are the common case. Without a tiebreak, offset
-    paging could repeat one conversation and skip another."""
+    """Equal message counts are the common case. Without a tiebreak, paging
+    could repeat one conversation and skip another. The tie follows the
+    sort's direction, so the order is one keyset a cursor can name."""
     uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
     for key in ("tie-b", "tie-c", "tie-a"):
         insert_gmail_thread(uid, key, 2)
@@ -341,7 +342,28 @@ def test_conversations_page_in_one_order_when_the_sort_ties(client, user_headers
         ).json()["threads"][0]["thread_id"]
         for offset in range(3)
     ]
-    assert pages == ["tie-a", "tie-b", "tie-c"]
+    assert pages == ["tie-c", "tie-b", "tie-a"]
+
+
+def test_conversations_walk_once_through_their_cursor(client, user_headers):
+    uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
+    for key, n in (("walk-a", 2), ("walk-b", 2), ("walk-c", 1), ("walk-d", 3)):
+        insert_gmail_thread(uid, key, n)
+    seen: list[str] = []
+    after = None
+    while True:
+        url = "/v1/user/threads?sort=message_count&first=1"
+        if after:
+            url += f"&after={after}"
+        body = client.get(url, headers=user_headers).json()
+        assert body["total_count"] == 4
+        seen += [t["thread_id"] for t in body["nodes"]]
+        if not body["page_info"]["has_next_page"]:
+            break
+        after = body["page_info"]["end_cursor"]
+    assert seen == ["walk-d", "walk-b", "walk-a", "walk-c"]
+    other = client.get(f"/v1/user/threads?sort=started_at&after={after}", headers=user_headers)
+    assert other.status_code == 400
 
 
 def test_the_unmatched_queue_is_work_not_the_whole_mailbox(client, user_headers):

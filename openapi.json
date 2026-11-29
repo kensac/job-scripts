@@ -31256,6 +31256,40 @@
             }
           },
           {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -32490,6 +32524,40 @@
               "type": "string",
               "default": "desc",
               "title": "Dir"
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "First"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
             }
           },
           {
@@ -60960,6 +61028,20 @@
       },
       "Threads": {
         "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadSummary"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          },
           "threads": {
             "items": {
               "$ref": "#/components/schemas/ThreadSummary"
@@ -60978,11 +61060,15 @@
         },
         "type": "object",
         "required": [
+          "nodes",
+          "page_info",
+          "total_count",
           "threads",
           "total",
           "has_more"
         ],
-        "title": "Threads"
+        "title": "Threads",
+        "description": "The conversations as a connection (api.connections). `threads`,\n`total` and `has_more` are the same page under the offset paging this\nroute used to serve, kept while the deployed client still reads them\nand removed once it reads `nodes`."
       },
       "ThroughputBucket": {
         "properties": {
@@ -62120,6 +62206,20 @@
       },
       "UserMail": {
         "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/MailMessage"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          },
           "messages": {
             "items": {
               "$ref": "#/components/schemas/MailMessage"
@@ -62145,13 +62245,16 @@
         },
         "type": "object",
         "required": [
+          "nodes",
+          "page_info",
+          "total_count",
           "messages",
           "total",
           "has_more",
           "by_kind"
         ],
         "title": "UserMail",
-        "description": "The page, and the per-kind counts over the SAME predicate - so a tab's\nnumber and its contents cannot disagree."
+        "description": "The messages as a connection (api.connections), and the per-kind\ncounts over the SAME predicate - so a tab's number and its contents\ncannot disagree.\n\n`messages`, `total` and `has_more` are the same page under the offset\npaging this route used to serve, kept while the deployed client still\nreads them and removed once it reads `nodes`."
       },
       "UserProfile": {
         "properties": {

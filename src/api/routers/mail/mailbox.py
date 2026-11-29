@@ -11,17 +11,19 @@ from pydantic import BaseModel
 from api import db
 from api import params as params_
 from api.auth import AuthedUser, require_user
+from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.mail import match as mail_match
 from api.mail.current import current_event, current_match
 
 router = APIRouter()
 
+# Each sort's expression and the Postgres type its value has in a cursor.
 _USER_MAIL_SORTS = {
-    "sent_at": "m.sent_at",
-    "from_email": "lower(m.from_email)",
-    "subject": "lower(m.subject)",
-    "kind": "ce.kind",
-    "company": "lower(coalesce(a.company_name, ce.detail->>'company'))",
+    "sent_at": ("m.sent_at", "timestamptz"),
+    "from_email": ("lower(m.from_email)", "text"),
+    "subject": ("lower(m.subject)", "text"),
+    "kind": ("ce.kind", "text"),
+    "company": ("lower(coalesce(a.company_name, ce.detail->>'company'))", "text"),
 }
 
 
@@ -48,9 +50,17 @@ class MailMessage(BaseModel):
 
 
 class UserMail(BaseModel):
-    """The page, and the per-kind counts over the SAME predicate - so a tab's
-    number and its contents cannot disagree."""
+    """The messages as a connection (api.connections), and the per-kind
+    counts over the SAME predicate - so a tab's number and its contents
+    cannot disagree.
 
+    `messages`, `total` and `has_more` are the same page under the offset
+    paging this route used to serve, kept while the deployed client still
+    reads them and removed once it reads `nodes`."""
+
+    nodes: list[MailMessage]
+    page_info: PageInfo
+    total_count: int
     messages: list[MailMessage]
     total: int
     has_more: bool
@@ -140,6 +150,8 @@ def user_mail(
     sort: str = Query(default="sent_at"),
     dir: str = Query(default="desc"),
     q: str | None = Query(default=None),
+    first: int | None = Query(default=None, ge=1, le=MAX_FIRST),
+    after: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     user: AuthedUser = Depends(require_user),
@@ -164,7 +176,34 @@ def user_mail(
         application_id=application_id,
         q=q,
     )
-    params.update(limit=limit, offset=offset)
+    # A whitelist, not interpolation of whatever arrives: this string is
+    # concatenated into SQL, and an unknown value falls back rather than
+    # reaching the database.
+    if sort not in _USER_MAIL_SORTS:
+        sort = "sent_at"
+    expression, sort_type = _USER_MAIL_SORTS[sort]
+    order = Keyset(
+        sort=expression,
+        sort_type=sort_type,
+        tie="m.id",
+        tie_type="bigint",
+        descending=dir != "asc",
+    )
+    query = {
+        "q": "user-mail",
+        "kind": kind or "",
+        "matched": matched,
+        "classified": classified,
+        "application_id": application_id,
+        "search": q or "",
+        "sort": sort,
+        "dir": "desc" if order.descending else "asc",
+    }
+    position = decode_cursor(after, query) if after else None
+    # The cursor when one is asked for; the offset only for the client that
+    # predates it.
+    paged = first is not None or after is not None
+    size = first or limit
 
     base = f"""
         FROM email_messages m
@@ -179,25 +218,27 @@ def user_mail(
     """
     counted = db.query_one(f"SELECT count(*) AS n {base}", params)
     total = counted["n"] if counted else 0
-    # A whitelist, not interpolation of whatever arrives: this string is
-    # concatenated into SQL, and an unknown value falls back rather than
-    # reaching the database.
-    order = _USER_MAIL_SORTS.get(sort, _USER_MAIL_SORTS["sent_at"])
-    direction = "ASC" if dir == "asc" else "DESC"
-    rows = db.query_as(
-        MailMessage,
+    page_params = dict(params)
+    past = order.after(position, page_params)
+    rows = db.query(
         f"""
         SELECT m.id, m.subject, m.from_email, m.sent_at, m.source,
                ce.kind, ce.confidence,
                ce.detail->>'company' AS extracted_company,
                cm.application_id, cm.method,
-               a.company_name, a.title
+               a.company_name, a.title,
+               {expression} AS sort_value
         {base}
-        ORDER BY {order} {direction} NULLS LAST, m.id DESC
-        LIMIT %(limit)s OFFSET %(offset)s
+        AND {past}
+        ORDER BY {order.order_by()}
+        LIMIT %(size)s OFFSET %(offset)s
         """,
-        params,
+        {**page_params, "size": size + 1, "offset": 0 if paged else offset},
     )
+    found, page_info = page_of(rows, size, query, lambda r: position_of(r["sort_value"], r["id"]))
+    if not page_info.has_next_page:
+        page_info = PageInfo(end_cursor=None, has_next_page=False)
+    messages = [MailMessage(**{k: v for k, v in r.items() if k != "sort_value"}) for r in found]
     # Per-kind counts over the SAME predicate, so a tab's number and its
     # contents cannot disagree. One extra aggregate rather than one request per
     # tab - and without it mail tabs either show no counts or cost a round trip
@@ -208,8 +249,11 @@ def user_mail(
         if r["kind"]
     }
     return UserMail(
-        messages=rows,
+        nodes=messages,
+        page_info=page_info,
+        total_count=total,
+        messages=messages,
         total=total,
-        has_more=offset + len(rows) < total,
+        has_more=page_info.has_next_page,
         by_kind=by_kind,
     )

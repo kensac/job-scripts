@@ -204,3 +204,26 @@ def test_another_users_action_cannot_be_closed(client, user_headers, other_user_
         ).status_code
         == 404
     )
+
+
+def test_mail_walks_once_through_its_cursor(client, user_headers):
+    """The list is a connection: following page_info visits every message
+    once, in the sort's order, with nulls last and a total over the set."""
+    uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
+    for subject in ("Bravo", "alpha", "Charlie", "alpha"):
+        insert_gmail_message(uid, subject=subject, kind="acknowledgement")
+    seen: list[str] = []
+    after = None
+    while True:
+        url = "/v1/user/mail?sort=subject&dir=asc&first=1"
+        if after:
+            url += f"&after={after}"
+        body = client.get(url, headers=user_headers).json()
+        assert body["total_count"] == 4
+        seen += [m["subject"] for m in body["nodes"]]
+        if not body["page_info"]["has_next_page"]:
+            break
+        after = body["page_info"]["end_cursor"]
+    assert seen == ["alpha", "alpha", "Bravo", "Charlie"]
+    refused = client.get(f"/v1/user/mail?sort=sent_at&after={after}", headers=user_headers)
+    assert refused.status_code == 400
