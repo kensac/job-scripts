@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../../extension/runtime/application.js'), 'utf8');
 
 test('opening a panel report does not look like a new application page', () => {
-  const declaration = source.slice(source.indexOf('  const pageSignature ='), source.indexOf('  let pageSig ='));
+  const declaration = source.slice(source.indexOf('  const pageSignature ='), source.indexOf('  let filledPageSignature ='));
   const form = { id: 'education-start', closest: () => null };
   const note = { id: 'jt-note', closest: () => ({ id: 'jt-apply' }) };
   let controls = [form];
