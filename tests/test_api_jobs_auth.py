@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import os
-
-SERVICE_TOKEN = os.environ["JOBTRACKER_SERVICE_TOKEN"]
+from tests.auth_support import SERVICE_TOKEN
 
 
 def test_missing_service_token_is_401(client):
