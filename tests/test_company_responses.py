@@ -184,9 +184,9 @@ def test_the_aggregate_is_scoped_to_one_user(f, client):
     to span the whole database. With one real user it produced correct numbers,
     which is what made it dangerous - no error, no wrong value, right up until
     a second user's applications silently join the counts."""
-    from tests.conftest import _auth_headers
+    from tests.auth_support import auth_headers
 
-    mine = _auth_headers("company-scope-admin", "scope@example.com", ["infra-admins"])
+    mine = auth_headers("company-scope-admin", "scope@example.com", ["infra-admins"])
     assert client.post("/v1/users/bootstrap", headers=mine).status_code == 200
     my_id = user_id_for_subject("company-scope-admin")
     theirs = f.make_user()

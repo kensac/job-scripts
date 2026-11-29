@@ -4,20 +4,29 @@ A source whose listings URL no reader matches (`format_for_url` answers
 sheet_era) pulls nothing, and most such rows name a board in some other
 shape: a careers page on the platform's own host, a posting, an embed
 script, or the employer's own careers page with the board linked or framed
-inside it. `resolve_board` reduces one URL to the board in two layers:
+inside it. `resolve_board` tries, in order, and stops at the first answer:
 
+0. A URL some reader already matches is verified as it stands.
 1. A URL on a reader's own host is reduced by that format's `board_of`
-   (formats.py), whatever page of the platform it is.
+   (formats.py), whatever page of the platform it is. A platform's
+   "powered by" link goes to step 2 with the career site it names. A host
+   that cannot carry an employer's board (social media, a job aggregator, a
+   shared document, an ATS with no reader, a platform's own site) is
+   answered with its `Reason` without a fetch.
 2. Any other URL is fetched as the employer's page. Every URL in its HTML
-   (links, frames, scripts, bare tenant hosts) goes through layer 1, and a
+   (links, frames, scripts, bare tenant hosts) goes through step 1, and a
    format whose tenant id only the page carries reads it (`board_on_page`).
    A page that names no board has one level of its own careers links
    followed.
 3. A page whose static HTML names no board is rendered in the browser
-   (`rendered.render`), and layer 2's detection runs over its DOM and every
+   (`rendered.render`), and step 2's detection runs over its DOM and every
    request it made: a script that loads the board names it only there. The
    page is rendered once, and its best careers link once more when the page
    itself names nothing.
+
+A page that names no board after steps 2 and 3 is classified by what it
+showed: a link to an ATS with no reader, a login page, or a platform page
+with no tenant.
 
 A board that is a listing site's page for one company (a YC company's jobs
 page) is a fallback: the company's own website, as that page names it, is
@@ -45,9 +54,9 @@ import re
 import sys
 import threading
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field, replace
 from urllib.parse import urljoin, urlparse
 
 import requests
@@ -90,8 +99,8 @@ class Resolution:
     partial: bool = False
     titles: tuple[str, ...] = ()
     # Where the board was found: "reader" (the URL already was one), "url"
-    # (layer 1), "page" or "linked page" (layer 2), "rendered page" or
-    # "rendered linked page" (layer 3), or "company site" (a listing site's
+    # (step 1), "page" or "linked page" (step 2), "rendered page" or
+    # "rendered linked page" (step 3), or "company site" (a listing site's
     # company page that named the company's own board).
     via: str | None = None
     reason: str | None = None
@@ -243,12 +252,12 @@ _SAMPLE_TITLES = 5
 # ADP postings, or 575 Dayforce postings after its token request.
 _VERIFY_REQUESTS = 24
 # The longest failure text a report keeps per candidate.
-_DETAIL = 200
+_DETAIL_CHARS = 200
 # Survey defaults: one request a second to any one host, which the four new
 # platforms were studied at (2026-11-28) without a refusal.
 _SURVEY_PACE = 1.0
 _SURVEY_WORKERS = 24
-_HTML = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+_HTML_ACCEPT = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
 
 
 def _domain(host: str) -> str:
@@ -259,7 +268,8 @@ def _domain(host: str) -> str:
     return ".".join(labels[-keep:])
 
 
-def _on(host: str, domains: Iterable[str]) -> str | None:
+def _listed_domain(host: str, domains: Iterable[str]) -> str | None:
+    """The domain of `domains` the host is, or is a subdomain of."""
     host = host.lower()
     return next((d for d in domains if host == d or host.endswith(f".{d}")), None)
 
@@ -298,7 +308,7 @@ def _distinct_boards(candidates: list[tuple[BoardFormat, Board]]) -> int:
     return len({(board_format.name, board.slug.lower()) for board_format, board in candidates})
 
 
-def _parses(link: str) -> bool:
+def _parses_as_url(link: str) -> bool:
     try:
         urlparse(link)
     except ValueError:
@@ -315,7 +325,7 @@ def _page_links(text: str) -> list[str]:
     return [
         absolute
         for link in links
-        if _parses(absolute := f"https:{link}" if link.startswith("//") else link)
+        if _parses_as_url(absolute := f"https:{link}" if link.startswith("//") else link)
     ]
 
 
@@ -324,15 +334,15 @@ def _unsupported_on_page(text: str) -> str | None:
     named = Counter(
         _UNSUPPORTED_ATS[d]
         for link in _page_links(text)
-        if (d := _on(urlparse(link).netloc, _UNSUPPORTED_ATS)) is not None
+        if (d := _listed_domain(urlparse(link).netloc, _UNSUPPORTED_ATS)) is not None
     )
     return named.most_common(1)[0][0] if named else None
 
 
-def _platform_site(host: str) -> bool:
+def _is_platform_site(host: str) -> bool:
     """Whether a host is a reader platform's own site rather than a tenant's."""
     host = host.lower()
-    platform = _on(host, _PLATFORM_DOMAINS)
+    platform = _listed_domain(host, _PLATFORM_DOMAINS)
     return bool(platform) and (host == platform or host.split(".")[0] in _PLATFORM_SITES)
 
 
@@ -345,7 +355,7 @@ def _tenant_links(text: str) -> list[str]:
     found: dict[str, None] = {}
     for link in _page_links(text):
         host = urlparse(link).netloc.lower()
-        if not _on(host, _PLATFORM_DOMAINS) or _platform_site(host):
+        if not _listed_domain(host, _PLATFORM_DOMAINS) or _is_platform_site(host):
             continue
         if not boards_of(link):
             found.setdefault(link.split("#", 1)[0], None)
@@ -378,7 +388,7 @@ def _careers_links(url: str, text: str) -> list[str]:
 def _fetch_page(url: str) -> tuple[str, str] | str:
     """The page's final URL and its HTML, or why it could not be read."""
     try:
-        resp = _get(url, headers=_HTML)
+        resp = _get(url, headers=_HTML_ACCEPT)
     except requests.RequestException as exc:
         return f"{type(exc).__name__}"
     if resp.status_code >= 400:
@@ -388,53 +398,167 @@ def _fetch_page(url: str) -> tuple[str, str] | str:
     return resp.url, resp.text
 
 
-class _BudgetSpent(Exception):
-    """A verification pull made its `_VERIFY_REQUESTS` requests, all parsed."""
+def resolve_board(url: str, company: str = "") -> Resolution:
+    """The board a stored URL points at, verified by its reader, or why none.
+
+    `company` is handed to the reader for the one verification pull; a
+    format that needs one gets the board's slug when it is empty."""
+    url = url.strip()
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    if parsed.scheme not in ("http", "https") or "." not in host:
+        return Resolution(url, reason=Reason.NOT_A_URL)
+    own = format_for_url(url)
+    if own is not SHEET_ERA:
+        return _verify_listings_url(url, own, company)
+    candidates = boards_of(url)
+    if candidates:
+        return _first_board(url, candidates, "url", company)
+    if host in _POWERED_BY and (site := query_value(parsed.query, "utm_content")):
+        return _from_page(f"https://{site}/", company)
+    no_board = _reason_from_host(url)
+    if no_board is not None:
+        return no_board
+    return _from_page(url, company)
 
 
-def _budget(limit: int):
-    asked: set[str] = set()
-
-    def watch(request: str) -> None:
-        asked.add(request)
-        if len(asked) > limit:
-            raise _BudgetSpent
-
-    return watch
+def _verify_listings_url(url: str, own: BoardFormat, company: str) -> Resolution:
+    """Step 0: a URL a reader already matches, pulled as it stands."""
+    if own.reader is None:
+        return Resolution(url, reason=Reason.NOT_VERIFIED, detail=f"{own.name} has no reader")
+    slug = next((b.slug for b in (own.board_of(url) if own.board_of else ())), "")
+    return _first_board(url, [(own, Board(url, slug))], "reader", company)
 
 
-def _pull(board_format: BoardFormat, board: Board, company: str) -> Resolution | str:
-    """The board's reader run once, to at most `_VERIFY_REQUESTS` requests:
-    a resolution, or the failure."""
-    assert board_format.fetcher is not None
-    partial = False
-    try:
-        with client.on_request(_budget(_VERIFY_REQUESTS)):
-            postings: list[JobPosting] = board_format.fetcher(
-                board.listings_url, company or board.slug
-            )
-    except PartialPull as pulled:
-        postings, partial = pulled.postings, True
-    except _BudgetSpent:
-        return Resolution(
-            url="",
-            listings_url=board.listings_url,
-            format=board_format.name,
-            slug=board.slug,
-            partial=True,
-            detail=f"verified by its first {_VERIFY_REQUESTS} requests; not read to the end",
-        )
-    except Exception as exc:
-        return f"{board.listings_url}: {type(exc).__name__}: {exc}"[:_DETAIL]
-    return Resolution(
-        url="",
-        listings_url=board.listings_url,
-        format=board_format.name,
-        slug=board.slug,
-        postings=len(postings),
-        partial=partial,
-        titles=tuple(p.title for p in postings[:_SAMPLE_TITLES]),
+def _reason_from_host(url: str) -> Resolution | None:
+    """Why a URL whose host cannot carry an employer's board names none,
+    read off the host alone; None for a host worth fetching."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    if _listed_domain(host, _SOCIAL):
+        return Resolution(url, reason=Reason.SOCIAL)
+    if _listed_domain(host, _AGGREGATORS):
+        return Resolution(url, reason=Reason.AGGREGATOR, detail=_domain(host))
+    if _listed_domain(host, _DOCUMENTS):
+        return Resolution(url, reason=Reason.DOCUMENT, detail=_domain(host))
+    unsupported = _listed_domain(host, _UNSUPPORTED_ATS)
+    if unsupported:
+        return Resolution(url, reason=Reason.UNSUPPORTED, detail=_UNSUPPORTED_ATS[unsupported])
+    if _is_platform_site(host):
+        login = _LOGIN_PATH.search(f"{parsed.path}?{parsed.query}")
+        return Resolution(url, reason=Reason.LOGIN if login else Reason.PLATFORM_NO_TENANT)
+    return None
+
+
+def _from_page(url: str, company: str, *, own_site: bool = True) -> Resolution:
+    """Steps 2 and 3: the board an employer's page, or one of its careers
+    pages, names, statically and then rendered; else why it names none."""
+    fetched = _fetch_page(url)
+    if isinstance(fetched, str):
+        # A page that refused the plain request may still render.
+        found, _ = _from_render(url, url, [], company, own_site)
+        return found or Resolution(url, reason=Reason.FETCH_FAILED, detail=fetched)
+    final, text = fetched
+    found = _board_named_by_page(url, final, text, "page", company, own_site)
+    if found is not None:
+        return found
+    careers = _careers_links(final, text)
+    found, linked_texts = _from_linked_pages(url, _tenant_links(text) + careers, company, own_site)
+    if found is not None:
+        return found
+    found, rendered_texts = _from_render(url, final, careers, company, own_site)
+    if found is not None:
+        return found
+    return _reason_from_page(url, final, [text, *linked_texts, *rendered_texts])
+
+
+def _from_linked_pages(
+    url: str, links: list[str], company: str, own_site: bool
+) -> tuple[Resolution | None, list[str]]:
+    """Step 2's one level of links: the board the first linked page that
+    names one names; and the texts of the pages read, for naming an ATS
+    with no reader."""
+    texts: list[str] = []
+    for link in links:
+        linked = _fetch_page(link)
+        if isinstance(linked, str):
+            continue
+        landed, text = linked
+        # A link that lands on a platform's own site (a bare ats.rippling.com
+        # redirects to Rippling's marketing pages, which link Rippling's own
+        # boards: citrine.io, 2026-11-28) names no board of this employer's.
+        if _is_platform_site(urlparse(landed).netloc) and not boards_of(landed):
+            continue
+        texts.append(text)
+        found = _board_named_by_page(url, landed, text, "linked page", company, own_site)
+        if found is not None:
+            return found, texts
+    return None, texts
+
+
+def _from_render(
+    url: str, page: str, links: list[str], company: str, own_site: bool
+) -> tuple[Resolution | None, list[str]]:
+    """Step 3: the board the rendered page, or its best careers link
+    rendered, names; and the rendered texts, for naming an ATS with no
+    reader. A request the page made is read as one more URL in it."""
+    found, text, shown_links = _render_and_find(url, page, "rendered page", company, own_site)
+    texts = [text] if text is not None else []
+    if found is not None:
+        return found, texts
+    linked = next(
+        (link for link in shown_links + links if link.rstrip("/") != page.rstrip("/")), None
     )
+    if linked:
+        found, text, _ = _render_and_find(url, linked, "rendered linked page", company, own_site)
+        texts += [text] if text is not None else []
+    return found, texts
+
+
+def _render_and_find(
+    url: str, target: str, via: str, company: str, own_site: bool
+) -> tuple[Resolution | None, str | None, list[str]]:
+    """One render of `target`: the board it names, the rendered text (its
+    DOM and every request it made), and its careers links. A render that
+    failed has no text and no links."""
+    shown = rendered.render(target)
+    if isinstance(shown, str):
+        logger.info(f"{target}: {shown}")
+        return None, None, []
+    text = "\n".join((shown.html, *shown.requests))
+    found = _board_named_by_page(url, shown.url, text, via, company, own_site)
+    return found, text, _careers_links(shown.url, shown.html)
+
+
+def _reason_from_page(url: str, final: str, texts: list[str]) -> Resolution:
+    """Why a page that names no board names none, from what it and the
+    pages it led to showed, and where it landed."""
+    unsupported = next((name for t in texts if (name := _unsupported_on_page(t))), None)
+    if unsupported:
+        return Resolution(url, reason=Reason.UNSUPPORTED, detail=unsupported)
+    landed = urlparse(final)
+    if _LOGIN_PATH.search(f"{landed.path}?{landed.query}"):
+        return Resolution(url, reason=Reason.LOGIN, detail=final)
+    if _listed_domain(landed.netloc, _PLATFORM_DOMAINS):
+        return Resolution(url, reason=Reason.PLATFORM_NO_TENANT, detail=final)
+    return Resolution(url, reason=Reason.NO_ATS, detail=final)
+
+
+def _board_named_by_page(
+    url: str, page_url: str, text: str, via: str, company: str, own_site: bool
+) -> Resolution | None:
+    """The board one fetched page names, or None when it names none. A page
+    naming more than `_BOARDS_PER_PAGE` boards is a list of employers and
+    resolves to `Reason.SEVERAL` without a pull."""
+    candidates = boards_of(page_url) or _boards_on_page(page_url, text)
+    if not own_site:
+        candidates = [c for c in candidates if c[0].employer_site is None]
+    if _distinct_boards(candidates) > _BOARDS_PER_PAGE:
+        listed = ", ".join(board.listings_url for _, board in candidates)
+        return Resolution(url, via=via, reason=Reason.SEVERAL, detail=listed[:_DETAIL_CHARS])
+    if not candidates:
+        return None
+    return _first_board(url, candidates, via, company, own_site=own_site)
 
 
 def _first_board(
@@ -453,14 +577,12 @@ def _first_board(
     for board_format, board in candidates:
         if own_site and board_format.employer_site is not None:
             found = _from_employer_site(url, board_format, board, company)
-            if found:
+            if found is not None:
                 return found
-        pulled = _pull(board_format, board, company)
-        if isinstance(pulled, Resolution):
-            return Resolution(
-                **{**asdict(pulled), "url": url, "via": via, "rejected": tuple(rejected)}
-            )
-        rejected.append(pulled)
+        verified = _verify(board_format, board, company)
+        if isinstance(verified, Resolution):
+            return replace(verified, url=url, via=via, rejected=tuple(rejected))
+        rejected.append(verified)
     return Resolution(
         url, via=via, reason=Reason.NOT_VERIFIED, detail=rejected[0], rejected=tuple(rejected)
     )
@@ -481,128 +603,59 @@ def _from_employer_site(
     found = _from_page(site, company, own_site=False)
     if found.listings_url is None:
         return None
-    return Resolution(**{**asdict(found), "url": url, "via": "company site"})
+    return replace(found, url=url, via="company site")
 
 
-def _from_board_page(
-    url: str, page_url: str, text: str, via: str, company: str, own_site: bool
-) -> Resolution | None:
-    """The board one fetched page names, or None when it names none."""
-    candidates = boards_of(page_url) or _boards_on_page(page_url, text)
-    if not own_site:
-        candidates = [c for c in candidates if c[0].employer_site is None]
-    if _distinct_boards(candidates) > _BOARDS_PER_PAGE:
-        listed = ", ".join(board.listings_url for _, board in candidates)
-        return Resolution(url, via=via, reason=Reason.SEVERAL, detail=listed[:_DETAIL])
-    if not candidates:
-        return None
-    return _first_board(url, candidates, via, company, own_site=own_site)
-
-
-def _from_render(
-    url: str, page: str, links: list[str], company: str, own_site: bool
-) -> tuple[Resolution | None, list[str]]:
-    """Layer 3: the board the rendered page, or its best careers link
-    rendered, names; and the rendered texts, for naming an ATS with no
-    reader. A request the page made is read as one more URL in it."""
-    texts: list[str] = []
-
-    def board_in(target: str, via: str) -> tuple[Resolution | None, list[str]]:
-        shown = rendered.render(target)
-        if isinstance(shown, str):
-            logger.info(f"{target}: {shown}")
-            return None, []
-        text = "\n".join((shown.html, *shown.requests))
-        texts.append(text)
-        found = _from_board_page(url, shown.url, text, via, company, own_site)
-        return found, _careers_links(shown.url, shown.html)
-
-    found, shown_links = board_in(page, "rendered page")
-    if found:
-        return found, texts
-    linked = next(
-        (link for link in shown_links + links if link.rstrip("/") != page.rstrip("/")), None
+def _verify(board_format: BoardFormat, board: Board, company: str) -> Resolution | str:
+    """The board's reader run once, to at most `_VERIFY_REQUESTS` requests:
+    the board as it verified (its `url` and `via` left for the caller), or
+    the failure."""
+    assert board_format.reader is not None
+    partial = False
+    try:
+        with client.on_request(_request_budget(_VERIFY_REQUESTS)):
+            postings: list[JobPosting] = board_format.reader(
+                board.listings_url, company or board.slug
+            )
+    except PartialPull as pulled:
+        postings, partial = pulled.postings, True
+    except _BudgetSpent:
+        return Resolution(
+            url="",
+            listings_url=board.listings_url,
+            format=board_format.name,
+            slug=board.slug,
+            partial=True,
+            detail=f"verified by its first {_VERIFY_REQUESTS} requests; not read to the end",
+        )
+    except Exception as exc:
+        return f"{board.listings_url}: {type(exc).__name__}: {exc}"[:_DETAIL_CHARS]
+    return Resolution(
+        url="",
+        listings_url=board.listings_url,
+        format=board_format.name,
+        slug=board.slug,
+        postings=len(postings),
+        partial=partial,
+        titles=tuple(p.title for p in postings[:_SAMPLE_TITLES]),
     )
-    if linked:
-        found, _ = board_in(linked, "rendered linked page")
-    return found, texts
 
 
-def _from_page(url: str, company: str, *, own_site: bool = True) -> Resolution:
-    """Layers 2 and 3: the board an employer's page, or one of its careers
-    pages, names, statically and then rendered."""
-    fetched = _fetch_page(url)
-    if isinstance(fetched, str):
-        found, _ = _from_render(url, url, [], company, own_site)
-        return found or Resolution(url, reason=Reason.FETCH_FAILED, detail=fetched)
-    final, text = fetched
-    found = _from_board_page(url, final, text, "page", company, own_site)
-    if found:
-        return found
-    texts = [text]
-    links = _careers_links(final, text)
-    for link in _tenant_links(text) + links:
-        linked = _fetch_page(link)
-        if isinstance(linked, str):
-            continue
-        # A link that lands on a platform's own site (a bare ats.rippling.com
-        # redirects to Rippling's marketing pages, which link Rippling's own
-        # boards: citrine.io, 2026-11-28) names no board of this employer's.
-        if _platform_site(urlparse(linked[0]).netloc) and not boards_of(linked[0]):
-            continue
-        texts.append(linked[1])
-        found = _from_board_page(url, linked[0], linked[1], "linked page", company, own_site)
-        if found:
-            return found
-    found, shown = _from_render(url, final, links, company, own_site)
-    if found:
-        return found
-    texts += shown
-    unsupported = next((name for t in texts if (name := _unsupported_on_page(t))), None)
-    if unsupported:
-        return Resolution(url, reason=Reason.UNSUPPORTED, detail=unsupported)
-    landed = urlparse(final)
-    if _LOGIN_PATH.search(f"{landed.path}?{landed.query}"):
-        return Resolution(url, reason=Reason.LOGIN, detail=final)
-    if _on(landed.netloc, _PLATFORM_DOMAINS):
-        return Resolution(url, reason=Reason.PLATFORM_NO_TENANT, detail=final)
-    return Resolution(url, reason=Reason.NO_ATS, detail=final)
+class _BudgetSpent(Exception):
+    """A verification pull made its `_VERIFY_REQUESTS` requests, all parsed."""
 
 
-def resolve_board(url: str, company: str = "") -> Resolution:
-    """The board a stored URL points at, verified by its reader, or why none.
+def _request_budget(limit: int) -> Callable[[str], None]:
+    """A request watcher that raises `_BudgetSpent` on the first distinct
+    request past `limit`."""
+    asked: set[str] = set()
 
-    `company` is handed to the reader for the one verification pull; a
-    format that needs one gets the board's slug when it is empty."""
-    url = url.strip()
-    parsed = urlparse(url)
-    host = parsed.netloc.lower()
-    if parsed.scheme not in ("http", "https") or "." not in host:
-        return Resolution(url, reason=Reason.NOT_A_URL)
-    own = format_for_url(url)
-    if own is not SHEET_ERA:
-        if own.fetcher is None:
-            return Resolution(url, reason=Reason.NOT_VERIFIED, detail=f"{own.name} has no reader")
-        slug = next((b.slug for b in (own.board_of(url) if own.board_of else ())), "")
-        return _first_board(url, [(own, Board(url, slug))], "reader", company)
-    candidates = boards_of(url)
-    if candidates:
-        return _first_board(url, candidates, "url", company)
-    if _on(host, _SOCIAL):
-        return Resolution(url, reason=Reason.SOCIAL)
-    if _on(host, _AGGREGATORS):
-        return Resolution(url, reason=Reason.AGGREGATOR, detail=_domain(host))
-    if _on(host, _DOCUMENTS):
-        return Resolution(url, reason=Reason.DOCUMENT, detail=_domain(host))
-    if host in _POWERED_BY and (site := query_value(parsed.query, "utm_content")):
-        return _from_page(f"https://{site}/", company)
-    unsupported = _on(host, _UNSUPPORTED_ATS)
-    if unsupported:
-        return Resolution(url, reason=Reason.UNSUPPORTED, detail=_UNSUPPORTED_ATS[unsupported])
-    if _platform_site(host):
-        login = _LOGIN_PATH.search(f"{parsed.path}?{parsed.query}")
-        return Resolution(url, reason=Reason.LOGIN if login else Reason.PLATFORM_NO_TENANT)
-    return _from_page(url, company)
+    def watch(request: str) -> None:
+        asked.add(request)
+        if len(asked) > limit:
+            raise _BudgetSpent
+
+    return watch
 
 
 def resolve_many(
