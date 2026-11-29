@@ -134,3 +134,65 @@ def page_of(
         end_cursor=cursor_for(query, position(nodes[-1])) if nodes else None,
         has_next_page=len(rows) > first,
     )
+
+
+@dataclass(frozen=True)
+class SortKey:
+    """One column of a sort stack: its expression, the Postgres type a
+    cursor's value is cast back to, its direction, and whether it can be
+    NULL (NULLs sort last whichever way the column runs)."""
+
+    expression: str
+    type: str
+    descending: bool
+    nullable: bool = True
+
+
+@dataclass(frozen=True)
+class SortStack:
+    """The order a SQL list is read in when it keeps api.sorting's sort
+    stack: several keys, each in its own direction, the last of them unique
+    and never NULL. Keyset is the one-key form, whose position a planner can
+    walk an index with; this one is a predicate over a list's computed rows,
+    for an order no index carries (an aggregate's columns).
+
+    A node's position is its value under each key, in order."""
+
+    keys: tuple[SortKey, ...]
+
+    def order_by(self) -> str:
+        return ", ".join(
+            f"{k.expression} {'DESC' if k.descending else 'ASC'}"
+            + (" NULLS LAST" if k.nullable else "")
+            for k in self.keys
+        )
+
+    def after(self, position: list[Any] | None, params: dict[str, Any]) -> str:
+        """A predicate for the rows after `position`; TRUE with no position.
+        A row is after when it ties every earlier key and is past the
+        position on one, and a NULL is past every value but itself."""
+        if position is None:
+            return "TRUE"
+        if (
+            not isinstance(position, list)
+            or len(position) != len(self.keys)
+            or position[-1] is None
+        ):
+            raise refuse(400, "INVALID_CURSOR", "the cursor is not from this query")
+        branches = []
+        ties: list[str] = []
+        for i, (key, value) in enumerate(zip(self.keys, position, strict=True)):
+            name = f"after_{i}"
+            params[name] = value
+            at = f"%({name})s::{key.type}"
+            if value is not None:
+                past = f"{key.expression} {'<' if key.descending else '>'} {at}"
+                if key.nullable:
+                    past = f"({past} OR {key.expression} IS NULL)"
+                branches.append(" AND ".join([*ties, past]))
+            ties.append(f"{key.expression} IS NOT DISTINCT FROM {at}")
+        return "(" + " OR ".join(f"({b})" for b in branches) + ")" if branches else "FALSE"
+
+    def position(self, values: list[Any]) -> list[Any]:
+        """A node's position, as a cursor carries it."""
+        return [_json_value(v) for v in values]

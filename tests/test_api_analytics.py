@@ -301,8 +301,10 @@ def test_every_drill_link_resolves_to_a_real_route(client, admin_headers, f):
     row = _row(client.get(ENDPOINT, headers=admin_headers).json(), "linked")
     assert row["drill"], "expected drill links"
     for name, link in row["drill"].items():
-        resp = client.get(link, headers=admin_headers)
-        assert resp.status_code == 200, f"{name} -> {link} returned {resp.status_code}"
+        # A connection's link names the selection; the client names `first`.
+        followed = link + "&first=50" if name == "checked_jobs" else link
+        resp = client.get(followed, headers=admin_headers)
+        assert resp.status_code == 200, f"{name} -> {followed} returned {resp.status_code}"
 
 
 def test_checked_jobs_drill_is_scoped_to_the_board(client, admin_headers, f):
@@ -314,7 +316,9 @@ def test_checked_jobs_drill_is_scoped_to_the_board(client, admin_headers, f):
     f.make_ready_job(source="theirs", closed="passed")
 
     row = _row(client.get(ENDPOINT, headers=admin_headers).json(), "mine")
-    rows = client.get(row["drill"]["checked_jobs"], headers=admin_headers).json()["rows"]
+    rows = client.get(row["drill"]["checked_jobs"] + "&first=50", headers=admin_headers).json()[
+        "nodes"
+    ]
     assert [r["url"] for r in rows] == [mine]
 
 

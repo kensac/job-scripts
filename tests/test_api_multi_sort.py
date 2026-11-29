@@ -69,7 +69,7 @@ def test_board_sorts_by_company_then_date_posted(client, user_headers):
 def test_admin_jobs_accepts_the_same_shape(client, admin_headers):
     body = client.get(
         "/v1/admin/jobs",
-        params={"sort": "company,checks", "dir": "asc,desc"},
+        params={"sort": "company,checks", "dir": "asc,desc", "first": 50},
         headers=admin_headers,
     ).json()
     assert body["sorts"] == [{"key": "company", "dir": "asc"}, {"key": "checks", "dir": "desc"}]

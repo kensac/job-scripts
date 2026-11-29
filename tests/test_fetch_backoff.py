@@ -290,7 +290,8 @@ def test_the_admin_jobs_list_and_timeline_say_a_posting_is_unfetchable(client, a
     _given_up(dead)
     _failures(flaky, 1)
 
-    rows = {r["url"]: r for r in client.get("/v1/admin/jobs", headers=admin_headers).json()["rows"]}
+    listed = client.get("/v1/admin/jobs", params={"first": 50}, headers=admin_headers).json()
+    rows = {r["url"]: r for r in listed["nodes"]}
     assert rows[dead]["verdict"] == "unfetchable"
     assert rows[dead]["unfetchable"] is True
     assert rows[dead]["content_failures"] == 3

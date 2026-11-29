@@ -23225,6 +23225,33 @@
         "operationId": "list_jobs_v1_admin_jobs_get",
         "parameters": [
           {
+            "name": "first",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "First"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "required": false,
@@ -23306,26 +23333,6 @@
               "type": "string",
               "default": "desc",
               "title": "Dir"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 1,
-              "title": "Page"
-            }
-          },
-          {
-            "name": "page_size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 50,
-              "title": "Page Size"
             }
           },
           {
@@ -37837,7 +37844,7 @@
           "custom_rejected"
         ],
         "title": "BoardDrill",
-        "description": "Where the frontend goes to see the rows behind a number, built on the\nserver so the filter that produced an aggregate and the filter that\nfetches its members cannot drift apart.\n\n`checked_jobs` is deliberately the funnel denominator and not the posting\ncount: /v1/admin/jobs aggregates ai_queries and only knows postings that\nhave a verdict."
+        "description": "Where the frontend goes to see the rows behind a number, built on the\nserver so the filter that produced an aggregate and the filter that\nfetches its members cannot drift apart.\n\n`checked_jobs` is deliberately the funnel denominator and not the posting\ncount: /v1/admin/jobs aggregates ai_queries and only knows postings that\nhave a verdict. It is a connection, so the link names the selection and\nthe client adds `first`."
       },
       "BoardFlow": {
         "properties": {
@@ -39776,28 +39783,19 @@
       },
       "CheckedPostings": {
         "properties": {
-          "rows": {
+          "nodes": {
             "items": {
               "$ref": "#/components/schemas/CheckedPosting"
             },
             "type": "array",
-            "title": "Rows"
+            "title": "Nodes"
           },
-          "page": {
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
+          },
+          "total_count": {
             "type": "integer",
-            "title": "Page"
-          },
-          "page_size": {
-            "type": "integer",
-            "title": "Page Size"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "has_more": {
-            "type": "boolean",
-            "title": "Has More"
+            "title": "Total Count"
           },
           "sort": {
             "type": "string",
@@ -39827,17 +39825,16 @@
         },
         "type": "object",
         "required": [
-          "rows",
-          "page",
-          "page_size",
-          "total",
-          "has_more",
+          "nodes",
+          "page_info",
+          "total_count",
           "sort",
           "dir",
           "sorts",
           "sortable"
         ],
-        "title": "CheckedPostings"
+        "title": "CheckedPostings",
+        "description": "A connection (api.connections) over the checked postings, in the\norder of the sort stack and then url."
       },
       "ClassificationCell": {
         "properties": {
