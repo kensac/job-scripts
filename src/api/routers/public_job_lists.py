@@ -1,4 +1,10 @@
-"""Unauthenticated, allowlisted reads of published managed-board projections."""
+"""Unauthenticated, allowlisted reads of published managed-board projections.
+
+Serves the index of published lists, one list (cursor-paged, with the
+viewer's filters and optional facet counts), and one posting with its fetched
+text. The index and the list carry an ETag, so a returning viewer
+revalidates to a 304 instead of downloading the page again.
+"""
 
 from __future__ import annotations
 
@@ -304,49 +310,70 @@ def _cursor_predicate(
     return f"AND ({expression} IS NULL OR {expression} {comparator} %(cursor_value)s OR ({expression} = %(cursor_value)s AND mj.job_id {comparator} %(cursor_id)s))"
 
 
-def _viewer_filters(
-    *,
-    q: str | None,
-    wanted_terms: list[str],
-    location: str | None,
-    remote: bool | None,
-    min_comp: Decimal | None,
-    comp_currency: str | None,
-    comp_period: PayPeriodParam | None,
-    hide_restricted: bool,
-) -> tuple[list[str], dict[str, object]]:
-    """The SQL clauses and parameters for the filters a viewer chose."""
+@dataclass(frozen=True)
+class _ListRequest:
+    """Everything a viewer asked of one list: the page position, the free
+    filters, and the picks from the counted menus."""
+
+    limit: int
+    cursor: str | None
+    sort: PublicSort
+    direction: SortDirection
+    q: str | None
+    wanted_terms: list[str]
+    location: str | None
+    remote: bool | None
+    min_comp: Decimal | None
+    comp_currency: str | None
+    comp_period: PayPeriodParam | None
+    hide_restricted: bool
+    picks: list[column_filters_.ColumnFilter]
+
+
+@dataclass(frozen=True)
+class _ListRead:
+    """One consistent read of a list: the board, how many postings match, the
+    page plus one row (the extra row says whether there is more), and the
+    facet counts when asked for."""
+
+    board: _BoardRow
+    matched_count: int
+    rows: list[_JobRow]
+    facets: PublicFacets | None
+
+
+def _viewer_filters(request: _ListRequest) -> tuple[list[str], dict[str, object]]:
+    """The SQL clauses and parameters for the free filters a viewer chose."""
     filters: list[str] = []
     params: dict[str, object] = {}
-    if q:
+    if request.q:
         filters.append("AND (j.company ILIKE %(q)s OR j.title ILIKE %(q)s OR j.url ILIKE %(q)s)")
-        params["q"] = f"%{q}%"
-    if wanted_terms:
+        params["q"] = f"%{request.q}%"
+    if request.wanted_terms:
         filters.append("AND j.terms && %(terms)s")
-        params["terms"] = wanted_terms
-    if location:
+        params["terms"] = request.wanted_terms
+    if request.location:
         filters.append(
             "AND EXISTS (SELECT 1 FROM unnest(j.locations) AS loc WHERE loc ILIKE %(location)s)"
         )
-        params["location"] = (
-            "%" + location.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        )
-    if remote is not None:
+        escaped = request.location.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        params["location"] = f"%{escaped}%"
+    if request.remote is not None:
         # Absence of classification is unknown, not evidence of an on-site role.
         filters.append(
             "AND EXISTS (SELECT 1 FROM locations l WHERE l.text = ANY(j.locations) AND l.remote = %(remote)s)"
         )
-        params["remote"] = remote
-    if min_comp is not None:
+        params["remote"] = request.remote
+    if request.min_comp is not None:
         filters.append(
             "AND COALESCE(pay.comp_max, pay.comp_min) >= %(min_comp)s AND pay.comp_currency = %(comp_currency)s AND pay.comp_period = %(comp_period)s"
         )
         params.update(
-            min_comp=min_comp,
-            comp_currency=comp_currency,
-            comp_period=canonical_compensation_period(comp_period),
+            min_comp=request.min_comp,
+            comp_currency=request.comp_currency,
+            comp_period=canonical_compensation_period(request.comp_period),
         )
-    if hide_restricted:
+    if request.hide_restricted:
         # A board may admit postings the clearance gate rejected (citizenship,
         # clearance, ITAR); a viewer can drop them. No verdict yet is not a rejection.
         filters.append(
@@ -363,16 +390,17 @@ def _compile_column_filters(rules: list[column_filters_.ColumnFilter]) -> tuple[
 
 
 def _public_facets(
-    viewer: list[str],
+    viewer_clauses: list[str],
     picks: list[column_filters_.ColumnFilter],
     params: dict[str, object],
 ) -> PublicFacets:
     def scope(field: str, columns: str) -> tuple[str, dict]:
+        """The list under every filter except the picks on `field` itself."""
         clauses, extra = _compile_column_filters([r for r in picks if r.field != field])
         return (
             f"SELECT {columns} FROM managed_board_jobs mj JOIN jobs j ON j.id=mj.job_id "
             "LEFT JOIN job_comp pay ON pay.url = j.url "
-            f"WHERE mj.managed_board_id = %(board_id)s {' '.join(viewer + clauses)}",
+            f"WHERE mj.managed_board_id = %(board_id)s {' '.join(viewer_clauses + clauses)}",
             {**params, **extra},
         )
 
@@ -389,25 +417,62 @@ def _public_facets(
     )
 
 
+def _read_list(slug: str, request: _ListRequest, *, with_facets: bool) -> _ListRead:
+    """Read the board, its matched count, one page and the facets in one
+    repeatable-read snapshot, so the count and the page describe the same list."""
+    expression = _SORT_EXPRESSIONS[request.sort]
+    cursor_value, cursor_id = (
+        _decode_cursor(request.cursor, request.sort, request.direction)
+        if request.cursor
+        else (None, None)
+    )
+    viewer_clauses, params = _viewer_filters(request)
+    pick_clauses, pick_params = _compile_column_filters(request.picks)
+    params.update(pick_params)
+    params["fetch_limit"] = request.limit + 1
+    # The matched count is under every filter; the page adds the cursor.
+    matched_clauses = viewer_clauses + pick_clauses
+    page_clauses = list(matched_clauses)
+    if request.cursor:
+        page_clauses.append(_cursor_predicate(expression, request.direction, cursor_value))
+        params.update(cursor_value=cursor_value, cursor_id=cursor_id)
+    order = "ASC" if request.direction == "asc" else "DESC"
+    jobs_sql = f"""
+    SELECT {_CARD_COLUMNS.format(sort_expression=expression)}
+    FROM managed_board_jobs mj
+    JOIN jobs j ON j.id = mj.job_id
+    LEFT JOIN job_comp pay ON pay.url = j.url
+    JOIN managed_boards b ON b.id = mj.managed_board_id AND b.published
+    WHERE mj.managed_board_id = %(board_id)s {" ".join(page_clauses)}
+    ORDER BY {expression} {order} NULLS LAST, mj.job_id {order}
+    LIMIT %(fetch_limit)s
+    """
+    with db.transaction():
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        board = db.query_one_as(_BoardRow, _BOARD_SQL, (slug,))
+        if board is None:
+            raise refuse(
+                404, "NOT_FOUND", "unknown job list", headers={"Cache-Control": "no-store"}
+            )
+        params["board_id"] = board.id
+        count = db.query_one(
+            "SELECT count(*) AS n FROM managed_board_jobs mj JOIN jobs j ON j.id=mj.job_id "
+            "LEFT JOIN job_comp pay ON pay.url = j.url "
+            f"WHERE mj.managed_board_id = %(board_id)s {' '.join(matched_clauses)}",
+            params,
+        )
+        rows = db.query_as(_JobRow, jobs_sql, params)
+        facets = _public_facets(viewer_clauses, request.picks, params) if with_facets else None
+    return _ListRead(
+        board=board, matched_count=count["n"] if count else 0, rows=rows, facets=facets
+    )
+
+
 def _public_list_etag(
-    board: _BoardRow,
+    request: _ListRequest,
+    read: _ListRead,
     *,
-    cursor: str | None,
-    limit: int,
-    sort: PublicSort,
-    direction: SortDirection,
-    q: str | None,
-    location: str | None,
-    remote: bool | None,
-    min_comp: Decimal | None,
-    comp_currency: str | None,
-    comp_period: PayPeriodParam | None,
-    hide_restricted: bool,
-    matched_count: int,
-    wanted_terms: list[str],
     next_cursor: str | None,
-    picks: list[column_filters_.ColumnFilter],
-    facets: PublicFacets | None,
     cards: list[PublicJobCard],
     accepts_feedback: bool,
 ) -> str:
@@ -416,24 +481,24 @@ def _public_list_etag(
     # revalidation cannot preserve stale public facts under an unchanged revision.
     return _etag(
         [
-            board.slug,
-            str(board.public_revision),
-            cursor or "",
-            str(limit),
-            sort,
-            direction,
-            q or "",
-            location or "",
-            str(remote),
-            str(min_comp),
-            comp_currency or "",
-            canonical_compensation_period(comp_period) or "",
-            str(hide_restricted),
-            str(matched_count),
-            "\0".join(wanted_terms),
+            read.board.slug,
+            str(read.board.public_revision),
+            request.cursor or "",
+            str(request.limit),
+            request.sort,
+            request.direction,
+            request.q or "",
+            request.location or "",
+            str(request.remote),
+            str(request.min_comp),
+            request.comp_currency or "",
+            canonical_compensation_period(request.comp_period) or "",
+            str(request.hide_restricted),
+            str(read.matched_count),
+            "\0".join(request.wanted_terms),
             next_cursor or "",
-            *(rule.model_dump_json() for rule in picks),
-            facets.model_dump_json() if facets else "",
+            *(rule.model_dump_json() for rule in request.picks),
+            read.facets.model_dump_json() if read.facets else "",
             *(card.model_dump_json() for card in cards),
             str(accepts_feedback),
         ]
@@ -463,7 +528,6 @@ def get_public_job_list(
     with_facets: bool = False,
     if_none_match: str | None = Header(default=None),
 ) -> PublicJobList | Response:
-    wanted_terms = csv(terms)
     # Picks from the counted menus, the same conditions the tracker's place
     # and company filters compile (api.board.column_filters).
     picks = [
@@ -480,97 +544,47 @@ def get_public_job_list(
         raise refuse(
             422, "COMP_UNITS_REQUIRED", "a compensation minimum requires currency and period"
         )
-    expression = _SORT_EXPRESSIONS[sort]
-    cursor_value, cursor_id = _decode_cursor(cursor, sort, dir) if cursor else (None, None)
-    filters, params = _viewer_filters(
+    request = _ListRequest(
+        limit=limit,
+        cursor=cursor,
+        sort=sort,
+        direction=dir,
         q=q,
-        wanted_terms=wanted_terms,
+        wanted_terms=csv(terms),
         location=location,
         remote=remote,
         min_comp=min_comp,
         comp_currency=comp_currency,
         comp_period=comp_period,
         hide_restricted=hide_restricted,
+        picks=picks,
     )
-    pick_clauses, pick_params = _compile_column_filters(picks)
-    viewer = list(filters)
-    filters += pick_clauses
-    params.update(pick_params)
-    params["fetch_limit"] = limit + 1
-    selection = " ".join(filters)
-    if cursor:
-        filters.append(_cursor_predicate(expression, dir, cursor_value))
-        params.update(cursor_value=cursor_value, cursor_id=cursor_id)
-    order = "ASC" if dir == "asc" else "DESC"
-    jobs_sql = f"""
-    SELECT {_CARD_COLUMNS.format(sort_expression=expression)}
-    FROM managed_board_jobs mj
-    JOIN jobs j ON j.id = mj.job_id
-    LEFT JOIN job_comp pay ON pay.url = j.url
-    JOIN managed_boards b ON b.id = mj.managed_board_id AND b.published
-    WHERE mj.managed_board_id = %(board_id)s {" ".join(filters)}
-    ORDER BY {expression} {order} NULLS LAST, mj.job_id {order}
-    LIMIT %(fetch_limit)s
-    """
-    with db.transaction():
-        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        board = db.query_one_as(_BoardRow, _BOARD_SQL, (slug,))
-        if board is None:
-            raise refuse(
-                404, "NOT_FOUND", "unknown job list", headers={"Cache-Control": "no-store"}
-            )
-        params["board_id"] = board.id
-        count = db.query_one(
-            "SELECT count(*) AS n FROM managed_board_jobs mj JOIN jobs j ON j.id=mj.job_id "
-            "LEFT JOIN job_comp pay ON pay.url = j.url "
-            f"WHERE mj.managed_board_id = %(board_id)s {selection}",
-            params,
-        )
-        matched_count = count["n"] if count else 0
-        rows = db.query_as(_JobRow, jobs_sql, params)
-        facets = _public_facets(viewer, picks, params) if with_facets else None
-    page = rows[:limit]
-    has_more = len(rows) > limit
+    read = _read_list(slug, request, with_facets=with_facets)
+    page = read.rows[:limit]
+    has_more = len(read.rows) > limit
     next_cursor = (
         _encode_cursor(sort, dir, page[-1].sort_value, page[-1].job_id) if has_more else None
     )
     cards = [_card(row) for row in page]
     accepts_feedback = db.get_config("public_feedback_hourly_limit") > 0
     etag = _public_list_etag(
-        board,
-        cursor=cursor,
-        limit=limit,
-        sort=sort,
-        direction=dir,
-        q=q,
-        location=location,
-        remote=remote,
-        min_comp=min_comp,
-        comp_currency=comp_currency,
-        comp_period=comp_period,
-        hide_restricted=hide_restricted,
-        matched_count=matched_count,
-        wanted_terms=wanted_terms,
-        next_cursor=next_cursor,
-        picks=picks,
-        facets=facets,
-        cards=cards,
-        accepts_feedback=accepts_feedback,
+        request, read, next_cursor=next_cursor, cards=cards, accepts_feedback=accepts_feedback
     )
     unchanged = _not_modified(if_none_match, etag, response)
     if unchanged is not None:
         return unchanged
+    board = read.board
     return PublicJobList(
         slug=board.slug,
         name=board.name,
         description=board.description,
         job_count=board.job_count,
-        matched_count=matched_count,
+        matched_count=read.matched_count,
         updated_at=board.updated_at,
         jobs=cards,
         next_cursor=next_cursor,
         has_more=has_more,
-        facets=facets,
+        facets=read.facets,
         accepts_feedback=accepts_feedback,
     )
 
