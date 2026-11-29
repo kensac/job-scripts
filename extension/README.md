@@ -62,6 +62,15 @@ alternative the form offers, a text box takes the first alternative.
 for triage: use it whenever a field was read wrong, filled wrong, or not
 filled at all.
 
+## Before you submit
+
+After a fill, the review opens on a checklist of what still stands between
+the page and its Submit button, grouped by what you do about it: required
+blanks, files to attach, AI answers to read, saves the form did not confirm,
+and optional blanks, under a bar of how many fields are answered. Each entry
+jumps to its control. An AI answer stays listed until you change it or mark
+it Looks right, which is kept for this fill in the panel only.
+
 ## The toolbar popup and the apply queue
 
 Click the toolbar icon (Alt+Shift+J) for two things. **This page** says what

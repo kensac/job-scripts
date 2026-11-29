@@ -17,7 +17,7 @@ test("remaining fields link to controls and disappear as the person fills them",
   await page.locator("#portfolio").fill("https://example.com/portfolio");
   await expect(page.getByRole("button", { name: "Minimise panel", exact: true })).toBeVisible();
   await expect(remaining.getByRole("button")).toHaveCount(1);
-  await expect(remaining.getByRole("button", { name: "Resume / CV Unanswered", exact: true })).toBeVisible();
+  await expect(remaining.getByRole("button", { name: "Resume / CV Attach file", exact: true })).toBeVisible();
 });
 
 test("remaining fields stay navigable when saved-answer loading fails", async ({ page }) => {

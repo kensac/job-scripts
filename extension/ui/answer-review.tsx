@@ -15,6 +15,7 @@ export interface ReviewField {
   required?: boolean;
   present?: boolean;
   saveUnconfirmed?: boolean;
+  generated?: boolean;
 }
 
 export interface ReviewModel {
@@ -56,29 +57,58 @@ function AnswerCard({ field, busy, emit }: { field: ReviewField; busy: boolean; 
   </article>;
 }
 
+// What stands between this page and the form's own Submit, grouped by what
+// the person has to do: a required blank, a file to attach, a model answer to
+// read, a save the form did not confirm, an optional blank. "Looks right"
+// clears a model answer from the list for this fill; nothing is sent.
+const GROUPS: { id: string; title: string; status: string; test: (f: ReviewField) => boolean }[] = [
+  { id: "required", title: "Required and blank", status: "Required", test: f => !f.current.trim() && !!f.required && f.kind !== "file" },
+  { id: "files", title: "Files to attach", status: "Attach file", test: f => !f.current.trim() && f.kind === "file" },
+  { id: "generated", title: "AI answers to check", status: "Check answer", test: f => !!f.current.trim() && !!f.generated && !f.saveUnconfirmed },
+  { id: "unconfirmed", title: "Saves to confirm", status: "Save unconfirmed", test: f => !!f.current.trim() && !!f.saveUnconfirmed },
+  { id: "optional", title: "Optional and blank", status: "Unanswered", test: f => !f.current.trim() && !f.required && f.kind !== "file" },
+];
+
+function Checklist({ model, emit }: { model: ReviewModel; emit: (action: Action) => void }) {
+  const [checked, setChecked] = useState<{ fillId: number; keys: Set<string> }>({ fillId: model.fillId, keys: new Set() });
+  const seen = checked.fillId === model.fillId ? checked.keys : new Set<string>();
+  const onPage = model.fields.filter(field => field.present !== false);
+  const groups = GROUPS.map(group => ({ ...group, items: onPage.filter(f => group.test(f) && !(group.id === "generated" && seen.has(f.key))) }));
+  const open = groups.reduce((n, g) => n + g.items.length, 0);
+  const answered = onPage.filter(f => f.current.trim()).length;
+  const blocking = groups[0]!.items.length + groups[1]!.items.length;
+  return <section className="remaining-fields" aria-label="Fields needing attention">
+    <div className="review-heading"><h4>Before you submit</h4><span className="count" aria-label={`${open} to do`}>{open}</span></div>
+    <div className="fill-progress">
+      <progress max={onPage.length || 1} value={answered} aria-label="Fields answered" />
+      <span>{answered} of {onPage.length} answered{blocking ? ` · ${blocking} still needed` : ""}</span>
+    </div>
+    {open ? <>
+      <p>Choose a field to go straight to it on the form.</p>
+      {groups.filter(g => g.items.length).map(group => <div className={`check-group ${group.id}`} key={group.id} role="group" aria-label={group.title}>
+        <h5>{group.title} <span className="count">{group.items.length}</span></h5>
+        <ul>{group.items.map(field => <li key={field.key}>
+          <button disabled={model.busy} onClick={() => emit({ type: "review", action: "locate", key: field.key })}>
+            <span>{field.label}</span><small>{group.status}</small>
+          </button>
+          {group.id === "generated" && <button className="quiet" aria-label={`${field.label} looks right`}
+            onClick={() => setChecked({ fillId: model.fillId, keys: new Set([...seen, field.key]) })}>Looks right</button>}
+        </li>)}</ul>
+      </div>)}
+    </> : <p className="good">Every field on this page has an answer you have seen. Check the form, then press its own Submit.</p>}
+    <p className="muted">After confirmed submission, short answers and choices you changed can be reused for the same question. Long answers and files stay with this application.</p>
+  </section>;
+}
+
 function AnswerReview({ model, emit }: { model: ReviewModel; emit: (action: Action) => void }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
-  const remaining = model.fields.filter(field => field.present !== false && !field.current.trim());
-  const unconfirmed = model.fields.filter(field => field.present !== false && field.current.trim() && field.saveUnconfirmed);
-  const needsAttention = [...remaining, ...unconfirmed].sort((a, b) => Number(!!b.required) - Number(!!a.required));
   const shown = model.fields.filter(field => (status !== "blank" || !field.current.trim()) &&
     `${field.label} ${field.current} ${field.source}`.toLowerCase().includes(query.toLowerCase()));
   return <section className="answer-review" aria-label="Application answers">
     <div className="review-heading"><h4>Review your answers</h4><span className="count">{model.fields.length}</span></div>
     <p>Keep control of every answer. Nothing here submits your application.</p>
-    <section className="remaining-fields" aria-label="Fields needing attention">
-      <div className="review-heading"><h4>Finish on the form</h4><span className="count">{needsAttention.length}</span></div>
-      {needsAttention.length ? <>
-        <p>{remaining.length} unanswered{unconfirmed.length ? ` · ${unconfirmed.length} saves unconfirmed` : ""}. Choose a field to go straight to it.</p>
-        <ul>{needsAttention.map(field => <li key={field.key}>
-          <button disabled={model.busy} onClick={() => emit({ type: "review", action: "locate", key: field.key })}>
-            <span>{field.label}</span><small>{field.saveUnconfirmed && field.current.trim() ? "Save unconfirmed" : field.required ? "Required" : "Unanswered"}</small>
-          </button>
-        </li>)}</ul>
-      </> : <p>No unanswered fields detected on this page. Review the form before submitting.</p>}
-      <p className="muted">After confirmed submission, short answers and choices you changed can be reused for the same question. Long answers and files stay with this application.</p>
-    </section>
+    <Checklist model={model} emit={emit} />
     {model.state === "ready" && <button disabled={model.busy} onClick={() => emit({ type: "review", action: "reload" })}>Reload saved answers</button>}
     {model.message && <p className="notice" role={model.state === "error" ? "alert" : "status"}>{model.message}</p>}
     {model.state === "loading" ? <p role="status">Loading saved drafts and suggestions…</p> : model.state === "error" ?

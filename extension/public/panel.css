@@ -281,7 +281,17 @@
 #jt-apply .answer-review textarea { display: block; min-height: 76px; resize: vertical; margin: 6px 0 10px; }
 #jt-apply .remaining-fields { margin: 16px 0; padding: 12px; border: 1px solid var(--x-accent-line); border-radius: 7px; background: var(--x-accent-wash); }
 #jt-apply .remaining-fields ul { display: grid; gap: 6px; padding: 0; list-style: none; }
-#jt-apply .remaining-fields li { display: block; padding: 0; border: 0; }
+#jt-apply .remaining-fields li { display: flex; gap: 6px; padding: 0; border: 0; }
+#jt-apply .remaining-fields li > button:first-child { flex: 1; }
+#jt-apply .remaining-fields li > button.quiet { flex: none; width: auto; color: var(--x-slate); border-color: var(--x-hair); background: var(--x-card); }
+#jt-apply .fill-progress { display: grid; gap: 6px; margin: 10px 0 4px; font-size: 12px; color: var(--x-slate); }
+#jt-apply .fill-progress progress { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 3px; background: var(--x-hair); overflow: hidden; }
+#jt-apply .fill-progress progress::-webkit-progress-bar { background: var(--x-hair); border-radius: 3px; }
+#jt-apply .fill-progress progress::-webkit-progress-value { background: var(--x-accent); border-radius: 3px; }
+#jt-apply .check-group { margin-top: 12px; }
+#jt-apply .remaining-fields > p.muted { margin-top: 12px; }
+#jt-apply .check-group h5 { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; font-size: 12px; font-weight: 550; }
+#jt-apply .check-group.required h5, #jt-apply .check-group.files h5 { color: var(--x-danger); }
 #jt-apply .remaining-fields li button { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; max-width: none; padding: 9px; text-align: left; }
 #jt-apply .remaining-fields button span { min-width: 0; overflow-wrap: anywhere; }
 #jt-apply .remaining-fields button small { flex-shrink: 0; font-size: 10px; }

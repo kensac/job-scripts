@@ -59,6 +59,8 @@ export function createApplicationReview({ state, render, on, api, surface, opera
           required: field?.required === true, present: !!node?.isConnected,
           saveUnconfirmed: !!state.filled.get(entry.key)?.error,
           value: saved.review_value ?? current ?? entry.value ?? "", feedback: saved.feedback || "",
+          // A model answer still on the form as the model wrote it.
+          generated: entry.rung === "ai" && !state.editedByPerson.has(entry.key) && !state.filled.get(entry.key)?.kept,
           source: state.filled.get(entry.key)?.error ? "Save unconfirmed" : state.editedByPerson.has(entry.key) || state.filled.get(entry.key)?.kept ? "Kept on form" : RUNG_LABELS[entry.rung] || "Filled",
           editable: !field?._person && EDITABLE_KINDS.includes(entry.kind),
           canGenerate: featureAllowed("ai_suggestions") && !saved.never_ai && !field?._person && (entry.kind === "long" || isModelAnswerable(entry)), history: saved.answer_history || [] };
