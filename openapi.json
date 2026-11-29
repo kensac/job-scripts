@@ -27313,6 +27313,157 @@
         }
       }
     },
+    "/v1/admin/company": {
+      "get": {
+        "summary": "Company Detail",
+        "description": "One company name in full: pay ranges by currency, the calling admin's\napplications and the replies to them, how many postings still answer, and\nits largest re-listing. `key` is the list's `company_key`.",
+        "operationId": "company_detail_v1_admin_company_get",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "min_sample",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 30,
+              "title": "Min Sample"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/spend": {
       "get": {
         "summary": "Spend",
@@ -39448,6 +39599,23 @@
         "title": "CompanyCoverage",
         "description": "A company that has not replied may simply not have been READ yet.\nSilence is only evidence once the mailbox is classified, so the size of the\nbacklog travels with the numbers that depend on it rather than being\nsomething a reader has to know to ask about."
       },
+      "CompanyDetail": {
+        "properties": {
+          "company": {
+            "$ref": "#/components/schemas/Company"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/CompanyCoverage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "coverage"
+        ],
+        "title": "CompanyDetail",
+        "description": "One company name in full, with the classification backlog its reply\nfigures depend on."
+      },
       "CompanyExtraction": {
         "properties": {
           "measures": {
@@ -39481,7 +39649,7 @@
         "properties": {
           "nodes": {
             "items": {
-              "$ref": "#/components/schemas/Company"
+              "$ref": "#/components/schemas/ListedCompany"
             },
             "type": "array",
             "title": "Nodes"
@@ -45530,6 +45698,40 @@
           "status"
         ],
         "title": "ListFeedbackResolved"
+      },
+      "ListedCompany": {
+        "properties": {
+          "company_key": {
+            "type": "string",
+            "title": "Company Key"
+          },
+          "company_name": {
+            "type": "string",
+            "title": "Company Name"
+          },
+          "total_postings_seen": {
+            "type": "integer",
+            "title": "Total Postings Seen"
+          },
+          "comp_extracted_n": {
+            "type": "integer",
+            "title": "Comp Extracted N"
+          },
+          "applications": {
+            "type": "integer",
+            "title": "Applications"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company_key",
+          "company_name",
+          "total_postings_seen",
+          "comp_extracted_n",
+          "applications"
+        ],
+        "title": "ListedCompany",
+        "description": "One company name as the list ranks it: the counts it sorts on. What\nthe name's postings, applications and replies say in detail is\n`GET /admin/company`, read for the one name a person opens.\n\n`comp_extracted_n` counts postings where our extractor found a pay range,\nnot what the company discloses. `applications` is the calling admin's,\nzero when none."
       },
       "ListedManagedBoard": {
         "properties": {

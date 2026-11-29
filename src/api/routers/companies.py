@@ -12,7 +12,9 @@ from api import params as params_
 from api.auth import AuthedUser
 from api.companies.models import (
     CompanyCoverage,
+    CompanyDetail,
     CompanyList,
+    ListedCompany,
     _CompanyRow,
     _Count,
     _CurrencyRow,
@@ -192,30 +194,19 @@ def _list_companies(
             )
         ]
     rows, page_info = page_of(named[: first + 1], first, query, lambda r: [value(r), r.company_key])
-    supplements = _fetch_company_supplements([r.company_key for r in rows], user.id)
-    awaiting = db.query_one_as(
-        _Count,
-        "SELECT count(*) AS c FROM email_messages m WHERE NOT EXISTS "
-        "(SELECT 1 FROM email_events e WHERE e.message_id = m.id)",
-    )
     return CompanyList(
         nodes=[
-            _item(
-                row,
-                currency=supplements.currency.get(row.company_key, []),
-                statuses=supplements.statuses.get(row.company_key, []),
-                open_row=supplements.open_rows.get(row.company_key),
-                repost=supplements.reposts.get(row.company_key),
-                responses=supplements.responses.get(row.company_key),
-                min_sample=min_sample,
+            ListedCompany(
+                company_key=row.company_key,
+                company_name=row.company_name,
+                total_postings_seen=row.total_postings_seen,
+                comp_extracted_n=row.comp_found,
+                applications=row.applications_n,
             )
             for row in rows
         ],
         page_info=page_info,
-        coverage=CompanyCoverage(
-            messages_awaiting_classification=awaiting.c if awaiting else 0,
-            min_sample=min_sample,
-        ),
+        coverage=_coverage(min_sample),
         total_count=total,
         caveats=_CAVEATS,
         filters=params_.applied(
@@ -227,4 +218,52 @@ def _list_companies(
         filterable=["q", "applied", "has_comp", "repost"],
         sorts=[{"key": sort, "dir": dir}],
         sortable=sorted(_SORTABLE),
+    )
+
+
+def _coverage(min_sample: int) -> CompanyCoverage:
+    awaiting = db.query_one_as(
+        _Count,
+        "SELECT count(*) AS c FROM email_messages m WHERE NOT EXISTS "
+        "(SELECT 1 FROM email_events e WHERE e.message_id = m.id)",
+    )
+    return CompanyCoverage(
+        messages_awaiting_classification=awaiting.c if awaiting else 0,
+        min_sample=min_sample,
+    )
+
+
+@router.get("/company")
+def company_detail(
+    key: str,
+    min_sample: int = Query(default=rates.DEFAULT_MIN_SAMPLE, ge=1),
+    user: AuthedUser = Depends(require_admin),
+) -> CompanyDetail:
+    """One company name in full: pay ranges by currency, the calling admin's
+    applications and the replies to them, how many postings still answer, and
+    its largest re-listing. `key` is the list's `company_key`."""
+    row = next(
+        (
+            r
+            for r in _aggregates.get(
+                (False, False, False, user.id), lambda: _aggregate(False, False, False, user.id)
+            )
+            if r.company_key == key
+        ),
+        None,
+    )
+    if row is None:
+        raise refuse(404, "NOT_FOUND", "no postings carry that company name")
+    supplements = _fetch_company_supplements([key], user.id)
+    return CompanyDetail(
+        company=_item(
+            row,
+            currency=supplements.currency.get(key, []),
+            statuses=supplements.statuses.get(key, []),
+            open_row=supplements.open_rows.get(key),
+            repost=supplements.reposts.get(key),
+            responses=supplements.responses.get(key),
+            min_sample=min_sample,
+        ),
+        coverage=_coverage(min_sample),
     )

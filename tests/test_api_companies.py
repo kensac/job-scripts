@@ -19,10 +19,12 @@ def _items(client, headers, query: str = "") -> list[dict]:
     return resp.json()["nodes"]
 
 
-def _item(client, headers, key: str, query: str = "") -> dict:
-    row = next((i for i in _items(client, headers, query) if i["company_key"] == key), None)
-    assert row is not None, f"{key} missing"
-    return row
+def _item(client, headers, key: str) -> dict:
+    """One name in full, as the drawer reads it, after the list has listed it."""
+    assert key in {i["company_key"] for i in _items(client, headers)}, f"{key} missing"
+    resp = client.get("/v1/admin/company", params={"key": key}, headers=headers)
+    assert resp.status_code == 200, resp.text
+    return resp.json()["company"]
 
 
 def _set_comp(job_id: int, *, extracted: bool, low=None, high=None, currency=None) -> None:
@@ -345,3 +347,22 @@ def test_the_status_breakdown_never_exceeds_the_count_it_breaks_down(client, adm
     # The one application is dismissed, so it counts for nothing - and its board
     # row must not survive in the breakdown as a part of a whole that is zero.
     assert item["applications"] is None
+
+
+def test_the_list_ranks_and_the_detail_explains(client, admin_headers, f):
+    paid = f.make_job(source="s", company="Acme", title="a")
+    f.make_job(source="s", company="Acme", title="b")
+    _set_comp(paid, extracted=True, low=100, high=200, currency="USD")
+
+    [listed] = _items(client, admin_headers)
+    assert listed == {
+        "company_key": "acme",
+        "company_name": "Acme",
+        "total_postings_seen": 2,
+        "comp_extracted_n": 1,
+        "applications": 0,
+    }
+    detail = client.get("/v1/admin/company", params={"key": "acme"}, headers=admin_headers)
+    assert detail.json()["company"]["comp"]["by_currency"][0]["currency"] == "USD"
+    missing = client.get("/v1/admin/company", params={"key": "nobody"}, headers=admin_headers)
+    assert missing.status_code == 404
