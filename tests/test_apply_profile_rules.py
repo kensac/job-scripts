@@ -428,3 +428,36 @@ def test_the_resolve_sends_the_profile_by_decision_not_by_default(client, user_h
     }
     assert sent == allowed, sorted(sent ^ allowed)
     assert "notes" not in sent and "default_resume_id" not in sent
+
+
+def test_labels_from_the_extension_sweep_resolve_safely():
+    """Three disqualifying fills on real forms, 2026-11-29."""
+    # Greenhouse: authorisation phrased "without needing sponsorship" is
+    # answered from work authorisation (Yes), not sponsorship (No).
+    assert (
+        apply.rule_for(
+            "Are you currently authorized to work in the country the role is located "
+            "without needing company assistance (i.e. sponsorship)?"
+        )
+        == "work_authorized"
+    )
+    assert apply.rule_for("Do you require visa sponsorship to work in the US?") == (
+        "needs_sponsorship"
+    )
+    # Lever and Ashby: the referrer's name is not the applicant's.
+    for label in (
+        "Did someone refer you to this position? Enter their first and last name here:",
+        "Were you referred by someone currently working at Parallel? If so, please share "
+        "their name.",
+        "Referrer name",
+    ):
+        assert apply.rule_for(label) is None
+    # Greenhouse: a YouTube link to a project is not the personal site.
+    assert (
+        apply.rule_for(
+            "Please include a shareable YouTube link to your Creative Project submission "
+            "(required)."
+        )
+        is None
+    )
+    assert apply.rule_for("Portfolio link") == "website"
