@@ -13,7 +13,13 @@ test("every adapter has one isolated build entry and no old runtime is packaged"
   const recipes = readdirSync(path.join(root, "adapters/recipes")).filter(file => file.endsWith(".json")).map(file => json(`adapters/recipes/${file}`));
   const expected = new Map<string, string[]>(Object.entries(hosts));
   for (const recipe of recipes) expected.set(recipe.name.toLowerCase(), recipe.matches);
-  assert.equal(manifest.content_scripts.length, expected.size + 1);
+  assert.equal(manifest.content_scripts.length, expected.size + 2);
+  // The page detector runs everywhere a reader's own patterns do not.
+  const detector = manifest.content_scripts.find((entry: {js: string[]}) => entry.js.includes("content-scripts/reader-detector.js"));
+  assert.ok(detector);
+  assert.deepEqual(detector.matches, ["https://*/*"]);
+  assert.equal(detector.all_frames, true);
+  assert.deepEqual([...detector.exclude_matches].sort(), [...new Set([...expected.values()].flat())].sort());
   const observer = manifest.content_scripts.find((entry: {js: string[]}) => entry.js.includes("content-scripts/ashby-save-observer.js"));
   assert.ok(observer);
   assert.equal(observer.world, "MAIN");

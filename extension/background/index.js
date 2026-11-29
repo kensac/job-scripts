@@ -2,6 +2,8 @@ import { SubmissionStore } from "./submissions.js";
 import { PolicyStore, RecipeStore } from "./policy.js";
 import { ReportUploadQueue } from "./report-uploads.js";
 import { ApplyQueue } from "./queue.js";
+import { createReaderInjector } from "./readers.js";
+import detectors from "../adapters/detectors.generated.json";
 // Every API call goes through here: a fetch from the service worker with
 // host permission on the site rides the site's session cookie, while one
 // from the content script on the ATS page is cross-site and gets the
@@ -77,6 +79,7 @@ const policy = new PolicyStore(chrome.storage.local, fetch, `${SITE}/api/extensi
 // The published table for a config-driven reader, decoded and checked
 // against its digest; 404 means the bundled table applies. See policy.js.
 const recipes = new RecipeStore(chrome.storage.local, fetch, `${SITE}/api/extension/recipe`);
+const injectReader = createReaderInjector(detectors.map((d) => d.name), chrome.scripting);
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   const all = await chrome.storage.session.get(null);
   const keys = Object.keys(all).filter((key) => key.startsWith(`submission:${tabId}:`) || key === `panel:${tabId}`);
@@ -133,6 +136,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     : msg.kind === "report-pump" ? wakeReportUploads()
     : msg.kind === "policy" ? policy.resolve(msg.adapter)
     : msg.kind === "recipe" ? recipes.resolve(msg.adapter)
+    : msg.kind === "reader-detected" ? injectReader(msg, sender)
     : (msg.kind === "pdf" ? pdf : msg.kind === "get" ? get : call)(msg))
     .then(reply)
     .catch((e) => reply({ ok: false, status: 0, error: String(e) }));

@@ -829,5 +829,11 @@
       "UP": "Uttar Pradesh",
       "WB": "West Bengal"
     }
-  }
+  },
+  "embeddedPaths": [
+    [
+      ".//form[@id=\"form_submit_new_resume\"]",
+      ".//*[starts-with(@id, \"resumator-\")]"
+    ]
+  ]
 }

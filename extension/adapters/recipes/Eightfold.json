@@ -1144,5 +1144,11 @@
       "UP": "Uttar Pradesh",
       "WB": "West Bengal"
     }
-  }
+  },
+  "embeddedPaths": [
+    [
+      ".//*[@id=\"pcsx-data\"]",
+      ".//script[starts-with(@src, \"https://static.vscdn.net/\")]"
+    ]
+  ]
 }
