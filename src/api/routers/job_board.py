@@ -1,3 +1,11 @@
+"""A person's board: the page of postings they see, and the vocabulary its
+controls offer.
+
+Membership comes from `api.board.visibility`; this router adds the person's
+filters, column filters, sort and facet counts on top, and serves the status
+vocabulary with what each status means.
+"""
+
 from __future__ import annotations
 
 import datetime
@@ -301,6 +309,67 @@ def job_options(user: AuthedUser = Depends(require_user)) -> BoardOptions:
     )
 
 
+def _row_filters(
+    *,
+    include_hidden: bool,
+    search: str | None,
+    wanted_statuses: list[str],
+    wanted_sources: list[str],
+) -> tuple[list[str], dict]:
+    """The clauses and parameters for the board's own filters (hidden rows,
+    search, status, source); column filters and the ATS lens are separate."""
+    clauses: list[str] = []
+    params: dict = {}
+    if not include_hidden:
+        clauses.append("AND COALESCE(uj.hidden, FALSE) = FALSE")
+    if search:
+        clauses.append(
+            "AND (j.company ILIKE %(search)s OR j.title ILIKE %(search)s OR j.url ILIKE %(search)s)"
+        )
+        params["search"] = f"%{search}%"
+    if wanted_statuses:
+        named = [s for s in wanted_statuses if s != NOT_APPLIED]
+        either = []
+        if named:
+            either.append("uj.status = ANY(%(statuses)s)")
+            params["statuses"] = named
+        if NOT_APPLIED in wanted_statuses:
+            either.append("(uj.status IS NULL OR uj.status = '')")
+        clauses.append(f"AND ({' OR '.join(either)})")
+    if wanted_sources:
+        clauses.append("AND j.source = ANY(%(sources)s)")
+        params["sources"] = wanted_sources
+    return clauses, params
+
+
+def _board_facets(
+    column_rules: list[column_filters_.ColumnFilter],
+    column_clauses: list[str],
+    row_clauses: list[str],
+    params: dict,
+) -> Facets:
+    """Counts under every other filter on the page; see Facets. Taken before
+    the ATS lens is added (2026-09-07)."""
+
+    def without(field: str) -> tuple[str, dict]:
+        return _facets([r for r in column_rules if r.field != field], row_clauses, params)
+
+    return Facets(
+        ats=_ats_counts("\n".join(column_clauses + row_clauses), params),
+        place=_place_counts(*without("place")),
+        company=_company_counts(*without("company")),
+    )
+
+
+def _board_total(rows: list[BoardRow], filter_sql: str, params: dict) -> int | None:
+    """The filtered row count, from the window count the page carries."""
+    if rows:
+        return rows[0].total_rows
+    # An offset past the end returns no row to carry the window count.
+    row = db.query_one(visibility.FAST.format(columns="COUNT(*) AS c", extra=filter_sql), params)
+    return row["c"] if row else 0
+
+
 @router.get("/user/jobs")
 def list_jobs(
     limit: int = 200,
@@ -325,48 +394,25 @@ def list_jobs(
     limit = max(1, min(limit, 1000))
     offset = max(0, offset)
     sorts = sorting.parse(sort, dir, _SORTABLE, "added_at") if sort else default_sort()
-    extra = []
     params: dict = {"uid": user.id, "limit": limit + 1, "offset": offset}
     column_rules, column_clauses, column_params = column_filters_.compile_filters(
         column_filters, catalog_only=False
     )
-    extra.extend(column_clauses)
     params.update(column_params)
-    if not include_hidden:
-        extra.append("AND COALESCE(uj.hidden, FALSE) = FALSE")
-    if search:
-        extra.append(
-            "AND (j.company ILIKE %(search)s OR j.title ILIKE %(search)s OR j.url ILIKE %(search)s)"
-        )
-        params["search"] = f"%{search}%"
-    wanted = params_.csv_with_scalar(statuses, status)
+    wanted_statuses = params_.csv_with_scalar(statuses, status)
     wanted_sources = params_.csv_with_scalar(sources, source)
     wanted_ats = list(dict.fromkeys(value.lower() for value in params_.csv(ats)))
-    if wanted:
-        named = [s for s in wanted if s != NOT_APPLIED]
-        clauses = []
-        if named:
-            clauses.append("uj.status = ANY(%(statuses)s)")
-            params["statuses"] = named
-        if NOT_APPLIED in wanted:
-            clauses.append("(uj.status IS NULL OR uj.status = '')")
-        extra.append(f"AND ({' OR '.join(clauses)})")
-    if wanted_sources:
-        extra.append("AND j.source = ANY(%(sources)s)")
-        params["sources"] = wanted_sources
-    # Counted before the ats clause joins `extra`; see Facets (2026-09-07).
-    facets = None
-    if with_facets:
-        other = extra[len(column_clauses) :]
-
-        def without(field: str) -> tuple[str, dict]:
-            return _facets([r for r in column_rules if r.field != field], other, params)
-
-        facets = Facets(
-            ats=_ats_counts("\n".join(extra), params),
-            place=_place_counts(*without("place")),
-            company=_company_counts(*without("company")),
-        )
+    row_clauses, row_params = _row_filters(
+        include_hidden=include_hidden,
+        search=search,
+        wanted_statuses=wanted_statuses,
+        wanted_sources=wanted_sources,
+    )
+    params.update(row_params)
+    facets = (
+        _board_facets(column_rules, column_clauses, row_clauses, params) if with_facets else None
+    )
+    extra = column_clauses + row_clauses
     if wanted_ats:
         extra.append(f"AND ({ATS_SQL}) = ANY(%(ats)s)")
         params["ats"] = wanted_ats
@@ -381,21 +427,12 @@ def list_jobs(
     columns = _JOB_ROW + (", COUNT(*) OVER () AS total_rows" if with_total else "")
     sql = visibility.FAST.format(columns=columns, extra=f"{filter_sql}\n{order}")
     rows = db.query_as(BoardRow, sql, params)
-    total = None
-    if with_total:
-        if rows:
-            total = rows[0].total_rows
-        else:
-            # An offset past the end returns no row to carry the window count.
-            row = db.query_one(
-                visibility.FAST.format(columns="COUNT(*) AS c", extra=filter_sql), params
-            )
-            total = row["c"] if row else 0
+    total = _board_total(rows, filter_sql, params) if with_total else None
     has_more = len(rows) > limit
     rows = rows[:limit]
     return Board(
         rows=rows,
-        filters=params_.applied(status=wanted, source=wanted_sources, ats=wanted_ats),
+        filters=params_.applied(status=wanted_statuses, source=wanted_sources, ats=wanted_ats),
         column_filters=column_rules,
         filter_fields=column_filters_.fields(catalog_only=False),
         has_more=has_more,
