@@ -100,14 +100,25 @@ _RULES: tuple[tuple[str, str], ...] = (
     # Self-identification the profile does not hold: declined, which every
     # such question offers as an option.
     (r"\btransgender\b|\bsexual orientation\b|\bfirst.generation\b|\blgbt", "decline"),
-    (r"\b(previous|prior|last) (employer|company)\b", "previous_company"),
-    (r"\b(previous|prior|last) (title|role|position)\b", "previous_title"),
+    # A label that names the current role, alone or beside a previous one
+    # ("current or previous employer", "Current/Last Company", "current (or
+    # most recent) company"), asks for the current one; it sits above the
+    # previous rules it contains. "Who is your current or previous
+    # employer?" got the previous employer on Stripe's form (2026-11-29).
+    # The few words between keep "your current impression ... position" out.
     (
-        r"\b(current|most recent|present)( or last)? (employer|company)\b|\bcompany name\b"
-        r"|\bemployer\b|\bmost recently worked\b|\bcurrent last company\b",
+        r"\b(current|currently|most recent|present)\b(\W+\w+){0,4}?\W+(employer|company)\b"
+        r"|\bcompany name\b|\bmost recently worked\b",
         "current_company",
     ),
-    (r"\b(current|most recent|present) (title|role|position)\b|\bjob title\b", "current_title"),
+    (
+        r"\b(current|most recent|present)\b(\W+\w+){0,4}?\W+(job title|title|role|position)\b",
+        "current_title",
+    ),
+    (r"\b(previous|prior|last) (employer|company)\b", "previous_company"),
+    (r"\b(previous|prior|last) (title|role|position)\b", "previous_title"),
+    (r"\bemployer\b", "current_company"),
+    (r"\bjob title\b", "current_title"),
     (r"\b(school|university|college|institution|alma mater)\b", "school"),
     (r"\bdegree\b", "degree"),
     (r"\b(major|field of study|discipline)\b", "field_of_study"),

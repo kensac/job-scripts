@@ -124,10 +124,34 @@ def _state_value(profile: Profile) -> str:
     )
 
 
-def _experience_fact(profile: Profile, index: int, attr: str) -> str:
-    if len(profile.experience) <= index:
-        return ""
-    return getattr(profile.experience[index], attr)
+def _month_index(text: str | None) -> int:
+    """A profile date as year * 12 + month, for ordering; 0 when unreadable."""
+    year = date_part(text, "year")
+    if not year:
+        return 0
+    month = date_part(text, "month")
+    return int(year) * 12 + (_MONTHS.index(month.lower()) if month else 0)
+
+
+def _by_recency(profile: Profile) -> list[Experience]:
+    """The roles, current ones first, then by end date and start date, most
+    recent first. The list's own order is not a contract: a person adds rows
+    in any order."""
+    return sorted(
+        profile.experience,
+        key=lambda e: (e.current, _month_index(e.end), _month_index(e.start)),
+        reverse=True,
+    )
+
+
+def _experience_fact(profile: Profile, previous: bool, attr: str) -> str:
+    """The current role's attribute, or the most recent role that is not
+    current when `previous`."""
+    roles = _by_recency(profile)
+    if previous:
+        current = roles[0] if roles and roles[0].current else None
+        roles = [r for r in roles if r is not current][:1] if current else roles[1:2]
+    return getattr(roles[0], attr) if roles else ""
 
 
 def _education_fact(profile: Profile, attr: str) -> str:
@@ -157,10 +181,10 @@ _DERIVED_FACTS: dict[str, Callable[[Profile], str]] = {
     "full_name": lambda p: p.full_name,
     "location": lambda p: p.location,
     "state": _state_value,
-    "current_company": lambda p: _experience_fact(p, 0, "company"),
-    "current_title": lambda p: _experience_fact(p, 0, "title"),
-    "previous_company": lambda p: _experience_fact(p, 1, "company"),
-    "previous_title": lambda p: _experience_fact(p, 1, "title"),
+    "current_company": lambda p: _experience_fact(p, False, "company"),
+    "current_title": lambda p: _experience_fact(p, False, "title"),
+    "previous_company": lambda p: _experience_fact(p, True, "company"),
+    "previous_title": lambda p: _experience_fact(p, True, "title"),
     "school": lambda p: _education_fact(p, "school"),
     "degree": lambda p: _education_fact(p, "degree"),
     "field_of_study": lambda p: _education_fact(p, "field"),
