@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from api import db
 from api.auth import AuthedUser, require_user
+from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.mail.current import current_event, current_match
 from api.mail.store import owned_message
 from api.routers.mail.conversation_identity import CONVERSATION_KEY_SQL, MAX_THREAD_FANOUT
@@ -106,10 +107,11 @@ def read_thread(
 # Aggregates, so they are the ORDER BY expressions rather than column names.
 # started_at ascending is "oldest conversation first", which is how a backlog
 # is worked; message_count descending finds the ones that have been going on.
+# Each with the Postgres type its value has in a cursor.
 _THREAD_SORTS = {
-    "last_activity_at": "max(m.sent_at)",
-    "started_at": "min(m.sent_at)",
-    "message_count": "count(*)",
+    "last_activity_at": ("max(m.sent_at)", "timestamptz"),
+    "started_at": ("min(m.sent_at)", "timestamptz"),
+    "message_count": ("count(*)", "bigint"),
 }
 
 
@@ -145,6 +147,14 @@ class ThreadSummary(BaseModel):
 
 
 class Threads(BaseModel):
+    """The conversations as a connection (api.connections). `threads`,
+    `total` and `has_more` are the same page under the offset paging this
+    route used to serve, kept while the deployed client still reads them
+    and removed once it reads `nodes`."""
+
+    nodes: list[ThreadSummary]
+    page_info: PageInfo
+    total_count: int
     threads: list[ThreadSummary]
     total: int
     has_more: bool
@@ -156,6 +166,8 @@ def list_threads(
     q: str | None = Query(default=None),
     sort: str = Query(default="last_activity_at"),
     dir: str = Query(default="desc"),
+    first: int | None = Query(default=None, ge=1, le=MAX_FIRST),
+    after: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     user: AuthedUser = Depends(require_user),
@@ -176,18 +188,19 @@ def list_threads(
     inventing one would be a second inbox to maintain.
     """
     where = ["m.user_id = %(user)s"]
-    params: dict[str, Any] = {"user": user.id, "limit": limit, "offset": offset}
+    params: dict[str, Any] = {"user": user.id}
     if q:
         where.append("(m.subject ILIKE %(q)s OR m.from_email ILIKE %(q)s)")
         params["q"] = f"%{q}%"
     predicate = " AND ".join(where)
-    having = ""
+    having = "TRUE"
     if needs_attention is True:
-        having = f"HAVING {_NEEDS_ATTENTION}"
+        having = _NEEDS_ATTENTION
     elif needs_attention is False:
-        having = f"HAVING NOT {_NEEDS_ATTENTION}"
+        having = f"NOT {_NEEDS_ATTENTION}"
 
-    base = f"""
+    def grouped(condition: str) -> str:
+        return f"""
         FROM email_messages m
         LEFT JOIN (
             {current_event("kind")}
@@ -197,16 +210,37 @@ def list_threads(
         ) cm ON cm.message_id = m.id
         WHERE {predicate}
         GROUP BY {CONVERSATION_KEY_SQL}
-        {having}
-    """
-    counted = db.query_one(f"SELECT count(*) AS n FROM (SELECT 1 {base}) s", params)
+        HAVING {condition}
+        """
+
+    counted = db.query_one(f"SELECT count(*) AS n FROM (SELECT 1 {grouped(having)}) s", params)
     total = counted["n"] if counted else 0
     # Whitelisted, because these are aggregates concatenated into SQL and an
-    # unknown value must fall back rather than reach the database.
-    order = _THREAD_SORTS.get(sort, _THREAD_SORTS["last_activity_at"])
-    direction = "ASC" if dir == "asc" else "DESC"
-    rows = db.query_as(
-        ThreadSummary,
+    # unknown value must fall back rather than reach the database. A tie
+    # runs the sort's way, so the order is the one keyset a cursor names.
+    if sort not in _THREAD_SORTS:
+        sort = "last_activity_at"
+    expression, sort_type = _THREAD_SORTS[sort]
+    order = Keyset(
+        sort=expression,
+        sort_type=sort_type,
+        tie=CONVERSATION_KEY_SQL,
+        tie_type="text",
+        descending=dir != "asc",
+    )
+    query = {
+        "q": "threads",
+        "needs_attention": needs_attention,
+        "search": q or "",
+        "sort": sort,
+        "dir": "desc" if order.descending else "asc",
+    }
+    position = decode_cursor(after, query) if after else None
+    paged = first is not None or after is not None
+    size = first or limit
+    page_params = dict(params)
+    past = order.after(position, page_params)
+    rows = db.query(
         f"""
         SELECT {CONVERSATION_KEY_SQL} AS thread_id,
                count(*) AS message_count,
@@ -219,15 +253,25 @@ def list_threads(
                array_agg(DISTINCT ce.kind) FILTER (WHERE ce.kind IS NOT NULL) AS kinds,
                {_NEEDS_ATTENTION} AS needs_attention,
                (array_agg(m.id ORDER BY m.sent_at DESC))[1] AS latest_message_id,
-               max(cm.application_id) AS application_id
-        {base}
-        ORDER BY {order} {direction} NULLS LAST, thread_id
-        LIMIT %(limit)s OFFSET %(offset)s
+               max(cm.application_id) AS application_id,
+               {expression} AS sort_value
+        {grouped(f"({having}) AND {past}")}
+        ORDER BY {order.order_by()}
+        LIMIT %(size)s OFFSET %(offset)s
         """,
-        params,
+        {**page_params, "size": size + 1, "offset": 0 if paged else offset},
     )
+    found, page_info = page_of(
+        rows, size, query, lambda r: position_of(r["sort_value"], r["thread_id"])
+    )
+    if not page_info.has_next_page:
+        page_info = PageInfo(end_cursor=None, has_next_page=False)
+    threads = [ThreadSummary(**{k: v for k, v in r.items() if k != "sort_value"}) for r in found]
     return Threads(
-        threads=rows,
+        nodes=threads,
+        page_info=page_info,
+        total_count=total,
+        threads=threads,
         total=total,
-        has_more=offset + len(rows) < total,
+        has_more=page_info.has_next_page,
     )
