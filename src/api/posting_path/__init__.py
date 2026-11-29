@@ -37,6 +37,8 @@ def _configured_volume_gate() -> VolumeGate:
 
 
 def for_user(job_id: int, user_id: int) -> PostingPath | None:
+    """The posting's path through this person's filters and board, or None
+    for an unknown posting."""
     _LATEST.set({})
     job = _posting_row("id", job_id)
     if job is None:
@@ -53,6 +55,8 @@ def for_user(job_id: int, user_id: int) -> PostingPath | None:
 
 
 def for_admin(url: str) -> PostingPath | None:
+    """The posting's path through every published managed-filter board and
+    every person's enabled filters, or None for an unknown url."""
     _LATEST.set({})
     job = _posting_row("url", url)
     if job is None:
