@@ -337,3 +337,25 @@
 #jt-apply .posting-facts { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 12px; color: var(--x-slate); }
 #jt-apply .posting-facts .pay { color: var(--x-good); }
 #jt-apply .application-context .notice { margin-top: 10px; }
+
+/* The operation bar rides in the sticky header (panel-shell.js), so Resume
+   and Stop stay in view however far the review is scrolled, and minimised. */
+#jt-apply .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+#jt-apply .head > #jt-operation { grid-column: 1 / -1; padding: 0; border: 0; }
+#jt-apply .head .operation-controls span { flex: 1 1 auto; }
+#jt-apply.collapsed:has(.operation-controls) { width: 320px; }
+#jt-apply .head > #jt-operation:empty { display: none; }
+#jt-apply .head .operation-controls { margin: 0; padding: 8px 10px; border: 1px solid var(--x-hair); border-radius: 7px; background: var(--x-wash); font-size: 12px; }
+#jt-apply .head .operation-controls.paused { border-color: var(--x-accent-line); background: var(--x-accent-wash); }
+#jt-apply button.accent { background: var(--x-accent); border-color: var(--x-accent); color: var(--x-on-accent); }
+#jt-apply button.accent:hover { background: var(--jt-accent-hover); border-color: var(--jt-accent-hover); }
+#jt-apply.collapsed .head > #jt-operation { display: block; }
+#jt-apply.collapsed .head > #jt-operation:empty { display: none; }
+
+/* Everything that filled, folded into one line under the checklist. */
+#jt-apply .filled-list { margin-top: 16px; }
+#jt-apply .filled-list > summary { justify-content: space-between; padding: 10px 12px; border: 1px solid var(--x-hair); border-radius: 7px; background: var(--x-wash); }
+#jt-apply .filled-list > summary .filled-count { color: var(--x-ink); font-size: 13px; margin-right: auto; }
+#jt-apply .filled-list > summary .muted { font-size: 11px; }
+#jt-apply .filled-list[open] > summary { margin-bottom: 8px; }
+#jt-apply .filled-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

@@ -128,6 +128,75 @@ def sample_cases(user_id: int, n: int, seed: str, days: int) -> list[dict[str, A
         """,
         {"uid": user_id, "days": days, "seed": seed},
     )
+    return _with_postings(user_id, rows, n)
+
+
+def label_of(history: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """What the person did with the model's latest draft of a field: kept it
+    ("Looks right", kind `approved`) or replaced it (a later `edit` with other
+    text, which is the corrected answer). None when the field has no draft or
+    the person did neither."""
+    drafted = max((i for i, h in enumerate(history) if h.get("kind") == "generated"), default=None)
+    if drafted is None:
+        return None
+    draft = history[drafted]
+    for later in history[drafted + 1 :]:
+        if later.get("kind") == "approved":
+            return {
+                "verdict": "approved",
+                "draft": draft.get("value") or "",
+                "reference": later.get("value") or "",
+                "model": later.get("model") or draft.get("model"),
+            }
+        if later.get("kind") == "edit" and (later.get("value") or "") != (draft.get("value") or ""):
+            return {
+                "verdict": "edited",
+                "draft": draft.get("value") or "",
+                "reference": later.get("value") or "",
+                "model": draft.get("model"),
+            }
+    return None
+
+
+def labelled_cases(user_id: int, n: int, seed: str, days: int) -> list[dict[str, Any]]:
+    """Up to n questions whose model draft the person approved or corrected on
+    their own forms in the last `days`, in a seed-fixed order, shaped as
+    `sample_cases` shapes them, each with a `label`: the verdict, the draft,
+    the reference (the approved or the corrected text) and the model. The
+    drafter can then be measured against what the person actually kept."""
+    fills = db.query(
+        """
+        SELECT f.job_id, f.fields, j.url, j.company, j.title
+        FROM application_fills f JOIN jobs j ON j.id = f.job_id
+        WHERE f.user_id = %(uid)s AND f.created_at > now() - make_interval(days => %(days)s)
+        ORDER BY md5(f.id::text || %(seed)s), f.id
+        """,
+        {"uid": user_id, "days": days, "seed": seed},
+    )
+    rows: list[dict[str, Any]] = []
+    for fill in fills:
+        for field in fill["fields"] or []:
+            label = label_of(field.get("answer_history") or [])
+            if label is None:
+                continue
+            rows.append(
+                {
+                    "job_id": fill["job_id"],
+                    "key": field["key"],
+                    "question": field.get("label") or field["key"],
+                    "required": field.get("required", False),
+                    "url": fill["url"],
+                    "company": fill["company"],
+                    "title": fill["title"],
+                    "label": label,
+                }
+            )
+    return _with_postings(user_id, rows, n)
+
+
+def _with_postings(user_id: int, rows: list[dict[str, Any]], n: int) -> list[dict[str, Any]]:
+    """The first n rows, one per distinct question, whose posting text was
+    read, each with that text and the other questions on its form."""
     pages = get_contents(list({r["url"] for r in rows}))
     seen: set[str] = set()
     with_posting: list[dict[str, Any]] = []
@@ -159,6 +228,7 @@ def sample_cases(user_id: int, n: int, seed: str, days: int) -> list[dict[str, A
             "url": r["url"],
             "posting": pages[r["url"]].text,
             "siblings": [q for q in siblings.get(r["job_id"], []) if q != r["question"]],
+            **({"label": r["label"]} if "label" in r else {}),
         }
         for r in with_posting
     ]

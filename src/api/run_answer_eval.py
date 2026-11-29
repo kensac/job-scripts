@@ -83,6 +83,11 @@ def main(argv: list[str] | None = None) -> int:
     cases.add_argument("--seed", required=True)
     cases.add_argument("--days", type=int, default=30, help="questions from forms this recent")
     cases.add_argument("--out", type=Path, required=True)
+    cases.add_argument(
+        "--labelled",
+        action="store_true",
+        help="only drafts the person approved or corrected, each case carrying its label",
+    )
     run = sub.add_parser("run", help="draft every case with each arm")
     run.add_argument("--cases", type=Path, required=True, help="a directory `cases` wrote")
     run.add_argument("--arm", action="append", type=_arm, required=True, help="model@effort")
@@ -118,13 +123,22 @@ def _cases(args: argparse.Namespace) -> int:
     if not 1 <= args.sample <= 200:
         print("sample is 1 to 200 questions", file=sys.stderr)
         return 2
-    rows = answer_eval.sample_cases(args.user, args.sample, args.seed, args.days)
+    draw = answer_eval.labelled_cases if args.labelled else answer_eval.sample_cases
+    rows = draw(args.user, args.sample, args.seed, args.days)
     if not rows:
         print("no questions with posting text to draw", file=sys.stderr)
         return 2
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "meta.json").write_text(
-        json.dumps({"user_id": args.user, "seed": args.seed, "days": args.days, "n": len(rows)})
+        json.dumps(
+            {
+                "user_id": args.user,
+                "seed": args.seed,
+                "days": args.days,
+                "n": len(rows),
+                "labelled": args.labelled,
+            }
+        )
     )
     _write_jsonl(args.out / "cases.jsonl", rows)
     print(json.dumps({"cases": len(rows), "out": str(args.out)}))

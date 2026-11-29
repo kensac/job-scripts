@@ -330,6 +330,11 @@ class FillAnswerEdit(BaseModel):
     feedback: str = Field(default="", max_length=4000)
 
 
+class FillAnswerApproval(BaseModel):
+    key: str = Field(min_length=1, max_length=300)
+    revision: int = Field(ge=0)
+
+
 class FillAnswerState(BaseModel):
     id: int
     job_id: int | None
@@ -348,6 +353,17 @@ def edit_fill_answer(
 ) -> FillAnswerState:
     fill_answers.edit(user.id, fill_id, body.key, body.revision, body.value, body.feedback)
     record_apply_event("apply_answer_edited", user, has_feedback=bool(body.feedback))
+    return FillAnswerState(**fill_answers.read(user.id, fill_id))
+
+
+@router.post("/user/apply/fills/{fill_id}/answer/approve")
+def approve_fill_answer(
+    fill_id: int, body: FillAnswerApproval, user: AuthedUser = Depends(require_user)
+) -> FillAnswerState:
+    """The person read this field's answer and kept it ("Looks right"). The
+    fill is the caller's own (a 404 otherwise); a stale revision is a 409."""
+    fill_answers.approve(user.id, fill_id, body.key, body.revision)
+    record_apply_event("apply_answer_approved", user)
     return FillAnswerState(**fill_answers.read(user.id, fill_id))
 
 

@@ -67,6 +67,31 @@ def edit(user_id: int, fill_id: int, key: str, revision: int, value: str, feedba
         return field
 
 
+def approve(user_id: int, fill_id: int, key: str, revision: int) -> dict:
+    """Record that the person read a model's answer and kept it, against the
+    revision they read. The approval is appended to the field's history with
+    the value, the revision and the model, beside every edit and draft before
+    it; a later edit appends its own entry and overwrites nothing. These are
+    the labelled examples the drafter is measured against (api.answer_eval)."""
+    with db.transaction():
+        row = read(user_id, fill_id, lock=True)
+        _refuse_submitted(row)
+        field = next((f for f in row["fields"] if f["key"] == key), None)
+        if field is None:
+            raise refuse(404, "NOT_FOUND", "unknown field")
+        if field.get("answer_revision", 0) != revision:
+            raise refuse(409, "ANSWER_CHANGED", "The answer changed. Reload it before approving.")
+        value = (
+            field.get("review_value")
+            if field.get("review_value") is not None
+            else field.get("value")
+        )
+        field["approved_revision"] = revision
+        _history(field, "approved", value=value, revision=revision, model=field.get("ai_model"))
+        _write(row)
+        return field
+
+
 def reserve(
     user_id: int,
     fill_id: int,
@@ -106,6 +131,7 @@ def complete(
     skipped: list[str],
     *,
     review_only: bool,
+    model: str | None = None,
 ) -> bool:
     """Write generated answers to the fields still holding `token`. False,
     writing nothing, when the fill was submitted or any field was edited or
@@ -122,7 +148,14 @@ def complete(
             field.pop("answer_generation", None)
             if key in raw:
                 field["ai_answer"] = raw[key]
-                _history(field, "generated", value=raw[key], feedback=field.get("feedback", ""))
+                field["ai_model"] = model
+                _history(
+                    field,
+                    "generated",
+                    value=raw[key],
+                    feedback=field.get("feedback", ""),
+                    model=model,
+                )
             if key in answers:
                 if review_only:
                     field["review_value"] = answers[key]

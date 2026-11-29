@@ -65,6 +65,9 @@ export function createApplicationReview({ state, render, on, api, surface, opera
           value: saved.review_value ?? current ?? entry.value ?? "", feedback: saved.feedback || "",
           // A model answer still on the form as the model wrote it.
           generated: entry.rung === "ai" && !state.editedByPerson.has(entry.key) && !state.filled.get(entry.key)?.kept,
+          // Approved at the revision now saved: an edit since moves the
+          // revision on, and the approval stays in the history only.
+          approved: saved.approved_revision != null && saved.approved_revision === (saved.answer_revision || 0),
           source: state.filled.get(entry.key)?.error ? "Save unconfirmed" : state.editedByPerson.has(entry.key) || state.filled.get(entry.key)?.kept ? "Kept on form" : RUNG_LABELS[entry.rung] || "Filled",
           editable: !field?._person && EDITABLE_KINDS.includes(entry.kind),
           canGenerate: featureAllowed("ai_suggestions") && !saved.never_ai && !field?._person && (entry.kind === "long" || isModelAnswerable(entry)), history: saved.answer_history || [] };
@@ -88,6 +91,19 @@ export function createApplicationReview({ state, render, on, api, surface, opera
       return;
     }
     if (state.reviewState?.state !== "ready") return;
+    if (action === "approve") {
+      const saved = state.reviewState.fields.find(f => f.key === key);
+      if (!saved) return;
+      const response = await api(`user/apply/fills/${state.fill.fill_id}/answer/approve`, "POST", { key, revision: saved.answer_revision || 0 });
+      if (response.ok) {
+        state.reviewState = { ...response.json, state: "ready" };
+        state.reviewMessage = "";
+      } else {
+        state.reviewMessage = response.status === 409 ? "This answer changed elsewhere. Reload saved answers, then check it again." : "Could not save that approval. The answer stays on the list to check.";
+      }
+      drawReview();
+      return;
+    }
     if (field._person || !EDITABLE_KINDS.includes(entry.kind)) return;
     const before = reader.current(field);
     const originalFill = state.fill.fill_id;
