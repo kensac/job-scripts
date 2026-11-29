@@ -17,14 +17,12 @@ from tasks import health as health_task
 
 @pytest.fixture
 def alert_row():
-    db.execute("DELETE FROM health_alerts WHERE subject = 'test-notify'")
     row = db.query_one(
         "INSERT INTO health_alerts (kind, subject, severity, message, detail) "
         "VALUES ('test_kind', 'test-notify', 'warning', 'msg', %s) RETURNING id",
         (db.jsonb({}),),
     )
-    yield row["id"]
-    db.execute("DELETE FROM health_alerts WHERE subject = 'test-notify'")
+    return row["id"]
 
 
 def _fresh(alert_id: int) -> list[dict[str, Any]]:
