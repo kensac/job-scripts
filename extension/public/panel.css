@@ -334,6 +334,7 @@
 #jt-apply li button.quiet { max-width: none; color: var(--x-slate); border-color: var(--x-hair); background: transparent; }
 #jt-apply .queue > button:not(.primary) { width: 100%; margin-top: 12px; }
 #jt-apply .panel-footer kbd { margin-left: 2px; }
+#jt-apply .panel-footer .build-label { flex-basis: 100%; font-size: 11px; font-variant-numeric: tabular-nums; }
 #jt-apply .posting-facts { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 12px; color: var(--x-slate); }
 #jt-apply .posting-facts .pay { color: var(--x-good); }
 #jt-apply .application-context .notice { margin-top: 10px; }
