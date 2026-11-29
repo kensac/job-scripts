@@ -60,7 +60,7 @@ def test_admin_users_are_a_connection(client, admin_headers):
     legacy = client.get(
         "/v1/admin/users", params={"limit": 2, "offset": 2}, headers=admin_headers
     ).json()
-    assert legacy["users"] == data2["nodes"]
+    assert [u["id"] for u in legacy["users"]] == [u["id"] for u in data2["nodes"]]
     assert legacy["has_more"] is False
 
 
@@ -93,7 +93,8 @@ def test_every_users_sort_walks_the_same_rows_as_one_read(client, admin_headers,
             if not body["page_info"]["has_next_page"]:
                 break
             after = body["page_info"]["end_cursor"]
-        assert walked == whole, (sort, dir)
+        # Ids, not whole rows: each request moves the admin's own last_seen_at.
+        assert [u["id"] for u in walked] == [u["id"] for u in whole], (sort, dir)
         assert len(walked) == len(whole) >= 3
 
 
