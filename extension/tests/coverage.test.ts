@@ -85,6 +85,7 @@ const PAGES: [string, string | null, string][] = [
   ["https://career5.successfactors.eu/careers?company=capgemitecP3", "successfactors", "Career Site Builder (careers.capgemini.com) -> SuccessFactors application"],
   ["https://career4.successfactors.com/careers?company=cintasP2", "successfactors", "Career Site Builder (careers.cintas.com) -> SuccessFactors sign-in"],
   ["https://www.google.com/about/careers/applications/apply?jobId=CiUAL2FckewAWet5fADP_t9ncUggBNS1MfkaiZQsHwtJkB0qItbPEjsA9yzvgrDu5avWthjrIMCJ3V2vLm9LORTOwDcgMkJQaOY3v0O91O5fizBD-hMa7Ty9D32u6vufVTp5aQ%3D%3D_V2&loc=US", "google", "Google posting -> apply"],
+  ["https://www.google.com/about/careers/applications/jobs/results/95108819129901766", "google", "Google posting: Apply moves to the form by in-page routing, so the reader must already be there"],
   ["https://jobs.dover.com/stacytuschl/49b3b20b-ccfc-493b-8985-a1158901501a?src=app", "dover", "app.dover.com/apply/... redirects here"],
   ["https://valero.taleo.net/careersection/application.jss?lang=en&type=1&csNo=2&portal=101430233&reqNo=314480", "taleo", "Taleo jobdetail.ftl -> application after sign-in"],
   ["https://careers.ibm.com/en_US/careers/JobDetail?jobId=126899", "ibm", "careers.ibm.com/careers/JobDetail redirects here"],

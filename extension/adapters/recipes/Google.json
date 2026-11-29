@@ -1,7 +1,7 @@
 {
   "name": "Google",
   "matches": [
-    "https://*.google.com/about/careers/applications/apply*"
+    "https://*.google.com/about/careers/applications/*"
   ],
   "fields": [
     {
