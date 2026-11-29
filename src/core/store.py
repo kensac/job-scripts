@@ -1,3 +1,13 @@
+"""The answer ledger's writer, and the SQL that says what a sweep may spend on.
+
+`add_ai_results` appends model answers to `ai_queries`, each pointing at the
+page fetch it read and the model call that produced it. Beside it are the
+shared SQL fragments every token-spending sweep composes, so they all agree:
+which stored page text feeds a check (CONTENT_LATERAL), which boards are
+fetched (SUBSCRIBED_SOURCE) and which postings may cost tokens
+(AI_ELIGIBLE_JOB).
+"""
+
 from __future__ import annotations
 
 import logging
@@ -195,7 +205,7 @@ def decided_custom_urls(
             "url, instructions_id",
             f"url = ANY(%s) AND check_type = 'custom' AND prompt_hash = %s{clause}",
         )
-        rows = conn.execute(cast("LiteralString", sql), params).fetchall()
+        rows = conn.execute(_as_query(sql), params).fetchall()
     query_instructions.hydrate(rows)
     return {row["url"] for row in rows}
 
@@ -268,6 +278,14 @@ PERSON_SOURCE = """
 """
 
 
+# A posting stays in verification scope when a filter picked it or a person
+# acted on it. This is scope, not visibility; api.board.visibility owns what a
+# person can see. Tracked jobs remain in scope after unsubscribing.
+ON_A_BOARD = (
+    "(EXISTS (SELECT 1 FROM user_job_working_set ws WHERE ws.job_id = {job}.id)"
+    " OR EXISTS (SELECT 1 FROM user_jobs uj WHERE uj.job_id = {job}.id))"
+)
+
 # Which postings may cost tokens: the ones a person can actually reach.
 # Formatted with the alias of the `jobs` row to test.
 #
@@ -292,8 +310,8 @@ PERSON_SOURCE = """
 #     inner-join without going quiet on a subscription whose catalogue row went
 #     missing - user_sources.source has no foreign key, and this clause catches
 #     that case.
-#   - It is already on somebody's board. A posting a person kept stays
-#     answerable after they unsubscribe from where it came from.
+#   - It is already on somebody's board (ON_A_BOARD). A posting a person kept
+#     stays answerable after they unsubscribe from where it came from.
 #
 # Those two clauses are why the content backfill keeps SUBSCRIBED_SOURCE and
 # does not use this. Scraping and spending are different questions: a posting
@@ -303,14 +321,6 @@ PERSON_SOURCE = """
 #
 # Evaluated on every sweep rather than stamped onto rows, so subscribing to a
 # source makes its jobs eligible on the next cycle and needs no backfill.
-# A posting stays in verification scope when a filter picked it or a person
-# acted on it. This is scope, not visibility; api.board.visibility owns what
-# a person can see. Tracked jobs remain in scope after unsubscribing.
-ON_A_BOARD = (
-    "(EXISTS (SELECT 1 FROM user_job_working_set ws WHERE ws.job_id = {job}.id)"
-    " OR EXISTS (SELECT 1 FROM user_jobs uj WHERE uj.job_id = {job}.id))"
-)
-
 AI_ELIGIBLE_JOB = (
     """
     (
