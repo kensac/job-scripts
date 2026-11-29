@@ -21,6 +21,12 @@ def _detect_queue() -> list[dict[str, Any]]:
     behind the hour and boards are going stale). Thresholds are persisted
     config, so an operator tunes them without a deploy.
     """
+    return [*_stalled_workers(), *_ingest_backlog()]
+
+
+def _stalled_workers() -> list[dict[str, Any]]:
+    """Idle, live workers with pending work they could claim older than
+    `queue_stall_minutes`."""
     found: list[dict[str, Any]] = []
     stall_minutes = int(db.get_config("queue_stall_minutes"))
     for r in db.query(
@@ -76,7 +82,12 @@ def _detect_queue() -> list[dict[str, Any]]:
                 },
             }
         )
+    return found
 
+
+def _ingest_backlog() -> list[dict[str, Any]]:
+    """Pending ingests older than `ingest_backlog_cycles` ingest intervals."""
+    found: list[dict[str, Any]] = []
     cycles = int(db.get_config("ingest_backlog_cycles"))
     interval = int(db.get_config("ingest_interval_minutes"))
     limit_minutes = cycles * interval

@@ -15,41 +15,39 @@ from typing import Any
 from api import db, telemetry
 from api.health.billing import detect_provider_money
 from api.health.boards import _detect_boards
-from api.health.evidence import (
-    WORKER_FRESH as WORKER_FRESH,
-)
-from api.health.evidence import (
-    _int_from as _int_from,
-)
+from api.health.evidence import WORKER_FRESH
 from api.health.fleet import _detect_fleet
 from api.health.mail import _detect_mail
 from api.health.queue import _detect_queue
 from api.health.silent import _detect_silent
 from api.health.sources import _detect_sources
 from api.health.subjects import (
-    SUBJECT_HOST as SUBJECT_HOST,
+    SUBJECT_HOST,
+    SUBJECT_PROVIDER_USER,
+    SUBJECT_PURPOSE,
+    SUBJECT_SOURCE,
+    SUBJECT_TASK,
+    SUBJECT_TASK_KIND,
+    SUBJECT_WORKER,
+    subject_kind_for,
 )
-from api.health.subjects import (
-    SUBJECT_PROVIDER_USER as SUBJECT_PROVIDER_USER,
-)
-from api.health.subjects import (
-    SUBJECT_PURPOSE as SUBJECT_PURPOSE,
-)
-from api.health.subjects import (
-    SUBJECT_SOURCE as SUBJECT_SOURCE,
-)
-from api.health.subjects import (
-    SUBJECT_TASK as SUBJECT_TASK,
-)
-from api.health.subjects import (
-    SUBJECT_TASK_KIND as SUBJECT_TASK_KIND,
-)
-from api.health.subjects import (
-    SUBJECT_WORKER as SUBJECT_WORKER,
-)
-from api.health.subjects import (
-    subject_kind_for as subject_kind_for,
-)
+
+__all__ = [
+    "RESOLVE_GRACE",
+    "SUBJECT_HOST",
+    "SUBJECT_PROVIDER_USER",
+    "SUBJECT_PURPOSE",
+    "SUBJECT_SOURCE",
+    "SUBJECT_TASK",
+    "SUBJECT_TASK_KIND",
+    "SUBJECT_WORKER",
+    "WORKER_FRESH",
+    "DetectionRun",
+    "DetectorOutcome",
+    "detect",
+    "record",
+    "subject_kind_for",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -187,7 +185,16 @@ def record(run: DetectionRun | Sequence[dict[str, Any]]) -> list[dict[str, Any]]
         found = list(run)
         successful = set(_OWNERS.values())
         resolve_unknown = True
-    seen = {(f["kind"], f["subject"]) for f in found}
+    fresh = _open_or_refresh(found)
+    _resolve_stopped(
+        {(f["kind"], f["subject"]) for f in found}, successful, resolve_unknown=resolve_unknown
+    )
+    return fresh
+
+
+def _open_or_refresh(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Open an alert per finding, or refresh the open one for its kind and
+    subject. Returns the findings that opened a new alert, with its id."""
     fresh: list[dict[str, Any]] = []
     for f in found:
         row = db.query_one(
@@ -221,7 +228,27 @@ def record(run: DetectionRun | Sequence[dict[str, Any]]) -> list[dict[str, Any]]
                     "alert_id": row["id"],
                 },
             )
+    return fresh
 
+
+def _task_no_longer_running(alert: dict[str, Any]) -> bool:
+    """A stalled-progress alert names a task id; it is over once that task
+    stops running, without waiting out the grace period."""
+    return (
+        alert["kind"] == "task_progress_stalled"
+        and alert["subject"].isdigit()
+        and not db.query_one(
+            "SELECT 1 FROM tasks WHERE id=%s AND status='running'",
+            (int(alert["subject"]),),
+        )
+    )
+
+
+def _resolve_stopped(
+    seen: set[tuple[str, str]], successful: set[str], *, resolve_unknown: bool
+) -> None:
+    """Resolve open alerts that were not seen this run and have stopped firing,
+    when the detector that owns them ran cleanly."""
     # Resolve only after RESOLVE_GRACE of silence. A detector goes quiet when
     # it stops being evaluable as readily as when the condition ends, and
     # resolving on the first miss turns that into an alert that reopens next
@@ -237,17 +264,7 @@ def record(run: DetectionRun | Sequence[dict[str, Any]]) -> list[dict[str, Any]]
         r
         for r in open_rows
         if (r["kind"], r["subject"]) not in seen
-        and (
-            r["past_grace"]
-            or (
-                r["kind"] == "task_progress_stalled"
-                and r["subject"].isdigit()
-                and not db.query_one(
-                    "SELECT 1 FROM tasks WHERE id=%s AND status='running'",
-                    (int(r["subject"]),),
-                )
-            )
-        )
+        and (r["past_grace"] or _task_no_longer_running(r))
         # Unknown ownership is not evidence of recovery. A newly added alert
         # kind must declare its detector before the recorder may auto-resolve
         # it; preserving an alert is safer than manufacturing a false clear.
@@ -266,4 +283,3 @@ def record(run: DetectionRun | Sequence[dict[str, Any]]) -> list[dict[str, Any]]
                 "alert_resolved",
                 properties={"kind": r["kind"], "subject": r["subject"], "alert_id": r["id"]},
             )
-    return fresh
