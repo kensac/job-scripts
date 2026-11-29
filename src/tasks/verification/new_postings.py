@@ -11,7 +11,12 @@ from api.ai import verdicts
 from api.ai.batch_results import progress_counts
 from api.verdict_equivalence import answering_models
 from core import page_fetches
-from core.answers import VERIFICATION_REQUEST, FilterDecision, joint_question_key
+from core.answers import (
+    VERIFICATION_REQUEST,
+    FilterDecision,
+    VerifyVerdict,
+    joint_question_key,
+)
 from core.batch import BatchResult, BatchSpec
 from core.shapes import VERIFY_TASK
 from core.store import decided_custom_urls
@@ -23,6 +28,7 @@ from tasks.verification.questions import (
     _submission_model,
     _verification_spec,
     question_sha256,
+    verification_axes,
 )
 from tasks.verification.selection import _select_postings
 
@@ -75,7 +81,7 @@ def _build_specs(rows: list[dict[str, Any]]) -> list[BatchSpec]:
 
 def _parse_batch_answer(
     custom_id: str, text: str, boards: list[dict[str, Any]]
-) -> tuple[Any, dict[int, FilterDecision]] | None:
+) -> tuple[VerifyVerdict, dict[int, FilterDecision]] | None:
     """Validate a standalone or joint verification batch reply."""
     try:
         if boards:
@@ -97,7 +103,7 @@ def _parse_batch_answer(
 def _record_verification_verdicts(
     res: BatchResult,
     job: dict[str, Any],
-    parsed: Any,
+    parsed: VerifyVerdict,
     parsed_json: str,
     question: str | None,
     usage: dict[str, Any],
@@ -114,10 +120,7 @@ def _record_verification_verdicts(
         )
     }
     written = False
-    for check, rejected, reason in (
-        ("closed", parsed.is_closed, parsed.closed_reason),
-        ("clearance", parsed.requires_clearance_or_restrictions, parsed.clearance_reason),
-    ):
+    for check, rejected, reason in verification_axes(parsed):
         if job.get(f"needs_{check}") and check not in settled:
             verdicts.record_ai_verdict(
                 verdicts.Verdict(

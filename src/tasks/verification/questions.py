@@ -8,13 +8,22 @@ from typing import Any
 
 from api import managed_boards, model_fallback
 from api.task_config import configured_model, configured_shape
-from core.answers import VERIFICATION_REQUEST, joint_verification
+from core.answers import VERIFICATION_REQUEST, VerifyVerdict, joint_verification
 from core.batch import BatchSpec, structured_response_spec
 from core.filters import build_custom_input
 from core.shapes import VERIFY_TASK
 
 # The effort a question hash records: the shape's, with its fallback.
 _EFFORT = VERIFY_TASK.effort or "low"
+
+
+def verification_axes(parsed: VerifyVerdict) -> tuple[tuple[str, bool, str], ...]:
+    """The two verdicts one verification answer settles, as (check type,
+    rejected, reason): closed, then clearance."""
+    return (
+        ("closed", parsed.is_closed, parsed.closed_reason),
+        ("clearance", parsed.requires_clearance_or_restrictions, parsed.clearance_reason),
+    )
 
 
 def _verification_spec(url: str, content: str, context: dict | None = None) -> BatchSpec:

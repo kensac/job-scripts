@@ -15,6 +15,7 @@ from api.task_config import configured_shape
 from api.verdict_equivalence import answering_models
 from core import catalog, routing, verdict_reads
 from core.answers import VERIFICATION_REQUEST
+from core.batch import BatchResult
 from core.shapes import VERIFY_TASK
 from core.store import AI_ELIGIBLE_JOB, Page, add_ai_results, ai_result_row
 from tasks.board import demote_closed
@@ -37,6 +38,7 @@ from tasks.verification.questions import (
     _submission_model,
     _verification_spec,
     question_sha256,
+    verification_axes,
 )
 
 logger = logging.getLogger(__name__)
@@ -94,7 +96,7 @@ def _reuse_unchanged(model: str, fetched: list[tuple[str, str]], jobs: dict[str,
     return {row["url"] for row in rows}
 
 
-def _newer_evidence(result, check: str) -> bool:
+def _newer_evidence(result: BatchResult, check: str) -> bool:
     """Something decided this check after the batch was submitted, so the
     batch's answer is stale on arrival and must not overwrite it."""
     if not result.batch_id:
@@ -109,7 +111,10 @@ def _newer_evidence(result, check: str) -> bool:
     )
 
 
-def _record_reverify_results(task_id: int, results: list) -> int:
+def _record_reverify_results(task_id: int, results: list[BatchResult]) -> int:
+    """Write the closed and clearance verdicts each collected result answers,
+    unless a newer verdict arrived after its batch was submitted. Returns how
+    many results wrote."""
     recorded = 0
     for res in results:
         with consume_result(task_id, res) as receipt:
@@ -143,10 +148,7 @@ def _record_reverify_results(task_id: int, results: list) -> int:
             # reads as a joint call.
             usage = ai.batch_usage(res.usage)
             shared_call = False
-            for check, rejected, reason in (
-                ("closed", parsed.is_closed, parsed.closed_reason),
-                ("clearance", parsed.requires_clearance_or_restrictions, parsed.clearance_reason),
-            ):
+            for check, rejected, reason in verification_axes(parsed):
                 verdicts.record_ai_verdict(
                     verdicts.Verdict(
                         url=res.custom_id,
@@ -180,8 +182,12 @@ def _record_reverify_results(task_id: int, results: list) -> int:
 def _pending_reverify_rows(
     rows: list[dict[str, Any]], force: bool
 ) -> tuple[list[dict[str, Any]], int, int]:
-    # Resumability: a requeued chunk skips rows already re-verified this cycle.
-    # A forced sweep skips nothing. The point is to overturn existing verdicts.
+    """The rows still to re-check, the total the progress counts, and how many
+    count as done already.
+
+    Resumability: a requeued chunk skips rows already re-verified within a
+    day. A forced sweep skips nothing. The point is to overturn existing
+    verdicts."""
     if force:
         return rows, len(rows), 0
     cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=1)
@@ -209,6 +215,9 @@ async def _gather_reverify_pages(
     done: int,
     parent_id: int | None,
 ) -> tuple[list[tuple[str, Page]], int] | None:
+    """Fetch each row's current page, as many at once as the limiter allows.
+    Returns the (url, page) pairs that still need an answer and the updated
+    done count, or None when the task or its parent was cancelled."""
     limiter = AdaptiveLimiter()
     scrape_sem = asyncio.Semaphore(SCRAPE_CONCURRENCY)
     needs_ai: list[tuple[str, Page]] = []
@@ -321,9 +330,84 @@ async def _reverify_jobs(
         update_parent_progress(parent_id)
 
 
+def _believed_open() -> list[dict[str, Any]]:
+    """Every available posting whose latest closed verdict passed, for a
+    full re-check."""
+    # Source-gated like every other sweep. The staleness path below reads
+    # user_jobs and is reachable by construction; this one reads `jobs`
+    # directly, so a full run was the last way an unreachable posting could
+    # still cost money - 504 calls against `internships` in one day.
+    return db.query(
+        f"""
+        SELECT j.url, j.company, j.title FROM jobs j
+        WHERE {catalog.IS_AVAILABLE.format(job="j")} AND {AI_ELIGIBLE_JOB.format(job="j")} AND {verdict_reads.posting_status("j", "closed")} = 'passed'
+        ORDER BY j.id
+        """
+    )
+
+
+def _stale_or_relisted() -> list[dict[str, Any]]:
+    """Working-set postings whose closed verdict is older than reverify_days
+    (capped at reverify_per_cycle), and postings a feed put back after a
+    closed verdict."""
+    cap = int(db.get_config("reverify_per_cycle"))
+    cap_sql = "LIMIT %(cap)s" if cap else ""
+    return db.query(
+        f"""
+        SELECT url, company, title FROM (
+            SELECT DISTINCT j.url, j.company, j.title FROM user_job_working_set ws
+            JOIN jobs j ON j.id = ws.job_id
+            -- A pair the person acted on is theirs, not the sweep's.
+            WHERE NOT EXISTS (
+                SELECT 1 FROM user_jobs uj
+                WHERE uj.user_id = ws.user_id AND uj.job_id = ws.job_id
+                  AND NOT ({UNTOUCHED}))
+              AND COALESCE((SELECT MAX(q.created_at) FROM ai_queries q
+                            WHERE q.url = j.url AND q.check_type = 'closed'),
+                           '-infinity') < now() - make_interval(days => %(days)s)
+            {cap_sql}
+        ) stale
+        UNION
+        -- A posting its feed dropped and has since put back. Nothing else
+        -- reaches it: a closed verdict removed its board row through
+        -- demote_closed, so the branch above cannot see it, and the full
+        -- run asks for verdicts that PASSED, so that cannot either. A
+        -- closure was therefore permanent, held on the page copy taken
+        -- the moment it closed.
+        --
+        -- Keyed on the re-listing rather than a timer on purpose: a sweep
+        -- over everything ever closed grows without bound and is mostly
+        -- postings that can no longer change - on 2026-09-10, 464 of
+        -- 1,125 belonged to sources since switched off. This costs one
+        -- check per posting a feed actually puts back, and it lands in
+        -- reverify rather than verify_new because reverify re-fetches:
+        -- verify_new judges from the cached copy, which for a closed
+        -- posting is the copy that showed it closed.
+        --
+        -- Self-clearing: the fresh verdict is newer than the return. A
+        -- return is a source's reappeared observation; job_listing_events
+        -- held them before, and is frozen.
+        --
+        -- Only a posting that already has a closed verdict. One never
+        -- checked is verify_new's, whose gate skips what no board or
+        -- filter can keep; read here it skipped that gate. On production,
+        -- 2026-10-11 to 10-18, 1,407 of 3,209 paid re-checks were
+        -- such first reads, most from feeds that keep re-listing.
+        SELECT j.url, j.company, j.title FROM jobs j
+        WHERE {catalog.IS_AVAILABLE.format(job="j")} AND {AI_ELIGIBLE_JOB.format(job="j")}
+          AND (SELECT MAX(o.at) FROM source_observations o
+               WHERE o.job_id = j.id AND o.kind = 'reappeared') >
+              (SELECT MAX(q.created_at) FROM ai_queries q
+               WHERE q.url = j.url AND q.check_type = 'closed')
+        """,
+        {"days": int(db.get_config("reverify_days")), "cap": cap},
+    )
+
+
 async def handle_reverify_open(task_id: int, payload: dict[str, Any]) -> None:
-    """Splitter: find every stale working-set pair, shard the re-checks
-    across the fleet, demote closed rows when the last chunk lands.
+    """Splitter: find every stale working-set posting and every posting a
+    feed put back after it closed, shard the re-checks across the fleet, and
+    demote closed rows when the last chunk lands.
 
     full=true re-checks EVERY active job currently believed open, ignoring
     staleness, board membership and the per-cycle cap, for when the evidence
@@ -334,71 +418,7 @@ async def handle_reverify_open(task_id: int, payload: dict[str, Any]) -> None:
         await _reverify_jobs(task_id, [], force=full)
         demote_closed()
         return
-    if full:
-        # Source-gated like every other sweep. The staleness path below reads
-        # user_jobs and is reachable by construction; this one reads `jobs`
-        # directly, so a full run was the last way an unreachable posting could
-        # still cost money - 504 calls against `internships` in one day.
-        rows = db.query(
-            f"""
-            SELECT j.url, j.company, j.title FROM jobs j
-            WHERE {catalog.IS_AVAILABLE.format(job="j")} AND {AI_ELIGIBLE_JOB.format(job="j")} AND {verdict_reads.posting_status("j", "closed")} = 'passed'
-            ORDER BY j.id
-            """
-        )
-    else:
-        cap = int(db.get_config("reverify_per_cycle"))
-        cap_sql = "LIMIT %(cap)s" if cap else ""
-        rows = db.query(
-            f"""
-            SELECT url, company, title FROM (
-                SELECT DISTINCT j.url, j.company, j.title FROM user_job_working_set ws
-                JOIN jobs j ON j.id = ws.job_id
-                -- A pair the person acted on is theirs, not the sweep's.
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM user_jobs uj
-                    WHERE uj.user_id = ws.user_id AND uj.job_id = ws.job_id
-                      AND NOT ({UNTOUCHED}))
-                  AND COALESCE((SELECT MAX(q.created_at) FROM ai_queries q
-                                WHERE q.url = j.url AND q.check_type = 'closed'),
-                               '-infinity') < now() - make_interval(days => %(days)s)
-                {cap_sql}
-            ) stale
-            UNION
-            -- A posting its feed dropped and has since put back. Nothing else
-            -- reaches it: a closed verdict removed its board row through
-            -- demote_closed, so the branch above cannot see it, and the full
-            -- run asks for verdicts that PASSED, so that cannot either. A
-            -- closure was therefore permanent, held on the page copy taken
-            -- the moment it closed.
-            --
-            -- Keyed on the re-listing rather than a timer on purpose: a sweep
-            -- over everything ever closed grows without bound and is mostly
-            -- postings that can no longer change - on 2026-09-10, 464 of
-            -- 1,125 belonged to sources since switched off. This costs one
-            -- check per posting a feed actually puts back, and it lands in
-            -- reverify rather than verify_new because reverify re-fetches:
-            -- verify_new judges from the cached copy, which for a closed
-            -- posting is the copy that showed it closed.
-            --
-            -- Self-clearing: the fresh verdict is newer than the return. A
-            -- return is a source's reappeared observation; job_listing_events
-            -- held them before, and is frozen.
-            --
-            -- Only a posting that already has a closed verdict. One never
-            -- checked is verify_new's, whose gate skips what no board or
-            -- filter can keep; read here it skipped that gate. On production,
-            -- 2026-10-11 to 10-18, 1,407 of 3,209 paid re-checks were
-            -- such first reads, most from feeds that keep re-listing.
-            SELECT j.url, j.company, j.title FROM jobs j
-            WHERE {catalog.IS_AVAILABLE.format(job="j")} AND {AI_ELIGIBLE_JOB.format(job="j")}
-              AND (SELECT MAX(o.at) FROM source_observations o
-                   WHERE o.job_id = j.id AND o.kind = 'reappeared') >
-                  (SELECT MAX(q.created_at) FROM ai_queries q
-                   WHERE q.url = j.url AND q.check_type = 'closed')
-            """,
-            {"days": int(db.get_config("reverify_days")), "cap": cap},
-        )
+    rows = _believed_open() if full else _stale_or_relisted()
     if not rows:
         set_progress(task_id, 0, 0, "nothing stale")
         demote_closed()
