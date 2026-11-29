@@ -1,24 +1,32 @@
+"""Draw rows whose every value follows the profile's measured shape for its
+column: null rate, categorical weights, length and character classes, numeric
+quantiles, and timestamp ages. Foreign keys and LINKS are drawn from rows
+already inserted, with HOT_SHARE of draws on a HOT_SLICE of each parent."""
+
 from __future__ import annotations
 
 import datetime
 import functools
 import json
 import random
+import string
 from typing import Any
 
 from api import db
 from tests.corpus_generator.config import (
-    _DIGITS,
-    _LETTERS,
-    _PUNCT,
-    _UPPER,
     HOT_SHARE,
     HOT_SLICE,
     LINKS,
     MIN_ROWS,
     SEED,
 )
-from tests.corpus_generator.schema import _Schema
+from tests.corpus_generator.schema import Schema
+
+# The character classes a profiled string shape is written in.
+LETTERS = string.ascii_lowercase
+UPPER = string.ascii_uppercase
+DIGITS = string.digits
+PUNCT = "-_.,:/()&+"
 
 
 @functools.cache
@@ -27,8 +35,8 @@ def _byte_map(alphabet: str) -> bytes:
     return bytes(ord(alphabet[i % len(alphabet)]) for i in range(256))
 
 
-class _Generator:
-    def __init__(self, profile: dict[str, Any], schema: _Schema, scale: float) -> None:
+class RowGenerator:
+    def __init__(self, profile: dict[str, Any], schema: Schema, scale: float) -> None:
         self.profile = profile
         self.schema = schema
         self.scale = scale
@@ -38,7 +46,7 @@ class _Generator:
 
     # -- value synthesis ---------------------------------------------------
 
-    def _next(self) -> int:
+    def next_serial(self) -> int:
         self.counter += 1
         return self.counter
 
@@ -49,7 +57,7 @@ class _Generator:
         classes = shape.get("charclasses") or ["Aa "]
         alphabet = ""
         for symbol in self.rng.choice(classes) or "a":
-            alphabet += {"A": _UPPER, "a": _LETTERS, "9": _DIGITS, " ": " ", "-": _PUNCT}[symbol]
+            alphabet += {"A": UPPER, "a": LETTERS, "9": DIGITS, " ": " ", "-": PUNCT}[symbol]
         # Random bytes mapped onto the alphabet, not a draw per character. The
         # profile keeps production's real lengths, about 47 million characters
         # a build, and choices() spent 16 of a profiled build's 42 seconds
@@ -152,7 +160,7 @@ class _Generator:
             return db.jsonb({k: self._json_value(types.get(k)) for k in keys})
         if kind == "opaque":
             # A type the profile cannot describe (pgvector). If the column is
-            # NOT NULL, _specialise has to fill it; nothing here can.
+            # NOT NULL, specialise has to fill it; nothing here can.
             return None
         if shape.get("binary"):
             return self._text({"lengths": shape.get("lengths") or [16]}).encode()
@@ -174,7 +182,7 @@ class _Generator:
 
     # -- row generation ----------------------------------------------------
 
-    def _row_count(self, table: str) -> int:
+    def row_count(self, table: str) -> int:
         recorded = self.profile["tables"].get(table, {}).get("rows", 0)
         pk = self.schema.pk.get(table, [])
         shapes = self.profile["tables"].get(table, {}).get("columns", {})
@@ -302,7 +310,7 @@ class _Generator:
         if column["is_nullable"] == "YES" and name not in self.schema.pk.get(table, []):
             return None
         if column["udt_name"] in ("int2", "int4", "int8"):
-            return self._next()
+            return self.next_serial()
         # Postgres names an array type after its element: text[] is _text. A
         # synthesised string is not a valid array literal, so a NOT NULL array
         # column the profile does not describe took the text branch below and
@@ -316,4 +324,4 @@ class _Generator:
         # below is not a JSON literal. Empty is what the column defaults to.
         if column["udt_name"] in ("json", "jsonb"):
             return db.jsonb({})
-        return f"{table}-{name}-{self._next()}"
+        return f"{table}-{name}-{self.next_serial()}"
