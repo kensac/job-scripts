@@ -3,6 +3,7 @@ import type { Adapter, AdapterContext } from "../adapters/types";
 import { Operation } from "./operation";
 import { startApplication } from "./application.js";
 import { releaseAutomationFocus } from "./focus";
+import { toWorker } from "./worker";
 
 export async function launch(
   lifecycle: ContentScriptContext,
@@ -12,7 +13,7 @@ export async function launch(
   const context: AdapterContext = {
     operation,
     profile: {},
-    getPublicJson: url => chrome.runtime.sendMessage({ kind: "get", url }),
+    getPublicJson: url => toWorker({ kind: "get", url }),
   };
   lifecycle.onInvalidated(() => operation.stop());
   const adapter = factory(context);

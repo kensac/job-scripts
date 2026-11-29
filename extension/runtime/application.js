@@ -1,4 +1,5 @@
 import { panelSurface } from "../ui/panel.js";
+import { toWorker } from "./worker";
 import { isStopped } from "./operation";
 import { createApplicationPreferences } from "./preferences";
 import { createApplicationReportCapture } from "./report-capture";
@@ -49,20 +50,9 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   // reloaded yet is told apart from a bug (reports 9 to 11, 2026-09-08).
   const BUILD = "0.4.0 apply queue and popup";
 
-  // A message to the extension's background worker. After the extension is
-  // reloaded, a page that was already open keeps the old script, whose
-  // channel to the worker is gone: sendMessage throws "Extension context
-  // invalidated" (Gusto, 2026-09-08). That comes back as a stale result
-  // the panel turns into "reload this page", not an uncaught error.
-  const STALE = { ok: false, stale: true, status: 0, error: "extension reloaded; reload this page" };
-  const send = (msg) =>
-    new Promise((resolve) => {
-      try {
-        chrome.runtime.sendMessage(msg, (res) => resolve(res === undefined ? STALE : res));
-      } catch (_) {
-        resolve(STALE);
-      }
-    });
+  // A message to the extension's background worker; one the worker cannot
+  // take comes back stale, which the panel turns into "reload this page".
+  const send = toWorker;
   const api = (path, method, body) => send({ path, method, body });
   const fetchPdf = (path) => send({ kind: "pdf", path });
   const apiInOperation = (path, method, body) => operation.wait(api(path, method, body));
