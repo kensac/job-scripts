@@ -229,8 +229,12 @@
 @keyframes jt-spin { to { transform: rotate(360deg); } }
 #jt-apply[data-jt-theme="dark"] { color-scheme: dark; }
 @media (prefers-color-scheme: dark) { #jt-apply:not([data-jt-theme="light"]) { color-scheme: dark; } }
+/* The left corner, when the right one would cover the page's own Apply
+   button (ui/placement.js). */
+#jt-apply[data-jt-side="left"] { right: auto; left: 16px; }
 @media (max-width: 480px) {
   #jt-apply { top: 8px; right: 8px; width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  #jt-apply[data-jt-side="left"] { left: 8px; }
   #jt-apply.collapsed { width: 248px; }
 }
 
