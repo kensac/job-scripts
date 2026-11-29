@@ -7,7 +7,7 @@ from urllib.parse import urljoin, urlparse
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _get,
+    paced_get,
     posting_from_listing,
     query_value,
     with_query_parameters,
@@ -41,7 +41,7 @@ def read_eightfold(url: str, company: str) -> list[JobPosting]:
     stated = 0
     start = 0
     while True:
-        resp = _get(with_query_parameters(url, start=str(start)))
+        resp = paced_get(with_query_parameters(url, start=str(start)))
         resp.raise_for_status()
         data = resp.json()
         data = (data.get("data") or {}) if pcsx else data

@@ -64,7 +64,7 @@ from bs4 import BeautifulSoup
 
 from core.fetching import client
 from core.fetching.boards import rendered
-from core.fetching.boards.common import Board, PartialPull, _get, query_value, url_segments
+from core.fetching.boards.common import Board, PartialPull, paced_get, query_value, url_segments
 from core.fetching.boards.formats import FORMATS, SHEET_ERA, BoardFormat, format_for_url
 from core.fetching.posting import JobPosting
 
@@ -388,7 +388,7 @@ def _careers_links(url: str, text: str) -> list[str]:
 def _fetch_page(url: str) -> tuple[str, str] | str:
     """The page's final URL and its HTML, or why it could not be read."""
     try:
-        resp = _get(url, headers=_HTML_ACCEPT)
+        resp = paced_get(url, headers=_HTML_ACCEPT)
     except requests.RequestException as exc:
         return f"{type(exc).__name__}"
     if resp.status_code >= 400:

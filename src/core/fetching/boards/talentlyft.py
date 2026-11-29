@@ -11,7 +11,7 @@ from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
     PartialPull,
-    _get,
+    paced_get,
     posting_from_listing,
     tenant_label,
 )
@@ -61,7 +61,7 @@ def read_talentlyft(url: str, company: str) -> list[JobPosting]:
     employer.
     """
     host = urlparse(url).netloc
-    resp = _get(f"https://{host}/", headers={"Accept": "text/html"})
+    resp = paced_get(f"https://{host}/", headers={"Accept": "text/html"})
     resp.raise_for_status()
     page = resp.text
     params = {
@@ -76,7 +76,7 @@ def read_talentlyft(url: str, company: str) -> list[JobPosting]:
     cards: dict[str, tuple[str, str, str]] = {}
     number = 1
     while True:
-        resp = _get(
+        resp = paced_get(
             f"https://{host}{_TALENTLYFT_LIST}",
             params={**params, "page": str(number)},
             headers={"X-Requested-With": "XMLHttpRequest"},

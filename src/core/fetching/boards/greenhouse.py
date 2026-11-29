@@ -9,8 +9,8 @@ from core.fetching.ats import (
 )
 from core.fetching.boards.common import (
     Board,
-    _get,
     iso_posted_timestamp,
+    paced_get,
     posting_from_listing,
     query_value,
     url_segments,
@@ -25,7 +25,7 @@ def read_greenhouse(url: str, company: str) -> list[JobPosting]:
     One unpaged call; `content=true` returns every posting's text in it, so
     nothing downstream has to fetch the posting to read it.
     """
-    resp = _get(with_query_parameters(url, content="true"))
+    resp = paced_get(with_query_parameters(url, content="true"))
     resp.raise_for_status()
     out = []
     for j in resp.json().get("jobs", []):

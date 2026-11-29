@@ -7,8 +7,8 @@ from urllib.parse import urlparse
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
-    _get,
     iso_posted_timestamp,
+    paced_get,
     posting_from_listing,
     tenant_label,
 )
@@ -24,7 +24,7 @@ def read_breezy(url: str, company: str) -> list[JobPosting]:
     rendered, and the static tier reads it whole. A tenant that does not
     exist answers 404.
     """
-    resp = _get(url)
+    resp = paced_get(url)
     resp.raise_for_status()
     rows = resp.json()
     if not isinstance(rows, list):

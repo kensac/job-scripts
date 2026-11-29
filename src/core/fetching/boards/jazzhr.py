@@ -8,9 +8,9 @@ from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
-    _get,
-    _xml,
     location_label,
+    paced_get,
+    parse_board_xml,
     posting_from_listing,
     tenant_label,
     url_segments,
@@ -27,9 +27,9 @@ def read_jazzhr(url: str, company: str) -> list[JobPosting]:
     Dynamics Laboratory (23) on 2026-11-01. A subdomain that does not exist
     answers 404.
     """
-    resp = _get(url, headers={"Accept": "text/xml"})
+    resp = paced_get(url, headers={"Accept": "text/xml"})
     resp.raise_for_status()
-    root = _xml(resp.content)
+    root = parse_board_xml(resp.content)
     if root.tag != "jobs":
         raise ValueError(f"not a JazzHR feed: {resp.content[:200]!r}")
     out: list[JobPosting] = []
