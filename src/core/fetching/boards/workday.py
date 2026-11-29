@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse, urlunparse
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _post_stdlib,
+    paced_post_stdlib,
     posting_from_listing,
     url_segments,
 )
@@ -107,7 +107,7 @@ def _workday_slice(
     total: int | None = None
     available: list[dict] = []
     while True:
-        resp = _post_stdlib(
+        resp = paced_post_stdlib(
             endpoint,
             json={
                 "appliedFacets": facets,
@@ -123,7 +123,7 @@ def _workday_slice(
             # Walmart answered a sliced search with an empty 200 on
             # 2026-11-22; asked again it answers. Once, so a tenant that only
             # ever answers this way still fails the pull.
-            resp = _post_stdlib(
+            resp = paced_post_stdlib(
                 endpoint,
                 json={
                     "appliedFacets": facets,

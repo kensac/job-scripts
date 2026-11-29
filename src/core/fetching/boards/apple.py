@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from core.fetching.boards.common import (
     PartialPull,
-    _post,
     iso_posted_timestamp,
+    paced_post,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -32,7 +32,7 @@ def read_apple(url: str, company: str) -> list[JobPosting]:
     """
 
     def page(number: int) -> tuple[list[dict], int]:
-        resp = _post(
+        resp = paced_post(
             url,
             # Without "format" every page is empty and says totalRecords 0,
             # with a 200, which reads as an empty board. "filters" missing is

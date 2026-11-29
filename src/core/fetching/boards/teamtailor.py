@@ -10,9 +10,9 @@ from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
-    _get,
-    _xml,
     location_label,
+    paced_get,
+    parse_board_xml,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -38,9 +38,9 @@ def read_teamtailor(url: str, company: str) -> list[JobPosting]:
     Oatly (20), Polestar (13), Teamtailor (17) and RoadSync (2) on
     2026-11-01. A tenant that does not exist answers 404.
     """
-    resp = _get(url, headers={"Accept": "application/rss+xml"})
+    resp = paced_get(url, headers={"Accept": "application/rss+xml"})
     resp.raise_for_status()
-    root = _xml(resp.content)
+    root = parse_board_xml(resp.content)
     # Every Teamtailor feed declares its locations namespace on the root
     # (Polestar, RoadSync, careers.wearegap.com: 2026-11-28); an employer's
     # /jobs.rss that does not is some other site's feed, not a board.

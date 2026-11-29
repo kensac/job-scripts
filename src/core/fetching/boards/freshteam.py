@@ -8,9 +8,9 @@ from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
-    _get,
     iso_posted_timestamp,
     location_label,
+    paced_get,
     posting_from_listing,
     tenant_label,
 )
@@ -45,7 +45,7 @@ def read_freshteam(url: str, company: str) -> list[JobPosting]:
     employer, and link the posting on the employer's own site; the tenant
     host serves it at /jobs/<unique id>.
     """
-    resp = _get(url, headers={"Accept": "application/json"})
+    resp = paced_get(url, headers={"Accept": "application/json"})
     resp.raise_for_status()
     data = resp.json()
     if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):

@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup
 
 from core.fetching.boards.common import (
     Board,
-    _get_stdlib,
+    paced_get_stdlib,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -63,7 +63,7 @@ def read_gusto(url: str, company: str) -> list[JobPosting]:
     """
     # Cloudflare answers `requests` with a 403 challenge and serves stdlib
     # urllib the page (2026-11-28), as Workday's does.
-    resp = _get_stdlib(url)
+    resp = paced_get_stdlib(url)
     resp.raise_for_status()
     soup = BeautifulSoup(resp.text, "html.parser")
     out: list[JobPosting] = []

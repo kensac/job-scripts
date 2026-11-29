@@ -9,8 +9,8 @@ from core.fetching.ats.common import ukg_place
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _post,
     iso_posted_timestamp,
+    paced_post,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -38,7 +38,7 @@ def read_ukg(url: str, company: str) -> list[JobPosting]:
     total: int | None = None
     skip = 0
     while True:
-        resp = _post(
+        resp = paced_post(
             url,
             json={
                 "opportunitySearch": {

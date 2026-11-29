@@ -1,4 +1,11 @@
-"""Shared request and posting boundaries for board pulls."""
+"""What every board reader shares: paced requests, posting construction,
+the `Board` the resolver hooks return, and `PartialPull`.
+
+A reader makes every request through `paced_get` / `paced_post` (or their
+`_stdlib` twins, for a host whose Cloudflare refuses `requests`), so each one
+waits out its host's pace, and builds each posting with
+`posting_from_listing`, so every format's rows reach ingest in one shape.
+"""
 
 from __future__ import annotations
 
@@ -31,22 +38,28 @@ def _request(url: str, kwargs: dict[str, Any]) -> str:
 
 
 # Every request in a pull waits out its host floor, including paginated calls.
-def _get(url: str, **kwargs: Any) -> requests.Response:
+def paced_get(url: str, **kwargs: Any) -> requests.Response:
+    """GET through the shared session after the host's pace."""
     pace(url, _request(url, kwargs))
     return _session.get(url, **kwargs)
 
 
-def _post(url: str, **kwargs: Any) -> requests.Response:
+def paced_post(url: str, **kwargs: Any) -> requests.Response:
+    """POST through the shared session after the host's pace."""
     pace(url, _request(url, kwargs))
     return _session.post(url, **kwargs)
 
 
-def _post_stdlib(url: str, **kwargs: Any) -> requests.Response:
+def paced_post_stdlib(url: str, **kwargs: Any) -> requests.Response:
+    """POST through the urllib-backed session (`client.stdlib_session`)
+    after the host's pace."""
     pace(url, _request(url, kwargs))
     return _stdlib_session.post(url, **kwargs)
 
 
-def _get_stdlib(url: str, **kwargs: Any) -> requests.Response:
+def paced_get_stdlib(url: str, **kwargs: Any) -> requests.Response:
+    """GET through the urllib-backed session (`client.stdlib_session`)
+    after the host's pace."""
     pace(url, _request(url, kwargs))
     return _stdlib_session.get(url, **kwargs)
 
@@ -79,7 +92,10 @@ def posting_from_listing(
     posted: int,
     raw: dict | None = None,
     description: str = "",
-):
+) -> JobPosting | None:
+    """One listing row as a `JobPosting`, or None for a row with no title or
+    no URL. Text is repaired (ftfy) and trimmed, the URL normalized, and the
+    text fields kept out of `raw` (`_TEXT_FIELDS`)."""
     if not title or not url:
         return None
     return JobPosting(
@@ -170,6 +186,7 @@ class PartialPull(Exception):
 
 
 def iso_posted_timestamp(value: str | None) -> int:
+    """An ISO 8601 posting time as epoch seconds; 0 when the row has none."""
     if not value:
         return 0
     return int(datetime.datetime.fromisoformat(value).timestamp())
@@ -183,7 +200,7 @@ def location_label(loc: dict) -> str:
 _ROOT_TAG = re.compile(rb"<[A-Za-z]")
 
 
-def _xml(raw: bytes) -> ET.Element:
+def parse_board_xml(raw: bytes) -> ET.Element:
     """Parse a document a board serves, refusing one that declares a DOCTYPE.
 
     ElementTree expands internal entities, so a DOCTYPE is how a billion-laughs

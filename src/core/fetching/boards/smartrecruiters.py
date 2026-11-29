@@ -6,9 +6,9 @@ from urllib.parse import urlparse
 
 from core.fetching.boards.common import (
     Board,
-    _get,
     iso_posted_timestamp,
     location_label,
+    paced_get,
     posting_from_listing,
     url_segments,
     with_query_parameters,
@@ -29,7 +29,7 @@ def read_smartrecruiters(url: str, company: str) -> list[JobPosting]:
     out: list[JobPosting] = []
     offset = 0
     while True:
-        resp = _get(
+        resp = paced_get(
             with_query_parameters(url, limit=str(_SMARTRECRUITERS_PAGE), offset=str(offset)),
         )
         resp.raise_for_status()

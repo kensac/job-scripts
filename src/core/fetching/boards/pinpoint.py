@@ -8,7 +8,7 @@ from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
-    _get,
+    paced_get,
     posting_from_listing,
     tenant_label,
 )
@@ -28,7 +28,7 @@ def read_pinpoint(url: str, company: str) -> list[JobPosting]:
     link the tenant host, which serves the same `path`; the tenant host is
     the one kept. A tenant that does not exist answers 404.
     """
-    resp = _get(url)
+    resp = paced_get(url)
     resp.raise_for_status()
     origin = f"https://{urlparse(url).netloc}"
     out: list[JobPosting] = []

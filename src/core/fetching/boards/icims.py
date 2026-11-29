@@ -12,7 +12,7 @@ from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
     PartialPull,
-    _get,
+    paced_get,
     posting_from_listing,
     tenant_label,
     with_query_parameters,
@@ -50,7 +50,7 @@ def read_icims(url: str, company: str) -> list[JobPosting]:
     pages = size = 0
     page = 0
     while page == 0 or page < pages:
-        resp = _get(with_query_parameters(url, ss="1", in_iframe="1", pr=str(page)))
+        resp = paced_get(with_query_parameters(url, ss="1", in_iframe="1", pr=str(page)))
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
         cards = [

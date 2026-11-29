@@ -6,8 +6,8 @@ from urllib.parse import parse_qs, urlparse, urlunparse
 
 from core.fetching.boards.common import (
     PartialPull,
-    _get,
     iso_posted_timestamp,
+    paced_get,
     posting_from_listing,
 )
 from core.fetching.posting import JobPosting
@@ -39,7 +39,7 @@ def read_oracle(url: str, company: str) -> list[JobPosting]:
             f"findReqs;siteNumber={site},limit={_ORACLE_PAGE},offset={offset},"
             "sortBy=POSTING_DATES_DESC"
         )
-        resp = _get(
+        resp = paced_get(
             f"{endpoint}?onlyData=true&expand=requisitionList.secondaryLocations&finder={finder}",
         )
         resp.raise_for_status()

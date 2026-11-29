@@ -8,7 +8,7 @@ import re
 from urllib.parse import parse_qs, urlparse
 
 from core.env import comma_list
-from core.fetching.boards.common import PartialPull, _get, _post, posting_from_listing
+from core.fetching.boards.common import PartialPull, paced_get, paced_post, posting_from_listing
 from core.fetching.posting import JobPosting
 
 # The search page holds the tenant's display settings as JSON in this input.
@@ -50,7 +50,7 @@ def read_brassring(url: str, company: str) -> list[JobPosting]:
     up to Walgreens' 22,525.
     """
     partner, site = brassring_site(url)
-    home = _get(url)
+    home = paced_get(url)
     home.raise_for_status()
     found = _SETTINGS.search(home.text)
     if not found:
@@ -68,7 +68,7 @@ def read_brassring(url: str, company: str) -> list[JobPosting]:
     page = 0
     while stated is None or page * _BRASSRING_PAGE < stated:
         page += 1
-        resp = _post(search, json=_brassring_query(partner, site, page))
+        resp = paced_post(search, json=_brassring_query(partner, site, page))
         resp.raise_for_status()
         data = resp.json()
         if stated is None:

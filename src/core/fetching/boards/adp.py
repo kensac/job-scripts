@@ -8,8 +8,8 @@ from core.fetching.ats.adp import ADP_HOSTS, ADP_REQUISITIONS, adp_get, adp_post
 from core.fetching.boards.common import (
     Board,
     PartialPull,
-    _get,
     iso_posted_timestamp,
+    paced_get,
     posting_from_listing,
     query_value,
     with_query_parameters,
@@ -57,7 +57,7 @@ def read_adp(url: str, company: str) -> list[JobPosting]:
     skip = 1
     while True:
         page_url = with_query_parameters(url, **{"$top": str(_ADP_PAGE), "$skip": str(skip)})
-        resp = adp_get(_get, page_url)
+        resp = adp_get(paced_get, page_url)
         assert resp is not None
         resp.raise_for_status()
         data = resp.json()
