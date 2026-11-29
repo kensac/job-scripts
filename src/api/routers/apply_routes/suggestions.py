@@ -226,7 +226,7 @@ async def suggest(body: SuggestBody, user: AuthedUser = Depends(require_user)) -
     skipped = never_filled(body.fields)
     fields = [f for f in body.fields if f.key not in skipped]
     if not fields:
-        _finish_suggestions(user.id, body, token, {}, {}, skipped)
+        _finish_suggestions(user.id, body, token, {}, {}, skipped, None)
         record_apply_event(
             "apply_ai_suggested", user, asked=0, answered=0, skipped=len(skipped), model=None
         )
@@ -253,7 +253,7 @@ async def suggest(body: SuggestBody, user: AuthedUser = Depends(require_user)) -
     if parsed is None:
         raise refuse(502, "NO_ANSWER", "the model returned no usable answer; try again")
     answers, raw = _match_suggested_answers(parsed, fields)
-    _finish_suggestions(user.id, body, token, answers, raw, skipped)
+    _finish_suggestions(user.id, body, token, answers, raw, skipped, cfg.model)
     record_apply_event(
         "apply_ai_suggested",
         user,
@@ -266,7 +266,13 @@ async def suggest(body: SuggestBody, user: AuthedUser = Depends(require_user)) -
 
 
 def _finish_suggestions(
-    user_id: int, body: SuggestBody, token: str | None, answers: dict, raw: dict, skipped: list[str]
+    user_id: int,
+    body: SuggestBody,
+    token: str | None,
+    answers: dict,
+    raw: dict,
+    skipped: list[str],
+    model: str | None,
 ) -> None:
     if body.fill_id is None or token is None:
         return
@@ -279,5 +285,6 @@ def _finish_suggestions(
         raw,
         skipped,
         review_only=body.review_only,
+        model=model,
     ):
         raise refuse(409, "ANSWER_CHANGED", "A newer edit or submission superseded this answer.")

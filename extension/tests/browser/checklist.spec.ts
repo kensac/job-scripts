@@ -31,6 +31,15 @@ test("a model answer waits in the checklist until the person reads it", async ({
   await list.getByRole("button", { name: "Portfolio URL looks right" }).click();
   await expect(list.getByRole("group", { name: "AI answers to check" })).toHaveCount(0);
   await expect(page.locator("#portfolio")).toHaveValue("https://alex.example.com");
+  // Saved with the fill at the revision read, not held in the panel.
+  await expect(page.locator("body")).toHaveAttribute("data-approved", JSON.stringify({ key: "portfolio", revision: 0 }));
+});
+
+test("an approval the API did not save leaves the answer to check", async ({ page }) => {
+  const list = await filled(page, "&ai=1&approve-error=1");
+  await list.getByRole("button", { name: "Portfolio URL looks right" }).click();
+  await expect(page.getByText("Could not save that approval. The answer stays on the list to check.")).toBeVisible();
+  await expect(list.getByRole("group", { name: "AI answers to check" }).getByRole("button", { name: "Portfolio URL Check answer" })).toBeVisible();
 });
 
 test("an answer the person typed over is no longer the model's to check", async ({ page }) => {

@@ -36,6 +36,12 @@ const request=async msg=>{
   if(new URLSearchParams(location.search).has('review-error')||document.body.dataset.reviewError)return {ok:false,status:503};
   return {ok:true,json:{id:1,job_id:20,submitted_at:null,fields:structuredClone(savedFields)}};
  }
+ if(msg.path==='user/apply/fills/1/answer/approve'){
+  document.body.dataset.approved=JSON.stringify(msg.body);
+  if(new URLSearchParams(location.search).has('approve-error'))return {ok:false,status:503};
+  const f=savedFields.find(f=>f.key===msg.body.key);f.approved_revision=msg.body.revision;(f.answer_history ||= []).push({kind:'approved',at:new Date().toISOString(),value:f.review_value??f.value,revision:msg.body.revision});
+  return {ok:true,json:{id:1,job_id:20,submitted_at:null,fields:structuredClone(savedFields)}};
+ }
  if(msg.path==='user/apply/fills/1/answer'){
   if(new URLSearchParams(location.search).has('save-error'))return {ok:false,status:503};
   const f=savedFields.find(f=>f.key===msg.body.key);

@@ -638,7 +638,11 @@ unsupported claim quoted, fits the posting, voice, length, and whether an
 empty answer was right) and adds measures no judge is needed for: empty
 answers, words, stock phrases, and reuse of the same sentences across
 answers. Run main and the branch on the same cases with different
-`--label`s and judge both runs in one call. It reads under a read-only
+`--label`s and judge both runs in one call. `cases --labelled` draws instead
+the drafts the person approved in the extension ("Looks right", an
+`approved` entry in the field's `answer_history`) or replaced with their own
+text, each case carrying its `label` (verdict, draft, reference, model), so a
+change can be read against what people actually kept. It reads under a read-only
 session and writes only files, so it runs inside `jobtracker-api` with a
 checkout's `src` on `PYTHONPATH`, where the provider keys are; its spend is
 in its files, not `model_calls`. Put the summary in the PR.
