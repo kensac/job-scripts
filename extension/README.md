@@ -171,6 +171,19 @@ moment the panel appears; `/user/apply/resolve` is the one that opens a fill.
 The answer is kept for the page rather than re-read on every repaint, and a
 late answer never paints over a fill the person has already started.
 
+## Moving the panel
+
+Drag the panel by the grip (⠿) or the brand beside it, minimised or not; with
+the grip focused, arrow keys move it and Shift moves it farther, and a screen
+reader hears where it went. Near an edge a dashed outline shows where it will
+snap, and it snaps there on release. It never leaves the window and is
+clamped again when the window resizes or zooms. Where you put it is kept per
+site across reloads and for the tab; Reset panel position (footer) returns it
+to the automatic corner, which avoids covering the page's Apply button. When
+a focused field (or one Find on page goes to) is under the panel, the panel
+tucks to the edge with an accent strip and a chevron showing, and comes back
+on hover or focus; without motion when reduced motion is set.
+
 ## Where the panel sits
 
 The panel is in a shadow root, and its host is a manual popover, so the

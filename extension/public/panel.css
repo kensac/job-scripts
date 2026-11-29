@@ -359,3 +359,28 @@
 #jt-apply .filled-list > summary .muted { font-size: 11px; }
 #jt-apply .filled-list[open] > summary { margin-bottom: 8px; }
 #jt-apply .filled-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* Moving the panel (ui/mover.js). The grip and the brand beside it carry the
+   move cursor; the grip takes focus and arrow keys. */
+#jt-apply [data-jt-drag] { cursor: move; touch-action: none; user-select: none; }
+#jt-apply .drag-handle { width: 24px; min-height: 32px; padding: 0; border-color: transparent; background: transparent; color: var(--x-ash); font-size: 16px; letter-spacing: -2px; }
+#jt-apply .drag-handle:hover { background: var(--x-wash); color: var(--x-ink); }
+#jt-apply.dragging { box-shadow: 0 18px 60px #0004; outline: 2px solid var(--x-accent-line); }
+#jt-apply.collapsed .brand .eyebrow { display: none; }
+/* Where a drop will snap, outlined while dragging. Outside #jt-apply, so it
+   takes the accent from a literal: the tokens live on the panel. */
+.jt-ghost { position: fixed; z-index: 2147483646; box-sizing: border-box; border: 2px dashed #533afd; border-radius: 14px; background: #533afd14; pointer-events: none; }
+.jt-ghost[hidden] { display: none; }
+.jt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Tucked aside when it would cover the field in focus: a strip stays on
+   screen with the accent edge, and hover or focus brings it back. */
+#jt-apply.tucked { transform: translateX(var(--jt-tuck, 0)); opacity: 0.92; }
+#jt-apply.tucked::after { content: ""; position: absolute; top: 0; bottom: 0; width: 4px; background: var(--x-accent); }
+#jt-apply.tucked[data-jt-tuck="right"]::after { left: 0; border-radius: 14px 0 0 14px; }
+#jt-apply.tucked[data-jt-tuck="left"]::after { right: 0; border-radius: 0 14px 14px 0; }
+#jt-apply.tucked::before { position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 20px; height: 40px; margin-top: -20px; border-radius: 6px; background: var(--x-accent); color: var(--x-on-accent); font-size: 16px; }
+#jt-apply.tucked[data-jt-tuck="left"]::before { content: "›"; right: 6px; }
+#jt-apply.tucked[data-jt-tuck="right"]::before { content: "‹"; left: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  #jt-apply:not(.dragging) { transition: transform 160ms ease, opacity 160ms ease; }
+}
