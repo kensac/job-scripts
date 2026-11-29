@@ -21,19 +21,17 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 AUTHENTIK_URL = os.environ.get("AUTHENTIK_URL", "").rstrip("/")
-
-
 AUTHENTIK_INVITE_TOKEN = os.environ.get("AUTHENTIK_INVITE_TOKEN", "")
-
-
 AUTHENTIK_INVITE_FLOW = os.environ.get("AUTHENTIK_INVITE_FLOW", "jobtracker-enrollment")
-
-
 # The invite service account can't read flows (403 by design), so the flow is
 # addressed by its UUID, not resolved by slug.
 AUTHENTIK_INVITE_FLOW_PK = os.environ.get(
     "AUTHENTIK_INVITE_FLOW_PK", "ecb38a8d-47a5-4eb5-afd1-fb2a480d144e"
 )
+
+# How long an emailed invitation link stays usable.
+_INVITE_LIFETIME = datetime.timedelta(days=7)
+_AUTHENTIK_TIMEOUT_SECONDS = 15
 
 
 def _invitation_service_is_configured() -> bool:
@@ -44,7 +42,7 @@ def _invitation_api_client():
     return httpx.Client(
         base_url=f"{AUTHENTIK_URL}/api/v3",
         headers={"Authorization": f"Bearer {AUTHENTIK_INVITE_TOKEN}"},
-        timeout=15,
+        timeout=_AUTHENTIK_TIMEOUT_SECONDS,
     )
 
 
@@ -71,13 +69,14 @@ def create_invite(body: InviteBody, user: AuthedUser = Depends(require_admin)) -
     if not _invitation_service_is_configured():
         raise refuse(503, "INVITES_NOT_CONFIGURED", "authentik invite env missing")
     email = body.email.strip().lower()
-    expires = (datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=7)).isoformat()
+    now = datetime.datetime.now(datetime.UTC)
+    expires = (now + _INVITE_LIFETIME).isoformat()
     slug = re.sub(r"[^a-z0-9]+", "-", email).strip("-")
     with _invitation_api_client() as invitation_client:
         response = invitation_client.post(
             "/stages/invitation/invitations/",
             json={
-                "name": f"jobtracker-{slug}-{int(datetime.datetime.now(datetime.UTC).timestamp())}",
+                "name": f"jobtracker-{slug}-{int(now.timestamp())}",
                 "expires": expires,
                 "fixed_data": {"email": email},
                 "single_use": True,
