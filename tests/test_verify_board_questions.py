@@ -18,6 +18,7 @@ from core.answers import joint_question_key
 from core.store import decided_custom_urls
 from tasks import verify
 from tasks.verification import new_postings
+from tests.config_support import write_config
 from tests.factories import make_batch_result
 from tests.verification_support import BOARD_PROMPT, published_board_for_source
 from tests.verification_support import submitted as submitted
@@ -69,10 +70,7 @@ async def test_switched_off_asks_no_board(f, submitted):
     source = f.make_source("joint-src-off")
     published_board_for_source(f, source)
     f.make_ready_job(source=source, closed="", clearance="")
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('verify_answers_board_questions', 'false') "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
+    write_config("verify_answers_board_questions", False)
 
     await _sweep(f)
 
