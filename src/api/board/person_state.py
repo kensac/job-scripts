@@ -75,34 +75,42 @@ def write_board_row(user_id: int, job_id: int, patch: dict, *, publish: bool = T
     day_given = "date_applied" in fields
     day = fields.pop("date_applied", None)
     autofilled = {}
-    existing = None
-    if "status" in fields:
-        existing = db.query_one(
-            "SELECT status FROM user_jobs WHERE user_id = %s AND job_id = %s",
-            (user_id, job_id),
-        )
-    # Moving a row into an applied status dates its application once, so
-    # nobody has to fill the day in by hand.
-    if fields.get("status") in applications.APPLIED_STATUSES and not day_given:
-        if applications.board_day(user_id, job_id) is None:
-            # UTC, not the container's local date. The containers run
-            # TZ=America/New_York, so date.today() silently decided
-            # "today" in Eastern for every user regardless of theirs.
-            day = datetime.datetime.now(datetime.UTC).date()
-            day_given = True
-            autofilled["date_applied"] = day.isoformat()
-    if "status" in fields:
-        old_status = existing["status"] if existing else None
-        if (old_status or "") != (fields["status"] or ""):
-            db.execute(
-                "INSERT INTO user_job_history (user_id, job_id, old_status, new_status) "
-                "VALUES (%s, %s, %s, %s)",
-                (user_id, job_id, old_status, fields["status"]),
-            )
     insert_cols = "".join(f", {key}" for key in fields)
     insert_vals = "".join(f", %({key})s" for key in fields)
     cols = "".join(f"{key} = %({key})s, " for key in fields)
+    # One transaction from reading the old status to writing the new one: the
+    # history row stands or falls with the write it records, and the row lock
+    # makes a concurrent writer wait and then read the status this one left.
     with db.transaction():
+        if "status" in fields:
+            # A row that does not exist yet has nothing to lock, so it is
+            # made first; a concurrent writer waits on its key instead.
+            db.execute(
+                "INSERT INTO user_jobs (user_id, job_id) VALUES (%s, %s) "
+                "ON CONFLICT (user_id, job_id) DO NOTHING",
+                (user_id, job_id),
+            )
+            existing = db.query_one(
+                "SELECT status FROM user_jobs WHERE user_id = %s AND job_id = %s FOR UPDATE",
+                (user_id, job_id),
+            )
+            old_status = existing["status"] if existing else None
+            if (old_status or "") != (fields["status"] or ""):
+                db.execute(
+                    "INSERT INTO user_job_history (user_id, job_id, old_status, new_status) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (user_id, job_id, old_status, fields["status"]),
+                )
+        # Moving a row into an applied status dates its application once, so
+        # nobody has to fill the day in by hand.
+        if fields.get("status") in applications.APPLIED_STATUSES and not day_given:
+            if applications.board_day(user_id, job_id) is None:
+                # UTC, not the container's local date. The containers run
+                # TZ=America/New_York, so date.today() silently decided
+                # "today" in Eastern for every user regardless of theirs.
+                day = datetime.datetime.now(datetime.UTC).date()
+                day_given = True
+                autofilled["date_applied"] = day.isoformat()
         written = db.query_one(
             f"""
             INSERT INTO user_jobs (user_id, job_id, person_touched_at{insert_cols})
