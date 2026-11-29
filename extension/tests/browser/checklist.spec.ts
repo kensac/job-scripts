@@ -38,6 +38,18 @@ test("an answer the person typed over is no longer the model's to check", async 
   await expect(list.getByRole("group", { name: "AI answers to check" })).toHaveCount(0);
 });
 
+test("a select still on its placeholder is blank, whatever its text says", async ({ page }) => {
+  const list = await filled(page, "&select=1&required=authorization");
+  const required = list.getByRole("group", { name: "Required and blank" });
+  await expect(required.getByRole("button", { name: "Work authorization Required" })).toBeVisible();
+  // Keys, not selectOption: a script-set value raises no trusted event, and
+  // the panel follows the person's own edits.
+  await page.locator("#authorization").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("#authorization")).toHaveValue("yes");
+  await expect(list.getByRole("group", { name: "Required and blank" })).toHaveCount(0);
+});
+
 test("progress follows the form as the person fills it", async ({ page }) => {
   const list = await filled(page, "&required=portfolio");
   await page.locator("#portfolio").fill("https://example.com/portfolio");

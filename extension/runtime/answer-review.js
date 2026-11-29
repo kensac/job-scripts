@@ -53,7 +53,11 @@ export function createApplicationReview({ state, render, on, api, surface, opera
       fields: state.fill.fields.map(entry => {
         const saved = state.reviewState?.fields.find(f => f.key === entry.key) || entry;
         const field = fieldByKey(entry.key);
-        const current = String((field && reader.current(field)) || "");
+        // A native select still on its placeholder option ("No answer",
+        // "Select...") reads as that option's text but holds no answer: its
+        // value is empty, which is what the form submits.
+        const select = [field?._ctl, field?._el].find((node) => node?.tagName === "SELECT");
+        const current = select && select.value === "" ? "" : String((field && reader.current(field)) || "");
         const node = field && (field._el || field._ctl || field._box || fieldContainer(field));
         return { key: entry.key, label: entry.label || entry.key, kind: entry.kind, current,
           required: field?.required === true, present: !!node?.isConnected,
