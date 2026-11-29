@@ -1,11 +1,12 @@
-"""Getting a posting page, and knowing what the page is.
+"""Getting a posting's listing and page, and knowing what the page is.
 
-`boards` selects listing formats and groups their provider fetchers;
-`ats` selects posting detail resolvers grouped by provider; `scrape`
-is the browser of last resort; `forms` and `urls` say which url a posting is
-stored under and which page is its application form; `listings` and `posting`
-are the shapes a pull returns.
-
-Grouped because "how did we get this text" was seven modules at one level, and
-the order they are tried in is the thing worth reading in one place.
+`boards` pulls a source's listings, one fetcher per board format chosen by
+the listings URL; `listings` handles the feeds with no board format (JSON,
+Airtable, Jobright). `ats` resolves one posting's detail from its applicant
+tracking system, and `scrape` is the browser fetch under the cheaper tiers
+(the order is in `api.fetching`). `client` is the shared HTTP session,
+`hosts` and `urls` say which host and which canonical URL a posting has,
+`redirects` follows shortener links to the posting, `forms` reads an
+application form's questions, and `posting` is the shape every fetcher
+returns.
 """
