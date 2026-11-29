@@ -13,6 +13,10 @@ TEXT_PART_CHARS = 32_768
 def store_text(
     user_id: int, fragments: Iterable[str], *, allow_blank: bool = False
 ) -> tuple[uuid.UUID, int]:
+    """Store the text, in order, as a new ready version of parts of
+    TEXT_PART_CHARS each (the last may be shorter). Returns the version id and
+    its length in characters. Refuses text with nothing but whitespace unless
+    `allow_blank`."""
     version_id = uuid.uuid4()
     db.execute(
         "INSERT INTO resume_text_versions (id, user_id) VALUES (%s, %s)",
@@ -54,6 +58,8 @@ def store_text(
 
 
 def text_prefix(version_id: uuid.UUID, max_chars: int) -> str:
+    """The version's first `max_chars` characters, reading only the parts
+    they span."""
     parts: list[str] = []
     remaining = max_chars
     index = 0
