@@ -15692,7 +15692,7 @@
     "/v1/admin/source-requests": {
       "get": {
         "summary": "List Source Requests",
-        "description": "The `first` requests after the cursor `after`. Without either, `limit`\nand `offset` page the same order for the client that still sends them.",
+        "description": "The `first` requests after the cursor `after`.",
         "operationId": "list_source_requests_v1_admin_source_requests_get",
         "parameters": [
           {
@@ -15724,18 +15724,11 @@
           {
             "name": "first",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "maximum": 500,
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
               "title": "First"
             }
           },
@@ -15753,26 +15746,6 @@
                 }
               ],
               "title": "After"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 0,
-              "title": "Offset"
             }
           },
           {
@@ -16749,24 +16722,17 @@
     "/v1/admin/users": {
       "get": {
         "summary": "List Users",
-        "description": "The `first` people after the cursor `after`. Without either, `limit`\nand `offset` page the same order for the client that still sends them.",
+        "description": "The `first` people after the cursor `after`.",
         "operationId": "list_users_v1_admin_users_get",
         "parameters": [
           {
             "name": "first",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "maximum": 500,
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
               "title": "First"
             }
           },
@@ -16820,26 +16786,6 @@
                 }
               ],
               "title": "Ids"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 0,
-              "title": "Offset"
             }
           },
           {
@@ -56249,21 +56195,6 @@
           "total_count": {
             "type": "integer",
             "title": "Total Count"
-          },
-          "rows": {
-            "items": {
-              "$ref": "#/components/schemas/RequestedSource"
-            },
-            "type": "array",
-            "title": "Rows"
-          },
-          "has_more": {
-            "type": "boolean",
-            "title": "Has More"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
           }
         },
         "type": "object",
@@ -56272,13 +56203,10 @@
           "filterable",
           "nodes",
           "page_info",
-          "total_count",
-          "rows",
-          "has_more",
-          "total"
+          "total_count"
         ],
         "title": "RequestedSources",
-        "description": "A connection (api.connections), newest request first. `total_count`\ncounts the whole selection, not the page. The Requests badge once showed\nthe page size as the queue count.\n\n`rows`, `has_more` and `total` are the same page under the offset paging\nthis route used to serve, kept while the deployed admin pages read them.\nThey go once those pages read the connection."
+        "description": "A connection (api.connections), newest request first. `total_count`\ncounts the whole selection, not the page. The Requests badge once showed\nthe page size as the queue count."
       },
       "ResolveAction": {
         "properties": {
@@ -62195,17 +62123,6 @@
             "type": "integer",
             "title": "Total Count"
           },
-          "users": {
-            "items": {
-              "$ref": "#/components/schemas/UserLedgerRow"
-            },
-            "type": "array",
-            "title": "Users"
-          },
-          "has_more": {
-            "type": "boolean",
-            "title": "Has More"
-          },
           "sort": {
             "type": "string",
             "title": "Sort"
@@ -62237,15 +62154,13 @@
           "nodes",
           "page_info",
           "total_count",
-          "users",
-          "has_more",
           "sort",
           "dir",
           "sorts",
           "sortable"
         ],
         "title": "UserLedger",
-        "description": "A connection (api.connections), in the order of the sort stack and\nthen id. `sort`, `dir` and `sorts` echo the sort that was applied and\n`sortable` enumerates the keys, so the page renders the active sort\nwithout duplicating the default and never has to guess what it may ask\nfor.\n\n`users` and `has_more` are the same page under the offset paging this\nroute used to serve, kept while the deployed admin pages read them. They\ngo once those pages read the connection."
+        "description": "A connection (api.connections), in the order of the sort stack and\nthen id. `sort`, `dir` and `sorts` echo the sort that was applied and\n`sortable` enumerates the keys, so the page renders the active sort\nwithout duplicating the default and never has to guess what it may ask\nfor."
       },
       "UserLedgerRow": {
         "properties": {

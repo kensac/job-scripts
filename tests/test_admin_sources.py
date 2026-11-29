@@ -45,18 +45,13 @@ def test_admin_source_requests_are_a_connection(client, admin_headers, user_head
     )
     assert other.status_code == 400
 
-    # The deployed admin pages still page by offset until they read the
-    # connection; the same order serves them.
-    legacy = client.get(
+    # No default page size: the client names how many it shows.
+    unsized = client.get(
         "/v1/admin/source-requests",
         params={"status": "open", "limit": 2, "offset": 2},
         headers=admin_headers,
-    ).json()
-    assert [r["url"] for r in legacy["rows"]] == [
-        "https://board1.example.com",
-        "https://board0.example.com",
-    ]
-    assert legacy["has_more"] is False and legacy["total"] == 4
+    )
+    assert unsized.status_code == 422
 
 
 def test_delete_source_refuses_while_in_use_then_succeeds(client, admin_headers):
