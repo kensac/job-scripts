@@ -24,12 +24,14 @@ from core.shapes import REQUIREMENTS_TASK
 from core.store import AI_ELIGIBLE_JOB, CONTENT_LATERAL
 from tasks.derivations.sweep import Derivation, Row
 
+# Invalid stored bounds need fresh extraction even when the source is unchanged.
+_INVALID_YEARS = "(r.yoe_min < 0 OR r.yoe_max < 0)"
+
 # Postings never extracted, plus postings whose page has been scraped again
 # since they were.
 #
-# Scoped to postings a person can reach. This sweep started from every url
-# with an ai_queries row, so a job kept being re-read for as long as it
-# existed, whether or not anyone had enabled its board.
+# Scoped to postings a person can reach, so a job is not re-read for as long
+# as it exists whether or not anyone has enabled its board.
 #
 # A url with NO job row stays in, and the LEFT JOIN is what keeps it. This
 # sweep is url-keyed on purpose: a fifth of the corpus is postings whose job
@@ -47,9 +49,6 @@ from tasks.derivations.sweep import Derivation, Row
 # `stored_hash` rides along so the handler can tell a re-scrape that changed the
 # page from one that did not. An identical re-scrape refreshes the id and pays
 # for nothing.
-# Invalid stored bounds need fresh extraction even when the source is unchanged.
-_INVALID_YEARS = "(r.yoe_min < 0 OR r.yoe_max < 0)"
-
 _CANDIDATES = f"""
     WITH current_row AS (
         SELECT c.url, q.content_row_id
