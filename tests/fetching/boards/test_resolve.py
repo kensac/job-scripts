@@ -552,3 +552,19 @@ def test_a_platform_link_whose_tenant_only_its_page_names_is_followed(web):
         "clearcompany",
         "linked page",
     )
+
+
+def test_a_link_that_lands_on_a_platforms_own_site_names_no_board(web):
+    pages, _ = web
+    # citrine.io carries a bare ats.rippling.com link, which redirects to
+    # Rippling's marketing pages; those link Rippling's own YC board.
+    pages["https://acme.com/careers"] = Page(
+        '<link rel="preconnect" href="https://ats.rippling.com">'
+    )
+    pages["https://ats.rippling.com"] = Page(
+        '<a href="https://www.ycombinator.com/companies/rippling/jobs">Careers</a>',
+        url="https://www.rippling.com/products/hr/recruiting",
+    )
+    pages["https://www.ycombinator.com/companies/rippling/jobs"] = Page("unused")
+    found = resolve_board("https://acme.com/careers", "Acme")
+    assert (found.listings_url, found.reason) == (None, Reason.NO_ATS)
