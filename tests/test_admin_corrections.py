@@ -14,7 +14,7 @@ import pytest
 
 from api import db
 from tests import mail_log
-from tests.conftest import _auth_headers
+from tests.auth_support import auth_headers
 from tests.factories import user_id_for_subject
 
 
@@ -41,7 +41,7 @@ def _owner_with_message(f) -> tuple[int, int, int]:
 
 @pytest.fixture
 def admin(client):
-    headers = _auth_headers("corr-admin", "corradmin@example.com", ["infra-admins"])
+    headers = auth_headers("corr-admin", "corradmin@example.com", ["infra-admins"])
     assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
     uid = user_id_for_subject("corr-admin")
     return headers, uid
@@ -141,7 +141,7 @@ def test_reverting_restores_the_models_answer_and_records_the_actor(client, admi
 
 
 def test_an_ordinary_user_cannot_reach_the_admin_tools(client, f):
-    headers = _auth_headers("plain-user", "plain@example.com", ["jobtracker-users-internal"])
+    headers = auth_headers("plain-user", "plain@example.com", ["jobtracker-users-internal"])
     assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
     _uid, _app_id, msg_id = _owner_with_message(f)
 
