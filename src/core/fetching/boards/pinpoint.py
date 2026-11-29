@@ -18,7 +18,7 @@ from core.fetching.posting import JobPosting
 _PINPOINT_SECTIONS = ("key_responsibilities", "skills_knowledge_expertise", "benefits")
 
 
-def _pinpoint(url: str, company: str) -> list[JobPosting]:
+def read_pinpoint(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.pinpointhq.com/postings.json
 
     One JSON reply of every open posting with its whole text, unpaged, with

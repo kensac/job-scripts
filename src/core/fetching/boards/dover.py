@@ -70,7 +70,7 @@ def dover_board_of(url: str) -> tuple[Board, ...]:
     return ()
 
 
-def _dover(url: str, company: str) -> list[JobPosting]:
+def read_dover(url: str, company: str) -> list[JobPosting]:
     """GET https://app.dover.com/api/v1/careers-page/{client id}/jobs?offset=&limit=
 
     The call the careers page makes, paged by `offset` and `limit` with a

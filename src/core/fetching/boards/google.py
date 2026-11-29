@@ -15,7 +15,7 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 
-def _google(url: str, company: str) -> list[JobPosting]:
+def read_google(url: str, company: str) -> list[JobPosting]:
     """GET https://www.google.com/about/careers/applications/jobs/feed.xml
 
     One document holds every open posting with its whole text: 3,758 on

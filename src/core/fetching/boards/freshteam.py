@@ -33,7 +33,7 @@ def freshteam_board_of(url: str) -> tuple[Board, ...]:
     return (Board(f"https://{host}{FRESHTEAM_FEED}", tenant),)
 
 
-def _freshteam(url: str, company: str) -> list[JobPosting]:
+def read_freshteam(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.freshteam.com/hire/widgets/jobs.json
 
     The careers widget's feed: every posting the portal lists in one unpaged

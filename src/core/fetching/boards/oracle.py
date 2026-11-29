@@ -17,7 +17,7 @@ from core.fetching.posting import JobPosting
 _ORACLE_PAGE = 200
 
 
-def _oracle(url: str, company: str) -> list[JobPosting]:
+def read_oracle(url: str, company: str) -> list[JobPosting]:
     """GET https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?siteNumber=CX_1
 
     The site number on the listings URL is the one in the tenant's own posting

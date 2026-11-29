@@ -38,7 +38,7 @@ _GOLDMAN_QUERY = """query GetRoles($searchQueryInput: RoleSearchQueryInput!) {
 }"""
 
 
-def _goldman(url: str, company: str) -> list[JobPosting]:
+def read_goldman(url: str, company: str) -> list[JobPosting]:
     """POST https://api-higher.gs.com/gateway/api/v1/graphql, the roleSearch
     behind higher.gs.com, unauthenticated.
 

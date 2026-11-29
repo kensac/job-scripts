@@ -8,7 +8,7 @@ import pytest
 
 from core.fetching import boards
 from core.fetching.boards.common import PartialPull
-from core.fetching.boards.recruitcrm import _recruitcrm, recruitcrm_board_of
+from core.fetching.boards.recruitcrm import read_recruitcrm, recruitcrm_board_of
 
 _URL = "https://recruitcrm.io/jobs/NOW_CFO_jobs"
 _LIST = "https://albatross.recruitcrm.io/v1/external-pages/jobs-by-account/get"
@@ -78,7 +78,7 @@ def _serve(monkeypatch, *bodies: dict):
 
 def test_recruitcrm_reads_to_an_empty_page(monkeypatch):
     asked = _serve(monkeypatch, _page(_CONTROLLER), _page(_SALT_LAKE), _page())
-    hanover, salt_lake = _recruitcrm(_URL, "NOW CFO")
+    hanover, salt_lake = read_recruitcrm(_URL, "NOW CFO")
     assert [url for url, _ in asked] == [_LIST] * 3
     assert asked[0][1]["params"] == {"account": "NOW_CFO_jobs", "batch": "true"}
     assert asked[0][1]["headers"] == {"Origin": "https://recruitcrm.io"}
@@ -93,19 +93,19 @@ def test_recruitcrm_reads_to_an_empty_page(monkeypatch):
 
 def test_recruitcrm_empty_board_is_empty(monkeypatch):
     _serve(monkeypatch, _page())
-    assert _recruitcrm("https://recruitcrm.io/jobs/Terra_Careers", "Terra") == []
+    assert read_recruitcrm("https://recruitcrm.io/jobs/Terra_Careers", "Terra") == []
 
 
 def test_recruitcrm_unknown_page_fails_the_pull(monkeypatch):
     _serve(monkeypatch, _FAIL)
     with pytest.raises(ValueError):
-        _recruitcrm("https://recruitcrm.io/jobs/No_Such_Page", "Nobody")
+        read_recruitcrm("https://recruitcrm.io/jobs/No_Such_Page", "Nobody")
 
 
 def test_recruitcrm_repeated_row_is_a_partial_pull(monkeypatch):
     _serve(monkeypatch, _page(_CONTROLLER), _page(_CONTROLLER, _SALT_LAKE))
     with pytest.raises(PartialPull) as pulled:
-        _recruitcrm(_URL, "NOW CFO")
+        read_recruitcrm(_URL, "NOW CFO")
     assert [p.url for p in pulled.value.postings] == [
         "https://recruitcrm.io/apply/17956496759020157997grb"
     ]

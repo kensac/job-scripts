@@ -15,7 +15,7 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 
-def _gem(url: str, company: str) -> list[JobPosting]:
+def read_gem(url: str, company: str) -> list[JobPosting]:
     """GET https://api.gem.com/job_board/v0/{board}/job_posts/
 
     One reply holds every published posting with its text; there is no

@@ -52,7 +52,7 @@ def _join_page(url: str, page: int) -> dict:
     return jobs
 
 
-def _join(url: str, company: str) -> list[JobPosting]:
+def read_join(url: str, company: str) -> list[JobPosting]:
     """GET https://join.com/companies/{slug}?page={n}
 
     The company page's own data: every published posting, a page at a time,
