@@ -188,11 +188,11 @@ def _newest_urls(offset: int, limit: int, verdict: str | None = None) -> list[st
     """With a verdict, a url is kept only when it holds that verdict, checked
     against its whole history; the window widens until the page is full."""
     want = offset + limit
-    n = max(want * 4, 200)
+    window = max(want * 4, 200)
     checked: set[str] = set()
     held: set[str] = set()
     while True:
-        rows = db.query(_NEWEST_ROWS, {"n": n})
+        rows = db.query(_NEWEST_ROWS, {"n": window})
         urls = list(dict.fromkeys(r["url"] for r in rows))
         if verdict is not None:
             # A wider window repeats the narrower one; each url is checked once.
@@ -207,9 +207,9 @@ def _newest_urls(offset: int, limit: int, verdict: str | None = None) -> list[st
             )
             checked.update(unchecked)
             urls = [url for url in urls if url in held]
-        if len(urls) >= want or len(rows) < n:
+        if len(urls) >= want or len(rows) < window:
             return urls[offset:want]
-        n *= 4
+        window *= 4
 
 
 _RECENT_POSTINGS = f"""
@@ -252,54 +252,54 @@ def list_jobs(
     user: AuthedUser = Depends(require_admin),
 ) -> CheckedPostings:
     paging = pagination.Page.from_params(page, page_size, maximum=500)
-    sub = ["url IS NOT NULL"]
+    ledger_filters = ["url IS NOT NULL"]
     params: dict = {}
     wanted_sources = params_.csv(sources)
     if wanted_sources:
         # Same shape as _query_filter_clause(): ai_queries is keyed by url and source lives on
         # the job, so a subquery keeps this composable with the count and page
         # queries below rather than making every other filter ambiguous.
-        sub.append("url IN (SELECT url FROM jobs WHERE source = ANY(%(sources)s))")
+        ledger_filters.append("url IN (SELECT url FROM jobs WHERE source = ANY(%(sources)s))")
         params["sources"] = wanted_sources
     if q:
-        sub.append(
+        ledger_filters.append(
             "(url LIKE %(q)s OR company LIKE %(q)s OR job_title LIKE %(q)s OR reason LIKE %(q)s)"
         )
         params["q"] = f"%{q}%"
     if config:
-        sub.append("config_name = %(config)s")
+        ledger_filters.append("config_name = %(config)s")
         params["config"] = config
     having = _VERDICT_HAVING.get(verdict or "", "")
     # The count below wraps this, and the planner drops a subquery output
     # nobody reads, so the streak is paid for only on the page.
-    base = f"""
+    rollup = f"""
         SELECT url, {_POSTING_TOTALS},
             (SELECT streak.failures FROM ({_URL_STREAK}) streak) AS content_failures
         FROM ledger_rows
-        WHERE url IN (SELECT url FROM ledger_rows WHERE {" AND ".join(sub)})
+        WHERE url IN (SELECT url FROM ledger_rows WHERE {" AND ".join(ledger_filters)})
         GROUP BY url
         {having}
     """
     sorts = sorting.parse(sort, dir, _POSTING_SORT_EXPRESSIONS, "last_seen")
     page_params = {**params, "limit": paging.size, "offset": paging.offset}
-    if len(sub) == 1 and sorts == [{"key": "last_seen", "dir": "desc"}]:
+    if len(ledger_filters) == 1 and sorts == [{"key": "last_seen", "dir": "desc"}]:
         # Walk the time index to find the page, then read history only for
         # those URLs. created_at is NOT NULL, so DESC has the same ordering
         # as DESC NULLS LAST and can use the existing index backwards.
         # The id tiebreaker selects one row when a URL has equal timestamps;
         # every check still contributes to that URL's reported totals.
-        known = verdict if verdict in _VERDICT_HOLDS else None
+        verdict_tab = verdict if verdict in _VERDICT_HOLDS else None
         total = (
             _checked_urls.get()
-            if known is None
-            else _verdict_totals.get(known, lambda: _verdict_total(known))
+            if verdict_tab is None
+            else _verdict_totals.get(verdict_tab, lambda: _verdict_total(verdict_tab))
         )
-        urls = _newest_urls(paging.offset, paging.size, known)
+        urls = _newest_urls(paging.offset, paging.size, verdict_tab)
         rows = db.query(_RECENT_POSTINGS, {"urls": urls}) if urls else []
     else:
-        total = _count(f"SELECT COUNT(*) AS c FROM ({base}) sub", params)
+        total = _count(f"SELECT COUNT(*) AS c FROM ({rollup}) sub", params)
         rows = db.query(
-            f"{base} ORDER BY {sorting.clause(sorts, _POSTING_SORT_EXPRESSIONS)}, url "
+            f"{rollup} ORDER BY {sorting.clause(sorts, _POSTING_SORT_EXPRESSIONS)}, url "
             "LIMIT %(limit)s OFFSET %(offset)s",
             page_params,
         )
