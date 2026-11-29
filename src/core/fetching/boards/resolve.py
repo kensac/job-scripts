@@ -177,9 +177,10 @@ _POWERED_BY = ("www.teamtailor.com",)
 # A platform's own site, by the first label of the host: its marketing site,
 # its app, its marketing pages. A URL there is not a customer's board.
 _PLATFORM_SITES = frozenset({"www", "app", "info"})
-# A path that asks for credentials.
+# A path that asks for credentials. A password field on the page is not
+# one: 240 of the 250 careers pages it flagged on 2026-11-28 were plain
+# careers pages carrying a site login or form widget.
 _LOGIN_PATH = re.compile(r"log-?in|sign-?in|sign_in|/auth\b|/sso\b|dashboard", re.IGNORECASE)
-_PASSWORD_FIELD = re.compile(r"""type\s*=\s*["']?password""", re.IGNORECASE)
 # Every absolute or protocol-relative URL in a page, after entity and JSON
 # unescaping. Hosts need a dot, so a `// comment` is not a URL.
 _PAGE_URL = re.compile(
@@ -438,7 +439,7 @@ def _from_page(url: str, company: str) -> Resolution:
     if unsupported:
         return Resolution(url, reason=Reason.UNSUPPORTED, detail=unsupported)
     landed = urlparse(final)
-    if _LOGIN_PATH.search(f"{landed.path}?{landed.query}") or _PASSWORD_FIELD.search(text):
+    if _LOGIN_PATH.search(f"{landed.path}?{landed.query}"):
         return Resolution(url, reason=Reason.LOGIN, detail=final)
     if _on(landed.netloc, _PLATFORM_DOMAINS):
         return Resolution(url, reason=Reason.PLATFORM_NO_TENANT, detail=final)

@@ -356,3 +356,11 @@ def test_a_string_that_only_looks_like_a_url_is_skipped(web):
     )
     pages["https://boards-api.greenhouse.io/v1/boards/acme/jobs"] = _json(_GREENHOUSE_JOBS)
     assert resolve_board("https://acme.com/careers").format == "greenhouse"
+
+
+def test_a_careers_page_with_a_site_login_widget_is_not_a_login_page(web):
+    pages, _ = web
+    pages["https://acme.com/careers"] = Page(
+        "<p>We are hiring.</p><form><input type='password' name='pw'></form>"
+    )
+    assert resolve_board("https://acme.com/careers").reason == Reason.NO_ATS
