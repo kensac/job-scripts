@@ -198,7 +198,7 @@ def _in_memory_object_storage(monkeypatch):
     import types
 
     import core.payloads.objects
-    from tests.factories import ObjectClient
+    from tests.payload_store_support import ObjectClient
 
     client = ObjectClient()
     for name in ("ENDPOINT", "REGION", "BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"):

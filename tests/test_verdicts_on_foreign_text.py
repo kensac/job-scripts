@@ -6,26 +6,17 @@ from __future__ import annotations
 
 import asyncio
 
-import pytest
-
 from api import db
 from api.ai import verdicts
 from core import latest_posting_checks, page_fetches, verdict_reads
-from core.payloads.objects import PayloadStore
 from tasks import page_text_judging
-from tests.factories import ObjectClient, make_task
+from tests.factories import make_task
+from tests.payload_store_support import objects as objects
 
 NOTICE = (
     "English\nWorkday is currently unavailable.\nWe are experiencing a service interruption.\n"
     "Your service will be restored as quickly as possible. " * 4
 )
-
-
-@pytest.fixture
-def objects(monkeypatch):
-    held = PayloadStore(ObjectClient(), "test-payloads")
-    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: held)
-    return held
 
 
 def _notice_for(f, title: str) -> tuple[str, int]:

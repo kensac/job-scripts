@@ -10,9 +10,8 @@ import pytest
 from api import db
 from core.payloads import listings
 from core.payloads.listings import COLUMNS, migrate, resolve
-from core.payloads.objects import PayloadStore
-from tests.factories import ObjectClient
-from tests.test_listings import LISTED, LONG_RAW, LONG_TEXT, _ingest
+from tests.listings_support import LISTED, LONG_RAW, LONG_TEXT, ingest_listed
+from tests.payload_store_support import objects as objects
 
 TEXTED = [
     dataclasses.replace(LISTED[0], description=LONG_TEXT, raw=LONG_RAW),
@@ -22,19 +21,12 @@ TEXTED = [
 
 
 @pytest.fixture
-def objects(monkeypatch):
-    store = PayloadStore(ObjectClient(), "test-payloads")
-    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: store)
-    return store
-
-
-@pytest.fixture
 def inline(monkeypatch, f, objects):
     """Three rows written inline, as a pull during an outage or before the
     reference writer leaves them; every row exactly as stored."""
     f.make_source("acme")
     objects.client.fail_put = True
-    _ingest(monkeypatch, f, TEXTED)
+    ingest_listed(monkeypatch, f, TEXTED)
     objects.client.fail_put = False
     return _rows()
 
