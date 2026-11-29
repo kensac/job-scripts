@@ -16,7 +16,7 @@ from core.fetching.hosts import EIGHTFOLD_PCSX, EIGHTFOLD_V2
 from core.fetching.posting import JobPosting
 
 
-def _eightfold(url: str, company: str) -> list[JobPosting]:
+def read_eightfold(url: str, company: str) -> list[JobPosting]:
     """GET https://{host}/api/pcsx/search?domain={domain}
     or  https://{host}/api/apply/v2/jobs?domain={domain}
 

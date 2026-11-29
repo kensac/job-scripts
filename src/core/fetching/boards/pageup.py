@@ -16,7 +16,7 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 # The external careers site's feed. /ci/ is the internal site's.
-_PAGEUP_FEED = re.compile(r"/\d+/cw/[a-z-]+/rss/?")
+PAGEUP_FEED = re.compile(r"/\d+/cw/[a-z-]+/rss/?")
 PAGEUP_HOST = "careers.pageuppeople.com"
 # Any page of an external careers site: /{instance}/cw/{language}/...
 _PAGEUP_SITE = re.compile(r"/(\d+)/cw/([a-z-]+)(?:/.*)?")
@@ -24,7 +24,7 @@ _JOB = "{http://pageuppeople.com/}"
 _ATOM = "{http://www.w3.org/2005/Atom}"
 
 
-def _pageup(url: str, company: str) -> list[JobPosting]:
+def read_pageup(url: str, company: str) -> list[JobPosting]:
     """GET https://careers.pageuppeople.com/{instance}/cw/{language}/rss
 
     One RSS document of every posting on the external careers site, each

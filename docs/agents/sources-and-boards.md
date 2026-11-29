@@ -12,7 +12,7 @@ returning the same `JobPosting` as the rest.
 
 **Keep board format identity and its rules together.**
 `core/fetching/boards/formats.py` owns each `BoardFormat`: its listings URL
-matcher, fetcher, whether the source must name its company, and whether a
+matcher, reader, whether the source must name its company, and whether a
 complete pull can mark absent postings unlisted. Resolve the format once with
 `boards.format_for_url` when a caller needs a rule; do not keep a second
 provider-name list at a call site. `core/fetching/boards/__init__.py` keeps
@@ -151,21 +151,21 @@ posting for posting on 16 tenants on 2026-10-05.
 empty query by score and page views, every posting ties, and its 20 shards
 break the tie differently per request: a `from`/`size` walk of 2,002 postings
 returned 1,890 distinct on 2026-10-05, and the 112 it never saw would have been
-retired as closed. `_ibm` walks by `search_after` on `_id` instead, which reads
+retired as closed. `read_ibm` walks by `search_after` on `_id` instead, which reads
 the index to its end (2,002 of 2,002), and keeps the first page's count only as
 the check. Before trusting an offset, pull a board twice and count distinct
 urls against the stated total.
 
 **A refusal inside a 200 fails the pull.** A GraphQL endpoint answers a bad
 request with HTTP 200, `errors` and no data; Goldman's roleSearch does so for a
-`pageSize` above 250. Read as a page, that is an empty board. `_goldman`
+`pageSize` above 250. Read as a page, that is an empty board. `read_goldman`
 raises on `errors`.
 
 **A board that lists a posting once per place is held to its rows, then
 folded.** Rippling's board API
 (`https://ats.rippling.com/api/v2/board/<board>/jobs`) returns one row per
 posting and location, and its `totalItems` counts rows: Loop listed 44 rows
-for 24 postings on 2026-10-16. `_rippling` reads pages of 1,000 (1,001 is a
+for 24 postings on 2026-10-16. `read_rippling` reads pages of 1,000 (1,001 is a
 400) until it holds `totalItems` rows, raises `PartialPull` short of it, and
 folds rows by id into one posting with every place. Rows carry no company,
 text or date; the resolver reads the text and `createdOn` from
@@ -198,14 +198,14 @@ feed, never the careers page, except for Jobvite:
 
 Jobvite's XML feed (`app.jobvite.com/CompanyJobs/Xml.aspx?c=<company id>`) is
 keyed by a company id that only the careers page names, and its rows link
-app.jobvite.com, so `_jobvite` reads the id off the page and builds
+app.jobvite.com, so `read_jobvite` reads the id off the page and builds
 `jobs.jobvite.com/<slug>/job/<id>` from the listings URL's slug. A Jobvite
 posting open in several places is one feed row per place, `<id>-<suffix>`
 with a `parentId`; the rows fold into one posting with every place. The feed
 also names each posting's hiring team, which is not stored. app.jobvite.com
 answered 429 after seven feeds read two seconds apart; every Jobvite listings
 URL is on jobs.jobvite.com, so its one pace key backs them all off. A missing
-BambooHR tenant redirects to bamboohr.com, so `_bamboohr` refuses the
+BambooHR tenant redirects to bamboohr.com, so `read_bamboohr` refuses the
 redirect rather than read a marketing page. Pinpoint rows can link the
 employer's own domain (careers.wolve.com); the posting is kept on the tenant
 host, which serves the same path and is what the aggregators link. A
@@ -571,7 +571,7 @@ a non-empty `description` as the posting's content and never fetches the page,
 so a partial text is judged as if it were complete. IBM's index carries a
 256-character snippet and a `body` that drops the headings, the education and
 the years of experience (posting 134730: 3,668 characters of a 7,663-character
-page, 2026-10-05), so `_ibm` stores neither. A Goldman role without
+page, 2026-10-05), so `read_ibm` stores neither. A Goldman role without
 `descriptionHtml` (5 of 953) stores none, rather than its title and place.
 A SuccessFactors feed item carries the posting's whole body as HTML, stored as
 title, location and the cleaned body (L3Harris posting 1407143600: 4,312
@@ -914,7 +914,7 @@ search endpoint, `.../JobBoard/<board>/JobBoardView/LoadSearchResults`, a POST
 taking `Top` and `Skip` that states `totalCount`. A page past the end is empty
 and states 0, so the count is read off the first page; a board that does not
 exist is a 404. Walks at 50 and 100 returned Salas O'Brien's 447 of 447
-distinct on 2026-11-01, and `_ukg` raises `PartialPull` short of the count.
+distinct on 2026-11-01, and `read_ukg` raises `PartialPull` short of the count.
 The tenant's robots.txt disallows `*/JobBoardView` and allows `*/JobBoard/`,
 so the search runs once per pull and never per posting. Rows carry no company
 and a summary only. The posting page
@@ -953,7 +953,7 @@ stored, is phase 3 of [architecture-migration.md](architecture-migration.md).
 **A pull that cannot prove it saw everything retires nothing.** Some Workday
 tenants stop a search at 2,000 results (first page total=2000, later pages wrap
 to the first): 19 of 355 measured on 2026-10-05, among them Airbus, NVIDIA and
-Walmart. `_workday` then reads the tenant again one value of its own facets at
+Walmart. `read_workday` then reads the tenant again one value of its own facets at
 a time, the two widest facets whose every value is under the window, and raises
 `boards.PartialPull` with the union. Ingest admits those postings but records
 no absence, because a posting outside the slices is not evidence of a
@@ -987,7 +987,7 @@ only a `tz` header, without which it answers 500. Its contract, measured on
   never renders, on Bell the same ones under twelve sort orders and every
   job-type slice, so no re-reading recovers them. Textron listed
   691 of 751, Bell 111 of 133, Textron Aviation 97 of 106, AAR 187 of 193. A
-  public posting can also be absent from the search entirely. So `_taleo`
+  public posting can also be absent from the search entirely. So `read_taleo`
   raises `PartialPull` whenever it holds fewer postings than the count, which
   on every section measured is every pull: Taleo boards close postings through
   re-verification, not by absence.
@@ -1016,7 +1016,7 @@ exactly the stated count while serving some rows twice and others never.
 jobs.apple.com does this: sorted newest, its managed pipeline roles carry the
 request's own timestamp and tie at the top, and one pass on 2026-10-05
 returned 6,192 rows of 6,192 with 6,190 distinct, the same in three runs.
-`_apple` re-reads the pages that held those roles until the distinct count
+`read_apple` re-reads the pages that held those roles until the distinct count
 reaches the stated one or a round finds nothing new (one round of five pages
 recovered both), and raises `PartialPull` short of it. Its search body must
 carry `format`: without it every page is an empty 200 stating 0, which reads
@@ -1025,7 +1025,7 @@ as an empty board.
 **A board read by offset is complete only when it saw its stated count of
 distinct postings.** ByteDance's careers API (TikTok and ByteDance, one
 fetcher) pages by offset over a live board, so a posting closed between two
-pages shifts the rest and one goes unseen; `_bytedance` counts distinct urls
+pages shifts the rest and one goes unseen; `read_bytedance` counts distinct urls
 against the first page's count and raises `PartialPull` when short. Its search
 also stops at 10,000 rows: a request whose offset plus limit passes that
 answers no rows and a count of 10,000, which a loop paging until an empty page
@@ -1044,7 +1044,7 @@ to 21,774 (Starbucks, 2026-10-05). The search does not hold its order from
 one request to the next: a posting re-dated or removed mid-pull shifts later
 pages, and the order also moves while the count holds still (Qualcomm stated
 2,052 on every page of two pulls on 2026-10-05, which held 2,009 and 2,043
-distinct postings). `_eightfold` raises `PartialPull` when it holds fewer
+distinct postings). `read_eightfold` raises `PartialPull` when it holds fewer
 distinct postings than the largest count any page stated, so on such a
 tenant closures mostly come from re-verification.
 
@@ -1058,7 +1058,7 @@ fetcher refuses a value it has no public posting page for.
 and reports `hits` 10,000 for any search that reaches it, so the unfiltered
 search said 10,000 for a board of 22,295 (2026-10-05). It refuses a page
 past the window with HTTP 200, `hits` 0 and an `error`, so an unchecked loop
-reads that as the end of the board. `_amazon` reads one job category at a time,
+reads that as the end of the board. `read_amazon` reads one job category at a time,
 because categories partition the board and none was near the window (the
 largest held 3,279). The pull is complete only when the category counts sum to
 at least the country facet's total, every category's count is under the window,
@@ -1072,7 +1072,7 @@ up and makes a page boundary skip an open one. Anything else raises
 SuccessFactors Career Site Builder board (an employer's own domain, listings URL
 `https://<host>/services/rss/job/`) publishes one RSS feed with no total and no
 paging: it returns its first `rows` items, 20 without the parameter, and
-ignores `startrow`, `start`, `page` and `offset`. `_successfactors` asks for
+ignores `startrow`, `start`, `page` and `offset`. `read_successfactors` asks for
 far more rows than any board holds, then compares the requisition ids against
 the site's `/sitemap.xml`, which lists the same `/job/` urls; an id in the
 sitemap and not in the feed raises `PartialPull`. The sitemap is either a
@@ -1116,7 +1116,7 @@ employer's site links to apply.
 on employers' own hosts, and the listings URL is the site's search page,
 `https://<host>[/<country>/<lang>]/search-results` (kind `phenom`), whose
 path is the mark and names the language (`/ca/fr` is `fr_ca`; without one the
-site's default answers). `_phenom` POSTs `{"ddoKey": "refineSearch", "from",
+site's default answers). `read_phenom` POSTs `{"ddoKey": "refineSearch", "from",
 "size"}` to `https://<host>/widgets`, which needs no session; `size` stops at
 500. Rows name no employer and carry a teaser, not the text. The site answers
 from replicas that order a query differently and ignore `sortBy`: Truist's
@@ -1157,7 +1157,7 @@ which redirects to a custom domain where there is one. The custom domain
 cannot be told from any other site by its URL. The tenant fixes the page size
 (6 to 25 on 2026-10-05) whatever is asked, and names the offset parameter
 itself: Siemens pages by `folderOffset` and answers its first page to every
-`jobOffset`. So `_avature` reads only the page's `paginationNextLink`. The RSS
+`jobOffset`. So `read_avature` reads only the page's `paginationNextLink`. The RSS
 feed returns the same 20 items at any offset, and the sitemap lists no postings
 on some tenants (Two Sigma), so neither is a listings source. Some templates
 state the count ("1-12 of 348 results"), others none (Two Sigma, Koch) or
@@ -1176,7 +1176,7 @@ whose icon is labelled "Office Location:" (Macquarie), the column headed
 "Location(s)" (National Bank), or an unlabelled span under the title, and
 Pomerleau shows none. IBM's and Delta's tenants answer every page with a 202
 challenge, also to a browser-fingerprinted client, so they are not sources
-(IBM is read through its own search API, `_ibm`).
+(IBM is read through its own search API, `read_ibm`).
 
 **An ADP Workforce Now board is read through its career center's API, and its
 gateway's 404 is asked again.** The listings URL is
@@ -1229,7 +1229,7 @@ through the call its "show more" button makes,
 or token. It answers 50 rows a page, every page states `JobsCount`, and a page
 past the last is empty, with no window up to Walgreens' 22,525. Sorted by date,
 tied rows trade places between pages (Edward Jones: 654 distinct of 668), so
-`_brassring` sorts by `reqid` and raises `PartialPull` short of the count.
+`read_brassring` sorts by `reqid` and raises `PartialPull` short of the count.
 A row is a list of the tenant's questions: which is the title
 (`JobFieldsToDisplay.JobTitle`, `formtext8` at General Atomics) and which are
 the place (`LocationCustomSolrFields`) is read off the search page each pull.

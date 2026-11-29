@@ -50,7 +50,7 @@ def gusto_board_on_page(url: str, text: str) -> tuple[Board, ...]:
     )
 
 
-def _gusto(url: str, company: str) -> list[JobPosting]:
+def read_gusto(url: str, company: str) -> list[JobPosting]:
     """GET https://jobs.gusto.com/boards/{company slug}-{board uuid}
 
     The board is one server-rendered page of every open posting: a link,

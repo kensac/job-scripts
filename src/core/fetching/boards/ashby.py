@@ -18,9 +18,13 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 
-def _ashby(url: str, company: str) -> list[JobPosting]:
-    # The board call already carries every posting's description; asking for
-    # compensation too makes it the same text the resolver assembles.
+def read_ashby(url: str, company: str) -> list[JobPosting]:
+    """GET https://api.ashbyhq.com/posting-api/job-board/{board}
+
+    One unpaged call that already carries every posting's description;
+    asking for compensation too makes it the same text the resolver
+    assembles. A posting the board marks unlisted is skipped.
+    """
     resp = _get(with_query_parameters(url, includeCompensation="true"))
     resp.raise_for_status()
     out = []

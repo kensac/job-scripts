@@ -93,7 +93,7 @@ def _curately_search(client_id: str, offset: int) -> dict:
     return data
 
 
-def _curately(url: str, company: str) -> list[JobPosting]:
+def read_curately(url: str, company: str) -> list[JobPosting]:
     """GET https://api.curately.ai/QADemoCurately/getByShortName/{short name}
     POST https://api.curately.ai/QADemoCurately/sovrenjobsearch
 

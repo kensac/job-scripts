@@ -66,7 +66,7 @@ def _applicantpro_posted(text: str | None) -> int:
     return int(day.timestamp())
 
 
-def _applicantpro(url: str, company: str) -> list[JobPosting]:
+def read_applicantpro(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.applicantpro.com/core/jobs/{domain id}?getParams={"isInternal":0}
 
     The call the careers page's list component makes: every open posting in

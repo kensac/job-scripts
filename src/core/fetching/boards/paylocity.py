@@ -26,7 +26,7 @@ def _paylocity_place(job: dict) -> str:
     return place or job.get("LocationName") or ""
 
 
-def _paylocity(url: str, company: str) -> list[JobPosting]:
+def read_paylocity(url: str, company: str) -> list[JobPosting]:
     """GET https://recruiting.paylocity.com/Recruiting/Jobs/All/{guid}
 
     The board page carries every open posting in one `window.pageData`

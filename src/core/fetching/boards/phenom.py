@@ -18,7 +18,7 @@ from core.fetching.posting import JobPosting
 _PHENOM_PAGE = 500
 
 
-def _phenom(url: str, company: str) -> list[JobPosting]:
+def read_phenom(url: str, company: str) -> list[JobPosting]:
     """POST https://{careers site}/widgets {"ddoKey": "refineSearch", ...}
 
     Phenom career sites run on employers' own hosts, and the listings URL is

@@ -19,7 +19,7 @@ from core.fetching.posting import JobPosting
 _RECRUITEE_DROP = frozenset({"requirements", "translations", "open_questions"})
 
 
-def _recruitee(url: str, company: str) -> list[JobPosting]:
+def read_recruitee(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.recruitee.com/api/offers/
 
     One JSON reply of every published offer with its whole text (a

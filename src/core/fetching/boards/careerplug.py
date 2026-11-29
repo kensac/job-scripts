@@ -132,7 +132,7 @@ def _careerplug_rows(
     return rows
 
 
-def _careerplug(url: str, company: str) -> list[JobPosting]:
+def read_careerplug(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.careerplug.com/jobs?page={n}
 
     The tenant's job list, server rendered: pages of 30 rows, each with its

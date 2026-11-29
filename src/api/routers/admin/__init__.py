@@ -9,8 +9,8 @@ Order matters in two places and nowhere else. `queries` registers
 by the parameter. And `openapi.json` is keyed in registration order, so moving
 an include reorders the committed schema even when no route changes.
 
-`require_admin` is re-exported because ten routers outside this package are
-gated by it and import it from here.
+`require_admin` is re-exported because the routers outside this package that
+are gated by it import it from here.
 """
 
 from __future__ import annotations

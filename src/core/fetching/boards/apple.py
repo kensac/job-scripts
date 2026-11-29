@@ -15,7 +15,7 @@ from core.fetching.posting import JobPosting
 _APPLE_PAGE = 20
 
 
-def _apple(url: str, company: str) -> list[JobPosting]:
+def read_apple(url: str, company: str) -> list[JobPosting]:
     """POST https://jobs.apple.com/api/v1/search
 
     One row per posting and location, each its own public page at

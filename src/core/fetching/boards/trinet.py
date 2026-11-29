@@ -35,7 +35,7 @@ def trinet_board_of(url: str) -> tuple[Board, ...]:
     return (Board(f"https://{TRINET_HOST}/companies/{company}/jobs", company),)
 
 
-def _trinet(url: str, company: str) -> list[JobPosting]:
+def read_trinet(url: str, company: str) -> list[JobPosting]:
     """GET https://app.trinethire.com/companies/{company number}/jobs
 
     The careers page is one server-rendered table of every open posting,

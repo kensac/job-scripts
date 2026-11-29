@@ -57,7 +57,7 @@ def _dayforce_places(job: dict) -> list[str | None]:
     return [*places, "Remote" if job.get("hasVirtualLocation") else None]
 
 
-def _dayforce(url: str, company: str) -> list[JobPosting]:
+def read_dayforce(url: str, company: str) -> list[JobPosting]:
     """GET https://jobs.dayforcehcm.com/api/auth/csrf, then
     POST https://jobs.dayforcehcm.com/api/geo/{client}/jobposting/search
 

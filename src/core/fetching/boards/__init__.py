@@ -69,8 +69,11 @@ def kind(url: str) -> str:
 
 
 def fetch_listings(url: str, company: str | None = None) -> list[JobPosting]:
+    """Every posting a source's listings URL lists, read by its format's
+    reader. Raises `PartialPull` when the reader could not prove it saw
+    every posting."""
     board_format = format_for_url(url)
-    if board_format.fetcher is None:
+    if board_format.reader is None:
         return fetch_job_postings(url)
     company = (company or "").strip()
     # The source's company is the only company these rows get. Fetched without
@@ -80,7 +83,7 @@ def fetch_listings(url: str, company: str | None = None) -> list[JobPosting]:
     # the failure path, which ends at a source_switched_off warning.
     if board_format.needs_company and not company:
         raise ValueError(f"a {board_format.name} board names no company; set the source's company")
-    postings = board_format.fetcher(url, company)
+    postings = board_format.reader(url, company)
     # Debug: the pull's own summary (tasks.ingest) and its task progress carry
     # the count.
     logger.debug(f"Fetched {len(postings)} postings from {url}")
