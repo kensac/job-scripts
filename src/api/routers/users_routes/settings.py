@@ -1,3 +1,7 @@
+"""A person's saved settings and their own provider key, and the digest
+unsubscribe that the emailed link reaches through a service call.
+"""
+
 from __future__ import annotations
 
 from typing import Any
