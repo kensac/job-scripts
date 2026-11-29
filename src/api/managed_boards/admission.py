@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import BaseModel
@@ -14,6 +14,7 @@ from api.managed_boards.selection import (
     _batch_shape,
     _Board,
     _board,
+    _Candidate,
     _candidates,
     _reservation,
     _reuse_candidates,
@@ -117,7 +118,23 @@ def _refuse_over_budget(sponsor_id: int, cap: int | None, reserved: int) -> None
         raise RunRefusal(budget.BUDGET_EXCEEDED, "sponsor weekly allowance cannot cover this run")
 
 
+@dataclass(frozen=True)
+class _Selection:
+    """What a run's execution mode decided: the model it runs on and the
+    postings it will judge, plus a managed-filter run's screens, token
+    reservation, sponsor cap and reasoning effort."""
+
+    model: str
+    candidates: list[_Candidate]
+    recipes: list[Recipe] = field(default_factory=list)
+    reserved: int = 0
+    cap: int | None = None
+    reasoning_effort: object | None = None
+
+
 def _plan(board_id: int) -> _Plan:
+    """Everything a run needs before its candidates are stored, refusing a
+    board that is missing, already running, sponsorless or unaffordable."""
     board = _board(board_id)
     if board is None:
         raise RunRefusal("NOT_FOUND", "unknown managed board")
@@ -127,59 +144,79 @@ def _plan(board_id: int) -> _Plan:
     )
     if sponsor is None:
         raise RunRefusal("NO_SPONSOR", "managed board sponsor no longer exists")
-    resolved_model = board.requested_model
-    reasoning_effort: object | None = None
-    cap: int | None = None
-    reserved = 0
-    recipes: list[Recipe] = []
     if board.execution_mode == "sponsor_filter_reuse":
-        try:
-            _entitlement, config = budget.load_config(sponsor.id, ignore_budget=True)
-        except budget.AIAccessError as exc:
-            raise RunRefusal(
-                exc.reason, "the sponsor has no resolvable personal filter model"
-            ) from exc
-        resolved_model = config.model
-        candidates = _reuse_candidates(sponsor.id, resolved_model)
+        selection = _select_for_reuse(sponsor)
     else:
-        owner, cap = budget.owner_budget(sponsor.groups)
-        provider = providers.provider_of(board.requested_model)
-        if not owner or provider is None or not routing.server_key(provider):
-            raise RunRefusal("NO_SERVER_KEY", "the sponsor has no server-key allowance")
-        if board.requested_model not in budget.owner_allowed_models(sponsor.groups):
-            raise RunRefusal("MODEL_NOT_ALLOWED", "requested model is not allowed for the sponsor")
-        try:
-            choice = resolve(_batch_shape(board.requested_model))
-        except NoEligibleModel as exc:
-            raise RunRefusal(
-                "BATCH_UNSUPPORTED",
-                "requested model cannot execute managed-board batches",
-            ) from exc
-        # OpenAI routes name it reasoning_effort and Anthropic ones effort; a
-        # model with no declared default gets the transport's own, medium
-        # (tasks.filtering.execution.filter_effort), which the run task requires.
-        reasoning_effort = (
-            choice.params.get("reasoning_effort") or choice.params.get("effort") or "medium"
-        )
-        # A screened posting never enters the run: it gets no verdict, and the
-        # projection shows only what the run holds. Kept in the run's list, it
-        # was carried, partitioned and recorded as a skip on every run.
-        recipes = board_screens(board.title_gate, board.prompt_hash, db.get_config("title_screens"))
-        candidates = [c for c in _candidates(board) if not screened(recipes, c.title, c.source)]
-        reserved = _reservation(board, candidates)
-        _refuse_over_budget(sponsor.id, cap, reserved)
-    jobs = [
-        {
-            "id": candidate.id,
-            "url": candidate.url,
-            "company": candidate.company,
-            "title": candidate.title,
-            "source": candidate.source,
-            "sort_at": candidate.sort_at.isoformat(),
-            "content_query_id": candidate.content_query_id,
-        }
-        for candidate in candidates
-    ]
+        selection = _select_for_managed_filter(board, sponsor)
+    jobs = [_job_entry(candidate) for candidate in selection.candidates]
+    return _Plan(
+        board, _run_payload(board, selection, len(jobs)), jobs, selection.reserved, selection.cap
+    )
+
+
+def _select_for_reuse(sponsor: _Sponsor) -> _Selection:
+    """A run that reuses the sponsor's own filter verdicts, on the model their
+    personal filters resolve to."""
+    try:
+        _entitlement, config = budget.load_config(sponsor.id, ignore_budget=True)
+    except budget.AIAccessError as exc:
+        raise RunRefusal(exc.reason, "the sponsor has no resolvable personal filter model") from exc
+    return _Selection(model=config.model, candidates=_reuse_candidates(sponsor.id, config.model))
+
+
+def _select_for_managed_filter(board: _Board, sponsor: _Sponsor) -> _Selection:
+    """A batched run on the server key, within the sponsor's allowance."""
+    owner, cap = budget.owner_budget(sponsor.groups)
+    provider = providers.provider_of(board.requested_model)
+    if not owner or provider is None or not routing.server_key(provider):
+        raise RunRefusal("NO_SERVER_KEY", "the sponsor has no server-key allowance")
+    if board.requested_model not in budget.owner_allowed_models(sponsor.groups):
+        raise RunRefusal("MODEL_NOT_ALLOWED", "requested model is not allowed for the sponsor")
+    try:
+        choice = resolve(_batch_shape(board.requested_model))
+    except NoEligibleModel as exc:
+        raise RunRefusal(
+            "BATCH_UNSUPPORTED",
+            "requested model cannot execute managed-board batches",
+        ) from exc
+    # OpenAI routes name it reasoning_effort and Anthropic ones effort; a
+    # model with no declared default gets the transport's own, medium
+    # (tasks.filtering.execution.filter_effort), which the run task requires.
+    reasoning_effort = (
+        choice.params.get("reasoning_effort") or choice.params.get("effort") or "medium"
+    )
+    # A screened posting never enters the run: it gets no verdict, and the
+    # projection shows only what the run holds. Kept in the run's list, it
+    # was carried, partitioned and recorded as a skip on every run.
+    recipes = board_screens(board.title_gate, board.prompt_hash, db.get_config("title_screens"))
+    candidates = [c for c in _candidates(board) if not screened(recipes, c.title, c.source)]
+    reserved = _reservation(board, candidates)
+    _refuse_over_budget(sponsor.id, cap, reserved)
+    return _Selection(
+        model=board.requested_model,
+        candidates=candidates,
+        recipes=recipes,
+        reserved=reserved,
+        cap=cap,
+        reasoning_effort=reasoning_effort,
+    )
+
+
+def _job_entry(candidate: _Candidate) -> dict[str, Any]:
+    """One candidate as the stored run list carries it."""
+    return {
+        "id": candidate.id,
+        "url": candidate.url,
+        "company": candidate.company,
+        "title": candidate.title,
+        "source": candidate.source,
+        "sort_at": candidate.sort_at.isoformat(),
+        "content_query_id": candidate.content_query_id,
+    }
+
+
+def _run_payload(board: _Board, selection: _Selection, candidate_count: int) -> dict[str, Any]:
+    """The run task's payload, before the stored candidate reference joins it."""
     settings = {
         "prompt": board.prompt,
         "prompt_hash": board.prompt_hash,
@@ -194,22 +231,22 @@ def _plan(board_id: int) -> _Plan:
         "sponsor_user_id": board.sponsor_user_id,
         "revision": board.revision,
         "config_id": run_configs.intern(run_configs.BOARD, settings),
-        "requested_model": resolved_model,
+        "requested_model": selection.model,
         "execution_mode": board.execution_mode,
-        "title_screens": recipes,
+        "title_screens": selection.recipes,
         "published": board.published,
-        "reserved_tokens": reserved,
-        "candidate_count": len(jobs),
+        "reserved_tokens": selection.reserved,
+        "candidate_count": candidate_count,
     }
     if board.execution_mode == "managed_filter":
         payload.update(
             {
                 "execution_version": MANAGED_FILTER_EXECUTION_VERSION,
                 "inference_transport": MANAGED_FILTER_TRANSPORT,
-                "reasoning_effort": reasoning_effort,
+                "reasoning_effort": selection.reasoning_effort,
             }
         )
-    return _Plan(board, payload, jobs, reserved, cap)
+    return payload
 
 
 def admit(board_id: int, *, dedupe_key: str | None = None) -> ManagedBoardRunQueued:
