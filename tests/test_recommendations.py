@@ -173,3 +173,29 @@ def test_a_failed_fit_says_why(client, admin_headers):
     body = client.get("/v1/user/recommendations", headers=admin_headers).json()
     assert body["training"] is False
     assert body["fit_failed"] == "ValueError: 0 applied"
+
+
+def test_a_rebuild_fits_again_once_at_a_time(client, admin_headers):
+    """After a failed fit the page can ask again rather than wait for
+    tomorrow's schedule; a second ask while one is queued is refused."""
+    client.get("/v1/user/recommendations", headers=admin_headers)
+    db.execute("UPDATE tasks SET status = 'failed', error = 'boom' WHERE kind = 'train_taste'")
+
+    asked = client.post("/v1/user/recommendations/rebuild", headers=admin_headers)
+    assert asked.status_code == 200
+    task_id = asked.json()["task_id"]
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert body["training"] is True and body["fit_failed"] is None
+
+    again = client.post("/v1/user/recommendations/rebuild", headers=admin_headers)
+    assert again.status_code == 409
+    assert again.json()["detail"]["code"] == "FIT_RUNNING"
+    assert again.json()["detail"]["task_id"] == task_id
+
+    db.execute("UPDATE tasks SET status = 'failed', error = 'still boom' WHERE id = %s", (task_id,))
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert body["training"] is False and body["fit_failed"] == "still boom"
+
+
+def test_only_admins_rebuild(client, user_headers):
+    assert client.post("/v1/user/recommendations/rebuild", headers=user_headers).status_code == 403

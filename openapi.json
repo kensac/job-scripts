@@ -4527,6 +4527,137 @@
         }
       }
     },
+    "/v1/user/recommendations/rebuild": {
+      "post": {
+        "summary": "Rebuild Recommendations",
+        "description": "Fit the person's taste model again now, rather than at tomorrow's\nscheduled fit: after new applications, or after a fit that failed. The\nfit is local (core.taste, a logistic regression on stored posting\nembeddings) and calls no model, so it costs nothing but worker time.\nWhen it lands, the next read ranks with the new model as usual. One fit\na person at a time: a second while one is queued or running is refused\nwith 409 FIT_RUNNING and that task's id.",
+        "operationId": "rebuild_recommendations_v1_user_recommendations_rebuild_post",
+        "parameters": [
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rebuild"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/user/resumes": {
       "get": {
         "summary": "List Resumes",
@@ -54937,6 +55068,25 @@
           "label"
         ],
         "title": "ReasonGroup"
+      },
+      "Rebuild": {
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "title": "Task Id"
+          },
+          "training": {
+            "type": "boolean",
+            "title": "Training"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id",
+          "training"
+        ],
+        "title": "Rebuild",
+        "description": "The fit a rebuild queued. The page reads its progress from\nGET /user/recommendations, whose `training` holds until the fit and the\nranking after it land."
       },
       "RecentTask": {
         "properties": {
