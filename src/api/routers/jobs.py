@@ -1,3 +1,8 @@
+"""The posting routes a person uses (the board, a posting's detail, path,
+explanation, uploads, reports and tasks, and For you), assembled from the
+routers that own each concern. Mounted once by `api.app`.
+"""
+
 from fastapi import APIRouter
 
 from api.routers import (

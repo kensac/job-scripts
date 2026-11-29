@@ -1,3 +1,7 @@
+"""The models a person can choose from, each with its price, its parameters
+and whether this person may run it.
+"""
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends

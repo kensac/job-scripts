@@ -1,3 +1,11 @@
+"""A person's own numbers: the board's status counts and the application
+funnel.
+
+Every count reads the board as the person sees it (`_BOARD`, through
+`api.board.visibility`), not `user_jobs`, whose rows outlive a posting's
+membership.
+"""
+
 from __future__ import annotations
 
 import datetime
@@ -210,18 +218,6 @@ def _stage_counts(rows: list[dict]) -> dict[str, int]:
     return counts
 
 
-def _funnel(rows: list[dict], min_sample: int) -> dict[str, Any]:
-    total = len(rows)
-    counts = _stage_counts(rows)
-    return {
-        "applications": total,
-        "stages": [
-            {"stage": name, "reached": counts[name], "of": total} for name, _ in _FUNNEL_STAGES
-        ],
-        "below_sample_floor": total < min_sample,
-    }
-
-
 class FunnelStage(BaseModel):
     """One stage with its own denominator. `reached` counts applications an
     event of that kind ever arrived for, so the stages overlap and do not sum
@@ -257,6 +253,19 @@ class FunnelReport(BaseModel):
     min_sample: int
 
 
+def _funnel(rows: list[dict]) -> Funnel:
+    """The stages these applications reached, each over all of them."""
+    total = len(rows)
+    counts = _stage_counts(rows)
+    return Funnel(
+        applications=total,
+        stages=[
+            FunnelStage(stage=name, reached=counts[name], of=total) for name, _ in _FUNNEL_STAGES
+        ],
+        below_sample_floor=total < _MIN_SOURCE_SAMPLE,
+    )
+
+
 @router.get("/user/funnel")
 def funnel(user: AuthedUser = Depends(require_user)) -> FunnelReport:
     """What happened to the applications, as counts with their denominator.
@@ -276,10 +285,10 @@ def funnel(user: AuthedUser = Depends(require_user)) -> FunnelReport:
     for row in rows:
         by_source.setdefault(row["source"] or "(not from a tracked posting)", []).append(row)
     return FunnelReport(
-        overall=Funnel(**_funnel(rows, _MIN_SOURCE_SAMPLE)),
+        overall=_funnel(rows),
         by_source=sorted(
             (
-                SourceFunnel(source=source, **_funnel(source_rows, _MIN_SOURCE_SAMPLE))
+                SourceFunnel(source=source, **_funnel(source_rows).model_dump())
                 for source, source_rows in by_source.items()
             ),
             key=lambda entry: -entry.applications,
