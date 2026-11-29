@@ -26,11 +26,11 @@ def test_summary_and_list_agree_on_every_stage(client, user_headers):
     assert summary["total"] == 3
 
     listed = client.get(
-        "/v1/user/pipeline?include_closed=true&limit=500", headers=user_headers
+        "/v1/user/pipeline?include_closed=true&first=500", headers=user_headers
     ).json()
     from collections import Counter
 
-    assert Counter(a["stage"] for a in listed["applications"]) == summary["counts"]
+    assert Counter(a["stage"] for a in listed["nodes"]) == summary["counts"]
 
 
 def test_paging_reports_a_total_over_the_whole_derivation(client, user_headers):
@@ -39,13 +39,15 @@ def test_paging_reports_a_total_over_the_whole_derivation(client, user_headers):
     uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
     for i in range(7):
         insert_application(uid, company=f"Co{i}", title="Engineer")
-    body = client.get("/v1/user/pipeline?limit=3&offset=0", headers=user_headers).json()
-    assert len(body["applications"]) == 3
-    assert body["total"] == 7
-    assert body["has_more"] is True
-    last = client.get("/v1/user/pipeline?limit=3&offset=6", headers=user_headers).json()
-    assert len(last["applications"]) == 1
-    assert last["has_more"] is False
+    body = client.get("/v1/user/pipeline?first=3", headers=user_headers).json()
+    assert len(body["nodes"]) == 3
+    assert body["total_count"] == 7
+    assert body["page_info"]["has_next_page"] is True
+
+
+def test_the_list_names_its_page_size(client, user_headers):
+    """No default page size: the client says how many it shows."""
+    assert client.get("/v1/user/pipeline", headers=user_headers).status_code == 422
 
 
 def test_the_list_is_a_connection_that_walks_every_application_once(client, user_headers):
@@ -126,10 +128,10 @@ def test_an_application_with_no_job_is_a_real_row(client, user_headers):
     never will be. Those must not be hidden."""
     uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
     insert_application(uid, company="Initech", title="Backend", prov="email")
-    body = client.get("/v1/user/pipeline", headers=user_headers).json()
-    assert len(body["applications"]) == 1
-    assert body["applications"][0]["job_id"] is None
-    assert body["applications"][0]["source_provenance"] == "email"
+    body = client.get("/v1/user/pipeline?first=500", headers=user_headers).json()
+    assert len(body["nodes"]) == 1
+    assert body["nodes"][0]["job_id"] is None
+    assert body["nodes"][0]["source_provenance"] == "email"
 
 
 def test_filters_narrow_the_derivation(client, user_headers):
@@ -141,14 +143,29 @@ def test_filters_narrow_the_derivation(client, user_headers):
     insert_message_match(mid, tracked, method="company_title")
 
     assert (
-        client.get("/v1/user/pipeline?provenance=email", headers=user_headers).json()["total"] == 1
-    )
-    assert client.get("/v1/user/pipeline?stage=offer", headers=user_headers).json()["total"] == 1
-    assert (
-        client.get("/v1/user/pipeline?tier=company_title", headers=user_headers).json()["total"]
+        client.get("/v1/user/pipeline?provenance=email&first=500", headers=user_headers).json()[
+            "total_count"
+        ]
         == 1
     )
-    assert client.get("/v1/user/pipeline?q=derived", headers=user_headers).json()["total"] == 1
+    assert (
+        client.get("/v1/user/pipeline?stage=offer&first=500", headers=user_headers).json()[
+            "total_count"
+        ]
+        == 1
+    )
+    assert (
+        client.get("/v1/user/pipeline?tier=company_title&first=500", headers=user_headers).json()[
+            "total_count"
+        ]
+        == 1
+    )
+    assert (
+        client.get("/v1/user/pipeline?q=derived&first=500", headers=user_headers).json()[
+            "total_count"
+        ]
+        == 1
+    )
 
 
 def test_detaching_a_message_recomputes_the_stage(client, user_headers):
@@ -235,12 +252,12 @@ def test_a_dismissed_application_is_counted_not_hidden(client, user_headers):
     assert summary["total"] == 1
     assert summary["dismissed"] == 1
 
-    listed = client.get("/v1/user/pipeline", headers=user_headers).json()
-    assert [a["id"] for a in listed["applications"]] == [keep]
+    listed = client.get("/v1/user/pipeline?first=500", headers=user_headers).json()
+    assert [a["id"] for a in listed["nodes"]] == [keep]
 
-    review = client.get("/v1/user/pipeline?stage=dismissed", headers=user_headers).json()
-    assert [a["id"] for a in review["applications"]] == [drop]
-    assert review["applications"][0]["dismissed_reason"] == "coursework"
+    review = client.get("/v1/user/pipeline?stage=dismissed&first=500", headers=user_headers).json()
+    assert [a["id"] for a in review["nodes"]] == [drop]
+    assert review["nodes"][0]["dismissed_reason"] == "coursework"
     # The list carries the unfiltered summary, whatever its own filter.
     assert review["summary"] == summary
     assert listed["summary"] == summary

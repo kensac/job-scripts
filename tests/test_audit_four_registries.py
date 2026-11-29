@@ -107,14 +107,16 @@ def test_pipeline_takes_provenance_lists_and_serves_stages(client, user_headers)
     tracker = insert_application(uid, company="A", prov="tracker")
     email = insert_application(uid, company="B", prov="email")
     body = client.get(
-        "/v1/user/pipeline", params={"provenance": "tracker,email"}, headers=user_headers
+        "/v1/user/pipeline",
+        params={"provenance": "tracker,email", "first": 500},
+        headers=user_headers,
     ).json()
-    assert {a["id"] for a in body["applications"]} >= {tracker, email}
+    assert {a["id"] for a in body["nodes"]} >= {tracker, email}
     assert body["filters"] == {"provenance": ["tracker", "email"]}
     body = client.get(
-        "/v1/user/pipeline", params={"provenance": "email"}, headers=user_headers
+        "/v1/user/pipeline", params={"provenance": "email", "first": 500}, headers=user_headers
     ).json()
-    got = {a["id"] for a in body["applications"]}
+    got = {a["id"] for a in body["nodes"]}
     assert email in got and tracker not in got
 
     summary = client.get("/v1/user/pipeline/summary", headers=user_headers).json()

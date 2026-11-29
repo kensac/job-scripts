@@ -30076,7 +30076,7 @@
     "/v1/user/pipeline": {
       "get": {
         "summary": "Pipeline",
-        "description": "The user's applications with their derived stage and open actions, as\na connection: the `first` nodes after the cursor `after`.\n\nStage is derived, so it cannot be filtered or paged in SQL. Both happen\nafter derivation, which is why the bulk events query matters: the\nalternative is deriving a page's worth and having no idea what the totals\nare. The cursor is the last node's sort key, so an application whose\nstage moves between two reads neither repeats nor drops out of the rows\nthat follow it. `limit` and `offset` page the same order for a client\nthat predates the cursor.",
+        "description": "The user's applications with their derived stage and open actions, as\na connection: the `first` nodes after the cursor `after`.\n\nStage is derived, so it cannot be filtered or paged in SQL. Both happen\nafter derivation, which is why the bulk events query matters: the\nalternative is deriving a page's worth and having no idea what the totals\nare. The cursor is the last node's sort key, so an application whose\nstage moves between two reads neither repeats nor drops out of the rows\nthat follow it.",
         "operationId": "pipeline_v1_user_pipeline_get",
         "parameters": [
           {
@@ -30175,6 +30175,14 @@
             "in": "query",
             "required": false,
             "schema": {
+              "enum": [
+                "applied_at",
+                "last_event_at",
+                "company",
+                "title",
+                "stage",
+                "event_count"
+              ],
               "type": "string",
               "default": "applied_at",
               "title": "Sort"
@@ -30213,18 +30221,11 @@
           {
             "name": "first",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "maximum": 500,
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
               "title": "First"
             }
           },
@@ -30242,29 +30243,6 @@
                 }
               ],
               "title": "After"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 500,
-              "minimum": 1,
-              "default": 100,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
             }
           },
           {
@@ -31224,6 +31202,13 @@
             "in": "query",
             "required": false,
             "schema": {
+              "enum": [
+                "sent_at",
+                "from_email",
+                "subject",
+                "kind",
+                "company"
+              ],
               "type": "string",
               "default": "sent_at",
               "title": "Sort"
@@ -31234,6 +31219,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
               "type": "string",
               "default": "desc",
               "title": "Dir"
@@ -31258,18 +31247,11 @@
           {
             "name": "first",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "maximum": 500,
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
               "title": "First"
             }
           },
@@ -31287,29 +31269,6 @@
                 }
               ],
               "title": "After"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 200,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
             }
           },
           {
@@ -32511,6 +32470,11 @@
             "in": "query",
             "required": false,
             "schema": {
+              "enum": [
+                "last_activity_at",
+                "started_at",
+                "message_count"
+              ],
               "type": "string",
               "default": "last_activity_at",
               "title": "Sort"
@@ -32521,6 +32485,10 @@
             "in": "query",
             "required": false,
             "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
               "type": "string",
               "default": "desc",
               "title": "Dir"
@@ -32529,18 +32497,11 @@
           {
             "name": "first",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "integer",
-                  "maximum": 500,
-                  "minimum": 1
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
               "title": "First"
             }
           },
@@ -32558,29 +32519,6 @@
                 }
               ],
               "title": "After"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 200,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
             }
           },
           {
@@ -50088,21 +50026,6 @@
             "type": "integer",
             "title": "Total Count"
           },
-          "applications": {
-            "items": {
-              "$ref": "#/components/schemas/PipelineApplication"
-            },
-            "type": "array",
-            "title": "Applications"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "has_more": {
-            "type": "boolean",
-            "title": "Has More"
-          },
           "filters": {
             "additionalProperties": {
               "items": {
@@ -50129,15 +50052,12 @@
           "nodes",
           "page_info",
           "total_count",
-          "applications",
-          "total",
-          "has_more",
           "filters",
           "actions",
           "summary"
         ],
         "title": "Pipeline",
-        "description": "The applications as a connection (api.connections), with the open\nactions and the summary the page shows beside them.\n\n`applications`, `total` and `has_more` are the same page under the\noffset paging this route used to serve, kept while the deployed client\nstill reads them and removed once it reads `nodes`."
+        "description": "The applications as a connection (api.connections), with the open\nactions and the summary the page shows beside them."
       },
       "PipelineAction": {
         "properties": {
@@ -61041,34 +60961,16 @@
           "total_count": {
             "type": "integer",
             "title": "Total Count"
-          },
-          "threads": {
-            "items": {
-              "$ref": "#/components/schemas/ThreadSummary"
-            },
-            "type": "array",
-            "title": "Threads"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "has_more": {
-            "type": "boolean",
-            "title": "Has More"
           }
         },
         "type": "object",
         "required": [
           "nodes",
           "page_info",
-          "total_count",
-          "threads",
-          "total",
-          "has_more"
+          "total_count"
         ],
         "title": "Threads",
-        "description": "The conversations as a connection (api.connections). `threads`,\n`total` and `has_more` are the same page under the offset paging this\nroute used to serve, kept while the deployed client still reads them\nand removed once it reads `nodes`."
+        "description": "The conversations as a connection (api.connections)."
       },
       "ThroughputBucket": {
         "properties": {
@@ -62220,21 +62122,6 @@
             "type": "integer",
             "title": "Total Count"
           },
-          "messages": {
-            "items": {
-              "$ref": "#/components/schemas/MailMessage"
-            },
-            "type": "array",
-            "title": "Messages"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "has_more": {
-            "type": "boolean",
-            "title": "Has More"
-          },
           "by_kind": {
             "additionalProperties": {
               "type": "integer"
@@ -62248,13 +62135,10 @@
           "nodes",
           "page_info",
           "total_count",
-          "messages",
-          "total",
-          "has_more",
           "by_kind"
         ],
         "title": "UserMail",
-        "description": "The messages as a connection (api.connections), and the per-kind\ncounts over the SAME predicate - so a tab's number and its contents\ncannot disagree.\n\n`messages`, `total` and `has_more` are the same page under the offset\npaging this route used to serve, kept while the deployed client still\nreads them and removed once it reads `nodes`."
+        "description": "The messages as a connection (api.connections), and the per-kind\ncounts over the SAME predicate - so a tab's number and its contents\ncannot disagree."
       },
       "UserProfile": {
         "properties": {

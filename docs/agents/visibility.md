@@ -624,7 +624,8 @@ with 400) and the last node's position in the order (its sort value, then a
 unique tie-break), so rows added or recomputed between requests neither
 repeat nor go missing. This is the owner's rule (2026-11-26): no pagination
 anywhere. Source analytics, For you, the apply queue (`GET /user/apply/queue`),
-a person's pipeline (`GET /user/pipeline`), the admin companies, the catalog,
+a person's pipeline, mail and conversations (`GET /user/pipeline`,
+`/user/mail`, `/user/threads`), the admin companies, the catalog,
 the checked postings (`GET /admin/jobs`), the classified locations and the
 list feedback inbox are connections. A SQL list reads its order through
 `connections.Keyset` (one sort expression, then a unique tie-break, NULLs
@@ -633,9 +634,7 @@ multi-key sort stack orders through `connections.SortStack` instead: each key
 in its own direction, then the unique key, compared as one predicate over the
 computed rows, since no index carries an aggregate's order. The pipeline
 derives every stage in Python before it filters, so its cursor is the last
-node's sort key over the derived set; its `limit`, `offset`, `applications`,
-`total` and `has_more` serve the client that predates the cursor and go once
-that client is gone.
+node's sort key over the derived set.
 
 Older lists still page in other shapes and are to be converted, not copied:
 

@@ -20,9 +20,9 @@ def test_a_user_can_see_their_own_mail_without_being_an_admin(client, user_heade
     uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
     insert_gmail_message(uid, subject="Thanks for applying", kind="acknowledgement", company="Acme")
 
-    body = client.get("/v1/user/mail", headers=user_headers).json()
-    assert body["total"] == 1
-    row = body["messages"][0]
+    body = client.get("/v1/user/mail?first=500", headers=user_headers).json()
+    assert body["total_count"] == 1
+    row = body["nodes"][0]
     assert row["kind"] == "acknowledgement"
     assert row["extracted_company"] == "Acme"
     assert row["application_id"] is None
@@ -31,7 +31,9 @@ def test_a_user_can_see_their_own_mail_without_being_an_admin(client, user_heade
 def test_a_users_mail_list_never_shows_another_users(client, user_headers, other_user_headers):
     uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
     insert_gmail_message(uid, subject="Private", kind="offer")
-    assert client.get("/v1/user/mail", headers=other_user_headers).json()["total"] == 0
+    assert (
+        client.get("/v1/user/mail?first=500", headers=other_user_headers).json()["total_count"] == 0
+    )
 
 
 def test_mail_can_be_filtered_by_whether_it_reached_an_application(client, user_headers):
@@ -43,9 +45,21 @@ def test_mail_can_be_filtered_by_whether_it_reached_an_application(client, user_
     insert_message_match(hit, app_id)
     insert_gmail_message(uid, kind="rejection", company="Nobody")
 
-    assert client.get("/v1/user/mail?matched=true", headers=user_headers).json()["total"] == 1
-    assert client.get("/v1/user/mail?matched=false", headers=user_headers).json()["total"] == 1
-    only = client.get("/v1/user/mail?matched=true", headers=user_headers).json()["messages"][0]
+    assert (
+        client.get("/v1/user/mail?matched=true&first=500", headers=user_headers).json()[
+            "total_count"
+        ]
+        == 1
+    )
+    assert (
+        client.get("/v1/user/mail?matched=false&first=500", headers=user_headers).json()[
+            "total_count"
+        ]
+        == 1
+    )
+    only = client.get("/v1/user/mail?matched=true&first=500", headers=user_headers).json()["nodes"][
+        0
+    ]
     assert only["company_name"] == "Acme", "say WHICH application it reached"
 
 
@@ -54,8 +68,14 @@ def test_mail_filters_by_kind_and_search(client, user_headers):
     insert_gmail_message(uid, subject="Offer letter", sender="hr@initech.com", kind="offer")
     insert_gmail_message(uid, subject="Rejected", sender="no-reply@acme.com", kind="rejection")
 
-    assert client.get("/v1/user/mail?kind=offer", headers=user_headers).json()["total"] == 1
-    assert client.get("/v1/user/mail?q=initech", headers=user_headers).json()["total"] == 1
+    assert (
+        client.get("/v1/user/mail?kind=offer&first=500", headers=user_headers).json()["total_count"]
+        == 1
+    )
+    assert (
+        client.get("/v1/user/mail?q=initech&first=500", headers=user_headers).json()["total_count"]
+        == 1
+    )
 
 
 def test_a_rejection_is_suggested_not_applied(client, user_headers):
@@ -225,5 +245,7 @@ def test_mail_walks_once_through_its_cursor(client, user_headers):
             break
         after = body["page_info"]["end_cursor"]
     assert seen == ["alpha", "alpha", "Bravo", "Charlie"]
-    refused = client.get(f"/v1/user/mail?sort=sent_at&after={after}", headers=user_headers)
+    refused = client.get(
+        f"/v1/user/mail?sort=sent_at&after={after}&first=500", headers=user_headers
+    )
     assert refused.status_code == 400

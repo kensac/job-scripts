@@ -25,8 +25,8 @@ def test_mail_can_be_asked_for_one_applications_messages(client, user_headers):
     insert_message_match(a, mine)
     insert_message_match(b, other)
 
-    body = client.get(f"/v1/user/mail?application_id={mine}", headers=user_headers).json()
-    assert [m["id"] for m in body["messages"]] == [a]
+    body = client.get(f"/v1/user/mail?application_id={mine}&first=500", headers=user_headers).json()
+    assert [m["id"] for m in body["nodes"]] == [a]
 
 
 def test_the_pipeline_filters_on_whether_there_is_evidence(client, user_headers):
@@ -36,8 +36,18 @@ def test_the_pipeline_filters_on_whether_there_is_evidence(client, user_headers)
     mid = insert_gmail_message(uid, kind="acknowledgement", company="Heard")
     insert_message_match(mid, heard)
 
-    assert client.get("/v1/user/pipeline?evidence=true", headers=user_headers).json()["total"] == 1
-    assert client.get("/v1/user/pipeline?evidence=false", headers=user_headers).json()["total"] == 1
+    assert (
+        client.get("/v1/user/pipeline?evidence=true&first=500", headers=user_headers).json()[
+            "total_count"
+        ]
+        == 1
+    )
+    assert (
+        client.get("/v1/user/pipeline?evidence=false&first=500", headers=user_headers).json()[
+            "total_count"
+        ]
+        == 1
+    )
 
 
 def test_a_lens_is_a_set_of_stages_not_one(client, user_headers):
@@ -52,12 +62,14 @@ def test_a_lens_is_a_set_of_stages_not_one(client, user_headers):
         insert_message_match(mid, app_id)
 
     over = client.get(
-        "/v1/user/pipeline?stage=rejected,closed,withdrawn&include_closed=true",
+        "/v1/user/pipeline?stage=rejected,closed,withdrawn&include_closed=true&first=500",
         headers=user_headers,
     ).json()
-    assert over["total"] == 1
-    live = client.get("/v1/user/pipeline?stage=interviewing,assessment,offer", headers=user_headers)
-    assert live.json()["total"] == 1
+    assert over["total_count"] == 1
+    live = client.get(
+        "/v1/user/pipeline?stage=interviewing,assessment,offer&first=500", headers=user_headers
+    )
+    assert live.json()["total_count"] == 1
 
 
 def test_mail_kinds_compose_and_carry_their_counts(client, user_headers):
@@ -69,14 +81,16 @@ def test_mail_kinds_compose_and_carry_their_counts(client, user_headers):
     insert_gmail_message(uid, kind="offer", company="B")
     insert_gmail_message(uid, kind="not_job_related")
 
-    replies = client.get("/v1/user/mail?kind=rejection,offer", headers=user_headers).json()
-    assert replies["total"] == 2
+    replies = client.get(
+        "/v1/user/mail?kind=rejection,offer&first=500", headers=user_headers
+    ).json()
+    assert replies["total_count"] == 2
     assert replies["by_kind"] == {"rejection": 1, "offer": 1}
 
     # The counts follow the lens rather than the mailbox, which is the same
     # property one level up: not_job_related is absent from the default's
     # counts because it is absent from the default's rows.
-    default = client.get("/v1/user/mail", headers=user_headers).json()
+    default = client.get("/v1/user/mail?first=500", headers=user_headers).json()
     assert default["by_kind"] == {"rejection": 1, "offer": 1}
 
 
@@ -99,21 +113,25 @@ def test_mail_defaults_to_job_mail_and_hides_nothing(client, user_headers):
         (uid, f"unclass-{next_message_suffix()}"),
     )
 
-    default = client.get("/v1/user/mail", headers=user_headers).json()
-    assert [m["id"] for m in default["messages"]] == [job]
+    default = client.get("/v1/user/mail?first=500", headers=user_headers).json()
+    assert [m["id"] for m in default["nodes"]] == [job]
 
-    noise_only = client.get("/v1/user/mail?kind=not_job_related", headers=user_headers).json()
-    assert noise_only["total"] == 1
-    backlog = client.get("/v1/user/mail?classified=false", headers=user_headers).json()
-    assert [m["subject"] for m in backlog["messages"]] == ["nobody has looked"]
+    noise_only = client.get(
+        "/v1/user/mail?kind=not_job_related&first=500", headers=user_headers
+    ).json()
+    assert noise_only["total_count"] == 1
+    backlog = client.get("/v1/user/mail?classified=false&first=500", headers=user_headers).json()
+    assert [m["subject"] for m in backlog["nodes"]] == ["nobody has looked"]
 
     # An application's own messages are exempt: 638 matched messages in
     # production classify not_job_related (measured 2026-09-03), and dropping
     # them would make "the messages behind this application" untrue.
     app_id = insert_application(uid, company="Acme", title="Engineer")
     insert_message_match(noise, app_id)
-    attached = client.get(f"/v1/user/mail?application_id={app_id}", headers=user_headers).json()
-    assert [m["id"] for m in attached["messages"]] == [noise]
+    attached = client.get(
+        f"/v1/user/mail?application_id={app_id}&first=500", headers=user_headers
+    ).json()
+    assert [m["id"] for m in attached["nodes"]] == [noise]
 
 
 def test_the_pipeline_sorts_on_the_set_not_the_page(client, user_headers):
@@ -136,9 +154,9 @@ def test_the_pipeline_sorts_on_the_set_not_the_page(client, user_headers):
         insert_message_match(mid, app_id)
 
     quietest = client.get(
-        "/v1/user/pipeline?sort=last_event_at&dir=asc", headers=user_headers
+        "/v1/user/pipeline?sort=last_event_at&dir=asc&first=500", headers=user_headers
     ).json()
-    assert quietest["applications"][0]["id"] == old
+    assert quietest["nodes"][0]["id"] == old
 
 
 def test_a_thread_reads_as_a_conversation_including_its_first_message(client, user_headers):
@@ -204,9 +222,9 @@ def test_threads_list_as_conversations_not_messages(client, user_headers):
     insert_gmail_thread(uid, "convo-a", 3, kind="rejection", company="Acme")
     insert_gmail_thread(uid, "convo-b", 2, kind="acknowledgement", company="Beta")
 
-    body = client.get("/v1/user/threads", headers=user_headers).json()
-    assert body["total"] == 2
-    counts = sorted(t["message_count"] for t in body["threads"])
+    body = client.get("/v1/user/threads?first=500", headers=user_headers).json()
+    assert body["total_count"] == 2
+    counts = sorted(t["message_count"] for t in body["nodes"])
     assert counts == [2, 3], "one row per conversation, carrying its size"
 
 
@@ -219,18 +237,22 @@ def test_needs_attention_is_the_correctable_pile(client, user_headers):
     insert_message_match(done[0], app_id)
     insert_gmail_thread(uid, "convo-open", 2, kind="rejection", company="Orphan")
 
-    needs = client.get("/v1/user/threads?needs_attention=true", headers=user_headers).json()
-    assert needs["total"] == 1
-    assert needs["threads"][0]["message_count"] == 2
+    needs = client.get(
+        "/v1/user/threads?needs_attention=true&first=500", headers=user_headers
+    ).json()
+    assert needs["total_count"] == 1
+    assert needs["nodes"][0]["message_count"] == 2
 
-    settled = client.get("/v1/user/threads?needs_attention=false", headers=user_headers).json()
-    assert settled["total"] == 1, "the filter and its inverse are complements"
+    settled = client.get(
+        "/v1/user/threads?needs_attention=false&first=500", headers=user_headers
+    ).json()
+    assert settled["total_count"] == 1, "the filter and its inverse are complements"
 
 
 def test_a_thread_row_carries_what_a_row_needs(client, user_headers):
     uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
     ids = insert_gmail_thread(uid, "convo-rich", 2, kind="offer", company="Acme")
-    row = client.get("/v1/user/threads", headers=user_headers).json()["threads"][0]
+    row = client.get("/v1/user/threads?first=500", headers=user_headers).json()["nodes"][0]
     assert row["subject"] is not None
     assert row["participants"] == ["a@acme.com"]
     assert "offer" in row["kinds"]
@@ -272,10 +294,10 @@ def test_silence_is_a_filter_because_it_is_the_question_people_ask(client, user_
     )
     insert_message_match(mid, talking)
 
-    body = client.get("/v1/user/pipeline?silent_days=60", headers=user_headers).json()
-    assert [a["id"] for a in body["applications"]] == [quiet]
-    assert recent not in [a["id"] for a in body["applications"]]
-    assert talking not in [a["id"] for a in body["applications"]], (
+    body = client.get("/v1/user/pipeline?silent_days=60&first=500", headers=user_headers).json()
+    assert [a["id"] for a in body["nodes"]] == [quiet]
+    assert recent not in [a["id"] for a in body["nodes"]]
+    assert talking not in [a["id"] for a in body["nodes"]], (
         "silence is measured from the last thing that happened, not from applying"
     )
 
@@ -300,8 +322,8 @@ def test_a_finished_application_is_not_silent(client, user_headers):
     )
     insert_message_match(mid, done)
 
-    body = client.get("/v1/user/pipeline?silent_days=60", headers=user_headers).json()
-    assert done not in [a["id"] for a in body["applications"]]
+    body = client.get("/v1/user/pipeline?silent_days=60&first=500", headers=user_headers).json()
+    assert done not in [a["id"] for a in body["nodes"]]
 
 
 def test_conversations_sort_on_the_set(client, user_headers):
@@ -321,10 +343,12 @@ def test_conversations_sort_on_the_set(client, user_headers):
             (mid,),
         )
 
-    oldest = client.get("/v1/user/threads?sort=started_at&dir=asc", headers=user_headers).json()
-    assert oldest["threads"][0]["thread_id"] == "old-convo"
-    newest = client.get("/v1/user/threads", headers=user_headers).json()
-    assert newest["threads"][0]["thread_id"] == "new-convo"
+    oldest = client.get(
+        "/v1/user/threads?sort=started_at&dir=asc&first=500", headers=user_headers
+    ).json()
+    assert oldest["nodes"][0]["thread_id"] == "old-convo"
+    newest = client.get("/v1/user/threads?first=500", headers=user_headers).json()
+    assert newest["nodes"][0]["thread_id"] == "new-convo"
 
 
 def test_conversations_page_in_one_order_when_the_sort_ties(client, user_headers):
@@ -335,13 +359,15 @@ def test_conversations_page_in_one_order_when_the_sort_ties(client, user_headers
     for key in ("tie-b", "tie-c", "tie-a"):
         insert_gmail_thread(uid, key, 2)
 
-    pages = [
-        client.get(
-            f"/v1/user/threads?sort=message_count&limit=1&offset={offset}",
-            headers=user_headers,
-        ).json()["threads"][0]["thread_id"]
-        for offset in range(3)
-    ]
+    pages: list[str] = []
+    after = None
+    for _ in range(3):
+        url = "/v1/user/threads?sort=message_count&first=1"
+        if after:
+            url += f"&after={after}"
+        body = client.get(url, headers=user_headers).json()
+        pages.append(body["nodes"][0]["thread_id"])
+        after = body["page_info"]["end_cursor"]
     assert pages == ["tie-c", "tie-b", "tie-a"]
 
 
@@ -362,7 +388,9 @@ def test_conversations_walk_once_through_their_cursor(client, user_headers):
             break
         after = body["page_info"]["end_cursor"]
     assert seen == ["walk-d", "walk-b", "walk-a", "walk-c"]
-    other = client.get(f"/v1/user/threads?sort=started_at&after={after}", headers=user_headers)
+    other = client.get(
+        f"/v1/user/threads?sort=started_at&after={after}&first=500", headers=user_headers
+    )
     assert other.status_code == 400
 
 
@@ -391,13 +419,16 @@ def test_the_unmatched_queue_is_work_not_the_whole_mailbox(client, user_headers)
         (approach,),
     )
 
-    queue = client.get("/v1/user/mail?matched=false", headers=user_headers).json()
-    assert [m["id"] for m in queue["messages"]] == [real]
-    assert queue["total"] == 1, "one thing to fix, not four"
+    queue = client.get("/v1/user/mail?matched=false&first=500", headers=user_headers).json()
+    assert [m["id"] for m in queue["nodes"]] == [real]
+    assert queue["total_count"] == 1, "one thing to fix, not four"
 
     # Each excluded population stays reachable on purpose, by its own name.
-    backlog = client.get("/v1/user/mail?classified=false", headers=user_headers).json()
-    assert [m["subject"] for m in backlog["messages"]] == ["test mail"]
+    backlog = client.get("/v1/user/mail?classified=false&first=500", headers=user_headers).json()
+    assert [m["subject"] for m in backlog["nodes"]] == ["test mail"]
     assert (
-        client.get("/v1/user/mail?kind=not_job_related", headers=user_headers).json()["total"] == 1
+        client.get("/v1/user/mail?kind=not_job_related&first=500", headers=user_headers).json()[
+            "total_count"
+        ]
+        == 1
     )

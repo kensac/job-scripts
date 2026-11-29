@@ -152,18 +152,11 @@ class PipelineAction(ApplicationAction):
 
 class Pipeline(BaseModel):
     """The applications as a connection (api.connections), with the open
-    actions and the summary the page shows beside them.
-
-    `applications`, `total` and `has_more` are the same page under the
-    offset paging this route used to serve, kept while the deployed client
-    still reads them and removed once it reads `nodes`."""
+    actions and the summary the page shows beside them."""
 
     nodes: list[PipelineApplication]
     page_info: PageInfo
     total_count: int
-    applications: list[PipelineApplication]
-    total: int
-    has_more: bool
     filters: dict[str, list[str]]
     actions: list[PipelineAction]
     # The summary of every application, before any filter. The page loads
@@ -282,13 +275,13 @@ def pipeline(
     tier: str | None = Query(default=None),
     evidence: bool | None = Query(default=None),
     silent_days: int | None = Query(default=None, ge=0),
-    sort: str = Query(default="applied_at"),
+    sort: Literal["applied_at", "last_event_at", "company", "title", "stage", "event_count"] = (
+        "applied_at"
+    ),
     dir: Literal["asc", "desc"] = "desc",
     q: str | None = Query(default=None),
-    first: int | None = Query(default=None, ge=1, le=MAX_FIRST),
+    first: int = Query(ge=1, le=MAX_FIRST),
     after: str | None = Query(default=None),
-    limit: int = Query(default=100, ge=1, le=500),
-    offset: int = Query(default=0, ge=0),
     user: AuthedUser = Depends(require_user),
 ) -> Pipeline:
     """The user's applications with their derived stage and open actions, as
@@ -299,11 +292,8 @@ def pipeline(
     alternative is deriving a page's worth and having no idea what the totals
     are. The cursor is the last node's sort key, so an application whose
     stage moves between two reads neither repeats nor drops out of the rows
-    that follow it. `limit` and `offset` page the same order for a client
-    that predates the cursor.
+    that follow it.
     """
-    if sort not in _PIPELINE_SORT_KEYS:
-        sort = "applied_at"
     query = {
         "q": "pipeline",
         "include_closed": include_closed,
@@ -342,23 +332,15 @@ def pipeline(
     descending = dir == "desc"
     rows.sort(key=key, reverse=descending)
     total = len(rows)
-    if first is not None or after is not None:
-        if position is not None:
-            rows = [r for r in rows if (key(r) < position if descending else key(r) > position)]
-        size = first or limit
-        page = rows[:size]
-        more = len(rows) > size
-    else:
-        page = rows[offset : offset + limit]
-        more = offset + len(page) < total
+    if position is not None:
+        rows = [r for r in rows if (key(r) < position if descending else key(r) > position)]
+    page = rows[:first]
+    more = len(rows) > first
     end = cursor_for(query, key(page[-1])) if page and more else None
     return Pipeline(
         nodes=page,
         page_info=PageInfo(end_cursor=end, has_next_page=more),
         total_count=total,
-        applications=page,
-        total=total,
-        has_more=more,
         filters=params_.applied(provenance=provenances, tier=tiers),
         actions=_open_pipeline_actions(user.id),
         summary=summary,

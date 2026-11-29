@@ -169,15 +169,15 @@ def test_pipeline_hides_closed_by_default(client, user_headers):
         "INSERT INTO application_matches (message_id, application_id, method) VALUES (%s, %s, %s)",
         (mid, dead, "ats_company"),
     )
-    body = client.get("/v1/user/pipeline", headers=user_headers).json()
-    ids = [a["id"] for a in body["applications"]]
+    body = client.get("/v1/user/pipeline?first=500", headers=user_headers).json()
+    ids = [a["id"] for a in body["nodes"]]
     assert live in ids
     assert dead not in ids
     assert dead in [
         a["id"]
-        for a in client.get("/v1/user/pipeline?include_closed=true", headers=user_headers).json()[
-            "applications"
-        ]
+        for a in client.get(
+            "/v1/user/pipeline?include_closed=true&first=500", headers=user_headers
+        ).json()["nodes"]
     ]
 
 
