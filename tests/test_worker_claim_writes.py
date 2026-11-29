@@ -8,8 +8,8 @@ from api import db, worker
 from tasks import runtime as tasks_runtime
 from tests.worker_queue_support import _clear_claim as _clear_claim
 from tests.worker_queue_support import (
-    _hold_claim,
-    _reclaim_elsewhere,
+    hold_claim,
+    reclaim_elsewhere,
 )
 
 _REQUEUE_SQL = worker._REQUEUE_ON_EXIT_SQL
@@ -63,7 +63,7 @@ def test_graceful_exit_requeue_sql_noop_once_the_claim_is_gone():
     SIGTERM must not requeue a run another worker is midway through."""
     task_id = tasks_runtime.enqueue("run_filter", {})
     worker._claim_task()
-    _reclaim_elsewhere(task_id)
+    reclaim_elsewhere(task_id)
     db.execute(_REQUEUE_SQL, (task_id, worker.WORKER_NAME, 1))
     row = db.query_one("SELECT status, attempts, worker FROM tasks WHERE id = %s", (task_id,))
     assert row["status"] == "running"
@@ -74,8 +74,8 @@ def test_graceful_exit_requeue_sql_noop_once_the_claim_is_gone():
 def test_park_refuses_once_the_task_has_been_reclaimed():
     task_id = tasks_runtime.enqueue("run_filter_batch_chunk", {"parent_id": 1})
     worker._claim_task()
-    _hold_claim(task_id)
-    _reclaim_elsewhere(task_id)
+    hold_claim(task_id)
+    reclaim_elsewhere(task_id)
 
     assert tasks_runtime.park_awaiting_batch(task_id, ["batch_lost"]) is False
     row = db.query_one("SELECT status, worker FROM tasks WHERE id = %s", (task_id,))
@@ -89,7 +89,7 @@ def test_park_refuses_once_the_task_has_been_reclaimed():
 def test_park_succeeds_while_the_claim_is_held():
     task_id = tasks_runtime.enqueue("run_filter_batch_chunk", {"parent_id": 1})
     worker._claim_task()
-    _hold_claim(task_id)
+    hold_claim(task_id)
 
     assert tasks_runtime.park_awaiting_batch(task_id, ["batch_a"]) is True
     row = db.query_one(
@@ -105,7 +105,7 @@ def test_park_does_not_duplicate_ids_the_hook_already_recorded():
     of the same output file."""
     task_id = tasks_runtime.enqueue("run_filter_batch_chunk", {"parent_id": 1})
     worker._claim_task()
-    _hold_claim(task_id)
+    hold_claim(task_id)
     hook = tasks_runtime.batch_event_hook(task_id, "filter", "gpt-5-nano")
     hook("batch_1", "validating", {"requests": 1, "completed": 0, "failed": 0})
     hook("batch_2", "validating", {"requests": 1, "completed": 0, "failed": 0})
@@ -117,7 +117,7 @@ def test_park_does_not_duplicate_ids_the_hook_already_recorded():
 def test_park_records_ids_the_hook_never_saw():
     task_id = tasks_runtime.enqueue("run_filter_batch_chunk", {"parent_id": 1})
     worker._claim_task()
-    _hold_claim(task_id)
+    hold_claim(task_id)
 
     assert tasks_runtime.park_awaiting_batch(task_id, ["batch_1", "batch_2"]) is True
     assert tasks_runtime.pending_batch_ids(task_id) == ["batch_1", "batch_2"]
@@ -126,8 +126,8 @@ def test_park_records_ids_the_hook_never_saw():
 def test_finish_refuses_once_the_task_has_been_reclaimed():
     task_id = tasks_runtime.enqueue("run_filter", {})
     worker._claim_task()
-    _hold_claim(task_id)
-    _reclaim_elsewhere(task_id)
+    hold_claim(task_id)
+    reclaim_elsewhere(task_id)
 
     tasks_runtime.finish(task_id, "done")
     row = db.query_one("SELECT status, finished_at FROM tasks WHERE id = %s", (task_id,))
@@ -142,7 +142,7 @@ def test_finish_clears_batch_ids_so_a_rerun_cannot_recollect():
     """
     task_id = tasks_runtime.enqueue("run_filter_batch_chunk", {"parent_id": 1})
     worker._claim_task()
-    _hold_claim(task_id)
+    hold_claim(task_id)
     hook = tasks_runtime.batch_event_hook(task_id, "filter", "gpt-5-nano")
     hook("batch_spent", "completed", {"requests": 1, "completed": 1, "failed": 0})
     assert tasks_runtime.pending_batch_ids(task_id) == ["batch_spent"]
@@ -157,7 +157,7 @@ def test_finish_clears_batch_ids_so_a_rerun_cannot_recollect():
 def test_failed_task_keeps_batch_ids_it_never_collected():
     task_id = tasks_runtime.enqueue("run_filter_batch_chunk", {"parent_id": 1})
     worker._claim_task()
-    _hold_claim(task_id)
+    hold_claim(task_id)
     hook = tasks_runtime.batch_event_hook(task_id, "filter", "gpt-5-nano")
     hook("batch_paid", "in_progress", {"requests": 1, "completed": 0, "failed": 0})
 
@@ -205,7 +205,7 @@ def test_transient_requeue_keeps_batch_ids_for_reattach():
     the same batches twice."""
     task_id = tasks_runtime.enqueue("run_filter_batch_chunk", {"parent_id": 1})
     worker._claim_task()
-    _hold_claim(task_id)
+    hold_claim(task_id)
     hook = tasks_runtime.batch_event_hook(task_id, "filter", "gpt-5-nano")
     hook("batch_live", "in_progress", {"requests": 1, "completed": 0, "failed": 0})
 
@@ -222,8 +222,8 @@ def test_progress_heartbeat_refuses_once_the_task_has_been_reclaimed():
     keep vouching for the liveness of the run that replaced it."""
     task_id = tasks_runtime.enqueue("run_filter", {})
     worker._claim_task()
-    _hold_claim(task_id)
-    _reclaim_elsewhere(task_id)
+    hold_claim(task_id)
+    reclaim_elsewhere(task_id)
     db.execute("UPDATE tasks SET last_heartbeat = NULL WHERE id = %s", (task_id,))
 
     tasks_runtime.set_progress(task_id, 5, 10, "half way")
@@ -235,7 +235,7 @@ def test_progress_heartbeat_refuses_once_the_task_has_been_reclaimed():
 def test_progress_writes_while_the_claim_is_held():
     task_id = tasks_runtime.enqueue("run_filter", {})
     worker._claim_task()
-    _hold_claim(task_id)
+    hold_claim(task_id)
     tasks_runtime.set_progress(task_id, 5, 10, "half way")
     row = db.query_one("SELECT last_heartbeat, progress FROM tasks WHERE id = %s", (task_id,))
     assert row["last_heartbeat"] is not None
@@ -245,15 +245,15 @@ def test_progress_writes_while_the_claim_is_held():
 def test_park_waiting_is_refused_once_the_task_has_been_reclaimed():
     task_id = tasks_runtime.enqueue("run_filter", {})
     worker._claim_task()
-    _hold_claim(task_id)
-    _reclaim_elsewhere(task_id)
+    hold_claim(task_id)
+    reclaim_elsewhere(task_id)
 
     tasks_runtime.park_waiting(task_id, 10, "2 chunks across the fleet")
     row = db.query_one("SELECT status, progress FROM tasks WHERE id = %s", (task_id,))
     assert row["status"] == "running", "must not park the run another worker holds"
     assert row["progress"] is None
 
-    _hold_claim(task_id, attempts=2)
+    hold_claim(task_id, attempts=2)
     db.execute("UPDATE tasks SET worker = %s WHERE id = %s", (worker.WORKER_NAME, task_id))
     tasks_runtime.park_waiting(task_id, 10, "2 chunks across the fleet")
     row = db.query_one("SELECT status, progress FROM tasks WHERE id = %s", (task_id,))

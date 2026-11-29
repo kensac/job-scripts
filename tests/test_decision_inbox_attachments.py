@@ -3,7 +3,13 @@ from __future__ import annotations
 from api import db
 from api.mail import match as mail_match
 from tasks.mail.matching import handler as match_task
-from tests.decision_inbox_support import _app, _attach, _choices, _items, _msg
+from tests.decision_inbox_support import (
+    attach_by_matcher,
+    choices_by_name,
+    insert_classified_message,
+    insert_tracked_application,
+    queue_items,
+)
 from tests.decision_inbox_support import me as me
 
 
@@ -11,14 +17,14 @@ def test_an_attachment_nobody_asked_about_is_a_question(client, me):
     """The matcher placed it and the queue's own filter then hid it, so a
     medium-confidence guess and a confirmed fact looked identical."""
     headers, uid = me
-    app = _app(uid)
-    mid = _msg(uid, "<unconf@x>", "rejection", "Acme")
-    _attach(mid, app)
+    app = insert_tracked_application(uid)
+    mid = insert_classified_message(uid, "<unconf@x>", "rejection", "Acme")
+    attach_by_matcher(mid, app)
 
-    items = _items(client, headers, "unconfirmed_match")
+    items = queue_items(client, headers, "unconfirmed_match")
     assert len(items) == 1
     assert items[0]["match"]["method"] == "ats_company"
-    assert set(_choices(items[0])) == {"confirm_match", "reject_match"}
+    assert set(choices_by_name(items[0])) == {"confirm_match", "reject_match"}
     # A rejection is what holds this application at `rejected`, so removing it
     # would move the stage - which is what makes it worth asking about first.
     assert items[0]["rank"] == 3
@@ -29,11 +35,11 @@ def test_confirming_keeps_the_tier_and_records_the_person(client, me):
     """Restamping a confirmation as `manual` would destroy the only thing
     worth measuring: whether ats_company at medium is right often enough."""
     headers, uid = me
-    app = _app(uid)
-    mid = _msg(uid, "<conf@x>", "rejection", "Acme")
-    first = _attach(mid, app)
+    app = insert_tracked_application(uid)
+    mid = insert_classified_message(uid, "<conf@x>", "rejection", "Acme")
+    first = attach_by_matcher(mid, app)
 
-    item = _items(client, headers, "unconfirmed_match")[0]
+    item = queue_items(client, headers, "unconfirmed_match")[0]
     resp = client.post(
         f"/v1/user/resolve/{item['id']}", json={"choice": "confirm_match"}, headers=headers
     )
@@ -49,22 +55,22 @@ def test_confirming_keeps_the_tier_and_records_the_person(client, me):
     assert rows[1]["actor_user_id"] == uid
     assert rows[1]["application_id"] == app, "confirming does not move the attachment"
     assert (rows[1]["method"], rows[1]["confidence"]) == ("ats_company", "medium")
-    assert _items(client, headers, "unconfirmed_match") == [], "and it stops being a question"
+    assert queue_items(client, headers, "unconfirmed_match") == [], "and it stops being a question"
 
 
 def test_rejecting_returns_the_message_to_the_queue_and_deletes_nothing(client, me):
     headers, uid = me
-    app = _app(uid)
-    mid = _msg(uid, "<rej@x>", "rejection", "Acme")
-    _attach(mid, app)
+    app = insert_tracked_application(uid)
+    mid = insert_classified_message(uid, "<rej@x>", "rejection", "Acme")
+    attach_by_matcher(mid, app)
 
-    item = _items(client, headers, "unconfirmed_match")[0]
+    item = queue_items(client, headers, "unconfirmed_match")[0]
     resp = client.post(
         f"/v1/user/resolve/{item['id']}", json={"choice": "reject_match"}, headers=headers
     )
     assert resp.status_code == 200, resp.text
 
-    unmatched = _items(client, headers, "unmatched_message")
+    unmatched = queue_items(client, headers, "unmatched_message")
     assert [i["message"]["id"] for i in unmatched] == [mid]
     assert len(db.query("SELECT id FROM application_matches WHERE message_id = %s", (mid,))) == 2
     current = mail_match.latest(mid)
@@ -79,10 +85,10 @@ def test_the_matcher_does_not_overturn_a_person(client, me):
     before the person answered and wrote its verdict afterwards. A selection
     predicate cannot close that window; the check has to be at the write."""
     headers, uid = me
-    app = _app(uid)
-    mid = _msg(uid, "<race@x>", "rejection", "Acme")
-    _attach(mid, app)
-    item = _items(client, headers, "unconfirmed_match")[0]
+    app = insert_tracked_application(uid)
+    mid = insert_classified_message(uid, "<race@x>", "rejection", "Acme")
+    attach_by_matcher(mid, app)
+    item = queue_items(client, headers, "unconfirmed_match")[0]
     assert (
         client.post(
             f"/v1/user/resolve/{item['id']}", json={"choice": "reject_match"}, headers=headers
@@ -107,8 +113,8 @@ def test_the_sweep_leaves_a_human_decided_message_alone(client, me):
     `record` directly, because match_pending is where the cost of re-deciding
     is paid and its own predicate does not exclude these."""
     headers, uid = me
-    app = _app(uid)
-    mid = _msg(uid, "<sweep@x>", "rejection", "Acme")
+    app = insert_tracked_application(uid)
+    mid = insert_classified_message(uid, "<sweep@x>", "rejection", "Acme")
     assert (
         client.post(
             f"/v1/user/resolve/message:{mid}",
@@ -118,7 +124,9 @@ def test_the_sweep_leaves_a_human_decided_message_alone(client, me):
         == 200
     )
 
-    _app(uid, company="Acme")  # a new application: what makes the sweep re-look
+    insert_tracked_application(
+        uid, company="Acme"
+    )  # a new application: what makes the sweep re-look
     match_task.match_pending(uid)
 
     current = mail_match.latest(mid)
@@ -132,10 +140,10 @@ def test_answering_a_superseded_attachment_is_refused(client, me):
     """A queue page can be minutes old. Confirming an attachment that has since
     been replaced would write back a decision about a world that is gone."""
     headers, uid = me
-    app = _app(uid)
-    mid = _msg(uid, "<stale@x>", "rejection", "Acme")
-    old = _attach(mid, app)
-    _attach(mid, app, method="derived")
+    app = insert_tracked_application(uid)
+    mid = insert_classified_message(uid, "<stale@x>", "rejection", "Acme")
+    old = attach_by_matcher(mid, app)
+    attach_by_matcher(mid, app, method="derived")
 
     resp = client.post(
         f"/v1/user/resolve/match:{old}", json={"choice": "confirm_match"}, headers=headers
@@ -147,9 +155,9 @@ def test_answering_a_superseded_attachment_is_refused(client, me):
 def test_one_user_cannot_answer_anothers_attachment(client, me, f):
     headers, _uid = me
     theirs = f.make_user()
-    app = _app(theirs)
-    mid = _msg(theirs, "<theirs@x>", "rejection", "Acme")
-    match = _attach(mid, app)
+    app = insert_tracked_application(theirs)
+    mid = insert_classified_message(theirs, "<theirs@x>", "rejection", "Acme")
+    match = attach_by_matcher(mid, app)
 
     resp = client.post(
         f"/v1/user/resolve/match:{match}", json={"choice": "confirm_match"}, headers=headers
@@ -161,18 +169,18 @@ def test_history_keeps_the_answer_that_was_overturned(client, me):
     """A decision that vanishes when it is reversed takes the evidence that the
     rule was wrong with it."""
     headers, uid = me
-    app = _app(uid)
-    mid = _msg(uid, "<hist@x>", "rejection", "Acme")
-    _attach(mid, app)
+    app = insert_tracked_application(uid)
+    mid = insert_classified_message(uid, "<hist@x>", "rejection", "Acme")
+    attach_by_matcher(mid, app)
 
-    item = _items(client, headers, "unconfirmed_match")[0]
+    item = queue_items(client, headers, "unconfirmed_match")[0]
     assert (
         client.post(
             f"/v1/user/resolve/{item['id']}", json={"choice": "confirm_match"}, headers=headers
         ).status_code
         == 200
     )
-    later = _items(client, headers, "unconfirmed_match")
+    later = queue_items(client, headers, "unconfirmed_match")
     assert later == [], "confirming settles it"
     # Overturn it from the application side, which is the other door onto the
     # same fact and must land in the same log.
@@ -197,11 +205,11 @@ def test_history_keeps_the_answer_that_was_overturned(client, me):
 
 def test_confirm_then_reject_leaves_three_rows(client, me):
     headers, uid = me
-    app = _app(uid)
-    mid = _msg(uid, "<three@x>", "rejection", "Acme")
-    _attach(mid, app)
+    app = insert_tracked_application(uid)
+    mid = insert_classified_message(uid, "<three@x>", "rejection", "Acme")
+    attach_by_matcher(mid, app)
 
-    confirm = _items(client, headers, "unconfirmed_match")[0]
+    confirm = queue_items(client, headers, "unconfirmed_match")[0]
     client.post(
         f"/v1/user/resolve/{confirm['id']}", json={"choice": "confirm_match"}, headers=headers
     )
@@ -227,9 +235,9 @@ def test_a_detach_from_the_pipeline_records_who_did_it(client, me):
     someone reviewed the match.
     """
     headers, uid = me
-    app = _app(uid)
-    mid = _msg(uid, "<pipe@x>", "rejection", "Acme")
-    match = _attach(mid, app)
+    app = insert_tracked_application(uid)
+    mid = insert_classified_message(uid, "<pipe@x>", "rejection", "Acme")
+    match = attach_by_matcher(mid, app)
 
     assert (
         client.post(

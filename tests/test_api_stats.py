@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from api import db
 from api.board import visibility
-from tests.factories import user_id_for_subject
-from tests.job_board_support import _insert_job, _pass_closed, _subscribe
+from tests.factories import subscribe, user_id_for_subject
+from tests.job_board_support import insert_job, pass_closed_check
 
 
 def _counts(client, headers) -> dict[str, int]:
@@ -22,12 +22,12 @@ def test_the_to_apply_count_is_the_board_not_every_untouched_row(client, user_he
     membership. A row the person acted on counts whatever the posting's
     verdicts say; an untouched one counts only while the posting is visible."""
     uid = user_id_for_subject("test-user")
-    on_board = _insert_job("src-st", "https://x.test/st1")
-    fell_off = _insert_job("src-st", "https://x.test/st2")
-    applied_but_closed = _insert_job("src-st", "https://x.test/st3")
-    _subscribe(uid, "src-st")
+    on_board = insert_job("src-st", "https://x.test/st1")
+    fell_off = insert_job("src-st", "https://x.test/st2")
+    applied_but_closed = insert_job("src-st", "https://x.test/st3")
+    subscribe(uid, "src-st")
     for i in (1, 2, 3):
-        _pass_closed(f"https://x.test/st{i}")
+        pass_closed_check(f"https://x.test/st{i}")
     for jid, status in ((on_board, None), (fell_off, None), (applied_but_closed, "Applied")):
         db.execute(
             "INSERT INTO user_jobs (user_id, job_id, status) VALUES (%s, %s, %s)",

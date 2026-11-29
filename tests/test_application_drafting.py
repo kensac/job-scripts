@@ -8,7 +8,7 @@ import pytest
 from api import db
 from core.fetching import forms
 from tasks import application as drafts
-from tests.application_support import GREENHOUSE, _job_for, _owner_config
+from tests.application_support import GREENHOUSE, board_job_for, use_owner_config
 from tests.application_support import _available_owner_key as _available_owner_key
 from tests.factories import user_id_for_subject
 from tests.resume_support import create_text_resume
@@ -20,7 +20,7 @@ class TestDrafting:
         self, client, user_headers, f, monkeypatch
     ):
         uid = user_id_for_subject("test-user")
-        job_id = _job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/1")
+        job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/1")
         create_text_resume(
             client,
             json={"name": "master", "text": "Alice. Python."},
@@ -28,7 +28,7 @@ class TestDrafting:
         )
         client.put("/v1/user/settings", json={"writing_style": "Blunt."}, headers=user_headers)
         monkeypatch.setattr(forms, "_get", lambda url: GREENHOUSE)
-        _owner_config(monkeypatch)
+        use_owner_config(monkeypatch)
         submitted = []
 
         async def fake_run_batched(task_id, shape, specs, *, payer=None):
@@ -80,7 +80,7 @@ class TestDrafting:
         self, client, user_headers, f, monkeypatch
     ):
         uid = user_id_for_subject("test-user")
-        job_id = _job_for(f, uid, "https://nvidia.wd5.myworkdayjobs.com/en-US/x/job/y")
+        job_id = board_job_for(f, uid, "https://nvidia.wd5.myworkdayjobs.com/en-US/x/job/y")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
         r = client.post(
             f"/v1/user/jobs/{job_id}/application/questions",
@@ -98,7 +98,7 @@ class TestDrafting:
             ).json()["key"]
             == key
         )
-        _owner_config(monkeypatch)
+        use_owner_config(monkeypatch)
 
         async def fake_run_batched(task_id, shape, specs, *, payer=None):
             return [
@@ -128,7 +128,7 @@ class TestDrafting:
         from api import ai
 
         uid = user_id_for_subject("test-user")
-        job_id = _job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/2")
+        job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/2")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
         monkeypatch.setattr(forms, "_get", lambda url: GREENHOUSE)
         cfg = ai.AIConfig(provider="openai", api_key="k", key_source="byo", model="gpt-5-mini")
@@ -155,7 +155,7 @@ class TestDrafting:
         self, client, user_headers, other_user_headers, f
     ):
         uid = user_id_for_subject("test-user")
-        job_id = _job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/3")
+        job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/3")
         r = client.post(f"/v1/user/jobs/{job_id}/application/draft", json={}, headers=user_headers)
         assert r.status_code == 400 and r.json()["detail"]["code"] == "NO_RESUME"
         assert (

@@ -11,17 +11,10 @@ import pytest
 from api import db
 from core.payloads.listings import COLUMNS, resolve
 from core.payloads.objects import PayloadStore, PayloadUnavailable, encode_payload
-from tests.factories import ObjectClient
-from tests.test_listings import LISTED, LONG_RAW, LONG_TEXT, _ingest, _versions
+from tests.listings_support import LISTED, LONG_RAW, LONG_TEXT, ingest_listed, row_versions
+from tests.payload_store_support import objects as objects
 
 POSTING = dataclasses.replace(LISTED[0], description=LONG_TEXT, raw=LONG_RAW)
-
-
-@pytest.fixture
-def objects(monkeypatch):
-    store = PayloadStore(ObjectClient(), "test-payloads")
-    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: store)
-    return store
 
 
 def _row(url: str) -> dict:
@@ -57,7 +50,7 @@ def _hold_by_reference(store: PayloadStore, url: str) -> None:
 
 def test_a_referenced_row_resolves_to_what_was_written(monkeypatch, f, objects):
     f.make_source("acme")
-    _ingest(monkeypatch, f, [POSTING])
+    ingest_listed(monkeypatch, f, [POSTING])
     _hold_by_reference(objects, POSTING.url)
 
     row = _row(POSTING.url)
@@ -68,7 +61,7 @@ def test_a_referenced_row_resolves_to_what_was_written(monkeypatch, f, objects):
 
 def test_a_reference_that_reads_something_else_fails_closed(monkeypatch, f, objects):
     f.make_source("acme")
-    _ingest(monkeypatch, f, [POSTING])
+    ingest_listed(monkeypatch, f, [POSTING])
     _hold_by_reference(objects, POSTING.url)
     # The row names a member of the bundle that is not its own value.
     db.execute("UPDATE listings SET description_sha256 = raw_sha256 WHERE url = %s", (POSTING.url,))
@@ -84,10 +77,10 @@ def test_a_pull_without_text_keeps_a_referenced_description(monkeypatch, f, obje
     """An empty description is the listing not carrying the text, whichever
     shape holds the stored one."""
     f.make_source("acme")
-    _ingest(monkeypatch, f, [POSTING])
+    ingest_listed(monkeypatch, f, [POSTING])
     _hold_by_reference(objects, POSTING.url)
 
-    _ingest(monkeypatch, f, [dataclasses.replace(POSTING, description="", title="Renamed")])
+    ingest_listed(monkeypatch, f, [dataclasses.replace(POSTING, description="", title="Renamed")])
 
     [resolved] = resolve([_row(POSTING.url)])
     assert resolved["description"] == LONG_TEXT
@@ -99,11 +92,11 @@ def test_a_changed_value_replaces_a_referenced_one_and_never_leaves_a_stale_refe
     """A writer that stores the new value inline must drop the reference with
     it, or every reader keeps resolving the old value."""
     f.make_source("acme")
-    _ingest(monkeypatch, f, [POSTING])
+    ingest_listed(monkeypatch, f, [POSTING])
     _hold_by_reference(objects, POSTING.url)
 
     changed = dataclasses.replace(POSTING, description="New text", raw={"id": 8})
-    _ingest(monkeypatch, f, [changed])
+    ingest_listed(monkeypatch, f, [changed])
 
     [resolved] = resolve([_row(POSTING.url)])
     assert (resolved["description"], resolved["raw"]) == ("New text", {"id": 8})
@@ -111,7 +104,7 @@ def test_a_changed_value_replaces_a_referenced_one_and_never_leaves_a_stale_refe
 
 def _pull(monkeypatch, f, listed) -> dict:
     """One ingest of `listed`; the counts it left on its task."""
-    _ingest(monkeypatch, f, listed)
+    ingest_listed(monkeypatch, f, listed)
     task = db.query_one("SELECT progress FROM tasks ORDER BY id DESC LIMIT 1")
     assert task is not None
     return task["progress"]
@@ -163,14 +156,14 @@ def test_a_repull_of_identical_content_uploads_and_writes_nothing(monkeypatch, f
     version, and an empty description still keeps the stored text."""
     f.make_source("acme")
     _pull(monkeypatch, f, [POSTING, LISTED[1]])
-    before = _versions()
+    before = row_versions()
     stored = dict(objects.client.objects)
     assert len(_listing_objects(objects)) == 1
 
     _pull(monkeypatch, f, [POSTING, LISTED[1]])
     _pull(monkeypatch, f, [dataclasses.replace(POSTING, description=""), LISTED[1]])
 
-    assert _versions() == before
+    assert row_versions() == before
     assert objects.client.objects == stored
 
 

@@ -7,8 +7,8 @@ import pytest
 from api import db
 from core.near_copy import key
 from tasks import verify as tasks_verify
-from tasks.verification import new_postings
-from tests.test_verify_board_questions import _board
+from tests.verification_support import published_board_for_source
+from tests.verification_support import submitted as submitted
 
 BODY = "We are hiring a store associate.\nYou will stock shelves and help customers.\n" * 5
 
@@ -22,22 +22,6 @@ def test_places_and_numbers_do_not_make_a_new_posting():
 def test_the_title_and_the_job_text_do():
     assert key("Store Associate", BODY) != key("Software Engineer", BODY)
     assert key("Store Associate", BODY) != key("Store Associate", BODY + "Requires a CDL.")
-
-
-@pytest.fixture
-def submitted(monkeypatch):
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('verification_reachability_gate_enabled', "
-        "'true') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
-    specs: list = []
-
-    async def fake_run_batched(task_id, task, batch):
-        specs.extend(batch)
-        return [], None
-
-    monkeypatch.setattr(new_postings, "run_batched", fake_run_batched)
-    return specs
 
 
 async def _sweep(f) -> None:
@@ -55,7 +39,7 @@ def _content(url: str, text: str) -> None:
 @pytest.mark.asyncio
 async def test_a_twin_of_a_verified_posting_takes_its_verdicts_and_is_not_asked(f, submitted):
     source = f.make_source("near-copy-src")
-    board = _board(f, source, slug="near-copy-board")
+    board = published_board_for_source(f, source, slug="near-copy-board")
     twin_id, twin = f.make_ready_job(source=source, title="Store Associate")
     _content(twin, "Austin, TX\n" + BODY)
     db.execute("UPDATE ai_queries SET reason = 'no closure' WHERE url = %s", (twin,))
@@ -91,7 +75,7 @@ async def test_a_twin_of_a_verified_posting_takes_its_verdicts_and_is_not_asked(
 @pytest.mark.asyncio
 async def test_twins_in_one_sweep_are_read_once(f, submitted):
     source = f.make_source("near-copy-src-2")
-    _board(f, source, slug="near-copy-board-2")
+    published_board_for_source(f, source, slug="near-copy-board-2")
     _, a = f.make_ready_job(source=source, title="Store Associate", closed="", clearance="")
     _, b = f.make_ready_job(source=source, title="Store Associate", closed="", clearance="")
     _content(a, "Austin, TX\n" + BODY)
@@ -105,7 +89,7 @@ async def test_twins_in_one_sweep_are_read_once(f, submitted):
 @pytest.mark.asyncio
 async def test_switched_off_reads_every_twin(f, submitted):
     source = f.make_source("near-copy-src-3")
-    _board(f, source, slug="near-copy-board-3")
+    published_board_for_source(f, source, slug="near-copy-board-3")
     _, a = f.make_ready_job(source=source, title="Store Associate", closed="", clearance="")
     _, b = f.make_ready_job(source=source, title="Store Associate", closed="", clearance="")
     _content(a, "Austin, TX\n" + BODY)

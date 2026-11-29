@@ -6,7 +6,7 @@ from api import db
 from api.ai import batch_results
 from core.batch import BatchResult, BatchSpec
 from core.payloads.objects import PayloadRef, PayloadStore, PayloadUnavailable
-from tests.factories import ObjectClient
+from tests.payload_store_support import ObjectClient
 
 
 @pytest.fixture

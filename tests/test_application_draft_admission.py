@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from api import db
 from tests.application_support import _available_owner_key as _available_owner_key
-from tests.application_support import _job_for
+from tests.application_support import board_job_for
 from tests.factories import user_id_for_subject
 from tests.resume_support import create_text_resume
 
@@ -17,7 +17,7 @@ class TestOneDraftAtATime:
         from api import events
 
         uid = user_id_for_subject("test-user")
-        job_id = _job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/6")
+        job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/6")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
         r = client.post(f"/v1/user/jobs/{job_id}/application/draft", json={}, headers=user_headers)
         assert r.status_code == 202

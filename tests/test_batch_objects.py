@@ -8,24 +8,14 @@ every phase."""
 import asyncio
 import threading
 
-import pytest
-
 from api import data_level, db, worker
 from api.ai import batch_results, request_snapshots
 from core.batch import BatchResult, BatchSpec
-from core.payloads.objects import PayloadStore
 from tasks import batch_objects
 from tasks.batch_objects import advance
-from tests.factories import ObjectClient
+from tests.payload_store_support import objects as objects
 
 FIELDS = request_snapshots.OBJECT_FIELDS
-
-
-@pytest.fixture
-def objects(monkeypatch):
-    store = PayloadStore(ObjectClient(), "test-payloads")
-    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: store)
-    return store
 
 
 def _worker(name, *, level=data_level.LEVEL, release="r2", written_by="r2", age="0 seconds"):

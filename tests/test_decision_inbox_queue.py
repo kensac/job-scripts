@@ -9,7 +9,13 @@ from __future__ import annotations
 
 from api import db
 from api.mail import match as mail_match
-from tests.decision_inbox_support import _app, _attach, _choices, _items, _msg
+from tests.decision_inbox_support import (
+    attach_by_matcher,
+    choices_by_name,
+    insert_classified_message,
+    insert_tracked_application,
+    queue_items,
+)
 from tests.decision_inbox_support import me as me
 
 
@@ -22,10 +28,10 @@ def test_one_response_carries_all_four_kinds(client, me, f):
         "INSERT INTO user_jobs (user_id, job_id, status) VALUES (%s, %s, 'Application Submitted')",
         (uid, job),
     )
-    app = _app(uid, job_id=job)
-    _attach(_msg(uid, "<all1@x>", "rejection", "Acme"), app)
-    _attach(_msg(uid, "<all2@x>", "offer", "Acme"), app)
-    _msg(uid, "<all3@x>", "rejection", "Nowhere")
+    app = insert_tracked_application(uid, job_id=job)
+    attach_by_matcher(insert_classified_message(uid, "<all1@x>", "rejection", "Acme"), app)
+    attach_by_matcher(insert_classified_message(uid, "<all2@x>", "offer", "Acme"), app)
+    insert_classified_message(uid, "<all3@x>", "rejection", "Nowhere")
     body = client.get("/v1/user/resolve/queue?limit=200", headers=headers).json()
     assert set(body["by_kind"]) == {
         "unmatched_message",
@@ -51,7 +57,7 @@ def test_an_unknown_kind_is_refused_rather_than_ignored(client, me):
 
 def test_a_verb_from_another_kind_is_refused(client, me):
     headers, uid = me
-    mid = _msg(uid, "<wrong@x>", "rejection", "Acme")
+    mid = insert_classified_message(uid, "<wrong@x>", "rejection", "Acme")
     resp = client.post(
         f"/v1/user/resolve/message:{mid}", json={"choice": "confirm_match"}, headers=headers
     )
@@ -65,10 +71,10 @@ def test_a_verb_that_needs_an_argument_says_so(client, me):
     declaring the verbs exists to avoid - the second such verb would make every
     client wrong."""
     headers, uid = me
-    _app(uid)
-    _msg(uid, "<needs@x>", "rejection", "Acme")
+    insert_tracked_application(uid)
+    insert_classified_message(uid, "<needs@x>", "rejection", "Acme")
 
-    choices = _choices(_items(client, headers, "unmatched_message")[0])
+    choices = choices_by_name(queue_items(client, headers, "unmatched_message")[0])
     assert choices["assign_application"]["needs_target"] is True
     assert choices["assign_application"]["target_source"] == "candidates"
     # Omission means the verb takes no argument, the same presence-not-value
@@ -82,9 +88,11 @@ def test_an_ineligible_assign_still_declares_where_its_target_comes_from(client,
     """`needs_target` is a property of the VERB, not of this row's luck. A
     client that only learns it from eligible rows learns it from a sample."""
     headers, uid = me
-    _msg(uid, "<nocand@x>", "rejection", "Nowhere Inc")
+    insert_classified_message(uid, "<nocand@x>", "rejection", "Nowhere Inc")
 
-    assign = _choices(_items(client, headers, "unmatched_message")[0])["assign_application"]
+    assign = choices_by_name(queue_items(client, headers, "unmatched_message")[0])[
+        "assign_application"
+    ]
     assert assign["eligible"] is False
     assert assign["needs_target"] is True
     assert assign["target_source"] == "candidates"
@@ -101,15 +109,15 @@ def test_assign_is_eligible_exactly_when_there_are_candidates(client, me):
     application existing.
     """
     headers, uid = me
-    _app(uid, company="Acme, Inc.")
-    _msg(uid, "<match@x>", "rejection", "Acme")
-    _msg(uid, "<nomatch@x>", "rejection", "Nowhere Inc")
+    insert_tracked_application(uid, company="Acme, Inc.")
+    insert_classified_message(uid, "<match@x>", "rejection", "Acme")
+    insert_classified_message(uid, "<nomatch@x>", "rejection", "Nowhere Inc")
 
-    for item in _items(client, headers, "unmatched_message"):
-        eligible = _choices(item)["assign_application"]["eligible"]
+    for item in queue_items(client, headers, "unmatched_message"):
+        eligible = choices_by_name(item)["assign_application"]["eligible"]
         assert eligible == bool(item["candidates"]), item["message"]["extracted_company"]
     # And the normalisation is the matcher's, so "Acme" reaches "Acme, Inc.".
-    hit = next(i for i in _items(client, headers, "unmatched_message") if i["candidates"])
+    hit = next(i for i in queue_items(client, headers, "unmatched_message") if i["candidates"])
     assert hit["candidates"][0]["company_name"] == "Acme, Inc."
 
 
@@ -120,11 +128,13 @@ def test_assigning_to_a_dismissed_application_is_refused(client, me):
     `eligible` got its way and mail landed on an application whose whole
     meaning is that it should never have existed."""
     headers, uid = me
-    app = _app(uid)
+    app = insert_tracked_application(uid)
     db.execute("UPDATE applications SET dismissed_at = now() WHERE id = %s", (app,))
-    mid = _msg(uid, "<dismissed@x>", "rejection", "Acme")
+    mid = insert_classified_message(uid, "<dismissed@x>", "rejection", "Acme")
 
-    assign = _choices(_items(client, headers, "unmatched_message")[0])["assign_application"]
+    assign = choices_by_name(queue_items(client, headers, "unmatched_message")[0])[
+        "assign_application"
+    ]
     assert assign["eligible"] is False
 
     resp = client.post(
@@ -143,11 +153,11 @@ def test_each_surface_names_its_own_target_list(client, me):
     would point one of them at a field its own response does not have - the
     hardcoded fact moved one module along rather than removed."""
     headers, uid = me
-    _app(uid)
-    mid = _msg(uid, "<source@x>", "rejection", "Acme")
+    insert_tracked_application(uid)
+    mid = insert_classified_message(uid, "<source@x>", "rejection", "Acme")
 
-    row = _items(client, headers, "unmatched_message")[0]
-    source = _choices(row)["assign_application"]["target_source"]
+    row = queue_items(client, headers, "unmatched_message")[0]
+    source = choices_by_name(row)["assign_application"]["target_source"]
     assert source == "candidates"
     assert row[source], "the queue's declared source resolves against the queue's own payload"
 
