@@ -36,6 +36,52 @@ Not an ancestor and unmerged wants a rebase. Not an ancestor because it was
 squash-merged wants `git reset --hard origin/main`. Rebasing a squash-merged
 branch replays work already on main.
 
+## Merging: label it, do not rebase it
+
+Main requires every pull request to be up to date before it merges, so each
+merge sends every other open pull request back to rebase and rerun CI. With
+many sessions open at once, nothing merges. Do not rebase in a loop, and do
+not merge with `--admin`. Put the pull request in the merge queue:
+
+- **Enqueue** with the `ready-to-merge` label, or comment `/queue`. Do it once
+  the pull request is finished and its own `check` and `scan` are green (or
+  running: it waits for them). `ready-to-merge:hotfix` or `/queue hotfix`
+  puts it at the front.
+- **Leave** by removing the label or commenting `/queue dequeue`. Pushing to
+  the branch also removes it, because what was queued is no longer what would
+  merge. Label it again after the push.
+- **Watch** the status comment the queue keeps on the pull request (position,
+  batch, CI link, or why it was removed) and the `merge-queue` commit status.
+  `/queue status` rewrites the comment.
+
+The queue builds a branch from main with one squashed commit per pull request
+(its title and number as the subject, its body as the message, the same
+commit a squash merge makes), dispatches CI and gitleaks on it, and
+fast-forwards main to that exact commit once `check` and `scan` pass there.
+Branch protection still decides: it refuses the push otherwise. A pull request
+that conflicts is removed with the files named. A failed batch is retested in
+halves until the one that fails alone is removed with the failing check
+linked. A landed pull request is closed, not merged, with a link to its
+commit on main, and its branch is deleted: treat it as squash-merged
+(`git reset --hard origin/main`, as above).
+
+The pull request's title and body become the commit message, so the queue
+refuses one that attributes an AI assistant (see Attribution). Edit it and
+label it again.
+
+One case goes around the queue. A pull request that changes
+`.github/workflows` cannot be pushed with the workflow token, so the queue
+removes it and says so: merge it directly, or ask Kanishk to set a
+`MERGE_QUEUE_TOKEN` secret, which lifts that limit. Any run can also be
+previewed without changing anything:
+
+```
+python3 -m tools.merge_queue run --dry-run [--assume-labelled 1628,1635]
+```
+
+The design, the policies and their configuration are in
+`tools/merge_queue/__init__.py` and `.github/merge-queue.toml`.
+
 ## Your own worktree
 
 Several sessions run against this repository at once. Sharing one checkout
