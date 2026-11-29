@@ -28,18 +28,65 @@ from core.fetching.boards.bamboohr import (
 from core.fetching.boards.brassring import _brassring
 from core.fetching.boards.breezy import BREEZY_DOMAIN, BREEZY_FEED, _breezy, breezy_board_of
 from core.fetching.boards.bytedance import _BYTEDANCE_HOSTS, _BYTEDANCE_SEARCH, _bytedance
-from core.fetching.boards.common import Board
+from core.fetching.boards.careerplug import (
+    CAREERPLUG_LIST,
+    _careerplug,
+    careerplug_board_of,
+    careerplug_tenant,
+)
+from core.fetching.boards.clearcompany import (
+    CLEARCOMPANY_API,
+    CLEARCOMPANY_LIST,
+    _clearcompany,
+    clearcompany_board_of,
+    clearcompany_board_on_page,
+)
+from core.fetching.boards.comeet import COMEET_BOARD, COMEET_HOST, _comeet, comeet_board_of
+from core.fetching.boards.common import Board, url_segments
+from core.fetching.boards.curately import (
+    CURATELY_HOST,
+    CURATELY_SEARCH,
+    _curately,
+    curately_board_of,
+)
 from core.fetching.boards.dayforce import (
     DAYFORCE_BOARD,
     DAYFORCE_HOST,
     _dayforce,
     dayforce_board_of,
 )
+from core.fetching.boards.dover import (
+    DOVER_BY_SLUG,
+    DOVER_HOST,
+    DOVER_JOBS,
+    _dover,
+    dover_board_of,
+)
 from core.fetching.boards.eightfold import _eightfold, eightfold_board_of
+from core.fetching.boards.freshteam import (
+    FRESHTEAM_DOMAIN,
+    FRESHTEAM_FEED,
+    _freshteam,
+    freshteam_board_of,
+)
 from core.fetching.boards.gem import GEM_API, GEM_BOARD, _gem, gem_board_of
 from core.fetching.boards.goldman import _goldman
 from core.fetching.boards.google import _google
 from core.fetching.boards.greenhouse import GREENHOUSE_API, _greenhouse, greenhouse_board_of
+from core.fetching.boards.gusto import (
+    GUSTO_BOARD,
+    GUSTO_HOST,
+    _gusto,
+    gusto_board_of,
+    gusto_board_on_page,
+)
+from core.fetching.boards.harri import (
+    HARRI_GATEWAY,
+    HARRI_PROFILE,
+    HARRI_SLUG,
+    _harri,
+    harri_board_of,
+)
 from core.fetching.boards.hirebridge import (
     HIREBRIDGE_API,
     HIREBRIDGE_LIST,
@@ -50,12 +97,20 @@ from core.fetching.boards.ibm import _ibm
 from core.fetching.boards.icims import ICIMS_DOMAIN, ICIMS_SEARCH, _icims, icims_board_of
 from core.fetching.boards.jazzhr import JAZZHR_FEED, JAZZHR_HOST, _jazzhr, jazzhr_board_of
 from core.fetching.boards.jibe import _jibe
+from core.fetching.boards.jobscore import (
+    JOBSCORE_FEED,
+    JOBSCORE_HOST,
+    _jobscore,
+    jobscore_board_of,
+)
 from core.fetching.boards.jobvite import _JOBVITE_BOARD, JOBVITE_HOST, _jobvite, jobvite_board_of
+from core.fetching.boards.join import JOIN_COMPANIES, JOIN_HOST, _join, join_board_of
 from core.fetching.boards.lever import LEVER_API, _lever, lever_board_of
 from core.fetching.boards.markdown import _markdown
 from core.fetching.boards.oracle import _oracle
 from core.fetching.boards.pageup import _PAGEUP_FEED, PAGEUP_HOST, _pageup, pageup_board_of
 from core.fetching.boards.paycom import PAYCOM_BOARD, PAYCOM_HOST, _paycom, paycom_board_of
+from core.fetching.boards.paycor import PAYCOR_FEED, PAYCOR_HOST, _paycor, paycor_board_of
 from core.fetching.boards.paylocity import (
     PAYLOCITY_BOARD,
     PAYLOCITY_HOST,
@@ -68,6 +123,12 @@ from core.fetching.boards.pinpoint import (
     PINPOINT_FEED,
     _pinpoint,
     pinpoint_board_of,
+)
+from core.fetching.boards.recruitcrm import (
+    RECRUITCRM_HOST,
+    RECRUITCRM_SITE,
+    _recruitcrm,
+    recruitcrm_board_of,
 )
 from core.fetching.boards.recruitee import (
     RECRUITEE_DOMAIN,
@@ -93,16 +154,26 @@ from core.fetching.boards.successfactors import (
     is_successfactors_portal,
     successfactors_portal_board_of,
 )
+from core.fetching.boards.talentlyft import TALENTLYFT_DOMAIN, _talentlyft, talentlyft_board_of
 from core.fetching.boards.taleo import _TALEO_SECTION, _taleo
 from core.fetching.boards.teamtailor import (
-    TEAMTAILOR_DOMAIN,
     TEAMTAILOR_FEED,
     _teamtailor,
     teamtailor_board_of,
+    teamtailor_board_on_page,
 )
+from core.fetching.boards.trinet import TRINET_BOARD, TRINET_HOST, _trinet, trinet_board_of
 from core.fetching.boards.ukg import _UKG_HOST, _UKG_SEARCH, _ukg, ukg_board_of
 from core.fetching.boards.workable import WORKABLE_HOST, _workable, workable_board_of
 from core.fetching.boards.workday import WORKDAY_DOMAIN, WORKDAY_SEARCH, _workday, workday_board_of
+from core.fetching.boards.ycombinator import (
+    YC_BOARD,
+    YC_HOST,
+    _ycombinator,
+    ycombinator_board_of,
+    ycombinator_employer_site,
+)
+from core.fetching.boards.zoho import ZOHO_DOMAINS, ZOHO_LIST, _zoho, zoho_board_of
 from core.fetching.hosts import EIGHTFOLD_PCSX, EIGHTFOLD_V2, PHENOM_SEARCH
 from core.fetching.posting import JobPosting
 
@@ -136,6 +207,11 @@ class BoardFormat:
     board_on_page: Callable[[str, str], tuple[Board, ...]] | None = field(
         default=None, kw_only=True
     )
+    # For a listing site's page for one company rather than the company's
+    # own system: the company's website, as the board's page (its URL and
+    # HTML) names it. The resolver looks there for the company's own board
+    # before it takes this one.
+    employer_site: Callable[[str, str], str | None] | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         if self.needs_company and not self.authoritative:
@@ -386,13 +462,17 @@ FORMATS = (
         authoritative=True,
         board_of=breezy_board_of,
     ),
+    # A Teamtailor career site on the employer's own domain serves its feed
+    # at the same path, so the path is the marker on any host; the reader
+    # refuses a feed that is not Teamtailor's.
     BoardFormat(
         "teamtailor",
-        lambda a: a.host.endswith(f".{TEAMTAILOR_DOMAIN}") and a.path == TEAMTAILOR_FEED,
+        lambda a: a.path == TEAMTAILOR_FEED,
         _teamtailor,
         needs_company=True,
         authoritative=True,
         board_of=teamtailor_board_of,
+        board_on_page=teamtailor_board_on_page,
     ),
     BoardFormat(
         "pageup",
@@ -447,6 +527,157 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=hirebridge_board_of,
+    ),
+    BoardFormat(
+        "dover",
+        lambda a: (
+            a.host == DOVER_HOST
+            and bool(DOVER_JOBS.fullmatch(a.path) or DOVER_BY_SLUG.fullmatch(a.path))
+        ),
+        _dover,
+        needs_company=True,
+        authoritative=True,
+        board_of=dover_board_of,
+    ),
+    BoardFormat(
+        "gusto",
+        lambda a: a.host == GUSTO_HOST and bool(GUSTO_BOARD.fullmatch(a.path)),
+        _gusto,
+        needs_company=True,
+        authoritative=True,
+        board_of=gusto_board_of,
+        board_on_page=gusto_board_on_page,
+    ),
+    BoardFormat(
+        "trinet",
+        lambda a: a.host == TRINET_HOST and bool(TRINET_BOARD.fullmatch(a.path)),
+        _trinet,
+        needs_company=True,
+        authoritative=True,
+        board_of=trinet_board_of,
+    ),
+    BoardFormat(
+        "jobscore",
+        lambda a: a.host == JOBSCORE_HOST and bool(JOBSCORE_FEED.fullmatch(a.path)),
+        _jobscore,
+        needs_company=True,
+        authoritative=True,
+        board_of=jobscore_board_of,
+    ),
+    BoardFormat(
+        "comeet",
+        lambda a: a.host == COMEET_HOST and bool(COMEET_BOARD.fullmatch(a.path)),
+        _comeet,
+        needs_company=True,
+        authoritative=True,
+        board_of=comeet_board_of,
+    ),
+    BoardFormat(
+        "careerplug",
+        lambda a: careerplug_tenant(a.host) is not None and a.path == CAREERPLUG_LIST,
+        _careerplug,
+        needs_company=True,
+        authoritative=True,
+        board_of=careerplug_board_of,
+    ),
+    BoardFormat(
+        "clearcompany",
+        lambda a: a.host == CLEARCOMPANY_API and bool(CLEARCOMPANY_LIST.fullmatch(a.path)),
+        _clearcompany,
+        needs_company=True,
+        authoritative=True,
+        board_of=clearcompany_board_of,
+        board_on_page=clearcompany_board_on_page,
+    ),
+    BoardFormat(
+        "harri",
+        lambda a: (
+            a.host == HARRI_GATEWAY
+            and a.path.startswith(HARRI_PROFILE)
+            and bool(HARRI_SLUG.fullmatch(a.path.removeprefix(HARRI_PROFILE)))
+        ),
+        _harri,
+        needs_company=True,
+        authoritative=True,
+        board_of=harri_board_of,
+    ),
+    BoardFormat(
+        "zoho",
+        lambda a: a.host.endswith(tuple(f".{d}" for d in ZOHO_DOMAINS)) and a.path == ZOHO_LIST,
+        _zoho,
+        needs_company=True,
+        authoritative=True,
+        board_of=zoho_board_of,
+    ),
+    BoardFormat(
+        "recruitcrm",
+        lambda a: (
+            a.host == RECRUITCRM_HOST
+            and len(url_segments(a.path)) == 2
+            and url_segments(a.path)[0] == RECRUITCRM_SITE
+        ),
+        _recruitcrm,
+        needs_company=True,
+        authoritative=True,
+        board_of=recruitcrm_board_of,
+    ),
+    BoardFormat(
+        "freshteam",
+        lambda a: a.host.endswith(f".{FRESHTEAM_DOMAIN}") and a.path == FRESHTEAM_FEED,
+        _freshteam,
+        needs_company=True,
+        authoritative=True,
+        board_of=freshteam_board_of,
+    ),
+    BoardFormat(
+        "paycor",
+        lambda a: a.host == PAYCOR_HOST and a.path == PAYCOR_FEED,
+        _paycor,
+        needs_company=True,
+        authoritative=True,
+        board_of=paycor_board_of,
+    ),
+    # A TalentLyft board is its tenant host's root, so the host is the marker.
+    BoardFormat(
+        "talentlyft",
+        lambda a: a.host.endswith(f".{TALENTLYFT_DOMAIN}") and a.path == "/",
+        _talentlyft,
+        needs_company=True,
+        authoritative=True,
+        board_of=talentlyft_board_of,
+    ),
+    BoardFormat(
+        "join",
+        lambda a: (
+            a.host == JOIN_HOST
+            and len(url_segments(a.path)) == 2
+            and url_segments(a.path)[0] == JOIN_COMPANIES
+        ),
+        _join,
+        needs_company=True,
+        authoritative=True,
+        board_of=join_board_of,
+    ),
+    BoardFormat(
+        "curately",
+        lambda a: (
+            a.host == CURATELY_HOST
+            and len(url_segments(a.path)) == 2
+            and url_segments(a.path)[1] == CURATELY_SEARCH
+        ),
+        _curately,
+        needs_company=True,
+        authoritative=True,
+        board_of=curately_board_of,
+    ),
+    # A YC company's jobs page: its rows name the company.
+    BoardFormat(
+        "ycombinator",
+        lambda a: a.host == YC_HOST and bool(YC_BOARD.fullmatch(a.path)),
+        _ycombinator,
+        authoritative=True,
+        board_of=ycombinator_board_of,
+        employer_site=ycombinator_employer_site,
     ),
     # Phenom runs on employer domains. Its search page path is the marker.
     BoardFormat(

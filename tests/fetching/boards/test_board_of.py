@@ -71,6 +71,32 @@ CASES = [
         "https://boeing.wd1.myworkdayjobs.com/wday/cxs/boeing/EXTERNAL_CAREERS/jobs",
         "boeing/EXTERNAL_CAREERS",
     ),
+    # Workday's shared host names the tenant in the path, and the tenant's
+    # own host serves the same site.
+    (
+        "https://wd1.myworkdaysite.com/en-US/recruiting/clorox/Clorox/introduceYourself",
+        "workday",
+        "https://clorox.wd1.myworkdayjobs.com/wday/cxs/clorox/Clorox/jobs",
+        "clorox/Clorox",
+    ),
+    (
+        "https://wd501.myworkdaysite.com/recruiting/syssero/Syssero_External",
+        "workday",
+        "https://syssero.wd501.myworkdayjobs.com/wday/cxs/syssero/Syssero_External/jobs",
+        "syssero/Syssero_External",
+    ),
+    (
+        "https://wd5.myworkdaysite.com/wday/cxs/everestre/careers/jobs",
+        "workday",
+        "https://everestre.wd5.myworkdayjobs.com/wday/cxs/everestre/careers/jobs",
+        "everestre/careers",
+    ),
+    (
+        "https://www.workatastartup.com/companies/bot-md",
+        "ycombinator",
+        "https://www.ycombinator.com/companies/bot-md/jobs",
+        "bot-md",
+    ),
     (
         "https://jobs.gem.com/function-health/am9icG9zdDramAtjvaEx5CaiubYzZIC0",
         "gem",
@@ -271,7 +297,10 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://www.bamboohr.com/",
         "https://boards.greenhouse.io/embed/job_board/js",
         "https://jobs.lever.co/",
-        "https://www.ycombinator.com/companies/porter/jobs",
+        "https://www.ycombinator.com/jobs",
+        "https://www.myworkdaysite.com/",
+        "https://wd5.myworkdaysite.com/en-US/recruiting/sysco",
+        "https://wd5.myworkdaysite.com/en-US/careers/sysco/syscocareers",
     ],
 )
 def test_a_platform_page_that_names_no_tenant_reduces_to_nothing(url):

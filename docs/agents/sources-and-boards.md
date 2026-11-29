@@ -212,9 +212,42 @@ host, which serves the same path and is what the aggregators link. A
 BambooHR posting page is a script shell under 10 characters of text, so the
 static gate rejects it and the browser reads it; a Breezy posting page is
 server rendered and the static tier reads it whole. PageUp's `/ci/` feed is
-the internal careers site and is not a board. A Teamtailor site on the
-employer's own domain is not matched; store its `<tenant>.teamtailor.com`
-feed, which serves the same postings.
+the internal careers site and is not a board. A Teamtailor career site on the
+employer's own domain serves the same feed at its own `/jobs.rss`, which its
+head links, so the format's marker is the path on any host; the reader
+refuses a feed whose root does not declare Teamtailor's locations namespace,
+as some other site's `/jobs.rss` would not.
+
+**A small-company system with a careers page of its own is read through the
+call that page makes.** Every one of these needs its company (no row names
+the employer) and is authoritative (2026-11-28):
+
+| Kind | Listings URL | What the call needs | Completeness | Text |
+|---|---|---|---|---|
+| `dover` | `https://app.dover.com/api/v1/careers-page/<client id>/jobs` (or `.../careers-page-slug/<slug>`) | for the slug form, the lookup that names the client id | `count`, paged by `next` | browser |
+| `gusto` | `https://jobs.gusto.com/boards/<slug>-<board uuid>` | the standard library, which its Cloudflare serves | one page; an empty board says so | static page |
+| `trinet` | `https://app.trinethire.com/companies/<company number>/jobs` | nothing | one page; an empty board says so | static page |
+| `jobscore` | `https://careers.jobscore.com/jobs/<code>/feed.json` | nothing | one unpaged feed | listing |
+| `comeet` | `https://www.comeet.com/jobs/<slug>/<company uid>` | nothing; the page embeds its positions | one page | listing |
+| `careerplug` | `https://<tenant>.careerplug.com/jobs` (or `apscareerportal.com`) | nothing | every page the first page's pager names, each as full as the first | static page |
+| `clearcompany` | `https://careers-api.clearcompany.com/v1/<site id>` | nothing | `totalCount` | listing |
+| `harri` | `https://gateway.harri.com/core/api/v1/profile/slug/<slug>` | the brand id the profile names | the search's `hits`, read in one request | browser |
+| `zoho` | `https://<tenant>.zohorecruit.com/recruit/v2/public/Job_Openings?pagename=<page>` | nothing | one unpaged reply | listing, or the page where a tenant sends a teaser |
+| `recruitcrm` | `https://recruitcrm.io/jobs/<page>` | the jobs page's `Origin` header | offsets to an empty page, no row twice | listing |
+| `freshteam` | `https://<tenant>.freshteam.com/hire/widgets/jobs.json` | nothing | one unpaged reply | listing |
+| `paycor` | `https://recruitingbypaycor.com/career/CareerAtomFeed.action?clientId=<client id>` | nothing | one Atom feed | listing |
+| `talentlyft` | `https://<tenant>.talentlyft.com/` | the layout and theme the site names | one card fragment | page |
+| `join` | `https://join.com/companies/<slug>` | nothing | the page data's `total` | page |
+| `curately` | `https://careers.curately.ai/<short name>/find-jobs` | the client id behind the short name | `total`, to the search's 1,000 window | listing |
+
+APS's career portal is CareerPlug's under another domain, and every
+HRMDirect host redirects to the ClearCompany career site of the same name,
+so neither has a format of its own; Paycor's older newton.newtonsoftware.com
+feed redirects to its own. JobDiva has no public listing: its portal API asks
+a Cloudflare Turnstile token of every call and answered 403 "Captcha
+verification failed" without one. Factorial's career site is server rendered
+with no feed (every feed path answered 404, 2026-11-28). A Dover board is named by its client id
+or its slug, whichever the page carried; the slug form costs one lookup.
 
 **A payroll suite's careers site is read through the call its own page
 makes.** Each answers JSON to the careers page's script, which the reader
@@ -229,6 +262,20 @@ calls as the page does; every board needs its company and is authoritative
 | `hirebridge` | `https://hbapi.hirebridge.com/careercenter/v2/GetJobListings?cid=<cid>` | nothing | listing |
 
 Dayforce's search stops at 500 postings, so a board stating 500 is partial.
+A Workday career site on the data center's shared host
+(`wd5.myworkdaysite.com/recruiting/<tenant>/<site>`) is the same site the
+tenant's own host serves, search included (Clorox, Sysco, Syssero,
+2026-11-28), so it reduces to the one `workday` listings URL.
+
+**A YC company's jobs page is that company's board.**
+`https://www.ycombinator.com/companies/<slug>/jobs` is server rendered with
+every posting the company publishes on Work at a Startup in its `data-page`
+props (Rippling 15 on both, 2026-11-28): one reply, no count, each row
+naming the company, so the `ycombinator` format is authoritative and needs no
+company. A row's age is relative and rounded ("about 1 year") and is not a
+date. Work at a Startup's company page spells the same slug and reduces to
+it. The resolver takes it only where the company's own website, as the YC
+page names it (`BoardFormat.employer_site`), names no board of its own.
 An ApplicantPro domain id or a Hirebridge cid that no tenant has answers an
 empty list, exactly as an empty board does, so both are only ever read off
 the tenant's own page, never guessed.
@@ -245,7 +292,16 @@ switched-off source's stored URL points at: a URL on a platform is reduced
 directly; any other URL is fetched as the employer's page, every URL in it
 reduced, and one level of its own careers links followed. A candidate counts
 only once its reader pulled it (zero postings is a board), to at most 24
-requests. It writes nothing:
+requests. A link to a reader's platform on a tenant's host that names no
+board by itself (a `<tenant>.hrmdirect.com` link) is followed like a careers
+link, because only its page names the board. A page whose static HTML names
+no board, or that refused the plain request, is rendered in the browser
+(`boards.rendered`, the page fetch's headless Chrome with its DevTools
+performance log on), and the same detection runs over its DOM and every
+request it and its frames made, because an embed loaded by script names its
+board only there: the page once, then its best careers link once. Rendering
+belongs to the resolver only; a listings URL is always a reader's own call,
+which ingest reads without a browser. It writes nothing:
 `python -m core.fetching.boards.resolve --csv <name,url rows> --out <report.json>`
 writes a report an administrator applies.
 

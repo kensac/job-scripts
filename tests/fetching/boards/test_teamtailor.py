@@ -8,6 +8,7 @@ import datetime
 import pytest
 
 from core.fetching import boards
+from core.fetching.boards.teamtailor import teamtailor_board_on_page
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://roadsync.teamtailor.com/jobs.rss"
@@ -97,3 +98,49 @@ def test_teamtailor_page_that_is_not_the_feed_fails_the_pull(monkeypatch):
 
 def test_teamtailor_careers_page_is_not_the_feed():
     assert boards.kind("https://roadsync.teamtailor.com/jobs") == "sheet_era"
+
+
+def test_a_career_site_on_the_employers_domain_serves_the_same_feed(monkeypatch):
+    url = "https://careers.wearegap.com/jobs.rss"
+    asked = _serve(monkeypatch, _HEAD + _ITEM + _TAIL)
+    assert boards.kind(url) == "teamtailor"
+    (p,) = boards.fetch_listings(url, "Growth Acceleration Partners")
+    assert asked == [url]
+    assert p.title == "Account Executive"
+
+
+def test_an_rss_feed_that_is_not_teamtailors_fails_the_pull(monkeypatch):
+    # Some other site's /jobs.rss: an RSS document without Teamtailor's
+    # locations namespace.
+    _serve(
+        monkeypatch,
+        b'<?xml version="1.0"?>\n<rss version="2.0"><channel><title>Blog</title>'
+        b"<item><title>We are hiring</title><link>https://acme.com/blog/1</link></item>"
+        b"</channel></rss>",
+    )
+    with pytest.raises(ValueError, match="not a Teamtailor feed"):
+        boards.fetch_listings("https://acme.com/jobs.rss", "Acme")
+
+
+# The head of careers.wearegap.com, 2026-11-28, trimmed to the feed link and
+# one asset.
+_CUSTOM_DOMAIN_PAGE = """<html><head>
+<link rel="alternate" type="application/rss+xml" title="Jobs"
+ href="https://careers.wearegap.com/jobs.rss" />
+<link rel="stylesheet" href="https://assets-aws.teamtailor-cdn.com/assets/packs/css/careersite.css">
+</head><body></body></html>"""
+
+
+def test_a_career_site_on_the_employers_domain_names_its_feed_in_its_head():
+    (board,) = teamtailor_board_on_page("https://careers.wearegap.com/", _CUSTOM_DOMAIN_PAGE)
+    assert board.listings_url == "https://careers.wearegap.com/jobs.rss"
+    assert board.slug == "careers.wearegap.com"
+    assert boards.kind(board.listings_url) == "teamtailor"
+
+
+def test_a_feed_link_without_teamtailors_assets_is_some_other_sites():
+    page = _CUSTOM_DOMAIN_PAGE.replace("teamtailor-cdn.com", "example-cdn.com")
+    assert teamtailor_board_on_page("https://careers.wearegap.com/", page) == ()
+    # A Teamtailor page whose feed link is not the jobs feed names no board.
+    other = _CUSTOM_DOMAIN_PAGE.replace("/jobs.rss", "/blog.rss")
+    assert teamtailor_board_on_page("https://careers.wearegap.com/", other) == ()
