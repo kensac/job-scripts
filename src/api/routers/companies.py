@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Literal, NamedTuple
 
 from fastapi import APIRouter, Depends, Query
@@ -24,7 +25,6 @@ from api.companies.projection import _bucket, _item
 from api.companies.queries import (
     _BASE_SQL,
     _CAVEATS,
-    _COUNT_SQL,
     _CURRENCY_SQL,
     _CUTS,
     _OPEN_SQL,
@@ -33,21 +33,21 @@ from api.companies.queries import (
     _RESPONSE_SQL,
     _STATUS_SQL,
 )
-from api.connections import MAX_FIRST, Keyset, decode_cursor, page_of, position_of
+from api.connections import MAX_FIRST, decode_cursor, page_of
 from api.mail import pipeline as mail_pipeline
+from api.problem import refuse
 from api.routers.admin import require_admin
 from api.stale_cache import StaleByKey
 
 router = APIRouter(prefix="/admin")
 
-# Sort key -> the column of the named aggregate it orders by, and its type for
-# the cursor. None of them can be NULL (applications_n is COALESCEd), so every
-# order is a row comparison with the company key as its tie-break.
-_SORTABLE = {
-    "company_name": ("company_name", "text"),
-    "total_postings_seen": ("total_postings_seen", "bigint"),
-    "comp_extracted_n": ("comp_found", "bigint"),
-    "applications": ("applications_n", "bigint"),
+# Sort key -> the value of an aggregate row it orders by. None can be missing
+# (applications_n is COALESCEd); the company key breaks ties.
+_SORTABLE: dict[str, Callable[[_CompanyRow], str | int]] = {
+    "company_name": lambda r: r.company_name.casefold(),
+    "total_postings_seen": lambda r: r.total_postings_seen,
+    "comp_extracted_n": lambda r: r.comp_found,
+    "applications": lambda r: r.applications_n,
 }
 
 
@@ -66,17 +66,36 @@ def list_companies(
     min_sample: int = Query(default=rates.DEFAULT_MIN_SAMPLE, ge=1),
     user: AuthedUser = Depends(require_admin),
 ) -> CompanyList:
-    """A connection (api.connections) over the company names, sorted over the
-    whole aggregate. Served stale for admin_stats_cache_seconds per query and
-    admin: the page groups the whole catalog and took 30 s on production
-    (2026-10-13)."""
-    args = (q, applied, has_comp, repost, sort, dir, first, after, min_sample)
-    return _pages.get((*args, user.id), lambda: _list_companies(*args, user=user))
+    """A connection (api.connections) over the company names, searched and
+    sorted over the whole aggregate."""
+    return _list_companies(
+        q, applied, has_comp, repost, sort, dir, first, after, min_sample, user=user
+    )
 
 
-_pages: StaleByKey[tuple, CompanyList] = StaleByKey(
+# The aggregate behind every page, per lens and admin. Grouping the catalog
+# took 30 s on production (2026-10-13) and costs the same for one page as for
+# every name, so it is computed once per lens and served stale for
+# admin_stats_cache_seconds; a search and each page after the first are cut
+# from it rather than regrouping the catalog for every scroll.
+_aggregates: StaleByKey[tuple[bool, bool, bool, int], list[_CompanyRow]] = StaleByKey(
     lambda: int(db.get_config("admin_stats_cache_seconds"))
 )
+
+
+def _aggregate(applied: bool, has_comp: bool, repost: bool, user_id: int) -> list[_CompanyRow]:
+    return db.query_as(
+        _CompanyRow,
+        _BASE_SQL.format(cuts=_CUTS),
+        {
+            "user_id": user_id,
+            "applied": applied,
+            "has_comp": has_comp,
+            "repost": repost,
+            "min_urls": signals.REPOST_MIN_URLS,
+            "min_span": signals.REPOST_MIN_SPAN_DAYS,
+        },
+    )
 
 
 class _CompanySupplements(NamedTuple):
@@ -121,17 +140,6 @@ def _fetch_company_supplements(keys: list[str], user_id: int) -> _CompanySupplem
     return _CompanySupplements(currency, statuses, open_rows, reposts, responses)
 
 
-def _total_company_names(
-    rows: list[_CompanyRow], past_start: bool, params: dict[str, object]
-) -> int:
-    if rows:
-        return rows[0].total_names
-    if past_start:
-        total_row = db.query_one_as(_Count, _COUNT_SQL.format(cuts=_CUTS), params)
-        return total_row.c if total_row else 0
-    return 0
-
-
 def _list_companies(
     q: str | None,
     applied: bool,
@@ -145,9 +153,9 @@ def _list_companies(
     *,
     user: AuthedUser,
 ) -> CompanyList:
-    pattern = f"%{q.strip().lower()}%" if q and q.strip() else None
+    needle = (q or "").strip().lower()
     query = {
-        "q": pattern or "",
+        "q": needle,
         "applied": applied,
         "has_comp": has_comp,
         "repost": repost,
@@ -155,45 +163,36 @@ def _list_companies(
         "dir": dir,
     }
     position = decode_cursor(after, query) if after else None
-    column, column_type = _SORTABLE[sort]
+    if position is not None and not (
+        isinstance(position, list) and len(position) == 2 and isinstance(position[1], str)
+    ):
+        raise refuse(400, "INVALID_CURSOR", "the cursor is not from this query")
+    named = [
+        r
+        for r in _aggregates.get(
+            (applied, has_comp, repost, user.id),
+            lambda: _aggregate(applied, has_comp, repost, user.id),
+        )
+        if needle in r.company_key
+    ]
+    total = len(named)
     # Sorted over the whole aggregate before the page is cut, not within the
     # slice: a page-local sort would reorder 50 rows and call it a ranking of
     # 7,564.
-    order = Keyset(
-        sort=column,
-        sort_type=column_type,
-        tie="company_key",
-        tie_type="text",
-        descending=dir == "desc",
-        nullable=False,
-    )
-    params: dict[str, object] = {
-        "q": pattern,
-        "limit": first + 1,
-        "user_id": user.id,
-        "applied": applied,
-        "has_comp": has_comp,
-        "repost": repost,
-        "min_urls": signals.REPOST_MIN_URLS,
-        "min_span": signals.REPOST_MIN_SPAN_DAYS,
-    }
-    after_clause = order.after(position, params)
-    rows = db.query_as(
-        _CompanyRow,
-        _BASE_SQL.format(order=order.order_by(), cuts=_CUTS, after=after_clause),
-        params,
-    )
-    sort_value = {
-        "company_name": lambda r: r.company_name,
-        "total_postings_seen": lambda r: r.total_postings_seen,
-        "comp_extracted_n": lambda r: r.comp_found,
-        "applications": lambda r: r.applications_n,
-    }[sort]
-    rows, page_info = page_of(
-        rows, first, query, lambda r: position_of(sort_value(r), r.company_key)
-    )
+    value = _SORTABLE[sort]
+    descending = dir == "desc"
+    named.sort(key=lambda r: (value(r), r.company_key), reverse=descending)
+    if position is not None:
+        mark = (position[0], position[1])
+        named = [
+            r
+            for r in named
+            if (
+                (value(r), r.company_key) < mark if descending else (value(r), r.company_key) > mark
+            )
+        ]
+    rows, page_info = page_of(named[: first + 1], first, query, lambda r: [value(r), r.company_key])
     supplements = _fetch_company_supplements([r.company_key for r in rows], user.id)
-    total_names = _total_company_names(rows, position is not None, params)
     awaiting = db.query_one_as(
         _Count,
         "SELECT count(*) AS c FROM email_messages m WHERE NOT EXISTS "
@@ -217,10 +216,10 @@ def _list_companies(
             messages_awaiting_classification=awaiting.c if awaiting else 0,
             min_sample=min_sample,
         ),
-        total_count=total_names,
+        total_count=total,
         caveats=_CAVEATS,
         filters=params_.applied(
-            q=[q.strip()] if q and pattern else [],
+            q=[needle] if needle else [],
             applied=["true"] if applied else [],
             has_comp=["true"] if has_comp else [],
             repost=["true"] if repost else [],

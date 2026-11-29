@@ -27071,7 +27071,7 @@
     "/v1/admin/companies": {
       "get": {
         "summary": "List Companies",
-        "description": "A connection (api.connections) over the company names, sorted over the\nwhole aggregate. Served stale for admin_stats_cache_seconds per query and\nadmin: the page groups the whole catalog and took 30 s on production\n(2026-10-13).",
+        "description": "A connection (api.connections) over the company names, searched and\nsorted over the whole aggregate.",
         "operationId": "list_companies_v1_admin_companies_get",
         "parameters": [
           {

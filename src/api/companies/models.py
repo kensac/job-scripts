@@ -24,7 +24,6 @@ class _CompanyRow(_CompanyKeyed):
     comp_not_attempted: int
     applications_n: int
     last_applied_at: datetime.date | None
-    total_names: int
 
 
 class _CurrencyRow(_CompanyKeyed):
