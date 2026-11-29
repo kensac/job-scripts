@@ -87,8 +87,9 @@ def canonical_urls(body: str | None) -> set[str]:
 
 
 def _by_exact_link(user_id: int, body: str | None) -> MatchDecision | None:
-    canon = canonical_urls(body)
-    if not canon:
+    """The application whose posting the message links to."""
+    linked_postings = canonical_urls(body)
+    if not linked_postings:
         return None
     rows = db.query(
         """
@@ -100,7 +101,7 @@ def _by_exact_link(user_id: int, body: str | None) -> MatchDecision | None:
     )
     for row in rows:
         job_canonical = canonicalize(row["url"]) or row["url"]
-        if job_canonical in canon:
+        if job_canonical in linked_postings:
             return MatchDecision(
                 row["id"],
                 EXACT_LINK,
@@ -141,7 +142,10 @@ def _employment_type_contradicts(mail_title: str | None, app_title: str | None) 
 
 
 def _by_company(
-    user_id: int, company: str | None, sent_at, title: str | None = None
+    user_id: int,
+    company: str | None,
+    sent_at: datetime.datetime | None,
+    title: str | None = None,
 ) -> MatchDecision | None:
     """Match a single unambiguous application at `company` inside the date window."""
     key = norm_company(company)
@@ -176,7 +180,10 @@ def _by_company(
 
 
 def _by_company_and_title(
-    user_id: int, company: str | None, title: str | None, sent_at=None
+    user_id: int,
+    company: str | None,
+    title: str | None,
+    sent_at: datetime.datetime | None = None,
 ) -> MatchDecision | None:
     """Match a single application by normalized company and title inside the date window."""
     key, role = norm_company(company), norm_company(title)
@@ -212,7 +219,7 @@ def match_message(
     body: str | None,
     company: str | None,
     title: str | None,
-    sent_at=None,
+    sent_at: datetime.datetime | None = None,
 ) -> MatchDecision:
     """Run matching tiers in order and return the first unambiguous match or UNMATCHED."""
     for finder in (

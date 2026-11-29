@@ -50,10 +50,9 @@ class Proposal(ProposedFrom):
 class ProposalAnswered(BaseModel):
     """What answering actually wrote.
 
-    `board_status` is present only when a row moved. It used to carry the
-    proposed status whenever the answer was `accepted`, including for the
-    applications with no board row where the UPDATE matched nothing, so the
-    caller was told a status had moved that no SELECT could find."""
+    `board_status` is present only when a board row moved. An accepted
+    proposal on an application with no board row updates nothing, and
+    naming a status there would report a move no SELECT could find."""
 
     ok: bool
     response: str

@@ -86,10 +86,9 @@ class ActionItem(BaseModel):
 
     Its id is the event's id: one event asks one thing. Open until a later
     event on the same application settles it or the person marks it done; a
-    reopen is a later answer. It used to be a table kept in step by a sweep
-    over every application, which left a row behind when its message moved
-    (217 of them, closed as "no longer part of this application"); an ask
-    read from the current rows moves with the message instead."""
+    reopen is a later answer. Read from the current rows, an ask moves with
+    its message; a stored table kept in step by a sweep left 217 asks behind
+    on applications their message had left."""
 
     id: int
     user_id: int
@@ -106,6 +105,24 @@ class ActionItem(BaseModel):
     subject: str | None
     from_email: str | None
     sent_at: datetime.datetime | None
+
+
+def _resolution(
+    ask: dict[str, Any],
+    application_events: list[dict[str, Any]],
+    settling: tuple[str, ...],
+    latest_answer: dict[str, Any] | None,
+) -> tuple[datetime.datetime | None, str | None, int | None]:
+    """When and how an ask closed, and the event that closed it: the first
+    later event of a settling kind, else the person marking it done, else
+    (None, None, None) while it is open."""
+    later = [e for e in application_events if e["kind"] in settling and e["id"] > ask["id"]]
+    if later:
+        settled = min(later, key=lambda e: e["id"])
+        return settled["created_at"], f"superseded by {settled['kind']}", settled["id"]
+    if latest_answer is not None and latest_answer["answer"] == DONE:
+        return latest_answer["created_at"], latest_answer["note"] or "marked done", None
+    return None, None, None
 
 
 def action_items(
@@ -130,28 +147,16 @@ def action_items(
     )
     asks = [r for r in rows if r["kind"] in _EVENT_TO_ACTION]
     answers = latest_answers(ACTION_QUESTION, [r["id"] for r in asks])
-    by_app: dict[int, list[dict[str, Any]]] = {}
+    events_by_application: dict[int, list[dict[str, Any]]] = {}
     for row in rows:
-        by_app.setdefault(row["application_id"], []).append(row)
+        events_by_application.setdefault(row["application_id"], []).append(row)
     items = []
     for ask in asks:
         kind = _EVENT_TO_ACTION[ask["kind"]]
         settling = _RESOLVING_EVENTS.get(kind, ())
-        later = [
-            e
-            for e in by_app[ask["application_id"]]
-            if e["kind"] in settling and e["id"] > ask["id"]
-        ]
-        settled = min(later, key=lambda e: e["id"]) if later else None
-        done = answers.get(ask["id"])
-        if done is not None and done["answer"] != DONE:
-            done = None
-        if settled is not None:
-            resolved_at, resolution = settled["created_at"], f"superseded by {settled['kind']}"
-        elif done is not None:
-            resolved_at, resolution = done["created_at"], done["note"] or "marked done"
-        else:
-            resolved_at, resolution = None, None
+        resolved_at, resolution, resolved_by_event_id = _resolution(
+            ask, events_by_application[ask["application_id"]], settling, answers.get(ask["id"])
+        )
         if open_only and resolved_at is not None:
             continue
         items.append(
@@ -164,7 +169,7 @@ def action_items(
                 due_at=ask["deadline_at"],
                 resolved_at=resolved_at,
                 resolution=resolution,
-                resolved_by_event_id=settled["id"] if settled else None,
+                resolved_by_event_id=resolved_by_event_id,
                 created_at=ask["created_at"],
                 settles_on=list(settling),
                 message_id=ask["message_id"],

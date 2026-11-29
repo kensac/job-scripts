@@ -1,3 +1,10 @@
+"""Mail this application sends: invites, health alerts and job digests.
+
+Each message goes out over the SMTP relay named by the `SMTP_*` environment;
+`configured()` says whether one is set. The `api.mail` submodules are the
+other direction: reading and matching a person's own job mail.
+"""
+
 from __future__ import annotations
 
 import html
@@ -16,16 +23,35 @@ SMTP_PASS = os.environ.get("SMTP_PASS", "")
 MAIL_FROM = os.environ.get("JOBTRACKER_MAIL_FROM", "jobtracker@kanishksachdev.com")
 APP_URL = os.environ.get("JOBTRACKER_APP_URL", "https://www.kanishksachdev.com/job-tracker")
 
+# The most jobs a digest lists by name; any beyond it are counted in one line.
+DIGEST_LISTED_JOBS = 50
+
 
 def configured() -> bool:
     return bool(SMTP_HOST and SMTP_USER and SMTP_PASS)
 
 
-def send_invite(to: str, invite_url: str) -> None:
+def _plural(count: int) -> str:
+    return "s" if count != 1 else ""
+
+
+def _new_message(subject: str, to: str) -> EmailMessage:
     msg = EmailMessage()
-    msg["Subject"] = "You're invited to Job Tracker"
+    msg["Subject"] = subject
     msg["From"] = f"Job Tracker <{MAIL_FROM}>"
     msg["To"] = to
+    return msg
+
+
+def _send(msg: EmailMessage) -> None:
+    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=30) as smtp:
+        smtp.starttls()
+        smtp.login(SMTP_USER, SMTP_PASS)
+        smtp.send_message(msg)
+
+
+def send_invite(to: str, invite_url: str) -> None:
+    msg = _new_message("You're invited to Job Tracker", to)
     msg.set_content(
         "You've been invited to Job Tracker, an AI-filtered job application tracker.\n\n"
         f"Create your account here (link valid for 7 days):\n{invite_url}\n\n"
@@ -39,29 +65,21 @@ def send_invite(to: str, invite_url: str) -> None:
 </div>""",
         subtype="html",
     )
-    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=30) as smtp:
-        smtp.starttls()
-        smtp.login(SMTP_USER, SMTP_PASS)
-        smtp.send_message(msg)
+    _send(msg)
     logger.info("invite sent")
 
 
 def send_health_alert(to: str, alerts: list[dict[str, Any]]) -> None:
     lines = ["Job tracker data-health alerts:", ""]
     items = []
-    for a in alerts:
-        lines.append(f"- [{a['severity'].upper()}] {a['message']}")
+    for alert in alerts:
+        lines.append(f"- [{alert['severity'].upper()}] {alert['message']}")
         items.append(
-            f"<li><strong>{html.escape(a['severity'].upper())}</strong>: "
-            f"{html.escape(a['message'])}</li>"
+            f"<li><strong>{html.escape(alert['severity'].upper())}</strong>: "
+            f"{html.escape(alert['message'])}</li>"
         )
     lines += ["", f"Admin: {APP_URL.replace('/job-tracker', '/job-scripts')}/dashboard"]
-    msg = EmailMessage()
-    msg["Subject"] = (
-        f"Job tracker: {len(alerts)} data-health alert{'s' if len(alerts) != 1 else ''}"
-    )
-    msg["From"] = f"Job Tracker <{MAIL_FROM}>"
-    msg["To"] = to
+    msg = _new_message(f"Job tracker: {len(alerts)} data-health alert{_plural(len(alerts))}", to)
     msg.set_content("\n".join(lines))
     msg.add_alternative(
         f"""<div style="font-family:Inter,system-ui,sans-serif;color:#0c0a08;max-width:640px">
@@ -72,10 +90,7 @@ auto-resolve when it stops.</p>
 </div>""",
         subtype="html",
     )
-    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=30) as smtp:
-        smtp.starttls()
-        smtp.login(SMTP_USER, SMTP_PASS)
-        smtp.send_message(msg)
+    _send(msg)
     logger.info(f"health alert mail sent ({len(alerts)} alerts)")
 
 
@@ -83,39 +98,39 @@ def send_digest(to: str, jobs: list[dict[str, Any]], unsubscribe_token: str) -> 
     unsubscribe_url = f"{APP_URL}/unsubscribe?token={unsubscribe_token}"
     count = len(jobs)
     lines = [
-        f"{count} new job{'s' if count != 1 else ''} landed on your board.",
+        f"{count} new job{_plural(count)} landed on your board.",
         "",
     ]
     html_rows = []
-    for j in jobs[:50]:
-        loc = ", ".join(j.get("locations") or []) or "no location"
-        comp = j.get("comp_text") or ""
-        lines.append(f"- {j['company']}: {j['title']} ({loc}){' · ' + comp if comp else ''}")
+    for job in jobs[:DIGEST_LISTED_JOBS]:
+        locations = ", ".join(job.get("locations") or []) or "no location"
+        pay = job.get("comp_text") or ""
+        lines.append(
+            f"- {job['company']}: {job['title']} ({locations}){' · ' + pay if pay else ''}"
+        )
         # Company and title come from scraped boards: text, never markup.
-        cells = [html.escape(v) for v in (j["company"], j["title"], loc, comp)]
+        cells = [html.escape(v) for v in (job["company"], job["title"], locations, pay)]
         html_rows.append(
             f"<tr><td style='padding:6px 12px 6px 0'><strong>{cells[0]}</strong></td>"
             f"<td style='padding:6px 12px 6px 0'>{cells[1]}</td>"
             f"<td style='padding:6px 12px 6px 0;color:#64748d'>{cells[2]}</td>"
             f"<td style='padding:6px 0;color:#64748d'>{cells[3]}</td></tr>"
         )
-    if count > 50:
-        lines.append(f"…and {count - 50} more.")
+    if count > DIGEST_LISTED_JOBS:
+        unlisted = count - DIGEST_LISTED_JOBS
+        lines.append(f"…and {unlisted} more.")
         html_rows.append(
-            f"<tr><td colspan='4' style='padding:6px 0;color:#64748d'>…and {count - 50} more.</td></tr>"
+            f"<tr><td colspan='4' style='padding:6px 0;color:#64748d'>…and {unlisted} more.</td></tr>"
         )
     lines += ["", f"Open your board: {APP_URL}", "", f"Unsubscribe: {unsubscribe_url}"]
 
-    msg = EmailMessage()
-    msg["Subject"] = f"{count} new job{'s' if count != 1 else ''} on your board"
-    msg["From"] = f"Job Tracker <{MAIL_FROM}>"
-    msg["To"] = to
+    msg = _new_message(f"{count} new job{_plural(count)} on your board", to)
     msg["List-Unsubscribe"] = f"<{unsubscribe_url}>"
     msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
     msg.set_content("\n".join(lines))
     msg.add_alternative(
         f"""<div style="font-family:Inter,system-ui,sans-serif;color:#0c0a08;max-width:640px">
-<p>{count} new job{"s" if count != 1 else ""} landed on your board.</p>
+<p>{count} new job{_plural(count)} landed on your board.</p>
 <table style="border-collapse:collapse;font-size:14px">{"".join(html_rows)}</table>
 <p style="margin-top:16px"><a href="{APP_URL}" style="color:#533afd">Open your board</a></p>
 <p style="color:#64748d;font-size:12px">You get this because email digests are on in your tracker preferences.
@@ -123,8 +138,5 @@ def send_digest(to: str, jobs: list[dict[str, Any]], unsubscribe_token: str) -> 
 </div>""",
         subtype="html",
     )
-    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=30) as smtp:
-        smtp.starttls()
-        smtp.login(SMTP_USER, SMTP_PASS)
-        smtp.send_message(msg)
+    _send(msg)
     logger.info(f"digest sent to user with {count} jobs")
