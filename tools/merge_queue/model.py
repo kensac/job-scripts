@@ -34,6 +34,10 @@ class Entry:
 class Batch:
     """Pull requests being tested together on one branch.
 
+    Each batch branch has a pull request into the base. Branch protection
+    counts required checks only from pull_request runs, so that pull request's
+    CI is what judges the batch, and what lets the fast-forward through.
+
     Batches form a chain: the first is built on main, each later one on the
     head of the one before it (a speculative batch). Landing the first moves
     main to its head, which is exactly the base of the second.
@@ -46,10 +50,6 @@ class Batch:
     prs: list[int]
     commits: dict[int, str]
     created_at: str
-    # Per workflow, how many runs on this head the queue expects to exist: the
-    # count it saw when it last dispatched, plus one. Fewer means the run it
-    # dispatched has not appeared yet, so it must not dispatch again.
-    dispatched: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass

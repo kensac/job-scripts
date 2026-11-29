@@ -57,9 +57,13 @@ not merge with `--admin`. Put the pull request in the merge queue:
 
 The queue builds a branch from main with one squashed commit per pull request
 (its title and number as the subject, its body as the message, the same
-commit a squash merge makes), dispatches CI and gitleaks on it, and
-fast-forwards main to that exact commit once `check` and `scan` pass there.
-Branch protection still decides: it refuses the push otherwise. A pull request
+commit a squash merge makes) with a pull request into main named "Merge queue
+batch N", and fast-forwards main to that exact commit once `check` and `scan`
+pass on it. Branch protection still decides: it refuses the push otherwise.
+Without the `MERGE_QUEUE_TOKEN` secret the queue cannot open that pull request
+itself (the workflow token's pull requests start no CI), and its run log and
+summary say "needs a pull request": open it with
+`gh pr create --base main --head merge-queue/batch-N --fill`. A pull request
 that conflicts is removed with the files named. A failed batch is retested in
 halves until the one that fails alone is removed with the failing check
 linked. A landed pull request is closed, not merged, with a link to its

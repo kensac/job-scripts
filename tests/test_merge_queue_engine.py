@@ -407,7 +407,6 @@ def test_state_round_trips_through_json():
     enqueue(state, 1, 2)
     state.entries[1].batch_limit = 1
     build_batch(state, observe(pr(1), pr(2)))
-    state.batches[0].dispatched["ci.yml"] = 1
     assert State.from_json(state.to_json()) == state
 
 
