@@ -2,8 +2,19 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 from core.fetching.ats import clean_html, join
-from core.fetching.boards.common import _get, _xml, location_label, posting_from_listing
+from core.fetching.boards.common import (
+    PLATFORM_LABELS,
+    Board,
+    _get,
+    _xml,
+    location_label,
+    posting_from_listing,
+    tenant_label,
+    url_segments,
+)
 from core.fetching.posting import JobPosting
 
 
@@ -41,3 +52,26 @@ def _jazzhr(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+JAZZHR_HOST = "app.jazz.co"
+JAZZHR_FEED = "/feeds/export/jobs/"
+# The paths on app.jazz.co that end in a company's subdomain: the feed, and
+# the careers widget an employer's page embeds.
+_JAZZHR_PATHS = (JAZZHR_FEED, "/widgets/basic/create/")
+# Each company's careers site, {subdomain}.applytojob.com.
+_JAZZHR_SITES = "applytojob.com"
+
+
+def jazzhr_board_of(url: str) -> tuple[Board, ...]:
+    """The board a JazzHR careers site, posting or widget names."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    subdomain = tenant_label(host, _JAZZHR_SITES, PLATFORM_LABELS)
+    if host == JAZZHR_HOST:
+        for prefix in _JAZZHR_PATHS:
+            if parsed.path.startswith(prefix):
+                subdomain = next(iter(url_segments(parsed.path.removeprefix(prefix))), None)
+    if not subdomain:
+        return ()
+    return (Board(f"https://{JAZZHR_HOST}{JAZZHR_FEED}{subdomain}", subdomain),)

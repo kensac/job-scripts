@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from core.fetching.boards.common import PartialPull, _get, location_label, posting_from_listing
+from core.fetching.boards.common import (
+    PLATFORM_LABELS,
+    Board,
+    PartialPull,
+    _get,
+    location_label,
+    posting_from_listing,
+    tenant_label,
+)
 from core.fetching.posting import JobPosting
 
 
@@ -47,3 +55,16 @@ def _bamboohr(url: str, company: str) -> list[JobPosting]:
     if len(rows) < int(data["meta"]["totalCount"]):
         raise PartialPull(out)
     return out
+
+
+BAMBOOHR_DOMAIN = "bamboohr.com"
+BAMBOOHR_LIST = "/careers/list"
+
+
+def bamboohr_board_of(url: str) -> tuple[Board, ...]:
+    """The board on the BambooHR tenant host a page, posting or embed script
+    is served from."""
+    tenant = tenant_label(urlparse(url).netloc, BAMBOOHR_DOMAIN, PLATFORM_LABELS)
+    if not tenant:
+        return ()
+    return (Board(f"https://{tenant}.{BAMBOOHR_DOMAIN}{BAMBOOHR_LIST}", tenant),)

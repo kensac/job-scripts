@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
-from core.fetching.boards.common import _get, iso_posted_timestamp, posting_from_listing
+from urllib.parse import urlparse
+
+from core.fetching.boards.common import (
+    PLATFORM_LABELS,
+    Board,
+    _get,
+    iso_posted_timestamp,
+    posting_from_listing,
+    tenant_label,
+)
 from core.fetching.posting import JobPosting
 
 
@@ -34,3 +43,16 @@ def _breezy(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+BREEZY_DOMAIN = "breezy.hr"
+BREEZY_FEED = "/json"
+
+
+def breezy_board_of(url: str) -> tuple[Board, ...]:
+    """The board on the Breezy tenant host a page, posting or embed script is
+    served from."""
+    tenant = tenant_label(urlparse(url).netloc, BREEZY_DOMAIN, PLATFORM_LABELS)
+    if not tenant:
+        return ()
+    return (Board(f"https://{tenant}.{BREEZY_DOMAIN}{BREEZY_FEED}", tenant),)

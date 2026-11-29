@@ -13,10 +13,12 @@ from core.fetching.ats import (
     join,
 )
 from core.fetching.boards.common import (
+    Board,
     PartialPull,
     _get,
     _xml,
     posting_from_listing,
+    query_value,
     with_query_parameters,
 )
 from core.fetching.posting import JobPosting
@@ -138,8 +140,22 @@ _PORTAL_HOSTS = re.compile(r"^career[0-9a-z-]*\.(?:successfactors|sapsf)\.(?:com
 _UNNAMED_FIELD = re.compile(rb"<>[^<]*</>")
 
 
+SUCCESSFACTORS_PORTAL = "/career"
+
+
 def is_successfactors_portal(host: str, path: str) -> bool:
-    return bool(_PORTAL_HOSTS.match(host)) and path == "/career"
+    return bool(_PORTAL_HOSTS.match(host)) and path == SUCCESSFACTORS_PORTAL
+
+
+def successfactors_portal_board_of(url: str) -> tuple[Board, ...]:
+    """The Career Portal tenant any page of a portal host names in `company`
+    (the job search, a requisition, the candidate profile)."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    tenant = query_value(parsed.query, "company") or query_value(parsed.query, "career_company")
+    if not _PORTAL_HOSTS.match(host) or not tenant:
+        return ()
+    return (Board(f"https://{host}{SUCCESSFACTORS_PORTAL}?company={quote(tenant)}", tenant),)
 
 
 def _successfactors_portal(url: str, company: str) -> list[JobPosting]:

@@ -181,6 +181,25 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         # A Phenom posting and its home page are not the listing.
         ("https://careers.franklintempleton.com/us/en/job/869864", "sheet_era"),
         ("https://careers.franklintempleton.com/us/en", "sheet_era"),
+        (
+            "https://www.paycomonline.net/v4/ats/web.php/portal/4C80D30417FBE57815F7114147B89F74"
+            "/career-page",
+            "paycom",
+        ),
+        # A Paycom posting, or the older link that redirects to the page, is not it.
+        (
+            "https://www.paycomonline.net/v4/ats/web.php/portal/4C80D30417FBE57815F7114147B89F74"
+            "/jobs/363809",
+            "sheet_era",
+        ),
+        ("https://ciphertechsolutions.applicantpro.com/core/jobs/1978", "applicantpro"),
+        ("https://laballey.isolvedhire.com/core/jobs/7871", "applicantpro"),
+        ("https://ciphertechsolutions.applicantpro.com/jobs/", "sheet_era"),
+        ("https://jobs.dayforcehcm.com/en-US/corpay/CANDIDATEPORTAL", "dayforce"),
+        ("https://jobs.dayforcehcm.com/en-US/corpay/CANDIDATEPORTAL/jobs/57780", "sheet_era"),
+        ("https://dayforcehcm.com/CandidatePortal/en-US/Corpay", "sheet_era"),
+        ("https://hbapi.hirebridge.com/careercenter/v2/GetJobListings?cid=8099", "hirebridge"),
+        ("https://recruit.hirebridge.com/v3/CareerCenter/v2?cid=8099", "sheet_era"),
     ],
 )
 def test_kind_is_read_off_the_url(url, expected):
@@ -222,6 +241,10 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "pinpoint",
         "recruitee",
         "teamtailor",
+        "paycom",
+        "applicantpro",
+        "dayforce",
+        "hirebridge",
     } == boards.NEEDS_COMPANY
     # Every board that needs a company is one whose absence closes a posting.
     assert boards.NEEDS_COMPANY <= boards.AUTHORITATIVE
@@ -267,6 +290,10 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "pinpoint",
         "recruitee",
         "teamtailor",
+        "paycom",
+        "applicantpro",
+        "dayforce",
+        "hirebridge",
     }
     assert {name for name, board_format in formats.items() if board_format.needs_company} == {
         "adp",
@@ -301,6 +328,10 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "pinpoint",
         "recruitee",
         "teamtailor",
+        "paycom",
+        "applicantpro",
+        "dayforce",
+        "hirebridge",
     }
     assert {name for name, board_format in formats.items() if board_format.authoritative} == {
         "adp",
@@ -338,6 +369,10 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "pinpoint",
         "recruitee",
         "teamtailor",
+        "paycom",
+        "applicantpro",
+        "dayforce",
+        "hirebridge",
     }
     assert all(board_format.fetcher is not None for board_format in formats.values())
     assert boards.format_for_url("https://airtable.com/appX/shrY").fetcher is None

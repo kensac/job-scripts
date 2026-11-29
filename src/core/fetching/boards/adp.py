@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from urllib.parse import parse_qs, urlparse
 
-from core.fetching.ats.adp import adp_get, adp_posting_url
+from core.fetching.ats.adp import ADP_HOSTS, ADP_REQUISITIONS, adp_get, adp_posting_url
 from core.fetching.boards.common import (
+    Board,
     PartialPull,
     _get,
     iso_posted_timestamp,
     posting_from_listing,
+    query_value,
     with_query_parameters,
 )
 from core.fetching.posting import JobPosting
@@ -80,3 +82,13 @@ def _adp(url: str, company: str) -> list[JobPosting]:
     if len(out) < stated:
         raise PartialPull(out)
     return out
+
+
+def adp_board_of(url: str) -> tuple[Board, ...]:
+    """The tenant an ADP career center page or posting names in `cid`."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    cid = query_value(parsed.query, "cid")
+    if host not in ADP_HOSTS or not cid:
+        return ()
+    return (Board(f"https://{host}{ADP_REQUISITIONS}?cid={cid}", cid),)

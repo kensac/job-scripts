@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 from core.fetching.ats import (
     greenhouse_text,
 )
 from core.fetching.boards.common import (
+    Board,
     _get,
     iso_posted_timestamp,
     posting_from_listing,
+    query_value,
+    url_segments,
     with_query_parameters,
 )
 from core.fetching.posting import JobPosting
@@ -34,3 +39,31 @@ def _greenhouse(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+GREENHOUSE_API = "boards-api.greenhouse.io"
+# The hosts a Greenhouse board is published on: the hosted board, its newer
+# job-boards host, and the API the listings URL reads. The EU region's boards
+# are served by its own API host, which the format does not read.
+_GREENHOUSE_HOSTS = ("boards.greenhouse.io", "job-boards.greenhouse.io", GREENHOUSE_API)
+# First path segments that are Greenhouse's own pages, not a board token.
+_GREENHOUSE_NOT_BOARDS = frozenset({"embed", "v1", "favicon.ico", "assets"})
+
+
+def greenhouse_board_of(url: str) -> tuple[Board, ...]:
+    """The board a Greenhouse page, posting or embed names: the first path
+    segment, `for=` on an embed, or the token in the API's path."""
+    parsed = urlparse(url)
+    if parsed.netloc.lower() not in _GREENHOUSE_HOSTS:
+        return ()
+    segments = url_segments(parsed.path)
+    if segments[:2] == ["v1", "boards"] and len(segments) > 2:
+        token = segments[2]
+    elif segments[:1] == ["embed"]:
+        token = query_value(parsed.query, "for")
+    else:
+        token = segments[0] if segments and segments[0] not in _GREENHOUSE_NOT_BOARDS else ""
+    if not token or "." in token:
+        return ()
+    token = token.lower()
+    return (Board(f"https://{GREENHOUSE_API}/v1/boards/{token}/jobs", token),)

@@ -6,7 +6,7 @@ import datetime
 import json as _json
 import re
 import xml.etree.ElementTree as ET
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 import ftfy
@@ -108,6 +108,48 @@ def with_query_parameters(url: str, **params: str) -> str:
     parsed = urlparse(url)
     query = {k: v[0] for k, v in parse_qs(parsed.query).items()} | params
     return urlunparse(parsed._replace(query=urlencode(query)))
+
+
+class Board(NamedTuple):
+    """A board a reader can pull: its listings URL and the tenant it names.
+
+    Each format's canonicaliser returns these for a page on the format's own
+    host (`BoardFormat.board_of`), so a careers page, a posting or an embed
+    script reduces to the one URL the format's matcher accepts. The slug is
+    the tenant as the URL spells it: a subdomain, a board token, a client key.
+    """
+
+    listings_url: str
+    slug: str
+
+
+def url_segments(path: str) -> list[str]:
+    """The non-empty segments of a URL path."""
+    return [segment for segment in path.split("/") if segment]
+
+
+def query_value(query: str, name: str) -> str:
+    """The first value of one query parameter, its name read without case.
+    An embed copied out of HTML can carry its query joined by `&amp;`."""
+    for key, values in parse_qs(query.replace("&amp;", "&")).items():
+        if key.lower() == name.lower() and values:
+            return values[0]
+    return ""
+
+
+def tenant_label(host: str, domain: str, reserved: frozenset[str]) -> str | None:
+    """The tenant a platform host names, `acme` of acme.breezy.hr: the one
+    label left of the platform's domain, unless the platform keeps it for
+    itself (www, api, app)."""
+    tenant = host.lower().removesuffix(f".{domain}")
+    if tenant == host.lower() or "." in tenant or not tenant or tenant in reserved:
+        return None
+    return tenant
+
+
+# The host labels every tenant-per-subdomain platform here keeps for its own
+# site rather than a customer's: its marketing site, its API and its app.
+PLATFORM_LABELS = frozenset({"www", "api", "app"})
 
 
 class PartialPull(Exception):

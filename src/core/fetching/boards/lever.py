@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 from core.fetching.ats import (
     lever_text,
 )
 from core.fetching.boards.common import (
+    Board,
     _get,
     posting_from_listing,
+    url_segments,
 )
 from core.fetching.posting import JobPosting
 
@@ -30,3 +34,21 @@ def _lever(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+# The posting hosts and the API host that serves each region's boards.
+LEVER_API = {"jobs.lever.co": "api.lever.co", "jobs.eu.lever.co": "api.eu.lever.co"}
+
+
+def lever_board_of(url: str) -> tuple[Board, ...]:
+    """The board a Lever page or posting names in its first path segment."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    segments = url_segments(parsed.path)
+    if host in LEVER_API.values() and segments[:2] == ["v0", "postings"] and len(segments) > 2:
+        api, board = host, segments[2]
+    elif host in LEVER_API and segments:
+        api, board = LEVER_API[host], segments[0]
+    else:
+        return ()
+    return (Board(f"https://{api}/v0/postings/{board}?mode=json", board),)

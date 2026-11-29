@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import urlparse
 
 from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
+    Board,
     _get,
     _xml,
     iso_posted_timestamp,
@@ -15,6 +17,9 @@ from core.fetching.posting import JobPosting
 
 # The external careers site's feed. /ci/ is the internal site's.
 _PAGEUP_FEED = re.compile(r"/\d+/cw/[a-z-]+/rss/?")
+PAGEUP_HOST = "careers.pageuppeople.com"
+# Any page of an external careers site: /{instance}/cw/{language}/...
+_PAGEUP_SITE = re.compile(r"/(\d+)/cw/([a-z-]+)(?:/.*)?")
 _JOB = "{http://pageuppeople.com/}"
 _ATOM = "{http://www.w3.org/2005/Atom}"
 
@@ -53,3 +58,13 @@ def _pageup(url: str, company: str) -> list[JobPosting]:
         if p:
             out.append(p)
     return out
+
+
+def pageup_board_of(url: str) -> tuple[Board, ...]:
+    """The feed of the external careers site a PageUp page belongs to."""
+    parsed = urlparse(url)
+    site = _PAGEUP_SITE.fullmatch(parsed.path)
+    if parsed.netloc.lower() != PAGEUP_HOST or not site:
+        return ()
+    instance, language = site.groups()
+    return (Board(f"https://{PAGEUP_HOST}/{instance}/cw/{language}/rss", instance),)

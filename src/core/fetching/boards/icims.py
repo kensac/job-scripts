@@ -9,9 +9,12 @@ from urllib.parse import urlparse
 from bs4 import BeautifulSoup, Tag
 
 from core.fetching.boards.common import (
+    PLATFORM_LABELS,
+    Board,
     PartialPull,
     _get,
     posting_from_listing,
+    tenant_label,
     with_query_parameters,
 )
 from core.fetching.posting import JobPosting
@@ -129,3 +132,17 @@ def _icims_posting(card: Tag, company: str) -> JobPosting | None:
         else 0,
         raw=fields,
     )
+
+
+ICIMS_DOMAIN = "icims.com"
+ICIMS_SEARCH = "/jobs/search"
+
+
+def icims_board_of(url: str) -> tuple[Board, ...]:
+    """The portal on the iCIMS tenant host a page, posting or login form is
+    served from (careers-acme.icims.com)."""
+    host = urlparse(url).netloc.lower()
+    tenant = tenant_label(host, ICIMS_DOMAIN, PLATFORM_LABELS)
+    if not tenant:
+        return ()
+    return (Board(f"https://{host}{ICIMS_SEARCH}", tenant),)

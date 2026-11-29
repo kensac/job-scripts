@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import urlparse
 
 from core.fetching.boards.common import (
+    Board,
     PartialPull,
     _get,
     posting_from_listing,
+    url_segments,
     with_query_parameters,
 )
 from core.fetching.posting import JobPosting
@@ -56,3 +59,48 @@ def _rippling(url: str, company: str) -> list[JobPosting]:
     if rows < total:
         raise PartialPull(out)
     return out
+
+
+RIPPLING_HOST = "ats.rippling.com"
+# The older board API on api.rippling.com, which names the same board.
+_RIPPLING_OLD_BOARD = "/platform/api/ats/v1/board/"
+# Path prefixes a board page can carry before its board: a locale (en-GB) or
+# the embed frame.
+_RIPPLING_PREFIX = re.compile(r"[a-z]{2}-[A-Z]{2}|embed")
+
+
+def rippling_board_of(url: str) -> tuple[Board, ...]:
+    """The board a Rippling page, posting or older API URL names."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    if host == "api.rippling.com" and parsed.path.startswith(_RIPPLING_OLD_BOARD):
+        segments = url_segments(parsed.path.removeprefix(_RIPPLING_OLD_BOARD))
+    elif host == RIPPLING_HOST:
+        segments = url_segments(parsed.path)
+        if segments[:3] == ["api", "v2", "board"]:
+            segments = segments[3:]
+        while segments and _RIPPLING_PREFIX.fullmatch(segments[0]):
+            segments = segments[1:]
+    else:
+        return ()
+    if not segments or segments[0] == "api":
+        return ()
+    return (Board(f"https://{RIPPLING_HOST}/api/v2/board/{segments[0]}/jobs", segments[0]),)
+
+
+# Rippling's embed script frames the board its container names, on an
+# employer's own page: <div id="rr-job-board" data-job-board-id="{board}">
+# beside static-assets.ripplingcdn.com/ats/embeds/job-board.v1.js, which
+# frames ats.rippling.com/embed/{board}/jobs (Avicado, 2026-11-28).
+_RIPPLING_EMBED = "ripplingcdn.com/ats/embeds/job-board"
+_RIPPLING_EMBED_BOARD = re.compile(r"""data-job-board-id\s*=\s*["']([^"'/\s]+)["']""")
+
+
+def rippling_board_on_page(url: str, html: str) -> tuple[Board, ...]:
+    """The board a page's Rippling embed names."""
+    if _RIPPLING_EMBED not in html:
+        return ()
+    return tuple(
+        Board(f"https://{RIPPLING_HOST}/api/v2/board/{board}/jobs", board)
+        for board in dict.fromkeys(_RIPPLING_EMBED_BOARD.findall(html))
+    )
