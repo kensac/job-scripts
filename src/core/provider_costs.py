@@ -14,14 +14,14 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import Any, NamedTuple
 
 import requests
 
 from core.env import env_list
 
-_COSTS_URL = "https://api.openai.com/v1/organization/costs"
-_SPEND_LIMIT_URL = "https://api.openai.com/v1/organization/spend_limit"
+_OPENAI_COSTS_URL = "https://api.openai.com/v1/organization/costs"
+_OPENAI_SPEND_LIMIT_URL = "https://api.openai.com/v1/organization/spend_limit"
 _ANTHROPIC_COSTS_URL = "https://api.anthropic.com/v1/organizations/cost_report"
 # The legacy cost report: no beta header, and data within about five minutes.
 # The analytics cost endpoint that succeeds it is a beta that refreshes within
@@ -29,7 +29,7 @@ _ANTHROPIC_COSTS_URL = "https://api.anthropic.com/v1/organizations/cost_report"
 _ANTHROPIC_VERSION = "2023-06-01"
 # Each provider's documented maximum buckets per page: OpenAI's costs endpoint
 # 180 daily buckets, Anthropic's cost report 31.
-_PAGE_BUCKETS = 180
+_OPENAI_PAGE_BUCKETS = 180
 _ANTHROPIC_PAGE_BUCKETS = 31
 # An interactive billing lookup must finish even when pagination stalls.
 _REQUEST_BUDGET_SECONDS = 20
@@ -41,7 +41,7 @@ class _Unavailable(Exception):
         self.reason = reason
 
 
-def _integer(value: Any) -> int:
+def _int_timestamp(value: Any) -> int:
     if type(value) is not int:
         raise ValueError("invalid timestamp")
     return value
@@ -79,7 +79,7 @@ def _day_bucket(lower: int, upper: int, items: list[dict]) -> dict:
 def _openai_bucket(raw: Any, start: int, end: int, projects: list[str]) -> dict:
     if not isinstance(raw, dict) or raw.get("object") != "bucket":
         raise ValueError("invalid bucket")
-    lower, upper = _integer(raw.get("start_time")), _integer(raw.get("end_time"))
+    lower, upper = _int_timestamp(raw.get("start_time")), _int_timestamp(raw.get("end_time"))
     _checked_bounds(lower, upper, start, end)
     items = []
     for result in _results(raw):
@@ -108,7 +108,7 @@ def _openai_bucket(raw: Any, start: int, end: int, projects: list[str]) -> dict:
     return _day_bucket(lower, upper, items)
 
 
-def _rfc3339(value: Any) -> int:
+def _rfc3339_timestamp(value: Any) -> int:
     if not isinstance(value, str):
         raise ValueError("invalid timestamp")
     moment = datetime.fromisoformat(value)
@@ -118,8 +118,8 @@ def _rfc3339(value: Any) -> int:
 
 
 def _anthropic_bucket(raw: Any, start: int, end: int, projects: list[str]) -> dict:
-    lower = _rfc3339(raw.get("starting_at") if isinstance(raw, dict) else None)
-    upper = _rfc3339(raw.get("ending_at"))
+    lower = _rfc3339_timestamp(raw.get("starting_at") if isinstance(raw, dict) else None)
+    upper = _rfc3339_timestamp(raw.get("ending_at"))
     _checked_bounds(lower, upper, start, end)
     items = []
     for result in _results(raw):
@@ -144,19 +144,51 @@ def _anthropic_bucket(raw: Any, start: int, end: int, projects: list[str]) -> di
     return _day_bucket(lower, upper, items)
 
 
+class _CostSource(NamedTuple):
+    """One provider's cost endpoint, the first page's request, and how to read
+    its daily buckets."""
+
+    url: str
+    headers: dict[str, str]
+    params: dict[str, Any]
+    read_bucket: Callable[[Any, int, int, list[str]], dict]
+    # The `object` every page must name, for a provider whose pages name one.
+    page_object: str | None
+
+
+def _openai_source(key: str, start: int, end: int, projects: list[str]) -> _CostSource:
+    params: dict[str, Any] = {
+        "start_time": start,
+        "end_time": end,
+        "bucket_width": "1d",
+        "limit": _OPENAI_PAGE_BUCKETS,
+        "group_by[]": ["project_id", "line_item"],
+    }
+    if projects:
+        params["project_ids[]"] = projects
+    headers = {"Authorization": f"Bearer {key}"}
+    return _CostSource(_OPENAI_COSTS_URL, headers, params, _openai_bucket, "page")
+
+
+def _anthropic_source(key: str, begin: datetime, end: datetime) -> _CostSource:
+    params = {
+        "starting_at": begin.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "ending_at": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "bucket_width": "1d",
+        "limit": _ANTHROPIC_PAGE_BUCKETS,
+        "group_by[]": ["description"],
+    }
+    headers = {"x-api-key": key, "anthropic-version": _ANTHROPIC_VERSION}
+    return _CostSource(_ANTHROPIC_COSTS_URL, headers, params, _anthropic_bucket, None)
+
+
 def _paginate(
-    url: str,
-    headers: dict[str, str],
-    params: dict[str, Any],
-    days: int,
-    bucket: Callable[[Any, int, int, list[str]], dict],
-    window: tuple[int, int],
-    projects: list[str],
-    page_object: str | None,
+    source: _CostSource, days: int, window: tuple[int, int], projects: list[str]
 ) -> list[dict]:
     """Every daily bucket of the window, or _Unavailable: a partial read is
     never returned as a total."""
     daily, seen_days, cursors = [], set(), set()
+    params = dict(source.params)
     deadline = time.monotonic() + _REQUEST_BUDGET_SECONDS
     try:
         # At least one distinct daily bucket must advance each nonterminal
@@ -166,8 +198,8 @@ def _paginate(
             if remaining <= 0:
                 raise _Unavailable("REQUEST_TIMEOUT")
             with requests.get(
-                url,
-                headers=headers,
+                source.url,
+                headers=source.headers,
                 params=params,
                 timeout=(min(3, remaining), min(8, remaining)),
                 allow_redirects=False,
@@ -175,13 +207,15 @@ def _paginate(
                 if response.status_code != 200:
                     raise _Unavailable("REQUEST_FAILED")
                 page = json.loads(response.text, parse_float=Decimal)
-            if not isinstance(page, dict) or (page_object and page.get("object") != page_object):
+            if not isinstance(page, dict) or (
+                source.page_object and page.get("object") != source.page_object
+            ):
                 raise ValueError("invalid page")
             data, more = page.get("data"), page.get("has_more")
             if not isinstance(data, list) or type(more) is not bool:
                 raise ValueError("invalid pagination")
             for raw in data:
-                parsed = bucket(raw, *window, projects)
+                parsed = source.read_bucket(raw, *window, projects)
                 if parsed["start_time"] in seen_days:
                     raise ValueError("duplicate bucket")
                 seen_days.add(parsed["start_time"])
@@ -200,7 +234,7 @@ def _paginate(
     raise _Unavailable("PAGINATION_LIMIT")
 
 
-def _fetch(provider: str, days: int, key: str) -> dict:
+def _fetch_cost_report(provider: str, days: int, key: str) -> dict:
     """Latest completed UTC days, as reported now, not a finalized invoice.
 
     Failed or incomplete pagination returns no total. Credentials and upstream
@@ -233,29 +267,11 @@ def _fetch(provider: str, days: int, key: str) -> dict:
         return {**report, "status": "not_configured", "reason": "NOT_CONFIGURED"}
     window = (start, report["end_time"])
     if provider == "openai":
-        params: dict[str, Any] = {
-            "start_time": start,
-            "end_time": report["end_time"],
-            "bucket_width": "1d",
-            "limit": _PAGE_BUCKETS,
-            "group_by[]": ["project_id", "line_item"],
-        }
-        if projects:
-            params["project_ids[]"] = projects
-        source = (_COSTS_URL, {"Authorization": f"Bearer {key}"}, _openai_bucket, "page")
+        source = _openai_source(key, *window, projects)
     else:
-        params = {
-            "starting_at": begin.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "ending_at": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "bucket_width": "1d",
-            "limit": _ANTHROPIC_PAGE_BUCKETS,
-            "group_by[]": ["description"],
-        }
-        headers = {"x-api-key": key, "anthropic-version": _ANTHROPIC_VERSION}
-        source = (_ANTHROPIC_COSTS_URL, headers, _anthropic_bucket, None)
-    url, headers, bucket, page_object = source
+        source = _anthropic_source(key, begin, end)
     try:
-        daily = _paginate(url, headers, params, days, bucket, window, projects, page_object)
+        daily = _paginate(source, days, window, projects)
     except _Unavailable as unavailable:
         return {**report, "reason": unavailable.reason}
     return {
@@ -268,13 +284,13 @@ def _fetch(provider: str, days: int, key: str) -> dict:
 
 def fetch_costs(days: int) -> dict:
     """OpenAI's organization costs, scoped by OPENAI_BILLING_PROJECT_IDS."""
-    return _fetch("openai", days, os.environ.get("OPENAI_ADMIN_KEY", ""))
+    return _fetch_cost_report("openai", days, os.environ.get("OPENAI_ADMIN_KEY", ""))
 
 
 def fetch_anthropic_costs(days: int) -> dict:
     """Anthropic's organization cost report, grouped by description so each
     token cost names its model. Priority Tier costs are not in this report."""
-    return _fetch("anthropic", days, os.environ.get("ANTHROPIC_ADMIN_KEY", ""))
+    return _fetch_cost_report("anthropic", days, os.environ.get("ANTHROPIC_ADMIN_KEY", ""))
 
 
 def fetch_openai_spend_limit() -> dict:
@@ -296,7 +312,7 @@ def fetch_openai_spend_limit() -> dict:
         return {**report, "status": "not_configured", "reason": "NOT_CONFIGURED"}
     try:
         with requests.get(
-            _SPEND_LIMIT_URL,
+            _OPENAI_SPEND_LIMIT_URL,
             headers={"Authorization": f"Bearer {key}"},
             timeout=(3, 8),
             allow_redirects=False,
