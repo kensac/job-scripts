@@ -1,6 +1,7 @@
-"""Turning a raw message into something the pipeline can read.
+"""Mail as it arrives, before the pipeline reads it.
 
-`importer` carries a mailbox export into the store, `html` derives the text a
-classifier reads from the markup that must be kept, and `prefilter` is the
-cheap pass that decides a message is not worth a model at all.
+`importer` streams Gmail mbox and Outlook .olm exports into one message
+shape; `html` sanitises stored HTML for display without changing what is
+stored; `prefilter` marks mail that looks related to an application, which
+orders the classification sweep but never removes a message from it.
 """
