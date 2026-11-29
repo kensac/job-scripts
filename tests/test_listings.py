@@ -7,7 +7,6 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import datetime
-import hashlib
 
 from api import db
 from api.ai import verdicts
@@ -17,39 +16,15 @@ from core.fetching.posting import JobPosting
 from core.payloads.listings import resolve
 from core.payloads.objects import PayloadStore, PayloadUnavailable
 from tasks import ingest
-
-TODAY = 2_000_000_000
-
-
-def _posting(title: str, url: str) -> JobPosting:
-    return JobPosting(
-        company="Acme",
-        locations=["Austin, TX"],
-        title=title,
-        url=url,
-        terms=[],
-        active=True,
-        date_posted=TODAY,
-        raw_url="",
-    )
-
-
-LISTED = [
-    _posting("Software Engineer, New Grad", "https://boards.greenhouse.io/acme/jobs/1"),
-    _posting("Software Engineer", "https://boards.greenhouse.io/acme/jobs/2"),
-    _posting("Senior Software Engineer", "https://boards.greenhouse.io/acme/jobs/3"),
-    _posting("Quantitative Researcher", "https://boards.greenhouse.io/acme/jobs/4"),
-]
-
-
-def _ingest(monkeypatch, f, listed):
-    async def no_fetch(*a, **kw):
-        return None, None
-
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None: listed)
-    monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
-    task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
-    asyncio.run(ingest.handle_ingest_source(task_id, {"source": "acme"}))
+from tests.listings_support import (
+    LISTED,
+    LONG_RAW,
+    LONG_TEXT,
+    TODAY,
+    ingest_listed,
+    posting,
+    row_versions,
+)
 
 
 def test_what_the_pattern_drops_is_kept_and_stays_kept_when_the_board_stops_listing_it(
@@ -58,7 +33,7 @@ def test_what_the_pattern_drops_is_kept_and_stays_kept_when_the_board_stops_list
     f.make_source("acme")
     db.execute("UPDATE sources SET title_pattern = 'new grad' WHERE name = 'acme'")
 
-    _ingest(monkeypatch, f, LISTED)
+    ingest_listed(monkeypatch, f, LISTED)
 
     assert {r["title"] for r in db.query("SELECT title FROM jobs WHERE source = 'acme'")} == {
         "Software Engineer, New Grad"
@@ -84,7 +59,7 @@ def test_what_the_pattern_drops_is_kept_and_stays_kept_when_the_board_stops_list
         "UPDATE listings SET last_seen_at = now() - interval '400 days' "
         "WHERE title = 'Quantitative Researcher'"
     )
-    _ingest(monkeypatch, f, LISTED[:3])
+    ingest_listed(monkeypatch, f, LISTED[:3])
     assert {r["title"] for r in db.query("SELECT title FROM listings")} == {
         "Software Engineer, New Grad",
         "Software Engineer",
@@ -94,7 +69,7 @@ def test_what_the_pattern_drops_is_kept_and_stays_kept_when_the_board_stops_list
 
     # A wider pattern admits a screened posting on the next pull, no backfill.
     db.execute("UPDATE sources SET title_pattern = 'engineer' WHERE name = 'acme'")
-    _ingest(monkeypatch, f, LISTED[:3])
+    ingest_listed(monkeypatch, f, LISTED[:3])
     assert {r["title"] for r in db.query("SELECT title FROM jobs WHERE source = 'acme'")} == {
         "Software Engineer, New Grad",
         "Software Engineer",
@@ -107,7 +82,7 @@ def test_a_candidate_pattern_is_judged_against_everything_the_board_listed(
 ):
     f.make_source("acme")
     db.execute("UPDATE sources SET title_pattern = 'new grad' WHERE name = 'acme'")
-    _ingest(monkeypatch, f, LISTED)
+    ingest_listed(monkeypatch, f, LISTED)
 
     r = client.post(
         "/v1/admin/sources/acme/pattern-preview",
@@ -198,12 +173,12 @@ def test_every_listing_is_stored_with_its_text_and_the_text_becomes_the_content(
     f.make_source("acme")
     db.execute("UPDATE sources SET title_pattern = 'new grad' WHERE name = 'acme'")
     kept = dataclasses.replace(
-        _posting("Software Engineer, New Grad", "https://boards.greenhouse.io/acme/jobs/1"),
+        posting("Software Engineer, New Grad", "https://boards.greenhouse.io/acme/jobs/1"),
         description="Software Engineer, New Grad\n\nAustin, TX\n\nYou will build things.",
         raw={"id": 1, "departments": [{"name": "Eng"}]},
     )
     dropped = dataclasses.replace(
-        _posting("Senior Software Engineer", "https://boards.greenhouse.io/acme/jobs/3"),
+        posting("Senior Software Engineer", "https://boards.greenhouse.io/acme/jobs/3"),
         description="Senior text",
     )
     fetched: list[str] = []
@@ -227,21 +202,6 @@ def test_every_listing_is_stored_with_its_text_and_the_text_becomes_the_content(
     content = db.query_one("SELECT id, method FROM page_fetches WHERE url = %s", (kept.url,))
     assert content is not None and content["method"] == "listing text"
     assert page_fetches.text_of(content["id"]) == kept.description
-
-
-# Digests do not compress, so these are stored out of line in TOAST: the case
-# where rewriting an unchanged value costs the most.
-LONG_TEXT = "".join(hashlib.sha256(b"text%d" % i).hexdigest() for i in range(150))
-LONG_RAW = {"id": 7, "metadata": [hashlib.sha256(b"raw%d" % i).hexdigest() for i in range(150)]}
-
-
-def _versions() -> dict[str, tuple[str, str]]:
-    """Each row's physical version. A new xmin means the row was rewritten,
-    whatever the values in it say."""
-    return {
-        r["url"]: (r["xmin"], r["ctid"])
-        for r in db.query("SELECT url, xmin::text AS xmin, ctid::text AS ctid FROM listings")
-    }
 
 
 def _toast_ids(url: str) -> tuple[int | None, int | None]:
@@ -271,28 +231,28 @@ def test_a_repull_of_identical_content_writes_no_new_row_version(monkeypatch, f)
     so a moving date is not a change to the row."""
     f.make_source("acme")
     listed = [_long(LISTED[0]), *LISTED[1:]]
-    _ingest(monkeypatch, f, listed)
-    before = _versions()
+    ingest_listed(monkeypatch, f, listed)
+    before = row_versions()
     assert len(before) == 4
 
     redated = [dataclasses.replace(p, date_posted=TODAY + 3 * 3600) for p in listed]
-    _ingest(monkeypatch, f, redated)
+    ingest_listed(monkeypatch, f, redated)
     # An empty description is "the listing did not carry it" and keeps the text.
-    _ingest(monkeypatch, f, [dataclasses.replace(listed[0], description=""), *listed[1:]])
+    ingest_listed(monkeypatch, f, [dataclasses.replace(listed[0], description=""), *listed[1:]])
 
-    assert _versions() == before
+    assert row_versions() == before
 
 
 def test_a_changed_field_rewrites_its_row_and_only_its_row(monkeypatch, f):
     f.make_source("acme")
-    _ingest(monkeypatch, f, LISTED)
-    before = _versions()
+    ingest_listed(monkeypatch, f, LISTED)
+    before = row_versions()
 
     moved = dataclasses.replace(LISTED[1], locations=["Remote"])
     retitled = dataclasses.replace(LISTED[2], title="Staff Software Engineer")
-    _ingest(monkeypatch, f, [LISTED[0], moved, retitled, LISTED[3]])
+    ingest_listed(monkeypatch, f, [LISTED[0], moved, retitled, LISTED[3]])
 
-    after = _versions()
+    after = row_versions()
     assert {url for url in before if after[url] != before[url]} == {moved.url, retitled.url}
     rows = {r["url"]: r for r in db.query("SELECT url, title, locations FROM listings")}
     assert rows[moved.url]["locations"] == ["Remote"]
@@ -303,8 +263,8 @@ def test_a_pattern_is_stored_once(monkeypatch, f):
     """Listings point at one stored copy of their source's pattern."""
     f.make_source("acme")
     db.execute("UPDATE sources SET title_pattern = 'new grad' WHERE name = 'acme'")
-    _ingest(monkeypatch, f, LISTED)
-    _ingest(monkeypatch, f, LISTED)
+    ingest_listed(monkeypatch, f, LISTED)
+    ingest_listed(monkeypatch, f, LISTED)
     assert db.query("SELECT pattern FROM title_patterns") == [{"pattern": "new grad"}]
     stored = db.query_one("SELECT id FROM title_patterns")
     assert stored is not None
@@ -312,7 +272,7 @@ def test_a_pattern_is_stored_once(monkeypatch, f):
 
     # A new pattern is a second row, and each listing points at the one that judged it.
     db.execute("UPDATE sources SET title_pattern = 'engineer' WHERE name = 'acme'")
-    _ingest(monkeypatch, f, LISTED)
+    ingest_listed(monkeypatch, f, LISTED)
     assert {r["pattern"] for r in db.query("SELECT pattern FROM title_patterns")} == {
         "new grad",
         "engineer",
@@ -333,11 +293,11 @@ def test_an_update_keeps_long_text_it_did_not_change_where_it_already_is(monkeyp
     monkeypatch.setattr(PayloadStore, "_put", _refuse)
     f.make_source("acme")
     posting = _long(LISTED[0])
-    _ingest(monkeypatch, f, [posting])
+    ingest_listed(monkeypatch, f, [posting])
     description_chunk, raw_chunk = _toast_ids(posting.url)
     assert description_chunk is not None and raw_chunk is not None
 
-    _ingest(monkeypatch, f, [dataclasses.replace(posting, title="Software Engineer I")])
+    ingest_listed(monkeypatch, f, [dataclasses.replace(posting, title="Software Engineer I")])
 
     row = db.query_one(
         "SELECT title, description, raw FROM listings WHERE url = %s", (posting.url,)
@@ -347,7 +307,9 @@ def test_an_update_keeps_long_text_it_did_not_change_where_it_already_is(monkeyp
     assert _toast_ids(posting.url) == (description_chunk, raw_chunk)
 
     # A changed text is written; the unchanged raw beside it still is not.
-    _ingest(monkeypatch, f, [dataclasses.replace(posting, description=LONG_TEXT + " Apply now.")])
+    ingest_listed(
+        monkeypatch, f, [dataclasses.replace(posting, description=LONG_TEXT + " Apply now.")]
+    )
     new_description_chunk, new_raw_chunk = _toast_ids(posting.url)
     assert new_description_chunk != description_chunk
     assert new_raw_chunk == raw_chunk
@@ -356,7 +318,7 @@ def test_an_update_keeps_long_text_it_did_not_change_where_it_already_is(monkeyp
 def test_last_seen_refreshes_once_the_refresh_interval_has_passed(monkeypatch, f):
     f.make_source("acme")
     db.execute("UPDATE app_config SET value = '24' WHERE key = 'listings_seen_refresh_hours'")
-    _ingest(monkeypatch, f, LISTED[:2])
+    ingest_listed(monkeypatch, f, LISTED[:2])
     stale, fresh = LISTED[0].url, LISTED[1].url
     db.execute(
         "UPDATE listings SET last_seen_at = now() - interval '25 hours' WHERE url = %s", (stale,)
@@ -364,9 +326,9 @@ def test_last_seen_refreshes_once_the_refresh_interval_has_passed(monkeypatch, f
     db.execute(
         "UPDATE listings SET last_seen_at = now() - interval '23 hours' WHERE url = %s", (fresh,)
     )
-    before = _versions()
+    before = row_versions()
 
-    _ingest(monkeypatch, f, LISTED[:2])
+    ingest_listed(monkeypatch, f, LISTED[:2])
 
     age = {
         r["url"]: r["age"]
@@ -374,7 +336,7 @@ def test_last_seen_refreshes_once_the_refresh_interval_has_passed(monkeypatch, f
     }
     assert age[stale] < datetime.timedelta(minutes=1)
     assert age[fresh] > datetime.timedelta(hours=22)
-    assert _versions()[fresh] == before[fresh]
+    assert row_versions()[fresh] == before[fresh]
 
 
 def test_a_dropped_listing_is_kept_and_read_as_no_longer_listed(
@@ -389,14 +351,14 @@ def test_a_dropped_listing_is_kept_and_read_as_no_longer_listed(
     f.make_source("acme")
     db.execute("UPDATE sources SET title_pattern = 'new grad' WHERE name = 'acme'")
     db.execute("UPDATE app_config SET value = '24' WHERE key = 'listings_seen_refresh_hours'")
-    _ingest(monkeypatch, f, LISTED)
+    ingest_listed(monkeypatch, f, LISTED)
     still_listed, gone, lagging = LISTED[1].url, LISTED[2].url, LISTED[3].url
     for url, age in ((still_listed, "40 days"), (gone, "25 hours"), (lagging, "23 hours")):
         db.execute(
             "UPDATE listings SET last_seen_at = now() - %s::interval WHERE url = %s", (age, url)
         )
 
-    _ingest(monkeypatch, f, [LISTED[0], LISTED[1]])
+    ingest_listed(monkeypatch, f, [LISTED[0], LISTED[1]])
 
     assert {r["url"] for r in db.query("SELECT url FROM listings")} == {p.url for p in LISTED}
     r = client.get("/v1/admin/sources/acme/screened", headers=admin_headers)

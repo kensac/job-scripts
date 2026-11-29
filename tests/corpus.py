@@ -31,12 +31,12 @@ from tests.corpus_generator.config import (
     TARGET_JOBS,
     USERS,
 )
-from tests.corpus_generator.relationships import _specialise
-from tests.corpus_generator.rows import _Generator
-from tests.corpus_generator.schema import _order, _Schema
+from tests.corpus_generator.relationships import specialise
+from tests.corpus_generator.rows import RowGenerator
+from tests.corpus_generator.schema import Schema, insertion_order
 
 
-def _insert(table: str, rows: list[dict[str, Any]]) -> None:
+def _copy_insert(table: str, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
     names = list(rows[0])
@@ -62,7 +62,8 @@ def _insert(table: str, rows: list[dict[str, Any]]) -> None:
         )
 
 
-def _parent_columns(schema: _Schema) -> dict[str, set[str]]:
+def _parent_columns(schema: Schema) -> dict[str, set[str]]:
+    """For each parent table, the columns its children draw values from."""
     wanted: dict[str, set[str]] = {}
     for parent, column in list(schema.fks.values()) + list(LINKS.values()):
         wanted.setdefault(parent, set()).add(column)
@@ -78,13 +79,13 @@ def build(*, target_jobs: int = TARGET_JOBS) -> dict[str, int]:
     """
     _refuse_to_destroy_anything_that_matters()
     profile = json.loads(PROFILE_PATH.read_text())
-    schema = _Schema()
+    schema = Schema()
 
     tables = [
         t for t in profile["tables"] if t not in SKIP and t in schema.columns and t not in SEEDED
     ]
     scale = target_jobs / max(1, profile["tables"]["jobs"]["rows"])
-    gen = _Generator(profile, schema, scale)
+    gen = RowGenerator(profile, schema, scale)
     wanted = _parent_columns(schema)
 
     everything = [t for t in schema.columns if t not in SKIP]
@@ -96,11 +97,11 @@ def build(*, target_jobs: int = TARGET_JOBS) -> dict[str, int]:
             gen.load_pool(table, column)
 
     written: dict[str, int] = {}
-    for table in _order(schema, tables):
-        n = USERS if table == "users" else gen._row_count(table)
+    for table in insertion_order(schema, tables):
+        n = USERS if table == "users" else gen.row_count(table)
         rows = gen.rows(table, n)
-        _specialise(table, rows, gen)
-        _insert(table, rows)
+        specialise(table, rows, gen)
+        _copy_insert(table, rows)
         for column in wanted.get(table, set()):
             gen.load_pool(table, column)
         count = db.query_one(f"SELECT count(*) AS c FROM {table}")
@@ -140,15 +141,10 @@ def _refuse_to_destroy_anything_that_matters() -> None:
 
 
 def _materialise_boards() -> None:
-    """Run the application's OWN write-time board predicate over the corpus.
-
-    Deliberately not a hand-written INSERT. The board is defined twice - as a
-    read-time predicate in routers/jobs.py and a write-time one in
-    tasks/board.py - and `test_the_two_visibility_predicates_agree` exists
-    because they have already drifted. If the corpus materialised boards its
-    own way, that test would compare the read path against the corpus instead
-    of against the write path, and stop being able to see the drift at all.
-    """
+    """Fill each user's working set through the application's own write
+    (tasks.board.materialize_passing), not a hand-written INSERT, so a corpus
+    test reads the working set the worker would have written rather than the
+    corpus's idea of it."""
     from tasks.board import materialize_passing
 
     for row in db.query("SELECT id FROM users ORDER BY id"):
@@ -178,5 +174,6 @@ def fingerprint() -> str:
 
 
 def is_present() -> bool:
+    """Whether the database holds a corpus built by this generator and profile."""
     row = db.query_one("SELECT value FROM app_config WHERE key = 'testdb_corpus_seed'")
     return bool(row) and row["value"].get("fingerprint") == fingerprint()

@@ -12,7 +12,9 @@ def test_mail_list_states_has_more(client, admin_headers):
     assert body["has_more"] is (body["total"] > 1)
 
 
-def test_users_bulk_lookup_by_ids(client, admin_headers, user_headers):
+def test_admin_users_by_ids_skips_junk_ids_and_an_empty_list_is_empty(
+    client, admin_headers, user_headers
+):
     ids = [r["id"] for r in db.query("SELECT id FROM users ORDER BY id")]
     assert len(ids) >= 2
     body = client.get(
@@ -26,7 +28,7 @@ def test_users_bulk_lookup_by_ids(client, admin_headers, user_headers):
     )
 
 
-def test_sources_shapes(client, admin_headers, f):
+def test_sources_has_a_names_shape_a_counts_shape_and_the_full_list(client, admin_headers, f):
     f.make_source("acme")
     db.execute(
         "UPDATE sources SET listings_url = 'https://boards-api.greenhouse.io/v1/boards/acme/jobs' "
@@ -93,3 +95,24 @@ def test_digest_unsubscribe_accepts_post(client, user_headers):
         "SELECT email_digest FROM user_settings WHERE digest_token = %s", (row["digest_token"],)
     )
     assert off is not None and off["email_digest"] is False
+
+
+def test_sort_keys_the_frontend_depends_on_still_exist():
+    """The admin UI maps its visible columns to these key names.
+
+    It maps deliberately rather than rendering whatever the API says is
+    sortable, which keeps the column layout intentional - but it means removing
+    a key here degrades that column to default order SILENTLY, with no error
+    anywhere. This test is the alarm, so the coupling does not rely on someone
+    remembering to mention it.
+
+    If you are removing a key on purpose: update this list and tell whoever
+    owns app/job-scripts, because a column needs to change with it.
+    """
+    from api.routers.admin.posting_inspection import _POSTING_SORT_EXPRESSIONS
+    from api.routers.admin.query_ledger import _QUERY_SORT_COLUMNS
+
+    # /admin/jobs - the catalog table's columns.
+    assert {"company", "failed", "total_tokens", "last_seen"} <= set(_POSTING_SORT_EXPRESSIONS)
+    # /admin/queries - the responses table's columns.
+    assert {"created_at", "total_tokens", "duration_ms"} <= _QUERY_SORT_COLUMNS

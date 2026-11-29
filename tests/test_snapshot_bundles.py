@@ -9,7 +9,7 @@ from api import db
 from api.ai import batch_results, request_snapshots
 from core.batch import BatchResult, BatchSpec
 from core.payloads.objects import PayloadRef, PayloadStore, PayloadUnavailable, encode_payload
-from tests.factories import ObjectClient
+from tests.payload_store_support import ObjectClient
 
 
 class CountingClient(ObjectClient):

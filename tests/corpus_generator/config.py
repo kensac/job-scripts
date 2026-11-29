@@ -1,6 +1,12 @@
+"""Scale, seed and the joins the schema does not declare.
+
+The measured distributions live in production_profile.json; what is here is
+the generator's own judgment: how big the corpus is, how many users it has,
+which undeclared joins it follows, and how much draws cluster on a hot slice.
+"""
+
 from __future__ import annotations
 
-import string
 from pathlib import Path
 
 PROFILE_PATH = Path(__file__).resolve().parent.parent / "production_profile.json"
@@ -74,8 +80,3 @@ SEEDED = {"app_config", "group_budgets"}
 
 # Never generated. alembic_version says which migration built the schema.
 SKIP = {"alembic_version"}
-
-_LETTERS = string.ascii_lowercase
-_UPPER = string.ascii_uppercase
-_DIGITS = string.digits
-_PUNCT = "-_.,:/()&+"

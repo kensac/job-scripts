@@ -10,18 +10,12 @@ import pytest
 
 from api import db
 from core import page_fetches, store
-from core.payloads.objects import PayloadStore, PayloadUnavailable
+from core.payloads.objects import PayloadUnavailable
 from tasks import page_text_tiering
-from tests.factories import ObjectClient, make_task
+from tests.factories import make_task
+from tests.payload_store_support import objects as objects
 
 PAGE = "Build the platform. " * 30
-
-
-@pytest.fixture
-def objects(monkeypatch):
-    held = PayloadStore(ObjectClient(), "test-payloads")
-    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: held)
-    return held
 
 
 def _stored(fetch_id: int) -> dict:

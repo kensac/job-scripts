@@ -11,14 +11,7 @@ import requests
 from api import db, health, hosts, worker
 from tasks import ingest
 from tasks.runtime import Deferred
-
-
-def _config(key, value):
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES (%s, %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (key, db.jsonb(value)),
-    )
+from tests.config_support import write_config
 
 
 def _budget(host, egress):
@@ -50,13 +43,13 @@ def test_a_platform_is_one_pace_key_whichever_host_it_serves_from():
         assert pace_key(greenhouse) == "boards-api.greenhouse.io"
     assert pace_key("https://jobs.lever.co/x/1") == "jobs.lever.co"
     assert pace_key("https://API.ashbyhq.com:443/posting-api/job-board/acme") == ("api.ashbyhq.com")
-    _config("ingest_host_pace_seconds", {"myworkdayjobs.com": 1})
+    write_config("ingest_host_pace_seconds", {"myworkdayjobs.com": 1})
     assert hosts.take(pace_key(boeing), "shared-address") is None
     assert hosts.take(pace_key(nvidia), "shared-address") is not None
 
 
 def test_a_slot_is_taken_once_per_gap_and_the_gap_learns():
-    _config("ingest_host_pace_seconds", {"apply.workable.com": 20})
+    write_config("ingest_host_pace_seconds", {"apply.workable.com": 20})
     # Unpaced host: every take succeeds, nothing waits.
     assert hosts.take("api.ashbyhq.com", "a") is None
     assert hosts.take("api.ashbyhq.com", "a") is None
@@ -77,7 +70,7 @@ def test_a_slot_is_taken_once_per_gap_and_the_gap_learns():
     # An unpaced host that gets refused starts at the minimum gap, capped.
     hosts.refused("api.ashbyhq.com", "a")
     assert _budget("api.ashbyhq.com", "a")["pace_seconds"] == hosts.REFUSED_MIN_SECONDS
-    _config("host_pace_cap_seconds", 900)
+    write_config("host_pace_cap_seconds", 900)
     for _ in range(10):
         hosts.refused("api.ashbyhq.com", "a")
     assert _budget("api.ashbyhq.com", "a")["pace_seconds"] == 900
@@ -235,7 +228,7 @@ async def test_a_waf_challenge_is_a_refusal_not_a_failed_pull(monkeypatch, f):
 
 
 def test_an_idle_worker_beside_only_throttled_or_deferred_work_is_not_stalled(f):
-    _config("queue_stall_minutes", 1)
+    write_config("queue_stall_minutes", 1)
     db.execute(
         "INSERT INTO worker_status (name, egress_group, last_seen, current_task_id) "
         "VALUES ('w1', 'w1', now(), NULL)"

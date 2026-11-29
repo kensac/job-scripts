@@ -9,6 +9,7 @@ import requests
 from api import db, health, hosts, worker
 from tasks import ingest
 from tasks.runtime import Deferred
+from tests.config_support import write_config
 
 ELSEWHERE = "elsewhere"
 
@@ -121,10 +122,7 @@ def test_the_claim_skips_a_pull_this_address_was_refused(f):
 
 
 def test_an_idle_worker_beside_a_pull_it_was_refused_is_not_stalled(f):
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('queue_stall_minutes', '1') "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
-    )
+    write_config("queue_stall_minutes", 1)
     _worker("w1", "w1")
     db.execute(
         "INSERT INTO tasks (kind, payload, status, created_at) VALUES "

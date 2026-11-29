@@ -70,7 +70,8 @@ def test_recovery_preflights_receipt_vectors(f, monkeypatch):
     from core.batch import BatchResult
     from core.payloads.objects import PayloadStore
     from tasks.runtime.payload_recovery import retry
-    from tests.factories import ObjectClient, change_receipt_responses
+    from tests.factories import change_receipt_responses
+    from tests.payload_store_support import ObjectClient
 
     objects = PayloadStore(ObjectClient(), "test-payloads")
     task_id = recoverable(f)
@@ -220,7 +221,7 @@ async def test_restored_task_consumes_original_receipt_without_new_submission(f,
     from core import batch
     from core.payloads.objects import PayloadStore
     from tasks.runtime.payload_recovery import retry
-    from tests.factories import ObjectClient
+    from tests.payload_store_support import ObjectClient
 
     objects = PayloadStore(ObjectClient(), "test-payloads")
     monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: objects)

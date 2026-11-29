@@ -10,7 +10,8 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from cryptography.fernet import Fernet
 
-from api import crypto, db, oauth
+from api import crypto, oauth
+from tests.config_support import write_config
 from tests.factories import user_id_for_subject
 from tests.gmail_support import (
     CLIENT_ID,
@@ -113,11 +114,7 @@ def test_admin_config_rejects_the_wrong_value_shape(admin_headers, client):
 
 
 def test_malformed_gate_config_denies_rather_than_crashes(google, user_headers, client):
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES (%s, %s) "
-        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (oauth.CONNECT_GROUPS_KEY, db.jsonb("infra-admins")),
-    )
+    write_config(oauth.CONNECT_GROUPS_KEY, "infra-admins")
     assert client.get("/v1/user/gmail/status", headers=user_headers).json()["available"] is False
 
 

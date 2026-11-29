@@ -13,8 +13,8 @@ from api import db
 from api.board import visibility
 from core.fetching import forms
 from tasks import application as drafts
-from tests.application_support import GREENHOUSE, _owner_config
-from tests.application_support import _job_for as _row_for
+from tests.application_support import GREENHOUSE, use_owner_config
+from tests.application_support import board_job_for as _row_for
 from tests.factories import user_id_for_subject
 from tests.resume_support import create_text_resume
 
@@ -75,7 +75,7 @@ async def test_the_sweep_reads_the_board_forms_and_drafts_what_is_missing_once(
     create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
     fetched = []
     monkeypatch.setattr(forms, "_get", lambda url: fetched.append(url) or GREENHOUSE)
-    _owner_config(monkeypatch)
+    use_owner_config(monkeypatch)
     calls: list[list[str]] = []
     _fake_batch(monkeypatch, calls, f)
 
@@ -131,7 +131,7 @@ async def test_the_sweep_needs_a_resume_and_respects_the_switch(
     assert fetched == [] and calls == []
 
     client.put("/v1/user/settings", json={"prefs": {"auto_draft": True}}, headers=user_headers)
-    _owner_config(monkeypatch)
+    use_owner_config(monkeypatch)
     await drafts.handle_application_sweep(_sweep_task(uid), {"user_id": uid})
     assert len(fetched) == 1 and len(calls) == 1
 
@@ -154,7 +154,7 @@ async def test_a_busy_host_is_skipped_this_cycle_not_waited_on(
     )
     calls: list[list[str]] = []
     _fake_batch(monkeypatch, calls, f)
-    _owner_config(monkeypatch)
+    use_owner_config(monkeypatch)
     await drafts.handle_application_sweep(_sweep_task(uid), {"user_id": uid})
     assert fetched == [] and calls == []
     task = db.query_one("SELECT progress FROM tasks WHERE kind = 'application_sweep'")
@@ -189,7 +189,7 @@ async def test_a_sweep_waits_for_an_earlier_one_still_parked_on_its_batch(
     create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
     fetched = []
     monkeypatch.setattr(forms, "_get", lambda url: fetched.append(url) or GREENHOUSE)
-    _owner_config(monkeypatch)
+    use_owner_config(monkeypatch)
     calls: list[list[str]] = []
     _fake_batch(monkeypatch, calls, f)
     parked = db.query_one(
@@ -237,7 +237,7 @@ async def test_a_sweep_back_from_its_batch_collects_and_reads_no_more_forms(
     create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
     fetched = []
     monkeypatch.setattr(forms, "_get", lambda url: fetched.append(url) or GREENHOUSE)
-    _owner_config(monkeypatch)
+    use_owner_config(monkeypatch)
     calls: list[list[str]] = []
     _fake_batch(monkeypatch, calls, f)
     task = db.query_one(

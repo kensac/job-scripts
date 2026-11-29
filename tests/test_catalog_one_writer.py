@@ -69,7 +69,7 @@ def test_correct_posting_routes_active_and_refuses_other_columns(f):
         catalog.correct_posting(job_id, {"comp_min": 1})
 
 
-def test_upload_extraction_states(f):
+def test_saving_an_upload_again_retries_a_failed_extraction_not_a_done_one(f):
     uid = f.make_user()
     row = catalog.add_upload("https://x.test/up", "https://x.test/up", uid)
     assert (row["extraction_status"], row["uploaded_by"]) == ("pending", uid)

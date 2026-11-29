@@ -7,7 +7,7 @@ import pytest
 from api import db
 from api.board.person_state import write_board_row
 from tasks.mail.matching import handler as task
-from tests.mail_match_support import _application, _event, _message
+from tests.mail_match_support import insert_application, insert_event, insert_message
 
 
 @pytest.mark.asyncio
@@ -17,7 +17,7 @@ async def test_a_scheduled_run_covers_every_user(f):
     user would look identical to one that did everybody."""
     first, second = f.make_user(), f.make_user()
     for uid in (first, second):
-        _event(_message(uid), "rejection", company=f"Acme{uid}", title="Engineer")
+        insert_event(insert_message(uid), "rejection", company=f"Acme{uid}", title="Engineer")
 
     await task.handle_match_mail(f.make_task("match_mail", {}), {})
 
@@ -32,7 +32,7 @@ async def test_a_scheduled_run_covers_every_user(f):
 async def test_matching_one_user_leaves_the_others_alone(f):
     first, second = f.make_user(), f.make_user()
     for uid in (first, second):
-        _event(_message(uid), "rejection", company=f"Acme{uid}", title="Engineer")
+        insert_event(insert_message(uid), "rejection", company=f"Acme{uid}", title="Engineer")
 
     await task.handle_match_mail(f.make_task("match_mail", {}), {"user_id": first})
 
@@ -57,8 +57,8 @@ async def test_the_sweep_counter_does_not_report_itself_as_matches(f):
     # Two messages that cannot attach: no application at either company, and
     # no role title, so seed_from_mail cannot derive one from them either.
     for i in range(2):
-        mid = _message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
-        _event(mid, "rejection", company=f"Nowhere{i}")
+        mid = insert_message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
+        insert_event(mid, "rejection", company=f"Nowhere{i}")
 
     await task.handle_match_mail(1, {"user_id": uid})
     label = db.query_one("SELECT progress->>'label' AS l FROM tasks WHERE id = 1")
@@ -91,8 +91,8 @@ async def test_one_users_sweep_advances_progress_as_it_goes(f, monkeypatch):
     monkeypatch.setattr(task, "PROGRESS_EVERY", 2)
     uid = f.make_user()
     for i in range(3):
-        mid = _message(uid)
-        _event(mid, "rejection", company=f"Nowhere{i}")
+        mid = insert_message(uid)
+        insert_event(mid, "rejection", company=f"Nowhere{i}")
     for i in range(3):
         job = f.make_job(company=f"Acme{i}", title="Engineer")
         write_board_row(
@@ -123,10 +123,10 @@ def test_a_finished_sweep_is_not_repeated_when_nothing_changed(f):
     245 runs and 200.5 worker-hours in the 14 days ending 2026-10-10, 244 of them
     writing nothing. The last finished sweep's start is the cutoff now."""
     uid = f.make_user()
-    mid = _message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
-    _event(mid, "rejection", company="Nowhere", title="Role")
+    mid = insert_message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
+    insert_event(mid, "rejection", company="Nowhere", title="Role")
     task.match_pending(uid)
-    _application(uid, company="Elsewhere", title="Other")
+    insert_application(uid, company="Elsewhere", title="Other")
 
     # Without a cutoff the message is decided again every time.
     assert task.match_pending(uid) == {task.mail_match.UNMATCHED: 1}
@@ -141,7 +141,7 @@ def test_a_finished_sweep_is_not_repeated_when_nothing_changed(f):
     assert not task.mail_match.changed_since(task.mail_match.last_sweep_start())
 
     # A new candidate is a reason to look again.
-    _application(uid, company="Another", title="Role")
+    insert_application(uid, company="Another", title="Role")
     assert task.mail_match.changed_since(since, uid)
     assert task.mail_match.changed_since(task.mail_match.last_sweep_start())
     assert task.match_pending(uid, since=since) == {task.mail_match.UNMATCHED: 1}
@@ -150,9 +150,9 @@ def test_a_finished_sweep_is_not_repeated_when_nothing_changed(f):
 @pytest.mark.asyncio
 async def test_an_unchanged_user_is_skipped_by_the_handler(f):
     uid = f.make_user()
-    mid = _message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
-    _event(mid, "rejection", company="Nowhere", title="Role")
-    _application(uid, company="Elsewhere", title="Other")
+    mid = insert_message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
+    insert_event(mid, "rejection", company="Nowhere", title="Role")
+    insert_application(uid, company="Elsewhere", title="Other")
     first = f.make_task("match_mail", {"user_id": uid})
     await task.handle_match_mail(first, {"user_id": uid})
     db.execute("UPDATE tasks SET status = 'done', started_at = now() WHERE id = %s", (first,))

@@ -129,3 +129,28 @@ def test_stored_criteria_bind_the_per_posting_shape(catalog):
     stored = criteria.json_sql('\'{"included_locations": ["Texas"]}\'::jsonb')
     assert "IS TRUE" not in stored
     assert _passing(catalog, stored, {}) == EXPECTED[(("Texas",), "incl")]
+
+
+def test_criteria_params_collapses_unset():
+    params = criteria.params(None)
+    assert params["crit_date"] is None
+    assert params["crit_has_excl"] is False
+    assert params["crit_excl"] == []
+    assert params["crit_has_terms"] is False
+    assert params["crit_terms"] == []
+
+
+def test_criteria_params_carries_the_strings_as_written():
+    """Places, not patterns: a criterion is looked up as a row of locations by
+    its own text, so it travels trimmed and otherwise untouched."""
+    params = criteria.params(
+        {
+            "criteria": {
+                "excluded_locations": ["New York (NY)", "  UK  "],
+                "included_locations": [""],
+            }
+        }
+    )
+    assert params["crit_has_excl"] is True
+    assert params["crit_excl"] == ["New York (NY)", "UK"]
+    assert params["crit_has_incl"] is False and params["crit_incl"] == []

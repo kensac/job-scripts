@@ -1,3 +1,6 @@
+"""The live schema the corpus fills: columns, keys, and the order to insert
+tables in so every parent exists before its children."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -6,7 +9,7 @@ from api import db
 from tests.corpus_generator.config import LINKS
 
 
-class _Schema:
+class Schema:
     """The live schema of the database being filled, read once."""
 
     def __init__(self) -> None:
@@ -55,7 +58,7 @@ class _Schema:
         return self.fks.get((table, column)) or LINKS.get((table, column))
 
 
-def _order(schema: _Schema, tables: list[str]) -> list[str]:
+def insertion_order(schema: Schema, tables: list[str]) -> list[str]:
     """Tables in dependency order. A self-reference is not a cycle - the rows
     are inserted one batch at a time and can point at earlier ones."""
     done: list[str] = []

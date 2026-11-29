@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from api import db
 from core.filters import build_custom_instructions, compute_prompt_hash
+from tests.config_support import write_config
 
 
 def test_create_filter_returns_task_id_or_run_blocked_and_stores_prompt_hash(client, user_headers):
@@ -122,11 +123,7 @@ def test_a_filter_save_waits_for_the_sweep_unless_the_group_rejudges_on_change(
     from api.routers.filtering.run_controls import DEFERRED_MESSAGE, REJUDGE_GROUPS_KEY
 
     def gate(groups):
-        db.execute(
-            "INSERT INTO app_config (key, value) VALUES (%s, %s) "
-            "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-            (REJUDGE_GROUPS_KEY, db.jsonb(groups)),
-        )
+        write_config(REJUDGE_GROUPS_KEY, groups)
 
     try:
         gate([])

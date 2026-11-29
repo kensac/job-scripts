@@ -6,13 +6,11 @@ from __future__ import annotations
 
 import asyncio
 
-import pytest
-
 from api import db
 from core import page_fetches, store
-from core.payloads.objects import PayloadStore
 from tasks import page_text_judging
-from tests.factories import ObjectClient, make_task
+from tests.factories import make_task
+from tests.payload_store_support import objects as objects
 
 NOTICE = (
     "English\nWorkday is currently unavailable.\nWe are experiencing a service interruption.\n"
@@ -22,13 +20,6 @@ NOTICE = (
 
 def _posting(title: str) -> str:
     return f"{title}\nAbout the role\nYou will join the team as our {title} and build things. " * 6
-
-
-@pytest.fixture
-def objects(monkeypatch):
-    held = PayloadStore(ObjectClient(), "test-payloads")
-    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: held)
-    return held
 
 
 def _rejected() -> set[int]:

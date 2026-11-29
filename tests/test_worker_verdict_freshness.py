@@ -10,13 +10,13 @@ from core.store import add_ai_result
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
 from tests.factories import finished, make_batch_result, make_task
-from tests.worker_queue_support import (
-    _claim_for_test,
-    _collect_from,
-    _run_batched,
-    _submit_ids,
-)
 from tests.worker_queue_support import _clear_claim as _clear_claim
+from tests.worker_queue_support import (
+    claim_for_test,
+    collect_from,
+    run_batched_through_claims,
+    submit_ids,
+)
 
 pytestmark = pytest.mark.usefixtures("_clear_claim")
 
@@ -238,19 +238,19 @@ async def test_verify_new_defers_to_a_verdict_settled_after_it_submitted(monkeyp
         }
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    monkeypatch.setattr("core.batch.submit_batches", _submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(_collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
+    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
 
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
     from api.worker import AwaitingBatch
 
-    _claim_for_test(tid)
+    claim_for_test(tid)
     with pytest.raises(AwaitingBatch):
         await tasks_verify.handle_verify_new(tid, {"cycle": "t"})
     # While the batch was parked, something else decided the closed check.
     add_ai_result(url, "passed", "recheck says open", "closed")
     tasks_runtime.resume_parked(tid)
-    _claim_for_test(tid)
+    claim_for_test(tid)
     await tasks_verify.handle_verify_new(tid, {"cycle": "t"})
 
     closed = db.query_one(
@@ -291,7 +291,7 @@ async def test_verify_new_with_no_holes_to_fill_submits_nothing(monkeypatch, f):
     f.make_ready_job(source=source)
 
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
-    _claim_for_test(tid)
+    claim_for_test(tid)
     await tasks_verify.handle_verify_new(tid, {"cycle": "t"})
     assert db.query_one("SELECT progress FROM tasks WHERE id = %s", (tid,))["progress"] == {
         "done": 0,
@@ -332,11 +332,13 @@ async def test_verify_new_writes_no_verdict_for_a_line_it_could_not_read(monkeyp
         }
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    monkeypatch.setattr("core.batch.submit_batches", _submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(_collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
+    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
 
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
-    await _run_batched(tid, lambda: tasks_verify.handle_verify_new(tid, {"cycle": "t"}))
+    await run_batched_through_claims(
+        tid, lambda: tasks_verify.handle_verify_new(tid, {"cycle": "t"})
+    )
 
     assert _verdicts_for(broken) == []
     assert _verdicts_for(garbled) == []

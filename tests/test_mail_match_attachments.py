@@ -6,7 +6,7 @@ from api import db
 from api.board.person_state import write_board_row
 from tasks.mail.matching import handler as task
 from tests import mail_log
-from tests.mail_match_support import _application, _event, _message
+from tests.mail_match_support import insert_application, insert_event, insert_message
 
 
 def test_a_recruiter_approach_is_never_attached_to_an_application(f):
@@ -20,8 +20,8 @@ def test_a_recruiter_approach_is_never_attached_to_an_application(f):
         uid, job, {"status": "Application Submitted", "date_applied": None}, publish=False
     )
 
-    msg = _message(uid, subject="still looking for new roles?")
-    _event(msg, "recruiter_outreach", company="RippleMatch", title="Software Engineer")
+    msg = insert_message(uid, subject="still looking for new roles?")
+    insert_event(msg, "recruiter_outreach", company="RippleMatch", title="Software Engineer")
 
     counts = task.match_pending(uid)
     assert counts == {"not_an_application": 1}
@@ -46,8 +46,8 @@ def test_an_approach_already_attached_is_corrected(f):
         "VALUES (%s,'RippleMatch','Software Engineer','tracker') RETURNING id",
         (uid,),
     )["id"]
-    msg = _message(uid)
-    _event(msg, "recruiter_outreach", company="RippleMatch", title="Software Engineer")
+    msg = insert_message(uid)
+    insert_event(msg, "recruiter_outreach", company="RippleMatch", title="Software Engineer")
     mail_log.execute(
         "INSERT INTO application_matches (message_id, application_id, method, confidence) "
         "VALUES (%s,%s,'ats_company','medium')",
@@ -73,8 +73,8 @@ def test_employer_mail_relayed_by_a_platform_still_matches(f):
         uid, job, {"status": "Application Submitted", "date_applied": None}, publish=False
     )
 
-    msg = _message(uid, subject="An update from Plaid")
-    _event(msg, "rejection", company="Plaid", title="Software Engineer")
+    msg = insert_message(uid, subject="An update from Plaid")
+    insert_event(msg, "rejection", company="Plaid", title="Software Engineer")
 
     counts = task.match_pending(uid)
     assert counts == {"ats_company": 1}
@@ -86,10 +86,10 @@ def test_titleless_evidence_still_leaves_the_message_unmatched_here(f):
     next run, which is the re-runnable path rather than a second matcher."""
     uid = f.make_user()
     early = datetime.datetime(2026, 3, 1, tzinfo=datetime.UTC)
-    bare = _message(uid, sent_at=early)
-    _event(bare, "acknowledgement", company="Battelle")
-    titled = _message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
-    _event(titled, "acknowledgement", company="Battelle", title="Software Engineer")
+    bare = insert_message(uid, sent_at=early)
+    insert_event(bare, "acknowledgement", company="Battelle")
+    titled = insert_message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
+    insert_event(titled, "acknowledgement", company="Battelle", title="Software Engineer")
 
     _created, matched = task.seed_from_mail(uid)
     assert matched == 1, "only the titled group's own messages are attached here"
@@ -101,8 +101,8 @@ def test_an_unmatched_message_is_reconsidered_when_applications_appear(f):
     message was frozen against whatever applications existed at that moment,
     and 8,462 verdicts were written before 1,779 applications were created."""
     uid = f.make_user()
-    mid = _message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
-    _event(mid, "rejection", company="Acme", title="Backend Engineer")
+    mid = insert_message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
+    insert_event(mid, "rejection", company="Acme", title="Backend Engineer")
 
     task.match_pending(uid)
     assert (
@@ -114,7 +114,7 @@ def test_an_unmatched_message_is_reconsidered_when_applications_appear(f):
         is None
     )
 
-    app = _application(
+    app = insert_application(
         uid,
         company="Acme",
         title="Backend Engineer",
@@ -137,8 +137,8 @@ def test_a_sweep_that_changes_nothing_writes_nothing(f):
     hourly cycle, ~147,000 rows a day of a log repeating itself, burying the
     transitions it exists to show."""
     uid = f.make_user()
-    mid = _message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
-    _event(mid, "rejection", company="Nowhere", title="Role")
+    mid = insert_message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
+    insert_event(mid, "rejection", company="Nowhere", title="Role")
 
     task.match_pending(uid)
     after_first = db.query_one(
@@ -157,11 +157,11 @@ def test_a_real_transition_is_still_appended(f):
     """Suppressing repeats must not suppress changes - the log is what makes a
     re-run measurable against the one before it."""
     uid = f.make_user()
-    mid = _message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
-    _event(mid, "rejection", company="Acme", title="Backend Engineer")
+    mid = insert_message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
+    insert_event(mid, "rejection", company="Acme", title="Backend Engineer")
     task.match_pending(uid)
 
-    _application(
+    insert_application(
         uid,
         company="Acme",
         title="Backend Engineer",
@@ -183,8 +183,8 @@ def test_a_human_verdict_is_recorded_even_when_it_repeats_the_matcher(f):
     from api.mail import match as mail_match
 
     uid = f.make_user()
-    mid = _message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
-    _event(mid, "rejection", company="Nowhere", title="Role")
+    mid = insert_message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
+    insert_event(mid, "rejection", company="Nowhere", title="Role")
     task.match_pending(uid)
 
     standing = mail_match.latest(mid)
@@ -210,11 +210,11 @@ def test_an_unattachable_kind_stops_reading_as_a_matching_failure(f):
     from api.mail import match as mail_match
 
     uid = f.make_user()
-    mid = _message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
-    _event(mid, "rejection", company="Acme", title="Role")
+    mid = insert_message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
+    insert_event(mid, "rejection", company="Acme", title="Role")
     task.match_pending(uid)
     assert mail_match.latest(mid).method == "unmatched"
 
-    _event(mid, "recruiter_outreach", company="Acme")
+    insert_event(mid, "recruiter_outreach", company="Acme")
     task.match_pending(uid)
     assert mail_match.latest(mid).method == mail_match.NOT_AN_APPLICATION

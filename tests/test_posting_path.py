@@ -5,7 +5,7 @@ from __future__ import annotations
 from api import db, posting_path
 from core import catalog
 from tests.factories import user_id_for_subject
-from tests.test_verify_board_questions import _board
+from tests.verification_support import published_board_for_source
 
 
 def _consumer(path, kind, name=None):
@@ -26,7 +26,7 @@ def _gate(scopes, **overrides):
 
 def test_a_posting_on_a_board_shows_each_stage_it_passed(f):
     source = f.make_source("path-src")
-    board = _board(f, source, slug="path-board")
+    board = published_board_for_source(f, source, slug="path-board")
     job_id, url = f.make_ready_job(source=source, title="Software Engineer")
     f.make_verdict(url, "custom", "passed", prompt_hash=board["prompt_hash"], reason="A role.")
     db.execute(
@@ -59,7 +59,7 @@ def test_a_posting_on_a_board_shows_each_stage_it_passed(f):
 
 def test_outside_the_criteria_names_the_criterion(f):
     source = f.make_source("path-src-age")
-    board = _board(f, source, slug="path-board-age")
+    board = published_board_for_source(f, source, slug="path-board-age")
     db.execute(
         "UPDATE managed_boards SET criteria = '{\"max_age_days\": 7}'::jsonb WHERE id = %s",
         (board["id"],),
@@ -77,7 +77,7 @@ def test_outside_the_criteria_names_the_criterion(f):
 
 def test_a_volume_skip_says_why_verification_never_read_it(f):
     source = f.make_source("path-src-occ")
-    board = _board(f, source, slug="path-board-occ")
+    board = published_board_for_source(f, source, slug="path-board-occ")
     _gate([board["prompt_hash"]])
     _, url = f.make_ready_job(source=source, title="Registered Nurse", closed="", clearance="")
 
@@ -91,7 +91,7 @@ def test_a_volume_skip_says_why_verification_never_read_it(f):
 
 def test_an_enforced_title_gate_drop_is_a_skip(f):
     source = f.make_source("path-src-gate")
-    _board(
+    published_board_for_source(
         f,
         source,
         slug="path-board-gate",
@@ -107,7 +107,7 @@ def test_an_enforced_title_gate_drop_is_a_skip(f):
 
 def test_a_title_screen_is_evaluated_now_and_writes_nothing(f, set_config):
     source = f.make_source("path-src-screen")
-    board = _board(f, source, slug="path-board-screen")
+    board = published_board_for_source(f, source, slug="path-board-screen")
     _, nurse = f.make_ready_job(source=source, title="Registered Nurse")
     _, engineer = f.make_ready_job(source=source, title="Software Engineer")
     set_config("title_screens", {board["prompt_hash"]: "nontechnical_occupations_v1"})
