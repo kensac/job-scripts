@@ -71,6 +71,10 @@ def _reuse_near_copies(
 
 
 def _copy_twin_verdicts(reuse: list[tuple[dict[str, Any], str]]) -> None:
+    """Write, for each (posting, twin url) pair, the twin's latest closed and
+    clearance verdicts the posting is missing, and the twin's custom verdicts
+    under each published board or enabled filter prompt that the posting has
+    no verdict for from the same model."""
     twin_urls = sorted({twin for _, twin in reuse})
     checks = verdict_reads.latest_checks(twin_urls)
     customs: dict[str, list[dict[str, Any]]] = {}
