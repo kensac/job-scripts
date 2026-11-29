@@ -228,11 +228,11 @@ def test_unplaced_strings_are_worked_by_the_open_postings_they_hold_back(
     for text in ("Multiple locations", "EMEA", "Somewhere"):
         locations.store(text, locations.LocationExtract(), "t")
     locations.store("Austin, TX", locations.LocationExtract(country="US", region="TX"), "t")
-    _insert_job("src-un", "https://x.test/u1", locations=["EMEA"])
-    _insert_job("src-un", "https://x.test/u2", locations=["EMEA", "Austin, TX"])
-    _insert_job("src-un", "https://x.test/u3", locations=["Multiple locations"])
+    insert_job("src-un", "https://x.test/u1", locations=["EMEA"])
+    insert_job("src-un", "https://x.test/u2", locations=["EMEA", "Austin, TX"])
+    insert_job("src-un", "https://x.test/u3", locations=["Multiple locations"])
     # A posting that is no longer listed holds nothing back.
-    _insert_job("src-un", "https://x.test/u4", locations=["Somewhere"], active=False)
+    insert_job("src-un", "https://x.test/u4", locations=["Somewhere"], active=False)
     first = client.get(
         "/v1/admin/locations", params={"first": 2, "unplaced": "true"}, headers=admin_headers
     ).json()
