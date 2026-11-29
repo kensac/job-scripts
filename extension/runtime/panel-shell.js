@@ -1,4 +1,6 @@
-export function createPanelShell({ prefs, surface, operation, esc, getPanelUp, getSubmission, getApplicationContext }) {
+import { escapeHtml, REPORT_BUTTON } from "./panel-markup.js";
+
+export function createPanelShell({ prefs, surface, operation, getPanelUp, getSubmission, getApplicationContext }) {
   const THEME_NEXT = { light: "dark", dark: null, null: "light" };
   const themeLabel = (t) => (t === "light" ? "Light" : t === "dark" ? "Dark" : "System");
   const themeIcon = (t) => (t === "light" ? "☀" : t === "dark" ? "☾" : "◐");
@@ -8,11 +10,11 @@ export function createPanelShell({ prefs, surface, operation, esc, getPanelUp, g
     surface.paint(`
       <div class="head">
         <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span><div><h3>Job Tracker</h3><span class="eyebrow">Apply assistant</span></div></div>
-        <div class="head-actions"><button id="jt-theme" aria-label="${esc(themeTitle(prefs.theme))}" title="${esc(themeTitle(prefs.theme))}">${themeIcon(prefs.theme)}</button>
+        <div class="head-actions"><button id="jt-theme" aria-label="${escapeHtml(themeTitle(prefs.theme))}" title="${escapeHtml(themeTitle(prefs.theme))}">${themeIcon(prefs.theme)}</button>
         <button id="jt-min" aria-label="${prefs.collapsed ? "Expand panel" : "Minimise panel"}" aria-expanded="${!prefs.collapsed}" title="${prefs.collapsed ? "Expand" : "Minimise"}">${prefs.collapsed ? "+" : "−"}</button></div>
       </div>
       <div class="body">
-        <div class="application-context"><span class="eyebrow">Current application</span><div class="application-title">${esc(getApplicationContext().matchedTitle() || getSubmission()?.title || document.title || "Application form")}</div><span class="muted">${esc(location.hostname)}${getApplicationContext().current ? (getApplicationContext().current.job ? " · on your board" : " · not on your board") : ""}</span></div>
+        <div class="application-context"><span class="eyebrow">Current application</span><div class="application-title">${escapeHtml(getApplicationContext().matchedTitle() || getSubmission()?.title || document.title || "Application form")}</div><span class="muted">${escapeHtml(location.hostname)}${getApplicationContext().current ? (getApplicationContext().current.job ? " · on your board" : " · not on your board") : ""}</span></div>
         ${getApplicationContext().previousApplicationNotice()}
         <div id="jt-operation" role="status">${operationControls()}</div>
         <div class="workspace">${html}</div>
@@ -20,7 +22,7 @@ export function createPanelShell({ prefs, surface, operation, esc, getPanelUp, g
           <label class="switch"><span><span class="setting-title">Draft unanswered text</span><span class="setting-description">Use AI for free-text questions too. Review before submitting.</span></span><input type="checkbox" role="switch" id="jt-ai-all" ${prefs.aiAll ? "checked" : ""}></label>
           <label class="switch"><span><span class="setting-title">Continue between pages</span><span class="setting-description">Advance after filling. Always stop before Submit.</span></span><input type="checkbox" role="switch" id="jt-advance" ${prefs.autoAdvance ? "checked" : ""}></label>
         </details>
-        <div class="panel-footer"><div id="jt-report"><button id="jt-report-btn">Report an issue</button></div></div>
+        <div class="panel-footer"><div id="jt-report">${REPORT_BUTTON}</div></div>
       </div>`, { theme: prefs.theme, collapsed: prefs.collapsed });
   };
 

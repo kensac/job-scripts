@@ -1,11 +1,11 @@
 import { storePageReport } from "../report-queue.js";
 
-export function createApplicationReportCapture({ reader, boxOf, plain, traces, send, VERSION, BUILD, getFields, getFill, getReviewState, getFilled, getLastError, getPolicy, getRecipeRevision }) {
+export function createApplicationReportCapture({ reader, fieldContainer, apiField, fillTraces, send, VERSION, BUILD, getFields, getFill, getReviewState, getFilled, getLastError, getPolicy, getRecipeRevision }) {
   // Everything the extension saw, for triage: the fields as read with the
   // markup around each, what the API resolved, what took, the person's note.
   function capture() {
     const clean = (html) => html.replace(/<script[\s\S]*?<\/script>/gi, "");
-    const boxes = getFields().map(boxOf).filter(Boolean);
+    const boxes = getFields().map(fieldContainer).filter(Boolean);
     let root = boxes[0] ? boxes[0].parentElement : document.body;
     while (root && root !== document.body && !boxes.every((b) => root.contains(b))) root = root.parentElement;
     return {
@@ -16,11 +16,11 @@ export function createApplicationReportCapture({ reader, boxOf, plain, traces, s
       userAgent: navigator.userAgent,
       at: new Date().toISOString(),
       fields: getFields().map((f) => {
-        const box = boxOf(f);
+        const box = fieldContainer(f);
         const ctl = f._ctl || (box && box.querySelector("input:not([type=hidden]), textarea, select, button"));
         return {
-          ...plain(f),
-          trace: traces.get(f.key) || f._trace || null,
+          ...apiField(f),
+          trace: fillTraces.get(f.key) || f._trace || null,
           current: reader.current(f),
           control: ctl ? { tag: ctl.tagName, type: ctl.type || null, id: ctl.id || null, class: ctl.className } : null,
           html: box ? clean(box.outerHTML) : null,

@@ -15,7 +15,7 @@ from api import db
 from api.mail import match as mail_match
 from api.mail import pipeline as mail_pipeline
 from tests import mail_log
-from tests.conftest import _auth_headers
+from tests.auth_support import auth_headers
 from tests.factories import user_id_for_subject
 
 
@@ -37,7 +37,7 @@ def _msg(uid: int, mid: str, kind: str, company: str | None, thread: str | None 
 
 @pytest.fixture
 def me(client):
-    headers = _auth_headers("resolve-user", "resolve@example.com", ["jobtracker-users-internal"])
+    headers = auth_headers("resolve-user", "resolve@example.com", ["jobtracker-users-internal"])
     assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
     uid = user_id_for_subject("resolve-user")
     return headers, uid
@@ -190,7 +190,7 @@ def test_one_user_cannot_resolve_anothers_item(client, me, f):
 
 
 def test_the_admin_queue_takes_the_owner_as_a_parameter(client, me, f):
-    admin = _auth_headers("resolve-admin", "resadmin@example.com", ["infra-admins"])
+    admin = auth_headers("resolve-admin", "resadmin@example.com", ["infra-admins"])
     assert client.post("/v1/users/bootstrap", headers=admin).status_code == 200
     _headers, uid = me
     _msg(uid, "<adm@x>", "rejection", "Acme")

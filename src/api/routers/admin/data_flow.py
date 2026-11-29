@@ -40,7 +40,8 @@ router = APIRouter()
 # every request: the query string arrives as "168", and a Literal of ints
 # does not take a string.
 WINDOWS = (24, 168, 720)
-SAMPLES = 6
+# The newest postings shown under each stage, as examples of what stopped there.
+SAMPLES_PER_STAGE = 6
 
 # Every stage a posting can stop at, in pipeline order, with what it means.
 # `kind` is how the page draws it: the posting moved on (pass), was left out
@@ -72,25 +73,25 @@ STAGES: dict[str, tuple[str, str]] = {
     "listed": ("pass", "On the board"),
 }
 
-_CLOSED = verdict_reads.posting_status("j", "closed")
-_CLEARANCE = verdict_reads.posting_status("j", "clearance")
-_VERDICT = verdict_reads.latest_status("j.url", "custom", prompt_hash="%(prompt_hash)s")
-_CRITERIA = "".join(
+_CLOSED_STATUS = verdict_reads.posting_status("j", "closed")
+_CLEARANCE_STATUS = verdict_reads.posting_status("j", "clearance")
+_BOARD_VERDICT = verdict_reads.latest_status("j.url", "custom", prompt_hash="%(prompt_hash)s")
+_CRITERIA_CASES = "".join(
     f"\n  WHEN NOT {condition} THEN 'criteria_{name}'"
     for name, condition in board_criteria.CONDITIONS.items()
 )
-_HEAD = f"""
-  WHEN NOT {IS_AVAILABLE.format(job="j")} THEN 'retired'{_CRITERIA}"""
-_STRUCTURAL = f"""
-  WHEN {_CLOSED} IS DISTINCT FROM 'passed'
-    THEN CASE WHEN {_CLOSED} = 'rejected' THEN 'closed' ELSE 'awaiting_open_check' END
-  WHEN NOT %(bypass_sponsorship)s AND {_CLEARANCE} IS DISTINCT FROM 'passed'
-    THEN CASE WHEN {_CLEARANCE} = 'rejected' THEN 'restricted' ELSE 'awaiting_clearance_check' END"""
-STAGE_SQL = f"""CASE{_HEAD}
+_RETIRED_OR_OUTSIDE_CRITERIA = f"""
+  WHEN NOT {IS_AVAILABLE.format(job="j")} THEN 'retired'{_CRITERIA_CASES}"""
+_CLOSED_OR_RESTRICTED = f"""
+  WHEN {_CLOSED_STATUS} IS DISTINCT FROM 'passed'
+    THEN CASE WHEN {_CLOSED_STATUS} = 'rejected' THEN 'closed' ELSE 'awaiting_open_check' END
+  WHEN NOT %(bypass_sponsorship)s AND {_CLEARANCE_STATUS} IS DISTINCT FROM 'passed'
+    THEN CASE WHEN {_CLEARANCE_STATUS} = 'rejected' THEN 'restricted' ELSE 'awaiting_clearance_check' END"""
+STAGE_SQL = f"""CASE{_RETIRED_OR_OUTSIDE_CRITERIA}
   WHEN {screening.skips_sql("%(title_gate)s")} THEN 'title_gate'
-  WHEN {screening.skips_sql("%(title_screen)s")} THEN 'title_screen'{_STRUCTURAL}
-  WHEN {_VERDICT} IS NULL THEN 'not_judged'
-  WHEN {_VERDICT} = 'rejected' THEN 'rejected'
+  WHEN {screening.skips_sql("%(title_screen)s")} THEN 'title_screen'{_CLOSED_OR_RESTRICTED}
+  WHEN {_BOARD_VERDICT} IS NULL THEN 'not_judged'
+  WHEN {_BOARD_VERDICT} = 'rejected' THEN 'rejected'
   WHEN EXISTS (SELECT 1 FROM managed_board_jobs m
                WHERE m.managed_board_id = %(board_id)s AND m.job_id = j.id) THEN 'listed'
   ELSE 'kept_not_listed' END"""
@@ -98,9 +99,9 @@ STAGE_SQL = f"""CASE{_HEAD}
 # A person's board needs their enabled filter to keep a posting (one at most,
 # uq_user_filters_one_enabled; none keeps everything, as on their board).
 _FILTER_VERDICT = verdict_reads.latest_status("j.url", "custom", prompt_hash="f.hash")
-USER_STAGE_SQL = f"""CASE{_HEAD}
+USER_STAGE_SQL = f"""CASE{_RETIRED_OR_OUTSIDE_CRITERIA}
   WHEN EXISTS (SELECT 1 FROM unnest(%(screens)s::text[]) r(recipe)
-               WHERE {screening.skips_sql("r.recipe")}) THEN 'title_screen'{_STRUCTURAL}
+               WHERE {screening.skips_sql("r.recipe")}) THEN 'title_screen'{_CLOSED_OR_RESTRICTED}
   WHEN EXISTS (SELECT 1 FROM unnest(%(hashes)s::text[]) f(hash)
                WHERE {_FILTER_VERDICT} IS NULL) THEN 'not_judged'
   WHEN EXISTS (SELECT 1 FROM unnest(%(hashes)s::text[]) f(hash)
@@ -215,8 +216,8 @@ def _intake(hours: int) -> Intake:
     return Intake(**(row or {}), budgets=budgets)
 
 
-def _stages(
-    population: str, stage_sql: str, params: dict, why: dict[str, Recipe | None]
+def _stage_counts(
+    population: str, stage_sql: str, params: dict, recipe_by_stage: dict[str, Recipe | None]
 ) -> list[StageCount]:
     """Each posting the population brought in during the window, counted at
     the first stage it stops at, with a few samples per stage."""
@@ -231,21 +232,25 @@ def _stages(
         params,
     )
     by_stage = {r["stage"]: r for r in rows}
-    samples = _samples([i for r in rows for i in r["ids"]], params)
+    sample_rows = _sample_rows([i for r in rows for i in r["ids"]], params)
     return [
         StageCount(
             stage=stage,
             kind=kind,
             label=label,
             count=by_stage[stage]["count"],
-            samples=[_why(samples[i], stage, why) for i in by_stage[stage]["ids"] if i in samples],
+            samples=[
+                _sample(sample_rows[i], stage, recipe_by_stage)
+                for i in by_stage[stage]["ids"]
+                if i in sample_rows
+            ],
         )
         for stage, (kind, label) in STAGES.items()
         if stage in by_stage
     ]
 
 
-def _board(board_id: int, hours: int) -> BoardFlow | None:
+def _board_flow(board_id: int, hours: int) -> BoardFlow | None:
     board = db.query_one(
         "SELECT b.id, b.name, b.requested_model, b.prompt_hash, b.criteria, b.title_gate, "
         "b.bypass_sponsorship_filter, ARRAY(SELECT s.source FROM managed_board_sources s "
@@ -267,9 +272,9 @@ def _board(board_id: int, hours: int) -> BoardFlow | None:
         "bypass_sponsorship": board["bypass_sponsorship_filter"],
         "title_gate": title_gate,
         "title_screen": title_screen,
-        "samples": SAMPLES,
+        "samples": SAMPLES_PER_STAGE,
     }
-    stages = _stages(
+    stages = _stage_counts(
         "j.source = ANY(%(sources)s)",
         STAGE_SQL,
         params,
@@ -287,7 +292,7 @@ def _board(board_id: int, hours: int) -> BoardFlow | None:
     )
 
 
-def _user(user_id: int, hours: int) -> BoardFlow:
+def _person_flow(user_id: int, hours: int) -> BoardFlow:
     hashes = [
         r["prompt_hash"]
         for r in db.query(
@@ -303,14 +308,14 @@ def _user(user_id: int, hours: int) -> BoardFlow:
         "hours": hours,
         "hashes": hashes,
         "screens": screens,
-        "samples": SAMPLES,
+        "samples": SAMPLES_PER_STAGE,
     }
     sources = db.query_one(
         "SELECT count(*) AS n FROM sources s WHERE "
         + PERSON_SOURCE.format(source="s.name", user="%(uid)s"),
         params,
     )
-    stages = _stages(
+    stages = _stage_counts(
         eligibility.SUBSCRIBED,
         USER_STAGE_SQL,
         params,
@@ -319,7 +324,7 @@ def _user(user_id: int, hours: int) -> BoardFlow:
     model = user_settings.credentials(user_id).ai_model
     return BoardFlow(
         id=user_id,
-        name=_user_label(user_id),
+        name=_person_label(user_id),
         model=model or "the default model",
         title_gate=None,
         title_screen=", ".join(screens) or None,
@@ -330,7 +335,7 @@ def _user(user_id: int, hours: int) -> BoardFlow:
     )
 
 
-def _user_label(user_id: int) -> str:
+def _person_label(user_id: int) -> str:
     row = db.query_one(
         "SELECT COALESCE(NULLIF(name, ''), email, 'User ' || id) AS label FROM users WHERE id = %s",
         (user_id,),
@@ -339,14 +344,14 @@ def _user_label(user_id: int) -> str:
 
 
 # The verdict a sample shows: the board's prompt, or any of a person's filters.
-_HASHES = "ANY(%(hashes)s::text[])"
+_SAMPLE_PROMPT_HASHES = "ANY(%(hashes)s::text[])"
 
 
-def _samples(ids: list[int], params: dict) -> dict[int, dict]:
+def _sample_rows(ids: list[int], params: dict) -> dict[int, dict]:
     rows = db.query(
         f"""
         SELECT j.id, j.title, j.company, j.source,
-               ({verdict_reads.latest("j.url", "custom", "reason", prompt_hash=_HASHES)})
+               ({verdict_reads.latest("j.url", "custom", "reason", prompt_hash=_SAMPLE_PROMPT_HASHES)})
                  AS verdict_reason,
                ({verdict_reads.latest("j.url", "clearance", "reason")}) AS clearance_reason,
                ({verdict_reads.latest("j.url", "closed", "reason")}) AS closed_reason
@@ -357,9 +362,11 @@ def _samples(ids: list[int], params: dict) -> dict[int, dict]:
     return {r["id"]: r for r in rows}
 
 
-def _why(row: dict, stage: str, screens: dict[str, Recipe | None]) -> Sample:
-    recipe = screens.get(stage)
-    why = {
+def _sample(row: dict, stage: str, recipe_by_stage: dict[str, Recipe | None]) -> Sample:
+    """One posting under its stage, with why it stopped there: the verdict
+    that stopped it, else the reason the stage's title screen skips it."""
+    recipe = recipe_by_stage.get(stage)
+    reason = {
         "rejected": row["verdict_reason"],
         "listed": row["verdict_reason"],
         "kept_not_listed": row["verdict_reason"],
@@ -373,7 +380,7 @@ def _why(row: dict, stage: str, screens: dict[str, Recipe | None]) -> Sample:
         title=row["title"],
         company=row["company"],
         source=row["source"],
-        why=why,
+        why=reason,
     )
 
 
@@ -391,9 +398,9 @@ def _flow(hours: int, board_id: int | None, user_id: int | None) -> DataFlow:
         "WHERE m.managed_board_id = b.id) AS listed FROM managed_boards b ORDER BY b.id",
     )
     if user_id is not None:
-        flow = _user(user_id, hours)
+        flow = _person_flow(user_id, hours)
     elif board_id is not None:
-        flow = _board(board_id, hours)
+        flow = _board_flow(board_id, hours)
     else:
         flow = None
     return DataFlow(hours=hours, intake=_intake(hours), users=users, boards=boards, board=flow)
