@@ -48,17 +48,21 @@ _LIST_COLS = (
 
 
 def _query_filter_clause(
+    *,
     check_type: str | None,
     status: str | None,
     config: str | None,
     url: str | None,
     q: str | None,
-    sources: str | None = None,
-    reason_group: str | None = None,
-    evidence_missing: bool = False,
-    prompt_hash: str | None = None,
-    user_ids: list[int] | None = None,
+    sources: str | None,
+    reason_group: str | None,
+    evidence_missing: bool,
+    prompt_hash: str | None,
+    user_ids: list[int],
 ) -> tuple[str, dict]:
+    """The WHERE clause, and its parameters, that keeps the ledger rows every
+    given filter allows. Raises KeyError for a reason group the taxonomy does
+    not name."""
     clauses = []
     params: dict = {}
     if user_ids:
@@ -320,15 +324,15 @@ def list_queries(
     ids = scoping.user_ids(users)
     try:
         where, params = _query_filter_clause(
-            check_type,
-            status,
-            config,
-            url,
-            q,
-            sources,
-            reason_group,
-            evidence_missing,
-            prompt_hash,
+            check_type=check_type,
+            status=status,
+            config=config,
+            url=url,
+            q=q,
+            sources=sources,
+            reason_group=reason_group,
+            evidence_missing=evidence_missing,
+            prompt_hash=prompt_hash,
             user_ids=ids,
         )
     except KeyError:
