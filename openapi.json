@@ -9300,6 +9300,23 @@
             }
           },
           {
+            "name": "opened_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Opened From"
+            }
+          },
+          {
             "name": "x-service-token",
             "in": "header",
             "required": false,
@@ -56069,6 +56086,18 @@
             "maxLength": 2000,
             "minLength": 1,
             "title": "Url"
+          },
+          "opened_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened From"
           },
           "fields": {
             "items": {
