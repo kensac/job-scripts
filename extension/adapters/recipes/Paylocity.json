@@ -259,8 +259,7 @@
         {
           "paths": [
             ".//input[@data-automation-id=\"infoReferredBy\"]"
-          ],
-          "value": "Simplify.jobs"
+          ]
         }
       ]
     },
