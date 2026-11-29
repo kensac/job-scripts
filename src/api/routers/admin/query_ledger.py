@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from api import db, pagination, scoping, sorting
 from api import params as params_
@@ -489,20 +489,3 @@ def _held_inputs(rows: list[dict]) -> dict[int, str]:
             inputs[rebuilt["id"]] = rebuilt["input"]
     return inputs
 
-
-class DeleteQueries(BaseModel):
-    ids: list[int] = Field(min_length=1, max_length=10000)
-
-
-class QueriesDeleted(BaseModel):
-    deleted: int
-
-
-@router.post("/queries/delete")
-def delete_queries(
-    body: DeleteQueries, user: AuthedUser = Depends(require_admin)
-) -> QueriesDeleted:
-    with db.pool.connection() as conn:
-        deleted = conn.execute("DELETE FROM ai_queries WHERE id = ANY(%s)", (body.ids,)).rowcount
-        deleted += conn.execute("DELETE FROM page_fetches WHERE id = ANY(%s)", (body.ids,)).rowcount
-    return QueriesDeleted(deleted=deleted)
