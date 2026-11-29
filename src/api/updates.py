@@ -1,3 +1,6 @@
+"""The field type for a partial update: a field may be omitted, but a
+supplied null is refused rather than read as "clear it"."""
+
 from typing import Annotated, Any
 
 from pydantic import BeforeValidator

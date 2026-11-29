@@ -1,9 +1,15 @@
+"""Page-number paging for the admin lists that still take page and page_size
+(docs/agents/visibility.md lists which)."""
+
 from dataclasses import dataclass
 from typing import Any
 
 
 @dataclass(frozen=True)
 class Page:
+    """A requested page, clamped to at least one row and at most the route's
+    maximum page size."""
+
     number: int
     size: int
 

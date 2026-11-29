@@ -1,3 +1,11 @@
+"""Admit a request-triggered task once per subject.
+
+A person's upload extraction, an application draft, or a source pull is
+enqueued only when no task for the same subject is already in
+flight; in_flight finds the one that is. The scheduler's own per-cycle tasks
+go through api.queue.enqueue and their dedupe keys instead.
+"""
+
 from __future__ import annotations
 
 import datetime
@@ -83,6 +91,10 @@ def enqueue(
     scheduled: bool = False,
     dedupe_key: str | None = None,
 ) -> Admission:
+    """Enqueue `kind` for `subject` unless a task for it is in flight, with
+    the subject's row locked so two requests cannot both enqueue. The
+    admission names the new task, or the conflicting one, or neither when
+    the subject needs no task now."""
     if scheduled and kind != "ingest_source":
         raise ValueError("scheduled admission requires an ingest source")
     with db.transaction():
