@@ -9,7 +9,8 @@ test('Greenhouse confirmation can replace a hidden form without removing it', ()
   const form = { getClientRects: () => visible ? [{}] : [] };
   const context = {
     window: {},
-    document: { querySelector: () => form, body: { innerText: 'Thank you for applying to Example Company.' } },
+    location: { pathname: '/example/jobs/1' },
+    document: { querySelector: (selector) => selector === 'form#application-form' ? form : null, body: { innerText: 'Thank you for applying to Example Company.' } },
   };
   const source = fs.readFileSync(path.join(__dirname, '../../extension/adapters/greenhouse.js'), 'utf8')
     .replace(/^import .*;\n/gm, '').replace('export function', 'function');
