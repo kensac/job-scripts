@@ -175,13 +175,23 @@ export function createRecipeAdapter(configs, context) {
       const on = field._options.filter(selected);
       if (on.length || !field._el) return on.map((o) => o.text).join(" | ");
     }
-    // A custom widget shows its value somewhere other than an input.
-    if (field._textPath && field._box) {
-      const t = list(field._textPath).map((p) => text($x(p, field._box)[0])).find((s) => s && s.trim());
+    // A custom widget shows its value somewhere other than an input. The
+    // table's path reads from the control first (Workday's listbox button:
+    // `./self::*[not(@aria-expanded="true")]/text()`), then from the box
+    // around it (TikTok's selected item sits beside its input).
+    if (field._textPath) {
+      const roots = [field._el, field._box].filter(Boolean);
+      const t = roots.flatMap((root) => list(field._textPath).map((p) => text($x(p, root)[0]))).find((s) => s && s.trim());
       if (t) return clean(t);
     }
     const el = field._el;
     if (!el || !el.isConnected) return "";
+    // A button that opens a listbox shows its choice as its text; its value
+    // attribute is the ATS's internal id (Workday). A placeholder is no choice.
+    if (el.tagName === "BUTTON" && el.getAttribute("aria-haspopup") === "listbox") {
+      const shown = clean(text(el));
+      return /^(select|choose)\b|^-+$/i.test(shown) ? "" : shown;
+    }
     if (el.type === "file") return el.files && el.files.length ? el.files[0].name : "";
     if (el.tagName === "SELECT") return el.selectedOptions[0]?.text.trim() || "";
     if (el.type === "radio" || el.type === "checkbox") {

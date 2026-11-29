@@ -65,7 +65,7 @@ export function createRecipeFields(getConfig, list, $x, expand, visible, text, c
           kind = "select";
           options = [...input.options].map((o) => o.text.trim()).filter(Boolean);
         } else if (optionEls.length) kind = optionEls[0].type === "checkbox" ? "multiselect" : "select";
-        else if (input && (input.getAttribute("role") === "combobox" || q.optionsSource)) kind = "select";
+        else if (input && (input.getAttribute("role") === "combobox" || input.getAttribute("aria-haspopup") === "listbox" || q.optionsSource)) kind = "select";
         out.push({
           key: (input && (input.name || input.id)) || (optionEls[0] && optionEls[0].name) || `label:${label}`,
           label,
