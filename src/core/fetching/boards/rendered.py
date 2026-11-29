@@ -7,7 +7,7 @@ static HTML of such a page names no board. Rendered, its DOM carries the
 embed's frame and links, and the requests it made name the board's API
 (api.ashbyhq.com, boards-api.greenhouse.io, api.lever.co).
 
-This is the resolver's last layer (`core.fetching.boards.resolve`), never
+This is the resolver's last step (`core.fetching.boards.resolve`), never
 ingest's: a source's listings URL is always a reader's own API, and ingest
 reads that without a browser. It drives the same headless Chrome the page
 fetch's floor uses (`core.fetching.scrape`), with the browser's performance

@@ -1,4 +1,6 @@
-export function createApplicationContext(api, lifecycle, esc, onLoaded) {
+import { escapeHtml } from "./panel-markup.js";
+
+export function createApplicationContext(api, lifecycle, onLoaded) {
   // What this person already has for this page. Read once when the panel
   // appears and kept for the page: it opens no fill and writes nothing, so
   // asking again on every repaint would be a request that changes no answer.
@@ -9,7 +11,7 @@ export function createApplicationContext(api, lifecycle, esc, onLoaded) {
     const job = context?.job;
     if (!job || !(job.status || job.date_applied || job.submitted_at)) return "";
     const date = job.date_applied || job.submitted_at?.slice(0, 10);
-    return `<div class="notice warn" role="status" aria-label="Existing application"><strong>${job.submitted_at ? "You already submitted this application." : "Existing application record"}</strong><p>${esc(job.status || "Submission recorded")}${date ? ` · ${esc(date)}` : ""}</p><p>Filling again will keep your existing status and application date.</p></div>`;
+    return `<div class="notice warn" role="status" aria-label="Existing application"><strong>${job.submitted_at ? "You already submitted this application." : "Existing application record"}</strong><p>${escapeHtml(job.status || "Submission recorded")}${date ? ` · ${escapeHtml(date)}` : ""}</p><p>Filling again will keep your existing status and application date.</p></div>`;
   }
   async function loadContext() {
     if (contextState !== "idle") return;
@@ -31,7 +33,7 @@ export function createApplicationContext(api, lifecycle, esc, onLoaded) {
   // here is whether there is anything to fill from, not what it says.
   const factRow = (key, value) => {
     const said = Array.isArray(value) ? `${value.length} ${value.length === 1 ? "entry" : "entries"}` : String(value);
-    return `<li><div class="field-copy"><span class="field-label">${esc(humanKey(key))}</span><span class="field-value">${esc(said)}</span></div></li>`;
+    return `<li><div class="field-copy"><span class="field-label">${escapeHtml(humanKey(key))}</span><span class="field-value">${escapeHtml(said)}</span></div></li>`;
   };
   // Underscores to words, except the names that own their own capitals.
   const KEY_LABEL = { linkedin: "LinkedIn", github: "GitHub", url: "Website", address_2: "Address line 2", address_3: "Address line 3" };
@@ -55,10 +57,10 @@ export function createApplicationContext(api, lifecycle, esc, onLoaded) {
       section("jt-src-profile", "Profile details", facts.length, "Nothing set yet.",
         facts.map(([key, value]) => factRow(key, value)).join("")),
       section("jt-src-answers", "Saved answers", answers.length, "Nothing kept from a submitted form yet.",
-        answers.map((a) => `<li><div class="field-copy"><span class="field-label">${esc(a.label)}</span><span class="field-value">${esc(a.value)}</span></div><span class="tag">${esc(a.times_used)} used</span></li>`).join("")),
+        answers.map((a) => `<li><div class="field-copy"><span class="field-label">${escapeHtml(a.label)}</span><span class="field-value">${escapeHtml(a.value)}</span></div><span class="tag">${escapeHtml(a.times_used)} used</span></li>`).join("")),
       section("jt-src-drafts", "Drafts", drafts.length,
         context.job ? "No drafts written for this posting yet." : "This page is not a posting on your board, so there are no job drafts.",
-        drafts.map((d) => `<li><div class="field-copy"><span class="field-label">${esc(d.question)}</span><span class="field-value">${esc(d.draft)}</span></div></li>`).join("")),
+        drafts.map((d) => `<li><div class="field-copy"><span class="field-label">${escapeHtml(d.question)}</span><span class="field-value">${escapeHtml(d.draft)}</span></div></li>`).join("")),
     ].join("");
   }
 

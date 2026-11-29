@@ -236,6 +236,22 @@ def test_a_reader_url_is_verified_as_it_is(web):
     assert resolve.report_row("gh_acme", "", found)["status"] == "unchanged"
 
 
+def test_a_powered_by_link_is_read_as_the_career_site_it_names(web):
+    pages, asked = web
+    # www.teamtailor.com is the platform's own site, which names no tenant;
+    # its "powered by" link names the career site that carried it.
+    pages["https://careers.acme.com/"] = Page(
+        '<script src="https://boards.greenhouse.io/embed/job_board/js?for=acme"></script>'
+    )
+    pages["https://boards-api.greenhouse.io/v1/boards/acme/jobs"] = _json(_GREENHOUSE_JOBS)
+    found = resolve_board("https://www.teamtailor.com/?utm_content=careers.acme.com", "Acme")
+    assert (found.listings_url, found.via) == (
+        "https://boards-api.greenhouse.io/v1/boards/acme/jobs",
+        "page",
+    )
+    assert asked[0] == "https://careers.acme.com/"
+
+
 @pytest.mark.parametrize(
     "url, reason",
     [

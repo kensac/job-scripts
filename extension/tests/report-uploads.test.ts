@@ -49,8 +49,8 @@ test("capture keeps full field and page markup", () => {
   Object.assign(globalThis, { document: { title: "Apply", body }, chrome: { runtime: { getManifest: () => ({ version: "1" }) } } });
   try {
     const report = createApplicationReportCapture({
-      reader: { host: "x.test", current: () => "" }, boxOf: () => box,
-      plain: () => ({ key: "name" }), traces: new Map(), send: async () => ({ ok: true }),
+      reader: { host: "x.test", current: () => "" }, fieldContainer: () => box,
+      apiField: () => ({ key: "name" }), fillTraces: new Map(), send: async () => ({ ok: true }),
       VERSION: "1", BUILD: "1", getFields: () => [{}], getFill: () => null,
       getReviewState: () => null, getFilled: () => new Map(), getLastError: () => null,
       getPolicy: () => null, getRecipeRevision: () => "none",
