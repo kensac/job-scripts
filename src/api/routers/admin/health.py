@@ -16,8 +16,7 @@ from api.stale_cache import Stale
 router = APIRouter()
 
 
-# Every column of health_alerts, named once. Both reads below returned
-# SELECT *, which cannot be typed and drifts from whatever reads it.
+# Every column of health_alerts that HealthAlert declares, named once.
 _ALERT_COLS = (
     "id, kind, subject, severity, message, detail, first_seen, last_seen, notified_at, resolved_at"
 )
