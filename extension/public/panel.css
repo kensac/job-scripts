@@ -296,3 +296,27 @@
 #jt-apply #jt-operation:not(:empty) { padding: 0 16px; border-bottom: 1px solid var(--x-hair); }
 #jt-apply :is(input, textarea, select):focus-visible { outline: 2px solid var(--x-accent); outline-offset: 2px; }
 @media (max-width: 360px) { #jt-apply .review-tools { grid-template-columns: 1fr; } }
+
+/* The toolbar popup renders the same #jt-apply tree in an extension page, so
+   it shares every token and control above; only the frame differs. Chrome
+   sizes a popup to its content up to 800x600. */
+.jt-popup-body { margin: 0; }
+#jt-apply.popup { position: static; width: 380px; max-height: none; overflow: visible; border: 0; border-radius: 0; box-shadow: none; }
+#jt-apply.popup .head { position: static; }
+#jt-apply .head-link { font-size: 12px; }
+#jt-apply kbd { flex: none; font: inherit; font-size: 11px; line-height: 1.4; padding: 0 6px; border: 1px solid currentColor; border-radius: 4px; opacity: 0.85; white-space: nowrap; }
+#jt-apply .application-context > button:not(.primary) { width: 100%; margin-top: 8px; }
+#jt-apply .application-context > p { margin-top: 8px; }
+#jt-apply .good { color: var(--x-good); }
+#jt-apply button.quiet { border-color: transparent; background: transparent; color: var(--x-slate); }
+#jt-apply button.quiet:hover { background: var(--x-wash); color: var(--x-ink); }
+#jt-apply .queue > p.muted { margin-top: 4px; }
+#jt-apply .queue-list { margin-top: 12px; }
+#jt-apply .queue-row { align-items: center; padding: 10px 0; }
+#jt-apply .queue-job { flex: 1; display: block; color: var(--x-ink); text-decoration: none; border-radius: 4px; }
+#jt-apply .queue-job:hover .field-label { text-decoration: underline; text-underline-offset: 2px; }
+#jt-apply .queue-facts { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 11px; color: var(--x-ash); }
+#jt-apply .queue-facts .pay { color: var(--x-good); }
+#jt-apply li button.quiet { max-width: none; color: var(--x-slate); border-color: var(--x-hair); background: transparent; }
+#jt-apply .queue > button:not(.primary) { width: 100%; margin-top: 12px; }
+#jt-apply .panel-footer kbd { margin-left: 2px; }
