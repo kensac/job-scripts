@@ -50,39 +50,23 @@ These are instructions, not history. Follow them.
 
 ## Repository map
 
-- `src/api/`: FastAPI application. Routers, the worker loop, matching, pipeline.
-  Filter route implementations live in `src/api/routers/filtering/`; the
-  `filters.py` and `filter_insights.py` modules register their routers. Keep
-  related route handlers, request shapes, and domain queries together there.
-  Source administration implementations live in
-  `src/api/routers/source_management/`; `source_admin.py` registers them.
-- `src/api/managed_boards/`: managed-board candidate selection, run admission,
-  stored run records, and projection writes. Import public operations from
-  `api.managed_boards`; keep transaction boundaries in the owning module.
-- `src/tasks/`: the handlers the worker runs, grouped by domain where a
-  workflow has several stages. `tasks.filtering.personal_runs` owns personal
-  filter task handlers; `tasks.filtering.execution` owns the custom-filter
-  evaluator shared with managed boards. `tasks.derivations` owns the shared
-  model derivation sweep and its compensation, requirements, job profile,
-  embedding, and location registrations. Register them in `tasks.DERIVATIONS`; keep
-  candidate selection and storage with each registration. `tasks.mail` owns
-  sync, classification, matching, and pointer backfill. `tasks.verification`
-  owns new-posting verification, re-verification, and their shared question
-  construction;
-  `tasks.verify` keeps the worker-facing handler exports. `tasks.runtime` owns
-  worker execution.
-- `src/core/`: provider datasheets, pricing, routing, task shapes
-  (`core.shapes.SHAPES`), storage primitives, and the batch transport in
-  `src/core/batch/` (architecture.md, "Structured batch transport").
-- `alembic/`: migrations. See migrations.md before adding one.
-- `tests/`: two populations against a real database: hermetic, and the
-  generated corpus. No test reads production. See testing.md.
-- The frontend lives in a separate repository, `personal-portfolio`, under
-  `app/job-tracker/` (a person's own data) and `app/job-scripts/` (the
-  administrative view). It is not documented there: [frontend.md](docs/agents/frontend.md)
-  in this repository carries the standards a change to those surfaces must
-  meet, so a feature can be specified from here and coordinated with whoever
-  is working in that repository.
+[readme.md](readme.md) says how the system works and which package holds
+what; read it first. Where new code goes:
+
+- A route domain split into a package under `src/api/routers/`
+  (`filtering/`, `source_management/`, `apply_routes/`) is registered by the
+  module beside it (`filters.py` and `filter_insights.py`, `source_admin.py`,
+  `apply.py`). Keep a domain's handlers, request shapes and queries together
+  in its package.
+- Callers import a split package's public operations from the package itself
+  (`api.managed_boards`, `api.mail.pipeline`, `tasks.runtime`). Each
+  transaction boundary stays in the module that owns it.
+- A background job is a handler under `src/tasks/`, registered by kind in
+  `tasks.HANDLERS`; a workflow with several stages is a package there whose
+  `__init__.py` names the owner of each stage. A derived fact is registered
+  in `tasks.DERIVATIONS` (architecture-migration.md).
+- What a task declares (purpose, models, per-cycle size) is a `TaskShape` in
+  `core.shapes.SHAPES`, so the API can price a task without importing it.
 
 ## Commands
 

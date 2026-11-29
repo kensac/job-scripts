@@ -406,10 +406,8 @@ batch submission, receipt consumption and append-only event write.
 `tasks.mail.classification.identity` derives mailbox addresses and supersedes
 self-sent events without a model; `tasks.mail.classification.dates` resolves
 stated dates without guessing a time zone; `tasks.mail.classification.spec` owns
-the request text and output shape. Keep the
-scheduler's persisted `mail_classification_enabled` switch paused until
-the product decision changes it. A module split must not turn it on or discard
-already submitted batch receipts. The prefilter orders the selection but
+the request text and output shape. The classification switch stays off
+(architecture.md, "The mail pipeline"). The prefilter orders the selection but
 never removes stored mail from eligibility.
 
 Batch requests retain their immutable input, instructions and consumer context in
