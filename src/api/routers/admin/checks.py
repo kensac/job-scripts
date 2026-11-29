@@ -236,8 +236,8 @@ async def run_single_check(
         raise refuse(409, "NO_CONTENT", "could not fetch this posting just now")
     cfg = _build_recheck_config(user, body)
 
-    # The re-check runs on the server's key for the admin who asked, and
-    # until the call ledger it was booked nowhere but its verdict row.
+    # The re-check runs on the server's key and is booked to the admin who
+    # asked.
     parsed, usage = await verdicts.run_check(
         cfg,
         url=job["url"],

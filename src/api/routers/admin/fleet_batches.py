@@ -18,6 +18,8 @@ listing_router = APIRouter()
 detail_router = APIRouter()
 
 
+# A batch's columns and its totals from the call ledger, named once, for the
+# list and the drill-down.
 _BATCH_SELECT_COLUMNS = (
     "b.id, b.provider_batch_id, b.task_id, b.purpose, b.model, b.requests, b.completed, "
     "b.failed_count, b.status, b.submitted_at, b.updated_at, b.completed_at, b.est_tokens, "
