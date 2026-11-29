@@ -229,7 +229,8 @@ class BoardDrill(BaseModel):
 
     `checked_jobs` is deliberately the funnel denominator and not the posting
     count: /v1/admin/jobs aggregates ai_queries and only knows postings that
-    have a verdict.
+    have a verdict. It is a connection, so the link names the selection and
+    the client adds `first`.
     """
 
     checked_jobs: str

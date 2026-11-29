@@ -37208,7 +37208,7 @@
           "custom_rejected"
         ],
         "title": "BoardDrill",
-        "description": "Where the frontend goes to see the rows behind a number, built on the\nserver so the filter that produced an aggregate and the filter that\nfetches its members cannot drift apart.\n\n`checked_jobs` is deliberately the funnel denominator and not the posting\ncount: /v1/admin/jobs aggregates ai_queries and only knows postings that\nhave a verdict."
+        "description": "Where the frontend goes to see the rows behind a number, built on the\nserver so the filter that produced an aggregate and the filter that\nfetches its members cannot drift apart.\n\n`checked_jobs` is deliberately the funnel denominator and not the posting\ncount: /v1/admin/jobs aggregates ai_queries and only knows postings that\nhave a verdict. It is a connection, so the link names the selection and\nthe client adds `first`."
       },
       "BoardFlow": {
         "properties": {
