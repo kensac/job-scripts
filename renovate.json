@@ -12,7 +12,7 @@
   "prHourlyLimit": 0,
   "prConcurrentLimit": 5,
   "minimumReleaseAge": "3 days",
-  "platformAutomerge": true,
+  "rebaseWhen": "conflicted",
   "packageRules": [
     {
       "description": "pydantic hard-pins an exact pydantic-core; it can only move with pydantic",
@@ -22,8 +22,8 @@
     {
       "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
       "groupName": "non-major dependencies",
-      "automerge": true,
-      "automergeStrategy": "squash"
+      "description": "Lands through the merge queue: the label enqueues it, and the queue tests it on main with its batch",
+      "addLabels": ["ready-to-merge"]
     },
     {
       "matchUpdateTypes": ["major"],
