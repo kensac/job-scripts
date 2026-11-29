@@ -406,11 +406,11 @@ def _budget(limit: int):
 def _pull(board_format: BoardFormat, board: Board, company: str) -> Resolution | str:
     """The board's reader run once, to at most `_VERIFY_REQUESTS` requests:
     a resolution, or the failure."""
-    assert board_format.fetcher is not None
+    assert board_format.reader is not None
     partial = False
     try:
         with client.on_request(_budget(_VERIFY_REQUESTS)):
-            postings: list[JobPosting] = board_format.fetcher(
+            postings: list[JobPosting] = board_format.reader(
                 board.listings_url, company or board.slug
             )
     except PartialPull as pulled:
@@ -581,7 +581,7 @@ def resolve_board(url: str, company: str = "") -> Resolution:
         return Resolution(url, reason=Reason.NOT_A_URL)
     own = format_for_url(url)
     if own is not SHEET_ERA:
-        if own.fetcher is None:
+        if own.reader is None:
             return Resolution(url, reason=Reason.NOT_VERIFIED, detail=f"{own.name} has no reader")
         slug = next((b.slug for b in (own.board_of(url) if own.board_of else ())), "")
         return _first_board(url, [(own, Board(url, slug))], "reader", company)
