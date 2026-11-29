@@ -1,7 +1,10 @@
-"""Worker process lifecycle, concurrent slots, and task claim ownership.
+"""The worker process: its main loop, its task slots, and the claims it holds.
 
-Queue claims, cycle scheduling, and task execution live in focused modules.
-Handlers live in src/tasks/.
+`python -m api.worker` runs main(), which every housekeeping tick reaps lost
+claims and schedules the cycle's tasks, then claims and runs tasks one at a
+time or, when this host is given more than one slot, several at once.
+Claiming, scheduling and running one task live in api.worker_lifecycle; the
+handlers themselves live in src/tasks/.
 """
 
 from __future__ import annotations
@@ -48,9 +51,15 @@ from tasks.runtime import (
 logger = logging.getLogger(__name__)
 
 
+# Seconds an idle worker waits before asking the queue again.
 POLL_SECONDS = float(os.environ.get("JOBTRACKER_WORKER_POLL", "5"))
 _managed_board_schedule_attempts = worker_scheduling._managed_board_schedule_attempts
 schedule_ingest_cycle = worker_scheduling.schedule_ingest_cycle
+
+# Stamped on every claimed task so the admin UI can attribute work (and
+# failures, such as one host's IP getting blocked) to a fleet host. Set it in
+# compose; the container hostname fallback is a random hex id.
+WORKER_NAME = os.environ.get("JOBTRACKER_WORKER_NAME") or socket.gethostname()
 
 
 def _claim_task(too_heavy: list[str] | None = None) -> dict[str, Any] | None:
@@ -61,16 +70,11 @@ def reap_stale_tasks() -> None:
     worker_claims.reap_stale_tasks(WORKER_NAME)
 
 
-# Stamped on every claimed task so the admin UI can attribute work (and
-# failures - e.g. one host's IP getting blocked) to a fleet host. Set it in
-# compose; the container hostname fallback is a random hex id.
-WORKER_NAME = os.environ.get("JOBTRACKER_WORKER_NAME") or socket.gethostname()
-
 # This host's own task slots, set by the host's config beside its name. Unlike
 # a worker_task_slots entry it is known before the database is read, so the
 # limit starts there rather than at one: from one, every deploy restarted each
 # worker at one task and it climbed back a window of completions at a time.
-# Unset, the worker reads worker_task_slots alone, as it did before this.
+# Unset, the worker reads worker_task_slots alone.
 _TASK_SLOTS_ENV = os.environ.get("JOBTRACKER_TASK_SLOTS")
 TASK_SLOTS = int(_TASK_SLOTS_ENV) if _TASK_SLOTS_ENV else None
 
@@ -189,6 +193,7 @@ async def _run_held(task: dict[str, Any], claim: TaskClaim) -> bool:
 
 
 async def run_once() -> bool:
+    """Claim and run one task; False when the queue had none for this worker."""
     task = _claim_task()
     if not task:
         _report_worker_status()
@@ -215,8 +220,8 @@ async def run_task(task: dict[str, Any]) -> bool:
 
 # Kinds that run in a thread of their own, on an event loop of their own,
 # beside other tasks when worker_task_slots gives this worker more than one.
-# Every other kind runs on the main loop, one at a time, as it always has,
-# while the threaded ones carry on beside it.
+# Every other kind runs on the main loop, one at a time, while the threaded
+# ones carry on beside it.
 #
 # A thread, not a coroutine on the shared loop: handlers call the database
 # synchronously, so on a shared loop every statement of one task stalls all
@@ -266,15 +271,16 @@ THREADED_KINDS = frozenset(
 
 class _MainLoop:
     """The one event loop every kind outside THREADED_KINDS runs on, on a
-    thread of its own, with asyncio.Runner's run() so the one-at-a-time path
-    reads as it did.
+    thread of its own. run() blocks for one coroutine's result, as
+    asyncio.Runner.run does, for the one-at-a-time path; submit() hands one
+    over without waiting, for the slots.
 
-    One loop for the worker's life, as before: provider clients keep pooled
-    connections bound to it, which is why those kinds are not threaded. It
-    left the main thread because a main-loop task there blocked claiming: a
-    worker in run_all_filters or fetch_missing_content started no pull until
-    it ended, and on 2026-11-22 optiplex ran 3 of its 10 slots for whole
-    filter runs while 2,300 pulls waited."""
+    One loop for the worker's life: provider clients keep pooled connections
+    bound to it, which is why those kinds are not threaded. It is off the
+    main thread because a main-loop task there blocked claiming: a worker in
+    run_all_filters or fetch_missing_content started no pull until it ended,
+    and on 2026-11-22 optiplex ran 3 of its 10 slots for whole filter runs
+    while 2,300 pulls waited."""
 
     def __init__(self) -> None:
         self.loop = asyncio.new_event_loop()
@@ -304,7 +310,7 @@ class _Slots:
     2026-11-22). A task's weight (worker_task_weights) is the
     slots it takes. Nothing is claimed beyond the limit, nothing but the first
     task is claimed without the reserve free, and a worker holding nothing
-    always claims one, so the floor is the worker as it was.
+    always claims one, so the floor is one task at a time.
 
     Only the main thread touches this; a task's thread reports its end on
     the queue."""
@@ -314,7 +320,9 @@ class _Slots:
         self.limiter.limit = start
         self.weights: dict[str, int] = {}
         self.reserve_mb = 0
+        # Each running task's id and the slots it takes.
         self.held: dict[int, int] = {}
+        # (task id, host exhausted) from whichever thread ran it.
         self.ended: SimpleQueue[tuple[int, bool]] = SimpleQueue()
         self.wake = threading.Event()
         # The task on the main loop, if any; only one runs there at a time.
@@ -488,9 +496,9 @@ def main() -> None:
                     ceiling, slots = _refresh_slots(slots)
                 except Exception:
                     logger.exception("reading task slots failed")
-            # One at a time, the loop as it was, unless JOBTRACKER_TASK_SLOTS or
-            # worker_task_slots gives this worker more; switched back, it
-            # drains what it holds first.
+            # One at a time unless JOBTRACKER_TASK_SLOTS or worker_task_slots
+            # gives this worker more; switched back, it drains what it holds
+            # first.
             if slots is None or (ceiling <= 1 and not slots.held):
                 slots, _task_limit = None, None
                 if not runner.run(run_once()):
@@ -502,11 +510,9 @@ def main() -> None:
 
 
 # The container entrypoint is `python -m api.worker`. Without this the module
-# imports, defines main(), reaches EOF and exits 0 - a clean exit that reads as
+# imports, defines main(), reaches EOF and exits 0: a clean exit that reads as
 # success to every healthcheck, restart policy and metric, while the fleet does
-# no work at all. #142 dropped it during the tasks/ split and it went unnoticed
-# because the running containers predated that deploy; it surfaced only when CD
-# finally caught up. tests/test_worker_entrypoint.py exists to make that
-# impossible to repeat.
+# no work at all. It was dropped once (#142) and went unnoticed until a deploy
+# caught up; tests/test_worker_entrypoint.py guards it.
 if __name__ == "__main__":
     main()

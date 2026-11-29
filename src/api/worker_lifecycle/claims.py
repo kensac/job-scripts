@@ -92,7 +92,9 @@ CLAIM_ORDER = """
 
 
 def claim_task(worker_name: str, too_heavy: list[str] | None = None) -> dict[str, Any] | None:
-    """Only kinds this image has a handler for. A roll goes host by host, and
+    """Claim the next eligible pending task for this worker, or None.
+
+    Only kinds this image has a handler for. A roll goes host by host, and
     a host still on the old image sees the new kind a rolled host enqueued:
     on 2026-09-05 gcp-vps claimed the first classify_locations task and
     failed it terminally as an unknown kind, in the seconds before its own

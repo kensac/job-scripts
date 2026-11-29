@@ -73,16 +73,108 @@ def _task_props(task: dict[str, Any], exc: BaseException, worker_name: str) -> d
     }
 
 
-def _exhausted(exc: BaseException) -> bool:
+def _host_exhausted(exc: BaseException) -> bool:
     """The host ran short, not the task: what a worker running several tasks
     backs off on."""
     return isinstance(exc, MemoryError) or any(m in str(exc).lower() for m in _TRANSIENT_MARKERS)
 
 
 def _is_transient(exc: Exception) -> bool:
+    """Infrastructure failed under the task, so the task is retried rather
+    than failed."""
     if isinstance(exc, _TRANSIENT_EXCEPTIONS):
         return True
     return any(m in str(exc).lower() for m in _TRANSIENT_MARKERS)
+
+
+def _beat_while_held(
+    claim: TaskClaim,
+    stop: threading.Event,
+    heartbeat_seconds: float,
+    report_status: Callable[[], None],
+) -> None:
+    """Stamp the task's heartbeat every `heartbeat_seconds` until `stop` is
+    set or the claim is lost.
+
+    Progress-based heartbeats stall when every job in flight is slow; this
+    proves the process is alive so the reaper only requeues tasks whose worker
+    actually died. Also keeps worker_status fresh so a host deep in a long
+    chunk never reads as dead.
+
+    Run on a THREAD, not as an asyncio task, and that is the whole point. A
+    handler declared `async def` that never awaits blocks the event loop for
+    its entire run, so a coroutine heartbeat is never scheduled and the
+    liveness signal fails exactly when the work is longest. Two handler
+    modules contained no await at all - mail_match and a mail backfill - and
+    match_mail was measured holding a worker for 428 seconds while the admin
+    fleet view reported it dead the whole time. Liveness must not depend on
+    the thing it is monitoring."""
+    while not stop.wait(heartbeat_seconds):
+        try:
+            beat = db.execute_count(
+                "UPDATE tasks SET last_heartbeat = now() WHERE id = %s AND status = 'running' "
+                "AND worker = %s AND attempts = %s",
+                (claim.task_id, claim.worker, claim.attempts),
+            )
+        except Exception:
+            # A failed beat is not a lost claim. Ending the thread here
+            # would stop every later beat, and the reaper would hand a
+            # live task to a second worker.
+            logger.warning(f"Task {claim.task_id}: heartbeat failed", exc_info=True)
+            continue
+        if not beat:
+            # Reaped and re-claimed while we were still working. Beating on
+            # it now would vouch for the run that replaced ours.
+            logger.warning(f"Task {claim.task_id}: claim lost, stopping heartbeat")
+            return
+        report_status()
+
+
+def _defer(task: dict[str, Any], claim: TaskClaim, deferred: Deferred) -> None:
+    """Back to pending until the host's slot opens, the attempt given back:
+    waiting on a limit is not a failure and must not count as one."""
+    db.execute(
+        "UPDATE tasks SET status = 'pending', started_at = NULL, last_heartbeat = NULL, "
+        "worker = NULL, attempts = GREATEST(attempts - 1, 0), not_before = %s "
+        "WHERE id = %s AND status = 'running' AND worker = %s AND attempts = %s",
+        (deferred.not_before, claim.task_id, claim.worker, claim.attempts),
+    )
+    metrics.TASKS_PROCESSED.labels(task["kind"], "deferred").inc()
+    logger.debug(f"Task {task['id']} {deferred}")
+
+
+def _requeue_after_transient(
+    task: dict[str, Any], claim: TaskClaim, exc: Exception, event_properties: dict[str, Any]
+) -> None:
+    """Host ran out of memory/threads, not a broken task: put it back so a
+    healthier worker (or this one, later) takes it. Failing permanently here
+    costs the source a whole ingest cycle."""
+    db.execute(
+        "UPDATE tasks SET status = 'pending', started_at = NULL, "
+        "last_heartbeat = NULL, error = %s WHERE id = %s AND status = 'running' "
+        "AND worker = %s AND attempts = %s",
+        (
+            f"retrying after transient error: {str(exc)[:200]}",
+            claim.task_id,
+            claim.worker,
+            claim.attempts,
+        ),
+    )
+    events.publish_task(task["id"])
+    metrics.TASKS_PROCESSED.labels(task["kind"], "requeued").inc()
+    logger.warning(f"Task {task['id']} hit a transient error, requeued: {exc}")
+    telemetry.capture("task_requeued", properties=event_properties)
+
+
+def _fail(task: dict[str, Any], exc: Exception, event_properties: dict[str, Any]) -> None:
+    """Fail the task for good, recording the traceback and the event both:
+    the traceback groups with its siblings in the error tracker, the event is
+    what a query over failures by kind and worker reads."""
+    finish(task["id"], "failed", str(exc))
+    metrics.TASKS_PROCESSED.labels(task["kind"], "failed").inc()
+    logger.exception(f"Task {task['id']} failed")
+    telemetry.capture_exception(exc, properties=event_properties)
+    telemetry.capture("task_failed", properties=event_properties)
 
 
 async def run_held(
@@ -92,6 +184,9 @@ async def run_held(
     report_status: Callable[[], None],
     heartbeat_seconds: float,
 ) -> bool:
+    """Run a task this worker has claimed and settle how it ended: done,
+    parked on batches, deferred, requeued or failed. True when it ended on
+    the host running out of memory or threads."""
     report_status()
     handler = HANDLERS.get(task["kind"])
     events.publish_task(task["id"])
@@ -104,49 +199,16 @@ async def run_held(
         finish(task["id"], "failed", f"unknown task kind: {task['kind']}")
         return False
     task_start = time.monotonic()
-    exhausted = False
+    host_exhausted = False
 
     stop_beating = threading.Event()
-
-    def _liveness() -> None:
-        # Progress-based heartbeats stall when every job in flight is slow;
-        # this proves the process is alive so the reaper only requeues tasks
-        # whose worker actually died. Also keeps worker_status fresh so a host
-        # deep in a long chunk never reads as dead.
-        #
-        # A THREAD, not an asyncio task, and that is the whole point. A handler
-        # declared `async def` that never awaits blocks the event loop for its
-        # entire run, so a coroutine heartbeat is never scheduled and the
-        # liveness signal fails exactly when the work is longest. Two handler
-        # modules contained no await at all - mail_match and a mail backfill - and
-        # match_mail was measured holding a worker for 428 seconds while the
-        # admin fleet view reported it dead the whole time.
-        #
-        # Liveness must not depend on the thing it is monitoring. A thread
-        # beats whether or not the loop is free, which is what a heartbeat is
-        # for.
-        while not stop_beating.wait(heartbeat_seconds):
-            try:
-                beat = db.execute_count(
-                    "UPDATE tasks SET last_heartbeat = now() WHERE id = %s AND status = 'running' "
-                    "AND worker = %s AND attempts = %s",
-                    (claim.task_id, claim.worker, claim.attempts),
-                )
-            except Exception:
-                # A failed beat is not a lost claim. Ending the thread here
-                # would stop every later beat, and the reaper would hand a
-                # live task to a second worker.
-                logger.warning(f"Task {claim.task_id}: heartbeat failed", exc_info=True)
-                continue
-            if not beat:
-                # Reaped and re-claimed while we were still working. Beating on
-                # it now would vouch for the run that replaced ours.
-                logger.warning(f"Task {claim.task_id}: claim lost, stopping heartbeat")
-                return
-            report_status()
-
-    hb = threading.Thread(target=_liveness, name="liveness", daemon=True)
-    hb.start()
+    heartbeat = threading.Thread(
+        target=_beat_while_held,
+        args=(claim, stop_beating, heartbeat_seconds, report_status),
+        name="liveness",
+        daemon=True,
+    )
+    heartbeat.start()
     span_ids: dict[str, str] = {}
     try:
         # One span per task, so a trace of the queue reads as tasks with
@@ -175,17 +237,8 @@ async def run_held(
         # resumes when its batches land.
         metrics.TASKS_PROCESSED.labels(task["kind"], "awaiting_batch").inc()
         logger.debug(f"Task {task['id']} parked awaiting batches")
-    except Deferred as d:
-        # Back to pending until the host's slot opens, the attempt given
-        # back: waiting on a limit is not a failure and must not count as one.
-        db.execute(
-            "UPDATE tasks SET status = 'pending', started_at = NULL, last_heartbeat = NULL, "
-            "worker = NULL, attempts = GREATEST(attempts - 1, 0), not_before = %s "
-            "WHERE id = %s AND status = 'running' AND worker = %s AND attempts = %s",
-            (d.not_before, claim.task_id, claim.worker, claim.attempts),
-        )
-        metrics.TASKS_PROCESSED.labels(task["kind"], "deferred").inc()
-        logger.debug(f"Task {task['id']} {d}")
+    except Deferred as deferred:
+        _defer(task, claim, deferred)
     except PayloadUnavailable as exc:
         fail_unavailable_payload(task["id"], str(exc))
         metrics.TASKS_PROCESSED.labels(task["kind"], "failed").inc()
@@ -194,52 +247,23 @@ async def run_held(
             exc, properties={**_task_props(task, exc, worker_name), **span_ids}
         )
     except Exception as exc:
-        exhausted = _exhausted(exc)
+        host_exhausted = _host_exhausted(exc)
+        event_properties = {**_task_props(task, exc, worker_name), **span_ids}
         if _is_transient(exc) and task["retries_spent"] < int(db.get_config("task_max_attempts")):
-            # Host ran out of memory/threads, not a broken task: put it back so
-            # a healthier worker (or this one, later) takes it. Failing
-            # permanently here costs the source a whole ingest cycle.
-            db.execute(
-                "UPDATE tasks SET status = 'pending', started_at = NULL, "
-                "last_heartbeat = NULL, error = %s WHERE id = %s AND status = 'running' "
-                "AND worker = %s AND attempts = %s",
-                (
-                    f"retrying after transient error: {str(exc)[:200]}",
-                    claim.task_id,
-                    claim.worker,
-                    claim.attempts,
-                ),
-            )
-            events.publish_task(task["id"])
-            metrics.TASKS_PROCESSED.labels(task["kind"], "requeued").inc()
-            logger.warning(f"Task {task['id']} hit a transient error, requeued: {exc}")
-            telemetry.capture(
-                "task_requeued", properties={**_task_props(task, exc, worker_name), **span_ids}
-            )
+            _requeue_after_transient(task, claim, exc, event_properties)
         else:
-            finish(task["id"], "failed", str(exc))
-            metrics.TASKS_PROCESSED.labels(task["kind"], "failed").inc()
-            logger.exception(f"Task {task['id']} failed")
-            # The traceback and the event both: the traceback groups with
-            # its siblings in the error tracker, the event is what a query
-            # over failures by kind and worker reads.
-            telemetry.capture_exception(
-                exc, properties={**_task_props(task, exc, worker_name), **span_ids}
-            )
-            telemetry.capture(
-                "task_failed", properties={**_task_props(task, exc, worker_name), **span_ids}
-            )
+            _fail(task, exc, event_properties)
     finally:
         # Signalled rather than cancelled: a thread cannot be cancelled, and
         # the wait() returns immediately so the join costs nothing. Joined so
         # the beat cannot outlive the claim it vouches for and stamp a task the
         # next loop iteration has already moved on from.
         stop_beating.set()
-        hb.join(timeout=5)
+        heartbeat.join(timeout=5)
     metrics.TASK_DURATION.labels(task["kind"]).observe(time.monotonic() - task_start)
     if task["kind"] in CHUNK_KINDS:
         try:
             maybe_finalize_parent(task["payload"]["parent_id"])
         except Exception:
             logger.exception("parent finalize failed")
-    return exhausted
+    return host_exhausted
