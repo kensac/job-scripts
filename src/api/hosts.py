@@ -9,12 +9,13 @@ A refusal answers two questions, kept apart. How long to hold off: the
 host's Retry-After when it says one, else a cooldown that doubles with each
 refusal since the last success (`refused_streak`), up to
 host_pace_cap_seconds, so an address shut out of a host is probed about
-daily. And how far apart to space pulls afterwards: doubled, but never past
-that cooldown, so a host that answers again is back near its floor within a
-few pulls. Until 2026-11-30 one number did both: Workable's gap reached
-77,760 s on two addresses that it was answering, and since each success
-gave back a tenth of a gap that had to be waited out first, the way back to
-20 s was about nine days.
+daily. And how far apart to space pulls: a refusal right after the host
+answered (streak 0) says the address went too fast, so the spacing doubles;
+a refusal while it is already held off says nothing more about the rate and
+leaves the spacing alone. Until 2026-11-30 one number did both: Workable's
+gap reached 77,760 s on two addresses that it was answering, and since each
+success gave back a tenth of a gap that had to be waited out first, the way
+back to 20 s was about nine days.
 An unconfigured host starts without a gap. The host key comes from
 `core.fetching.hosts.pace_key`; `JOBTRACKER_EGRESS_GROUP` names the shared
 address, with the worker name as fallback.
@@ -24,6 +25,7 @@ from __future__ import annotations
 
 import datetime
 import email.utils
+import math
 import os
 import socket
 from typing import Any
@@ -91,9 +93,11 @@ def retry_after(response: Any) -> float | None:
     if not value:
         return None
     try:
-        return max(0.0, float(value))
+        seconds = float(value)
     except ValueError:
         pass
+    else:
+        return max(0.0, seconds) if math.isfinite(seconds) else None
     try:
         when = email.utils.parsedate_to_datetime(value)
     except TypeError, ValueError:
@@ -108,15 +112,18 @@ def refused(
 ) -> datetime.datetime:
     """The host said too many: hold this address off for the host's
     Retry-After, or else for a cooldown doubled by each refusal since the
-    last success, and widen the spacing of later pulls no further than that
-    cooldown. The expressions read the row as it was before this refusal."""
-    cooldown = """GREATEST(COALESCE(%(retry)s, 0),
-                           LEAST(%(cap)s, %(min)s * power(2, LEAST(refused_streak, 30))))"""
+    last success, neither past the cap; and double the spacing of later
+    pulls when the host had been answering. The expressions read the row as
+    it was before this refusal."""
+    cooldown = """LEAST(%(cap)s, GREATEST(COALESCE(%(retry)s, 0),
+                                         %(min)s * power(2, LEAST(refused_streak, 30))))"""
     row = db.query_one(
         f"""
         UPDATE host_budget
            SET next_allowed_at = now() + make_interval(secs => {cooldown}),
-               pace_seconds = LEAST({cooldown}, GREATEST(pace_seconds * 2, %(min)s)),
+               pace_seconds = CASE WHEN refused_streak = 0
+                                   THEN LEAST(%(cap)s, GREATEST(pace_seconds * 2, %(min)s))
+                                   ELSE pace_seconds END,
                refused_streak = refused_streak + 1,
                refused = refused + 1, updated_at = now()
          WHERE host = %(h)s AND egress_group = %(e)s
@@ -132,8 +139,9 @@ def refused(
     )
     if row:
         return row["next_allowed_at"]
+    cap = float(db.get_config("host_pace_cap_seconds"))
     return datetime.datetime.now(datetime.UTC) + datetime.timedelta(
-        seconds=max(retry_after or 0.0, REFUSED_MIN_SECONDS)
+        seconds=min(cap, max(retry_after or 0.0, REFUSED_MIN_SECONDS))
     )
 
 
@@ -150,8 +158,9 @@ def soon() -> datetime.datetime:
 
 def blocked(ok: int, refused: int) -> bool:
     """Refused repeatedly with nothing ever accepted: the address is shut out
-    of the host, and no gap will open it. The slot still reopens at the cap,
-    so the address probes once in a while and a lifted block shows as ok > 0."""
+    of the host, and no gap will open it. Its cooldown climbs with its streak
+    to the cap, so the address probes about daily and a lifted block shows as
+    ok > 0."""
     return ok == 0 and refused >= BLOCKED_AFTER
 
 

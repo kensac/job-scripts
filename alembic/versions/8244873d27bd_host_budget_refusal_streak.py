@@ -3,11 +3,11 @@
 A refusal used to double one number that was both the cooldown and the
 spacing of every later pull (api.hosts). On 2026-11-30 two addresses Workable
 was answering stood at 77,760 s, with about nine days of waits before they
-were back at the 20 s floor. The cooldown now doubles with the streak and the
-spacing stops at it, so a gap that the old rule pushed past a first refusal's
-cooldown is reset: an address with any success reopens now at that cooldown.
-An address never accepted keeps its gap and starts at its refusal count, so
-it is still probed about daily rather than relearning from 30 s.
+were back at the 20 s floor. The spacing now grows only from a refusal right
+after an answer, so a spacing past a first refusal's is reset to that (or to
+the host's floor when higher): an address with any success reopens now. An
+address never accepted keeps its hold and starts at its refusal count, so it
+is still probed about daily.
 
 Additive: a column with a default, and a reset of derived pacing state that
 every refusal and success rewrites.
@@ -37,15 +37,22 @@ def upgrade() -> None:
         "host_budget",
         sa.Column("refused_streak", sa.Integer(), server_default=sa.text("0"), nullable=False),
     )
+    # The host's floor (ingest_host_pace_seconds), so a reset never spaces
+    # an address closer than the administrator named.
+    pace = f"""GREATEST({_FIRST_COOLDOWN}, COALESCE((
+        SELECT (c.value ->> host_budget.host)::float FROM app_config c
+        WHERE c.key = 'ingest_host_pace_seconds'), 0))"""
     op.execute(
         f"""
         UPDATE host_budget
-           SET pace_seconds = {_FIRST_COOLDOWN},
-               next_allowed_at = LEAST(next_allowed_at, now() + interval '{_FIRST_COOLDOWN} seconds')
-         WHERE ok > 0 AND pace_seconds > {_FIRST_COOLDOWN}
+           SET next_allowed_at = CASE WHEN ok > 0
+                   THEN LEAST(next_allowed_at, now() + make_interval(secs => {pace}))
+                   ELSE next_allowed_at END,
+               pace_seconds = LEAST(pace_seconds, {pace}),
+               refused_streak = CASE WHEN ok = 0 THEN LEAST(refused, 30) ELSE 0 END
+         WHERE pace_seconds > {pace} OR (ok = 0 AND refused > 0)
         """
     )
-    op.execute("UPDATE host_budget SET refused_streak = LEAST(refused, 30) WHERE ok = 0")
 
 
 def downgrade() -> None:

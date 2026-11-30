@@ -422,8 +422,8 @@ async def _pull(task_id: int, source: dict[str, Any], host: str) -> tuple[list[J
         if getattr(response, "status_code", None) == 429 or (
             response is not None and response.headers.get("x-amzn-waf-action")
         ):
-            # The host said too many for THIS address: its gap doubles and its
-            # slot closes, but the pull itself goes back almost at once, so an
+            # The host said too many for THIS address: its slot closes for a
+            # cooldown (api.hosts.refused), but the pull itself goes back almost at once, so an
             # address the host is not refusing takes it. Holding the pull
             # until the refused address reopened kept work waiting on the one
             # address that could not do it (hetzner, 0 for 18, 2026-09-06).
