@@ -4358,7 +4358,7 @@
     "/v1/user/jobs/{job_id}/similar": {
       "get": {
         "summary": "Similar Postings",
-        "description": "The rows of the person's ranking nearest to one posting, less its near\ncopies, nearest first.",
+        "description": "The rows of the person's ranking nearest to one posting, less the row\nit is folded into, nearest first.",
         "operationId": "similar_postings_v1_user_jobs__job_id__similar_get",
         "parameters": [
           {
