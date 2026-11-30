@@ -40,9 +40,10 @@ _LISTING_WORDS = frozenset({"remote", "hybrid", "onsite", "united", "states", "u
 # a title word.
 _SEASON = r"(?:summer|fall|autumn|winter|spring)"
 _INTAKE = re.compile(rf"\b(?:{_SEASON}\s*[-/,]?\s*)?20\d\d(?:\s*[-/,]?\s*{_SEASON})?\b")
-# What separates a title's parts: "Engineer - Remote (Boston)", "Engineer |
-# Acme", "Engineer, Platform".
-_SEPARATOR = re.compile(r"\s[-\u2013\u2014|]\s|[(),|\[\]]")
+# What separates a title's parts, a spaced hyphen or dash (U+2012 to U+2015)
+# among them: "Engineer - Remote (Boston)", "Engineer | Acme", "Engineer,
+# Platform".
+_SEPARATOR = re.compile(r"\s[-\u2012-\u2015|]\s|[(),|\[\]]")
 # One word spelled two ways for one job ("Software Engineering Intern" on one
 # board, "Software Engineer Intern" on another).
 _SAME_WORD = {"engineering": "engineer", "internship": "intern", "sr": "senior", "jr": "junior"}
