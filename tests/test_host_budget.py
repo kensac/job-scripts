@@ -59,10 +59,10 @@ def test_a_slot_is_taken_once_per_gap_and_the_gap_learns():
     assert opens is not None and opens > datetime.datetime.now(datetime.UTC)
     # Another address has its own clock.
     assert hosts.take("apply.workable.com", "b") is None
-    # A refusal doubles the gap and holds the address off; a success narrows
-    # it, never below the floor.
+    # A refusal holds the address off and widens the gap no further than the
+    # first cooldown; a success narrows it, never below the floor.
     hosts.refused("apply.workable.com", "a")
-    assert _budget("apply.workable.com", "a")["pace_seconds"] == 40
+    assert _budget("apply.workable.com", "a")["pace_seconds"] == hosts.REFUSED_MIN_SECONDS
     for _ in range(30):
         hosts.succeeded("apply.workable.com", "a")
     b = _budget("apply.workable.com", "a")
@@ -74,6 +74,56 @@ def test_a_slot_is_taken_once_per_gap_and_the_gap_learns():
     for _ in range(10):
         hosts.refused("api.ashbyhq.com", "a")
     assert _budget("api.ashbyhq.com", "a")["pace_seconds"] == 900
+
+
+def _closed_for(host, egress):
+    b = _budget(host, egress)
+    return (b["next_allowed_at"] - datetime.datetime.now(datetime.UTC)).total_seconds()
+
+
+def test_refusals_without_a_success_climb_to_the_cap_and_a_success_resets_them():
+    """A host shut out keeps being probed about daily; one that answers again
+    is back near its floor at once, not after waiting out every gap it grew."""
+    write_config("ingest_host_pace_seconds", {"apply.workable.com": 20})
+    write_config("host_pace_cap_seconds", 86400)
+    hosts.take("apply.workable.com", "a")
+    for n in range(1, 20):
+        hosts.refused("apply.workable.com", "a")
+        expected = min(86400, hosts.REFUSED_MIN_SECONDS * 2 ** (n - 1))
+        assert _closed_for("apply.workable.com", "a") == pytest.approx(expected, abs=5)
+    assert _budget("apply.workable.com", "a")["pace_seconds"] == 86400
+
+    hosts.succeeded("apply.workable.com", "a")
+    hosts.refused("apply.workable.com", "a")
+    assert _closed_for("apply.workable.com", "a") == pytest.approx(hosts.REFUSED_MIN_SECONDS, abs=5)
+    assert _budget("apply.workable.com", "a")["pace_seconds"] == hosts.REFUSED_MIN_SECONDS
+
+
+def test_a_retry_after_sets_the_cooldown_and_not_the_spacing():
+    write_config("ingest_host_pace_seconds", {"apply.workable.com": 20})
+    hosts.take("apply.workable.com", "a")
+    hosts.refused("apply.workable.com", "a", retry_after=600)
+    assert _closed_for("apply.workable.com", "a") == pytest.approx(600, abs=5)
+    # The host asked for one wait, not for every later pull to wait as long.
+    assert _budget("apply.workable.com", "a")["pace_seconds"] == 40
+
+
+@pytest.mark.parametrize(
+    ("header", "seconds"),
+    [("120", 120.0), ("0", 0.0), ("soon", None), (None, None)],
+)
+def test_retry_after_reads_seconds(header, seconds):
+    response = requests.Response()
+    if header is not None:
+        response.headers["Retry-After"] = header
+    assert hosts.retry_after(response) == seconds
+
+
+def test_retry_after_reads_an_http_date():
+    response = requests.Response()
+    when = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=300)
+    response.headers["Retry-After"] = when.strftime("%a, %d %b %Y %H:%M:%S GMT")
+    assert hosts.retry_after(response) == pytest.approx(300, abs=5)
 
 
 def test_the_claim_skips_a_throttled_host_and_a_task_that_is_not_due(f):
@@ -188,8 +238,9 @@ async def test_a_429_from_the_board_defers_the_pull_and_teaches_the_budget(monke
     with pytest.raises(Deferred) as excinfo:
         await ingest.handle_ingest_source(task_id, {"source": "wb"})
     b = _budget("apply.workable.com", hosts.EGRESS_GROUP)
-    # The seeded floor for Workable is 20 s, so the first refusal doubles it.
-    assert b["refused"] == 1 and b["pace_seconds"] == 40
+    # The seeded floor for Workable is 20 s; the first refusal widens it to
+    # the first cooldown.
+    assert b["refused"] == 1 and b["pace_seconds"] == hosts.REFUSED_MIN_SECONDS
     # This address's slot is closed for its gap, but the pull itself comes
     # back within seconds so an open address can take it.
     assert b["next_allowed_at"] > excinfo.value.not_before

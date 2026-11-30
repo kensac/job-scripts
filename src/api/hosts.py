@@ -1,8 +1,20 @@
 """Pace requests per upstream host and egress address.
 
 Workers sharing an address share a `(host, egress_group)` budget. `take`
-reserves its next slot, `refused` doubles the gap after a 429, and `succeeded`
-reduces the gap toward the `ingest_host_pace_seconds` floor in app_config.
+reserves its next slot, `refused` holds the address off after a 429, and
+`succeeded` reduces the gap toward the `ingest_host_pace_seconds` floor in
+app_config.
+
+A refusal answers two questions, kept apart. How long to hold off: the
+host's Retry-After when it says one, else a cooldown that doubles with each
+refusal since the last success (`refused_streak`), up to
+host_pace_cap_seconds, so an address shut out of a host is probed about
+daily. And how far apart to space pulls afterwards: doubled, but never past
+that cooldown, so a host that answers again is back near its floor within a
+few pulls. Until 2026-11-30 one number did both: Workable's gap reached
+77,760 s on two addresses that it was answering, and since each success
+gave back a tenth of a gap that had to be waited out first, the way back to
+20 s was about nine days.
 An unconfigured host starts without a gap. The host key comes from
 `core.fetching.hosts.pace_key`; `JOBTRACKER_EGRESS_GROUP` names the shared
 address, with the worker name as fallback.
@@ -11,8 +23,10 @@ address, with the worker name as fallback.
 from __future__ import annotations
 
 import datetime
+import email.utils
 import os
 import socket
+from typing import Any
 
 from api import db
 
@@ -22,8 +36,8 @@ EGRESS_GROUP = (
     or socket.gethostname()
 )
 
-# A refusal opens at least this gap. No gap grows past host_pace_cap_seconds
-# in app_config.
+# The first refusal's cooldown, doubled by each further one before a success.
+# No cooldown grows past host_pace_cap_seconds in app_config.
 REFUSED_MIN_SECONDS = 30.0
 # How much of the gap a success gives back. 0.9 takes a 30 s gap to under
 # 5 s in twenty good pulls and never below the floor.
@@ -70,15 +84,40 @@ def take(host: str, egress: str | None = None) -> datetime.datetime | None:
     return row["next_allowed_at"] if row else None
 
 
-def refused(host: str, egress: str | None = None) -> datetime.datetime:
-    """The host said too many: double the gap (at least REFUSED_MIN, at most
-    host_pace_cap_seconds) and hold this address off until it has passed."""
+def retry_after(response: Any) -> float | None:
+    """The seconds a refusal's Retry-After header asks for, as a number of
+    seconds or an HTTP date; None when it names neither."""
+    value = (getattr(response, "headers", None) or {}).get("Retry-After")
+    if not value:
+        return None
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        pass
+    try:
+        when = email.utils.parsedate_to_datetime(value)
+    except TypeError, ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=datetime.UTC)
+    return max(0.0, (when - datetime.datetime.now(datetime.UTC)).total_seconds())
+
+
+def refused(
+    host: str, egress: str | None = None, retry_after: float | None = None
+) -> datetime.datetime:
+    """The host said too many: hold this address off for the host's
+    Retry-After, or else for a cooldown doubled by each refusal since the
+    last success, and widen the spacing of later pulls no further than that
+    cooldown. The expressions read the row as it was before this refusal."""
+    cooldown = """GREATEST(COALESCE(%(retry)s, 0),
+                           LEAST(%(cap)s, %(min)s * power(2, LEAST(refused_streak, 30))))"""
     row = db.query_one(
-        """
+        f"""
         UPDATE host_budget
-           SET pace_seconds = LEAST(%(cap)s, GREATEST(pace_seconds * 2, %(min)s)),
-               next_allowed_at = now() + make_interval(
-                   secs => LEAST(%(cap)s, GREATEST(pace_seconds * 2, %(min)s))),
+           SET next_allowed_at = now() + make_interval(secs => {cooldown}),
+               pace_seconds = LEAST({cooldown}, GREATEST(pace_seconds * 2, %(min)s)),
+               refused_streak = refused_streak + 1,
                refused = refused + 1, updated_at = now()
          WHERE host = %(h)s AND egress_group = %(e)s
         RETURNING next_allowed_at
@@ -88,11 +127,14 @@ def refused(host: str, egress: str | None = None) -> datetime.datetime:
             "e": egress or EGRESS_GROUP,
             "cap": float(db.get_config("host_pace_cap_seconds")),
             "min": REFUSED_MIN_SECONDS,
+            "retry": retry_after,
         },
     )
     if row:
         return row["next_allowed_at"]
-    return datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=REFUSED_MIN_SECONDS)
+    return datetime.datetime.now(datetime.UTC) + datetime.timedelta(
+        seconds=max(retry_after or 0.0, REFUSED_MIN_SECONDS)
+    )
 
 
 # A refusal count with no success behind it is a block, not a pace: hetzner
@@ -118,7 +160,7 @@ def succeeded(host: str, egress: str | None = None) -> None:
         """
         UPDATE host_budget
            SET pace_seconds = GREATEST(%(floor)s, pace_seconds * %(decay)s),
-               ok = ok + 1, updated_at = now()
+               refused_streak = 0, ok = ok + 1, updated_at = now()
          WHERE host = %(h)s AND egress_group = %(e)s
         """,
         {"h": host, "e": egress or EGRESS_GROUP, "floor": floor_for(host), "decay": DECAY},

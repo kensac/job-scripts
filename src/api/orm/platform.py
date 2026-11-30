@@ -90,6 +90,9 @@ class HostBudget(Base):
     next_allowed_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
     ok: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
     refused: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    # Refusals since the last success, which the cooldown after the next one
+    # doubles with (api.hosts.refused).
+    refused_streak: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     updated_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 
 

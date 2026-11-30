@@ -47,9 +47,9 @@ def read_form(url: str) -> list[dict[str, Any]] | None:
     try:
         questions = forms.fetch(url)
     except Exception as exc:
-        status = getattr(getattr(exc, "response", None), "status_code", None)
-        if status == 429:
-            hosts.refused(host)
+        response = getattr(exc, "response", None)
+        if getattr(response, "status_code", None) == 429:
+            hosts.refused(host, retry_after=hosts.retry_after(response))
             raise Deferred(hosts.soon()) from exc
         store_form(url, None, error=str(exc))
         raise

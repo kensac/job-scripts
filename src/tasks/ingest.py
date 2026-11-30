@@ -427,7 +427,7 @@ async def _pull(task_id: int, source: dict[str, Any], host: str) -> tuple[list[J
             # address the host is not refusing takes it. Holding the pull
             # until the refused address reopened kept work waiting on the one
             # address that could not do it (hetzner, 0 for 18, 2026-09-06).
-            hosts.refused(host)
+            hosts.refused(host, retry_after=hosts.retry_after(response))
             raise Deferred(hosts.soon()) from exc
         if getattr(response, "status_code", None) == 403 and refused_here(task_id, source["name"]):
             raise Deferred(hosts.soon()) from exc
