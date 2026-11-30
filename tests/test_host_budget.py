@@ -4,6 +4,7 @@ the fleet learns from refusals, and a pull that waits without failing."""
 from __future__ import annotations
 
 import datetime
+import email.utils
 
 import pytest
 import requests
@@ -59,8 +60,8 @@ def test_a_slot_is_taken_once_per_gap_and_the_gap_learns():
     assert opens is not None and opens > datetime.datetime.now(datetime.UTC)
     # Another address has its own clock.
     assert hosts.take("apply.workable.com", "b") is None
-    # A refusal doubles the gap and holds the address off; a success narrows
-    # it, never below the floor.
+    # A refusal after an answer doubles the gap and holds the address off; a
+    # success narrows it, never below the floor.
     hosts.refused("apply.workable.com", "a")
     assert _budget("apply.workable.com", "a")["pace_seconds"] == 40
     for _ in range(30):
@@ -70,10 +71,85 @@ def test_a_slot_is_taken_once_per_gap_and_the_gap_learns():
     # An unpaced host that gets refused starts at the minimum gap, capped.
     hosts.refused("api.ashbyhq.com", "a")
     assert _budget("api.ashbyhq.com", "a")["pace_seconds"] == hosts.REFUSED_MIN_SECONDS
+    # Refused again and again with no answer between: the hold climbs to the
+    # cap, and the spacing stays what the first refusal made it.
     write_config("host_pace_cap_seconds", 900)
     for _ in range(10):
         hosts.refused("api.ashbyhq.com", "a")
-    assert _budget("api.ashbyhq.com", "a")["pace_seconds"] == 900
+    assert _closed_for("api.ashbyhq.com", "a") == pytest.approx(900, abs=5)
+    assert _budget("api.ashbyhq.com", "a")["pace_seconds"] == hosts.REFUSED_MIN_SECONDS
+
+
+def _closed_for(host, egress):
+    b = _budget(host, egress)
+    return (b["next_allowed_at"] - datetime.datetime.now(datetime.UTC)).total_seconds()
+
+
+def test_refusals_without_a_success_climb_to_the_cap_and_a_success_resets_them():
+    """A host shut out keeps being probed about daily, and its spacing is the
+    one it had when the refusals began; once it answers it is paced as
+    before, not after waiting out every gap the refusals grew."""
+    write_config("ingest_host_pace_seconds", {"apply.workable.com": 20})
+    write_config("host_pace_cap_seconds", 86400)
+    hosts.take("apply.workable.com", "a")
+    for n in range(1, 20):
+        hosts.refused("apply.workable.com", "a")
+        expected = min(86400, hosts.REFUSED_MIN_SECONDS * 2 ** (n - 1))
+        assert _closed_for("apply.workable.com", "a") == pytest.approx(expected, abs=5)
+    assert _budget("apply.workable.com", "a")["pace_seconds"] == 40
+
+    hosts.succeeded("apply.workable.com", "a")
+    assert _budget("apply.workable.com", "a")["pace_seconds"] == 36
+    hosts.refused("apply.workable.com", "a")
+    assert _closed_for("apply.workable.com", "a") == pytest.approx(hosts.REFUSED_MIN_SECONDS, abs=5)
+
+
+def test_a_host_that_wants_wider_spacing_gets_it():
+    """Refused after answering, again and again: the spacing keeps doubling
+    until the host stops refusing."""
+    write_config("ingest_host_pace_seconds", {"apply.workable.com": 20})
+    hosts.take("apply.workable.com", "a")
+    paces = []
+    for _ in range(4):
+        hosts.succeeded("apply.workable.com", "a")
+        hosts.refused("apply.workable.com", "a")
+        paces.append(_budget("apply.workable.com", "a")["pace_seconds"])
+    # Each round gives back a tenth on the success and doubles on the refusal.
+    assert paces == pytest.approx([40, 72, 129.6, 233.28])
+
+
+def test_a_retry_after_holds_off_no_longer_than_the_cap():
+    write_config("host_pace_cap_seconds", 900)
+    hosts.take("apply.workable.com", "a")
+    hosts.refused("apply.workable.com", "a", retry_after=10**9)
+    assert _closed_for("apply.workable.com", "a") == pytest.approx(900, abs=5)
+
+
+def test_a_retry_after_sets_the_cooldown_and_not_the_spacing():
+    write_config("ingest_host_pace_seconds", {"apply.workable.com": 20})
+    hosts.take("apply.workable.com", "a")
+    hosts.refused("apply.workable.com", "a", retry_after=600)
+    assert _closed_for("apply.workable.com", "a") == pytest.approx(600, abs=5)
+    # The host asked for one wait, not for every later pull to wait as long.
+    assert _budget("apply.workable.com", "a")["pace_seconds"] == 40
+
+
+@pytest.mark.parametrize(
+    ("header", "seconds"),
+    [("120", 120.0), ("0", 0.0), ("soon", None), ("inf", None), (None, None)],
+)
+def test_retry_after_reads_seconds(header, seconds):
+    response = requests.Response()
+    if header is not None:
+        response.headers["Retry-After"] = header
+    assert hosts.retry_after(response) == seconds
+
+
+def test_retry_after_reads_an_http_date():
+    response = requests.Response()
+    when = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=300)
+    response.headers["Retry-After"] = email.utils.format_datetime(when, usegmt=True)
+    assert hosts.retry_after(response) == pytest.approx(300, abs=5)
 
 
 def test_the_claim_skips_a_throttled_host_and_a_task_that_is_not_due(f):
