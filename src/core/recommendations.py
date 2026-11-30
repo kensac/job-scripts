@@ -70,8 +70,8 @@ class JobIdentity:
     folded into: Google's Software Engineer, Knowledge Catalog for AI held 29
     roles of 26 titles, among them security, privacy and data engineers. A
     folded posting is hidden from the list, so a copy is held to the same
-    employer and the same title as well. On that pool (8,444 postings) this
-    folded 1,112 postings rather than 2,037; of the folds whose titles differ
+    employer and the same title as well. On that pool (8,442 postings) this
+    folded 1,135 postings rather than 2,037; of the folds whose titles differ
     as written, a sample of 40 read as one job each ("Sr" and "Senior", a
     dash, "Remote (Boston)" and "Remote (Seattle)", "Summer 2027")."""
 
