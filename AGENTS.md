@@ -25,12 +25,18 @@ These are instructions, not history. Follow them.
    explicitly authorised for a specific operation.
 6. **Never send an authenticated request to the production API.** Any
    authenticated request auto-provisions a user row, which is a write.
+7. **Merge only through the merge queue.** Label the pull request
+   `ready-to-merge`; never `gh pr merge` it, with or without `--admin`. A
+   direct merge passes branch protection whenever the branch happens to be
+   current, so nothing stops it but this rule. The one exception and the
+   queue's commands are in
+   [working-agreement.md](docs/agents/working-agreement.md), "Merging".
 
 ## Topic documents
 
 | Read this | Before you |
 |---|---|
-| [working-agreement.md](docs/agents/working-agreement.md) | Take a task, own a feature, or coordinate with another agent |
+| [working-agreement.md](docs/agents/working-agreement.md) | Take a task, own a feature, coordinate with another agent, or merge a pull request |
 | [engineering-standards.md](docs/agents/engineering-standards.md) | Write or change any code |
 | [config-registry.md](docs/agents/config-registry.md) | Change a persisted app setting or its validation |
 | [data-and-truth.md](docs/agents/data-and-truth.md) | Put a number, a state, or an inference in front of a person |
