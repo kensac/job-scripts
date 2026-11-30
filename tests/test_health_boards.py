@@ -213,6 +213,27 @@ def test_a_quiet_day_of_one_companys_own_pages_is_not_a_broken_resolver():
     assert _kinds() == {("resolver_bypassed", "greenhouse")}
 
 
+def test_a_break_shows_through_a_day_of_pages_the_api_never_served():
+    for i in range(60):
+        _content(f"https://job-boards.greenhouse.io/x/jobs/{i}", "ats text", 40)
+    for i in range(20):
+        _content(f"https://maker.example/careers?gh_jid={i}", "static", 40)
+    for i in range(40):
+        _content(f"https://job-boards.greenhouse.io/x/jobs/today{i}", "scraped", 2)
+    for i in range(60):
+        _content(f"https://maker.example/careers?gh_jid=today{i}", "static", 2)
+    assert _kinds() == {("resolver_bypassed", "greenhouse")}
+
+
+def test_workday_tenants_are_one_site():
+    """Each tenant is its own host, and none has a week of fetches alone."""
+    for i in range(30):
+        for n in range(4):
+            _content(f"https://t{i}.wd5.myworkdayjobs.com/job/{n}", "ats text", 40)
+        _content(f"https://T{i}.wd5.myworkdayjobs.com/job/today", "scraped", 2)
+    assert _kinds() == {("resolver_bypassed", "workday")}
+
+
 def test_every_new_kind_says_what_its_subject_is():
     assert health.subject_kind_for("ingest_failing") == "source"
     assert health.subject_kind_for("source_feed_empty") == "source"
