@@ -52,10 +52,11 @@ def has_filter(user_id: int) -> bool:
     return db.query_one(f"SELECT 1 FROM ({_ENABLED}) ef", params(user_id)) is not None
 
 
-def _fold(vectors: Any) -> list[int | None]:
+def _fold(vectors: Any, identities: list[recommendations.JobIdentity]) -> list[int | None]:
     """For each posting in rank order, the index of the posting above it it
-    is a near copy of (core.recommendations.NEAR_COPY), or None: the first
-    such posting that is not itself folded, so each job is one row."""
+    is a copy of, or None: the first such posting that is not itself folded,
+    so each job is one row. A copy has near text (core.recommendations.
+    NEAR_COPY) and is the same job (JobIdentity)."""
     import numpy as np
 
     n = len(vectors)
@@ -69,7 +70,7 @@ def _fold(vectors: Any) -> list[int | None]:
                 continue
             later = np.nonzero(sims[row, i + 1 :] >= recommendations.NEAR_COPY)[0] + i + 1
             for j in later:
-                if copy_of[j] is None:
+                if copy_of[j] is None and identities[i].same_job(identities[j]):
                     copy_of[j] = i
     return copy_of
 
@@ -85,7 +86,10 @@ def compute(user_id: int, run_id: int, window_days: int) -> dict[str, int]:
     )
     if not rows:
         return {"postings": 0, "rows": 0}
-    copy_of = _fold(np.array([r["embedding"] for r in rows], dtype=np.float32))
+    copy_of = _fold(
+        np.array([r["embedding"] for r in rows], dtype=np.float32),
+        [recommendations.JobIdentity.of_row(r) for r in rows],
+    )
     ids = [r["id"] for r in rows]
     with db.transaction():
         db.execute("DELETE FROM recommended_postings WHERE user_id = %s", (user_id,))
@@ -161,7 +165,9 @@ ORDER BY rp.rank
 """
 
 # The rows of the person's ranking nearest to the posting %(job_id)s, less
-# its near copies and itself, after (%(after_distance)s, %(after_id)s).
+# the row it is folded into (its own, or the one it is a copy of), after
+# (%(after_distance)s, %(after_id)s). Another row is another job however near
+# its text: the fold decided that.
 SIMILAR = f"""
 WITH target AS (
     SELECT pe.embedding FROM jobs t JOIN posting_embeddings pe ON pe.url = t.url
@@ -176,7 +182,9 @@ near AS (
     CROSS JOIN target
     WHERE rp.user_id = %(user_id)s AND rp.copy_of IS NULL AND {_STILL}
       AND j.id <> %(job_id)s
-      AND 1 - (pe.embedding <=> target.embedding) < %(near_copy)s
+      AND j.id IS DISTINCT FROM (
+          SELECT copy_of FROM recommended_postings
+          WHERE user_id = %(user_id)s AND job_id = %(job_id)s)
 ),
 r AS (SELECT near.*, count(*) OVER () AS total FROM near)
 SELECT * FROM r
