@@ -40,17 +40,19 @@ _LISTING_WORDS = frozenset({"remote", "hybrid", "onsite", "united", "states", "u
 # a title word.
 _SEASON = r"(?:summer|fall|autumn|winter|spring)"
 _INTAKE = re.compile(rf"\b(?:{_SEASON}\s*[-/,]?\s*)?20\d\d(?:\s*[-/,]?\s*{_SEASON})?\b")
-# What separates a title's parts, a spaced hyphen or dash (U+2012 to U+2015)
-# among them: "Engineer - Remote (Boston)", "Engineer | Acme", "Engineer,
-# Platform".
-_SEPARATOR = re.compile(r"\s[-\u2012-\u2015|]\s|[(),|\[\]]")
+# What separates a title's parts: "Engineer - Remote (Boston)", "Engineer |
+# Acme", "Engineer, Platform". Dashes are hyphens by then (_ascii).
+_SEPARATOR = re.compile(r"\s[-|]\s|[(),|\[\]]")
+# Figure dash to horizontal bar, which ASCII folding would otherwise drop.
+_DASHES = re.compile("[\u2012-\u2015]")
 # One word spelled two ways for one job ("Software Engineering Intern" on one
 # board, "Software Engineer Intern" on another).
 _SAME_WORD = {"engineering": "engineer", "internship": "intern", "sr": "senior", "jr": "junior"}
 
 
 def _ascii(text: str) -> str:
-    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    text = _DASHES.sub("-", unicodedata.normalize("NFKD", text))
+    text = text.encode("ascii", "ignore").decode().lower()
     return re.sub(r"on-site", "onsite", text)
 
 

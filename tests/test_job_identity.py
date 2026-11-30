@@ -42,6 +42,10 @@ from core.recommendations import JobIdentity
         ),
         # Punctuation, and one word spelled two ways.
         (
+            ("Acme", "Associate Software Engineer \u2013 Remote", []),
+            ("Acme", "Associate Software Engineer", []),
+        ),
+        (
             (
                 "State Street",
                 "Agentic AI Engineering, Technology Intern - Full-time Internship (Jan - June 2027)",
