@@ -185,6 +185,55 @@ def test_similar_postings_leave_out_the_fold(client, admin_headers, f):
     assert [n["job_id"] for n in body["nodes"]] == [sibling, near, far]
 
 
+def test_similar_leaves_out_copies_of_a_posting_outside_the_ranking(client, admin_headers, f):
+    """A posting the person applied to is not in their ranking, and its
+    repost, which is, is no other job."""
+    admin = _admin_id()
+    applied = _posting(f, "applied", {0: 1.0}, title="Data Engineer")
+    db.execute(
+        "INSERT INTO applications (user_id, job_id, company_name, title) "
+        "VALUES (%s, %s, 'Acme', 'Data Engineer')",
+        (admin, applied),
+    )
+    _posting(f, "repost", {0: 1.0, 1: 0.01}, title="Data Engineer - Remote")
+    sibling = _posting(f, "sibling", {0: 0.97, 1: 0.03}, title="Privacy Engineer")
+    _taste(admin, {0: 1.0})
+    _rank(admin)
+    body = client.get(f"/v1/user/jobs/{applied}/similar", headers=admin_headers).json()
+    assert [n["job_id"] for n in body["nodes"]] == [sibling]
+
+
+def test_applied_copy_reaches_past_a_nearer_sibling(client, admin_headers, f):
+    """The nearest application is another role; a farther one is this job."""
+    admin = _admin_id()
+    for name, weights, title in (
+        ("applied sibling", {0: 1.0}, "Security Engineer"),
+        ("applied job", {0: 0.96, 1: 0.28}, "Data Engineer"),
+    ):
+        job = _posting(f, name, weights, title=title)
+        db.execute(
+            "INSERT INTO applications (user_id, job_id, company_name, title) "
+            "VALUES (%s, %s, 'Acme', %s)",
+            (admin, job, title),
+        )
+    repost = _posting(f, "repost", {0: 0.99, 1: 0.1}, title="Data Engineer")
+    _taste(admin, {0: 1.0})
+    _rank(admin)
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    node = next(n for n in body["nodes"] if n["job_id"] == repost)
+    assert node["like"]["title"] == "Security Engineer"
+    assert node["applied_copy"] is True
+
+
+def test_a_copy_of_a_folded_posting_joins_its_row(f):
+    """h, i and j are one job; j is near i but not h, and i is folded into h."""
+    import numpy as np
+
+    vectors = np.array([[1.0, 0.0], [0.95, 0.31], [0.82, 0.57]], dtype=np.float32)
+    one = recommendations.JobIdentity.of("Acme", "Data Engineer")
+    assert for_you._fold(vectors, [one, one, one]) == [None, 0, 0]
+
+
 def test_a_failed_fit_says_why(client, admin_headers):
     client.get("/v1/user/recommendations", headers=admin_headers)
     db.execute(

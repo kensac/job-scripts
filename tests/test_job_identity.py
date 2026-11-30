@@ -28,6 +28,18 @@ from core.recommendations import JobIdentity
             ("Oracle", "Principal Engineer (Nashville, TN)", ["Nashville, TN, USA"]),
             ("Oracle", "Principal Engineer", ["Nashville, TN, USA"]),
         ),
+        (
+            ("Jobgether", "Principal Engineer - Remote (Boston)", ["Boston, MA"]),
+            ("Jobgether", "Principal Engineer - Remote (Atlanta)", ["Atlanta, GA"]),
+        ),
+        (
+            ("Applied Materials", "2027 Spring Software Engineer Co-op - Billerica - MA", []),
+            ("Applied Materials", "2027 Spring Software Engineer Co-op (Billerica, MA)", []),
+        ),
+        (
+            ("Paccar", "Vehicle Software Integration Engineer Intern", []),
+            ("Paccar", "2027 Spring Internship: Vehicle Software Integration Engineer", []),
+        ),
         # Punctuation, and one word spelled two ways.
         (
             (
@@ -93,6 +105,26 @@ def test_one_job(a, b):
         (
             ("Walmart", "Software Engineer II", []),
             ("Walmart", "Software Engineer III", []),
+        ),
+        # Two intakes.
+        (
+            ("Acme", "Software Engineer Intern - Summer 2026", []),
+            ("Acme", "Software Engineer Intern - Summer 2027", []),
+        ),
+        (
+            ("Acme", "Software Engineer Co-op - Fall 2027", []),
+            ("Acme", "Software Engineer Co-op - Spring 2027", []),
+        ),
+        # A season alone, or a place name inside a title part that says more,
+        # is the job's.
+        (("Acme", "Java Spring Developer", []), ("Acme", "Java Developer", [])),
+        (
+            ("Acme", "Mobile Software Engineer", ["Mobile, AL"]),
+            ("Acme", "Software Engineer", ["Mobile, AL"]),
+        ),
+        (
+            ("Acme", "Lead Engineer", ["Lead, SD"]),
+            ("Acme", "Engineer", ["Lead, SD"]),
         ),
         # One title at two employers.
         (("PayPal", "Staff Software Engineer", []), ("Visa", "Staff Software Engineer", [])),

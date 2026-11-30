@@ -31,34 +31,30 @@ NEAR_COPY = 0.922
 _LEGAL_FORMS = frozenset(
     {"inc", "llc", "ltd", "corp", "corporation", "co", "company", "limited", "plc", "gmbh", "the"}
 )
-# Words a board adds to one listing of a title and not another: where and how
-# the job is worked, and which intake it is for. A posting's own places are
-# read from its locations.
-_LISTING_WORDS = frozenset(
-    {
-        "remote",
-        "hybrid",
-        "onsite",
-        "united",
-        "states",
-        "usa",
-        "us",
-        "summer",
-        "fall",
-        "autumn",
-        "winter",
-        "spring",
-    }
-)
-_YEAR = re.compile(r"^20\d\d$")
+# Words a board adds to one listing of a title and not another: how the job
+# is worked, and where, beside the places a posting's own locations name.
+_LISTING_WORDS = frozenset({"remote", "hybrid", "onsite", "united", "states", "usa", "us"})
+# The intake a title names ("Summer 2027", "2027 Spring", "2027"). Two
+# listings that name different intakes are two jobs; one that names none is
+# the same job listed without it. A season alone ("Java Spring Developer") is
+# a title word.
+_SEASON = r"(?:summer|fall|autumn|winter|spring)"
+_INTAKE = re.compile(rf"\b(?:{_SEASON}\s*[-/,]?\s*)?20\d\d(?:\s*[-/,]?\s*{_SEASON})?\b")
+# What separates a title's parts: "Engineer - Remote (Boston)", "Engineer |
+# Acme", "Engineer, Platform".
+_SEPARATOR = re.compile(r"\s[-\u2013\u2014|]\s|[(),|\[\]]")
 # One word spelled two ways for one job ("Software Engineering Intern" on one
 # board, "Software Engineer Intern" on another).
 _SAME_WORD = {"engineering": "engineer", "internship": "intern", "sr": "senior", "jr": "junior"}
 
 
-def _words(text: str) -> list[str]:
+def _ascii(text: str) -> str:
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
-    return re.findall(r"[a-z0-9]+", re.sub(r"on-site", "onsite", text))
+    return re.sub(r"on-site", "onsite", text)
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", _ascii(text))
 
 
 @dataclass(frozen=True)
@@ -81,21 +77,25 @@ class JobIdentity:
 
     company: frozenset[str]
     title: frozenset[str]
+    intake: frozenset[str]
 
     @classmethod
     def of(cls, company: str, title: str, locations: Iterable[str] = ()) -> JobIdentity:
+        """A part of the title made only of places, work arrangement and the
+        company's name is the listing's, not the job's ("- Remote (Boston)",
+        "(Nashville, TN)", "| Acme"); such a word inside a part that says more
+        is the job's ("Mobile Software Engineer" in Mobile, AL)."""
         name = frozenset(_words(company))
-        places = {w for place in locations for w in _words(place)}
+        listing = name | _LISTING_WORDS | {w for place in locations for w in _words(place)}
+        text = _ascii(title)
+        intake = frozenset(w for m in _INTAKE.finditer(text) for w in _words(m.group()))
+        parts = [_words(part) for part in _SEPARATOR.split(_INTAKE.sub(" ", text))]
         return cls(
             company=name - _LEGAL_FORMS,
             title=frozenset(
-                _SAME_WORD.get(w, w)
-                for w in _words(title)
-                if w not in name
-                and w not in places
-                and w not in _LISTING_WORDS
-                and not _YEAR.match(w)
+                _SAME_WORD.get(w, w) for part in parts if not set(part) <= listing for w in part
             ),
+            intake=intake,
         )
 
     @classmethod
@@ -105,10 +105,11 @@ class JobIdentity:
     def same_job(self, other: JobIdentity) -> bool:
         """One employer, named in full by one and in part by the other
         ("Garmin" and "Garmin International, Inc."), and one title once its
-        listing words are set aside."""
+        listing's own parts are set aside, for one intake or one left unnamed."""
         return (
             bool(self.title)
             and self.title == other.title
+            and (not self.intake or not other.intake or self.intake == other.intake)
             and bool(self.company)
             and bool(other.company)
             and (self.company <= other.company or other.company <= self.company)
@@ -139,16 +140,32 @@ def pool_sql(gate: str, kept: str) -> LiteralString:
     )
 
 
+def applied_near_sql() -> LiteralString:
+    """For each of %(urls)s, the person's applications whose text is near it
+    (%(near_copy)s and above), for JobIdentity to say which is the same job.
+    The nearest is not enough: a sibling role at the same company can be
+    nearer than the job's own earlier listing."""
+    return """
+        SELECT n.url, aj.title, aj.company, aj.locations
+        FROM unnest(%(urls)s::text[]) AS n(url)
+        JOIN posting_embeddings pe ON pe.url = n.url
+        JOIN applications a ON a.user_id = %(user_id)s AND a.dismissed_at IS NULL
+        JOIN jobs aj ON aj.id = a.job_id
+        JOIN posting_embeddings ape ON ape.url = aj.url
+        WHERE 1 - (pe.embedding <=> ape.embedding) >= %(near_copy)s
+    """
+
+
 def nearest_application_sql() -> LiteralString:
     """For each of %(urls)s, the person's application it is nearest to, and
     the cosine similarity between them."""
     return """
-        SELECT n.url, near.job_id, near.title, near.company, near.locations,
+        SELECT n.url, near.job_id, near.title, near.company,
                1 - (pe.embedding <=> near.embedding) AS similarity
         FROM unnest(%(urls)s::text[]) AS n(url)
         JOIN posting_embeddings pe ON pe.url = n.url
         CROSS JOIN LATERAL (
-            SELECT aj.id AS job_id, aj.title, aj.company, aj.locations, ape.embedding
+            SELECT aj.id AS job_id, aj.title, aj.company, ape.embedding
             FROM applications a
             JOIN jobs aj ON aj.id = a.job_id
             JOIN posting_embeddings ape ON ape.url = aj.url

@@ -4185,7 +4185,7 @@
     "/v1/user/recommendations": {
       "get": {
         "summary": "Recommendations Page",
-        "description": "The person's recent tech postings they have not touched, held to their\nboard's conditions (api.for_you.GATE), best match first: each with the\napplication it is nearest to, whether it is a near copy of one, what\ntheir enabled filters said, and its own near copies folded in. Read from\nthe person's computed ranking (tasks.for_you); total_count counts its\nrows.",
+        "description": "The person's recent tech postings they have not touched, held to their\nboard's conditions (api.for_you.GATE), best match first: each with the\napplication it is nearest to, whether it is a copy of one, what their\nenabled filters said, and its own copies folded in. Read from\nthe person's computed ranking (tasks.for_you); total_count counts its\nrows.",
         "operationId": "recommendations_page_v1_user_recommendations_get",
         "parameters": [
           {
@@ -4358,7 +4358,7 @@
     "/v1/user/jobs/{job_id}/similar": {
       "get": {
         "summary": "Similar Postings",
-        "description": "The rows of the person's ranking nearest to one posting, less the row\nit is folded into, nearest first.",
+        "description": "The rows of the person's ranking nearest to one posting, less its\ncopies (near text and the same job, core.recommendations.JobIdentity),\nnearest first. Another row however near is another job, so it is listed.",
         "operationId": "similar_postings_v1_user_jobs__job_id__similar_get",
         "parameters": [
           {
