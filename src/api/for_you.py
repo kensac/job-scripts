@@ -52,10 +52,11 @@ def has_filter(user_id: int) -> bool:
     return db.query_one(f"SELECT 1 FROM ({_ENABLED}) ef", params(user_id)) is not None
 
 
-def _fold(vectors: Any) -> list[int | None]:
-    """For each posting in rank order, the index of the posting above it it
-    is a near copy of (core.recommendations.NEAR_COPY), or None: the first
-    such posting that is not itself folded, so each job is one row."""
+def _fold(vectors: Any, identities: list[recommendations.JobIdentity]) -> list[int | None]:
+    """For each posting in rank order, the index of the row above it it is a
+    copy of, or None, so each job is one row. A copy has near text
+    (core.recommendations.NEAR_COPY) and is the same job (JobIdentity); a copy
+    of a folded posting joins that posting's row."""
     import numpy as np
 
     n = len(vectors)
@@ -65,12 +66,11 @@ def _fold(vectors: Any) -> list[int | None]:
         sims = unit[start : start + _BLOCK] @ unit.T
         for row in range(sims.shape[0]):
             i = start + row
-            if copy_of[i] is not None:
-                continue
+            head = i if copy_of[i] is None else copy_of[i]
             later = np.nonzero(sims[row, i + 1 :] >= recommendations.NEAR_COPY)[0] + i + 1
             for j in later:
-                if copy_of[j] is None:
-                    copy_of[j] = i
+                if copy_of[j] is None and identities[i].same_job(identities[j]):
+                    copy_of[j] = head
     return copy_of
 
 
@@ -85,7 +85,10 @@ def compute(user_id: int, run_id: int, window_days: int) -> dict[str, int]:
     )
     if not rows:
         return {"postings": 0, "rows": 0}
-    copy_of = _fold(np.array([r["embedding"] for r in rows], dtype=np.float32))
+    copy_of = _fold(
+        np.array([r["embedding"] for r in rows], dtype=np.float32),
+        [recommendations.JobIdentity.of_row(r) for r in rows],
+    )
     ids = [r["id"] for r in rows]
     with db.transaction():
         db.execute("DELETE FROM recommended_postings WHERE user_id = %s", (user_id,))
@@ -152,6 +155,19 @@ WHERE rp.user_id = %(user_id)s AND rp.copy_of IS NULL AND {_STILL}
   AND (NOT %(kept_only)s OR rp.kept)
 """
 
+# The rows of the person's ranking whose text is near the posting
+# %(job_id)s (%(near_copy)s and above), for JobIdentity to say which are copies.
+NEAR_ROWS = f"""
+SELECT j.id, j.company, j.title, j.locations
+FROM jobs t
+JOIN posting_embeddings tp ON tp.url = t.url
+JOIN recommended_postings rp ON rp.user_id = %(user_id)s AND rp.copy_of IS NULL
+JOIN jobs j ON j.id = rp.job_id
+JOIN posting_embeddings pe ON pe.url = j.url
+WHERE t.id = %(job_id)s AND j.id <> t.id AND {_STILL}
+  AND 1 - (pe.embedding <=> tp.embedding) >= %(near_copy)s
+"""
+
 # The copies folded into each of %(ids)s, best ranked first.
 COPIES = f"""
 SELECT rp.copy_of, j.id, j.url, j.company, j.title, j.locations
@@ -161,7 +177,7 @@ ORDER BY rp.rank
 """
 
 # The rows of the person's ranking nearest to the posting %(job_id)s, less
-# its near copies and itself, after (%(after_distance)s, %(after_id)s).
+# itself and %(copies)s, after (%(after_distance)s, %(after_id)s).
 SIMILAR = f"""
 WITH target AS (
     SELECT pe.embedding FROM jobs t JOIN posting_embeddings pe ON pe.url = t.url
@@ -175,8 +191,7 @@ near AS (
     LEFT JOIN job_comp c ON c.url = j.url
     CROSS JOIN target
     WHERE rp.user_id = %(user_id)s AND rp.copy_of IS NULL AND {_STILL}
-      AND j.id <> %(job_id)s
-      AND 1 - (pe.embedding <=> target.embedding) < %(near_copy)s
+      AND j.id <> %(job_id)s AND j.id <> ALL(%(copies)s::bigint[])
 ),
 r AS (SELECT near.*, count(*) OVER () AS total FROM near)
 SELECT * FROM r

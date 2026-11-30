@@ -70,13 +70,14 @@ class Recommendation(BaseModel):
     # The share of the person's pool this posting ranks above.
     match: float
     like: LikeApplication | None
-    # A near copy of something the person applied to (core.recommendations.NEAR_COPY).
+    # A copy of something the person applied to: near text
+    # (core.recommendations.NEAR_COPY) and the same job (JobIdentity).
     applied_copy: bool
     # What the person's enabled filters said: every one kept it, or not all
     # of them have judged it yet; None when they have none switched on.
     filter: Literal["kept", "unchecked"] | None
-    # Its near copies ranked below it in the pool, folded into this row: a
-    # posting with a near copy ranked above it is never a row of its own.
+    # Its copies ranked below it in the pool, folded into this row: a posting
+    # with a copy ranked above it is never a row of its own (api.for_you).
     copies: list[Copy]
 
 
@@ -201,7 +202,7 @@ def _ranking(user_id: int, model: TasteModel) -> bool:
 
 
 def _copies_by_posting(ids: list[int], params: dict[str, Any]) -> dict[int, list[Copy]]:
-    """The near copies folded into each ranked posting on the page, by its id."""
+    """The copies folded into each ranked posting on the page, by its id."""
     copies: dict[int, list[Copy]] = {}
     for c in db.query(for_you.COPIES, {**params, "ids": ids}) if ids else []:
         copies.setdefault(c["copy_of"], []).append(
@@ -228,11 +229,28 @@ def _nearest_applications(urls: list[str], user_id: int) -> dict[str, dict[str, 
     }
 
 
+def _applied_copies(rows: list[dict[str, Any]], user_id: int) -> set[str]:
+    """The urls of the postings on the page that are a copy of an application:
+    near text and the same job (core.recommendations.JobIdentity)."""
+    if not rows:
+        return set()
+    by_url = {r["url"]: recommendations.JobIdentity.of_row(r) for r in rows}
+    return {
+        a["url"]
+        for a in db.query(
+            recommendations.applied_near_sql(),
+            {"urls": list(by_url), "user_id": user_id, "near_copy": recommendations.NEAR_COPY},
+        )
+        if by_url[a["url"]].same_job(recommendations.JobIdentity.of_row(a))
+    }
+
+
 def _recommendation(
     row: dict[str, Any],
     like: dict[str, Any] | None,
     copies: list[Copy],
     *,
+    applied_copy: bool,
     has_filter: bool,
 ) -> Recommendation:
     return Recommendation(
@@ -252,7 +270,7 @@ def _recommendation(
         )
         if like
         else None,
-        applied_copy=bool(like and like["similarity"] >= recommendations.NEAR_COPY),
+        applied_copy=applied_copy,
         filter=("kept" if row["kept"] else "unchecked") if has_filter else None,
         copies=copies,
     )
@@ -267,8 +285,8 @@ def recommendations_page(
 ) -> Recommendations:
     """The person's recent tech postings they have not touched, held to their
     board's conditions (api.for_you.GATE), best match first: each with the
-    application it is nearest to, whether it is a near copy of one, what
-    their enabled filters said, and its own near copies folded in. Read from
+    application it is nearest to, whether it is a copy of one, what their
+    enabled filters said, and its own copies folded in. Read from
     the person's computed ranking (tasks.for_you); total_count counts its
     rows."""
     limit = _first(first)
@@ -295,9 +313,16 @@ def recommendations_page(
     rows = rows[:limit]
     copies = _copies_by_posting([r["id"] for r in rows], params)
     nearest = _nearest_applications([r["url"] for r in rows], user.id)
+    applied = _applied_copies(rows, user.id)
     has_filter = for_you.has_filter(user.id)
     nodes = [
-        _recommendation(r, nearest.get(r["url"]), copies.get(r["id"], []), has_filter=has_filter)
+        _recommendation(
+            r,
+            nearest.get(r["url"]),
+            copies.get(r["id"], []),
+            applied_copy=r["url"] in applied,
+            has_filter=has_filter,
+        )
         for r in rows
     ]
     total = db.query_one(for_you.ROWS, params)
@@ -321,14 +346,24 @@ def similar_postings(
     after: str | None = Query(None),
     user: AuthedUser = Depends(require_admin),
 ) -> SimilarPostings:
-    """The rows of the person's ranking nearest to one posting, less its near
-    copies, nearest first."""
+    """The rows of the person's ranking nearest to one posting, less its
+    copies (near text and the same job, core.recommendations.JobIdentity),
+    nearest first. Another row however near is another job, so it is listed."""
     limit = _first(first)
-    if not db.query_one(
-        "SELECT 1 FROM jobs j JOIN posting_embeddings pe ON pe.url = j.url WHERE j.id = %s",
+    target = db.query_one(
+        "SELECT j.company, j.title, j.locations FROM jobs j "
+        "JOIN posting_embeddings pe ON pe.url = j.url WHERE j.id = %s",
         (job_id,),
-    ):
+    )
+    if not target:
         raise refuse(404, "NOT_FOUND", "no embedded posting with that id")
+    identity = recommendations.JobIdentity.of_row(target)
+    near = {"user_id": user.id, "job_id": job_id, "near_copy": recommendations.NEAR_COPY}
+    copies = [
+        r["id"]
+        for r in db.query(for_you.NEAR_ROWS, near)
+        if identity.same_job(recommendations.JobIdentity.of_row(r))
+    ]
     query = {"q": "similar", "job": job_id}
     after_distance, after_id = decode_cursor(after, query) if after else (None, None)
     rows = db.query(
@@ -336,7 +371,7 @@ def similar_postings(
         {
             "user_id": user.id,
             "job_id": job_id,
-            "near_copy": recommendations.NEAR_COPY,
+            "copies": copies,
             "after_distance": after_distance,
             "after_id": after_id,
             "limit": limit + 1,

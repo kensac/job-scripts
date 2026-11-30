@@ -15,9 +15,17 @@ def _vector(weights: dict[int, float]) -> str:
     return "[" + ",".join(str(v) for v in values) + "]"
 
 
-def _posting(f, name: str, weights: dict[int, float], *, in_scope: bool = True) -> int:
+def _posting(
+    f,
+    name: str,
+    weights: dict[int, float],
+    *,
+    in_scope: bool = True,
+    title: str | None = None,
+    company: str = "Acme",
+) -> int:
     url = f"https://jobs.test/{name}"
-    job_id = f.make_job(url=url, title=f"Software Engineer {name}")
+    job_id = f.make_job(url=url, title=title or f"Software Engineer {name}", company=company)
     db.execute(
         "INSERT INTO posting_embeddings (url, embedding, model) VALUES (%s, %s::halfvec, 'm')",
         (url, _vector(weights)),
@@ -78,31 +86,39 @@ def test_a_model_without_a_ranking_asks_for_one(client, admin_headers, f):
 
 def test_postings_come_in_taste_order_with_why(client, admin_headers, f):
     admin = _admin_id()
-    applied = _posting(f, "applied", {0: 1.0})
+    platform = "Software Engineer, Platform"
+    applied = _posting(f, "applied", {0: 1.0}, title=platform)
     db.execute(
         "INSERT INTO applications (user_id, job_id, company_name, title) "
         "VALUES (%s, %s, 'Acme', 'Software Engineer')",
         (admin, applied),
     )
-    best = _posting(f, "best", {0: 0.9, 1: 0.1})
-    repost = _posting(f, "repost", {0: 1.0})
+    best = _posting(f, "best", {0: 0.9, 1: 0.1}, title=f"{platform} (Remote)")
+    repost = _posting(f, "repost", {0: 1.0}, title=platform)
+    # Its text is as near as the repost's, but it is another of the
+    # company's roles.
+    sibling = _posting(f, "sibling", {0: 0.95, 1: 0.05}, title="Security Engineer, Platform")
     middling = _posting(f, "middling", {0: 0.5, 1: 0.5})
     worst = _posting(f, "worst", {1: 1.0})
     _posting(f, "out of scope", {0: 1.0}, in_scope=False)
     _taste(admin, {0: 1.0})
     _rank(admin)
 
-    first = client.get("/v1/user/recommendations?first=2", headers=admin_headers).json()
-    # The best posting is a near copy of the repost ranked above it, so it is
-    # folded into the repost's row.
-    assert first["total_count"] == 3
-    assert [n["job_id"] for n in first["nodes"]] == [repost, middling]
-    repost_node = first["nodes"][0]
+    first = client.get("/v1/user/recommendations?first=3", headers=admin_headers).json()
+    # The best posting is a copy of the repost ranked above it (near text, one
+    # title once "Remote" is set aside), so it is folded into the repost's row.
+    assert first["total_count"] == 4
+    assert [n["job_id"] for n in first["nodes"]] == [repost, sibling, middling]
+    repost_node, sibling_node = first["nodes"][:2]
     assert [c["job_id"] for c in repost_node["copies"]] == [best]
     assert repost_node["applied_copy"] is True
     assert repost_node["like"]["job_id"] == applied
     assert repost_node["match"] == 1.0
     assert repost_node["filter"] is None
+    assert sibling_node["copies"] == []
+    assert sibling_node["like"]["job_id"] == applied
+    assert sibling_node["like"]["similarity"] >= recommendations.NEAR_COPY
+    assert sibling_node["applied_copy"] is False
     assert first["page_info"]["has_next_page"] is True
 
     after = first["page_info"]["end_cursor"]
@@ -151,17 +167,71 @@ def test_the_persons_filter_holds(client, admin_headers, f):
     assert [n["job_id"] for n in only["nodes"]] == [kept]
 
 
-def test_similar_postings_leave_out_near_copies(client, admin_headers, f):
+def test_similar_postings_leave_out_the_fold(client, admin_headers, f):
+    """Another row is another job however near its text, so it is listed;
+    the posting's own fold is not."""
     admin = _admin_id()
-    source = _posting(f, "source", {0: 1.0})
-    _posting(f, "copy", {0: 1.0})
+    source = _posting(f, "source", {0: 1.0, 1: 0.01}, title="Data Engineer")
+    copy = _posting(f, "copy", {0: 1.0}, title="Data Engineer")
+    sibling = _posting(f, "sibling", {0: 0.97, 1: 0.03}, title="Privacy Engineer")
     near = _posting(f, "near", {0: 0.8, 1: 0.6})
     far = _posting(f, "far", {1: 1.0})
     _taste(admin, {0: 1.0})
     _rank(admin)
+    body = client.get(f"/v1/user/jobs/{copy}/similar", headers=admin_headers).json()
+    assert [n["job_id"] for n in body["nodes"]] == [sibling, near, far]
+    assert body["nodes"][0]["similarity"] >= recommendations.NEAR_COPY
     body = client.get(f"/v1/user/jobs/{source}/similar", headers=admin_headers).json()
-    assert [n["job_id"] for n in body["nodes"]] == [near, far]
-    assert body["nodes"][0]["similarity"] < recommendations.NEAR_COPY
+    assert [n["job_id"] for n in body["nodes"]] == [sibling, near, far]
+
+
+def test_similar_leaves_out_copies_of_a_posting_outside_the_ranking(client, admin_headers, f):
+    """A posting the person applied to is not in their ranking, and its
+    repost, which is, is no other job."""
+    admin = _admin_id()
+    applied = _posting(f, "applied", {0: 1.0}, title="Data Engineer")
+    db.execute(
+        "INSERT INTO applications (user_id, job_id, company_name, title) "
+        "VALUES (%s, %s, 'Acme', 'Data Engineer')",
+        (admin, applied),
+    )
+    _posting(f, "repost", {0: 1.0, 1: 0.01}, title="Data Engineer - Remote")
+    sibling = _posting(f, "sibling", {0: 0.97, 1: 0.03}, title="Privacy Engineer")
+    _taste(admin, {0: 1.0})
+    _rank(admin)
+    body = client.get(f"/v1/user/jobs/{applied}/similar", headers=admin_headers).json()
+    assert [n["job_id"] for n in body["nodes"]] == [sibling]
+
+
+def test_applied_copy_reaches_past_a_nearer_sibling(client, admin_headers, f):
+    """The nearest application is another role; a farther one is this job."""
+    admin = _admin_id()
+    for name, weights, title in (
+        ("applied sibling", {0: 1.0}, "Security Engineer"),
+        ("applied job", {0: 0.96, 1: 0.28}, "Data Engineer"),
+    ):
+        job = _posting(f, name, weights, title=title)
+        db.execute(
+            "INSERT INTO applications (user_id, job_id, company_name, title) "
+            "VALUES (%s, %s, 'Acme', %s)",
+            (admin, job, title),
+        )
+    repost = _posting(f, "repost", {0: 0.99, 1: 0.1}, title="Data Engineer")
+    _taste(admin, {0: 1.0})
+    _rank(admin)
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    node = next(n for n in body["nodes"] if n["job_id"] == repost)
+    assert node["like"]["title"] == "Security Engineer"
+    assert node["applied_copy"] is True
+
+
+def test_a_copy_of_a_folded_posting_joins_its_row(f):
+    """h, i and j are one job; j is near i but not h, and i is folded into h."""
+    import numpy as np
+
+    vectors = np.array([[1.0, 0.0], [0.95, 0.31], [0.82, 0.57]], dtype=np.float32)
+    one = recommendations.JobIdentity.of("Acme", "Data Engineer")
+    assert for_you._fold(vectors, [one, one, one]) == [None, 0, 0]
 
 
 def test_a_failed_fit_says_why(client, admin_headers):

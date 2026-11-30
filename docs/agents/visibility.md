@@ -513,11 +513,18 @@ read under and is refused after another, and a person whose stored run used
 an older model is told the ranking is being computed.
 
 A node says why it is there: the application it is nearest to, and whether
-it is a near copy (`NEAR_COPY`) of an application. A job listed several
-times (reposted, in other cities, on other boards) is one row: a posting with
-a near copy ranked above it is folded into that row's `copies` instead of
-being a row (`api.for_you._fold`, 12,413 postings into 9,424 rows on the
-person above). A cursor names the model it was read under, so a cursor from before
+it is a copy of an application. A job listed several times (reposted, in
+other cities, on other boards) is one row: a posting with a copy ranked above
+it is folded into that row's `copies` instead of being a row
+(`api.for_you._fold`). **A copy is near text (`NEAR_COPY`) and the same job
+(`core.recommendations.JobIdentity`: one employer, one title once places,
+work arrangement and intake are set aside), never near text alone.** A
+company's scraped pages share navigation, theme and lists of other openings,
+so two of its roles out-score a true copy: text alone folded 26 Google
+titles into one row. A folded posting is hidden, so a wrong fold costs a job
+and a missed one costs a duplicate row; the rule leans to the second.
+"Similar" lists other rows however near their text, since the fold already
+decided they are other jobs. A cursor names the model it was read under, so a cursor from before
 a refit is refused rather than read in another order. The page asks for a
 fit when the person has no model or theirs is from before today, and says so
 (`training`). The administrative surface has no version of this page: it is a
