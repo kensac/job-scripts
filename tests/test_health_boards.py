@@ -193,6 +193,26 @@ def test_a_resolver_going_quiet_fires_per_ats_not_per_source():
     assert _kinds() == {("resolver_bypassed", "lever")}
 
 
+def test_a_quiet_day_of_one_companys_own_pages_is_not_a_broken_resolver():
+    """2026-11-30: Greenhouse's own pages came through its API as always, but
+    most of the day's postings were one company's careers pages, which never
+    had."""
+    for i in range(60):
+        _content(f"https://job-boards.greenhouse.io/x/jobs/{i}", "ats text", 40)
+    for i in range(20):
+        _content(f"https://maker.example/careers?gh_jid={i}", "static", 40)
+    for i in range(10):
+        _content(f"https://job-boards.greenhouse.io/x/jobs/today{i}", "ats text", 2)
+    for i in range(30):
+        _content(f"https://maker.example/careers?gh_jid=today{i}", "static", 2)
+    assert _kinds() == set()
+
+    # The same sites, the API gone quiet on its own pages: that is a break.
+    for i in range(30):
+        _content(f"https://job-boards.greenhouse.io/x/jobs/later{i}", "scraped", 1)
+    assert _kinds() == {("resolver_bypassed", "greenhouse")}
+
+
 def test_every_new_kind_says_what_its_subject_is():
     assert health.subject_kind_for("ingest_failing") == "source"
     assert health.subject_kind_for("source_feed_empty") == "source"

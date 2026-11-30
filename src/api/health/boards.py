@@ -309,10 +309,18 @@ def _bypassed_resolvers() -> list[dict[str, Any]]:
     # postings, and ats_text_collapse only sees it per source, where an
     # aggregator mixes five systems. Grouped by system, a broken resolver is
     # one row.
-    found: list[dict[str, Any]] = []
+    #
+    # Compared site by site: today's postings on each site the system served
+    # last week are expected to come through its API as often as that site's
+    # did then. Pooled, a quiet day's mix was the signal: on 2026-11-30, 45 of
+    # Greenhouse's 106 postings were one company's own careers pages
+    # (sambanova.ai, ?gh_jid=), which never came through the API, and the
+    # pooled share fell from 98% to 48% while greenhouse.io's own pages came
+    # through 32 times in 33.
+    sites: dict[str, list[dict[str, Any]]] = {}
     for r in db.query(
         f"""
-        SELECT {_ATS_BY_URL} AS ats,
+        SELECT {_ATS_BY_URL} AS ats, split_part(split_part(url, '://', 2), '/', 1) AS site,
                COUNT(*) FILTER (WHERE created_at > now() - interval '24 hours') AS recent_total,
                COUNT(*) FILTER (WHERE created_at > now() - interval '24 hours'
                                 AND method IN ('ats text', 'listing text')) AS recent_ats,
@@ -324,27 +332,43 @@ def _bypassed_resolvers() -> list[dict[str, Any]]:
         FROM page_fetches
         WHERE method IN ('ats text', 'listing text', 'scraped', 'static')
           AND created_at > now() - interval '8 days'
-        GROUP BY 1
+        GROUP BY 1, 2
         HAVING {_ATS_BY_URL} IS NOT NULL
         """
     ):
-        if r["recent_total"] < MIN_CONTENT_SAMPLES or r["base_total"] < MIN_CONTENT_SAMPLES:
+        sites.setdefault(r["ats"], []).append(r)
+    found: list[dict[str, Any]] = []
+    for ats, rows in sites.items():
+        # A site needs a week behind it to say what its share should be.
+        known = [r for r in rows if r["base_total"] >= MIN_CONTENT_SAMPLES]
+        recent_total = sum(r["recent_total"] for r in known)
+        if recent_total < MIN_CONTENT_SAMPLES:
             continue
-        recent = _pct(r["recent_ats"], r["recent_total"])
-        base = _pct(r["base_ats"], r["base_total"])
+        recent_ats = sum(r["recent_ats"] for r in known)
+        expected_ats = sum(r["recent_total"] * r["base_ats"] / r["base_total"] for r in known)
+        recent = _pct(recent_ats, recent_total)
+        base = expected_ats / recent_total
         if base >= 0.5 and base - recent >= 0.4:
+            r = {
+                "ats": ats,
+                "recent_ats": recent_ats,
+                "recent_total": recent_total,
+                "expected_ats": round(expected_ats, 1),
+                "sites": len(known),
+            }
             found.append(
                 {
                     "kind": "resolver_bypassed",
-                    "subject": r["ats"],
+                    "subject": ats,
                     "severity": "warning",
                     "message": (
-                        f"{r['ats']} postings came from its API {recent:.0%} of the time in "
-                        f"24h, down from {base:.0%} over the prior week ({r['recent_total']} "
-                        "postings). The resolver is failing and every one of them is going "
-                        "through the browser instead."
+                        f"{ats} postings came from its API {recent:.0%} of the time in "
+                        f"24h, where the same sites gave {base:.0%} over the prior week "
+                        f"({recent_total} postings on {len(known)} sites). The resolver "
+                        "is failing and every one of them is going through the browser "
+                        "instead."
                     ),
-                    "detail": dict(r),
+                    "detail": r,
                 }
             )
     return found
