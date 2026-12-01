@@ -32,8 +32,9 @@ read.
 rules and distinguishes posting hosts from mail-sender domains. Each provider
 resolves detail and availability in `ats/<provider>.py`; result types, request
 handling and shared listing text extraction live in `ats/common.py`. Eightfold
-remains source-bound: a posting URL alone cannot prove its tenant, so its
-resolver runs only with the configured listings URL. A resolver returns
+is source-bound on a tenant's own domain: a posting URL there cannot prove its
+tenant, so its resolver runs only with the configured listings URL. On
+`<tenant>.eightfold.ai` the host proves it, and the resolver matches the URL. A resolver returns
 `AtsResult` with `GONE` only on an authoritative closure signal; a request
 failure or uncertain tenant is `ERROR` or `UNSUPPORTED` as appropriate.
 
@@ -320,14 +321,15 @@ cannot be derived from the id, so the canonical URL is `/en/jobs/<id>`.
 A Rippling posting drops a locale (`en-GB/`) or `embed/` prefix, which the
 aggregators carry and the board's own urls do not. A
 host that is not an applicant-tracking system gets a function, not a
-resolver, because a resolver's markers also make its host an ATS mail domain.
-Google is the second: its feed links
+resolver, because a resolver's markers also make its host an ATS mail domain,
+unless the marker carries a path, whose slash no mail domain matches (Apple's
+and Google's resolvers). Google is the second: its feed links
 `careers.google.com/jobs/results/<id>-<slug>/`, which redirects to
 `www.google.com/about/careers/applications/jobs/results/` with the same tail,
 and the aggregators link that path with the bare id, which answers the posting
 too. So the canonical URL is the bare id on www.google.com (111 of the 121
 Google rows in production were already spelled so on 2026-10-16). Both live in
-`ats.employer_canonical`.
+`ats.employer_canonical`, Google's through its resolver.
 Rows stored before a host's rule existed keep their old spelling; nothing
 rewrites `jobs.url`.
 
@@ -474,10 +476,14 @@ it too, as a description and a requirement, and Jibe carries it; neither has a
 resolver. Amazon carries it too (the description and both qualification
 lists); it has no resolver, so a re-check fetches the posting page. Goldman
 carries it (`ats.goldman_text`), and its resolver reads the same text back
-from the site's GraphQL `role`. Google's feed carries it, and has no resolver:
-the static tier reads an open posting's page whole (10,388 characters with
-every section, 2026-10-16), and a closed id answers the same 200 search page
-as a made-up one, so no answer means GONE. JazzHR, Jobvite, Pinpoint,
+from the site's GraphQL `role`. Google's feed carries it, and the `GoogleCareers`
+resolver reads the same text back from the posting's page. The page's text is
+the site, its navigation and a search sidebar with the posting about 4,500
+characters in, which the static tier stored over the feed's text on every
+re-check (239 postings on 2026-12-01, #1792); the posting is the row in the
+page's first data block (`ds:0`), and that block is empty for a closed
+posting (6 of 6 gone from the feed, 3 of 3 still in it answered their row),
+which is the resolver's GONE. JazzHR, Jobvite, Pinpoint,
 Teamtailor, PageUp and Recruitee carry it whole and have no resolver. Workday,
 SmartRecruiters, Oracle Recruiting, Workable, Rippling and Apple list without the text,
 so their postings get it from the matching resolver, one call each, when a
@@ -505,6 +511,10 @@ URL's shape.** An Eightfold tenant posts on its own host
 (`jobs.northropgrumman.com/careers/job/<id>`), so `refresh_page` looks for
 a source whose listings URL is an Eightfold search on the posting's host and
 hands that URL to `ats.resolve`; without one the resolver does not answer.
+A posting on `<tenant>.eightfold.ai` is on Eightfold's own host, which the URL
+does prove, so it resolves without a source: aggregators link PayPal's and
+Micron's postings there, and their stored pages were the shell (218 postings
+on 2026-12-01, #1792).
 A posting host that differs from its listing host (Bayer lists on
 bayer.eightfold.ai and posts on talent.bayer.com) is not resolved. Phenom is
 known the same way: a posting `https://<host><prefix>/job/<id>` resolves only
@@ -518,8 +528,9 @@ made-up id with 200 and no job, so the resolver never says GONE. The page is
 a shell that clears the static gate: on 2026-10-05 the static tier returned
 139,000 to 163,000 characters for eight Lockheed and Northrop postings, the
 title and the site's theme JSON with no part of the description, and a removed
-posting's page is the same shell. So a posting with an Eightfold source whose
-resolver did not answer skips the static tier and goes to the browser.
+posting's page is the same shell. So a posting with an Eightfold source, or
+on eightfold.ai, whose resolver did not answer skips the static tier and goes
+to the browser.
 
 **A board whose page is a shell gets a resolver, because the static tier
 cannot tell a shell from a posting.** The static tier accepts any page whose

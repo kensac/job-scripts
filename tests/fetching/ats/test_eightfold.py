@@ -132,8 +132,34 @@ def test_the_resolver_never_guesses_a_host_is_eightfold(monkeypatch, url, listin
     assert asked == []
 
 
+def test_a_posting_on_eightfolds_own_host_needs_no_source(monkeypatch):
+    """An aggregator links PayPal's posting on paypal.eightfold.ai, a host
+    that is Eightfold's whoever lists it."""
+    asked = _serve(monkeypatch, {**NFLX_DETAIL, "name": "Software Engineer Intern"})
+    result = ats.resolve("https://paypal.eightfold.ai/careers/job/274922982814")
+    assert asked == ["https://paypal.eightfold.ai/api/apply/v2/jobs/274922982814"]
+    assert result.ok and result.text is not None
+    assert result.text.startswith("Software Engineer Intern\n\nRemote, United States")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://paypal.eightfold.ai/careers/job/274922982814",
+        "https://paypal.eightfold.ai/careers/jobs",
+        "https://eightfold.ai.example.com/careers/job/274922982814",
+    ],
+)
+def test_only_a_posting_on_eightfolds_host_matches(monkeypatch, url):
+    asked = _serve(monkeypatch, NGC_GONE, 404)
+    assert ats.resolve(url) is ats.UNSUPPORTED
+    assert asked == []
+
+
 def test_eightfold_adds_no_mail_domain():
     assert not ats.is_ats_email_domain("jobs.northropgrumman.com")
+    assert not ats.is_ats_email_domain("eightfold.ai")
+    assert not ats.is_ats_email_domain("paypal.eightfold.ai")
     assert all(r.markers for r in ats.RESOLVERS)
 
 
@@ -172,3 +198,24 @@ async def test_an_unanswered_eightfold_posting_skips_the_static_shell(f, monkeyp
     monkeypatch.setattr("api.fetching.fetch_page", page)
     await verdicts.refresh_content(NGC_URL)
     assert fetched == [NGC_URL]
+
+
+@pytest.mark.asyncio
+async def test_an_unanswered_posting_on_eightfolds_host_skips_the_static_shell(f, monkeypatch):
+    url = "https://paypal.eightfold.ai/careers/job/274922982814"
+    db.execute("UPDATE app_config SET value = '\"static_first\"' WHERE key = 'fetch_engine'")
+    f.make_job(url=url)
+    _serve(monkeypatch, None, 405)
+    fetched = []
+
+    async def static(url, min_chars):
+        raise AssertionError("the static tier returns the theme JSON, not the posting")
+
+    async def page(url):
+        fetched.append(url)
+        return None, False
+
+    monkeypatch.setattr("api.fetching.fetch_static", static)
+    monkeypatch.setattr("api.fetching.fetch_page", page)
+    await verdicts.refresh_content(url)
+    assert fetched == [url]

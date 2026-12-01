@@ -474,6 +474,7 @@ async def _fetch_page_itself(
     config allows and the browser otherwise; None, with a failed fetch
     recorded, when nothing came back."""
     from api import fetching
+    from core.fetching import ats
 
     # The browserless tier, when the engine config asks for it: a fetch with
     # a real Chrome fingerprint, accepted only when the page plainly came
@@ -484,7 +485,11 @@ async def _fetch_page_itself(
     # An Eightfold or Phenom page fetched without a browser is a shell that
     # clears the gate (see ats.Eightfold, ats.Phenom), so a posting whose
     # resolver did not answer goes straight to the browser.
-    if db.get_config("fetch_engine") == "static_first" and listings_url is None:
+    if (
+        db.get_config("fetch_engine") == "static_first"
+        and listings_url is None
+        and not ats.EIGHTFOLD.matches(url)
+    ):
         static = await fetching.fetch_static(url, int(db.get_config("static_fetch_min_chars")))
         if static:
             fetch_id = await asyncio.to_thread(page_fetches.record, url, "passed", "static", static)

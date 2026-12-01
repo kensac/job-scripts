@@ -1,4 +1,5 @@
-"""Resolve Eightfold detail only with a vouched-for source URL."""
+"""Resolve Eightfold detail on Eightfold's own host, or on a tenant's host
+beside a source that vouches for it."""
 
 from __future__ import annotations
 
@@ -28,22 +29,41 @@ class Eightfold(AtsResolver):
     posting it no longer has.
 
     A tenant posts on its own domain (jobs.northropgrumman.com), so a posting
-    URL alone does not say it is Eightfold's, and a guessed endpoint on a host
-    that is not would answer 404 and read as a closure. So this never matches
-    a URL by itself: it answers only beside the listings URL of a source on
-    the same host (resolve's listings_url), and its markers stay empty, which
-    also keeps it out of the mail domains.
+    URL there does not say it is Eightfold's, and a guessed endpoint on a host
+    that is not would answer 404 and read as a closure. On such a host this
+    answers only beside the listings URL of a source on the same host
+    (resolve's listings_url). A posting on <tenant>.eightfold.ai is on
+    Eightfold's own host, which the URL does prove: an aggregator links PayPal
+    and Micron postings there with no source on the host, and their pages
+    were stored as the shell (218 postings on 2026-12-01). Their older
+    generation's endpoint answered both tenants' postings, where the newer
+    one answered PayPal's and 404 for Micron's, a position the older one
+    holds, so the older one is read; it answered the first ten positions
+    each tenant listed, 20 of 20. The marker's slash keeps eightfold.ai out of the mail domains,
+    which inherit resolver markers.
     """
 
     name = "eightfold"
-    markers = ()
+    markers = ("eightfold.ai/careers/job/",)
     _JOB = re.compile(r"^/careers/job/(\d+)/?$")
 
     def matches(self, url: str) -> bool:
-        return False
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").lower()
+        return (
+            parsed.scheme == "https"
+            and host.endswith(".eightfold.ai")
+            and self._JOB.match(parsed.path) is not None
+        )
 
     def fetch(self, url: str) -> AtsResult:
-        return UNSUPPORTED
+        """A posting on Eightfold's own host, read from it."""
+        if not self.matches(url):
+            return UNSUPPORTED
+        parsed = urlparse(url)
+        match = self._JOB.match(parsed.path)
+        assert match is not None
+        return self._read(f"https://{parsed.hostname}", match.group(1), pcsx=False)
 
     def fetch_listed(self, url: str, listings_url: str) -> AtsResult | None:
         """The posting's text, or None when listings_url is not an Eightfold
@@ -57,9 +77,12 @@ class Eightfold(AtsResolver):
             or generation not in (EIGHTFOLD_PCSX, EIGHTFOLD_V2)
         ):
             return None
-        job_id = match.group(1)
-        origin = f"https://{listing.netloc}"
-        pcsx = generation == EIGHTFOLD_PCSX
+        return self._read(
+            f"https://{listing.netloc}", match.group(1), pcsx=generation == EIGHTFOLD_PCSX
+        )
+
+    def _read(self, origin: str, job_id: str, *, pcsx: bool) -> AtsResult:
+        """The position's text from one generation's detail endpoint."""
         resp = self.get(
             f"{origin}/api/pcsx/position_details?position_id={job_id}"
             if pcsx
