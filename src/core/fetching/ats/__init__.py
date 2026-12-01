@@ -36,6 +36,7 @@ from core.fetching.ats.common import (
 from core.fetching.ats.eightfold import EIGHTFOLD, Eightfold
 from core.fetching.ats.gem import Gem
 from core.fetching.ats.goldman import Goldman
+from core.fetching.ats.google import GOOGLE, GoogleCareers
 from core.fetching.ats.greenhouse import Greenhouse
 from core.fetching.ats.ibm import Ibm
 from core.fetching.ats.icims import ICims
@@ -51,6 +52,7 @@ from core.fetching.hosts import EIGHTFOLD_PCSX, EIGHTFOLD_V2, PHENOM_SEARCH
 
 __all__ = [
     "EIGHTFOLD",
+    "GOOGLE",
     "PHENOM",
     "RESOLVERS",
     "UNSUPPORTED",
@@ -63,6 +65,7 @@ __all__ = [
     "Eightfold",
     "Gem",
     "Goldman",
+    "GoogleCareers",
     "Greenhouse",
     "ICims",
     "Ibm",
@@ -114,6 +117,10 @@ RESOLVERS: list[AtsResolver] = [
     Adp(),
     Ukg(),
     BrassRing(),
+    # Two that match by host alone, where the host proves the site: an
+    # Eightfold posting on eightfold.ai, and Google's careers site.
+    EIGHTFOLD,
+    GOOGLE,
 ]
 
 
@@ -196,14 +203,6 @@ def is_ats_email_domain(domain: str | None) -> bool:
 _AMAZON_JOB = re.compile(r"^/(?:[A-Za-z-]+/)*jobs/(\d+)(?:/|$)")
 
 
-# Google's careers feed links careers.google.com/jobs/results/<id>-<slug>/,
-# which redirects to www.google.com/about/careers/applications/jobs/results/
-# with the same tail, and the aggregators link that path with the bare id (111
-# of the 121 Google rows in production on 2026-10-16). The bare id answers the
-# posting too, so it is the one spelling every form reduces to.
-_GOOGLE_JOB = re.compile(r"^/(?:about/careers/applications/)?jobs/results/(\d+)(?:-[^/]*)?/?$")
-
-
 def employer_canonical(url: str) -> str | None:
     """The one spelling of a posting on an employer's own careers site."""
     parsed = urlparse(url)
@@ -211,13 +210,8 @@ def employer_canonical(url: str) -> str | None:
     if host == "amazon.jobs" or host.endswith(".amazon.jobs"):
         match = _AMAZON_JOB.match(parsed.path)
         return f"https://www.amazon.jobs/en/jobs/{match.group(1)}" if match else None
-    if host in ("www.google.com", "google.com", "careers.google.com"):
-        match = _GOOGLE_JOB.match(parsed.path)
-        return (
-            f"https://www.google.com/about/careers/applications/jobs/results/{match.group(1)}"
-            if match
-            else None
-        )
+    if GOOGLE.matches(url):
+        return GOOGLE.canonical(url)
     return None
 
 
