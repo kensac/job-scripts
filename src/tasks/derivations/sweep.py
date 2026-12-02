@@ -29,6 +29,7 @@ from core.routing import TaskShape
 from tasks import rescrape
 from tasks.runtime import (
     batch_event_hook,
+    batching,
     consume_result,
     has_batch_work,
     run_batched,
@@ -39,6 +40,9 @@ from tasks.runtime import (
 logger = logging.getLogger(__name__)
 
 Row = dict[str, Any]
+# What a collected result asks a registration to store: the result, its
+# submitted context and the parsed answer (None for a raw-result store).
+Store = tuple[BatchResult, dict[str, Any], Any]
 
 
 @dataclass(frozen=True)
@@ -53,6 +57,10 @@ class Derivation:
     submitted by older workers. `store(result, context, answer)` returns a
     receipt outcome; only "written" counts as done. When `answer` is None,
     the store reads the raw result, as embeddings do.
+
+    `store_many(stores)` is the same for a chunk of (result, context, answer),
+    returning one outcome each, in order, in as few statements as it can; a
+    registration without one stores a chunk a result at a time.
 
     `shape` uses core.routing and the person's model setting; `model` pins one.
     Without a shape, `model` selects the request endpoint directly.
@@ -74,6 +82,7 @@ class Derivation:
     skip_unchanged: bool = False
     switch: str | None = None
     has_work: Callable[[], bool] | None = None
+    store_many: Callable[[list[Store]], list[str]] | None = None
 
     @property
     def reads_page(self) -> bool:
@@ -136,18 +145,19 @@ async def _submit(
     return results
 
 
-def _outcome(derivation: Derivation, result: BatchResult) -> str:
-    """The receipt outcome for one collected result: stored through the
-    registration, or why it was not (an unknown request, a page fetched
-    since submission, a failed or unparsable answer)."""
+def _prepare(
+    derivation: Derivation, result: BatchResult, current: set[tuple[str, int]]
+) -> str | Store:
+    """Why a collected result stores nothing (an unknown request, a page
+    fetched since submission, a failed or unparsable answer), or what it
+    stores. `current` holds the (url, content_row_id) pairs still current."""
     context = result.request.context if result.request else None
     if not context or not all(context.get(key) for key in derivation.context_keys):
         return "unknown_request"
     if derivation.answer is None:
-        return derivation.store(result, context, None)
-    if derivation.reads_page and not rescrape.content_is_current(
-        context.get("url") or result.custom_id, context["content_row_id"]
-    ):
+        return (result, context, None)
+    page = (context.get("url") or result.custom_id, context["content_row_id"])
+    if derivation.reads_page and page not in current:
         return "superseded"
     if result.error or not result.text:
         return "failed"
@@ -156,7 +166,44 @@ def _outcome(derivation: Derivation, result: BatchResult) -> str:
     except ValueError:
         logger.warning(f"{derivation.noun} parse failed for {result.custom_id}")
         return "invalid_output"
-    return derivation.store(result, context, answer)
+    return (result, context, answer)
+
+
+def _current(derivation: Derivation, results: list[BatchResult]) -> set[tuple[str, int]]:
+    if not derivation.reads_page:
+        return set()
+    pairs = []
+    for result in results:
+        context = (result.request.context if result.request else None) or {}
+        pairs.append((context.get("url") or result.custom_id, context.get("content_row_id")))
+    return rescrape.current_contents(pairs)
+
+
+def _outcomes(derivation: Derivation, results: list[BatchResult]) -> list[str]:
+    """Each result's receipt outcome, storing what it answers: one read for
+    the chunk's page currency, and one store_many where the registration has
+    one."""
+    current = _current(derivation, results)
+    prepared = [_prepare(derivation, result, current) for result in results]
+    stores = [p for p in prepared if not isinstance(p, str)]
+    if derivation.store_many is not None:
+        stored = iter(derivation.store_many(stores) if stores else [])
+    else:
+        stored = iter([derivation.store(*store) for store in stores])
+    return [p if isinstance(p, str) else next(stored) for p in prepared]
+
+
+def _record_chunk(task_id: int, derivation: Derivation, results: list[BatchResult]) -> None:
+    """Store a chunk of results and acknowledge their receipts in one
+    transaction. Per result, collection cost a transaction and a page check
+    of its own besides the store: classify_locations wrote 535 ms a result on
+    gcp-vps in the week to 2026-12-02, 40 ms beside the database."""
+    with batch_results.consume_results(task_id, results) as receipts:
+        pending = [res for res, receipt in zip(results, receipts, strict=True) if receipt.pending]
+        outcomes = iter(_outcomes(derivation, pending))
+        for receipt in receipts:
+            if receipt.pending:
+                receipt.outcome = next(outcomes)
 
 
 async def sweep(task_id: int, derivation: Derivation, payload: dict[str, Any]) -> None:
@@ -191,12 +238,16 @@ async def sweep(task_id: int, derivation: Derivation, payload: dict[str, Any]) -
             return
         set_progress(task_id, 0, len(specs), f"{derivation.noun} batch submitted")
     results = await _submit(task_id, derivation, specs)
-    for n, result in enumerate(results, 1):
-        with consume_result(task_id, result) as receipt:
-            if receipt.pending:
-                receipt.outcome = _outcome(derivation, result)
-        if n % 200 == 0:
-            set_progress(
-                task_id, *batch_results.progress_counts(task_id), f"{derivation.noun} derived"
-            )
-    set_progress(task_id, *batch_results.progress_counts(task_id), f"{derivation.noun} derived")
+    for start in range(0, len(results), batching.COLLECT_CHUNK):
+        chunk = results[start : start + batching.COLLECT_CHUNK]
+        try:
+            _record_chunk(task_id, derivation, chunk)
+        except Exception:
+            # The chunk rolled back whole. Per result, everything before a
+            # poisoned result commits and the poison raises for the retry.
+            logger.warning("Task %s: chunk failed, storing it per result", task_id, exc_info=True)
+            for result in chunk:
+                with consume_result(task_id, result) as receipt:
+                    if receipt.pending:
+                        [receipt.outcome] = _outcomes(derivation, [result])
+        set_progress(task_id, *batch_results.progress_counts(task_id), f"{derivation.noun} derived")

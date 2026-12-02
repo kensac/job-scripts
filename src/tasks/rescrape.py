@@ -63,14 +63,20 @@ def drop_unchanged(rows: list[dict[str, Any]], *, table: str, limit: int) -> lis
     return changed
 
 
-def content_is_current(url: str, content_row_id: int | None) -> bool:
-    """True when `content_row_id` is still the url's current page text row,
-    so an answer computed from it has not been overtaken by a newer scrape."""
-    if content_row_id is None:
-        return False
-    row = db.query_one(
-        "SELECT q.id FROM (VALUES (%s::text)) AS page(url) "
-        + CONTENT_LATERAL.format(url="page.url", columns="id"),
-        (url,),
-    )
-    return row is not None and row["id"] == content_row_id
+def current_contents(pairs: list[tuple[str, int | None]]) -> set[tuple[str, int]]:
+    """The (url, content_row_id) pairs whose row is still the url's current
+    page text, in one statement, so an answer computed from it has not been
+    overtaken by a newer scrape."""
+    urls = sorted({url for url, row_id in pairs if row_id is not None})
+    if not urls:
+        return set()
+    current: set[tuple[str, int]] = {
+        (row["url"], row["id"])
+        for row in db.query(
+            "SELECT page.url, q.id FROM unnest(%s::text[]) AS page(url) "
+            + CONTENT_LATERAL.format(url="page.url", columns="id"),
+            (urls,),
+        )
+    }
+    wanted = set(pairs)
+    return {pair for pair in current if pair in wanted}
