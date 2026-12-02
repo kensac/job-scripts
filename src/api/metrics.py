@@ -11,6 +11,13 @@ import os
 import time
 
 from prometheus_client import Counter, Gauge, Histogram, start_http_server
+from prometheus_client.core import (
+    REGISTRY,
+    CounterMetricFamily,
+    GaugeMetricFamily,
+    HistogramMetricFamily,
+)
+from prometheus_client.registry import Collector
 lazy from fastapi import FastAPI, Request
 
 from api import db
@@ -158,9 +165,6 @@ def _oldest_pending_age() -> float:
     return float(row["age"]) if row else 0.0
 
 
-HEALTH_ALERTS = Gauge("jobtracker_health_alerts_open", "Open data-health alerts")
-
-
 def serve() -> None:
     """Expose the default registry on an internal-only port (not via traefik)."""
     TASK_QUEUE_DEPTH.set_function(_queue_depth)
@@ -223,3 +227,99 @@ def refresh_queue_gauges() -> None:
         TASK_QUEUE_BY_KIND.labels(r["kind"], r["status"]).set(float(r["c"]))
         if r["status"] == "pending":
             OLDEST_PENDING_AGE_BY_KIND.labels(r["kind"]).set(float(r["oldest"] or 0))
+
+
+# How long a resolved alert stayed open, in seconds. An alert that clears
+# within a detector cycle or two (hourly) is a flap; one open for a month is a
+# condition nobody acts on. Both are what alert quality is judged by.
+ALERT_LIFETIME_BUCKETS = (3600, 7200, 6 * 3600, 86400, 3 * 86400, 7 * 86400, 30 * 86400)
+
+
+class _HealthAlerts(Collector):
+    """Data-health alerts by kind, read from health_alerts.
+
+    The table is the truth and never loses a row, so every process that has
+    refreshed exports the same numbers: opened and mailed as counters, open
+    now as a gauge, and resolved alerts' lifetimes as a histogram. A
+    dashboard takes `max by (kind, ...)` across instances. The rows are read
+    on the worker housekeeping tick (refresh_alert_metrics), never on scrape;
+    a process that has not refreshed yet exports nothing rather than zeros.
+    """
+
+    def __init__(self) -> None:
+        self.rows: list[dict] = []
+
+    def collect(self):
+        opened = CounterMetricFamily(
+            "jobtracker_health_alerts_opened",
+            "Data-health alerts ever opened",
+            labels=["kind", "severity"],
+        )
+        mailed = CounterMetricFamily(
+            "jobtracker_health_alerts_mailed",
+            "Data-health alerts mailed to admins",
+            labels=["kind", "severity"],
+        )
+        open_now = GaugeMetricFamily(
+            "jobtracker_health_alerts_open",
+            "Data-health alerts open now",
+            labels=["kind", "severity"],
+        )
+        oldest = GaugeMetricFamily(
+            "jobtracker_health_alert_oldest_open_seconds",
+            "Age of the oldest open alert of a kind",
+            labels=["kind"],
+        )
+        lifetime = HistogramMetricFamily(
+            "jobtracker_health_alert_lifetime_seconds",
+            "How long resolved data-health alerts stayed open",
+            labels=["kind"],
+        )
+        oldest_by_kind: dict[str, float] = {}
+        lifetimes: dict[str, dict] = {}
+        for r in self.rows:
+            labels = [r["kind"], r["severity"]]
+            opened.add_metric(labels, r["opened"])
+            mailed.add_metric(labels, r["mailed"])
+            open_now.add_metric(labels, r["open"])
+            if r["oldest_open"] is not None:
+                oldest_by_kind[r["kind"]] = max(
+                    oldest_by_kind.get(r["kind"], 0.0), float(r["oldest_open"])
+                )
+            kind = lifetimes.setdefault(
+                r["kind"], {"within": [0] * len(ALERT_LIFETIME_BUCKETS), "n": 0, "sum": 0.0}
+            )
+            kind["within"] = [a + b for a, b in zip(kind["within"], r["within"], strict=True)]
+            kind["n"] += r["resolved"]
+            kind["sum"] += float(r["lifetime_sum"])
+        for kind, age in oldest_by_kind.items():
+            oldest.add_metric([kind], age)
+        for kind, h in lifetimes.items():
+            buckets = [
+                (str(float(b)), n) for b, n in zip(ALERT_LIFETIME_BUCKETS, h["within"], strict=True)
+            ]
+            lifetime.add_metric([kind], [*buckets, ("+Inf", h["n"])], h["sum"])
+        yield from (opened, mailed, open_now, oldest, lifetime)
+
+
+HEALTH_ALERTS = _HealthAlerts()
+REGISTRY.register(HEALTH_ALERTS)
+
+
+def refresh_alert_metrics() -> None:
+    within = ", ".join(
+        f"COUNT(*) FILTER (WHERE resolved_at - first_seen <= make_interval(secs => {b}))"
+        for b in ALERT_LIFETIME_BUCKETS
+    )
+    HEALTH_ALERTS.rows = db.query(
+        f"""
+        SELECT kind, severity, COUNT(*) AS opened, COUNT(notified_at) AS mailed,
+               COUNT(*) FILTER (WHERE resolved_at IS NULL) AS open,
+               COUNT(resolved_at) AS resolved,
+               COALESCE(EXTRACT(EPOCH FROM SUM(resolved_at - first_seen)), 0) AS lifetime_sum,
+               EXTRACT(EPOCH FROM now() - MIN(first_seen) FILTER (WHERE resolved_at IS NULL))
+                   AS oldest_open,
+               ARRAY[{within}] AS within
+        FROM health_alerts GROUP BY kind, severity
+        """
+    )

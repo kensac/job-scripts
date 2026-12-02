@@ -972,6 +972,18 @@ it nothing would observe the account paid. Each refusal counts in
 the exhausted providers and, per purpose, the chain as routing judges it and
 the recent batches run on it.
 
+**An alert's quality is measured, per kind, from `health_alerts`.** The
+worker reads the table on its housekeeping tick into
+`jobtracker_health_alerts_opened_total`, `_mailed_total` and `_open` (by
+kind and severity), `jobtracker_health_alert_oldest_open_seconds` and the
+`jobtracker_health_alert_lifetime_seconds` histogram of resolved alerts
+(by kind). Every worker exports the same numbers, so a panel takes
+`max by (kind)`. Three readings say a detector needs work: alerts that clear
+within a cycle or two (the lifetime's 2-hour bucket over its count), alerts
+open for weeks that nobody acts on (the oldest open age), and many subjects
+opened at once for one cause (opened by kind over a day). Change a detector
+against these numbers, before and after.
+
 Each section of `health.detect()` runs on its own. One that raises opens
 `detector_failed` for itself, rather than taking the hour's run down and
 letting every open alert auto-resolve.

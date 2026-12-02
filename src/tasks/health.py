@@ -21,8 +21,9 @@ async def handle_data_health(task_id: int, payload: dict[str, Any]) -> None:
     fresh = health.record(run)
     row = db.query_one("SELECT COUNT(*) AS n FROM health_alerts WHERE resolved_at IS NULL")
     open_count = int(row["n"]) if row else 0
-    metrics.HEALTH_ALERTS.set(open_count)
     await asyncio.to_thread(_notify_pending)
+    # After delivery, so this run's mail counts.
+    metrics.refresh_alert_metrics()
     set_progress(
         task_id,
         open_count,
