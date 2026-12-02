@@ -946,7 +946,9 @@ incidents are eligible immediately; warnings wait for the daily UTC slot in
 incidents share the `health_notification_repeat_hours` cooldown, with stalled
 tasks grouped by handler rather than task ID. A warning escalating to critical
 bypasses the warning's cooldown. Empty feeds alone are warnings: successful
-fetches returning no jobs do not prove the parser or source is broken.
+fetches returning no jobs do not prove the parser or source is broken, and a
+board that listed fewer than `MIN_CONTENT_SAMPLES` postings going to none is
+not one at all, since that is most often a company with no open roles.
 
 The sender serializes delivery across workers and retries unacknowledged
 eligible alerts. `notified_at` records successful SMTP delivery, never a delay

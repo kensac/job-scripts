@@ -8,6 +8,8 @@ that never produced, a transient failure, a worker with too few fetches.
 
 from __future__ import annotations
 
+import math
+
 from api import db, health
 
 
@@ -63,7 +65,8 @@ def test_three_failed_ingests_in_a_row_fire_and_a_transient_one_does_not(f):
     _ingest("blip", "done", age_hours=2, fetched=40, kept=40)
     _ingest("blip", "failed", age_hours=3, error="connection reset")
 
-    assert _kinds() == {("ingest_failing", "broken")}
+    alerts = [a for a in health._detect_boards() if a["kind"] == "ingest_failing"]
+    assert [(a["subject"], a["severity"]) for a in alerts] == [("broken", "warning")]
 
 
 def test_a_feed_that_returned_nothing_fires_only_if_it_ever_returned_anything(f):
@@ -82,15 +85,19 @@ def test_a_feed_that_returned_nothing_fires_only_if_it_ever_returned_anything(f)
     assert _kinds() == {("source_feed_empty", "moved")}
 
 
-def test_an_empty_feed_is_a_warning_regardless_of_prior_volume(f):
+def test_an_empty_feed_says_something_only_about_a_board_that_listed_enough(f):
+    """124 of 173 empty-feed alerts in the 30 days to 2026-12-01 were boards
+    of five postings or fewer going to none: companies with no open roles."""
+    from api.health.evidence import MIN_CONTENT_SAMPLES
+
     f.make_source("small")
     f.make_source("clear_break")
-    for source, prior in (("small", 4), ("clear_break", 5)):
+    for source, prior in (("small", MIN_CONTENT_SAMPLES - 1), ("clear_break", MIN_CONTENT_SAMPLES)):
         _ingest(source, "done", age_hours=1, fetched=0, kept=0)
         _ingest(source, "done", age_hours=30, fetched=prior, kept=prior)
 
     alerts = {a["subject"]: a for a in health._detect_boards() if a["kind"] == "source_feed_empty"}
-    assert alerts["small"]["severity"] == "warning"
+    assert set(alerts) == {"clear_break"}
     assert alerts["clear_break"]["severity"] == "warning"
     assert "cannot distinguish" in alerts["clear_break"]["message"]
 
@@ -310,3 +317,53 @@ def test_boards_on_a_bypassed_resolver_are_its_alert_not_their_own(f):
         ("resolver_bypassed", "workday", "critical"),
         ("ats_text_collapse", "gh_c", "critical"),
     }
+
+
+def _board(f, name, url):
+    f.make_source(name)
+    db.execute("UPDATE sources SET listings_url = %s WHERE name = %s", (url, name))
+
+
+def test_boards_of_one_format_failing_together_are_one_alert(f):
+    """2026-11-14: thirteen Workday boards reached three failures within a
+    day, each its own critical alert, where Workday sees about one a day."""
+    for i in range(6):
+        _board(f, f"wd_{i}", f"https://t{i}.wd5.myworkdayjobs.com/wday/cxs/t{i}/External/jobs")
+        for h in (3, 2, 1):
+            _ingest(f"wd_{i}", "failed", age_hours=h, error="422 Client Error")
+    # A Greenhouse board failing on its own is its own warning.
+    _board(f, "gh_gone", "https://boards-api.greenhouse.io/v1/boards/gone/jobs")
+    for h in (3, 2, 1):
+        _ingest("gh_gone", "failed", age_hours=h, error="404 Client Error")
+
+    found = {(a["kind"], a["subject"], a["severity"]) for a in health._detect_boards()}
+    assert found == {
+        ("ingest_format_failing", "workday", "critical"),
+        ("ingest_failing", "gh_gone", "warning"),
+    }
+    (alert,) = [a for a in health._detect_boards() if a["kind"] == "ingest_format_failing"]
+    assert alert["detail"]["sources"] == [f"wd_{i}" for i in range(6)]
+
+
+def test_a_format_that_often_loses_boards_takes_more_to_be_a_break(f):
+    """Two boards of a format that loses about two a day is a day's churn."""
+    for i in range(60):
+        _board(f, f"old_{i}", f"https://boards-api.greenhouse.io/v1/boards/old{i}/jobs")
+        age = 24 * (1 + i // 2)
+        for h in (age + 2, age + 1, age):
+            _ingest(f"old_{i}", "failed", age_hours=h, error="404")
+        _ingest(f"old_{i}", "done", age_hours=age - 1, fetched=5, kept=5)
+    for i in range(2):
+        _board(f, f"new_{i}", f"https://boards-api.greenhouse.io/v1/boards/new{i}/jobs")
+        for h in (3, 2, 1):
+            _ingest(f"new_{i}", "failed", age_hours=h, error="404")
+
+    assert _kinds() == {("ingest_failing", "new_0"), ("ingest_failing", "new_1")}
+
+
+def test_poisson_tail():
+    from api.health.boards import _poisson_tail
+
+    assert _poisson_tail(0, 3.0) == 1.0
+    assert abs(_poisson_tail(1, 2.0) - (1 - math.exp(-2.0))) < 1e-12
+    assert _poisson_tail(13, 0.9) < 1e-9

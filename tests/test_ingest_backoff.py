@@ -119,7 +119,7 @@ def test_the_failure_that_reaches_the_give_up_count_switches_the_board_off(f, mo
     assert _active("flaky"), "a success ended its run, so this is its first failure"
 
 
-def test_a_switched_off_board_is_an_alert_until_it_is_switched_back_on(f):
+def test_a_switched_off_board_is_listed_until_it_is_switched_back_on(f):
     f.make_source("dead", active=False)
     f.make_source("failing")
     f.make_source("off_by_hand", active=False)
@@ -130,12 +130,14 @@ def test_a_switched_off_board_is_an_alert_until_it_is_switched_back_on(f):
         # Switched off by a person after three failures: no claim it gave up.
         _pull("off_by_hand", "failed", h, error="404 Client Error")
 
-    kinds = {(a["kind"], a["subject"]) for a in health._detect_boards()}
-    assert kinds == {("source_switched_off", "dead"), ("ingest_failing", "failing")}
+    alerts = {(a["kind"], a["subject"]): a for a in health._detect_boards()}
+    assert set(alerts) == {("sources_switched_off", "boards"), ("ingest_failing", "failing")}
+    # One standing list of them, not an alert each.
+    assert alerts["sources_switched_off", "boards"]["detail"]["sources"] == ["dead"]
 
     db.execute("UPDATE sources SET active = true WHERE name = 'dead'")
     kinds = {(a["kind"], a["subject"]) for a in health._detect_boards()}
-    assert ("source_switched_off", "dead") not in kinds
+    assert ("sources_switched_off", "boards") not in kinds
     assert ("ingest_failing", "dead") in kinds
 
 

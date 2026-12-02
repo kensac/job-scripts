@@ -66,8 +66,8 @@ def _worker_could_not_resolve(source: str, exc: BaseException) -> bool:
 def _switch_off_if_given_up(source: str, exc: Exception) -> None:
     """This failed pull, with the run before it, reached
     ingest_give_up_after_failures: the board is switched off, which makes
-    its postings unavailable (catalog.AVAILABLE) and opens source_switched_off
-    so an administrator sees why. Switched back on, the board is pulled at
+    its postings unavailable (catalog.AVAILABLE) and puts it on the
+    sources_switched_off warning so an administrator sees why. Switched back on, the board is pulled at
     the next cycle and one more failure switches it off again."""
     run = queue.failure_runs([source]).get(source)
     failures = (run["failures"] if run else 0) + 1  # this pull is still running

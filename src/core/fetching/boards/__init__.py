@@ -80,7 +80,7 @@ def fetch_listings(url: str, company: str | None = None) -> list[JobPosting]:
     # one, every posting is stored nameless and the pull reads as a success:
     # 884 Lever and Ashby sources inserted without one on 2026-09-12 left
     # 71,070 nameless jobs by 2026-11-01. Failing the pull puts the source on
-    # the failure path, which ends at a source_switched_off warning.
+    # the failure path, which ends on the sources_switched_off warning.
     if board_format.needs_company and not company:
         raise ValueError(f"a {board_format.name} board names no company; set the source's company")
     postings = board_format.reader(url, company)

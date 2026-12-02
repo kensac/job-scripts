@@ -109,7 +109,8 @@ INACTIVE_SOURCE_ERROR = "unknown or inactive source"
 # range after it. Over all 8,021 sources it took 0.68 s on production
 # (2026-10-04), which is why the scheduler asks it only of the sources due.
 _FAILURE_RUN = f"""
-    SELECT count(*) AS failures, max(f.created_at) AS last_failed,
+    SELECT count(*) AS failures, array_agg(f.created_at ORDER BY f.id) AS failed_at,
+           max(f.created_at) AS last_failed,
            (array_agg(f.error ORDER BY f.id DESC))[1] AS last_error
     FROM tasks f
     WHERE f.kind = 'ingest_source' AND f.payload->>'source' = s.name
@@ -121,12 +122,13 @@ _FAILURE_RUN = f"""
 
 
 def failure_runs(sources: list[str] | None = None, at_least: int = 1) -> dict[str, dict[str, Any]]:
-    """Each source's run of failed pulls (failures, last_failed, last_error,
-    with the source's active and ingest_interval_hours), for the named sources
+    """Each source's run of failed pulls (failures, failed_at in order,
+    last_failed, last_error, with the source's active, ingest_interval_hours and
+    listings_url), for the named sources
     or every source, where the run is at least `at_least` long."""
     rows = db.query(
         f"""
-        SELECT s.name, s.active, s.ingest_interval_hours, run.*
+        SELECT s.name, s.active, s.ingest_interval_hours, s.listings_url, run.*
         FROM sources s CROSS JOIN LATERAL ({_FAILURE_RUN}) run
         WHERE (%(names)s::text[] IS NULL OR s.name = ANY(%(names)s)) AND run.failures >= %(at_least)s
         """,

@@ -55,7 +55,7 @@ titles enter the catalog, and an `ingest_interval_hours`.
 **A board that needs its company does not pull without one.** The API
 refuses such a source (`COMPANY_REQUIRED`), and `boards.fetch_listings`
 refuses the pull too, so a row that reached the table another way fails on
-the failure path and ends at a `source_switched_off` warning. Before that
+the failure path and ends on the `sources_switched_off` list. Before that
 check, 884 Lever and Ashby sources inserted by hand on 2026-09-12 pulled
 "successfully" for seven weeks and stored 71,070 postings with no company,
 which leaves a posting with no company link to open it by.
@@ -1424,9 +1424,9 @@ capped at `ingest_retry_max_hours` but never below the interval
 
 The pull that makes the run `ingest_give_up_after_failures` long switches the
 source off (`tasks.ingest`). That retires its postings through the ordinary
-path for switched-off sources, sends a `source_switched_off` event, and opens a
-`source_switched_off` warning. The warning stays open until someone switches
-the board back on or deletes it. A board switched back on is pulled at the next
+path for switched-off sources, sends a `source_switched_off` event, and puts
+the board on the one `sources_switched_off` warning, which lists every board
+switched off this way until someone switches it back on or deletes it. A board switched back on is pulled at the next
 cycle. One success ends the run. One more failure switches it off again.
 
 The run is derived from the `ingest_source` tasks, never stored
@@ -1439,7 +1439,16 @@ out in bursts, 12 boards in one minute on 2026-11-21, and each burst counted
 against every board in it. A board with no recent success fails as before,
 because its domain may really be gone. The
 `ingest_failing` alert reads the same run instead of a time window, because a
-daily board's third failure now lands three days after its first.
+daily board's third failure now lands three days after its first. It is a
+warning: one board failing costs that board, and its fix waits for the digest.
+Boards of one format failing together are one critical `ingest_format_failing`
+for the format, and their own alerts are not raised. Each format's boards
+reach the streak at a daily rate read from the last 30 days; the boards failing
+now are held against it as a Poisson count over every stretch since one of them
+reached the streak, and the format fires below one chance in a thousand
+(`health.boards._formats_failing_together`). Workday and SuccessFactors broke
+this way on 2026-11-14; the listings URL's host cannot see it, because every
+tenant is its own host.
 
 A board that pulls fine and lists nothing is not switched off. An empty board
 may be a company with no open roles, and the pull costs about one request a
