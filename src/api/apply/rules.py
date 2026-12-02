@@ -39,6 +39,10 @@ _RULES: tuple[tuple[str, str], ...] = (
     (r"\b(last|family) name\b|\bsurname\b", "last_name"),
     (r"^(full |legal |your )?name$|\bfull name\b|\blegal name\b", "full_name"),
     (r"\be ?mail\b", "email"),
+    # An extension is not the number: Workday's "Phone Extension" took the
+    # whole phone number in 19 of 19 stored reports (2026-10-11 to
+    # 2026-12-02) from the phone rule below.
+    (r"\b(phone|telephone) extension\b|^(ext|extension)$", NOTHING),
     # The type picker before the number rule takes its label.
     (r"\bphone type\b|\btype of phone\b", "phone_type"),
     (r"\b(phone|mobile|cell|telephone|contact number)\b", "phone"),

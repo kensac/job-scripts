@@ -25,6 +25,8 @@ def test_form_label_phrasings_map_to_profile_fields():
     assert apply.rule_for("Why are you interested in Rogo?") is None
     # Phrasings from the 40-form survey.
     assert apply.rule_for("Contact Number") == "phone"
+    assert apply.rule_for("Phone Extension") is None
+    assert apply.rule_for("Ext.") is None
     assert apply.rule_for("Links") == "website"
     assert apply.rule_for("Where have you most recently worked?") == "current_company"
     assert apply.rule_for("Previous Company") == "previous_company"

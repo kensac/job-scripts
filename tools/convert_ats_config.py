@@ -5,8 +5,10 @@ Usage: python tools/convert_ats_config.py <remoteConfig.json> [ATS ...] [--exclu
 Writes one file per ATS under extension/adapters/recipes/ (the url match patterns, the
 fields with their selectors and fill methods, the continue, submit and
 success paths). The extension build derives one content script per table,
-so a page loads only its own table. Names after
---exclude are skipped (the ATSs with hand-written readers).
+so a page loads only its own table. An ATS with a hand-written reader
+(extension/adapters/hosts.json) is never written as a table, so a rerun
+cannot bring back a table that would run beside it; names after --exclude
+are skipped as well.
 
 The table is field-first: each selector says which fact it fills. Field
 names are mapped onto the profile's facts. Nothing is dropped: a name with
@@ -370,13 +372,19 @@ def main(argv: list[str]) -> int:
     source = Path(argv[1])
     rest = argv[2:]
     excluded = set(rest[rest.index("--exclude") + 1 :]) if "--exclude" in rest else set()
+    handwritten = set(json.loads((ROOT / "extension" / "adapters" / "hosts.json").read_text()))
     wanted = set(rest[: rest.index("--exclude")] if "--exclude" in rest else rest)
     whole = json.loads(source.read_text())
     table = whole["ATS"]
     value_maps = {k: whole[k] for k in VALUE_MAPS if k in whole}
     configs = []
     for name, ats in table.items():
-        if not isinstance(ats, dict) or (wanted and name not in wanted) or name in excluded:
+        if (
+            not isinstance(ats, dict)
+            or (wanted and name not in wanted)
+            or name in excluded
+            or name.lower() in handwritten
+        ):
             continue
         converted = convert(ats, name)
         if converted:
