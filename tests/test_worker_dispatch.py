@@ -301,12 +301,31 @@ async def test_content_backfill_reaches_a_published_boards_only_source(monkeypat
     assert scraped == ["https://mb.test/analyst"]
 
 
-def test_worker_startup_seeds_open_alert_count_from_database():
-    from api import metrics, worker
+def test_worker_startup_seeds_alert_metrics_from_database():
+    from prometheus_client import generate_latest
+
+    from api import worker
 
     db.execute(
-        "INSERT INTO health_alerts (kind, subject, severity, message) "
-        "VALUES ('ingest_failing', 'x', 'warning', 'm'), ('ingest_failing', 'y', 'warning', 'm')"
+        "INSERT INTO health_alerts (kind, subject, severity, message, first_seen, "
+        "notified_at, resolved_at) VALUES "
+        "('ingest_failing', 'x', 'warning', 'm', now() - interval '3 days', NULL, NULL), "
+        "('ingest_failing', 'y', 'warning', 'm', now() - interval '2 hours', now(), NULL), "
+        "('ingest_failing', 'z', 'warning', 'm', now() - interval '90 minutes', now(), now())"
     )
     worker._seed_gauges()
-    assert metrics.HEALTH_ALERTS._value.get() == 2
+    text = generate_latest().decode()
+
+    def sample(line: str) -> float:
+        return float(next(s for s in text.splitlines() if s.startswith(line)).rsplit(" ", 1)[1])
+
+    labels = '{kind="ingest_failing",severity="warning"}'
+    assert sample("jobtracker_health_alerts_opened_total" + labels) == 3
+    assert sample("jobtracker_health_alerts_mailed_total" + labels) == 2
+    assert sample("jobtracker_health_alerts_open" + labels) == 2
+    assert sample('jobtracker_health_alert_oldest_open_seconds{kind="ingest_failing"}') >= 3 * 86400
+    # The one resolved alert lasted 90 minutes: past the 1h bucket, inside 2h.
+    bucket = 'jobtracker_health_alert_lifetime_seconds_bucket{kind="ingest_failing",le='
+    assert sample(bucket + '"3600.0"}') == 0
+    assert sample(bucket + '"7200.0"}') == 1
+    assert sample('jobtracker_health_alert_lifetime_seconds_count{kind="ingest_failing"}') == 1
