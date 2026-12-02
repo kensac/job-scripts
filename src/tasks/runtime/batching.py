@@ -31,6 +31,15 @@ from tasks.runtime.lifecycle import claim_guard
 
 logger = logging.getLogger(__name__)
 
+# Results per collection transaction, for a consumer that writes a chunk at
+# a time (filtering, verify_new). A chunk's round trips do not grow with
+# its size (tests/test_batch_collection_chunks.py), so this bounds only what
+# one transaction holds: its receipt locks and the request text it sends.
+# Measured on a test database, 23,396 results took 852 round trips at 500 per
+# chunk (about 18 per chunk with its progress read; 88 s at the 103 ms `oci`
+# is from the database) where collecting per result took 230,353 (6.6 h).
+COLLECT_CHUNK = 500
+
 
 def _record_batch_ids(task_id: int, batch_ids: list[str], conn: Any = None) -> None:
     """Appends batch ids to the task payload, skipping any already recorded.

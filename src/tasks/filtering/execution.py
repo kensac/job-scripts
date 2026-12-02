@@ -34,6 +34,7 @@ from tasks.runtime import (
     SCRAPE_CONCURRENCY,
     AdaptiveLimiter,
     batch_event_hook,
+    batching,
     collect_pending,
     consume_result,
     has_batch_work,
@@ -42,14 +43,6 @@ from tasks.runtime import (
 )
 
 logger = logging.getLogger(__name__)
-
-# Results per collection transaction. A chunk's round trips do not grow with
-# its size (tests/test_batch_collection_chunks.py), so this bounds only what
-# one transaction holds: its receipt locks and the request text it sends.
-# Measured on a test database, 23,396 results took 852 round trips at 500 per
-# chunk (about 18 per chunk with its progress read; 88 s at the 103 ms `oci`
-# is from the database) where collecting per result took 230,353 (6.6 h).
-COLLECT_CHUNK = 500
 
 
 def filter_effort(cfg: ai.AIConfig) -> str:
@@ -391,8 +384,8 @@ async def execute_batch(
             payer=hooks.payer,
             routed=cfg.fallback_from,
         )
-    for start in range(0, len(results), COLLECT_CHUNK):
-        chunk = results[start : start + COLLECT_CHUNK]
+    for start in range(0, len(results), batching.COLLECT_CHUNK):
+        chunk = results[start : start + batching.COLLECT_CHUNK]
         try:
             _collect_chunk(task_id, chunk, snapshot, by_url, hooks)
         except Exception:
@@ -404,7 +397,7 @@ async def execute_batch(
             )
             for result in chunk:
                 _collect_one(task_id, result, snapshot, by_url, hooks)
-        if start + COLLECT_CHUNK < len(results):
+        if start + batching.COLLECT_CHUNK < len(results):
             done_count, total_count = progress_counts(task_id)
             hooks.progress(done_count, total_count, result_label(unavailable, snapshot.name))
     done_count, total_count = progress_counts(task_id)

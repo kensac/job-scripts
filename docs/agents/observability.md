@@ -448,9 +448,13 @@ same run is 852 round trips, about 88 s at 103 ms. The contract is the one
 `tests/test_batch_collection_chunks.py` holds the chunked form to the
 per-result form's database state, crash replay and poison isolation, and
 times collection through a latency proxy so a round trip per result fails it.
-Comp, job profiles, application drafts and the other consumers still consume
-one receipt per transaction; a consumer moved to chunks takes the same
-fallback and the same test.
+`verify_new` collects the same way (`tests/test_verify_collection_chunks.py`):
+per result it was about thirteen round trips, and on 2026-12-01 a daily
+sweep's 3,381 results took 80 minutes from optiplex (110 ms from the
+database), where hetzner took a minute. Comp, job profiles, application
+drafts, reverification and the other consumers still consume one receipt per
+transaction; a consumer moved to chunks takes the same fallback and the same
+test.
 Use receipt outcome counts for cumulative progress across partial collection and
 replay. Both checkpoint tables expire with their owning task. Legacy requests
 without a snapshot retain unknown input rather than using a current page.
