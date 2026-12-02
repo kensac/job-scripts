@@ -51,7 +51,7 @@ async function pdf({ path }) {
 // A public form API a reader needs that the page's own content security
 // policy will not let a content script reach (Greenhouse's boards API).
 // Allowlisted by host; the reader gets the JSON body.
-const PUBLIC = ["boards-api.greenhouse.io", "boards-api.eu.greenhouse.io"];
+const PUBLIC = ["boards-api.greenhouse.io"];
 async function get({ url }) {
   const u = new URL(url);
   if (!PUBLIC.includes(u.hostname)) return { ok: false, status: 0, error: "host not allowed" };
