@@ -13,11 +13,35 @@ from api.apply.rules import YESNO_FACTS, normalize, posting_specific, rule_for
 
 _CHOICE_KINDS = ("select", "yesno", "multiselect")
 
+# The facts a long-answer box takes: ones that are text in their own right.
+# A box for prose that names a place, a school or a gender asks about it, so
+# a label's keyword does not make the fact its answer: "Technical
+# Accomplishments - School/Internships" took the school's name and an
+# accommodations prompt took "Male" (2026-11-29 to 12-02).
+_LONG_FACTS = frozenset(
+    {
+        "first_name",
+        "last_name",
+        "full_name",
+        "preferred_name",
+        "email",
+        "phone",
+        "linkedin",
+        "github",
+        "twitter",
+        "website",
+        "behance",
+        "dribbble",
+        "referral_source",
+    }
+)
+
 
 def resolve(user_id: int, job_id: int | None, fields: list[Field_]) -> list[ResolvedField]:
     """One entry per field: the field as read, the rung that filled it and
     the value, or rung "" and value None when nothing did."""
     profile = load_profile(user_id)
+    posting_places = _posting_places(job_id, profile)
     saved_answers_by_label = {
         row["label_norm"]: row
         for row in db.query(
@@ -29,7 +53,9 @@ def resolve(user_id: int, job_id: int | None, fields: list[Field_]) -> list[Reso
     resolved_fields = []
     for form_field in fields:
         normalized_label = normalize(form_field.label)
-        rung, value = _stored_answer(form_field, normalized_label, profile, saved_answers_by_label)
+        rung, value = _stored_answer(
+            form_field, normalized_label, profile, saved_answers_by_label, posting_places
+        )
         # A consent with one box is that box, whatever it is called. Otherwise
         # a draft for this job outranks every stored answer.
         if (
@@ -79,11 +105,24 @@ def _drafts(user_id: int, job_id: int | None) -> tuple[dict[str, str], dict[str,
     return drafts_by_field_key, drafts_by_question
 
 
+def _posting_places(job_id: int | None, profile: Profile) -> str:
+    """The posting's locations as alternatives, the one that shares a place
+    name with where the person lives first, or "" with no posting."""
+    if job_id is None:
+        return ""
+    row = db.query_one("SELECT locations FROM jobs WHERE id = %s", (job_id,))
+    places = [p for p in (row or {}).get("locations") or [] if p and p.strip()]
+    home = {w for w in normalize(profile_value(profile, "location") or "").split() if len(w) > 1}
+    near = [p for p in places if home & set(normalize(p).split())]
+    return " | ".join(near + [p for p in places if p not in near])
+
+
 def _stored_answer(
     form_field: Field_,
     normalized_label: str,
     profile: Profile,
     saved_answers_by_label: dict[str, dict[str, Any]],
+    posting_places: str,
 ) -> tuple[str, str | None]:
     """The rung and value from the resume, a fact the reader named, the
     answer bank, or a fact read from the label, in that order, or ("", None)."""
@@ -111,11 +150,18 @@ def _stored_answer(
         # or the model while the profile said Jersey City.
         return "profile", profile_answer
     fact = rule_for(form_field.label)
+    if fact == "posting_location":
+        # The posting's answer, never a banked one from another posting.
+        return ("profile", posting_places) if posting_places else ("", None)
     profile_answer = (
         profile_value(profile, fact)
         if fact
         and (form_field.kind != "yesno" or fact in YESNO_FACTS)
         and (fact not in YESNO_FACTS or form_field.kind in _CHOICE_KINDS)
+        and (form_field.kind != "long" or fact in _LONG_FACTS)
+        # A question about the posting is not one about the person; what
+        # pay they ask for is the one such answer the profile holds.
+        and (fact == "desired_salary" or not posting_specific(form_field.label))
         else ""
     )
     # An answer about the posting (pay, which location or team) is not
