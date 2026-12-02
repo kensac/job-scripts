@@ -1,4 +1,5 @@
-"""health._detect_boards: the ways a board stops delivering with no error.
+"""health._detect_boards, and the resolver checks beside it in _detect_sources:
+the ways a board stops delivering with no error.
 
 Every detector gets one case that must fire and one that must not, and the
 must-not cases are the shapes that produce alert fatigue if they fire: a board
@@ -41,6 +42,14 @@ def _content(url, reason, age_hours):
 
 def _kinds():
     return {(a["kind"], a["subject"]) for a in health._detect_boards()}
+
+
+def _resolvers():
+    return {
+        (a["kind"], a["subject"])
+        for a in health._detect_sources()
+        if a["kind"] == "resolver_bypassed"
+    }
 
 
 def test_three_failed_ingests_in_a_row_fire_and_a_transient_one_does_not(f):
@@ -190,7 +199,7 @@ def test_a_resolver_going_quiet_fires_per_ats_not_per_source():
     for i in range(30):
         _content(f"https://careers.example.com/{i}", "scraped", 2)
 
-    assert _kinds() == {("resolver_bypassed", "lever")}
+    assert _resolvers() == {("resolver_bypassed", "lever")}
 
 
 def test_a_quiet_day_of_one_companys_own_pages_is_not_a_broken_resolver():
@@ -205,12 +214,12 @@ def test_a_quiet_day_of_one_companys_own_pages_is_not_a_broken_resolver():
         _content(f"https://job-boards.greenhouse.io/x/jobs/today{i}", "ats text", 2)
     for i in range(30):
         _content(f"https://maker.example/careers?gh_jid=today{i}", "static", 2)
-    assert _kinds() == set()
+    assert _resolvers() == set()
 
     # The same sites, the API gone quiet on its own pages: that is a break.
     for i in range(30):
         _content(f"https://job-boards.greenhouse.io/x/jobs/later{i}", "scraped", 1)
-    assert _kinds() == {("resolver_bypassed", "greenhouse")}
+    assert _resolvers() == {("resolver_bypassed", "greenhouse")}
 
 
 def test_a_break_shows_through_a_day_of_pages_the_api_never_served():
@@ -222,7 +231,7 @@ def test_a_break_shows_through_a_day_of_pages_the_api_never_served():
         _content(f"https://job-boards.greenhouse.io/x/jobs/today{i}", "scraped", 2)
     for i in range(60):
         _content(f"https://maker.example/careers?gh_jid=today{i}", "static", 2)
-    assert _kinds() == {("resolver_bypassed", "greenhouse")}
+    assert _resolvers() == {("resolver_bypassed", "greenhouse")}
 
 
 def test_workday_tenants_are_one_site():
@@ -231,7 +240,7 @@ def test_workday_tenants_are_one_site():
         for n in range(4):
             _content(f"https://t{i}.wd5.myworkdayjobs.com/job/{n}", "ats text", 40)
         _content(f"https://T{i}.wd5.myworkdayjobs.com/job/today", "scraped", 2)
-    assert _kinds() == {("resolver_bypassed", "workday")}
+    assert _resolvers() == {("resolver_bypassed", "workday")}
 
 
 def test_every_new_kind_says_what_its_subject_is():
@@ -267,5 +276,37 @@ def test_text_from_the_listing_call_is_ats_text_not_a_collapse(f):
             "moved_to_listing", f"https://boards.greenhouse.io/a/jobs/t{i}", "listing text", 2
         )
         _job_content("moved_to_scraper", f"https://boards.greenhouse.io/b/jobs/t{i}", "scraped", 2)
+    # Greenhouse's resolver is serving everyone else, so the fall is the board's.
+    for i in range(40):
+        _content(f"https://boards.greenhouse.io/c/jobs/t{i}", "ats text", 2)
     found = {(a["kind"], a["subject"]) for a in health.detect() if a["kind"] == "ats_text_collapse"}
     assert found == {("ats_text_collapse", "moved_to_scraper")}
+
+
+def test_boards_on_a_bypassed_resolver_are_its_alert_not_their_own(f):
+    """Workday's resolver broke on 2026-11-16, and on 11-20 and 11-21 each of
+    138 Workday boards opened its own critical collapse beside the one
+    resolver_bypassed that named the cause. The resolver's alert is the one;
+    a board on another system still alerts for itself."""
+    for name in ("wd_a", "wd_b", "gh_c"):
+        f.make_source(name)
+    for i in range(20):
+        _job_content("wd_a", f"https://a.wd5.myworkdayjobs.com/job/{i}", "ats text", 40)
+        _job_content("wd_b", f"https://b.wd5.myworkdayjobs.com/job/{i}", "ats text", 40)
+        _job_content("gh_c", f"https://boards.greenhouse.io/c/jobs/{i}", "ats text", 40)
+    for i in range(12):
+        _job_content("wd_a", f"https://a.wd5.myworkdayjobs.com/job/t{i}", "scraped", 2)
+        _job_content("wd_b", f"https://b.wd5.myworkdayjobs.com/job/t{i}", "scraped", 2)
+        _job_content("gh_c", f"https://boards.greenhouse.io/c/jobs/t{i}", "scraped", 2)
+    for i in range(60):
+        _content(f"https://boards.greenhouse.io/d/jobs/t{i}", "ats text", 2)
+
+    found = {
+        (a["kind"], a["subject"], a["severity"])
+        for a in health._detect_sources()
+        if a["kind"] in ("ats_text_collapse", "resolver_bypassed")
+    }
+    assert found == {
+        ("resolver_bypassed", "workday", "critical"),
+        ("ats_text_collapse", "gh_c", "critical"),
+    }

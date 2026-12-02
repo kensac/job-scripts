@@ -18,13 +18,123 @@ from core.checks import POSTING_CHECK_NAMES
 logger = logging.getLogger(__name__)
 
 
-def _ats_text_collapses() -> list[dict[str, Any]]:
-    # The ATS text path silently breaking. When a resolver stops returning
-    # usable text we fall back to chromium, so the share collapses long
-    # before anything is visibly wrong. This is the earliest warning we get.
+_ATS_BY_URL = """CASE
+         WHEN url LIKE '%%greenhouse.io%%' OR url LIKE '%%gh_jid=%%' THEN 'greenhouse'
+         WHEN url LIKE '%%lever.co%%' THEN 'lever'
+         WHEN url LIKE '%%ashbyhq.com%%' THEN 'ashby'
+         WHEN url LIKE '%%myworkdayjobs.com%%' THEN 'workday'
+         WHEN url LIKE '%%smartrecruiters.com%%' THEN 'smartrecruiters'
+       END"""
+
+_SITE_COUNTS = ("recent_total", "recent_ats", "base_total", "base_ats")
+# The domain each system serves its own pages from: every Workday tenant or
+# Greenhouse board on it is one site, as one resolver serves them all.
+_ATS_DOMAINS = {
+    "greenhouse": "greenhouse.io",
+    "lever": "lever.co",
+    "ashby": "ashbyhq.com",
+    "workday": "myworkdayjobs.com",
+    "smartrecruiters": "smartrecruiters.com",
+}
+
+
+def _bypassed_resolvers() -> list[dict[str, Any]]:
+    # One applicant-tracking system's API path going quiet. When a resolver
+    # stops returning text we fall back to chromium for that system's
+    # postings, and ats_text_collapse only sees it per source, where an
+    # aggregator mixes five systems. Grouped by system, a broken resolver is
+    # one row.
+    #
+    # Read on the sites the resolver serves: the system's own domain, and a
+    # company's own careers pages (?gh_jid=) only where last week they came
+    # through the API. Pooled over every site, a quiet day's mix was the
+    # signal: on 2026-11-30, 45 of Greenhouse's 106 postings were one
+    # company's own pages, which never came through the API, and the pooled
+    # share fell from 98% to 48% while greenhouse.io came through 32 times in
+    # 33. Each site carries its own share from last week into today's count.
+    sites: dict[tuple[str, str], dict[str, int]] = {}
+    for r in db.query(
+        f"""
+        SELECT {_ATS_BY_URL} AS ats,
+               regexp_replace(substring(lower(url) from '://([^/?#:]+)'), '^www[.]', '') AS host,
+               COUNT(*) FILTER (WHERE created_at > now() - interval '24 hours') AS recent_total,
+               COUNT(*) FILTER (WHERE created_at > now() - interval '24 hours'
+                                AND method IN ('ats text', 'listing text')) AS recent_ats,
+               COUNT(*) FILTER (WHERE created_at BETWEEN now() - interval '8 days'
+                                AND now() - interval '24 hours') AS base_total,
+               COUNT(*) FILTER (WHERE created_at BETWEEN now() - interval '8 days'
+                                AND now() - interval '24 hours'
+                                AND method IN ('ats text', 'listing text')) AS base_ats
+        FROM page_fetches
+        WHERE method IN ('ats text', 'listing text', 'scraped', 'static')
+          AND created_at > now() - interval '8 days'
+        GROUP BY 1, 2
+        HAVING {_ATS_BY_URL} IS NOT NULL
+        """
+    ):
+        domain = _ATS_DOMAINS[r["ats"]]
+        host = r["host"] or ""
+        site = domain if host == domain or host.endswith("." + domain) else host
+        counts = sites.setdefault((r["ats"], site), dict.fromkeys(_SITE_COUNTS, 0))
+        for key in _SITE_COUNTS:
+            counts[key] += r[key]
+    served: dict[str, list[tuple[str, dict[str, int]]]] = {}
+    for (ats, site), c in sites.items():
+        if c["base_total"] >= MIN_CONTENT_SAMPLES and c["base_ats"] * 2 >= c["base_total"]:
+            served.setdefault(ats, []).append((site, c))
+    found: list[dict[str, Any]] = []
+    for ats, rows in served.items():
+        recent_total = sum(c["recent_total"] for _, c in rows)
+        if recent_total < MIN_CONTENT_SAMPLES:
+            continue
+        recent_ats = sum(c["recent_ats"] for _, c in rows)
+        expected_ats = sum(c["recent_total"] * c["base_ats"] / c["base_total"] for _, c in rows)
+        recent = _pct(recent_ats, recent_total)
+        base = expected_ats / recent_total
+        if base - recent < 0.4:
+            continue
+        seen = [
+            {"site": site, **c, "base_share": round(c["base_ats"] / c["base_total"], 2)}
+            for site, c in rows
+            if c["recent_total"]
+        ]
+        found.append(
+            {
+                "kind": "resolver_bypassed",
+                "subject": ats,
+                "severity": "critical",
+                "message": (
+                    f"{ats} postings came from its API {recent:.0%} of the time in "
+                    f"24h, where the same sites gave {base:.0%} over the prior week "
+                    f"({recent_total} postings on {len(seen)} sites). The resolver "
+                    "is failing and every one of them is going through the browser "
+                    "instead."
+                ),
+                "detail": {
+                    "ats": ats,
+                    "recent_ats": recent_ats,
+                    "recent_total": recent_total,
+                    "expected_ats": round(expected_ats, 1),
+                    "sites": seen,
+                },
+            }
+        )
+    return found
+
+
+def _ats_text_collapses(bypassed: set[str]) -> list[dict[str, Any]]:
+    # The ATS text path silently breaking for one source. When a resolver
+    # stops returning usable text we fall back to chromium, so the share
+    # collapses long before anything is visibly wrong.
+    #
+    # A source whose recent postings mostly go through a resolver that
+    # resolver_bypassed already names is that alert's, not one of its own:
+    # Workday's break of 2026-11-16 opened 142 critical collapses on
+    # 2026-11-20 and 11-21, 138 of them boards with 99% Workday postings,
+    # each mailed, beside the one alert that named the cause.
     found: list[dict[str, Any]] = []
     for r in db.query(
-        """
+        f"""
         SELECT j.source,
                COUNT(*) FILTER (WHERE q.created_at > now() - interval '24 hours') AS recent_total,
                -- The board's own API text, whether the listing call carried
@@ -38,7 +148,10 @@ def _ats_text_collapses() -> list[dict[str, Any]]:
                                 AND now() - interval '24 hours') AS base_total,
                COUNT(*) FILTER (WHERE q.created_at BETWEEN now() - interval '8 days'
                                 AND now() - interval '24 hours'
-                                AND q.method IN ('ats text', 'listing text')) AS base_ats
+                                AND q.method IN ('ats text', 'listing text')) AS base_ats,
+               COUNT(*) FILTER (WHERE q.created_at > now() - interval '24 hours'
+                                AND {_ATS_BY_URL.replace("url", "q.url")} = ANY(%(bypassed)s))
+                   AS recent_bypassed
         FROM page_fetches q JOIN jobs j ON j.url = q.url
         -- Only rows that record where the text CAME from. Other writers
         -- (pittcsc's, labelled 'unknown') log a fetch with no origin,
@@ -56,9 +169,11 @@ def _ats_text_collapses() -> list[dict[str, Any]]:
           AND q.created_at - j.created_at < %(fresh_window)s::interval
         GROUP BY j.source
         """,
-        {"fresh_window": FRESH_CHECK_WINDOW},
+        {"fresh_window": FRESH_CHECK_WINDOW, "bypassed": sorted(bypassed)},
     ):
         if r["recent_total"] < MIN_CONTENT_SAMPLES or r["base_total"] < MIN_CONTENT_SAMPLES:
+            continue
+        if r["recent_bypassed"] * 2 > r["recent_total"]:
             continue
         recent = _pct(r["recent_ats"], r["recent_total"])
         base = _pct(r["base_ats"], r["base_total"])
@@ -390,8 +505,10 @@ def _detect_sources() -> list[dict[str, Any]]:
     from core.batch import completion_window_seconds
 
     window = completion_window_seconds()
+    resolvers = _bypassed_resolvers()
     return [
-        *_ats_text_collapses(),
+        *resolvers,
+        *_ats_text_collapses({r["subject"] for r in resolvers}),
         *_verdict_rate_spikes(),
         *_failing_extractions(),
         *_invalid_oauth_tokens(),
