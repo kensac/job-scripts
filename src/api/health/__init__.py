@@ -102,7 +102,7 @@ _OWNERS = {
     "source_pattern_admits_all": "_detect_boards",
     "source_pattern_excludes_all": "_detect_boards",
     "worker_fetches_failing": "_detect_boards",
-    "resolver_bypassed": "_detect_boards",
+    "resolver_bypassed": "_detect_sources",
     "queue_stalled": "_detect_queue",
     "ingest_backlog": "_detect_queue",
     "fleet_mixed_release": "_detect_fleet",

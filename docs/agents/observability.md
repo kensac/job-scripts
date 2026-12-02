@@ -984,6 +984,13 @@ open for weeks that nobody acts on (the oldest open age), and many subjects
 opened at once for one cause (opened by kind over a day). Change a detector
 against these numbers, before and after.
 
+**One cause is one alert.** A detector whose cause is shared names the shared
+thing as its subject, and a per-subject detector leaves alone the subjects a
+shared alert already covers. `resolver_bypassed` (critical, one per
+applicant-tracking system) owns a broken resolver, and `ats_text_collapse`
+skips a source whose recent postings mostly go through it: Workday's break
+of 2026-11-16 otherwise mailed 140 critical alerts, one per board.
+
 Each section of `health.detect()` runs on its own. One that raises opens
 `detector_failed` for itself, rather than taking the hour's run down and
 letting every open alert auto-resolve.
