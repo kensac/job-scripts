@@ -13,7 +13,7 @@ export default defineConfig({
     permissions: ["storage", "scripting", "alarms", "unlimitedStorage"],
     // The queue enumerates keys without loading every saved report.
     minimum_chrome_version: "130",
-    host_permissions: ["https://*/*", "https://www.kanishksachdev.com/*", "https://boards-api.greenhouse.io/*", "https://boards-api.eu.greenhouse.io/*"],
+    host_permissions: ["https://*/*", "https://www.kanishksachdev.com/*", "https://boards-api.greenhouse.io/*"],
     action: { default_title: "Job Tracker Apply" },
     // Chrome lets an extension suggest four shortcuts; these are three. The
     // person rebinds them at chrome://extensions/shortcuts.
