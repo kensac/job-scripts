@@ -442,8 +442,17 @@ export function createAdapter(context) {
       !!document.querySelector(".confirmation__content, main .confirmation") ||
       /thanks? (you )?for applying|application has been submitted|application received/i.test(document.body.innerText));
 
+  // The messages Greenhouse shows under refused fields (StubHub, 2026-12-02:
+  // "Email is required." in #email-error after a submit without it).
+  const errors = () =>
+    [...document.querySelectorAll(`${FORM} [id$="-error"], ${FORM} .helper-text--error`)]
+      .filter((e) => e.getClientRects().length)
+      .map((e) => clean(e.innerText))
+      .filter(Boolean);
+
   return {
     host: "greenhouse",
+    errors,
     ready: () => !!document.querySelector(FORM) && !!posting(),
     read,
     fill,
