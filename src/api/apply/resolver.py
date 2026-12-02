@@ -163,11 +163,19 @@ def _stored_answer(
     fact = rule_for(form_field.label)
     if fact == "posting_location":
         # The posting's answer, never a banked one from another posting.
-        answer = (
-            places.pick_place(posting_places, form_field.options)
-            if form_field.options
-            else places.place_text(posting_places)
-        )
+        # Without the posting's places, a list of offices still takes the
+        # one where the person lives; a text box asks about the posting and
+        # is left for the person or the model.
+        if posting_places:
+            answer = (
+                places.pick_place(posting_places, form_field.options)
+                if form_field.options
+                else places.place_text(posting_places)
+            )
+        elif form_field.options:
+            answer = pick_option(profile_value(profile, "location"), form_field.options)
+        else:
+            answer = None
         return ("profile", answer) if answer else ("", None)
     profile_answer = (
         profile_value(profile, fact)
