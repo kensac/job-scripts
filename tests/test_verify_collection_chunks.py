@@ -173,7 +173,10 @@ async def test_a_chunk_writes_what_each_result_would(f, submitted, monkeypatch, 
     assert (progress["done"], progress["label"]) == (3, "verified")
 
 
-async def _timed(f, submitted, monkeypatch, n: int, delay: float) -> float:
+async def _timed(f, submitted, monkeypatch, submitting, n: int, delay: float) -> float:
+    # The sweep submits through the fixture's fake; the last run collected
+    # through another.
+    monkeypatch.setattr(new_postings, "run_batched", submitting)
     reset_to_empty()
     # The reset takes the `submitted` fixture's setting with it.
     write_config("verification_reachability_gate_enabled", True)
@@ -209,7 +212,8 @@ async def _timed(f, submitted, monkeypatch, n: int, delay: float) -> float:
 async def test_round_trips_do_not_grow_with_the_results_in_a_chunk(f, submitted, monkeypatch):
     """Sixteen more results in the chunk may not cost sixteen more round trips."""
     delay = 0.025
-    small = await _timed(f, submitted, monkeypatch, 4, delay)
-    large = await _timed(f, submitted, monkeypatch, 20, delay)
+    submitting = new_postings.run_batched
+    small = await _timed(f, submitted, monkeypatch, submitting, 4, delay)
+    large = await _timed(f, submitted, monkeypatch, submitting, 20, delay)
     # Per result this was ~13 round trips: 16 more results would be ~5 s here.
     assert large - small < 8 * delay, (small, large)
