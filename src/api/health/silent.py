@@ -119,6 +119,12 @@ def _stalled_tasks() -> list[dict[str, Any]]:
     # waiting on a provider batch or in the queue and reads as stalled the
     # moment it is claimed again. Waiting on a provider batch is
     # `awaiting_batch`, not `running`, and is never judged here.
+    #
+    # A result acknowledged is a row landed, so a task consuming collected
+    # batch results is advancing whatever its progress says. Every
+    # task_progress_stalled from 2026-11-26 to 2026-12-02 was a verify_new
+    # writing a large batch's results (3,381 at about 43 a minute on
+    # 12-01) with progress reported only once the last had landed.
     stall_minutes = int(db.get_config("task_progress_stall_minutes"))
     return [
         {
@@ -143,13 +149,20 @@ def _stalled_tasks() -> list[dict[str, Any]]:
         for r in db.query(
             """
             SELECT id, kind, worker, progress,
-                   EXTRACT(EPOCH FROM now() - GREATEST(progress_at, started_at)) / 60
-                       AS stale_minutes
-            FROM tasks
-            WHERE status = 'running'
-              AND last_heartbeat > now() - %(fresh)s::interval
-              AND GREATEST(progress_at, started_at)
-                  < now() - make_interval(mins => %(stall)s)
+                   EXTRACT(EPOCH FROM now() - advanced_at) / 60 AS stale_minutes
+            FROM (
+                SELECT t.id, t.kind, t.worker, t.progress,
+                       GREATEST(
+                           t.progress_at,
+                           t.started_at,
+                           (SELECT max(r.consumed_at) FROM batch_result_receipts r
+                            WHERE r.task_id = t.id)
+                       ) AS advanced_at
+                FROM tasks t
+                WHERE t.status = 'running'
+                  AND t.last_heartbeat > now() - %(fresh)s::interval
+            ) running
+            WHERE advanced_at < now() - make_interval(mins => %(stall)s)
             """,
             {"fresh": WORKER_FRESH, "stall": stall_minutes},
         )

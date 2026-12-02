@@ -181,3 +181,29 @@ def test_a_detector_that_raises_is_an_alert_not_silence(monkeypatch):
     failed = [a for a in found if a["kind"] == "detector_failed"]
     assert len(failed) == 1 and failed[0]["subject"] == "_detect_queue"
     assert "column vanished" in failed[0]["message"]
+
+
+def test_a_task_writing_collected_batch_results_is_advancing():
+    """A result acknowledged is a row landed. verify_new wrote 3,381 results
+    at about 43 a minute on 2026-12-01 with its progress at 0 until the last;
+    it was working. One whose acknowledgements stopped has stalled."""
+    db.execute(
+        """
+        INSERT INTO tasks (kind, payload, status, worker, started_at, last_heartbeat, progress_at,
+                           progress)
+        VALUES ('verify_new', '{}', 'running', 'worker', now() - interval '1 hour', now(),
+                now() - interval '1 hour', '{"done": 0, "total": 3381}'),
+               ('verify_new', '{}', 'running', 'worker', now() - interval '1 hour', now(),
+                now() - interval '1 hour', '{"done": 0, "total": 3381}')
+        """
+    )
+    db.execute(
+        """
+        INSERT INTO batch_result_receipts (provider_batch_id, custom_id, task_id, response,
+                                           outcome, consumed_at)
+        VALUES ('b', 'writing', 1, '{}', 'written', now() - interval '1 minute'),
+               ('b', 'stopped', 2, '{}', 'written', now() - interval '40 minutes'),
+               ('b', 'unread', 2, '{}', NULL, NULL)
+        """
+    )
+    assert _silent() == {("task_progress_stalled", "2")}
