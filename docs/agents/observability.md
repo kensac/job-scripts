@@ -1002,7 +1002,10 @@ call is usually a per-candidate loop to batch.
 
 Silence is measured from the later of `progress_at` and the current claim's
 `started_at`, because `progress_at` survives a park, a graceful release and a
-requeue; a resumed task must not inherit the hours it waited. Waiting on a
+requeue; a resumed task must not inherit the hours it waited. A batch
+result acknowledged (`batch_result_receipts.consumed_at`) is advancement too,
+since it is a row landed: a task writing a large batch's results advances
+with each one, whether or not it reports progress as it goes. Waiting on a
 provider batch is `awaiting_batch`, not `running`, and is never judged. The
 alert is critical because nothing else recovers a handler that has stopped:
 its heartbeat thread keeps the reaper away and there is no runtime limit, so
