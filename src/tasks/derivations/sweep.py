@@ -156,8 +156,9 @@ def _prepare(
         return "unknown_request"
     if derivation.answer is None:
         return (result, context, None)
-    page = (context.get("url") or result.custom_id, context["content_row_id"])
-    if derivation.reads_page and page not in current:
+    if derivation.reads_page and (
+        (context.get("url") or result.custom_id, context["content_row_id"]) not in current
+    ):
         return "superseded"
     if result.error or not result.text:
         return "failed"
