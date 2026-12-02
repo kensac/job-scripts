@@ -1,5 +1,19 @@
 {
-  "batches": [],
+  "batches": [
+    {
+      "base": "112115a302c8366fc0c99caebfad72f29f83c5b8",
+      "branch": "merge-queue/batch-59",
+      "commits": {
+        "1811": "05ee9594ddf1c02dad9a04608ea2141802e3f95f"
+      },
+      "created_at": "2026-12-02T00:42:03+00:00",
+      "head": "05ee9594ddf1c02dad9a04608ea2141802e3f95f",
+      "id": 59,
+      "prs": [
+        1811
+      ]
+    }
+  ],
   "entries": {
     "1811": {
       "batch_limit": null,
@@ -8,9 +22,9 @@
       "head": "ccc4d28089bd074e3bf1042c31e484eb18cdf69e",
       "pr": 1811,
       "priority": 0,
-      "status_digest": "0e7f39cdd189ec14"
+      "status_digest": "77d92ba1e4d287c2"
     }
   },
-  "next_batch": 59,
+  "next_batch": 60,
   "version": 1
 }
