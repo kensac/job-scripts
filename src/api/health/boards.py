@@ -2,71 +2,216 @@
 
 from __future__ import annotations
 
+import datetime
 import logging
+import math
+from collections import Counter
 from typing import Any
 
 from api import db, queue
 from api.health.evidence import (
+    MIN_CONTENT_SAMPLES,
     _int_from,
     _pct,
 )
+from core.fetching import boards
 
 logger = logging.getLogger(__name__)
 
 # Consecutive failed pulls before alerting. Three in a row is three hours of the same thing.
 INGEST_FAILURE_STREAK = 3
 
+# How far back a format's daily rate of boards beginning to fail is read,
+# and how unlikely, as chance, a day's count must be to say the format broke.
+# One in a thousand, judged hourly for each of the ~60 formats, expects a
+# false alarm about once a fortnight at most; the 2026-11-14 breaks scored
+# below one in a million.
+FORMAT_BASELINE_DAYS = 30
+FORMAT_SURPRISE = 1e-3
+
 # Below this many page fetches a worker's failure rate is noise.
 MIN_FETCH_SAMPLES = 20
 
 
-def _failing_ingests() -> list[dict[str, Any]]:
+def _streaks_reached(days: int) -> list[dict[str, Any]]:
+    """Every failed pull of the last `days` that was the
+    INGEST_FAILURE_STREAK-th of its run: the pulls before it, back to the
+    start of the run, failed, and the one before those did not."""
+    rows = db.query(
+        """
+        SELECT f.payload->>'source' AS source, f.created_at,
+               ARRAY(SELECT p.status FROM tasks p
+                     WHERE p.kind = 'ingest_source'
+                       AND p.payload->>'source' = f.payload->>'source'
+                       AND p.id < f.id AND p.status IN ('done', 'failed')
+                       AND p.error IS DISTINCT FROM %(inactive)s
+                     ORDER BY p.id DESC LIMIT %(streak)s) AS before
+        FROM tasks f
+        WHERE f.kind = 'ingest_source' AND f.status = 'failed'
+          AND f.error IS DISTINCT FROM %(inactive)s
+          AND f.created_at > now() - make_interval(days => %(days)s)
+        """,
+        {"inactive": queue.INACTIVE_SOURCE_ERROR, "days": days, "streak": INGEST_FAILURE_STREAK},
+    )
+    leading = INGEST_FAILURE_STREAK - 1
+    return [
+        r
+        for r in rows
+        if r["before"][:leading] == ["failed"] * leading
+        and (len(r["before"]) == leading or r["before"][leading] != "failed")
+    ]
+
+
+def _poisson_tail(at_least: int, mean: float) -> float:
+    """P(X >= at_least) for X ~ Poisson(mean)."""
+    term, below = math.exp(-mean), 0.0
+    for i in range(at_least):
+        below += term
+        term *= mean / (i + 1)
+    return max(0.0, 1.0 - below)
+
+
+def _formats_failing_together(runs: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    # Boards of one format failing together: the format's reader or the
+    # platform behind it broke, not each board. On 2026-11-13 and 11-14, 327
+    # Workday boards and 23 SuccessFactors boards began failing; the ones
+    # that reached three failures each opened a critical alert of their own,
+    # and the host check saw none of it, because every tenant is its own host.
+    #
+    # Judged against the format's own churn. Its boards reach
+    # INGEST_FAILURE_STREAK failures in a row every so often (a company
+    # leaves the system, a board's URL moves), at a daily rate read from the
+    # last FORMAT_BASELINE_DAYS and smoothed by one, so a format that has not
+    # failed lately is not read as one that cannot. The boards counted are
+    # those failing now, each from the moment it reached the streak: the bar
+    # a single board's alert uses, so a pull that fails once and recovers
+    # counts on neither side. For each such moment, the count that reached it
+    # since is held against what the rate expects over that stretch (a day at
+    # least) as a Poisson count, and the format fires when the least likely
+    # is below FORMAT_SURPRISE. Every moment, not a fixed window, keeps a
+    # break open while its boards stay broken and closes it as they recover.
+    # Replayed hourly over the 45 days to 2026-12-01, it fired for those two
+    # breaks (2026-11-14 and the Workday tail on 11-15) and nothing else.
+    # One board is never "together".
+    now_row = db.query_one("SELECT now() AS now")
+    assert now_row is not None
+    now = now_row["now"]
+    format_of = {
+        r["name"]: boards.format_for_url(r["listings_url"]).name
+        for r in db.query("SELECT name, listings_url FROM sources")
+    }
+    daily: Counter[str] = Counter()
+    for r in _streaks_reached(FORMAT_BASELINE_DAYS):
+        if r["source"] in format_of:
+            daily[format_of[r["source"]]] += 1
+    failing: dict[str, list[tuple[datetime.datetime, str]]] = {}
+    for name, r in runs.items():
+        if r["active"] and name in format_of:
+            reached = r["failed_at"][INGEST_FAILURE_STREAK - 1]
+            failing.setdefault(format_of[name], []).append((reached, name))
+    found: list[dict[str, Any]] = []
+    for board_format, began in sorted(failing.items()):
+        rate = (daily[board_format] + 1) / FORMAT_BASELINE_DAYS
+        began.sort(reverse=True)
+        best: tuple[float, int, float] | None = None
+        for count, (since, _) in enumerate(began, 1):
+            days = max(1.0, (now - since).total_seconds() / 86400)
+            chance = _poisson_tail(count, rate * days)
+            if count >= 2 and (best is None or chance < best[0]):
+                best = (chance, count, days)
+        if best is None or best[0] >= FORMAT_SURPRISE:
+            continue
+        chance, count, days = best
+        names = sorted(name for _, name in began[:count])
+        found.append(
+            {
+                "kind": "ingest_format_failing",
+                "subject": board_format,
+                "severity": "critical",
+                "message": (
+                    f"{count} {board_format} boards came to fail {INGEST_FAILURE_STREAK} "
+                    f"pulls in a row within {days:.1f} days and are failing still, where "
+                    f"the format averages {rate:.2f} such boards a day: "
+                    f"{', '.join(names[:10])}{', ...' if count > 10 else ''}. "
+                    f"Last error: {(runs[names[0]]['last_error'] or '')[:160]}. "
+                    "The format's reader or the platform changed; one fix covers them all."
+                ),
+                "detail": {
+                    "format": board_format,
+                    "sources": names,
+                    "daily_starts": round(rate, 2),
+                    "days": round(days, 2),
+                    "chance": chance,
+                    "errors": {n: runs[n]["last_error"] for n in names},
+                },
+            }
+        )
+    return found
+
+
+def _failing_ingests(runs: dict[str, dict[str, Any]], covered: set[str]) -> list[dict[str, Any]]:
     # The fetch itself failing, pull after pull. One failure is a blip.
     # Read as a run rather than a window, because a failing board backs
     # off (queue.backing_off) and a daily board's third failure lands three
-    # days after its first. A board that ran into
-    # ingest_give_up_after_failures has been switched off by its last pull
-    # (tasks.ingest), and says so until someone switches it back on or
-    # deletes it: its postings are retired, which nobody should learn
-    # from a board going quiet.
+    # days after its first.
+    #
+    # One board failing is a warning: it costs that board's postings, and the
+    # fix is that board's URL, which waits for the daily digest. What is
+    # urgent is many failing for one reason, which _formats_failing_together
+    # and _failing_ingest_hosts say once; the boards they name are theirs.
+    # 82 per-board criticals were mailed on arrival in the 30 days to
+    # 2026-12-01, 25 of them two format breaks.
+    #
+    # A board that ran into ingest_give_up_after_failures has been switched
+    # off by its last pull (tasks.ingest), and stays on one standing list
+    # until someone switches it back on or deletes it: its postings are
+    # retired, which nobody should learn from a board going quiet. One list,
+    # not an alert each: 81 were open on 2026-12-01, 79 of them for over a
+    # week, every one a cleanup and none an incident.
     found: list[dict[str, Any]] = []
     give_up = int(db.get_config("ingest_give_up_after_failures"))
-    for name, r in sorted(queue.failure_runs(at_least=INGEST_FAILURE_STREAK).items()):
-        error = (r["last_error"] or "")[:160]
-        detail = {
-            "source": name,
-            "failures": r["failures"],
-            "last_failed": r["last_failed"].isoformat(),
-            "error": r["last_error"],
-        }
+    switched_off: list[str] = []
+    for name, r in sorted(runs.items()):
         if r["active"]:
+            if name in covered:
+                continue
             found.append(
                 {
                     "kind": "ingest_failing",
                     "subject": name,
-                    "severity": "critical",
+                    "severity": "warning",
                     "message": (
                         f"the last {r['failures']} ingests of {name} all failed; it is "
-                        f"switched off at {give_up}. Last error: {error}"
+                        f"switched off at {give_up}. Last error: {(r['last_error'] or '')[:160]}"
                     ),
-                    "detail": detail,
+                    "detail": {
+                        "source": name,
+                        "failures": r["failures"],
+                        "last_failed": r["last_failed"].isoformat(),
+                        "error": r["last_error"],
+                    },
                 }
             )
         elif r["failures"] >= give_up:
-            found.append(
-                {
-                    "kind": "source_switched_off",
-                    "subject": name,
-                    "severity": "warning",
-                    "message": (
-                        f"{name} is switched off and its last {r['failures']} pulls failed, "
-                        f"the last at {r['last_failed']:%Y-%m-%d %H:%M} UTC, so its postings "
-                        f"are retired. Last error: {error}. Fix its listings URL and switch "
-                        "it back on, or delete it."
-                    ),
-                    "detail": detail,
-                }
-            )
+            switched_off.append(name)
+    if switched_off:
+        found.append(
+            {
+                "kind": "sources_switched_off",
+                "subject": "boards",
+                "severity": "warning",
+                "message": (
+                    f"{len(switched_off)} boards were switched off after {give_up} failed "
+                    f"pulls in a row, and their postings are retired: "
+                    f"{', '.join(switched_off[:10])}{', ...' if len(switched_off) > 10 else ''}. "
+                    "Fix each listings URL and switch it back on, or delete it."
+                ),
+                "detail": {
+                    "sources": switched_off,
+                    "errors": {n: runs[n]["last_error"] for n in switched_off},
+                },
+            }
+        )
     return found
 
 
@@ -149,7 +294,11 @@ def _feed_and_pattern_anomalies() -> list[dict[str, Any]]:
         WHERE l.finished_at > now() - interval '24 hours'
         """
     ):
-        if r["fetched"] == 0 and (r["best_prior_fetched"] or 0) > 0:
+        # A board that listed a handful and now lists none is usually a
+        # company with no open roles: 124 of the 173 empty-feed alerts in the
+        # 30 days to 2026-12-01 were boards of five postings or fewer. Below
+        # MIN_CONTENT_SAMPLES, emptiness says nothing about the feed.
+        if r["fetched"] == 0 and (r["best_prior_fetched"] or 0) >= MIN_CONTENT_SAMPLES:
             prior = r["best_prior_fetched"]
             found.append(
                 {
@@ -340,8 +489,12 @@ def _detect_boards() -> list[dict[str, Any]]:
     IP is being refused. The admin list shows last_new_posting_at, which goes
     quiet for a healthy mirror too, so it cannot tell these apart.
     """
+    runs = queue.failure_runs(at_least=INGEST_FAILURE_STREAK)
+    formats = _formats_failing_together(runs)
+    covered = {name for f in formats for name in f["detail"]["sources"]}
     return [
-        *_failing_ingests(),
+        *formats,
+        *_failing_ingests(runs, covered),
         *_never_produced_sources(),
         *_feed_and_pattern_anomalies(),
         *_failing_ingest_hosts(),
