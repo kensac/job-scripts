@@ -53,6 +53,8 @@ def _answer(spec, *, closed: bool) -> str:
 async def _posted(f, submitted, n: int, name: str):
     """`n` postings a board admits, swept: their board, urls, specs by url
     and the model the sweep asked."""
+    # Their pages are alike, and near-copy reuse would ask about one.
+    write_config("verify_near_copy_reuse", False)
     source = f.make_source(name)
     board = published_board_for_source(f, source)
     urls = [
