@@ -56,12 +56,28 @@ def test_where_the_person_is_is_not_the_posting_location(label):
     assert apply.rule_for(label) == "location"
 
 
+# The posting places these tests use, as classify_locations stores them.
+CLASSIFIED = {
+    "Seattle, WA": ("US", "WA", "Seattle"),
+    "London, United Kingdom": ("GB", None, "London"),
+    "New York, NY (HQ)": ("US", "NY", "New York"),
+    "San Francisco": ("US", "CA", "San Francisco"),
+    "Toronto": ("CA", None, "Toronto"),
+}
+
+
 def _resolve(client, user_headers, locations, fields):
     assert (
         client.put("/v1/user/profile", json=ada_profile(), headers=user_headers).status_code == 200
     )
     job_id = insert_job("src-shapes", "https://jobs.ashbyhq.com/shield/abc")
     db.execute("UPDATE jobs SET locations = %s WHERE id = %s", (locations, job_id))
+    for text, (country, region, city) in CLASSIFIED.items():
+        db.execute(
+            "INSERT INTO locations (text, country, region, city, places, model) "
+            "VALUES (%s, %s, %s, %s, '[]', 'test') ON CONFLICT (text) DO NOTHING",
+            (text, country, region, city),
+        )
     resolved = apply.resolve(
         user_id_for_subject("test-user"), job_id, [apply.Field_(**f) for f in fields]
     )
@@ -132,3 +148,46 @@ def test_a_question_about_the_posting_is_not_answered_from_where_the_person_live
     )
     # No posting places known: left for the person or the model, not London.
     assert got["which"] == ("", None)
+
+
+def _places(*texts):
+    from api.apply import places
+
+    return [
+        places.PostingPlace(t, CLASSIFIED[t][2], CLASSIFIED[t][1] or "", CLASSIFIED[t][0], False)
+        for t in texts
+    ]
+
+
+@pytest.mark.parametrize(
+    ("posting", "options", "picked"),
+    [
+        # Ramp, 2026-12-02: the place itself beats an option that mentions it.
+        (
+            ["New York, NY (HQ)"],
+            ["NYC", "Open to relo to NYC", "Open to relo to SF", "Remote - US"],
+            "NYC",
+        ),
+        # Mercor: an office named after its city.
+        (
+            ["San Francisco"],
+            ["San Francisco HQ - 181 Fremont Street", "New York City - 1 World Trade"],
+            "San Francisco HQ - 181 Fremont Street",
+        ),
+        # Baseten: options by country, none naming a city.
+        (["San Francisco", "Toronto"], ["United States", "Canada"], "United States"),
+        # No option names any of the posting's places or countries.
+        (["Seattle, WA"], ["Remote"], None),
+    ],
+)
+def test_an_option_names_a_posting_place_by_city_short_name_or_country(posting, options, picked):
+    from api.apply import places
+
+    assert places.pick_place(_places(*posting), options) == picked
+
+
+def test_places_in_the_persons_state_then_country_come_first():
+    from api.apply import places
+
+    ordered = places.nearest_first(_places("Toronto", "San Francisco", "Seattle, WA"), "WA", "US")
+    assert [p.text for p in ordered] == ["Seattle, WA", "San Francisco", "Toronto"]

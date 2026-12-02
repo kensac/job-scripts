@@ -6,9 +6,17 @@ import re
 from typing import Any
 
 from api import db
+from api.apply import places
 from api.apply.fields import Field_, ResolvedField
 from api.apply.options import pick_option
-from api.apply.profile import CONSENT, Profile, education_date, load_profile, profile_value
+from api.apply.profile import (
+    CONSENT,
+    US_STATES,
+    Profile,
+    education_date,
+    load_profile,
+    profile_value,
+)
 from api.apply.rules import YESNO_FACTS, normalize, posting_specific, rule_for
 
 _CHOICE_KINDS = ("select", "yesno", "multiselect")
@@ -105,16 +113,19 @@ def _drafts(user_id: int, job_id: int | None) -> tuple[dict[str, str], dict[str,
     return drafts_by_field_key, drafts_by_question
 
 
-def _posting_places(job_id: int | None, profile: Profile) -> str:
-    """The posting's locations as alternatives, the one that shares a place
-    name with where the person lives first, or "" with no posting."""
+def _posting_places(job_id: int | None, profile: Profile) -> list[places.PostingPlace]:
+    """The posting's places, the ones nearest where the person lives first."""
     if job_id is None:
-        return ""
-    row = db.query_one("SELECT locations FROM jobs WHERE id = %s", (job_id,))
-    places = [p for p in (row or {}).get("locations") or [] if p and p.strip()]
-    home = {w for w in normalize(profile_value(profile, "location") or "").split() if len(w) > 1}
-    near = [p for p in places if home & set(normalize(p).split())]
-    return " | ".join(near + [p for p in places if p not in near])
+        return []
+    state = profile.state.strip()
+    region = (
+        state.upper()
+        if len(state) == 2
+        else next((code for code, name in US_STATES.items() if name.lower() == state.lower()), "")
+    )
+    return places.nearest_first(
+        places.posting_places(job_id), region, places.country_code(profile.country)
+    )
 
 
 def _stored_answer(
@@ -122,7 +133,7 @@ def _stored_answer(
     normalized_label: str,
     profile: Profile,
     saved_answers_by_label: dict[str, dict[str, Any]],
-    posting_places: str,
+    posting_places: list[places.PostingPlace],
 ) -> tuple[str, str | None]:
     """The rung and value from the resume, a fact the reader named, the
     answer bank, or a fact read from the label, in that order, or ("", None)."""
@@ -152,7 +163,12 @@ def _stored_answer(
     fact = rule_for(form_field.label)
     if fact == "posting_location":
         # The posting's answer, never a banked one from another posting.
-        return ("profile", posting_places) if posting_places else ("", None)
+        answer = (
+            places.pick_place(posting_places, form_field.options)
+            if form_field.options
+            else places.place_text(posting_places)
+        )
+        return ("profile", answer) if answer else ("", None)
     profile_answer = (
         profile_value(profile, fact)
         if fact
