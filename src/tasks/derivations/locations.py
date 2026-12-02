@@ -8,11 +8,11 @@ from typing import Any
 from pydantic import BaseModel
 
 from api import ai_pause, db, user_settings
-from api.locations import LocationExtract, Place, store
+from api.locations import LocationExtract, Place, store, store_many
 from core import catalog
 from core.batch import BatchResult, BatchSpec, structured_response_spec
 from core.shapes import LOCATIONS_TASK
-from tasks.derivations.sweep import Derivation, Row
+from tasks.derivations.sweep import Derivation, Row, Store
 
 
 class LocationAnswer(BaseModel):
@@ -105,6 +105,21 @@ def _store(result: BatchResult, context: dict[str, Any], answer: LocationAnswer)
     return "written" if written else "superseded"
 
 
+def _store_many(stores: list[Store]) -> list[str]:
+    written = store_many(
+        [
+            (
+                context["text"],
+                LocationExtract(places=answer.places, remote=answer.remote),
+                result.model,
+            )
+            for result, context, answer in stores
+        ],
+        preserve_manual=True,
+    )
+    return ["written" if context["text"] in written else "superseded" for _, context, _ in stores]
+
+
 # The input is a location string, not page text: a string is classified once
 # and never goes stale, so the staleness rule is "not classified yet" (or every
 # non-admin row, for a reclassify run).
@@ -117,6 +132,7 @@ LOCATIONS = Derivation(
     select=_select,
     requests=_requests,
     store=_store,
+    store_many=_store_many,
     input_chars=None,
     shape=LOCATIONS_TASK,
     answer=LocationAnswer,

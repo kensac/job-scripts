@@ -7,6 +7,9 @@ caller owns location semantics on behalf of the other.
 
 from __future__ import annotations
 
+import json
+from typing import Any
+
 from pydantic import BaseModel
 
 from api import db
@@ -116,35 +119,72 @@ def _normalised(place: Place) -> dict[str, str | None] | None:
     }
 
 
-def store(
-    text: str, parsed: LocationExtract, model: str | None, *, preserve_manual: bool = False
-) -> bool:
+def _row(text: str, parsed: LocationExtract, model: str | None) -> dict[str, Any]:
+    """The locations row an answer about `text` stores."""
     code = text.strip().upper()
     if code in _CODES:
         parsed = LocationExtract(country=_CODES[code], region=code)
     places = [p for p in (_normalised(pl) for pl in parsed.all_places()) if p is not None]
     first = places[0] if places else {"country": None, "region": None, "city": None}
-    row = db.query_one(
-        """
-        INSERT INTO locations (text, country, region, city, remote, places, model)
-        VALUES (%(text)s, %(country)s, %(region)s, %(city)s, %(remote)s, %(places)s, %(model)s)
+    return {
+        "text": text,
+        "country": first["country"],
+        "region": first["region"],
+        "city": first["city"],
+        "remote": bool(parsed.remote),
+        "places": places,
+        "model": model,
+    }
+
+
+_UPSERT_SET = """
         ON CONFLICT (text) DO UPDATE SET
             country = EXCLUDED.country, region = EXCLUDED.region, city = EXCLUDED.city,
             remote = EXCLUDED.remote, places = EXCLUDED.places, model = EXCLUDED.model,
             classified_at = now()
         WHERE NOT %(preserve_manual)s OR locations.model IS DISTINCT FROM 'admin'
         RETURNING text
-        """,
-        {
-            "text": text,
-            "preserve_manual": preserve_manual,
-            "country": first["country"],
-            "region": first["region"],
-            "city": first["city"],
-            "remote": bool(parsed.remote),
-            "places": db.jsonb(places),
-            "model": model,
-        },
-    )
+"""
 
-    return row is not None
+
+def store(
+    text: str, parsed: LocationExtract, model: str | None, *, preserve_manual: bool = False
+) -> bool:
+    values = _row(text, parsed, model)
+    written = db.query_one(
+        """
+        INSERT INTO locations (text, country, region, city, remote, places, model)
+        VALUES (%(text)s, %(country)s, %(region)s, %(city)s, %(remote)s, %(places)s, %(model)s)
+        """
+        + _UPSERT_SET,
+        {**values, "places": db.jsonb(values["places"]), "preserve_manual": preserve_manual},
+    )
+    return written is not None
+
+
+def store_many(
+    answers: list[tuple[str, LocationExtract, str | None]], *, preserve_manual: bool = False
+) -> set[str]:
+    """store for many, in one statement: the texts written. A text answered
+    twice keeps its last answer, as storing them in turn would."""
+    rows = list({text: _row(text, parsed, model) for text, parsed, model in answers}.values())
+    if not rows:
+        return set()
+    columns = ("text", "country", "region", "city", "remote", "places", "model")
+    return {
+        row["text"]
+        for row in db.query(
+            """
+            INSERT INTO locations (text, country, region, city, remote, places, model)
+            SELECT * FROM unnest(%(text)s::text[], %(country)s::text[], %(region)s::text[],
+                                 %(city)s::text[], %(remote)s::boolean[], %(places)s::text[]::jsonb[],
+                                 %(model)s::text[])
+            """
+            + _UPSERT_SET,
+            {
+                **{column: [row[column] for row in rows] for column in columns},
+                "places": [json.dumps(row["places"]) for row in rows],
+                "preserve_manual": preserve_manual,
+            },
+        )
+    }

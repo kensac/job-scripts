@@ -451,10 +451,15 @@ times collection through a latency proxy so a round trip per result fails it.
 `verify_new` collects the same way (`tests/test_verify_collection_chunks.py`):
 per result it was about thirteen round trips, and on 2026-12-01 a daily
 sweep's 3,381 results took 80 minutes from optiplex (110 ms from the
-database), where hetzner took a minute. Comp, job profiles, application
-drafts, reverification and the other consumers still consume one receipt per
-transaction; a consumer moved to chunks takes the same fallback and the same
-test.
+database), where hetzner took a minute. The derivation sweep
+(`tasks.derivations.sweep`: locations, comp, requirements, job profiles,
+embeddings) collects a chunk per transaction too, with each chunk's page
+currency read in one statement (`rescrape.current_contents`); a registration
+with `store_many` stores the chunk in one statement as well, which locations
+does (`tests/test_derivation_collection_chunks.py`), and the rest store a
+result at a time inside the chunk. Application drafts, mail classification
+and reverification still consume one receipt per transaction; a consumer
+moved to chunks takes the same fallback and the same test.
 Use receipt outcome counts for cumulative progress across partial collection and
 replay. Both checkpoint tables expire with their owning task. Legacy requests
 without a snapshot retain unknown input rather than using a current page.

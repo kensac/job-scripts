@@ -11,10 +11,10 @@ from tasks.derivations import compensation as comp
 @pytest.mark.asyncio
 async def test_content_committed_after_guard_does_not_leave_stale_comp_complete(f, monkeypatch):
     _, url = f.make_ready_job(content="Salary USD 100000 yearly. " * 20)
-    old_guard = rescrape.content_is_current
+    old_guard = rescrape.current_contents
 
-    def guard_then_concurrent_scrape(url, content_row_id):
-        current = old_guard(url, content_row_id)
+    def guard_then_concurrent_scrape(pairs):
+        current = old_guard(pairs)
         if current:
             # A separate thread has no receipt transaction ContextVar, so this
             # commits through an independent database connection.
@@ -39,7 +39,7 @@ async def test_content_committed_after_guard_does_not_leave_stale_comp_complete(
         ], SimpleNamespace(model="test-model")
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", answer)
-    monkeypatch.setattr(rescrape, "content_is_current", guard_then_concurrent_scrape)
+    monkeypatch.setattr(rescrape, "current_contents", guard_then_concurrent_scrape)
     await comp.PAY.handle(f.make_task("extract_comp", status="running"), {})
     assert db.query_one("SELECT comp_min FROM job_comp WHERE url = %s", (url,)) is None
 
