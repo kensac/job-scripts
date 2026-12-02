@@ -34,6 +34,7 @@ from api.model_calls import Payer
 from core.answers import FilterDecision
 from core.batch import BatchResult, structured_response_spec
 from tasks.filtering import execution as filter_execution
+from tasks.runtime import batching
 from tests.database_reset import reset_to_empty
 
 SNAPSHOT = filter_execution.FilterSnapshot("chunked", "prompt", "filter", "chunk-hash")
@@ -218,7 +219,7 @@ async def _run(
 @pytest.mark.parametrize("chunk", [None, 4])
 async def test_chunked_collection_leaves_the_per_result_state(f, monkeypatch, chunk):
     if chunk:
-        monkeypatch.setattr(filter_execution, "COLLECT_CHUNK", chunk)
+        monkeypatch.setattr(batching, "COLLECT_CHUNK", chunk)
     expected, expected_calls, error, task = await _run(f, monkeypatch, 13, per_result=True)
     assert error is None
     # Guard against a vacuous comparison: the fixture writes every kind of row.
