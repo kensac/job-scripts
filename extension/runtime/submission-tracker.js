@@ -6,6 +6,9 @@ import { queueMiss } from "../ui/queue-copy.js";
 const CONFIRMATION_OVERDUE_MS = 30000;
 // How often the page is checked for the form, a confirmation, or a move away.
 const WATCH_INTERVAL_MS = 700;
+// How many of the site's refusal messages the panel lists; the rest are on
+// the form itself.
+const REFUSALS_SHOWN = 6;
 // The ATS's own words for a received application, read when the reader has
 // no submitted() signal of its own for the page.
 const CONFIRMED = /thanks? (you )?for (applying|your application)|application (has been )?(received|submitted)|we('ve| have) received your application|we got your application|successfully submitted/i;
@@ -54,13 +57,20 @@ export function createSubmissionTracker({ on, reader, surface, lifecycle, send, 
     setMountedFor(null);
   }
 
+  // The site's own refusal of the attempt: the form still on the page and
+  // the reader's errors on it. StubHub (Greenhouse) and Shield (Ashby)
+  // refused submits without an email on 2026-12-02 while the panel said it
+  // was waiting for a confirmation and offered "I submitted this application".
+  const refusals = () => (submission?.status === "watching" && reader.ready() && reader.errors ? reader.errors() : []);
+
   function showSubmission() {
     if (!submission) return;
     setVisibleView("submission");
     setPanelUp(true);
     surface.ensure();
     const overdue = Date.now() - submission.startedAt >= CONFIRMATION_OVERDUE_MS;
-    const view = `${submission.status}:${overdue}:${submission.result?.status || ""}`;
+    const refused = refusals();
+    const view = `${submission.status}:${overdue}:${submission.result?.status || ""}:${refused.join("|")}`;
     if (view === submissionView) return;
     submissionView = view;
     if (submission.status === "recorded") {
@@ -69,6 +79,14 @@ export function createSubmissionTracker({ on, reader, surface, lifecycle, send, 
     } else if (submission.status === "confirmed") {
       render(`<div class="result-heading"><span class="eyebrow">Submitted · not yet recorded</span><h4>Save your submission</h4><p>The application was confirmed, but Job Tracker has not saved it yet. Retrying will not submit the application again.</p></div><button id="jt-retry-record" class="primary">Retry saving</button>${submission.result?.signin ? `<p><a href="${escapeHtml(submission.result.signin)}" target="_blank" rel="noopener noreferrer">Sign in to Job Tracker</a>, then retry.</p>` : ""}`);
       on("click", "jt-retry-record", () => confirmSubmission("retry"));
+    } else if (refused.length) {
+      render(`<div class="result-heading"><span class="eyebrow">Not sent</span><h4>The form needs corrections</h4><p>The application site refused the submission. Fix these, then submit again:</p></div><ul class="refusals">${refused.slice(0, REFUSALS_SHOWN).map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul><button id="jt-dismiss-attempt" class="primary">Back to autofill</button>`);
+      on("click", "jt-dismiss-attempt", async () => {
+        const res = await send({ kind: "submission", action: "clear", fillId: submission.fillId });
+        if (!res.ok) return;
+        forgetSubmission();
+        mount();
+      });
     } else {
       render(`${workingStatus(
         overdue ? "Still awaiting confirmation" : "Checking your submission",
