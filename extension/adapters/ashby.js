@@ -353,8 +353,17 @@ export function createAdapter(context) {
   // form is gone by then, so the values are read before the click lands.
   const submitted = () => !!document.querySelector('[class*="application-form-success-container"]');
 
+  // The list Ashby shows above the form when a submit is refused
+  // ("Your form needs corrections", one item per field; Shield, 2026-12-02).
+  const errors = () =>
+    [...document.querySelectorAll('[class*="_errorsContainer_"] li')]
+      .filter((e) => e.getClientRects().length)
+      .map((e) => e.innerText.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+
   return {
     host: "ashby",
+    errors,
     ready: () => !!document.querySelector(`${WRAP}, fieldset`),
     read,
     fill,
