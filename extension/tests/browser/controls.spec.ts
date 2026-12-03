@@ -21,6 +21,11 @@ test("pause holds the form, resume continues, and stop prevents later writes", a
   const stopped = await values();
   await page.waitForTimeout(700);
   expect(await values()).toEqual(stopped);
+  // Stopping ends the filling, not the watch: the person corrects the form
+  // and submits it themselves, and that submission is still recorded.
+  await page.locator("#name").fill("Alex M. Morgan");
+  await page.locator("#demo-submit").click();
+  await expect(page.getByRole("button", { name: "Retry saving" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

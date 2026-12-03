@@ -362,6 +362,9 @@ export function createAdapter(context) {
       trace.push("did not open");
       return false;
     }
+    // A listbox in a newly added entry opens before its options arrive
+    // (Walmart's Degree, 2026-12-03): read them once they are there.
+    await until(context.operation, () => realOptions(openListOf(button)).length > 0);
     const options = realOptions(openListOf(button));
     const hit = matchOption(options, wants, textOf);
     trace.push(`options:${options.length}`);
@@ -460,8 +463,18 @@ export function createAdapter(context) {
       }
       typeInto(input, want);
       keydown(input, "Enter", 13);
-      if (!(await until(context.operation, searchSettled))) {
+      // A flat list (Walmart's Field of Study, 2026-12-03) takes its one
+      // exact match on Enter: the list closes and the chip shows, with no
+      // "Search Results" step.
+      const committed = () => chips(boxOf(field) || box).some((c) => norm(c) === norm(want));
+      if (!(await until(context.operation, () => committed() || searchSettled()))) {
         trace.push(`${want}: no search results`);
+        continue;
+      }
+      if (committed()) {
+        trace.push(`chose ${want}`);
+        took = true;
+        if (!multi) break;
         continue;
       }
       const found = results();
@@ -654,7 +667,15 @@ export function createAdapter(context) {
       trace.push("not on the page");
       return false;
     }
-    return fillBox(box, value, file, field.fact, trace, field);
+    return fillBox(box, field.key === "linkedInAccount" ? linkedInUrl(value) : value, file, field.fact, trace, field);
+  }
+
+  // Workday's LinkedIn box refuses "https://linkedin.com/in/x/" as an
+  // invalid URL and takes "https://www.linkedin.com/in/x" (Walmart,
+  // 2026-12-03).
+  function linkedInUrl(value) {
+    const m = String(value || "").trim().match(/^(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/(in|pub)\/([^/?#\s]+)/i);
+    return m ? `https://www.linkedin.com/${m[1].toLowerCase()}/${m[2]}` : value;
   }
 
   // ---- filling a repeatable section --------------------------------------------------
@@ -702,7 +723,12 @@ export function createAdapter(context) {
         continue;
       }
       const sub = [];
-      const took = await fillBox(box, value === true ? "Yes" : String(value), null, null, sub, { _box: box });
+      // A profile row holds "A | B" alternatives. A listbox or picker
+      // chooses among them; a text box takes the first, and a role
+      // description is free text that may hold a "|" of its own.
+      const typed = ["text", "long"].includes(widgetOf(box)?.type) && prop !== "description";
+      const answer = value === true ? "Yes" : typed ? alternatives(String(value))[0] || "" : String(value);
+      const took = await fillBox(box, answer, null, null, sub, { _box: box });
       trace.push(`${kind} ${n} ${name}: ${took ? "took" : "not taken"}${sub.length ? ` (${sub.join(", ")})` : ""}`);
       ok = ok && took;
     }

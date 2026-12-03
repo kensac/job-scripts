@@ -153,7 +153,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       lastError = String(error);
       if (fill) {
         fill.stopped = isStopped(error)
-          ? "Autofill stopped. Existing answers are unchanged. A request already sent may still be processed, but its answer will not be applied."
+          ? "Autofill stopped. Nothing else will be filled. Correct anything you need, then submit: your submission is still recorded."
           : "Autofill could not finish. Your existing answers are still on the form. You can try again.";
         showFillResult();
       } else {

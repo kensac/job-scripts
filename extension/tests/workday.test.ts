@@ -24,6 +24,10 @@ import type { AdapterContext, FormField, Profile, ProfileRow } from "../adapters
 //   was typed and replaces the list with "Search Results", or "No Items."
 //   The same leaf can sit under two categories. A click on a leaf adds a
 //   chip to the field; a single picker then closes.
+//   A flat list (Walmart's Field of Study, 2026-12-03) instead takes a
+//   search that names exactly one option on Enter: the chip shows and the
+//   list closes, with no "Search Results".
+// - A listbox in a newly added entry opens before its options arrive.
 // - Add in a repeatable section appends an entry whose fields are numbered
 //   by a running counter, not their position.
 // - Ticking "I currently work here" removes the entry's end date.
@@ -83,7 +87,7 @@ function setup(body: string, profile: Profile = {}) {
 // ---- the widgets' behaviour ---------------------------------------------------
 
 let listIds = 0;
-function wireListbox(doc: Document, button: HTMLButtonElement, options: string[]) {
+function wireListbox(doc: Document, button: HTMLButtonElement, options: string[], { lazy = false } = {}) {
   let portal: HTMLElement | null = null;
   const close = () => {
     portal?.remove();
@@ -98,10 +102,22 @@ function wireListbox(doc: Document, button: HTMLButtonElement, options: string[]
       portal = doc.createElement("div");
       portal.setAttribute("data-behavior-click-outside-close", "topmost");
       portal.innerHTML =
-        `<div visibility="opened"><ul role="listbox" tabindex="-1" id="${id}"><li data-value="" role="option"><div>Select One</div></li>` +
-        options.map((o, n) => `<li data-value="wid${n}" role="option"><div>${o}</div></li>`).join("") +
-        `</ul></div>`;
-      for (const li of portal.querySelectorAll('li[role="option"]')) {
+        `<div visibility="opened"><ul role="listbox" tabindex="-1" id="${id}"><li data-value="" role="option"><div>Select One</div></li></ul></div>`;
+      const list = portal.querySelector("ul")!;
+      const fillOptions = () => {
+        if (!portal) return;
+        list.insertAdjacentHTML("beforeend", options.map((o, n) => `<li data-value="wid${n}" role="option"><div>${o}</div></li>`).join(""));
+        wireOptions();
+      };
+      if (lazy) setTimeout(fillOptions, RENDER_MS * 4);
+      else fillOptions();
+      doc.body.append(portal);
+      button.setAttribute("aria-expanded", "true");
+      button.setAttribute("aria-controls", id);
+    });
+  });
+  function wireOptions() {
+      for (const li of portal!.querySelectorAll('li[role="option"]')) {
         li.addEventListener("click", () => {
           const chosen = li.textContent!;
           later(() => {
@@ -112,17 +128,13 @@ function wireListbox(doc: Document, button: HTMLButtonElement, options: string[]
           close();
         });
       }
-      doc.body.append(portal);
-      button.setAttribute("aria-expanded", "true");
-      button.setAttribute("aria-controls", id);
-    });
-  });
+  }
   doc.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Escape" && portal) close();
   });
 }
 
-function wirePicker(doc: Document, box: Element, tree: Record<string, string[]>) {
+function wirePicker(doc: Document, box: Element, tree: Record<string, string[]>, { flat = false } = {}) {
   const input = box.querySelector("input")!;
   const chips = box.querySelector('[data-automation-id="chips"]')!;
   const single = !!box.querySelector('[data-automation-type="singleSelectPrompt"]');
@@ -133,15 +145,17 @@ function wirePicker(doc: Document, box: Element, tree: Record<string, string[]>)
     popup = null;
   };
   const leaf = (t: string) => `<div data-automation-id="promptLeafNode"><div data-automation-id="promptOption" data-automation-label="${t}">${t}</div></div>`;
+  const addChip = (t: string) =>
+    chips.insertAdjacentHTML(
+      "beforeend",
+      `<ul role="listbox" aria-label="items selected"><li role="option" aria-label="${t}, press delete to clear value"><div data-automation-id="selectedItem" title="${t}"><p data-automation-id="promptOption" data-automation-label="${t}">${t}</p></div></li></ul>`,
+    );
   const wireLeaves = () => {
     for (const option of popup!.querySelectorAll('[data-automation-id="promptLeafNode"] [data-automation-id="promptOption"]')) {
       option.addEventListener("click", () => {
         const t = option.getAttribute("data-automation-label")!;
         later(() => {
-          chips.insertAdjacentHTML(
-            "beforeend",
-            `<ul role="listbox" aria-label="items selected"><li role="option" aria-label="${t}, press delete to clear value"><div data-automation-id="selectedItem" title="${t}"><p data-automation-id="promptOption" data-automation-label="${t}">${t}</p></div></li></ul>`,
-          );
+          addChip(t);
           if (single) close();
         });
       });
@@ -170,6 +184,12 @@ function wirePicker(doc: Document, box: Element, tree: Record<string, string[]>)
     later(() => {
       if (!popup) return;
       const hits = Object.values(tree).flat().filter((t) => query && t.toLowerCase().includes(query));
+      const only = hits.length === 1 ? hits[0]! : null;
+      if (flat && only && only.toLowerCase() === query) {
+        addChip(only);
+        close();
+        return;
+      }
       popup.innerHTML = `<div data-automation-id="activeListContainer">${hits.length ? `<div>Search Results</div>${hits.map(leaf).join("")}` : "<div>No Items.</div>"}</div>`;
       wireLeaves();
     });
@@ -483,9 +503,9 @@ function myExperience(profile: Profile, existing = "") {
       later(() => entry.querySelector('[data-automation-id="formField-endDate"]')?.remove());
     });
     const degree = entry.querySelector('[data-automation-id="formField-degree"] button') as HTMLButtonElement | null;
-    if (degree) wireListbox(doc, degree, ["High School Diploma", "Associates", "Bachelors", "Masters"]);
+    if (degree) wireListbox(doc, degree, ["High School Diploma", "Associates", "Bachelors", "Masters"], { lazy: true });
     const study = entry.querySelector('[data-automation-id="formField-fieldOfStudy"]');
-    if (study) wirePicker(doc, study, { Engineering: ["Computer Engineering", "Computer Science"], Science: ["Computer Science", "Mathematics"] });
+    if (study) wirePicker(doc, study, { Fields: ["Computer Engineering", "Computer Science", "Mathematics"] }, { flat: true });
   };
   for (const [heading, build] of [["Work-Experience-section", experience], ["Education-section", education]] as const) {
     const section = doc.querySelector(`[aria-labelledby="${heading}"]`)!;
@@ -511,7 +531,7 @@ const ROLES: ProfileRow[] = [
 ];
 const PROFILE: Profile = {
   experience: ROLES,
-  education: [{ school: "The Pennsylvania State University", degree: "Bachelor's", field: "Computer Science", gpa: "3.5", start: "August 2022", end: "May 2026" }],
+  education: [{ school: "The Pennsylvania State University | Penn State", degree: "Bachelor of Science | Bachelor's | BS", field: "Computer Science", gpa: "3.5", start: "August 2022", end: "May 2026" }],
 };
 
 test("each work experience is added once and filled from its row, a current job without an end", async () => {
@@ -557,7 +577,7 @@ test("an entry already on the page is completed, not added again", async () => {
   await close();
 });
 
-test("education takes Bachelors for Bachelor's, its field of study by search, and its years alone", async () => {
+test("education takes its school's first name, Bachelors once the options load, its field of study by search, and its years alone", async () => {
   const { adapter, doc, close } = myExperience(PROFILE);
   const education = byKey(await adapter.read(), "education");
   assert.equal(await adapter.fill(education, "1 entry", null), true, (education._trace || []).join("\n"));
@@ -584,5 +604,15 @@ test("skills take every answer given; a section with no profile rows is left alo
   assert.equal(await adapter.fill(experience, "", null), false);
   assert.deepEqual(experience._trace, ["no experience in the profile"]);
   assert.equal(doc.querySelectorAll('[aria-labelledby$="-panel"]').length, 0);
+  await close();
+});
+
+test("LinkedIn is written as www.linkedin.com/in/<handle>, the form Workday accepts", async () => {
+  const { adapter, doc, close } = setup(
+    `<div id="mainContent"><main>${text("socialNetworkAccounts", "linkedInAccount", "LinkedIn")}</main></div>`,
+  );
+  const linkedIn = byKey(await adapter.read(), "linkedInAccount");
+  assert.equal(await adapter.fill(linkedIn, "https://linkedin.com/in/kanishk-sachdev/", null), true);
+  assert.equal((doc.getElementById("socialNetworkAccounts--linkedInAccount") as HTMLInputElement).value, "https://www.linkedin.com/in/kanishk-sachdev");
   await close();
 });
