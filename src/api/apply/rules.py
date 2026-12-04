@@ -32,6 +32,26 @@ _RULES: tuple[tuple[str, str], ...] = (
     # YouTube link to your Creative Project submission" took the website and
     # the posting rejects any other link (Greenhouse, 2026-11-29).
     (r"\b(youtube|vimeo|loom|video)\b", NOTHING),
+    # A follow-up to another answer ("If yes, what type of sponsorship?",
+    # "If you selected international, what location(s)?") asks for detail
+    # behind that answer, which no profile fact is: the second took the
+    # person's city (Ashby, 2026-12-02). A condition on the person ("If
+    # located in the US, in what city...") is a question about them and is
+    # not one of these.
+    (
+        r"^if (yes|no|so|other|not)\b|^if you (selected|responded|answered|chose|checked|said|picked|indicated)\b",
+        NOTHING,
+    ),
+    # Which of the posting's own locations or offices: answered from the
+    # posting, never from where the person lives. "Which location are you
+    # applying for?" took Jersey City for a Seattle role, and "Preferred Work
+    # Location" went unanswered on 11 of 13 forms (2026-11-29 to 12-02).
+    (
+        r"\bwhich (location|office)s?\b|\bpreferred (work |working |office )?locations?\b"
+        r"|\blocation preferences?\b|\b(first|second) location\b|\bwhat office\b"
+        r"|\boffices? (are you|you are) applying\b",
+        "posting_location",
+    ),
     (r"\bfirst(?: name)? (?:and )?last names?\b", "full_name"),
     (r"\bpreferred (first )?name\b", "preferred_name"),
     (r"\bpronouns?\b", "pronouns"),
