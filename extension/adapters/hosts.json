@@ -12,5 +12,9 @@
   "lever": [
     "https://jobs.lever.co/*",
     "https://jobs.eu.lever.co/*"
+  ],
+  "workday": [
+    "https://*.myworkdayjobs.com/*",
+    "https://*.myworkdaysite.com/*"
   ]
 }
