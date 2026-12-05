@@ -32,6 +32,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # legitimate reason, and the alert names them.
     "queue_stall_minutes": ConfigKey(
         section="Health",
+        fleet=True,
         default=10,
         value_type=PositiveInt,
         help="Minutes an idle worker may sit beside pending work before the queue counts as stalled.",
@@ -96,6 +97,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # every time cleared by the next roll, so the window spans that.
     "fleet_roll_minutes": ConfigKey(
         section="Health",
+        fleet=True,
         default=480,
         value_type=PositiveInt,
         help="Minutes a worker may run a different release from most of the fleet before it "
