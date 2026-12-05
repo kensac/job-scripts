@@ -584,6 +584,11 @@ DATABASE_URL="$PRODUCTION_DATABASE_URL" PYTHONPATH=src python -m tools.evaluatio
   --sample 100 --seed s1 --label main --out ../exp/verify-main
 ```
 
+The filter step measures a stored filter (`--filter-id`) or a search preset
+(`--preset software_data_ml`), whose prompt lives in `core.search_presets`
+and so needs no filter row; a preset's run is scored against the verdicts of
+the people who adopted it unedited.
+
 Without `--submit` it sends nothing and prints the plan: requests, the
 shortest, median and longest input (read them; a 110-character input is the
 2026-09-06 bug), and the most the run can cost (every request spending its
