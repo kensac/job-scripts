@@ -9,6 +9,44 @@ from api import db
 from tests.managed_board_support import published_board
 
 
+@pytest.fixture(autouse=True)
+def _lists_served(set_config):
+    """The instance serves its published lists; off is its own test."""
+    set_config("public_job_lists_enabled", True)
+
+
+def test_an_instance_that_serves_no_lists_refuses_every_public_route(
+    client, set_config, admin_headers
+):
+    """Off is the default: a published board's list, its postings and its
+    forms are refused as an instance state, and nothing is stored."""
+    set_config("public_job_lists_enabled", False)
+    board = published_board()
+    job_id = _job(board, 1, datetime.datetime.now(datetime.UTC))
+    feedback = {"message": "Please add more data roles to this list."}
+    report = {"kind": "closed", "message": ""}
+    for response in (
+        client.get("/v1/public/job-lists"),
+        client.get("/v1/public/job-lists/engineering"),
+        client.get(f"/v1/public/job-lists/engineering/jobs/{job_id}"),
+        client.post("/v1/public/job-lists/engineering/feedback", json=feedback),
+        client.post(f"/v1/public/job-lists/engineering/jobs/{job_id}/report", json=report),
+    ):
+        assert response.status_code == 404
+        assert response.json()["detail"]["code"] == "PUBLIC_LISTS_OFF"
+    assert db.query_one("SELECT count(*) AS n FROM job_list_feedback")["n"] == 0
+    assert db.query_one("SELECT count(*) AS n FROM reports")["n"] == 0
+    listed = client.get("/v1/admin/managed-boards", headers=admin_headers).json()
+    assert listed["public_lists_enabled"] is False
+    assert [b["published"] for b in listed["boards"]] == [True]
+
+    set_config("public_job_lists_enabled", True)
+    assert client.get("/v1/public/job-lists/engineering").status_code == 200
+    assert client.get("/v1/admin/managed-boards", headers=admin_headers).json()[
+        "public_lists_enabled"
+    ]
+
+
 @pytest.mark.parametrize(
     "query,expected",
     [
