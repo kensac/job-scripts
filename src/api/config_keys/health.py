@@ -136,6 +136,17 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "this many days at the last seven completed days' spend rate, or prepaid credit expires "
         "sooner.",
     ),
+    # Off by default: an instance mails its administrators only once its owner
+    # asks for it, and the admin health page shows every alert either way.
+    # Read by tasks.health, which mails nothing while it is off.
+    "health_alert_email_enabled": ConfigKey(
+        section="Health",
+        default=False,
+        value_type=bool,
+        help="Email health alerts to every administrator with an address: critical ones as "
+        "they open, warnings in a daily digest. Needs SMTP configured on the workers. Off, "
+        "alerts are still recorded and shown on the health page.",
+    ),
     "health_warning_digest_hour_utc": ConfigKey(
         section="Health",
         default=13,
