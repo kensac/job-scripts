@@ -264,7 +264,14 @@ def test_providers_describe_what_this_instance_can_do(web):
     first = web.get("/v1/auth/providers").json()
     assert first == {
         "first_run": True,
-        "password": {"signup_open": False, "email_verification": False, "password_reset": False},
+        "password": {
+            "enabled": True,
+            "signup_open": False,
+            "email_verification": False,
+            "password_reset": False,
+        },
+        "providers": [],
+        "auto_redirect": None,
     }
     _signup(web, "owner@example.test")
     assert web.get("/v1/auth/providers").json()["first_run"] is False

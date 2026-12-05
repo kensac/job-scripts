@@ -235,7 +235,8 @@ def test_the_admin_group_claim_decides_administration(idp, monkeypatch):
     idp.claims = {"sub": "first", "groups": ["staff", "ops"]}
     _sign_in(f_first, idp)
     me = f_first.get("/v1/auth/session").json()["user"]
-    assert me["groups"] == sorted(["staff", admin_groups.GRANTED_ADMIN_GROUP])
+    # The claim is stored as sent, and the mapped value adds the admin group.
+    assert me["groups"] == sorted(["staff", "ops", admin_groups.GRANTED_ADMIN_GROUP])
     assert me["is_admin"] is True
 
 
