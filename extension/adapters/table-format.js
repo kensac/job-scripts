@@ -1,0 +1,82 @@
+// The form table format: one tracking system's application form, written
+// from that system's live public form and read by adapters/table.js.
+//
+// A table says where the reader runs and which controls hold which profile
+// facts. Everything about HOW a control is filled (typed, chosen, checked,
+// uploaded, picked from a list) the reader decides from the control itself,
+// so a table holds selectors and the facts they take, never fill methods.
+//
+// Selectors are CSS. ` >>> ` steps into the shadow root of what the part
+// before it matched, for forms built from web components.
+//
+//   system     the adapter id: lowercase, the name the queue and the
+//              server's adapter switches use
+//   label      how the system is named to a person
+//   pages      url globs (`*` is any run of characters) the reader runs on
+//   skip       url globs inside `pages` that hold no form
+//   marks      groups of selectors; a page whose every selector in any one
+//              group matches carries this system's form on a host of its own
+//   form       the form's root; every other selector is read inside it
+//   open       a control that reveals the form (an Apply link); never Submit
+//   facts      [{fact, control}]: the control that takes a profile fact
+//   entries    [{fact, list, add, save, fields}]: a repeated section filled
+//              one profile row (education, experience) per entry. `list`
+//              matches one element per entry; `add` makes a new one; `save`
+//              closes an entry editor; `fields` maps a row key (school,
+//              degree, field, gpa, company, title, location, description,
+//              start, end, current) to a selector, or to {control, date}
+//              where date is a format such as "MM/YYYY"
+//   questions  [{box, label, control, choices, choice_label, picker,
+//              required}]: one element per custom question (`box`), its
+//              label, its control or its radio and checkbox inputs, the
+//              label of one choice (relative to the choice input), and for
+//              a list that opens on click, `picker.option` (an option of
+//              the open list, anywhere on the page) and `picker.label` (its
+//              text, relative to the option)
+//   next       the button that goes on to the form's next page
+//   submit     the form's own submit button
+//   done       what a submitted application shows: selectors, or {text}
+
+/** The entry row keys a table may map, as ProfileRow names them. */
+export const ROW_KEYS = new Set(["school", "degree", "field", "gpa", "company", "title", "location", "description", "start", "end", "current"]);
+
+const DATE_TOKENS = /^(MMMM|MMM|MM|M|DD|D|YYYY|YY|[\s/.,-])+$/;
+
+const isText = (v) => typeof v === "string" && v.trim().length > 0;
+const isTexts = (v) => Array.isArray(v) && v.length > 0 && v.every(isText);
+
+/** The problems with a table, empty when it is one the reader can run. */
+export function tableProblems(table) {
+  const out = [];
+  const need = (ok, what) => {
+    if (!ok) out.push(what);
+  };
+  if (!table || typeof table !== "object" || Array.isArray(table)) return ["a table is an object"];
+  const known = new Set(["system", "label", "pages", "skip", "marks", "form", "open", "facts", "entries", "questions", "next", "submit", "done"]);
+  for (const key of Object.keys(table)) need(known.has(key), `unknown key ${key}`);
+  need(typeof table.system === "string" && /^[a-z0-9]+$/.test(table.system), "system is a lowercase id");
+  need(isText(table.label), "label is text");
+  need(isTexts(table.pages) && table.pages.every((p) => p.startsWith("https://")), "pages are https:// globs");
+  need(table.skip === undefined || isTexts(table.skip), "skip is a list of globs");
+  need(table.marks === undefined || (Array.isArray(table.marks) && table.marks.every(isTexts)), "marks are groups of selectors");
+  for (const key of ["form", "open", "next", "submit"]) need(table[key] === undefined || isText(table[key]), `${key} is a selector`);
+  need(isTexts(table.done) || (Array.isArray(table.done) && table.done.length > 0 && table.done.every((d) => isText(d) || isText(d?.text))), "done names what a submitted application shows");
+  need(Array.isArray(table.facts), "facts is a list");
+  for (const f of table.facts || []) need(isText(f?.fact) && isText(f?.control), `fact ${JSON.stringify(f?.fact)} has a fact and a control`);
+  for (const e of table.entries || []) {
+    need(e?.fact === "education" || e?.fact === "experience", "an entry section is education or experience");
+    need(isText(e?.list) && isText(e?.add), `${e?.fact} has a list and an add control`);
+    need(e?.save === undefined || isText(e.save), `${e?.fact} save is a selector`);
+    for (const [key, spec] of Object.entries(e?.fields || {})) {
+      need(ROW_KEYS.has(key), `${e?.fact} field ${key} is a profile row key`);
+      need(isText(spec) || (isText(spec?.control) && (spec.date === undefined || DATE_TOKENS.test(spec.date))), `${e?.fact} field ${key} is a selector or {control, date}`);
+    }
+  }
+  for (const q of table.questions || []) {
+    need(isText(q?.box) && isText(q?.label), "a question has a box and a label");
+    need(isText(q?.control) || isText(q?.choices), "a question has a control or choices");
+    need(q?.choices === undefined || isText(q.choice_label), "choices name their label");
+    need(q?.picker === undefined || (isText(q.picker.option) && isText(q.picker.label)), "a picker names its option and label");
+  }
+  return out;
+}

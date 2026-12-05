@@ -1,0 +1,156 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { jsdomPage } from "./jsdom-page";
+import { createTableAdapter, formatDate, matchOption, rowValue } from "../adapters/table.js";
+import { tableProblems } from "../adapters/table-format.js";
+import { detectReader } from "../runtime/detect";
+import type { FormField } from "../adapters/types";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const tableFiles = readdirSync(path.join(root, "adapters/tables")).filter(f => f.endsWith(".json"));
+const table = (system: string) => JSON.parse(readFileSync(path.join(root, "adapters/tables", `${system}.json`), "utf8"));
+const fixture = (name: string) => readFileSync(path.join(root, "tests/fixtures", name), "utf8");
+
+test("every bundled form table is one the reader can run, filed under its own system", () => {
+  assert.ok(tableFiles.length > 0);
+  const hosts = Object.keys(JSON.parse(readFileSync(path.join(root, "adapters/hosts.json"), "utf8")));
+  for (const file of tableFiles) {
+    const t = JSON.parse(readFileSync(path.join(root, "adapters/tables", file), "utf8"));
+    assert.deepEqual(tableProblems(t), [], file);
+    assert.equal(file, `${t.system}.json`);
+    assert.ok(!hosts.includes(t.system), `${t.system} also has a handwritten reader`);
+  }
+});
+
+test("the format refuses a table that names a fill method or an unknown row key", () => {
+  const base = { system: "x", label: "X", pages: ["https://x.example/*"], facts: [], done: ["#ok"] };
+  assert.deepEqual(tableProblems(base), []);
+  assert.ok(tableProblems({ ...base, method: "click" }).some(p => p.includes("unknown key method")));
+  assert.ok(tableProblems({ ...base, entries: [{ fact: "education", list: "li", add: "button", fields: { university: "input" } }] }).length);
+  assert.ok(tableProblems({ ...base, pages: ["http://x.example/*"] }).length);
+  assert.ok(tableProblems({ ...base, entries: [{ fact: "education", list: "li", add: "b", fields: { start: { control: "input", date: "dd.mm" } } }] }).length);
+});
+
+test("dates take the table's format, and an ongoing entry has no end", () => {
+  assert.equal(formatDate("MM/YYYY", "2021-09"), "09/2021");
+  assert.equal(formatDate("MMMM YYYY", "2021-09-14"), "September 2021");
+  assert.equal(formatDate("M/D/YY", "2021-09-04"), "9/4/21");
+  assert.equal(formatDate("MM/YYYY", "soon"), null);
+  assert.equal(rowValue("end", { end: "2024-05", current: true }, { control: "x", date: "MM/YYYY" }), null);
+  assert.equal(rowValue("current", { current: true }, "x"), "true");
+  assert.equal(rowValue("current", { current: false }, "x"), null);
+  assert.equal(rowValue("school", { school: "State University" }, "x"), "State University");
+});
+
+test("an option matches by its text, then by a prefix, then by all its words", () => {
+  const options = ["No", "Not applicable", "Yes, I am", "Bachelor of Science (BS)"];
+  const text = (o: string) => o;
+  assert.equal(matchOption(options, "no", text), "No");
+  assert.equal(matchOption(options, "Yes", text), "Yes, I am");
+  assert.equal(matchOption(options, "science bachelor", text), "Bachelor of Science (BS)");
+  assert.equal(matchOption(options, "Maybe", text), null);
+});
+
+// apply.workable.com/new-flyer/j/49F002D7B3/apply/ as served on 2026-12-05,
+// with Add pressed on Education and Experience so each shows its editor.
+const NEW_FLYER = "https://apply.workable.com/new-flyer/j/49F002D7B3/apply/";
+const workablePage = () => jsdomPage(NEW_FLYER, `<!doctype html><html><body>${fixture("workable-new-flyer.html")}</body></html>`);
+const byLabel = (fields: FormField[], start: string) => fields.find(f => f.label.startsWith(start))!;
+
+test("Workable's table reads its facts, its entry sections and its custom questions", async () => {
+  const page = workablePage();
+  const adapter = createTableAdapter(table("workable"), page.context)!;
+  assert.equal(adapter.host, "workable");
+  assert.equal(adapter.ready(), true);
+  const fields = await adapter.read();
+  const facts = fields.filter(f => f.fact).map(f => f.fact);
+  assert.deepEqual(facts.sort(), ["education", "email", "experience", "first_name", "last_name", "location", "phone", "resume"]);
+  const adult = byLabel(fields, "Are you at least 17 years of age?");
+  assert.deepEqual([adult.kind, adult.options, adult.required], ["select", ["YES", "NO"], true]);
+  const shifts = byLabel(fields, "Work Shift Preference");
+  assert.equal(shifts.kind, "multiselect");
+  assert.ok(shifts.options.length > 1);
+  assert.equal(byLabel(fields, "Cover letter").kind, "long");
+  assert.equal(byLabel(fields, "Headline").kind, "text");
+  // An entry editor's inputs belong to the entry, not to the questions.
+  for (const label of ["School", "Title", "Industry", "Start date"]) assert.equal(fields.find(f => f.label === label), undefined, label);
+  assert.equal(new Set(fields.map(f => f.key)).size, fields.length);
+  page.close();
+});
+
+test("Workable's table types a fact, checks a choice, and fills an entry from a profile row", async () => {
+  const page = workablePage();
+  page.context.profile = { education: [{ school: "State University", degree: "BS", field: "Physics", start: "2018-09", end: "2022-05" }] };
+  const adapter = createTableAdapter(table("workable"), page.context)!;
+  const fields = await adapter.read();
+  // Workable closes an entry's editor when its Update button saves it.
+  let saved = 0;
+  for (const save of page.document.querySelectorAll('[data-ui="education"] button[data-ui="save-section"]')) save.addEventListener("click", () => { saved++; save.remove(); });
+  page.operation.start();
+  const first = fields.find(f => f.fact === "first_name")!;
+  assert.equal(await adapter.fill(first, "Alex", null), true);
+  assert.equal(adapter.current(first), "Alex");
+  const adult = byLabel(fields, "Are you at least 17 years of age?");
+  assert.equal(await adapter.fill(adult, "Yes", null), true);
+  assert.equal(adapter.current(adult), "YES");
+  const shifts = byLabel(fields, "Work Shift Preference");
+  const [one, two] = shifts.options;
+  assert.equal(await adapter.fill(shifts, `${one} | ${two}`, null), true);
+  assert.equal(adapter.current(shifts), `${one} | ${two}`);
+  assert.equal(await adapter.fill(fields.find(f => f.fact === "education")!, "1 entries", null), true);
+  const editor = page.document.querySelector('[data-ui="education"] li')!;
+  const value = (name: string) => (editor.querySelector(`[name="${name}"]`) as HTMLInputElement).value;
+  assert.deepEqual([value("school"), value("degree"), value("field_of_study"), value("start_date"), value("end_date")], ["State University", "BS", "Physics", "09/2018", "05/2022"]);
+  assert.equal(saved, 1);
+  page.operation.finish();
+  page.close();
+});
+
+// apply.workable.com/saalex/j/B6E4163A46/apply/ as served on 2026-12-05,
+// its State list open (its options cut to the first three).
+test("Workable's list question opens its list and clicks the option the value names", async () => {
+  const page = jsdomPage("https://apply.workable.com/saalex/j/B6E4163A46/apply/", `<!doctype html><html><body>${fixture("workable-saalex-picker-open.html")}</body></html>`);
+  const adapter = createTableAdapter(table("workable"), page.context)!;
+  const fields = await adapter.read();
+  const state = byLabel(fields, "State");
+  assert.equal(state.kind, "select");
+  const options = [...page.document.querySelectorAll('[data-ui="CA_49611"] li[role="option"]')];
+  assert.ok(options.length > 1);
+  const want = options[1]!.textContent!.trim();
+  const clicked: string[] = [];
+  for (const o of options) o.addEventListener("click", () => clicked.push(o.textContent!.trim()));
+  page.operation.start();
+  assert.equal(await adapter.fill(state, want, null), true);
+  assert.deepEqual(clicked, [want]);
+  // No option matches: the options on offer go back for the model to choose.
+  assert.equal(await adapter.fill(state, "Atlantis", null), false);
+  assert.ok((state as FormField & { _seen?: string[] })._seen!.includes(want));
+  page.operation.finish();
+  page.close();
+});
+
+test("Workable's table sees its posting's Apply link and its confirmation", async () => {
+  const posting = jsdomPage("https://apply.workable.com/coldquanta/j/0580AA6210/", '<!doctype html><html><body><a data-ui="apply-button" href="/coldquanta/j/0580AA6210/apply/">Apply for this job</a></body></html>');
+  const adapter = createTableAdapter(table("workable"), posting.context)!;
+  assert.equal(adapter.ready(), true);
+  assert.equal(adapter.submitted(), false);
+  posting.close();
+  const done = jsdomPage(NEW_FLYER, "<!doctype html><html><body><h2>Thank you!</h2><p>Your application has been submitted successfully.</p></body></html>");
+  assert.equal(createTableAdapter(table("workable"), done.context)!.submitted(), true);
+  done.close();
+});
+
+test("a table runs elsewhere only on a page carrying its marks", () => {
+  const marked = { system: "acme", label: "Acme", pages: ["https://acme.example/*"], marks: [["meta[name=\"acme-portal\"]", "#acme-form"]], facts: [], done: ["#ok"] };
+  const bare = jsdomPage("https://careers.employer.example/apply", "<!doctype html><html><head><meta name=\"acme-portal\"></head><body></body></html>");
+  assert.equal(createTableAdapter(marked, bare.context), undefined);
+  assert.equal(detectReader([{ name: "acme", css: marked.marks }], bare.document), null);
+  bare.close();
+  const page = jsdomPage("https://careers.employer.example/apply", "<!doctype html><html><head><meta name=\"acme-portal\"></head><body><form id=\"acme-form\"></form></body></html>");
+  assert.equal(createTableAdapter(marked, page.context)?.host, "acme");
+  assert.equal(detectReader([{ name: "acme", css: marked.marks }], page.document), "acme");
+  page.close();
+});
