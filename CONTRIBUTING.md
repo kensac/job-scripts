@@ -65,7 +65,9 @@ Never edit `tests/production_profile.json` by hand; see
 Fill in the template. Its title and description become the commit message on
 main, so write them for someone reading the history in a year.
 
-Add exactly one changelog label. The release notes are built from them:
+Each pull request carries exactly one changelog label, matching the type of
+change ticked in the template; on a pull request from a fork, a maintainer
+adds it. The release notes are built from them:
 
 | Label | For |
 |---|---|
