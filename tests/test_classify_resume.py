@@ -140,21 +140,20 @@ class TestAResumeReachesCollection:
         assert fresh
 
 
-class TestTheCeilingDoesNotStrandPaidWork:
+class TestTheSpendCapDoesNotStrandPaidWork:
     @pytest.mark.asyncio
     async def test_collection_is_not_refused_when_over_budget(self, monkeypatch, f):
-        """The ceiling stops NEW spend. Refusing a resume would discard a batch
-        the provider has already been paid for - the same loss by a different
-        route, and one I introduced with the ceiling."""
+        """The cap stops NEW spend. Refusing a resume would discard a batch
+        the provider has already been paid for."""
         from api import budget
         from tasks import runtime
 
         tid = _task([], batch_ids=["batch_paid_for"])
 
         def refuse(projected_usd=None):
-            raise budget.FleetBudgetExceeded("over")
+            raise budget.SpendCapReached("over")
 
-        monkeypatch.setattr(budget, "check_fleet_budget", refuse)
+        monkeypatch.setattr(budget, "check_spend_cap", refuse)
 
         async def fake_collect(ids, hook):
             return []
@@ -167,13 +166,16 @@ class TestTheCeilingDoesNotStrandPaidWork:
     @pytest.mark.asyncio
     async def test_a_fresh_submission_is_still_refused_when_over_budget(self, monkeypatch, f):
         from api import budget
+        from core.batch import BatchSpec
         from tasks import runtime
+        from tasks.runtime import batching
 
         tid = _task([])
 
         def refuse(projected_usd=None):
-            raise budget.FleetBudgetExceeded("over")
+            raise budget.SpendCapReached("over")
 
-        monkeypatch.setattr(budget, "check_fleet_budget", refuse)
-        with pytest.raises(budget.FleetBudgetExceeded):
-            await runtime.run_batched(tid, mail_classify.ONGOING_TASK, [])
+        monkeypatch.setattr(budget, "check_spend_cap", refuse)
+        monkeypatch.setattr(batching, "snapshot_specs", lambda _task_id, specs: specs)
+        with pytest.raises(budget.SpendCapReached):
+            await runtime.run_batched(tid, mail_classify.ONGOING_TASK, [BatchSpec("m-1")])

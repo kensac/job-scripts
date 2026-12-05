@@ -57,7 +57,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "model in verdict_model_equivalence (custom, or verify) are used, because no reader "
         "counts any other model's verdicts; the other purposes may use any entry. Every answer "
         "is recorded under the model that gave it. Spend stays inside the same budgets and the "
-        "fleet ceiling.",
+        "weekly spend cap.",
     ),
     # The scheduler buckets the hour by this, so it must divide 60 for every
     # bucket to be the same length.
@@ -68,20 +68,22 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         help="Minutes between scheduler cycles: board pulls, mail sync and every hourly sweep. "
         "Divides 60. The queue backlog alert counts in these cycles.",
     ),
-    # A week's fleet ceiling as a multiple of one sweep of every task at its
-    # current model, so it moves with the design instead of needing a new
-    # dollar figure each time a task or model changes. One sweep was $11.71
-    # and the busiest week spent $29.19, about 2.5 sweeps, because sweeps
-    # mostly find nothing to do. 24 leaves about ten times that headroom; a
-    # single task switched to the dearest model it can reach costs $30 an
-    # hour and breaches it inside a day.
-    "fleet_weekly_cycles": ConfigKey(
+    # Sized for one person on one machine, measured on production over 28 days
+    # to 2026-12-05: a starter catalog adds about 257 postings a day and lists
+    # about 16,300 at once, verification and filtering cost about $0.00012 a
+    # posting each, and mail classification $0.00029 a message. A first week
+    # reads the whole catalog (about $6) and a mailbox backfill (about $12 for
+    # 40,000 messages); a steady week is under $2. The live instance with three
+    # people and managed boards spent $5 to $63 a week on its own keys.
+    "weekly_spend_cap_usd": ConfigKey(
         section="Fleet",
-        default=24,
+        default=20,
         value_type=NonNegativeInt,
-        help="Weekly fleet spend ceiling, in full sweeps of every task at its current model. "
-        "Batched submissions stop once the week passes it. 0 disables the check, which is "
-        "how a deliberate backfill runs.",
+        help="Weekly cap, in whole dollars, on AI spend paid with this instance's keys: scheduled "
+        "work, managed boards and each person's work on the shared key. A person's own key is "
+        "not counted. New requests stop once this UTC week's recorded spend would pass it; "
+        "batches already submitted are still collected. 0 disables the cap, which is how a "
+        "deliberate backfill runs.",
     ),
     # The shared queue load-balances by availability, so fast workers claim
     # more chunks; the size bounds how much work one lost worker takes with it.

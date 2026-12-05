@@ -243,13 +243,17 @@ async def parse[T: BaseModel](
     provider exhausted for the fleet (api.model_fallback)."""
     import time as _time
 
-    from api import ai_pause, metrics
+    from api import ai_pause, budget, metrics
     from core import pricing
 
     # Every live paid request passes here (api.ai_pause), so this is also
-    # where a call whose spend could not be counted is refused.
+    # where a call whose spend could not be counted is refused. One on the
+    # instance's key is held to the weekly cap (api.budget.cap); a person's
+    # own key is their bill.
     ai_pause.check()
     pricing.require_price(cfg.model)
+    if cfg.key_source != "byo":
+        budget.check_spend_cap()
     start = _time.monotonic()
     try:
         result = await _parse(cfg, instructions, input_text, response_model, timeout)

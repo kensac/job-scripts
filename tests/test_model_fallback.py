@@ -313,7 +313,7 @@ async def test_refused_requests_resubmit_on_the_next_model_in_the_same_sweep(
     from tasks.runtime import batching
 
     set_config("model_fallback_chains", {"comp": ["grok-4.3", "claude-haiku-5-5"]})
-    set_config("fleet_weekly_cycles", 0)
+    set_config("weekly_spend_cap_usd", 0)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
     monkeypatch.setattr(batching, "has_batch_work", lambda _task_id: False)
     monkeypatch.setattr(batching, "snapshot_specs", lambda _task_id, specs: specs)

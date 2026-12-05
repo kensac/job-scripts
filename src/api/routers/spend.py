@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from api import budget, db, scoping
 from api import params as params_
 from api.auth import AuthedUser
-from api.budget.fleet import FleetBudget
+from api.budget.cap import SpendCap
 from api.routers.admin import require_admin
 from api.spend import balance
 from api.spend.ledger import (
@@ -68,9 +68,9 @@ class Spend(BaseModel):
     window: SpendWindow
     totals: VerdictTotals
     by_purpose: list[LedgerPurpose]
-    # The ceiling beside recorded spend: when it lived only inside
-    # enforcement, users first discovered it when scheduled work stopped.
-    fleet_budget: FleetBudget
+    # The cap beside recorded spend: when it lived only inside enforcement,
+    # users first discovered it when scheduled work stopped.
+    spend_cap: SpendCap
     ledger: LedgerWithTotals
     verdict_diagnostics: VerdictDiagnostics
     batching: BatchingDiagnostics
@@ -142,7 +142,7 @@ def _spend(days: int) -> Spend:
         ),
         totals=totals,
         by_purpose=ledger.by_purpose,
-        fleet_budget=FleetBudget(**budget.fleet_budget_status()),
+        spend_cap=SpendCap(**budget.spend_cap_status()),
         ledger=LedgerWithTotals(
             **ledger.model_dump(),
             spend_total_usd=ledger.totals.cost_usd,

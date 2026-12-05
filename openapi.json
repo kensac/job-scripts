@@ -26588,7 +26588,7 @@
     "/v1/admin/overview": {
       "get": {
         "summary": "Overview",
-        "description": "Everything the admin home shows, as counts: what needs a person, the\nfleet, each task kind's backlog and last day, provider batches, and\nrecorded spend against the weekly fleet ceiling.",
+        "description": "Everything the admin home shows, as counts: what needs a person, the\nfleet, each task kind's backlog and last day, provider batches, and\nrecorded spend against the weekly spend cap.",
         "operationId": "overview_v1_admin_overview_get",
         "parameters": [
           {
@@ -46322,101 +46322,6 @@
         "title": "Finding",
         "description": "What a detector raised, before it was written to a row. The same four\nfields health_alerts stores, with no id: a finding that matches an alert\nalready open updates it rather than opening a second."
       },
-      "FleetBudget": {
-        "properties": {
-          "enabled": {
-            "type": "boolean",
-            "title": "Enabled"
-          },
-          "spent_usd": {
-            "type": "number",
-            "title": "Spent Usd"
-          },
-          "ceiling_usd": {
-            "type": "number",
-            "title": "Ceiling Usd"
-          },
-          "cycles": {
-            "type": "integer",
-            "title": "Cycles"
-          },
-          "cycle_cost_usd": {
-            "type": "number",
-            "title": "Cycle Cost Usd"
-          },
-          "headroom_usd": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Headroom Usd"
-          },
-          "used_fraction": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Used Fraction"
-          },
-          "projected_usd": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Projected Usd"
-          },
-          "projected_exceeds": {
-            "type": "boolean",
-            "title": "Projected Exceeds"
-          },
-          "scope": {
-            "type": "string",
-            "title": "Scope"
-          },
-          "excludes": {
-            "type": "string",
-            "title": "Excludes"
-          },
-          "shared_key_possible": {
-            "type": "boolean",
-            "title": "Shared Key Possible"
-          },
-          "shared_key_note": {
-            "type": "string",
-            "title": "Shared Key Note"
-          }
-        },
-        "type": "object",
-        "required": [
-          "enabled",
-          "spent_usd",
-          "ceiling_usd",
-          "cycles",
-          "cycle_cost_usd",
-          "headroom_usd",
-          "used_fraction",
-          "projected_usd",
-          "projected_exceeds",
-          "scope",
-          "excludes",
-          "shared_key_possible",
-          "shared_key_note"
-        ],
-        "title": "FleetBudget",
-        "description": "Where fleet spend sits against its ceiling, with what the ceiling does\nnot cover carried as data rather than left in a comment."
-      },
       "FleetOverview": {
         "properties": {
           "workers": {
@@ -63092,8 +62997,8 @@
             "type": "array",
             "title": "By Purpose"
           },
-          "fleet_budget": {
-            "$ref": "#/components/schemas/FleetBudget"
+          "spend_cap": {
+            "$ref": "#/components/schemas/SpendCap"
           },
           "ledger": {
             "$ref": "#/components/schemas/LedgerWithTotals"
@@ -63155,7 +63060,7 @@
           "window",
           "totals",
           "by_purpose",
-          "fleet_budget",
+          "spend_cap",
           "ledger",
           "verdict_diagnostics",
           "batching",
@@ -63214,6 +63119,91 @@
         ],
         "title": "SpendCalls"
       },
+      "SpendCap": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "spent_usd": {
+            "type": "number",
+            "title": "Spent Usd"
+          },
+          "cap_usd": {
+            "type": "number",
+            "title": "Cap Usd"
+          },
+          "headroom_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headroom Usd"
+          },
+          "used_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Fraction"
+          },
+          "projected_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Usd"
+          },
+          "projected_exceeds": {
+            "type": "boolean",
+            "title": "Projected Exceeds"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope"
+          },
+          "excludes": {
+            "type": "string",
+            "title": "Excludes"
+          },
+          "shared_key_possible": {
+            "type": "boolean",
+            "title": "Shared Key Possible"
+          },
+          "shared_key_note": {
+            "type": "string",
+            "title": "Shared Key Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "spent_usd",
+          "cap_usd",
+          "headroom_usd",
+          "used_fraction",
+          "projected_usd",
+          "projected_exceeds",
+          "scope",
+          "excludes",
+          "shared_key_possible",
+          "shared_key_note"
+        ],
+        "title": "SpendCap",
+        "description": "Where this week's instance spend sits against the cap, with what the\ncap does not cover carried as data rather than left in a comment."
+      },
       "SpendDay": {
         "properties": {
           "day": {
@@ -63271,8 +63261,8 @@
             "type": "array",
             "title": "By Day"
           },
-          "fleet_budget": {
-            "$ref": "#/components/schemas/FleetBudget"
+          "spend_cap": {
+            "$ref": "#/components/schemas/SpendCap"
           }
         },
         "type": "object",
@@ -63281,10 +63271,10 @@
           "computed_at",
           "totals",
           "by_day",
-          "fleet_budget"
+          "spend_cap"
         ],
         "title": "SpendOverview",
-        "description": "Recorded spend over the trend window, and the fleet ceiling for the\ncurrent UTC week. Both are this application's recorded estimates; the\nbudget says what it does not cover in its own fields."
+        "description": "Recorded spend over the trend window, and the weekly spend cap for the\ncurrent UTC week. Both are this application's recorded estimates; the\ncap says what it does not cover in its own fields."
       },
       "SpendPurpose": {
         "properties": {

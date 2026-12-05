@@ -210,6 +210,20 @@ Ingest, page fetches, availability, board recomputes and digests keep their
 schedule. A new paid path goes through one of the two chokepoints or calls
 `ai_pause.check()` itself.
 
+**One weekly dollar cap holds every request on the instance's keys.**
+`weekly_spend_cap_usd` bounds what `model_calls` records this UTC week with a
+`key_source` other than `byo`: the fleet's sweeps, managed boards and each
+person's work on the shared key. A person's own key is their bill and is not
+counted; their group budget still applies on the shared key.
+`api.budget.check_spend_cap` sits at the same two chokepoints: before a batch
+is submitted, with that submission's projected cost, and before a live call
+on the instance's key. Collecting an accepted batch is never refused. A batch
+task refused there fails with the reason, so the queue's failing-kind alert
+says the cap stopped it; an AI route answers 402 `SPEND_CAP_REACHED`. 0
+disables the cap. It is dollars, not sweeps: a sweep priced from per-cycle
+sizes left out the work with no size (verification, managed boards,
+applications), and a person can read a dollar figure against their bill.
+
 **Resuming reads the pause's last days, not its backlog.** A posting whose
 `jobs.created_at` falls in an ended pause, earlier than
 `ai_resume_backlog_days` before it ended, is left out of verification and
@@ -275,7 +289,7 @@ would be refused the same way. `tasks.runtime.submit_or_collect`, given the
 caller's shape as `fallback`, marks the provider, sends the unsent requests to
 the next chain entry in the same sweep with a batch hook for that model, and
 parks on every accepted wave. It stops and parks on what was accepted when no
-entry can run or the fallback would cross the fleet ceiling; with nothing
+entry can run or the fallback would cross the weekly spend cap; with nothing
 accepted it fails with the provider's reason. Collection marks the provider
 too when an accepted batch's requests come back refused for exhaustion: on
 2026-10-31 batches accepted before the billing hard limit returned 33,365.
@@ -317,12 +331,12 @@ more than a single city's answer; short answers still bill only emitted tokens.
 Paid batches keep their original requests and incomplete JSON stays rejected.
 Unclassified strings remain eligible for a later scheduled pass.
 
-**A task's per-cycle size has one definition, and the fleet budget prices
-the same one the handler applies.** The size is an `app_config` row named in
-`api.task_config.PER_CYCLE_KEYS`, and the sweep and `api.budget` both read
-it through `configured_shape`, so a change reaches both on the next cycle. A
-handler that caps from anything else makes the ceiling price a fleet that is
-not running. The shape's declared `per_cycle` is the row's seeded default,
+**A task's per-cycle size has one definition, and the task models page
+prices the same one the handler applies.** The size is an `app_config` row
+named in `api.task_config.PER_CYCLE_KEYS`, and the sweep and the page's
+per-sweep cost both read it through `configured_shape`, so a change reaches
+both on the next cycle. A handler that caps from anything else makes the page
+price a sweep that is not running. The shape's declared `per_cycle` is the row's seeded default,
 and its derivation stays beside it in `core.shapes`.
 A cap sized to fill the batch waves is computed from `core.batch`'s
 `BATCH_TOKEN_BUDGET` and `BATCH_WAVE_CONCURRENCY` over a spec size measured
@@ -363,7 +377,7 @@ per request. `tests/test_model_calls.py` holds that and fails on a second
 writer.
 
 **Spend and budget read `model_calls`, never `api_usage`.** The weekly user
-budget, the fleet ceiling, /admin/spend's ledger and call list, a person's
+budget, the weekly spend cap, /admin/spend's ledger and call list, a person's
 usage, the admin's view of a person, and a board's cost all do. A count of
 calls is `SUM(requests)`: a backfilled batch that kept no per-request record
 is one row standing for its requests. A batch's token totals and cost are a sum
