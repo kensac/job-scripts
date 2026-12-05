@@ -124,6 +124,10 @@ def _upload_snapshots(fresh: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return refs
 
 
+# What a receipt's response holds (_response), and nothing else.
+_RESPONSE_FIELDS = frozenset({"text", "usage", "error", "finish_reason"})
+
+
 def _response(result: BatchResult) -> dict[str, Any]:
     """The receipt's response object for one result."""
     return {
@@ -239,6 +243,14 @@ def resolve_responses(
     return resolved
 
 
+def response_fields(response: dict[str, Any]) -> dict[str, Any]:
+    """A stored response as BatchResult fields, refused as a required input
+    that cannot be read when it holds anything a response does not."""
+    if not set(response) <= _RESPONSE_FIELDS:
+        raise PayloadUnavailable("Receipt response holds unknown fields")
+    return response
+
+
 def unconsumed(task_id: int, cache: BundleCache | None = None) -> list[BatchResult]:
     """Every receipt of the task not yet consumed, as a BatchResult carrying
     the request it answers, in (provider batch, custom_id) order."""
@@ -257,7 +269,7 @@ def unconsumed(task_id: int, cache: BundleCache | None = None) -> list[BatchResu
             batch_id=row["provider_batch_id"],
             model=row["model"],
             request=request_snapshots.resolve(row, cache=cache),
-            **row["response"],
+            **response_fields(row["response"]),
         )
         for row in resolve_responses(rows, store, cache)
     ]

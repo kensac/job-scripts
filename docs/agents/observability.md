@@ -1322,9 +1322,9 @@ reader.
 
 ## Receipt responses are held by reference
 
-A receipt's response (text, usage, error and finish reason) is a member of a verified bundle object, named by
-`response_sha256` with the bundle in `response_object` and
-`response_object_size`; `response` is NULL. The four are set together or not
+A receipt's response (text, usage, error and finish reason) is a member of
+a verified bundle object, named by `response_sha256` with the bundle in
+`response_object` and `response_object_size`; `response` is NULL. The four are set together or not
 at all (`ck_batch_result_receipts_response_whole`). Receipt identity, outcome,
 acknowledgement timestamps, `finish_reason` and `output_tokens` remain on the
 row, so outcome counts read no object. No object
@@ -1332,16 +1332,16 @@ lifecycle expiration or garbage collection may remove referenced objects.
 
 **The checkpoint uploads before the receipt exists.** `checkpoint` bundles
 the responses it is given with `put_values` and reads them back before its
-transaction; a storage
-failure raises `PayloadUnavailable` before any receipt is written or any
-batch ID removed, so the batch is collected again. While a worker below
+transaction; a storage failure raises `PayloadUnavailable` before any receipt
+is written or any batch ID removed, so the batch is collected again. While a worker below
 `api.data_level` 3 runs, the response is written inline instead, because that
 image reads the column itself.
 
 **Readers resolve.** `unconsumed` and payload recovery pass receipt rows
 through `batch_results.resolve_responses`, which reads each bundle once,
-concurrently, outside any transaction. Consumed responses are never read
-back by the replay path.
+concurrently, outside any transaction, and refuse a response holding a field
+a response does not (`response_fields`) as a required input that cannot be
+read. Consumed responses are never read back by the replay path.
 
 **Inline responses are moved, oldest first.** `move_receipt_responses`
 (`tasks.receipt_responses`) moves every receipt still inline, found through
@@ -1361,9 +1361,6 @@ as the sole PDF copy.
 for expiry rules and available capacity. The admin config page exposes its
 switch. The API and worker check it before completing an upload. Text resume
 parts and existing PDF downloads remain available while uploads are paused.
-
-Verified objects (`PayloadStore.put_verified`) are version 2 uncompressed JSON, and the reader verifies the canonical
-JSON byte size and SHA-256. Version 1 (gzip) is not read and none remain. Do not write another format beside it without a reader for it first.
 
 Replay reads only unconsumed receipts, so a missing historical response cannot
 reopen acknowledged work. A required external input raises `PayloadUnavailable`
@@ -1518,6 +1515,10 @@ unconfigured or failing is the refusal `STORAGE_UNAVAILABLE` (503 from the
 run route): no task is queued and nothing is paid, and the scheduler tries
 again next cycle. Objects are content-addressed and never deleted; candidate
 lists rarely repeat across runs, so each run adds its list to the bucket.
+A verified object (`PayloadStore.put_verified`) is version 2 uncompressed
+JSON, and the reader verifies the canonical JSON byte size and SHA-256.
+Version 1 (gzip) is not read and none remain. Do not write another format
+beside it without a reader for it first.
 
 **A filter run writes each batch chunk's list the same way.** `_run_filters`
 uploads every batch unit's list with `put_verified` outside any transaction,

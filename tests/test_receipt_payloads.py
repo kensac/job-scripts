@@ -94,3 +94,12 @@ def test_required_receipt_loading_raises_without_acknowledging(f, objects):
         batch_results.unconsumed(task_id)
     assert row(task_id)["outcome"] is None
     assert row(task_id)["consumed_at"] is None
+
+
+def test_a_response_with_fields_a_response_does_not_hold_is_refused(f):
+    task_id, _ = receipt(f)
+    stored = row(task_id)
+    [resolved] = batch_results.resolve_responses([stored])
+    with pytest.raises(PayloadUnavailable):
+        batch_results.response_fields({**resolved["response"], "embedding_vectors_ref": {}})
+    assert batch_results.response_fields(resolved["response"]) == resolved["response"]
