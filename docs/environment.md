@@ -1,0 +1,177 @@
+# Environment reference
+
+Every environment variable the api and the worker read, grouped by area. The
+processes read their own environment and nothing else; with the compose file,
+`example.env` sets the common ones and [self-hosting.md](self-hosting.md)
+says how to run an instance. Settings an administrator changes while the
+instance runs (cycle cadence, per-cycle sizes, retry limits, budgets) are not
+here: they are on the admin config page.
+
+**Secrets from files.** Any secret below may be given as its name with
+`_FILE` appended instead, a path whose content is the value (Docker secrets
+mount them under `/run/secrets`). Setting both is refused. Which variables
+count as secrets is `SECRETS` in `src/core/secret_env.py`. The api and the
+worker refuse to start on a secret left at a placeholder such as `changeme`.
+
+A default of "none" means the code has no fallback: unset, the feature it
+serves is off, or the process refuses to start where the table says
+Required.
+
+## Required
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `DATABASE_URL` | Yes | none | The Postgres connection URL, `postgresql://user:password@host:5432/dbname`. `sslmode` and other parameters in the URL are honoured. The readme's "Database requirements" says what the server must provide; the processes check it at start. |
+| `APP_ENCRYPTION_KEY` | Yes | none | Encrypts the provider keys people save and the Gmail connection's authorization state. Generate it once with `openssl rand -base64 32 \| tr '+/' '-_'` and keep it: a changed key cannot read what the old one encrypted. |
+
+## Optional
+
+### Access
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `JOBTRACKER_SERVICE_TOKEN` | No | none | The token an identity proxy in front of the api sends as `X-Service-Token` with the `X-User-*` headers of the person signed in. Unset, every request that identifies a person by those headers is refused. `openssl rand -hex 32` makes one. |
+| `JOBTRACKER_ADMIN_GROUPS` | No | a built-in group name | Comma-separated identity groups whose members are administrators. Set it to your own administrators' group. |
+| `JOBTRACKER_OWNER_KEY_MODELS` | No | `gpt-5-nano,gpt-5-mini,gpt-6-luna` | Comma-separated models a person on a budgeted tier may run on the instance's own keys. |
+
+### Model providers
+
+The instance's own keys, used by its background work and by people without a
+key of their own. Set at least one. A provider whose key is unset is not
+offered.
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `OPENAI_API_KEY` | No | none | OpenAI. Also the only provider of the half-price batch path. |
+| `ANTHROPIC_API_KEY` | No | none | Anthropic. |
+| `GEMINI_API_KEY` | No | none | Google Gemini. |
+| `DEEPSEEK_API_KEY` | No | none | DeepSeek. |
+| `XAI_API_KEY` | No | none | xAI. |
+
+### Provider billing
+
+Read-only keys for the spend pages, on the api and on any worker that runs
+the health task. Never the inference keys above.
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `OPENAI_ADMIN_KEY` | No | none | An OpenAI organization admin key, read for costs and the spend limit. Unset, provider billing reads "not configured". |
+| `OPENAI_BILLING_PROJECT_IDS` | No | none (the whole organization) | Comma-separated OpenAI project ids the cost report is limited to. |
+| `ANTHROPIC_ADMIN_KEY` | No | none | An Anthropic admin key, read for costs. |
+
+### Payload storage
+
+Page text, request snapshots and uploaded files. A bucket when
+`JOBTRACKER_S3_BUCKET` is set, otherwise a directory when
+`JOBTRACKER_DATA_DIR` is set, otherwise none (payloads stay inline where they
+can). A directory serves one machine; a fleet of several hosts needs a bucket.
+[self-hosting.md](self-hosting.md), "Payload storage", says more.
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `JOBTRACKER_DATA_DIR` | No | none | The directory payloads are kept in when no bucket is set. |
+| `JOBTRACKER_S3_BUCKET` | No | none | The bucket, on any S3-compatible service. Setting it chooses the bucket over the directory, and requires the two keys below. |
+| `JOBTRACKER_S3_ENDPOINT` | No | none (AWS S3) | The service's URL. |
+| `JOBTRACKER_S3_REGION` | No | `us-east-1` | The region requests are signed for. It must be the service's own: `auto` for Cloudflare R2, `garage` for a default Garage. |
+| `JOBTRACKER_S3_ACCESS_KEY_ID` | With a bucket | none | The access key. Credentials are never taken from the SDK's own discovery. |
+| `JOBTRACKER_S3_SECRET_ACCESS_KEY` | With a bucket | none | The secret key. |
+| `JOBTRACKER_S3_ADDRESSING_STYLE` | No | `path` | `path` or `virtual`. Path style works with self-hosted servers without wildcard DNS. |
+
+### Mail and Gmail
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `SMTP_HOST` | No | none | The SMTP server for outgoing mail (digests, alerts). Mail is sent only when it, `SMTP_USER` and `SMTP_PASS` are all set. |
+| `SMTP_PORT` | No | `587` | Its port. |
+| `SMTP_USER` | No | none | Its user name. |
+| `SMTP_PASS` | No | none | Its password. |
+| `JOBTRACKER_MAIL_FROM` | No | a built-in address | The From address of outgoing mail. Set it to an address your SMTP server may send as. |
+| `JOBTRACKER_APP_URL` | No | a built-in URL | The address of the web app, used for links in mail. Set it to your own. |
+| `GOOGLE_OAUTH_CLIENT_ID` | No | none | The Google OAuth client a person connects Gmail through. Unset, connecting Gmail is refused. |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | No | none | Its secret. |
+| `GMAIL_OAUTH_REDIRECT_URIS` | No | built-in callback URLs | Comma-separated redirect URIs registered on the OAuth client that a Gmail connection may return to. Set them to your web app's Gmail callback. |
+| `JOBTRACKER_MAIL_IMPORT_FLUSH` | No | `500` | Messages a mail archive import reads before writing them, which bounds its memory. |
+| `JOBTRACKER_MAIL_SYNC_OVERLAP_DAYS` | No | `2` | Days of recent mail each sync searches again, so a late message is not missed. |
+
+### Identity provider invites
+
+Inviting people through an Authentik instance. Unset, the people page cannot
+mint invites.
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `AUTHENTIK_URL` | No | none | The Authentik server's URL. |
+| `AUTHENTIK_INVITE_TOKEN` | No | none | An API token allowed to manage invitations only. |
+| `AUTHENTIK_INVITE_FLOW` | No | a built-in flow slug | The enrollment flow's slug an invitation opens. |
+| `AUTHENTIK_INVITE_FLOW_PK` | No | a built-in flow id | That flow's primary key. |
+
+### Live updates
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `JOBTRACKER_LISTEN_DATABASE_URL` | No | `DATABASE_URL` | A direct database URL for the api's one connection that listens for live events, needed only when `DATABASE_URL` goes through a transaction-mode pooler (listening needs a session). |
+| `CENTRIFUGO_API_URL` | No | none | A Centrifugo server's API URL, for pushing task and board changes to open pages. Unset, pages refresh on their own. |
+| `CENTRIFUGO_API_KEY` | No | none | Its API key. |
+
+### Models
+
+The models some system tasks run on. Most task models are chosen on the
+admin task models page instead.
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `JOBTRACKER_REQUIREMENTS_MODEL` | No | `gpt-5.6-luna` | Extracts a posting's requirements. |
+| `JOBTRACKER_IMPROVE_MODEL` | No | `gpt-6-luna` | Suggests improvements to a person's filter prompt. |
+| `JOBTRACKER_MAIL_BACKFILL_MODEL` | No | `gpt-6-luna` | Classifies mail during an import or backfill. |
+| `JOBTRACKER_MAIL_ONGOING_MODEL` | No | `gpt-6-luna` | Classifies newly arrived mail. |
+
+### Telemetry and logging
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `JOBTRACKER_LOG_LEVEL` | No | `INFO` | The level a process logs at on stdout. `DEBUG` adds per-item lines. |
+| `POSTHOG_API_KEY` | No | none | A PostHog project key to send traces, logs and events to. Unset, nothing is sent. |
+| `POSTHOG_HOST` | No | `https://us.i.posthog.com` | The PostHog ingest host. |
+| `POSTHOG_TRACE_SAMPLE` | No | `1.0` | The share of traces sent, 0 to 1. |
+| `POSTHOG_LOG_LEVEL` | No | `INFO` | The lowest log level sent to PostHog. |
+| `JOBTRACKER_ENV` | No | `production` | The environment name telemetry records. |
+| `JOBTRACKER_METRICS_PORT` | No | `9091` | The port Prometheus metrics are served on inside the container. Never publish it. |
+
+### This process
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `JOBTRACKER_WORKER_NAME` | No | the host name | The name a worker reports and claims under. Give each worker its own. |
+| `JOBTRACKER_HOST_NAME` | No | the worker name, then the host name | The machine a process runs on, in telemetry. Set it when one machine runs several workers. |
+| `JOBTRACKER_EGRESS_GROUP` | No | the worker name, then the host name | The network address a worker fetches from. Workers sharing an address share a value, and share its pace per job board host. |
+| `JOBTRACKER_REVISION` | No | `unknown` | The commit the process runs. The image sets it at build; do not set it yourself. |
+| `PORT` | No | `8000` | The port the container healthcheck asks for `/healthz`. |
+| `CONFIG_NAME` | No | none | A label recorded on the checks a process stores. |
+
+### Worker
+
+Per-host settings. Fleet-wide tunables are on the admin config page.
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `JOBTRACKER_TASK_SLOTS` | No | none (the admin setting alone) | The most tasks this worker runs at once, set from the host's memory. The admin page's `worker_task_slots` may lower it, never raise it. |
+| `JOBTRACKER_WORKER_KINDS` | No | none (every kind) | Comma-separated task kinds this worker claims, and no others. A kind no worker claims never runs. |
+| `JOBTRACKER_WORKER_EXCLUDE_KINDS` | No | none | Comma-separated task kinds this worker never claims. |
+| `JOBTRACKER_INGEST_SCHEDULER` | No | `1` | `1` lets this worker schedule each cycle's board pulls and upkeep; any other value leaves that to other workers. |
+| `JOBTRACKER_WORKER_POLL` | No | `5` | Seconds between claim attempts while idle. |
+| `JOBTRACKER_DB_POOL_MAX` | No | `20` | The most database connections the process holds. |
+| `JOBTRACKER_MAX_CONCURRENCY` | No | `6` | Jobs one task chunk works on at once; the worker tunes the level per host up to this. |
+| `JOBTRACKER_SCRAPE_CONCURRENCY` | No | `2` | Page fetches one task chunk has in flight at once. |
+| `JOBTRACKER_SCRAPE_TIMEOUT_SECONDS` | No | `180` | How long one browser fetch may take. |
+| `JOBTRACKER_BATCH_POLL_MINUTES` | No | `1` | Minutes between checks on submitted provider batches. |
+| `JOBTRACKER_BATCH_WAVE_CONCURRENCY` | No | `4` | OpenAI batches one task has queued with the provider at once. |
+
+## Development
+
+Read only by the Makefile and tests, never by a running instance.
+
+| Name | Description |
+|---|---|
+| `PRODUCTION_DATABASE_URL` | Read by the commands that measure a production database (`make profile`). |
+| `TEST_DATABASE_URL` | This checkout's disposable test database. |
+| `JOBTRACKER_DEV_DATABASE_URL` | Where the dev api, dev worker and `make migrate` point; defaults to the test database. |
