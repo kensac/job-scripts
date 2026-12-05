@@ -24,8 +24,6 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from api.orm.base import Base, _now
-from core.derivations.embeddings import EMBEDDING_DIMENSIONS
-from core.derivations.local_embeddings import LOCAL_EMBEDDING_DIMENSIONS
 
 
 class JobRequirements(Base):
@@ -96,54 +94,62 @@ class JobComp(Base):
 
 
 class JobEmbedding(Base):
-    """One vector per posting, for "what else reads like this".
-
-    Separate from JobRequirements rather than a column on it: the two sweeps
-    fail independently, and the requirements slice does SELECT DISTINCT r.*,
-    which would drag a 6 KB vector through a DISTINCT on every request.
-
-    No vector index, deliberately - see the migration for the measurements.
-    The query that gets issued is always scoped to one user's visible slice,
-    where an exact scan is single-digit milliseconds.
-    """
+    """The vectors the removed paid sweep bought (text-embedding-3-small,
+    1,536 wide). Nothing reads or writes it; it is dropped once no image on
+    the fleet names it."""
 
     __tablename__ = "job_embeddings"
 
     url: Mapped[str] = mapped_column(Text, primary_key=True)
-    embedding: Mapped[Any] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
+    embedding: Mapped[Any] = mapped_column(Vector(1536))
     model: Mapped[str] = mapped_column(Text)
     content_hash: Mapped[str | None] = mapped_column(Text)
-    # The page fetch the vector was read from, as on JobRequirements.
     content_row_id: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 
 
 class PostingEmbedding(Base):
-    """One vector per posting from the model the fleet serves itself
-    (core.derivations.local_embeddings), replacing job_embeddings once every
-    posting job_embeddings covers has one.
+    """One vector per posting from the instance's embedding model
+    (core.derivations.embeddings), stored under that model's name.
 
-    halfvec: two bytes a dimension instead of four. Cosine ranking of
-    normalised vectors does not move at that precision, and the table is a
-    quarter of job_embeddings' width per row (768 halves against 1,536
-    floats). No vector index, for job_embeddings' reason: the similarity
-    query is scoped to one user's visible slice, an exact scan.
+    halfvec of any width: the width is the model's (embedding_models), and
+    every reader compares only vectors of the configured model, so two widths
+    never meet. Two bytes a dimension instead of four: cosine ranking of
+    normalised vectors does not move at that precision. No vector index: the
+    similarity queries are scoped to one person's visible slice or ranking,
+    an exact scan.
     """
 
     __tablename__ = "posting_embeddings"
 
     url: Mapped[str] = mapped_column(Text, primary_key=True)
-    embedding: Mapped[Any] = mapped_column(HALFVEC(LOCAL_EMBEDDING_DIMENSIONS))
+    embedding: Mapped[Any] = mapped_column(HALFVEC())
     model: Mapped[str] = mapped_column(Text)
     # sha256 of the text embedded (after its company's shared text was taken
     # out), so a re-scrape or a rebuilt profile that leaves it unchanged is
-    # re-stamped, not embedded again (tasks.derivations.local_embeddings).
+    # re-stamped, not embedded again (tasks.derivations.posting_embeddings).
     content_hash: Mapped[str | None] = mapped_column(Text)
     content_row_id: Mapped[int | None] = mapped_column(BigInteger)
     # The company profile the text was stripped under; a newer profile makes
     # the row a candidate again. NULL when the company had none.
     profiled_at: Mapped[datetime.datetime | None] = mapped_column()
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+
+
+class EmbeddingModel(Base):
+    """A model postings have been embedded with: the width of its vectors
+    and the document prefix its texts were embedded with, both recorded from
+    its first vectors. A model that later answers another width, or is
+    configured with another prefix under the same name, is refused
+    (tasks.derivations.posting_embeddings.storage.register)."""
+
+    __tablename__ = "embedding_models"
+    __table_args__ = (CheckConstraint("dimensions > 0", name="ck_embedding_models_dimensions"),)
+
+    model: Mapped[str] = mapped_column(Text, primary_key=True)
+    dimensions: Mapped[int] = mapped_column(Integer)
+    document_prefix: Mapped[str] = mapped_column(Text)
+    first_embedded_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 
 
 class JobProfile(Base):
@@ -250,7 +256,7 @@ class Location(Base):
 class CompanyTextProfile(Base):
     """When a company's shared paragraphs were last read, and from how many of
     its distinct titles (core.derivations.company_text). Derived: rebuilt by
-    tasks.derivations.local_embeddings whenever the company has more titles
+    tasks.derivations.posting_embeddings whenever the company has more titles
     than its profile counted, or when it was built under an older rule."""
 
     __tablename__ = "company_text_profiles"
@@ -294,9 +300,9 @@ class RankingModel(Base):
     user_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE")
     )
-    # The posting_embeddings model the weights apply to.
+    # The posting_embeddings model the weights apply to, and are as wide as.
     embedding_model: Mapped[str] = mapped_column(Text)
-    weights: Mapped[Any] = mapped_column(HALFVEC(LOCAL_EMBEDDING_DIMENSIONS))
+    weights: Mapped[Any] = mapped_column(HALFVEC())
     intercept: Mapped[float] = mapped_column(Float)
     examples: Mapped[dict[str, Any]] = mapped_column(JSONB)
     evaluation: Mapped[dict[str, Any]] = mapped_column(JSONB)

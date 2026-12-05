@@ -28,20 +28,18 @@ from core.batch import BatchResult, BatchSpec
 from core.routing import TaskShape
 from tasks import rescrape
 from tasks.runtime import (
-    batch_event_hook,
     batching,
     consume_result,
     has_batch_work,
     run_batched,
     set_progress,
-    submit_or_collect,
 )
 
 logger = logging.getLogger(__name__)
 
 Row = dict[str, Any]
 # What a collected result asks a registration to store: the result, its
-# submitted context and the parsed answer (None for a raw-result store).
+# submitted context and the parsed answer.
 Store = tuple[BatchResult, dict[str, Any], Any]
 
 
@@ -55,15 +53,14 @@ class Derivation:
 
     `requests(rows)` builds batch specs. Collection must keep reading contexts
     submitted by older workers. `store(result, context, answer)` returns a
-    receipt outcome; only "written" counts as done. When `answer` is None,
-    the store reads the raw result, as embeddings do.
+    receipt outcome; only "written" counts as done.
 
     `store_many(stores)` is the same for a chunk of (result, context, answer),
     returning one outcome each, in order, in as few statements as it can; a
     registration without one stores a chunk a result at a time.
 
-    `shape` uses core.routing and the person's model setting. Without a
-    shape, `model` selects the request endpoint directly.
+    `shape` routes the requests through core.routing and the person's model
+    setting; `answer` parses each result.
     """
 
     kind: str
@@ -75,19 +72,12 @@ class Derivation:
     requests: Callable[[list[Row]], list[BatchSpec]]
     store: Callable[[BatchResult, dict[str, Any], Any], str]
     input_chars: int | None
-    shape: TaskShape | None = None
-    model: str | None = None
-    answer: type[BaseModel] | None = None
+    shape: TaskShape
+    answer: type[BaseModel]
     context_keys: Sequence[str] = ()
     skip_unchanged: bool = False
     switch: str | None = None
     store_many: Callable[[list[Store]], list[str]] | None = None
-
-    def __post_init__(self) -> None:
-        # One routes the request: a shape is resolved and may take an
-        # override or a fallback, so a model beside it would be ignored.
-        if (self.shape is None) == (self.model is None):
-            raise ValueError(f"{self.kind} declares exactly one of a shape or a model")
 
     @property
     def reads_page(self) -> bool:
@@ -127,10 +117,6 @@ def schedule(derivation: Derivation, cycle: str) -> None:
 async def _submit(
     task_id: int, derivation: Derivation, specs: list[BatchSpec]
 ) -> list[BatchResult]:
-    if derivation.shape is None:
-        assert derivation.model is not None
-        hook = batch_event_hook(task_id, derivation.purpose, derivation.model)
-        return await submit_or_collect(task_id, specs, derivation.model, "", 0, hook)
     results, _ = await run_batched(task_id, derivation.shape, specs)
     return results
 
@@ -144,8 +130,6 @@ def _prepare(
     context = result.request.context if result.request else None
     if not context or not all(context.get(key) for key in derivation.context_keys):
         return "unknown_request"
-    if derivation.answer is None:
-        return (result, context, None)
     if derivation.reads_page and (
         (context.get("url") or result.custom_id, context["content_row_id"]) not in current
     ):

@@ -1,41 +1,5 @@
-import pytest
-
 from api import db
 from api.board import visibility
-from core import batch
-from tasks import runtime
-from tasks.derivations import embeddings
-
-
-@pytest.mark.asyncio
-async def test_new_embedding_submissions_follow_visibility(f, monkeypatch):
-    uid = f.make_user()
-    source = f.make_source()
-    f.subscribe(uid, source)
-    urls = [f"https://embedding-scope.test/{i}" for i in range(6)]
-    jobs = [f.make_job(url=url, source=source) for url in urls[:5]]
-    for url in urls:
-        f.make_fetch(url, content=f"Detailed posting at {url} " * 30)
-    db.execute("INSERT INTO board_visible(user_id,job_id) VALUES (%s,%s)", (uid, jobs[0]))
-    f.upload(jobs[1], uid)
-    db.execute(
-        "INSERT INTO user_jobs(user_id,job_id,notes) VALUES (%s,%s,'follow up')",
-        (uid, jobs[2]),
-    )
-    db.execute("INSERT INTO user_jobs(user_id,job_id) VALUES (%s,%s)", (uid, jobs[3]))
-    task = f.make_task("embed_postings_batch", {}, status="running")
-    monkeypatch.setenv("OPENAI_API_KEY", "test")
-    submitted = []
-
-    async def submit(specs, model, effort, max_output, on_event=None):
-        submitted.extend(specs)
-        return ["scope-batch"]
-
-    monkeypatch.setattr(batch, "submit_batches", submit)
-    with pytest.raises(runtime.AwaitingBatch):
-        await embeddings.EMBEDDINGS.handle(task, {})
-    actual = {row["url"] for spec in submitted for row in spec.context["rows"]}
-    assert actual == set(urls[:3])
 
 
 def test_scope_tracks_visibility_changes_and_matches_personal_reads(f):

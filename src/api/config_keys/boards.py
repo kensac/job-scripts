@@ -183,34 +183,4 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         value_type=PositiveInt,
         help="Minutes between recomputes of every person's board; a preference change recomputes sooner.",
     ),
-    # At 100 inputs per provider request this is 20 requests, and the
-    # original corpus drained in 11 cycles.
-    "embed_postings_per_cycle": ConfigKey(
-        section="Boards",
-        default=2000,
-        value_type=PositiveInt,
-        help="Postings the hourly similarity embedding sweep embeds per cycle, in one "
-        "provider batch. A cycle waits for the previous batch to return.",
-    ),
-    # tasks.derivations.local_embeddings, on hosts that serve the model.
-    "local_embedding_enabled": ConfigKey(
-        section="Boards",
-        default=True,
-        value_type=bool,
-        help="Embed postings with the model the fleet serves itself, on the hosts that run "
-        "an embedding server. Switched off, a run does nothing.",
-    ),
-    # At the 5.5 KB a page averaged (2026-11-26), about 11 MB of text a batch
-    # holds. Visible postings lead every batch, so a posting that has just
-    # become visible waits at most one batch during a backfill: about 45
-    # minutes on optiplex's own two servers (0.75 postings a second), half a
-    # minute with the rented GPUs (68 a second).
-    "local_embed_batch": ConfigKey(
-        section="Boards",
-        default=2000,
-        value_type=PositiveInt,
-        help="Postings one batch of the local embedding sweep takes. A run takes batches "
-        "until nothing is left; a smaller batch holds less text and gets a newly visible "
-        "posting its vector sooner.",
-    ),
 }

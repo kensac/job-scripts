@@ -113,16 +113,15 @@ def specialise(table: str, rows: list[dict[str, Any]], gen: RowGenerator) -> Non
         for i, row in enumerate(rows):
             row["status"] = row.get("status") or statuses[i % len(statuses)]
     elif table == "job_embeddings":
-        from core.derivations.embeddings import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL
-
         for row in rows:
             # pgvector will not take anything else, and the profile cannot
-            # describe a vector without carrying one. The axis is jittered so
-            # nearest-neighbour ordering is deterministic but not degenerate.
-            vector = [1.0] + [0.0] * (EMBEDDING_DIMENSIONS - 1)
+            # describe a vector without carrying one: the retired table's
+            # 1,536-wide column. The axis is jittered so nearest-neighbour
+            # ordering is deterministic but not degenerate.
+            vector = [1.0] + [0.0] * 1535
             vector[1] = gen.rng.random()
             row["embedding"] = str(vector)
-            row["model"] = EMBEDDING_MODEL
+            row["model"] = "text-embedding-3-small"
             row["content_hash"] = f"corpus-{gen.next_serial():08x}"
     elif table == "job_comp":
         for row in rows:

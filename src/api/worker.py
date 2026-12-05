@@ -31,7 +31,7 @@ from api.queue import enqueue as enqueue
 from api.worker_lifecycle import claims as worker_claims
 from api.worker_lifecycle import execution as worker_execution
 from api.worker_lifecycle import scheduling as worker_scheduling
-from api.worker_lifecycle.claims import EXCLUDE_KINDS, WORKER_KINDS
+from api.worker_lifecycle.claims import WORKER_KINDS, excluded_kinds
 from api.worker_lifecycle.claims import _kinds_clause as _kinds_clause
 from api.worker_lifecycle.execution import _is_transient as _is_transient
 from core import env, environment, pool
@@ -179,7 +179,7 @@ def _report_worker_status() -> None:
                 # Reported rather than inferred: the filters live in this host's
                 # environment, so nothing else can know what this worker refuses.
                 "kinds": WORKER_KINDS,
-                "excluded": EXCLUDE_KINDS,
+                "excluded": excluded_kinds(),
                 "browser": env.BROWSER_FETCH,
             },
         )
@@ -241,7 +241,7 @@ async def run_task(task: dict[str, Any]) -> bool:
 # pending, p50 1 s and p90 17 s but 219 runs over 5 minutes holding the
 # worker for 41,000 s between them, most of it waiting on boards.
 #
-# embed_postings_local, audited 2026-11-26: no model client or loop-bound
+# embed_postings, audited 2026-11-26: no model client or loop-bound
 # global (its server calls are requests, one Session per thread, in threads
 # of its own), its writes go through the thread-safe pool, and one run holds
 # the worker until its backlog is drained (days, for a corpus backfill), which
@@ -252,7 +252,7 @@ async def run_task(task: dict[str, Any]) -> bool:
 # rank_for_you, audited 2026-11-27: no model client or loop-bound global.
 # Each handler is its work in one to_thread: judging reads page_fetches and
 # shared texts through the thread-safe pool and the shared payload store (as
-# embed_postings_local does from its threads); the two fits read embeddings
+# embed_postings does from its threads); the two fits read embeddings
 # and fit scikit-learn models; scoring is one statement; ranking reads the
 # scored pool and folds copies with numpy. On the main loop the fit a
 # person's For you page asks for waited behind a whole verify_new run on
@@ -260,7 +260,7 @@ async def run_task(task: dict[str, Any]) -> bool:
 THREADED_KINDS = frozenset(
     {
         "ingest_source",
-        "embed_postings_local",
+        "embed_postings",
         "judge_page_texts",
         "train_tech_scope",
         "score_tech_scope",
@@ -461,7 +461,7 @@ def main() -> None:
     ingest_enabled = os.environ.get("JOBTRACKER_INGEST_SCHEDULER", "1") == "1"
     logger.info(
         f"Worker started (kinds={WORKER_KINDS or 'all'}, "
-        f"excluding={EXCLUDE_KINDS or 'nothing'}, "
+        f"excluding={excluded_kinds() or 'nothing'}, "
         f"scheduler={'on' if ingest_enabled else 'off'}, "
         f"browser={'on' if env.BROWSER_FETCH else 'off'})"
     )
@@ -473,7 +473,7 @@ def main() -> None:
         properties={
             "worker": WORKER_NAME,
             "kinds": WORKER_KINDS,
-            "excluded_kinds": EXCLUDE_KINDS,
+            "excluded_kinds": excluded_kinds(),
             "scheduler": ingest_enabled,
         },
     )
