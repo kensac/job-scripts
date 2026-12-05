@@ -47167,13 +47167,19 @@
             },
             "type": "array",
             "title": "Boards"
+          },
+          "public_lists_enabled": {
+            "type": "boolean",
+            "title": "Public Lists Enabled"
           }
         },
         "type": "object",
         "required": [
-          "boards"
+          "boards",
+          "public_lists_enabled"
         ],
-        "title": "ListedManagedBoards"
+        "title": "ListedManagedBoards",
+        "description": "`public_lists_enabled` is the instance's `public_job_lists_enabled`:\nwhile it is off, a published board runs and keeps its projection, but\nnobody outside reads it."
       },
       "LocationPlace": {
         "properties": {
