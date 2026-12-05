@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "jobtracker-api",
-    "version": "1"
+    "version": "0.1.0"
   },
   "paths": {
     "/v1/auth/providers": {
@@ -872,6 +872,504 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/oidc/{provider_id}/start": {
+      "get": {
+        "summary": "Start",
+        "description": "Leave for the provider. With `link=true` a signed-in person adds this\nprovider to their own account instead of signing in.",
+        "operationId": "start_v1_auth_oidc__provider_id__start_get",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider Id"
+            }
+          },
+          {
+            "name": "return_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000,
+              "default": "/",
+              "title": "Return To"
+            }
+          },
+          {
+            "name": "link",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Link"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "no such provider"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/oidc/{provider_id}/callback": {
+      "get": {
+        "summary": "Callback",
+        "operationId": "callback_v1_auth_oidc__provider_id__callback_get",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider Id"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "State"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "no such provider"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/identities": {
+      "get": {
+        "summary": "List Identities",
+        "operationId": "list_identities_v1_auth_identities_get",
+        "parameters": [
+          {
+            "name": "first",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "First"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identities"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/identities/{identity_id}": {
+      "delete": {
+        "summary": "Remove Identity",
+        "operationId": "remove_identity_v1_auth_identities__identity_id__delete",
+        "parameters": [
+          {
+            "name": "identity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Identity Id"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "description": "Validation Error",
@@ -2184,7 +2682,7 @@
     "/v1/digest/unsubscribe": {
       "post": {
         "summary": "Digest Unsubscribe",
-        "description": "Unsubscribe from digest emails, identified purely by the emailed token.\nThe token (192 random bits, `user_settings.ensure_digest_token`) is the\nwhole credential: no session and no service token, because the web app\nserves this route to a logged-out browser and to one-click mail clients\nthrough its same-origin proxy. A write, so POST only: the emailed link is\na GET that mail clients and link scanners prefetch, and a page that wrote\non render would unsubscribe people who never clicked.",
+        "description": "Unsubscribe from digest emails, identified purely by the emailed token,\nno user session required. A write, so POST only: the emailed link is a\nGET that mail clients and link scanners prefetch, and a page that wrote\non render would unsubscribe people who never clicked.",
         "operationId": "digest_unsubscribe_v1_digest_unsubscribe_post",
         "parameters": [
           {
@@ -2194,6 +2692,16 @@
             "schema": {
               "type": "string",
               "title": "Token"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
             }
           }
         ],
@@ -5691,7 +6199,7 @@
     "/v1/user/recommendations": {
       "get": {
         "summary": "Recommendations Page",
-        "description": "The person's recent tech postings they have not touched, held to their\nboard's conditions (api.for_you.GATE), best match first: each with the\napplication it is nearest to, whether it is a copy of one, what their\nenabled filters said, and its own copies folded in. Read from\nthe person's computed ranking (tasks.for_you); total_count counts its\nrows. With postings that cannot be embedded yet, there is nothing, and\n`unavailable` says why.",
+        "description": "The person's recent tech postings they have not touched, held to their\nboard's conditions (api.for_you.GATE), best match first: each with the\napplication it is nearest to, whether it is a copy of one, what their\nenabled filters said, and its own copies folded in. Read from\nthe person's computed ranking (tasks.for_you); total_count counts its\nrows.",
         "operationId": "recommendations_page_v1_user_recommendations_get",
         "parameters": [
           {
@@ -5864,7 +6372,7 @@
     "/v1/user/jobs/{job_id}/similar": {
       "get": {
         "summary": "Similar Postings",
-        "description": "The rows of the person's ranking nearest to one posting, less its\ncopies (near text and the same job, core.recommendations.JobIdentity),\nnearest first. Another row however near is another job, so it is listed.\nA person whose For you ranks nothing has no rows to list. Refused with\n409 EMBEDDINGS_OFF while postings cannot be embedded.",
+        "description": "The rows of the person's ranking nearest to one posting, less its\ncopies (near text and the same job, core.recommendations.JobIdentity),\nnearest first. Another row however near is another job, so it is listed.",
         "operationId": "similar_postings_v1_user_jobs__job_id__similar_get",
         "parameters": [
           {
@@ -6036,7 +6544,7 @@
     "/v1/user/recommendations/rebuild": {
       "post": {
         "summary": "Rebuild Recommendations",
-        "description": "Fit the person's taste model again now, rather than at tomorrow's\nscheduled fit: after new applications, or after a fit that failed. The\nfit is local (core.taste, a logistic regression on stored posting\nembeddings) and calls no model, so it costs nothing but worker time.\nWhen it lands, the next read ranks with the new model as usual. One fit\na person at a time: a second while one is queued or running is refused\nwith 409 FIT_RUNNING and that task's id; none for a person whose For you\nranks nothing (409 FOR_YOU_OFF) or while postings cannot be embedded\n(409 EMBEDDINGS_OFF).",
+        "description": "Fit the person's taste model again now, rather than at tomorrow's\nscheduled fit: after new applications, or after a fit that failed. The\nfit is local (core.taste, a logistic regression on stored posting\nembeddings) and calls no model, so it costs nothing but worker time.\nWhen it lands, the next read ranks with the new model as usual. One fit\na person at a time: a second while one is queued or running is refused\nwith 409 FIT_RUNNING and that task's id.",
         "operationId": "rebuild_recommendations_v1_user_recommendations_rebuild_post",
         "parameters": [
           {
@@ -15091,277 +15599,6 @@
         }
       }
     },
-    "/v1/search-presets": {
-      "get": {
-        "summary": "List Search Presets",
-        "operationId": "list_search_presets_v1_search_presets_get",
-        "parameters": [
-          {
-            "name": "x-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Service-Token"
-            }
-          },
-          {
-            "name": "x-user-sub",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Sub"
-            }
-          },
-          {
-            "name": "x-user-email",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Email"
-            }
-          },
-          {
-            "name": "x-user-name",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Name"
-            }
-          },
-          {
-            "name": "x-user-groups",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Groups"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SearchPresets"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/user/search-preset": {
-      "put": {
-        "summary": "Apply Search Preset",
-        "description": "Apply a preset, or record \"none\". A preset's filter is added enabled,\nso a person with a filter already on is refused with 409 ONE_FILTER\nnaming it, and one with a filter of the preset's name with 409\nDUPLICATE_NAME; nothing is written either way.",
-        "operationId": "apply_search_preset_v1_user_search_preset_put",
-        "parameters": [
-          {
-            "name": "x-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Service-Token"
-            }
-          },
-          {
-            "name": "x-user-sub",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Sub"
-            }
-          },
-          {
-            "name": "x-user-email",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Email"
-            }
-          },
-          {
-            "name": "x-user-name",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Name"
-            }
-          },
-          {
-            "name": "x-user-groups",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Groups"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SearchPresetPick"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SearchPresetApplied"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/ai/improve-prompt": {
       "post": {
         "summary": "Improve Prompt",
@@ -16906,7 +17143,7 @@
     "/v1/jobs/{job_id}/similar": {
       "get": {
         "summary": "Similar",
-        "description": "Postings that read like this one, among the ones this user can see.\n\nGated through require_visible_job rather than a fresh predicate: this is a\nper-job route, and per-job routes taking any of 49k ids is a bug this\ncodebase has already shipped once. The neighbours are constrained to the\nsame visible slice, so the route cannot become a way to read a posting the\nuser could not otherwise see. Refused with 409 EMBEDDINGS_OFF while\npostings cannot be embedded (api.embedding_settings.unavailable).\n\nNo vector index backs this, deliberately. The slice is a fraction of the\ncorpus, which makes an exact scan fast and exact rather than approximate.",
+        "description": "Postings that read like this one, among the ones this user can see.\n\nGated through require_visible_job rather than a fresh predicate: this is a\nper-job route, and per-job routes taking any of 49k ids is a bug this\ncodebase has already shipped once. The neighbours are constrained to the\nsame visible slice, so the route cannot become a way to read a posting the\nuser could not otherwise see.\n\nNo vector index backs this, deliberately. The slice is a fraction of the\ncorpus, which makes an exact scan single-digit milliseconds and exact\nrather than approximate; the migration carries the measurements.",
         "operationId": "similar_v1_jobs__job_id__similar_get",
         "parameters": [
           {
@@ -18498,9 +18735,6 @@
     },
     "/v1/admin/host-budgets": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Host Budgets",
         "description": "The pace each egress address keeps against each board host, as the\nfleet has learned it: a host that keeps refusing shows a growing gap and\na rising refused count, and the address that is fine shows neither.",
         "operationId": "host_budgets_v1_admin_host_budgets_get",
@@ -25054,9 +25288,6 @@
     },
     "/v1/admin/jobs": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "List Jobs",
         "operationId": "list_jobs_v1_admin_jobs_get",
         "parameters": [
@@ -25298,9 +25529,6 @@
     },
     "/v1/admin/jobs/catalog": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "List Catalog Jobs",
         "description": "Every posting in the catalog, checked or not, under the board's typed\ncolumn filters. `/jobs` is the verdict ledger's view and never shows a\nposting nothing has checked; this is the catalog's.",
         "operationId": "list_catalog_jobs_v1_admin_jobs_catalog_get",
@@ -25581,9 +25809,6 @@
     },
     "/v1/admin/jobs/responses": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Job Responses",
         "operationId": "job_responses_v1_admin_jobs_responses_get",
         "parameters": [
@@ -25723,9 +25948,6 @@
     },
     "/v1/admin/jobs/timeline": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Job Timeline",
         "operationId": "job_timeline_v1_admin_jobs_timeline_get",
         "parameters": [
@@ -25865,9 +26087,6 @@
     },
     "/v1/admin/jobs/path": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Job Path",
         "description": "Every published board's and every enabled filter's path for one posting,\nor, with `board_user`, that person's filters and personal board: the view\nthey get, including why the posting is or is not on their board.",
         "operationId": "job_path_v1_admin_jobs_path_get",
@@ -26024,9 +26243,6 @@
     },
     "/v1/admin/options": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Options",
         "operationId": "options_v1_admin_options_get",
         "parameters": [
@@ -26157,9 +26373,6 @@
     },
     "/v1/admin/stats": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Stats",
         "description": "Lifetime totals over every answer, served stale for\nadmin_stats_cache_seconds (api.stale_cache). The dashboard asks on every\nworker event; the totals move by a few rows an hour.",
         "operationId": "stats_v1_admin_stats_get",
@@ -26291,9 +26504,6 @@
     },
     "/v1/admin/review-gates/report": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Report",
         "description": "Served stale for admin_stats_cache_seconds per query: the skip count\nreplays every screen over the window's postings, 36 s on production\n(2026-10-13).",
         "operationId": "report_v1_admin_review_gates_report_get",
@@ -26503,9 +26713,6 @@
     },
     "/v1/admin/data-flow": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Data Flow",
         "description": "Sources to pulls to postings, and one board's or one person's gates,\nover the window.\n\nThe stages count the postings the board's sources, or the sources the\nperson follows, brought in during the window, each at the first gate it\nstops at.",
         "operationId": "data_flow_v1_admin_data_flow_get",
@@ -27205,314 +27412,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PayloadStorage"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/admin/model-prices": {
-      "get": {
-        "summary": "List Model Prices",
-        "description": "Every model an administrator has priced, with the price in force now.",
-        "operationId": "list_model_prices_v1_admin_model_prices_get",
-        "parameters": [
-          {
-            "name": "first",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "maximum": 500,
-              "minimum": 1,
-              "title": "First"
-            }
-          },
-          {
-            "name": "after",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "After"
-            }
-          },
-          {
-            "name": "x-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Service-Token"
-            }
-          },
-          {
-            "name": "x-user-sub",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Sub"
-            }
-          },
-          {
-            "name": "x-user-email",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Email"
-            }
-          },
-          {
-            "name": "x-user-name",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Name"
-            }
-          },
-          {
-            "name": "x-user-groups",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Groups"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModelPrices"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/admin/model-prices/{model}": {
-      "put": {
-        "summary": "Put Model Price",
-        "description": "Price `model` from now on. Earlier calls keep the price they were\nrecorded at; a new row is appended rather than the old one changed, so\nthe price any call ran at stays readable. A model a datasheet lists is\nrefused: its price is reviewed code, and two prices for one name would\nprice its calls twice over.",
-        "operationId": "put_model_price_v1_admin_model_prices__model__put",
-        "parameters": [
-          {
-            "name": "model",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Model"
-            }
-          },
-          {
-            "name": "x-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Service-Token"
-            }
-          },
-          {
-            "name": "x-user-sub",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Sub"
-            }
-          },
-          {
-            "name": "x-user-email",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Email"
-            }
-          },
-          {
-            "name": "x-user-name",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Name"
-            }
-          },
-          {
-            "name": "x-user-groups",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Groups"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ModelPriceBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModelPriceEntry"
                 }
               }
             }
@@ -31451,9 +31350,6 @@
     },
     "/v1/admin/mail/consistency": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Classification Consistency",
         "description": "Where the classifier gave identical inputs different answers.\n\nA label-free regression metric: no ground truth, only self-agreement, so\nit stays checkable after the corpus changes and after the model does.\n\nIT COVERS A MINORITY OF THE CORPUS and says so rather than being read as\nan accuracy figure - only messages whose body repeats can be checked this\nway, and that is a fraction of the whole. `messages_covered` against\n`messages_classified` is the denominator; a rate quoted without it would\nbe describing a canary as if it were a census.",
         "operationId": "classification_consistency_v1_admin_mail_consistency_get",
@@ -36908,9 +36804,6 @@
     },
     "/v1/admin/filter-insights/groups": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Groups",
         "description": "The taxonomy itself: keys, labels, and what evidence_missing means.\n\nA drill-through link carries only the key, so the page it lands on has to\nturn that back into words. Resolving it here rather than passing display\ntext through the URL keeps one definition of a label - a link is a durable\nthing and a label baked into one goes stale the moment the taxonomy is\nedited, while a humanised key silently loses whatever the label said that\nthe key does not. `seniority` covers new-grad and first-year mismatches,\nnot only over-seniority, and `location` covers work authorisation.",
         "operationId": "groups_v1_admin_filter_insights_groups_get",
@@ -37042,9 +36935,6 @@
     },
     "/v1/admin/filter-insights/phrasings": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Phrasings",
         "description": "Every distinct phrasing in one group of one prompt version, with counts.\n\nThe counts are the point. \"159 distinct phrasings\" answers a different\nquestion depending on whether it is three sentences repeated fifty times\nor 159 near-unique ones, and in this corpus it is overwhelmingly the\nlatter - so the distribution is the evidence that the grouping is doing\nreal work rather than collapsing text that was already identical.\n\nScoped by prompt_hash like everything else here, because a phrasing count\nthat spanned prompt versions would not match the group count it was opened\nfrom.",
         "operationId": "phrasings_v1_admin_filter_insights_phrasings_get",
@@ -37252,9 +37142,6 @@
     },
     "/v1/admin/filter-insights/rejection-reasons": {
       "get": {
-        "tags": [
-          "Diagnostics"
-        ],
         "summary": "Rejection Reasons",
         "description": "Served stale per query (docs/agents/admin-query-reads.md): a 30-day\nwindow is 740,000 verdicts and their rejection reasons, 6.0 s to read\nand group on a production copy (2026-11-26).",
         "operationId": "rejection_reasons_v1_admin_filter_insights_rejection_reasons_get",
@@ -38023,566 +37910,6 @@
         }
       }
     },
-    "/v1/user/imap/status": {
-      "get": {
-        "summary": "Imap Status",
-        "operationId": "imap_status_v1_user_imap_status_get",
-        "parameters": [
-          {
-            "name": "x-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Service-Token"
-            }
-          },
-          {
-            "name": "x-user-sub",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Sub"
-            }
-          },
-          {
-            "name": "x-user-email",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Email"
-            }
-          },
-          {
-            "name": "x-user-name",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Name"
-            }
-          },
-          {
-            "name": "x-user-groups",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Groups"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImapStatus"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/user/imap/test": {
-      "post": {
-        "summary": "Test Imap",
-        "description": "Log in and list the folders, storing nothing.",
-        "operationId": "test_imap_v1_user_imap_test_post",
-        "parameters": [
-          {
-            "name": "x-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Service-Token"
-            }
-          },
-          {
-            "name": "x-user-sub",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Sub"
-            }
-          },
-          {
-            "name": "x-user-email",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Email"
-            }
-          },
-          {
-            "name": "x-user-name",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Name"
-            }
-          },
-          {
-            "name": "x-user-groups",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Groups"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImapCredentials"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImapProbe"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/user/imap": {
-      "post": {
-        "summary": "Connect Imap",
-        "description": "Check and store the mailbox, replacing any earlier one, and start its\nfirst sync rather than leave it for the next hourly cycle.",
-        "operationId": "connect_imap_v1_user_imap_post",
-        "parameters": [
-          {
-            "name": "x-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Service-Token"
-            }
-          },
-          {
-            "name": "x-user-sub",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Sub"
-            }
-          },
-          {
-            "name": "x-user-email",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Email"
-            }
-          },
-          {
-            "name": "x-user-name",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Name"
-            }
-          },
-          {
-            "name": "x-user-groups",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Groups"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImapCredentials"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImapStatus"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Bad Gateway"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "summary": "Disconnect Imap",
-        "operationId": "disconnect_imap_v1_user_imap_delete",
-        "parameters": [
-          {
-            "name": "x-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Service-Token"
-            }
-          },
-          {
-            "name": "x-user-sub",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Sub"
-            }
-          },
-          {
-            "name": "x-user-email",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Email"
-            }
-          },
-          {
-            "name": "x-user-name",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Name"
-            }
-          },
-          {
-            "name": "x-user-groups",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-User-Groups"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Ok"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/events": {
       "get": {
         "summary": "Own Events",
@@ -38862,24 +38189,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/version": {
-      "get": {
-        "summary": "Server Version",
-        "operationId": "server_version_v1_version_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ServerVersion"
                 }
               }
             }
@@ -46831,10 +46140,6 @@
             },
             "type": "array",
             "title": "Releases"
-          },
-          "fleet_mode": {
-            "type": "boolean",
-            "title": "Fleet Mode"
           }
         },
         "type": "object",
@@ -46842,11 +46147,10 @@
           "workers",
           "alive",
           "busy",
-          "releases",
-          "fleet_mode"
+          "releases"
         ],
         "title": "FleetOverview",
-        "description": "`alive` is a heartbeat younger than the health detectors' freshness\nwindow. `releases` is the distinct releases the live workers report, so\nmore than one means a roll is half done. `fleet_mode` is\napi.fleet_mode.active(), which the navigation reads to show or leave out\nthe pages about several workers (workers, queue by worker)."
+        "description": "`alive` is a heartbeat younger than the health detectors' freshness\nwindow. `releases` is the distinct releases the live workers report, so\nmore than one means a roll is half done."
       },
       "FleetWorker": {
         "properties": {
@@ -47015,19 +46319,13 @@
             },
             "type": "array",
             "title": "Rows"
-          },
-          "fleet_mode": {
-            "type": "boolean",
-            "title": "Fleet Mode"
           }
         },
         "type": "object",
         "required": [
-          "rows",
-          "fleet_mode"
+          "rows"
         ],
-        "title": "FleetWorkers",
-        "description": "`fleet_mode` is api.fleet_mode.active(): the page is about several\nworkers, and an instance running one may leave it out of its navigation."
+        "title": "FleetWorkers"
       },
       "FormState": {
         "properties": {
@@ -47407,7 +46705,7 @@
           "connected_at"
         ],
         "title": "GmailStatus",
-        "description": "The grant as the settings page renders it. `available` is whether the\ncaller may connect here: their groups allow it and the instance has a\ncallback to connect through (JOBTRACKER_PUBLIC_URL). The rest is about the\ngrant, which is why an unavailable mailbox is still a 200 with\nconnected=false."
+        "description": "The grant as the settings page renders it. `available` is about the\ncaller's groups and the rest is about the grant, which is why an\nunavailable mailbox is still a 200 with connected=false."
       },
       "GrantLimits": {
         "properties": {
@@ -47923,111 +47221,47 @@
         ],
         "title": "HostBudgets"
       },
-      "ImapCredentials": {
+      "Identities": {
         "properties": {
-          "host": {
-            "type": "string",
-            "maxLength": 253,
-            "minLength": 1,
-            "title": "Host"
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityNode"
+            },
+            "type": "array",
+            "title": "Nodes"
           },
-          "port": {
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
+          },
+          "total_count": {
             "type": "integer",
-            "maximum": 65535.0,
-            "minimum": 1.0,
-            "title": "Port"
-          },
-          "security": {
-            "type": "string",
-            "enum": [
-              "tls",
-              "starttls"
-            ],
-            "title": "Security"
-          },
-          "username": {
-            "type": "string",
-            "maxLength": 320,
-            "minLength": 1,
-            "title": "Username"
-          },
-          "password": {
-            "type": "string",
-            "maxLength": 1024,
-            "minLength": 1,
-            "format": "password",
-            "title": "Password",
-            "writeOnly": true
-          },
-          "folders": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string",
-                  "maxLength": 1000,
-                  "minLength": 1,
-                  "pattern": "^[ -~]+$"
-                },
-                "type": "array",
-                "maxItems": 50,
-                "minItems": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Folders"
+            "title": "Total Count"
           }
         },
         "type": "object",
         "required": [
-          "host",
-          "port",
-          "security",
-          "username",
-          "password"
+          "nodes",
+          "page_info",
+          "total_count"
         ],
-        "title": "ImapCredentials"
+        "title": "Identities",
+        "description": "A connection (api.connections) of the caller's identities, oldest first."
       },
-      "ImapFolder": {
+      "IdentityNode": {
         "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
+          "id": {
+            "type": "integer",
+            "title": "Id"
           },
-          "attributes": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Attributes"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "attributes"
-        ],
-        "title": "ImapFolder"
-      },
-      "ImapFolderStatus": {
-        "properties": {
-          "name": {
+          "kind": {
             "type": "string",
-            "title": "Name"
+            "title": "Kind"
           },
-          "state": {
+          "issuer": {
             "type": "string",
-            "enum": [
-              "folder_failed",
-              "resyncing",
-              "backfilling",
-              "pending",
-              "ok"
-            ],
-            "title": "State"
+            "title": "Issuer"
           },
-          "error": {
+          "provider": {
             "anyOf": [
               {
                 "type": "string"
@@ -48036,9 +47270,14 @@
                 "type": "null"
               }
             ],
-            "title": "Error"
+            "title": "Provider"
           },
-          "uidvalidity_changed_at": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
             "anyOf": [
               {
                 "type": "string",
@@ -48048,182 +47287,20 @@
                 "type": "null"
               }
             ],
-            "title": "Uidvalidity Changed At"
-          },
-          "sweep_completed_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sweep Completed At"
+            "title": "Last Used At"
           }
         },
         "type": "object",
         "required": [
-          "name",
-          "state",
-          "error",
-          "uidvalidity_changed_at",
-          "sweep_completed_at"
+          "id",
+          "kind",
+          "issuer",
+          "provider",
+          "created_at",
+          "last_used_at"
         ],
-        "title": "ImapFolderStatus"
-      },
-      "ImapProbe": {
-        "properties": {
-          "folders": {
-            "items": {
-              "$ref": "#/components/schemas/ImapFolder"
-            },
-            "type": "array",
-            "title": "Folders"
-          },
-          "default_folders": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Default Folders"
-          }
-        },
-        "type": "object",
-        "required": [
-          "folders",
-          "default_folders"
-        ],
-        "title": "ImapProbe",
-        "description": "Every folder the server lists, and the ones read when none are\nchosen."
-      },
-      "ImapStatus": {
-        "properties": {
-          "connected": {
-            "type": "boolean",
-            "title": "Connected"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "not_connected",
-              "auth_failed",
-              "unreachable",
-              "folder_failed",
-              "resyncing",
-              "backfilling",
-              "pending",
-              "ok"
-            ],
-            "title": "State"
-          },
-          "host": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Host"
-          },
-          "port": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Port"
-          },
-          "security": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "tls",
-                  "starttls"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Security"
-          },
-          "username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Username"
-          },
-          "connected_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Connected At"
-          },
-          "synced_at": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Synced At"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "folders": {
-            "items": {
-              "$ref": "#/components/schemas/ImapFolderStatus"
-            },
-            "type": "array",
-            "title": "Folders"
-          }
-        },
-        "type": "object",
-        "required": [
-          "connected",
-          "state",
-          "host",
-          "port",
-          "security",
-          "username",
-          "connected_at",
-          "synced_at",
-          "error",
-          "folders"
-        ],
-        "title": "ImapStatus",
-        "description": "The mailbox as the settings page renders it. `state` is the one\nthing to tell the person; `error` is the server's own words for a\nfailure state."
+        "title": "IdentityNode",
+        "description": "`provider` is the configured provider's id for an `oidc` identity\nwhose issuer is still configured, otherwise null."
       },
       "ImprovePromptRequest": {
         "properties": {
@@ -50206,19 +49283,13 @@
             },
             "type": "array",
             "title": "Boards"
-          },
-          "public_lists_enabled": {
-            "type": "boolean",
-            "title": "Public Lists Enabled"
           }
         },
         "type": "object",
         "required": [
-          "boards",
-          "public_lists_enabled"
+          "boards"
         ],
-        "title": "ListedManagedBoards",
-        "description": "`public_lists_enabled` is the instance's `public_job_lists_enabled`:\nwhile it is off, a published board runs and keeps its projection, but\nnobody outside reads it."
+        "title": "ListedManagedBoards"
       },
       "LocationPlace": {
         "properties": {
@@ -52662,140 +51733,6 @@
         "title": "ModelHealth",
         "description": "The same record on the screen, with the window it was measured over."
       },
-      "ModelPriceBody": {
-        "properties": {
-          "rate_in_per_mtok": {
-            "type": "number",
-            "minimum": 0.0,
-            "title": "Rate In Per Mtok"
-          },
-          "rate_out_per_mtok": {
-            "type": "number",
-            "minimum": 0.0,
-            "title": "Rate Out Per Mtok"
-          },
-          "rate_cached_in_per_mtok": {
-            "anyOf": [
-              {
-                "type": "number",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rate Cached In Per Mtok"
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Note",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "rate_in_per_mtok",
-          "rate_out_per_mtok"
-        ],
-        "title": "ModelPriceBody",
-        "description": "A new price, from now. Money is a number here as everywhere in the\nAPI; it is stored as the decimal its shortest spelling names."
-      },
-      "ModelPriceEntry": {
-        "properties": {
-          "model": {
-            "type": "string",
-            "title": "Model"
-          },
-          "rate_in_per_mtok": {
-            "type": "number",
-            "title": "Rate In Per Mtok"
-          },
-          "rate_out_per_mtok": {
-            "type": "number",
-            "title": "Rate Out Per Mtok"
-          },
-          "rate_cached_in_per_mtok": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rate Cached In Per Mtok"
-          },
-          "effective_from": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Effective From"
-          },
-          "note": {
-            "type": "string",
-            "title": "Note"
-          },
-          "set_by": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Set By"
-          },
-          "changes": {
-            "type": "integer",
-            "title": "Changes"
-          },
-          "datasheet_priced": {
-            "type": "boolean",
-            "title": "Datasheet Priced"
-          }
-        },
-        "type": "object",
-        "required": [
-          "model",
-          "rate_in_per_mtok",
-          "rate_out_per_mtok",
-          "rate_cached_in_per_mtok",
-          "effective_from",
-          "note",
-          "set_by",
-          "changes",
-          "datasheet_priced"
-        ],
-        "title": "ModelPriceEntry",
-        "description": "A model's price in force now, USD per million tokens. A null cached\nrate bills cache hits at the input rate. `changes` counts every price\nthe model has had, this one included. `datasheet_priced` marks a model a\nprovider datasheet has listed since: the datasheet bills it, not this."
-      },
-      "ModelPrices": {
-        "properties": {
-          "nodes": {
-            "items": {
-              "$ref": "#/components/schemas/ModelPriceEntry"
-            },
-            "type": "array",
-            "title": "Nodes"
-          },
-          "page_info": {
-            "$ref": "#/components/schemas/PageInfo"
-          },
-          "total_count": {
-            "type": "integer",
-            "title": "Total Count"
-          }
-        },
-        "type": "object",
-        "required": [
-          "nodes",
-          "page_info",
-          "total_count"
-        ],
-        "title": "ModelPrices",
-        "description": "A connection (api.connections), by model name."
-      },
       "ModelSpend": {
         "properties": {
           "model": {
@@ -53410,6 +52347,10 @@
       },
       "PasswordSignIn": {
         "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
           "signup_open": {
             "type": "boolean",
             "title": "Signup Open"
@@ -53425,12 +52366,13 @@
         },
         "type": "object",
         "required": [
+          "enabled",
           "signup_open",
           "email_verification",
           "password_reset"
         ],
         "title": "PasswordSignIn",
-        "description": "`signup_open`: anyone may create an account (otherwise an invite is\nneeded). `email_verification` and `password_reset` are false when the\ninstance cannot send mail: accounts are then active at once, and a\nforgotten password is reset by an administrator."
+        "description": "`enabled`: password sign-in is offered (administrators keep it either\nway, through the sign-in page's direct form). `signup_open`: anyone may create an account (otherwise an invite is\nneeded). `email_verification` and `password_reset` are false when the\ninstance cannot send mail: accounts are then active at once, and a\nforgotten password is reset by an administrator."
       },
       "PatchResult": {
         "properties": {
@@ -56729,6 +55671,30 @@
         "title": "ProviderLimit",
         "description": "OpenAI's hard spend limit, as the provider reports it."
       },
+      "ProviderSignIn": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "start_path": {
+            "type": "string",
+            "title": "Start Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "start_path"
+        ],
+        "title": "ProviderSignIn",
+        "description": "A configured OpenID Connect provider. The sign-in button navigates to\n`start_path` (relative to the API) with `?return_to=/path`."
+      },
       "ProviderSpend": {
         "properties": {
           "yesterday_usd": {
@@ -58244,10 +57210,6 @@
             },
             "type": "array",
             "title": "Workers"
-          },
-          "fleet_mode": {
-            "type": "boolean",
-            "title": "Fleet Mode"
           }
         },
         "type": "object",
@@ -58256,11 +57218,9 @@
           "pending",
           "in_flight",
           "throughput",
-          "workers",
-          "fleet_mode"
+          "workers"
         ],
-        "title": "QueueSummary",
-        "description": "`fleet_mode` as on FleetWorkers."
+        "title": "QueueSummary"
       },
       "QueuedPosting": {
         "properties": {
@@ -59050,18 +58010,6 @@
             "type": "integer",
             "title": "Total Count"
           },
-          "scope": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "software_data_ml"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scope"
-          },
           "model": {
             "anyOf": [
               {
@@ -59086,17 +58034,6 @@
               }
             ],
             "title": "Fit Failed"
-          },
-          "unavailable": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unavailable"
           }
         },
         "type": "object",
@@ -59104,7 +58041,6 @@
           "nodes",
           "page_info",
           "total_count",
-          "scope",
           "model",
           "training"
         ],
@@ -61748,206 +60684,6 @@
         ],
         "title": "ScreenedPostings"
       },
-      "SearchPreset": {
-        "properties": {
-          "key": {
-            "type": "string",
-            "enum": [
-              "software_data_ml",
-              "any_field"
-            ],
-            "title": "Key"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          },
-          "filter_name": {
-            "type": "string",
-            "title": "Filter Name"
-          },
-          "prompt": {
-            "type": "string",
-            "title": "Prompt"
-          },
-          "prompt_hash": {
-            "type": "string",
-            "title": "Prompt Hash"
-          },
-          "title_screen": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "internship_v1",
-                  "new_grad_v1",
-                  "aero_major_v1",
-                  "nontechnical_occupations_v1",
-                  "occupation_words_v1",
-                  "levels_occupations_v1",
-                  "levels_roles_occupations_v1",
-                  "finance_new_grad_v1",
-                  "finance_new_grad_v2",
-                  "finance_experienced_v1",
-                  "finance_experienced_v2",
-                  "finance_experienced_v3",
-                  "software_title_v1",
-                  "technical_title_v1"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title Screen"
-          },
-          "pay_screen": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "stated_base_under_150k_v1"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pay Screen"
-          },
-          "for_you_scope": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "software_data_ml"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "For You Scope"
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "name",
-          "description",
-          "filter_name",
-          "prompt",
-          "prompt_hash",
-          "title_screen",
-          "pay_screen",
-          "for_you_scope"
-        ],
-        "title": "SearchPreset",
-        "description": "What applying the preset writes: a filter named `filter_name` holding\n`prompt`, and `for_you_scope` when it names one (null leaves the\nperson's as it is). `title_screen` and `pay_screen` screen\nthat filter while its prompt is unedited (they are keyed by\n`prompt_hash`); editing the prompt drops them."
-      },
-      "SearchPresetApplied": {
-        "properties": {
-          "choice": {
-            "$ref": "#/components/schemas/SearchPresetChoice"
-          },
-          "filter": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SavedFilter"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "for_you_scope": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "software_data_ml"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "For You Scope"
-          }
-        },
-        "type": "object",
-        "required": [
-          "choice",
-          "filter",
-          "for_you_scope"
-        ],
-        "title": "SearchPresetApplied",
-        "description": "What the answer wrote. `filter` is null for \"none\"."
-      },
-      "SearchPresetChoice": {
-        "properties": {
-          "preset": {
-            "type": "string",
-            "title": "Preset"
-          },
-          "chosen_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Chosen At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "preset",
-          "chosen_at"
-        ],
-        "title": "SearchPresetChoice",
-        "description": "The person's answer: a preset's key, or \"none\"."
-      },
-      "SearchPresetPick": {
-        "properties": {
-          "preset": {
-            "type": "string",
-            "enum": [
-              "software_data_ml",
-              "any_field",
-              "none"
-            ],
-            "title": "Preset"
-          }
-        },
-        "type": "object",
-        "required": [
-          "preset"
-        ],
-        "title": "SearchPresetPick"
-      },
-      "SearchPresets": {
-        "properties": {
-          "presets": {
-            "items": {
-              "$ref": "#/components/schemas/SearchPreset"
-            },
-            "type": "array",
-            "title": "Presets"
-          },
-          "choice": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SearchPresetChoice"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "presets",
-          "choice"
-        ],
-        "title": "SearchPresets",
-        "description": "`choice` is null when the person has never answered."
-      },
       "SenderDomainRow": {
         "properties": {
           "domain": {
@@ -62018,49 +60754,6 @@
         ],
         "title": "SenderSignal",
         "description": "What an application's first sender says about whether this is an\nemployer relationship at all.\n\nA possibility, never a verdict: nothing filters or hides on this.\n`sender_company_count` is the evidence and `review_suggested` is only a\nreading of it, so both travel and the reader can disagree."
-      },
-      "ServerVersion": {
-        "properties": {
-          "release": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Release"
-          },
-          "revision": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revision"
-          },
-          "api_version": {
-            "type": "integer",
-            "title": "Api Version"
-          },
-          "min_extension_version": {
-            "type": "string",
-            "title": "Min Extension Version"
-          }
-        },
-        "type": "object",
-        "required": [
-          "release",
-          "revision",
-          "api_version",
-          "min_extension_version"
-        ],
-        "title": "ServerVersion",
-        "description": "`release` is the version an image was built as (`1.4.0` from the tag\nv1.4.0) and null for a build from main or a local run, which `revision`,\nits commit, names instead. `api_version` is the major version of the\ncontract, the `v1` in every path. A client older than\n`min_extension_version` (an extension's manifest version) calls something\nthis server no longer answers, and should ask its person to update."
       },
       "SettingsPut": {
         "properties": {
@@ -62152,24 +60845,12 @@
               }
             ],
             "title": "Writing Style"
-          },
-          "for_you_scope": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "software_data_ml"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "For You Scope"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "SettingsPut",
-        "description": "Partial settings update: omitted fields preserve their saved value.\n\nNull resets column_layout, ai_model and writing_style to their defaults,\nand sets for_you_scope to no scope (For you ranks nothing).\nOther fields retain their legacy null-as-omission behavior. Supplied\nobjects replace the whole object; {} clears it, subject to the age cap\nwhen criteria are written. False is a saved value, not an omission.\n\nRejects unknown keys rather than dropping them.\n\n`background` was a key here until it was removed, and a client still\nsending it needs to be told. Pydantic's default is to discard an\nunrecognised key silently, which would answer 200 to a write that\nstored nothing - the one failure a caller cannot detect."
+        "description": "Partial settings update: omitted fields preserve their saved value.\n\nNull resets column_layout, ai_model and writing_style to their defaults.\nOther fields retain their legacy null-as-omission behavior. Supplied\nobjects replace the whole object; {} clears it, subject to the age cap\nwhen criteria are written. False is a saved value, not an omission.\n\nRejects unknown keys rather than dropping them.\n\n`background` was a key here until it was removed, and a client still\nsending it needs to be told. Pydantic's default is to discard an\nunrecognised key silently, which would answer 200 to a write that\nstored nothing - the one failure a caller cannot detect."
       },
       "SignInMethods": {
         "properties": {
@@ -62179,15 +60860,35 @@
           },
           "password": {
             "$ref": "#/components/schemas/PasswordSignIn"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderSignIn"
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "auto_redirect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Redirect"
           }
         },
         "type": "object",
         "required": [
           "first_run",
-          "password"
+          "password",
+          "providers",
+          "auto_redirect"
         ],
         "title": "SignInMethods",
-        "description": "`first_run`: the instance has no account yet, and the next one made\nbecomes its administrator."
+        "description": "`first_run`: the instance has no account yet, and the next one made\nbecomes its administrator. `auto_redirect`: the one provider the sign-in\npage goes straight to, when password sign-in is off; `?direct=1` on the\npage shows the form instead, for an administrator."
       },
       "Signals": {
         "properties": {
@@ -65870,18 +64571,6 @@
             },
             "type": "array",
             "title": "Choices"
-          },
-          "fleet": {
-            "type": "boolean",
-            "title": "Fleet"
-          },
-          "tier": {
-            "type": "string",
-            "enum": [
-              "basic",
-              "advanced"
-            ],
-            "title": "Tier"
           }
         },
         "type": "object",
@@ -65891,9 +64580,7 @@
           "section",
           "default",
           "help",
-          "choices",
-          "fleet",
-          "tier"
+          "choices"
         ],
         "title": "Tunable",
         "description": "One registry entry, as `api.config.ConfigKey` holds it. `type` is the\nname of a Python type rather than the type, because it travels as JSON and\nthe page only needs to tell an int box from a checkbox."
@@ -65931,20 +64618,15 @@
             },
             "type": "object",
             "title": "Keys"
-          },
-          "fleet_mode": {
-            "type": "boolean",
-            "title": "Fleet Mode"
           }
         },
         "type": "object",
         "required": [
           "config",
-          "keys",
-          "fleet_mode"
+          "keys"
         ],
         "title": "Tunables",
-        "description": "The stored values beside the registry that describes them, both keyed\nby the config key. `config` holds only keys app_config has a row for;\n`keys` holds every key the registry declares, which is what lets the page\nrender one it has never seen. Outside fleet mode (`fleet_mode` false) the\nkeys that matter only to several workers are left out of both."
+        "description": "The stored values beside the registry that describes them, both keyed\nby the config key. `config` holds only keys app_config has a row for;\n`keys` holds every key the registry declares, which is what lets the page\nrender one it has never seen."
       },
       "TypeCount": {
         "properties": {
@@ -66979,10 +65661,6 @@
             "type": "boolean",
             "title": "Bypass Sponsorship Filter"
           },
-          "clearance_check_enabled": {
-            "type": "boolean",
-            "title": "Clearance Check Enabled"
-          },
           "criteria": {
             "$ref": "#/components/schemas/Criteria"
           },
@@ -67000,18 +65678,6 @@
               }
             ],
             "title": "Writing Style"
-          },
-          "for_you_scope": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "software_data_ml"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "For You Scope"
           },
           "has_byo_key": {
             "type": "boolean",
@@ -67035,11 +65701,9 @@
           "ai_model",
           "ai_params",
           "bypass_sponsorship_filter",
-          "clearance_check_enabled",
           "criteria",
           "email_digest",
           "writing_style",
-          "for_you_scope",
           "has_byo_key",
           "default_style"
         ],
@@ -67157,10 +65821,6 @@
             "type": "boolean",
             "title": "Bypass Sponsorship Filter"
           },
-          "clearance_check_enabled": {
-            "type": "boolean",
-            "title": "Clearance Check Enabled"
-          },
           "criteria": {
             "$ref": "#/components/schemas/Criteria"
           },
@@ -67178,18 +65838,6 @@
               }
             ],
             "title": "Writing Style"
-          },
-          "for_you_scope": {
-            "anyOf": [
-              {
-                "type": "string",
-                "const": "software_data_ml"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "For You Scope"
           },
           "has_byo_key": {
             "type": "boolean",
@@ -67218,11 +65866,9 @@
           "ai_model",
           "ai_params",
           "bypass_sponsorship_filter",
-          "clearance_check_enabled",
           "criteria",
           "email_digest",
           "writing_style",
-          "for_you_scope",
           "has_byo_key",
           "default_style"
         ],
