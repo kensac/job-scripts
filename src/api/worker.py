@@ -36,6 +36,7 @@ from api.worker_lifecycle.claims import _kinds_clause as _kinds_clause
 from api.worker_lifecycle.execution import _is_transient as _is_transient
 from core import pool, secret_env
 from core.env import WORKER_NAME
+from core.payloads import stores as payload_stores
 from tasks import HANDLERS as HANDLERS
 from tasks.runtime import (
     AdaptiveLimiter,
@@ -443,6 +444,7 @@ def main() -> None:
     signal.signal(signal.SIGINT, _graceful_exit)
     secret_env.refuse_unusable()
     db.init_schema()
+    payload_stores.claim()
     db.execute(
         "INSERT INTO worker_status (name) VALUES (%s) ON CONFLICT (name) DO UPDATE "
         "SET started_at = now(), current_task_id = NULL, last_seen = now()",

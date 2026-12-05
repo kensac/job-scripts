@@ -71,9 +71,9 @@ def test_recovery_preflights_receipt_vectors(f, monkeypatch):
     from core.payloads.objects import PayloadStore
     from tasks.runtime.payload_recovery import retry
     from tests.factories import change_receipt_responses
-    from tests.payload_store_support import ObjectClient
+    from tests.payload_store_support import MemoryObjects, memory
 
-    objects = PayloadStore(ObjectClient(), "test-payloads")
+    objects = PayloadStore(MemoryObjects())
     task_id = recoverable(f)
     result = BatchResult("request", batch_id="paid")
     batch_results.checkpoint(task_id, [result], [])
@@ -83,11 +83,11 @@ def test_recovery_preflights_receipt_vectors(f, monkeypatch):
         lambda response: {**response, "embedding_vectors_ref": asdict(ref)},
         objects,
     )
-    saved = dict(objects.client.objects)
-    objects.client.objects.clear()
+    saved = dict(memory(objects).stored)
+    memory(objects).stored.clear()
     assert retry(task_id, objects) == "unavailable"
     assert db.query_one("SELECT status FROM tasks WHERE id=%s", (task_id,))["status"] == "failed"
-    objects.client.objects.update(saved)
+    memory(objects).stored.update(saved)
     assert retry(task_id, objects) == "pending"
 
 
@@ -221,17 +221,17 @@ async def test_restored_task_consumes_original_receipt_without_new_submission(f,
     from core import batch
     from core.payloads.objects import PayloadStore
     from tasks.runtime.payload_recovery import retry
-    from tests.payload_store_support import ObjectClient
+    from tests.payload_store_support import MemoryObjects, memory
 
-    objects = PayloadStore(ObjectClient(), "test-payloads")
+    objects = PayloadStore(MemoryObjects())
     monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: objects)
     task_id = f.make_task("test_kind", {}, status="done")
     batch_results.snapshot_specs(task_id, [batch.BatchSpec("request", input="original")])
     result = batch.BatchResult("request", text="paid answer", batch_id="paid")
     batch_results.checkpoint(task_id, [result], [])
     db.execute("UPDATE tasks SET status='pending' WHERE id=%s", (task_id,))
-    saved = dict(objects.client.objects)
-    objects.client.objects.clear()
+    saved = dict(memory(objects).stored)
+    memory(objects).stored.clear()
     consumed = []
 
     async def forbidden(*args, **kwargs):
@@ -250,7 +250,7 @@ async def test_restored_task_consumes_original_receipt_without_new_submission(f,
     await worker.run_once()
     assert consumed == []
     assert retry(task_id, objects) == "unavailable"
-    objects.client.objects.update(saved)
+    memory(objects).stored.update(saved)
     assert retry(task_id, objects) == "pending"
     await worker.run_once()
     assert consumed == [("paid answer", "original")]
@@ -263,8 +263,10 @@ def test_completed_collection_recovery_ignores_consumed_only_missing_snapshot(f,
     from core.batch import BatchResult, BatchSpec
     from core.payloads.objects import PayloadStore
     from tasks.runtime.payload_recovery import retry
+    from tests.payload_store_support import MemoryObjects, memory
 
-    objects = PayloadStore.from_env()
+    objects = PayloadStore(MemoryObjects())
+    monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: objects)
     task_id = f.make_task("verify_new", {}, status="done")
     # One call each, so each request is its own bundle.
     batch_results.snapshot_specs(task_id, [BatchSpec("consumed")])
@@ -282,11 +284,11 @@ def test_completed_collection_recovery_ignores_consumed_only_missing_snapshot(f,
         (db.jsonb({"payload_recovery": {"reason": "payload_unavailable"}}), task_id),
     )
     consumed_ref = sources[0]["snapshot_ref"]
-    del objects.client.objects[consumed_ref["bucket"], consumed_ref["key"]]
-    saved = dict(objects.client.objects)
-    objects.client.objects.clear()
+    del memory(objects).stored[consumed_ref["key"]]
+    saved = dict(memory(objects).stored)
+    memory(objects).stored.clear()
     assert retry(task_id, objects) == "unavailable"
-    objects.client.objects.update(saved)
+    memory(objects).stored.update(saved)
     assert retry(task_id, objects) == "pending"
 
 

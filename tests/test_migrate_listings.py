@@ -11,6 +11,7 @@ from api import db
 from core.payloads import listings
 from core.payloads.listings import COLUMNS, migrate, resolve
 from tests.listings_support import LISTED, LONG_RAW, LONG_TEXT, ingest_listed
+from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
 TEXTED = [
@@ -25,9 +26,9 @@ def inline(monkeypatch, f, objects):
     """Three rows written inline, as a pull during an outage or before the
     reference writer leaves them; every row exactly as stored."""
     f.make_source("acme")
-    objects.client.fail_put = True
+    memory(objects).fail_put = True
     ingest_listed(monkeypatch, f, TEXTED)
-    objects.client.fail_put = False
+    memory(objects).fail_put = False
     return _rows()
 
 
@@ -47,7 +48,7 @@ def test_externalize_verify_restore_round_trip(inline, objects):
     assert result["counts"] == {"externalized": 3}
     assert result["exhausted"] is True and result["failed"] == []
     # One bundle per page of two rows, not one object per value.
-    assert len(objects.client.objects) == 2
+    assert len(memory(objects).stored) == 2
     rows = _rows()
     assert all(row["raw"] == {} and row["description"] == "" for row in rows)
     resolved = resolve(db.query(f"SELECT url, {COLUMNS} FROM listings ORDER BY url"))
@@ -77,7 +78,7 @@ def test_a_row_rewritten_between_upload_and_lock_is_left_and_reported(inline, ob
     def pull_rewrites_it():
         db.execute("UPDATE listings SET raw = '{\"id\": 99}' WHERE url = %s", (rewritten,))
 
-    objects.client.after_put = pull_rewrites_it
+    memory(objects).after_put = pull_rewrites_it
     result = _run("externalize")
 
     assert result["counts"] == {"changed": 1, "externalized": 2}
@@ -89,7 +90,7 @@ def test_a_row_rewritten_between_upload_and_lock_is_left_and_reported(inline, ob
 
 
 def test_an_upload_failure_holds_the_cursor_and_writes_nothing(inline, objects):
-    objects.client.fail_put = True
+    memory(objects).fail_put = True
 
     result = _run("externalize")
 
@@ -100,7 +101,7 @@ def test_an_upload_failure_holds_the_cursor_and_writes_nothing(inline, objects):
 
 def test_verify_finds_a_reference_whose_object_is_gone(inline, objects):
     _run("externalize")
-    objects.client.objects.clear()
+    memory(objects).stored.clear()
 
     result = _run("verify")
 

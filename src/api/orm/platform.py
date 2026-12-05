@@ -302,6 +302,28 @@ class WorkerStatus(Base):
     data_level_release: Mapped[str | None] = mapped_column(Text)
 
 
+class PayloadStoreRecord(Base):
+    """Each payload store this instance has used (core.payloads.stores):
+    the bucket name its references carry, and, once its objects were all
+    copied into another store, that store's name. A reference naming a moved
+    store is read from the store it moved into."""
+
+    __tablename__ = "payload_stores"
+    __table_args__ = (
+        CheckConstraint("kind IN ('s3', 'filesystem')", name="payload_stores_kind"),
+        CheckConstraint("(moved_to IS NULL) = (moved_at IS NULL)", name="payload_stores_moved"),
+    )
+
+    name: Mapped[str] = mapped_column(Text, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text)
+    # Where it was, as the process that first used it described it: a path or
+    # an endpoint and bucket, never a credential.
+    location: Mapped[str] = mapped_column(Text)
+    first_used_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    moved_to: Mapped[str | None] = mapped_column(Text, ForeignKey("payload_stores.name"))
+    moved_at: Mapped[datetime.datetime | None]
+
+
 class HealthAlert(Base):
     """A condition a health detector found (api.health), open until
     resolved_at is set; at most one is open per kind and subject."""

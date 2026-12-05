@@ -6,12 +6,8 @@ from api import db
 from api.ai import batch_results
 from core.batch import BatchResult, BatchSpec
 from core.payloads.objects import PayloadRef, PayloadStore, PayloadUnavailable
-from tests.payload_store_support import ObjectClient
-
-
-@pytest.fixture
-def objects():
-    return PayloadStore(ObjectClient(), "test-payloads")
+from tests.payload_store_support import memory
+from tests.payload_store_support import objects as objects
 
 
 def receipt(f):
@@ -37,10 +33,10 @@ def test_verified_object_round_trip_and_deterministic_identity(objects):
     ref = objects.put_verified(value)
     assert objects.get(ref) == value
     assert objects.put_verified(value) == ref
-    assert len(objects.client.objects) == 1
+    assert len(memory(objects).stored) == 1
     assert ref.version == 2
-    assert objects.client.objects[ref.bucket, ref.key] == b"[[0.125,-1.25],[0,4]]"
-    assert ref.size == len(objects.client.objects[ref.bucket, ref.key])
+    assert memory(objects).stored[ref.key] == b"[[0.125,-1.25],[0,4]]"
+    assert ref.size == len(memory(objects).stored[ref.key])
 
 
 def test_a_version_1_reference_is_refused(objects):
@@ -56,9 +52,9 @@ def test_a_version_1_reference_is_refused(objects):
 def test_object_integrity_failures_are_explicit(objects, failure):
     ref = objects.put_verified([[0.5]])
     if failure == "missing":
-        objects.client.objects.clear()
+        memory(objects).stored.clear()
     elif failure == "corrupt":
-        objects.client.objects[ref.bucket, ref.key] = b"[[0.6]]"
+        memory(objects).stored[ref.key] = b"[[0.6]]"
     elif failure == "wrong_digest":
         ref = replace(ref, sha256="0" * 64)
     elif failure == "wrong_size":
@@ -75,7 +71,8 @@ def test_reference_parse_rejects_wrong_types():
 
 
 def test_store_rejects_empty_credentials_before_sdk_discovery(monkeypatch):
-    for name in ("ENDPOINT", "REGION", "BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"):
+    monkeypatch.setenv("JOBTRACKER_S3_BUCKET", "payloads")
+    for name in ("ACCESS_KEY_ID", "SECRET_ACCESS_KEY"):
         monkeypatch.setenv("JOBTRACKER_S3_" + name, "")
     with pytest.raises(PayloadUnavailable, match="configuration"):
         PayloadStore.from_env()
@@ -93,10 +90,10 @@ def test_receipt_holds_only_the_reference(f):
     )
 
 
-def test_required_receipt_loading_raises_without_acknowledging(f):
+def test_required_receipt_loading_raises_without_acknowledging(f, objects):
     task_id, result = receipt(f)
     assert batch_results.unconsumed(task_id)[0].embedding_vectors == result.embedding_vectors
-    PayloadStore.from_env().client.objects.clear()
+    memory(objects).stored.clear()
     with pytest.raises(PayloadUnavailable):
         batch_results.unconsumed(task_id)
     assert row(task_id)["outcome"] is None

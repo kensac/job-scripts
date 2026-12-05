@@ -9,22 +9,12 @@ from api import db
 from api.ai import batch_results, request_snapshots
 from core.batch import BatchResult, BatchSpec
 from core.payloads.objects import PayloadRef, PayloadStore, PayloadUnavailable, encode_payload
-from tests.payload_store_support import ObjectClient
-
-
-class CountingClient(ObjectClient):
-    def __init__(self):
-        super().__init__()
-        self.gets = []
-
-    def get_object(self, *, Bucket, Key):
-        self.gets.append(Key)
-        return super().get_object(Bucket=Bucket, Key=Key)
+from tests.payload_store_support import MemoryObjects, memory
 
 
 @pytest.fixture
 def objects(monkeypatch):
-    store = PayloadStore(CountingClient(), "test-payloads")
+    store = PayloadStore(MemoryObjects())
     monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: store)
     return store
 
@@ -83,8 +73,8 @@ def test_tampered_bundle_or_member_raises(f, objects, tamper):
     source = rows(task_id)[0]
     ref = dict(source["snapshot_ref"])
     if tamper == "bundle":
-        key = (objects.bucket, ref["key"])
-        objects.client.objects[key] = objects.client.objects[key].replace(b"page 0", b"page 9")
+        key = ref["key"]
+        memory(objects).stored[key] = memory(objects).stored[key].replace(b"page 0", b"page 9")
     elif tamper == "member_digest":
         ref["member_sha256"] = refs["r1"].member_sha256
     elif tamper == "member_name":
@@ -102,12 +92,12 @@ def test_resolving_a_whole_task_gets_each_bundle_once(f, objects):
     batch_results.checkpoint(
         task_id, [BatchResult(spec.custom_id, text="a", batch_id="paid") for spec in specs], []
     )
-    objects.client.gets.clear()
+    memory(objects).gets.clear()
     assert [result.request for result in batch_results.unconsumed(task_id)] == specs
     # The two request bundles and the one bundle the checkpoint wrote the
     # responses to, each read once.
-    assert len(objects.client.gets) == 3
-    assert len(set(objects.client.gets)) == 3
+    assert len(memory(objects).gets) == 3
+    assert len(set(memory(objects).gets)) == 3
 
 
 def test_recovery_and_freeze_get_each_bundle_once(f, objects):
@@ -119,9 +109,9 @@ def test_recovery_and_freeze_get_each_bundle_once(f, objects):
         (db.jsonb({"payload_recovery": {"reason": "payload_unavailable"}}), task_id),
     )
     attach_bundle(objects, task_id, specs)
-    objects.client.gets.clear()
+    memory(objects).gets.clear()
     assert batch_results.snapshot_specs(task_id, specs) == specs
-    assert len(objects.client.gets) == 1
-    objects.client.gets.clear()
+    assert len(memory(objects).gets) == 1
+    memory(objects).gets.clear()
     assert payload_recovery.retry(task_id, objects) == "pending"
-    assert len(objects.client.gets) == 1
+    assert len(memory(objects).gets) == 1

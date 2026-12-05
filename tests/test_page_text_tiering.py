@@ -13,6 +13,7 @@ from core import page_fetches, store
 from core.payloads.objects import PayloadUnavailable
 from tasks import page_text_tiering
 from tests.factories import make_task
+from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
 PAGE = "Build the platform. " * 30
@@ -73,12 +74,12 @@ def test_many_fetches_keep_their_order_and_share_bundles(f, objects):
 def test_an_outage_stores_the_text_inline_and_the_move_catches_it_up(f, objects):
     url = "https://jobs.test/outage"
     f.make_job(url=url)
-    objects.client.fail_put = True
+    memory(objects).fail_put = True
     fetch = page_fetches.record(url, "passed", "scraped", PAGE)
     assert _stored(fetch)["content"] == PAGE
     assert store.get_content(url) == PAGE
 
-    objects.client.fail_put = False
+    memory(objects).fail_put = False
     _run()
     row = _stored(fetch)
     assert row["content"] is None and row["content_chars"] == len(PAGE)
@@ -99,7 +100,7 @@ def test_the_move_takes_every_inline_row_and_leaves_failed_fetches(f, objects):
 
 def test_a_move_that_cannot_upload_clears_nothing(f, objects):
     fetch = _inline("https://jobs.test/unmoved", PAGE)
-    objects.client.fail_put = True
+    memory(objects).fail_put = True
     with pytest.raises(PayloadUnavailable):
         _run()
     assert _stored(fetch)["content"] == PAGE
@@ -112,14 +113,8 @@ def test_resolve_reads_each_bundle_once(f, objects, monkeypatch):
             for i in range(4)
         ]
     )
-    reads = []
-    original = objects.client.get_object
-
-    def counted(**kwargs):
-        reads.append(kwargs["Key"])
-        return original(**kwargs)
-
-    monkeypatch.setattr(objects.client, "get_object", counted)
+    reads = memory(objects).gets
+    reads.clear()
     rows = page_fetches.resolve(
         db.query("SELECT id, input_content, content_ref FROM page_texts WHERE id = ANY(%s)", (ids,))
     )

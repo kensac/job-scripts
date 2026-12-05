@@ -667,6 +667,14 @@ reads it.
 ## A listing's text and raw record can be held by reference
 
 `core.payloads.objects` owns verified object storage and bundle rules.
+Where the objects live is `core.payloads.backends`: an S3-compatible bucket
+when `JOBTRACKER_S3_BUCKET` is set, else the directory `JOBTRACKER_DATA_DIR`,
+with the same keys and bytes either way. A directory serves one machine only;
+`core.payloads.stores` records the store each process opens in
+`payload_stores` and refuses to start a process whose store disagrees with
+the instance's, so a second host cannot write payloads the first cannot read.
+Tests run on a directory store (conftest); a test that inspects or breaks the
+store uses `tests.payload_store_support`.
 `core.payloads.listings` owns listing fields stored inline or by reference.
 Keep listing readers and writers on that module so both shapes resolve to the same value.
 

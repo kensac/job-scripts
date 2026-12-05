@@ -13,6 +13,7 @@ from core.payloads.objects import PayloadRef, PayloadUnavailable
 from tasks import managed_boards as managed_task
 from tasks.runtime import payload_recovery
 from tests.managed_board_support import allow_managed_board_runs, bootstrapped_board_and_job
+from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
 
@@ -56,8 +57,8 @@ def test_a_title_the_review_gate_screens_never_enters_the_run(
 def test_storage_outage_at_admission_queues_nothing(client, admin_headers, f, monkeypatch, objects):
     allow_managed_board_runs(monkeypatch)
     board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
-    pages = dict(objects.client.objects)
-    objects.client.fail_put = True
+    pages = dict(memory(objects).stored)
+    memory(objects).fail_put = True
 
     response = client.post(f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers)
 
@@ -65,7 +66,7 @@ def test_storage_outage_at_admission_queues_nothing(client, admin_headers, f, mo
     assert response.json()["detail"]["code"] == "STORAGE_UNAVAILABLE"
     assert db.query_one("SELECT count(*) AS n FROM tasks")["n"] == 0
     # Only the board's postings' page text, written before the outage.
-    assert objects.client.objects == pages
+    assert memory(objects).stored == pages
 
 
 @pytest.mark.asyncio
@@ -103,7 +104,7 @@ async def test_unreadable_candidates_take_the_payload_recovery_path(
     task_id = client.post(
         f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers
     ).json()["task_id"]
-    objects.client.fail_get = True
+    memory(objects).fail_get = True
     monkeypatch.setattr(
         managed_task,
         "execute_batch",
@@ -119,7 +120,7 @@ async def test_unreadable_candidates_take_the_payload_recovery_path(
         (task_id,),
     )
     assert payload_recovery.retry(task_id, objects) == "unavailable"
-    objects.client.fail_get = False
+    memory(objects).fail_get = False
     assert payload_recovery.retry(task_id, objects) == "pending"
 
 

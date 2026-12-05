@@ -11,6 +11,7 @@ from core.batch import BatchSpec
 from core.payloads import objects as payload_store
 from core.payloads.objects import MAX_CONNECTIONS, BundleMemberRef, encode_payload
 from tasks import runtime
+from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
 
@@ -26,9 +27,7 @@ SPECS = [
 
 def test_new_requests_are_stored_only_as_verified_bundle_members(f, objects):
     task_id = f.make_task("verify_new", {})
-    reads = []
-    original_get = objects.client.get_object
-    objects.client.get_object = lambda **kw: reads.append(kw) or original_get(**kw)
+    reads = memory(objects).gets
     assert batch_results.snapshot_specs(task_id, SPECS) == SPECS
     # One bundle, read once by its upload's own check: freezing reads nothing more.
     assert len(reads) == 1
@@ -57,30 +56,30 @@ def test_existing_request_wins_without_new_upload(f, objects):
     original = SPECS[0]
     batch_results.snapshot_specs(task_id, [original])
     before = rows(task_id)
-    uploaded = dict(objects.client.objects)
+    uploaded = dict(memory(objects).stored)
     changed = replace(original, input="a different page")
     assert batch_results.snapshot_specs(task_id, [changed]) == [original]
     assert rows(task_id) == before
-    assert objects.client.objects == uploaded
+    assert memory(objects).stored == uploaded
 
 
 def test_bundles_split_by_size_and_upload_concurrently_within_the_pool(f, objects, monkeypatch):
     lock = threading.Lock()
     active, peak = [0], [0]
-    original_put = objects.client.put_object
+    original_put = memory(objects).put
 
-    def put(**kwargs):
+    def put(key: str, raw: bytes, content_type: str) -> None:
         with lock:
             active[0] += 1
             peak[0] = max(peak[0], active[0])
         try:
             time.sleep(0.005)
-            return original_put(**kwargs)
+            original_put(key, raw, content_type)
         finally:
             with lock:
                 active[0] -= 1
 
-    objects.client.put_object = put
+    memory(objects).put = put
     task_id = f.make_task("verify_new", {})
     specs = [BatchSpec(str(index), input=str(index)) for index in range(3 * MAX_CONNECTIONS)]
     # Room for two members per bundle, so one task's requests take many objects.
@@ -113,7 +112,7 @@ async def test_storage_outage_submits_nothing_and_recovers(f, objects, monkeypat
     monkeypatch.setattr(batch, "submit_batches", submit)
     monkeypatch.setitem(worker.HANDLERS, "test_kind", handler)
     task_id = runtime.enqueue("test_kind", {})
-    objects.client.fail_put = True
+    memory(objects).fail_put = True
     await worker.run_once()
     assert submitted == []
     assert rows(task_id) == []
@@ -121,7 +120,7 @@ async def test_storage_outage_submits_nothing_and_recovers(f, objects, monkeypat
     assert task["status"] == "failed"
     assert task["payload"]["payload_recovery"] == {"reason": "payload_unavailable"}
 
-    objects.client.fail_put = False
+    memory(objects).fail_put = False
     assert retry(task_id, objects) == "pending"
     await worker.run_once()
     assert submitted == [SPECS]
