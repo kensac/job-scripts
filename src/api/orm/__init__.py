@@ -41,7 +41,6 @@ from api.orm.board import (
     UserJobWorkingSet,
 )
 from api.orm.catalog_derivations import (
-    JobProfile,
     JobRequirements,
     JobSkill,
     Location,
@@ -129,7 +128,6 @@ __all__ = [
     "Job",
     "JobListFeedback",
     "JobListingEvent",
-    "JobProfile",
     "JobRequirements",
     "JobSkill",
     "LatestPostingCheck",

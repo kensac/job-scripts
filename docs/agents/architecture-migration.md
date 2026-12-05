@@ -96,10 +96,9 @@ storage behind a kind changes the view and no reader.
   `check_type = 'content'`, so a fetch cannot be written where no view reads
   it. Fetch ids come from `ai_queries_id_seq`, so every `content_row_id` that
   named a fetch before the move still does.
-- **`content_row_id` on `job_profiles`, `job_requirements`, `job_embeddings`
-  and `job_comp` has no foreign key.** Some rows name an answer's id rather
-  than a fetch (on 2026-10-10: 3,502 of 84,052 profiles, 6,610 of 59,645
-  requirements, 6,749 of 217,212 embeddings, 52 of 48,239 comp rows). A store
+- **`content_row_id` on `job_requirements`, `job_embeddings` and `job_comp`
+  has no foreign key.** Some rows name an answer's id rather than a fetch
+  (on 2026-10-10: 6,610 of 59,645 requirements, 6,749 of 217,212 embeddings, 52 of 48,239 comp rows). A store
   guard that refuses an "older" write by comparing ids must treat a stored id
   that names no `page_texts` row as older than any. The embeddings guard did
   not, and re-paid for the same 126 postings every hour until 2026-10-18.
