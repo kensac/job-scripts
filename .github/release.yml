@@ -1,0 +1,26 @@
+# Categories of a release's generated notes, by each pull request's one
+# changelog label (.github/workflows/changelog-label.yml). Breaking changes
+# come first; changelog:skip is left out.
+changelog:
+  exclude:
+    labels:
+      - changelog:skip
+  categories:
+    - title: Breaking changes
+      labels:
+        - changelog:breaking-change
+    - title: Features
+      labels:
+        - changelog:feature
+    - title: Enhancements
+      labels:
+        - changelog:enhancement
+    - title: Fixes
+      labels:
+        - changelog:fix
+    - title: Security
+      labels:
+        - changelog:security
+    - title: Documentation
+      labels:
+        - changelog:docs

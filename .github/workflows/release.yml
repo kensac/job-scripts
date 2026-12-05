@@ -1,0 +1,45 @@
+name: Release
+
+# A tag vX.Y.Z becomes a draft GitHub release carrying what an install
+# needs: docker-compose.yml and example.env, with JOBTRACKER_VERSION set to
+# the tag, so installing is two downloads and `docker compose up -d`. Its
+# notes open with upgrade notes (tools/release_notes.py: migrations,
+# settings added and removed, where it upgrades from), followed by the
+# generated notes grouped by changelog label (.github/release.yml). A
+# person reads the draft and publishes it (docs/releasing.md). The image is
+# built by build-push-ghcr.yml from the same tag.
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Pin the release in example.env
+        run: |
+          grep -q '^JOBTRACKER_VERSION=' example.env
+          sed -i "s/^JOBTRACKER_VERSION=.*/JOBTRACKER_VERSION=${GITHUB_REF_NAME}/" example.env
+          grep -q "^JOBTRACKER_VERSION=${GITHUB_REF_NAME}\$" example.env
+
+      - name: Upgrade notes
+        run: python3 tools/release_notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=()
+          case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag "${prerelease[@]}" \
+            --notes-file "$RUNNER_TEMP/notes.md" --generate-notes \
+            docker-compose.yml example.env
