@@ -252,7 +252,7 @@ APPLICATION_TASK = TaskShape(
     notes=(
         "Prose a hiring manager reads, written from the candidate's profile, resume and "
         "background write-ups, which the model must not embroider. Measured 2026-11-29 with "
-        "api.run_answer_eval on 30 of the owner's real questions, judged by claude-opus-5-5 "
+        "tools.evaluation.run_answer_eval on 30 of the owner's real questions, judged by claude-opus-5-5 "
         "against the rubric: on the same request claude-sonnet-5-5 at low effort scored 3.7 "
         "overall and would advance 23 of 24 written answers, claude-haiku-5-5 3.2 and 20 of 27, "
         "and the previous request on Haiku 2.6 and 15 of 28. Sonnet costs about $0.004 an answer "

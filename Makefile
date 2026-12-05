@@ -160,7 +160,9 @@ dev-headers:    ## print the identity headers a dev client must send
 # suite runs on a pull request with no production credential anywhere. The
 # shapes are measured, not invented: `make profile` reads production and
 # rewrites tests/production_profile.json, and `make profile-check` fails when
-# production grows a shape the generator cannot produce.
+# production grows a shape the generator cannot produce. Both are maintainer
+# tooling: they read the project's own production database, which only its
+# maintainers can reach. Running or deploying an instance never needs them.
 #
 # The suite builds this on demand, so there is normally nothing to run here.
 # It is a target because a dev API over generated data needs no secret at all.
@@ -182,8 +184,8 @@ corpus:         ## fill TEST_DATABASE_URL with the generated corpus
 	  exit 1; }
 	@DATABASE_URL="$$TEST_DATABASE_URL" JOBTRACKER_SERVICE_TOKEN=corpus python -c "import tests.corpus as c; [print(f'  {k}: {v}') for k, v in sorted(c.build().items())]"
 
-profile:        ## re-measure production into tests/production_profile.json
+profile:        ## maintainers only: re-measure the project's production into tests/production_profile.json
 	python scripts/measure_profile.py
 
-profile-check:  ## fail if production holds a shape the corpus cannot produce
+profile-check:  ## maintainers only: fail if the project's production holds a shape the corpus cannot produce
 	python scripts/measure_profile.py --check

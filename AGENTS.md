@@ -85,6 +85,9 @@ what; read it first. Where new code goes:
   target CI calls.
 - `make testdb-up` / `make testdb-down`: disposable test database, for
   debugging one failing test CI already reported. Take it down when done.
-- `make profile`: re-measure production into `tests/production_profile.json`,
-  which is what the generated test corpus is built from. See testing.md.
+- `make profile`: maintainer tooling. Re-measure the project's production
+  into `tests/production_profile.json`, which is what the generated test
+  corpus is built from. See testing.md.
+- `tools/` holds maintainer tooling that is not part of the product, such as
+  the model and answer evaluations under `tools/evaluation/`.
 - Regenerate `openapi.json` when routes change.

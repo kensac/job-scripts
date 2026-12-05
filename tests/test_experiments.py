@@ -10,8 +10,8 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+from tools.evaluation import experiments as exp
 
-from api import experiments as exp
 from core import answers
 from core.answers import VERIFY_INPUT_CHARS
 from core.derivations.compensation import COMP_INPUT_CHARS
@@ -212,10 +212,11 @@ def test_run_summary_scales_cost_before_display_rounding():
 def test_the_agent_cli_sends_nothing_without_submit_and_scores_runs_side_by_side(
     f, monkeypatch, tmp_path, capsys
 ):
-    """`python -m api.run_experiment` is the agent's path: the same step
+    """`python -m tools.evaluation.run_experiment` is the agent's path: the same step
     declarations, answers to files, nothing written to the database. Two
     labelled runs on the same seed are a before and after."""
-    from api import run_experiment as cli
+    from tools.evaluation import run_experiment as cli
+
     from core.batch import BatchResult
 
     urls = _sample(f, 3)

@@ -1,6 +1,6 @@
 """Evaluate drafted application answers from a checkout: draw real questions
 from a person's forms, draft them through the production request, and judge
-the answers against the written rubric in api.answer_eval.
+the answers against the written rubric in tools.evaluation.answer_eval.
 
     cases  draws the questions once and freezes them, postings included, in
            --out/cases.jsonl, so every later run answers the same thing.
@@ -118,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _cases(args: argparse.Namespace) -> int:
-    from api import answer_eval
+    from tools.evaluation import answer_eval
 
     if not 1 <= args.sample <= 200:
         print("sample is 1 to 200 questions", file=sys.stderr)
@@ -161,7 +161,8 @@ def _bound(model: str, texts: list[str], max_output_tokens: int) -> float | None
 
 
 def _priced(model: str, res: Any) -> tuple[dict[str, Any], float | None]:
-    from api import experiments
+    from tools.evaluation import experiments
+
     from core import pricing
 
     usage = experiments.result_usage(res)
@@ -177,7 +178,8 @@ def _priced(model: str, res: Any) -> tuple[dict[str, Any], float | None]:
 
 
 async def _run(args: argparse.Namespace) -> int:
-    from api import experiments
+    from tools.evaluation import experiments
+
     from api.apply import drafting
     from core.batch import run_responses_batch, structured_response_spec
     from core.shapes import APPLICATION_TASK
@@ -272,7 +274,8 @@ async def _run(args: argparse.Namespace) -> int:
 
 
 async def _judge(args: argparse.Namespace) -> int:
-    from api import answer_eval, experiments
+    from tools.evaluation import answer_eval, experiments
+
     from api.apply import drafting
     from core.batch import run_responses_batch, structured_response_spec
 

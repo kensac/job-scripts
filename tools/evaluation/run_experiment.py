@@ -1,7 +1,7 @@
 """Measure one AI step across models and efforts from a checkout, without the
 fleet: the agent's way to run an experiment.
 
-Requests are built by the step declarations in `api.experiments`, which use
+Requests are built by the step declarations in `tools.evaluation.experiments`, which use
 the production recipes and input caps, so a run on a branch measures the
 branch's prompt and a run on main measures main's. The database is only read
 (the sample and what production decided), so this can point at production.
@@ -92,7 +92,8 @@ def _collect_arm_results(
 ) -> list[dict[str, Any]]:
     """One result row per (arm, posting): the parsed answer or why there is
     none, the usage, and its priced cost."""
-    from api import experiments as exp
+    from tools.evaluation import experiments as exp
+
     from core import pricing
 
     results = []
@@ -147,7 +148,8 @@ def _write_run_artifacts(
 
 
 async def _run(args: argparse.Namespace) -> int:
-    from api import experiments as exp
+    from tools.evaluation import experiments as exp
+
     from core.batch import run_responses_batch, structured_response_spec
 
     step = exp.steps().get(args.step)
@@ -224,7 +226,7 @@ async def _run(args: argparse.Namespace) -> int:
 def _score(runs: list[Path], reference: str | None) -> dict[str, Any]:
     """Score runs together: the same seed and sample on main and on a branch
     is the before and after of a prompt change."""
-    from api import experiments as exp
+    from tools.evaluation import experiments as exp
 
     loaded = [json.loads((run_dir / "run.json").read_text()) for run_dir in runs]
     purposes = {run["purpose"] for run in loaded}

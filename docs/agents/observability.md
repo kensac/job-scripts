@@ -570,22 +570,23 @@ fails whole, and the dry run also measures real token counts.
 a hand export.** An experiment names a step (filter, verify, comp,
 requirements), a seeded sample size and the arms (model and effort). Every
 request is built with the step's own instructions, schema and input (the
-`ExperimentStep` declarations in `api/experiments.py`), one provider batch
+`ExperimentStep` declarations in `tools/evaluation/experiments.py`), one provider batch
 goes per arm, and each arm is scored: cost and tokens per request, parse
 failures, per-field agreement with a reference arm (the dearest by default)
 and with what production decided for the same postings. The same seed draws
 the same postings later. A script over an export does not build the request
 production builds.
 
-**`api.run_experiment` is the only way to run one.** There is no admin
-screen, endpoint, task or table for it. Run it from a checkout. It uses the
+**`tools.evaluation.run_experiment` is the only way to run one.** It is
+maintainer tooling under `tools/`, not part of the product: there is no admin
+screen, endpoint, task or table for it. Run it from the root of a checkout. It uses the
 production transport (`core.batch.run_responses_batch`), so a run on a
 branch measures the branch's prompt and caps. It only reads the database, under a
 read-only session, and writes answers to files, so it can point at production:
 
 ```
 set -a && . ./.env && set +a
-DATABASE_URL="$PRODUCTION_DATABASE_URL" PYTHONPATH=src python -m api.run_experiment run \
+DATABASE_URL="$PRODUCTION_DATABASE_URL" PYTHONPATH=src python -m tools.evaluation.run_experiment run \
   --step verify --arm gpt-6-luna@low --arm gpt-6-luna@none \
   --sample 100 --seed s1 --label main --out ../exp/verify-main
 ```
@@ -598,7 +599,7 @@ default. The run writes `run.json`, `results.jsonl` (answer, usage and cost
 per arm and posting) and `summary.json`. A prompt change is evaluated by
 running the same seed and arm on main and on the branch with different
 `--label`s and scoring both together:
-`python -m api.run_experiment score ../exp/verify-main ../exp/verify-branch`.
+`python -m tools.evaluation.run_experiment score ../exp/verify-main ../exp/verify-branch`.
 Put the summary in the PR. Spend from this path is in the run's files and the
 provider's account, not in `model_calls`, because the tool does not write the
 database.
@@ -638,11 +639,11 @@ submitted anywhere by this code.
 
 **Measuring the answers.** A change to how drafts are written (the rules,
 what the request carries, the model) is measured with
-`api.run_answer_eval`, not by reading a few drafts. `cases` draws distinct
+`tools.evaluation.run_answer_eval`, not by reading a few drafts. `cases` draws distinct
 real questions from one person's forms and freezes them with their postings;
 `run` drafts each case per arm through `drafting.writer` and `draft_input`,
 the request the sweep sends; `judge` scores every answer against the rubric
-in `api.answer_eval` (answers the question, specific, grounded with each
+in `tools.evaluation.answer_eval` (answers the question, specific, grounded with each
 unsupported claim quoted, fits the posting, voice, length, and whether an
 empty answer was right) and adds measures no judge is needed for: empty
 answers, words, stock phrases, and reuse of the same sentences across
@@ -652,8 +653,8 @@ the drafts the person approved in the extension ("Looks right", an
 `approved` entry in the field's `answer_history`) or replaced with their own
 text, each case carrying its `label` (verdict, draft, reference, model), so a
 change can be read against what people actually kept. It reads under a read-only
-session and writes only files, so it runs inside `jobtracker-api` with a
-checkout's `src` on `PYTHONPATH`, where the provider keys are; its spend is
+session and writes only files, so it runs inside `jobtracker-api`, where the
+provider keys are, from the root of a checkout with its `src` on `PYTHONPATH`; its spend is
 in its files, not `model_calls`. Put the summary in the PR.
 
 **A person's background is theirs and is kept whole.** `background_entries`

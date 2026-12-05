@@ -72,7 +72,7 @@ def approve(user_id: int, fill_id: int, key: str, revision: int) -> dict:
     revision they read. The approval is appended to the field's history with
     the value, the revision and the model, beside every edit and draft before
     it; a later edit appends its own entry and overwrites nothing. These are
-    the labelled examples the drafter is measured against (api.answer_eval)."""
+    the labelled examples the drafter is measured against (tools.evaluation.answer_eval)."""
     with db.transaction():
         row = read(user_id, fill_id, lock=True)
         _refuse_submitted(row)
