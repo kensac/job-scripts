@@ -38,9 +38,11 @@ class CallbackRequest(BaseModel):
 
 
 class GmailStatus(BaseModel):
-    """The grant as the settings page renders it. `available` is about the
-    caller's groups and the rest is about the grant, which is why an
-    unavailable mailbox is still a 200 with connected=false."""
+    """The grant as the settings page renders it. `available` is whether the
+    caller may connect here: their groups allow it and the instance has a
+    callback to connect through (JOBTRACKER_PUBLIC_URL). The rest is about the
+    grant, which is why an unavailable mailbox is still a 200 with
+    connected=false."""
 
     available: bool
     connected: bool
@@ -61,7 +63,8 @@ def gmail_status(user: AuthedUser = Depends(require_user)) -> GmailStatus:
     """Deliberately not gated: a user outside the allowed groups gets
     available=false rather than a 403, so the settings page can render the
     feature as unavailable instead of erroring."""
-    return GmailStatus(available=oauth.connect_allowed(user.groups), **oauth.status(user.id))
+    available = oauth.connect_allowed(user.groups) and bool(oauth.redirect_uris())
+    return GmailStatus(available=available, **oauth.status(user.id))
 
 
 @router.post("/authorize")
@@ -72,6 +75,8 @@ def authorize(
         url = oauth.authorization_url(user_id=user.id, redirect_uri=body.redirect_uri)
     except oauth.StateInvalid as exc:
         raise refuse(400, "INVALID_REDIRECT_URI", str(exc)) from exc
+    except oauth.ProviderError as exc:
+        raise refuse(503, "GMAIL_NOT_CONFIGURED", str(exc)) from exc
     return AuthorizationUrl(authorization_url=url)
 
 

@@ -16,6 +16,7 @@ from api.oauth.provider import (
     GMAIL_SCOPES,
     GOOGLE,
     STATE_TTL_SECONDS,
+    ProviderError,
     StateInvalid,
     redirect_uris,
 )
@@ -77,6 +78,11 @@ def verify_state(state: str, *, user_id: int) -> OAuthState:
 
 def authorization_url(*, user_id: int, redirect_uri: str | None = None) -> str:
     uris = redirect_uris()
+    if not uris:
+        raise ProviderError(
+            "JOBTRACKER_PUBLIC_URL is not set, so this instance has no Gmail callback "
+            "to send consent back to"
+        )
     target = redirect_uri or uris[0]
     if target not in uris:
         raise StateInvalid(f"redirect_uri must be one of {uris}")

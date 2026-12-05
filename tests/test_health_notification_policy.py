@@ -82,7 +82,7 @@ async def test_warning_waits_for_digest_without_being_marked_delivered(f, monkey
         "detail": {},
     }
     monkeypatch.setattr(health, "detect", lambda: [finding])
-    monkeypatch.setattr(mail, "configured", lambda: True)
+    monkeypatch.setattr(mail, "missing", list)
     sent = []
     monkeypatch.setattr(mail, "send_health_alert", lambda *args: sent.append(args))
     await health_task.handle_data_health(f.make_task("data_health"), {})
@@ -108,7 +108,7 @@ async def test_existing_critical_alert_retries_delivery(f, monkeypatch):
     }
     health.record([finding])
     monkeypatch.setattr(health, "detect", lambda: [finding])
-    monkeypatch.setattr(mail, "configured", lambda: True)
+    monkeypatch.setattr(mail, "missing", list)
     sent = []
     monkeypatch.setattr(mail, "send_health_alert", lambda *args: sent.append(args))
     await health_task.handle_data_health(f.make_task("data_health"), {})
@@ -134,7 +134,7 @@ async def test_alert_email_is_off_until_the_owner_turns_it_on(f, monkeypatch):
         "detail": {},
     }
     monkeypatch.setattr(health, "detect", lambda: [finding])
-    monkeypatch.setattr(mail, "configured", lambda: True)
+    monkeypatch.setattr(mail, "missing", list)
     sent = []
     monkeypatch.setattr(mail, "send_health_alert", lambda *args: sent.append(args))
     await health_task.handle_data_health(f.make_task("data_health"), {})

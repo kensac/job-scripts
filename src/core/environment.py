@@ -56,7 +56,10 @@ class Removed:
     secret: bool = False
 
 
-RENAMED: tuple[Renamed, ...] = ()
+RENAMED: tuple[Renamed, ...] = (
+    # Every link the API writes is now a path under one URL (#1836).
+    Renamed("JOBTRACKER_APP_URL", "JOBTRACKER_PUBLIC_URL"),
+)
 
 _TASK_MODELS = (
     "Its model is chosen on the admin Task models page, which keeps the choice "
@@ -64,6 +67,13 @@ _TASK_MODELS = (
 )
 
 REMOVED: tuple[Removed, ...] = (
+    # The Gmail callback is derived from the instance's URL (#1836).
+    Removed(
+        "GMAIL_OAUTH_REDIRECT_URIS",
+        "The Gmail OAuth callback is JOBTRACKER_PUBLIC_URL followed by "
+        "/settings/gmail/callback; set JOBTRACKER_PUBLIC_URL and register that URI "
+        "on the Google client.",
+    ),
     # Removed with the task models page as the one place a task's model is
     # chosen (#1888).
     Removed(

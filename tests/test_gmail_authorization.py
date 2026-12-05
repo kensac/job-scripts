@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from cryptography.fernet import Fernet
 
-from api import crypto, oauth
+from api import crypto, instance, oauth
 from tests.config_support import write_config
 from tests.factories import user_id_for_subject
 from tests.gmail_support import (
@@ -49,6 +49,28 @@ def test_authorization_url_asks_for_a_refresh_token(google, admin_headers, clien
     assert query["access_type"] == ["offline"]
     assert query["prompt"] == ["consent"]
     assert CLIENT_SECRET not in resp.text
+
+
+def test_the_redirect_is_the_callback_under_the_instance_url(google, admin_headers, client):
+    resp = client.post("/v1/user/gmail/authorize", json={}, headers=admin_headers)
+    assert resp.status_code == 200, resp.text
+    query = parse_qs(urlparse(resp.json()["authorization_url"]).query)
+    assert query["redirect_uri"] == [REDIRECT_URI]
+
+
+def test_an_instance_without_a_url_offers_no_connect(google, admin_headers, client, monkeypatch):
+    """Consent sent to a guessed callback could not come back, so an instance
+    with no JOBTRACKER_PUBLIC_URL says Gmail is unavailable and refuses."""
+    assert client.get("/v1/user/gmail/status", headers=admin_headers).json()["available"] is True
+    monkeypatch.setattr(instance, "PUBLIC_URL", None)
+    assert oauth.redirect_uris() == []
+    status = client.get("/v1/user/gmail/status", headers=admin_headers)
+    assert status.status_code == 200
+    assert status.json()["available"] is False
+    resp = client.post("/v1/user/gmail/authorize", json={}, headers=admin_headers)
+    assert resp.status_code == 503
+    assert resp.json()["detail"]["code"] == "GMAIL_NOT_CONFIGURED"
+    assert "JOBTRACKER_PUBLIC_URL" in resp.json()["detail"]["message"]
 
 
 def test_unregistered_redirect_uri_is_refused(google, admin_headers, client):
@@ -189,6 +211,6 @@ def test_expired_state_is_rejected(google, admin_headers, client):
 def test_state_carrying_a_withdrawn_redirect_uri_is_rejected(google, admin_headers, monkeypatch):
     user_id = user_id_for_subject("test-admin")
     state = oauth.issue_state(user_id, oauth.GOOGLE, REDIRECT_URI)
-    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URIS", "https://www.kanishksachdev.com/x/callback")
+    monkeypatch.setattr(instance, "PUBLIC_URL", "https://moved.example")
     with pytest.raises(oauth.StateInvalid):
         oauth.verify_state(state, user_id=user_id)
