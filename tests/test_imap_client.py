@@ -7,6 +7,7 @@ is sent."""
 
 from __future__ import annotations
 
+import imaplib
 import socket
 import threading
 
@@ -120,7 +121,7 @@ class _NoStartTls:
 
 def test_starttls_that_the_server_does_not_offer_is_refused_before_login(monkeypatch):
     server = _NoStartTls()
-    monkeypatch.setattr(imap, "_resolve", lambda host: "127.0.0.1")
+    monkeypatch.setattr(imap, "_resolve", lambda host: ["127.0.0.1"])
     starttls = imap.Server("imap.example.com", server.port, "starttls")
     with pytest.raises(imap.TlsUnavailable), imap.session(starttls, "me", "pw"):
         pass
@@ -226,3 +227,119 @@ def test_a_folder_the_server_does_not_have_is_missing(mailbox):
         with pytest.raises(imap.FolderMissing):
             session.examine("No Such Folder")
         session.examine("INBOX")
+
+
+# --- what a server may do that Dovecot does not ----------------------------
+
+
+class _Replies:
+    """A connection whose replies are given, for the response shapes RFC
+    3501 allows and Dovecot does not send. The shapes are imaplib's own:
+    a FETCH response with a literal is split into a (text, literal) pair and
+    the text after the literal."""
+
+    def __init__(self, **replies) -> None:
+        self.replies = replies
+
+    def uid(self, command, *args):
+        reply = self.replies[command.lower()]
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    def select(self, *args):
+        reply = self.replies["select"]
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+def test_uid_and_size_are_read_wherever_the_server_puts_them():
+    session = imap.Session(
+        _Replies(
+            fetch=(
+                "OK",
+                [
+                    (b"1 (BODY[HEADER.FIELDS (MESSAGE-ID)] {24}", b"Message-ID: <a@b.test>\r\n"),
+                    b" UID 5 RFC822.SIZE 900)",
+                    (b"2 (UID 6 RFC822.SIZE 10 BODY[HEADER.FIELDS (MESSAGE-ID)] {2}", b"\r\n"),
+                    b")",
+                    b"3 (FLAGS (\\Seen))",
+                ],
+            )
+        )
+    )  # type: ignore[arg-type]
+    assert session.headers([5, 6]) == [
+        imap.Header(uid=5, message_id="<a@b.test>", size=900),
+        imap.Header(uid=6, message_id=None, size=10),
+    ]
+
+
+def test_a_bad_reply_is_a_typed_failure_not_a_crash():
+    session = imap.Session(_Replies(search=imaplib.IMAP4.error("SEARCH command error: BAD")))  # type: ignore[arg-type]
+    with pytest.raises(imap.Unreachable):
+        session.uids()
+    session = imap.Session(_Replies(select=imaplib.IMAP4.error("SELECT command error: BAD")))  # type: ignore[arg-type]
+    with pytest.raises(imap.FolderMissing):
+        session.examine("Odd")
+
+
+@pytest.mark.parametrize(
+    ("reply", "credentials"),
+    [
+        ("[AUTHENTICATIONFAILED] Invalid credentials (Failure)", True),
+        ("[AUTHORIZATIONFAILED] Not allowed", True),
+        ("Login failed.", True),
+        ("[ALERT] Too many simultaneous connections. (Failure)", False),
+        ("[UNAVAILABLE] Try again later", False),
+        ("LOGIN command error: BAD [b'Error in IMAP command']", False),
+    ],
+)
+def test_only_a_refusal_about_the_credentials_stops_syncing(reply, credentials):
+    assert imap._refused_credentials(reply) is credentials
+
+
+def test_attributes_are_matched_without_regard_to_case():
+    folders = imap.parse_list(
+        [
+            b'(\\HasNoChildren) "/" INBOX',
+            b'(\\NoSelect) "/" "[Gmail]"',
+            b'(\\all) "/" "[Gmail]/All Mail"',
+        ]
+    )
+    assert imap.default_folders(folders) == ["INBOX", "[Gmail]/All Mail"]
+
+
+def test_addresses_are_tried_ipv4_first_until_one_answers(monkeypatch):
+    monkeypatch.setattr(
+        ssrf.socket,
+        "getaddrinfo",
+        lambda *a, **k: [
+            (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2603:1036::1", 0, 0, 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("52.96.0.1", 0)),
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("40.99.0.1", 0)),
+        ],
+    )
+    addresses = imap._resolve("outlook.example.com")
+    assert addresses == ["40.99.0.1", "52.96.0.1", "2603:1036::1"]
+    dialed: list[str] = []
+
+    def dial(address, timeout=None):
+        dialed.append(address[0])
+        if address[0] != "2603:1036::1":
+            raise OSError("Network is unreachable")
+        return "socket"
+
+    monkeypatch.setattr(imap.socket, "create_connection", dial)
+    assert imap._dial(addresses, 993, 1.0) == "socket"
+    assert dialed == addresses
+
+
+def test_a_password_outside_ascii_reaches_the_server(mailbox):
+    """LOGIN cannot carry it; AUTHENTICATE PLAIN sends UTF-8. The server
+    refuses this one, which proves it was sent."""
+    with (
+        pytest.raises(imap.AuthFailed),
+        imap.session(mailbox.server(), mailbox.username, "pässwort"),
+    ):
+        pass

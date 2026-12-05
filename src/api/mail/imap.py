@@ -60,9 +60,10 @@ UIDS_PER_COMMAND = 500
 _LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
 _HOSTNAME = re.compile(rf"^{_LABEL}(?:\.{_LABEL})+$")
 
-# Response codes (RFC 5530) by which a server says a NO to LOGIN was its own
-# trouble, not the credentials.
-_TEMPORARY_CODES = (b"[UNAVAILABLE]", b"[SERVERBUG]", b"[INUSE]", b"[LIMIT]")
+# Response codes (RFC 5530) by which a server says a refused login was about
+# the credentials. Any other code is the server's own trouble.
+_CREDENTIAL_CODES = frozenset({"AUTHENTICATIONFAILED", "AUTHORIZATIONFAILED", "EXPIRED"})
+_RESPONSE_CODE = re.compile(r"\[([A-Z][A-Z0-9-]*)")
 
 _FETCH_UID = re.compile(rb"\bUID (\d+)")
 _FETCH_SIZE = re.compile(rb"\bRFC822\.SIZE (\d+)")
@@ -79,6 +80,10 @@ class HostRefused(ImapError):
 
 class Unreachable(ImapError):
     """The server could not be reached, or the conversation broke off."""
+
+
+class CommandRefused(Unreachable):
+    """The server answered a command with BAD."""
 
 
 class TlsUnavailable(Unreachable):
@@ -130,40 +135,54 @@ def tls_context() -> ssl.SSLContext:
     return ssl.create_default_context()
 
 
-def _resolve(host: str) -> str:
+def _resolve(host: str) -> list[str]:
+    """Every address the host resolves to, all of them checked public."""
     error = host_error(host)
     if error:
         raise HostRefused(error)
     try:
-        return ssrf.resolve_public_ip(host)
+        return ssrf.resolve_public_ips(host)
     except ssrf.NonPublicAddress as exc:
         raise HostRefused(str(exc)) from exc
     except ValueError as exc:
         raise Unreachable(str(exc)) from exc
 
 
-class _PinnedIMAP4(imaplib.IMAP4):
-    """IMAP4 that connects to the address already checked, keeping `host`
-    as the name STARTTLS verifies the certificate against."""
+def _dial(addresses: Sequence[str], port: int, timeout: float | None) -> socket.socket:
+    """A socket to the first of the checked addresses that answers, in the
+    resolver's order (IPv4 first), so a host without an IPv6 route still
+    reaches a server that has both."""
+    failure: OSError | None = None
+    for address in addresses:
+        try:
+            return socket.create_connection((address, port), timeout)
+        except OSError as exc:
+            failure = exc
+    raise failure or OSError("no address to connect to")
 
-    def __init__(self, host: str, port: int, address: str, timeout: float) -> None:
-        self._address = address
+
+class _PinnedIMAP4(imaplib.IMAP4):
+    """IMAP4 that connects only to the addresses already checked, keeping
+    `host` as the name STARTTLS verifies the certificate against."""
+
+    def __init__(self, host: str, port: int, addresses: list[str], timeout: float) -> None:
+        self._addresses = addresses
         super().__init__(host, port, timeout)
 
     def _create_socket(self, timeout: float | None) -> socket.socket:
-        return socket.create_connection((self._address, self.port), timeout)
+        return _dial(self._addresses, self.port, timeout)
 
 
 class _PinnedIMAP4_SSL(imaplib.IMAP4_SSL):
-    """IMAP4_SSL that connects to the address already checked, with SNI and
-    certificate verification on the host's name."""
+    """IMAP4_SSL that connects only to the addresses already checked, with
+    SNI and certificate verification on the host's name."""
 
-    def __init__(self, host: str, port: int, address: str, timeout: float) -> None:
-        self._address = address
+    def __init__(self, host: str, port: int, addresses: list[str], timeout: float) -> None:
+        self._addresses = addresses
         super().__init__(host, port, ssl_context=tls_context(), timeout=timeout)
 
     def _create_socket(self, timeout: float | None) -> socket.socket:
-        sock = socket.create_connection((self._address, self.port), timeout)
+        sock = _dial(self._addresses, self.port, timeout)
         return self.ssl_context.wrap_socket(sock, server_hostname=self.host)
 
 
@@ -173,11 +192,11 @@ def _describe(exc: BaseException) -> str:
 
 
 def _open(server: Server) -> imaplib.IMAP4:
-    address = _resolve(server.host)
+    addresses = _resolve(server.host)
     try:
         if server.security == "tls":
-            return _PinnedIMAP4_SSL(server.host, server.port, address, TIMEOUT)
-        conn = _PinnedIMAP4(server.host, server.port, address, TIMEOUT)
+            return _PinnedIMAP4_SSL(server.host, server.port, addresses, TIMEOUT)
+        conn = _PinnedIMAP4(server.host, server.port, addresses, TIMEOUT)
     except (OSError, imaplib.IMAP4.error) as exc:
         raise Unreachable(_describe(exc)) from exc
     if "STARTTLS" not in conn.capabilities:
@@ -200,16 +219,50 @@ def _close(conn: imaplib.IMAP4) -> None:
         logger.debug("imap logout failed", exc_info=True)
 
 
+def _server_text(exc: BaseException) -> str:
+    """What the server said, as text: imaplib passes LOGIN's reply on as
+    bytes."""
+    arg = exc.args[0] if exc.args else ""
+    return arg.decode("utf-8", errors="replace") if isinstance(arg, bytes) else str(arg)
+
+
+def _refused_credentials(text: str) -> bool:
+    """Whether a refused login is about the credentials.
+
+    Only then does a sync stop until the person reconnects, so anything else
+    is the server's trouble and is retried: a BAD (imaplib words it "command
+    error: BAD"), or a NO with a code that is not about credentials, such as
+    Gmail's `[ALERT] Too many simultaneous connections`. A NO with no code at
+    all is what servers without RFC 5530 send for a wrong password."""
+    if "command error: BAD" in text:
+        return False
+    codes = set(_RESPONSE_CODE.findall(text))
+    return not codes or bool(codes & _CREDENTIAL_CODES)
+
+
 def _login(conn: imaplib.IMAP4, username: str, password: str) -> None:
+    """AUTHENTICATE PLAIN where the server offers it, because it carries the
+    credentials as UTF-8 (RFC 4616); LOGIN sends them as ASCII atoms, so a
+    password with any other character cannot be sent that way at all."""
+    plain = "AUTH=PLAIN" in conn.capabilities
     try:
-        conn.login(username, password)
+        if plain:
+            credentials = b"\0" + username.encode() + b"\0" + password.encode()
+            conn.authenticate("PLAIN", lambda _challenge: credentials)
+        else:
+            conn.login(username, password)
     except imaplib.IMAP4.abort as exc:
         raise Unreachable(_describe(exc)) from exc
     except imaplib.IMAP4.error as exc:
-        detail = str(exc).encode("utf-8", errors="replace")
-        if any(code in detail for code in _TEMPORARY_CODES):
-            raise Unreachable(_describe(exc)) from exc
-        raise AuthFailed(str(exc) or "login refused") from exc
+        text = _server_text(exc)
+        if _refused_credentials(text):
+            raise AuthFailed(text or "login refused") from exc
+        raise Unreachable(text or _describe(exc)) from exc
+    except UnicodeEncodeError as exc:
+        raise AuthFailed(
+            "the server accepts only ASCII usernames and passwords (it does not offer "
+            "AUTHENTICATE PLAIN)"
+        ) from exc
     except OSError as exc:
         raise Unreachable(_describe(exc)) from exc
 
@@ -257,7 +310,8 @@ def parse_list(lines: Sequence[Any]) -> list[Folder]:
                 continue
             name = _unquote(match.group("name"))
         attributes = tuple(match.group("attrs").decode("ascii", errors="replace").split())
-        if "\\Noselect" in attributes or "\\NonExistent" in attributes:
+        flags = {a.lower() for a in attributes}
+        if "\\noselect" in flags or "\\nonexistent" in flags:
             continue
         folders.append(Folder(name=name, attributes=attributes))
     return folders
@@ -275,7 +329,8 @@ def default_folders(folders: Sequence[Folder]) -> list[str]:
     """
     chosen = ["INBOX"]
     for folder in folders:
-        if "\\All" in folder.attributes and folder.name not in chosen:
+        flags = {a.lower() for a in folder.attributes}
+        if "\\all" in flags and folder.name not in chosen:
             chosen.append(folder.name)
     return chosen
 
@@ -296,12 +351,33 @@ def uid_set(uids: Sequence[int]) -> str:
 
 
 def _fetched(data: Sequence[Any]) -> Iterator[tuple[bytes, bytes]]:
-    """(response line, literal) for each FETCH item that carried a literal.
-    An item without one (an unsolicited FLAGS update) is not what was asked
-    for and is skipped."""
-    for item in data:
-        if isinstance(item, tuple) and len(item) >= 2:
-            yield item[0], item[1]
+    """(response items, literal) for each FETCH response that carried a
+    literal.
+
+    imaplib splits a response at its literal: the text before it and the
+    literal come as a pair, and the text after it (`)`, or ` UID 5)` from a
+    server that sends UID last) as the next element. Both halves are kept,
+    so UID and RFC822.SIZE are found wherever the server put them. A response
+    without a literal (an unsolicited FLAGS update) is not what was asked for
+    and is skipped."""
+    items = list(data)
+    for i, item in enumerate(items):
+        if not (isinstance(item, tuple) and len(item) >= 2):
+            continue
+        tail = items[i + 1] if i + 1 < len(items) and isinstance(items[i + 1], bytes) else b""
+        yield item[0] + b" " + tail, item[1]
+
+
+def _message_id(header: bytes) -> str | None:
+    """The Message-ID as the importer reads it (`core.mail.importer.rfc822`),
+    so the two agree on the key; None for a header the parser cannot read,
+    which then has its body fetched and keyed as the importer decides."""
+    try:
+        parsed = email.message_from_bytes(header, policy=policy.default)
+        return clean_header(str(parsed.get("Message-ID", "") or ""))
+    except Exception:
+        logger.warning("imap: unreadable Message-ID header", exc_info=True)
+        return None
 
 
 class Session:
@@ -321,6 +397,9 @@ class Session:
                 typ, data = command(*args[1:])
         except imaplib.IMAP4.abort as exc:
             raise Unreachable(_describe(exc)) from exc
+        except imaplib.IMAP4.error as exc:
+            # A BAD reply: the server would not take the command as sent.
+            raise CommandRefused(_server_text(exc)) from exc
         except OSError as exc:
             raise Unreachable(_describe(exc)) from exc
         return typ, list(data or [])
@@ -333,7 +412,10 @@ class Session:
 
     def examine(self, folder: str) -> int:
         """Open a folder read-only and return its UIDVALIDITY."""
-        typ, data = self._call("select", _quote(folder), True)
+        try:
+            typ, data = self._call("select", _quote(folder), True)
+        except CommandRefused as exc:
+            raise FolderMissing(f"{folder}: {exc}") from exc
         if typ != "OK":
             raise FolderMissing(
                 f"{folder}: {b' '.join(d for d in data if isinstance(d, bytes)).decode('utf-8', 'replace')}"
@@ -383,11 +465,10 @@ class Session:
                 size = _FETCH_SIZE.search(line)
                 if uid is None:
                     continue
-                parsed = email.message_from_bytes(literal, policy=policy.default)
                 found.append(
                     Header(
                         uid=int(uid.group(1)),
-                        message_id=clean_header(str(parsed.get("Message-ID", "") or "")),
+                        message_id=_message_id(literal),
                         size=int(size.group(1)) if size else 0,
                     )
                 )

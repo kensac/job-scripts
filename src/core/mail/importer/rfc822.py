@@ -101,9 +101,14 @@ def from_message(msg: Message, *, source: str, fallback_id: str) -> ImportedMess
 
 
 def read_rfc822(raw: bytes, *, source: str, fallback_id: str) -> ImportedMessage | None:
-    """Parse one message from its bytes; None when it cannot be parsed."""
+    """Parse one message from its bytes; None when it cannot be parsed.
+
+    The default policy parses a header when it is first read, so a malformed
+    one raises inside from_message rather than here, and both are guarded:
+    one unreadable message must not stop a sync at the same message every
+    cycle."""
     try:
         msg = email.message_from_bytes(raw, policy=policy.default)
+        return from_message(msg, source=source, fallback_id=fallback_id)
     except Exception:
         return None
-    return from_message(msg, source=source, fallback_id=fallback_id)

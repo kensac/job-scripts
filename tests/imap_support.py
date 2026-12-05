@@ -147,7 +147,7 @@ def mailbox(monkeypatch) -> Iterator[Mailbox]:
     pem = ssl.get_server_certificate((address, TLS_PORT))
     context = ssl.create_default_context(cadata=pem)
     monkeypatch.setattr(imap, "tls_context", lambda: context)
-    monkeypatch.setattr(imap, "_resolve", lambda host: address)
+    monkeypatch.setattr(imap, "_resolve", lambda host: [address])
     yield Mailbox(
         username=f"u{uuid.uuid4().hex[:12]}", password=PASSWORD, address=address, context=context
     )

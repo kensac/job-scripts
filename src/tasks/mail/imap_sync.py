@@ -40,18 +40,38 @@ logger = logging.getLogger(__name__)
 
 SOURCE = "imap"
 
+# Every cursor write holds only while the mailbox is still the one the sync
+# loaded: a sync that started before a reconnect must not write the old
+# server's positions over the new mailbox's.
+_SAME_MAILBOX = (
+    "EXISTS (SELECT 1 FROM imap_mailboxes "
+    "WHERE user_id = %(user_id)s AND connected_at = %(connected_at)s)"
+)
+
 
 async def handle_sync_imap(task_id: int, payload: dict[str, Any]) -> None:
     """Sync one person's mailbox, or everyone's. In a thread, because the
-    IMAP client and the database calls block."""
+    IMAP client and the database calls block.
+
+    A mailbox that fails in a way nobody anticipated does not keep the
+    mailboxes after it from syncing: each is attempted, and the task fails
+    afterwards with the first such failure, so the operator still hears of
+    it."""
     user_ids = (
         [int(payload["user_id"])] if payload.get("user_id") else imap_accounts.syncable_user_ids()
     )
     stored = 0
+    failure: Exception | None = None
     for user_id in user_ids:
-        stored += await asyncio.to_thread(sync_mailbox, task_id, user_id)
+        try:
+            stored += await asyncio.to_thread(sync_mailbox, task_id, user_id)
+        except Exception as exc:
+            logger.exception("imap sync failed for user %s", user_id)
+            failure = failure or exc
     if stored and db.get_config("mail_classification_enabled"):
         enqueue("classify_mail", {}, dedupe_key=None)
+    if failure is not None:
+        raise failure
 
 
 def sync_mailbox(task_id: int, user_id: int) -> int:
@@ -73,13 +93,13 @@ def sync_mailbox(task_id: int, user_id: int) -> int:
                 try:
                     stored += _sync_folder(
                         session,
-                        user_id,
+                        mailbox,
                         folder,
                         recent=math.ceil(recent / shares),
                         sweep=math.ceil(sweep / shares),
                     )
                 except imap.FolderMissing as exc:
-                    _record_folder_failure(user_id, folder, str(exc))
+                    _record_folder_failure(mailbox, folder, str(exc))
                 set_progress(task_id, stored, 0, "imap sync")
     except imap.AuthFailed as exc:
         imap_accounts.record_auth_failure(mailbox, str(exc))
@@ -93,17 +113,17 @@ def sync_mailbox(task_id: int, user_id: int) -> int:
 
 
 def _sync_folder(
-    session: imap.Session, user_id: int, folder: str, *, recent: int, sweep: int
+    session: imap.Session, mailbox: imap_accounts.Mailbox, folder: str, *, recent: int, sweep: int
 ) -> int:
     uidvalidity = session.examine(folder)
-    cursor = _opened(session, user_id, folder, uidvalidity, recent)
+    cursor = _opened(session, mailbox, folder, uidvalidity, recent)
     if cursor is None:
         return 0
-    stored = _read_new(session, user_id, folder, cursor, recent)
-    cursor = _cursor(user_id, folder)
+    stored = _read_new(session, mailbox, folder, cursor, recent)
+    cursor = _cursor(mailbox.user_id, folder)
     if cursor is None or cursor["uidvalidity"] != uidvalidity:
         return stored
-    return stored + _sweep(session, user_id, folder, cursor, sweep)
+    return stored + _sweep(session, mailbox, folder, cursor, sweep)
 
 
 def _cursor(user_id: int, folder: str) -> dict[str, Any] | None:
@@ -114,8 +134,21 @@ def _cursor(user_id: int, folder: str) -> dict[str, Any] | None:
     )
 
 
+def _params(mailbox: imap_accounts.Mailbox, folder: str, **values: Any) -> dict[str, Any]:
+    return {
+        "user_id": mailbox.user_id,
+        "connected_at": mailbox.connected_at,
+        "folder": folder,
+        **values,
+    }
+
+
 def _opened(
-    session: imap.Session, user_id: int, folder: str, uidvalidity: int, recent: int
+    session: imap.Session,
+    mailbox: imap_accounts.Mailbox,
+    folder: str,
+    uidvalidity: int,
+    recent: int,
 ) -> dict[str, Any] | None:
     """The folder's cursor under this UIDVALIDITY, started afresh when the
     folder is new or the server renumbered it.
@@ -124,14 +157,15 @@ def _opened(
     everything below them, so the newest mail arrives in the first cycle
     and the rest follows. Every write is conditional on the state it was
     decided from, so two syncs of one mailbox cannot both move a cursor from
-    the same place. Returns None when the mailbox was disconnected meanwhile.
+    the same place. Returns None when the mailbox was replaced or
+    disconnected meanwhile.
     """
-    row = _cursor(user_id, folder)
+    row = _cursor(mailbox.user_id, folder)
     if row is not None and row["uidvalidity"] == uidvalidity:
         db.execute(
             "UPDATE imap_folder_cursors SET opened_at = now(), updated_at = now() "
-            "WHERE user_id = %s AND folder = %s",
-            (user_id, folder),
+            f"WHERE user_id = %(user_id)s AND folder = %(folder)s AND {_SAME_MAILBOX}",
+            _params(mailbox, folder),
         )
         return row
     previous = row["uidvalidity"] if row is not None else None
@@ -139,11 +173,11 @@ def _opened(
     newest = uids[-recent:] if uids else []
     first = newest[0] if newest else max(uids, default=0) + 1
     db.execute(
-        """
+        f"""
         INSERT INTO imap_folder_cursors
             (user_id, folder, uidvalidity, high_uid, sweep_below, opened_at)
         SELECT %(user_id)s, %(folder)s, %(uidvalidity)s, %(high)s, %(below)s, now()
-        WHERE EXISTS (SELECT 1 FROM imap_mailboxes WHERE user_id = %(user_id)s)
+        WHERE {_SAME_MAILBOX}
         ON CONFLICT (user_id, folder) DO UPDATE SET
             uidvalidity = EXCLUDED.uidvalidity,
             high_uid = EXCLUDED.high_uid,
@@ -156,72 +190,90 @@ def _opened(
             updated_at = now()
         WHERE imap_folder_cursors.uidvalidity IS NOT DISTINCT FROM %(previous)s
         """,
-        {
-            "user_id": user_id,
-            "folder": folder,
-            "uidvalidity": uidvalidity,
-            "high": first - 1,
-            "below": first,
-            "previous": previous,
-        },
+        _params(
+            mailbox,
+            folder,
+            uidvalidity=uidvalidity,
+            high=first - 1,
+            below=first,
+            previous=previous,
+        ),
     )
     if previous is not None:
         logger.warning(
             "imap folder %r for user %s changed UIDVALIDITY %s -> %s; reading it again",
             folder,
-            user_id,
+            mailbox.user_id,
             previous,
             uidvalidity,
         )
-    fresh = _cursor(user_id, folder)
+    fresh = _cursor(mailbox.user_id, folder)
     return fresh if fresh is not None and fresh["uidvalidity"] == uidvalidity else None
 
 
 def _read_new(
-    session: imap.Session, user_id: int, folder: str, cursor: dict[str, Any], budget: int
+    session: imap.Session,
+    mailbox: imap_accounts.Mailbox,
+    folder: str,
+    cursor: dict[str, Any],
+    budget: int,
 ) -> int:
     """New mail, oldest first, so the position only ever moves past mail
     that is stored."""
     uids = session.uids(above=cursor["high_uid"])[:budget]
     if not uids:
         return 0
-    stored = _read(session, user_id, uids)
+    stored = _read(session, mailbox.user_id, uids)
     db.execute(
-        "UPDATE imap_folder_cursors SET high_uid = %s, updated_at = now() "
-        "WHERE user_id = %s AND folder = %s AND uidvalidity = %s AND high_uid = %s",
-        (uids[-1], user_id, folder, cursor["uidvalidity"], cursor["high_uid"]),
+        "UPDATE imap_folder_cursors SET high_uid = %(high)s, updated_at = now() "
+        "WHERE user_id = %(user_id)s AND folder = %(folder)s "
+        f"AND uidvalidity = %(uidvalidity)s AND high_uid = %(old)s AND {_SAME_MAILBOX}",
+        _params(
+            mailbox,
+            folder,
+            high=uids[-1],
+            uidvalidity=cursor["uidvalidity"],
+            old=cursor["high_uid"],
+        ),
     )
     return stored
 
 
 def _sweep(
-    session: imap.Session, user_id: int, folder: str, cursor: dict[str, Any], budget: int
+    session: imap.Session,
+    mailbox: imap_accounts.Mailbox,
+    folder: str,
+    cursor: dict[str, Any],
+    budget: int,
 ) -> int:
     """The next stretch of the full sweep, newest first. A completed sweep
     starts again from the top on the next cycle."""
+    where = (
+        "WHERE user_id = %(user_id)s AND folder = %(folder)s "
+        f"AND uidvalidity = %(uidvalidity)s AND {_SAME_MAILBOX}"
+    )
     below = cursor["sweep_below"]
     if below is None:
         below = cursor["high_uid"] + 1
         db.execute(
-            "UPDATE imap_folder_cursors SET sweep_below = %s, updated_at = now() "
-            "WHERE user_id = %s AND folder = %s AND uidvalidity = %s AND sweep_below IS NULL",
-            (below, user_id, folder, cursor["uidvalidity"]),
+            "UPDATE imap_folder_cursors SET sweep_below = %(below)s, updated_at = now() "
+            f"{where} AND sweep_below IS NULL",
+            _params(mailbox, folder, below=below, uidvalidity=cursor["uidvalidity"]),
         )
     uids = session.uids(below=below)
     batch = uids[-budget:]
-    stored = _read(session, user_id, batch) if batch else 0
+    stored = _read(session, mailbox.user_id, batch) if batch else 0
     if len(batch) < len(uids):
         db.execute(
-            "UPDATE imap_folder_cursors SET sweep_below = %s, updated_at = now() "
-            "WHERE user_id = %s AND folder = %s AND uidvalidity = %s AND sweep_below = %s",
-            (batch[0], user_id, folder, cursor["uidvalidity"], below),
+            "UPDATE imap_folder_cursors SET sweep_below = %(next)s, updated_at = now() "
+            f"{where} AND sweep_below = %(below)s",
+            _params(mailbox, folder, next=batch[0], below=below, uidvalidity=cursor["uidvalidity"]),
         )
     else:
         db.execute(
             "UPDATE imap_folder_cursors SET sweep_below = NULL, sweep_completed_at = now(), "
-            "updated_at = now() "
-            "WHERE user_id = %s AND folder = %s AND uidvalidity = %s AND sweep_below = %s",
-            (user_id, folder, cursor["uidvalidity"], below),
+            f"updated_at = now() {where} AND sweep_below = %(below)s",
+            _params(mailbox, folder, below=below, uidvalidity=cursor["uidvalidity"]),
         )
     return stored
 
@@ -230,9 +282,10 @@ def _read(session: imap.Session, user_id: int, uids: list[int]) -> int:
     """Store the messages among these UIDs the person does not have yet.
 
     A message with no Message-ID cannot be recognised before its body is
-    read, so it is always fetched, and keyed by a hash of its bytes: the same
-    message in INBOX and All Mail, or read again after a renumbering, is then
-    still one row."""
+    read, so its body is always fetched, and it is keyed by a hash of its
+    bytes: the same message in INBOX and All Mail, or read again after a
+    renumbering, is then still one row, and one already stored is not
+    written or counted again."""
     headers = session.headers(uids)
     seen = mail_store.stored_ids(user_id, (h.message_id for h in headers if h.message_id))
     wanted = [h for h in headers if h.message_id is None or h.message_id not in seen]
@@ -249,22 +302,30 @@ def _read(session: imap.Session, user_id: int, uids: list[int]) -> int:
         pending.append(message)
         pending_bytes += len(raw)
         if pending_bytes >= imap.FETCH_BYTES or len(pending) >= mail_store.INSERT_CHUNK:
-            stored += mail_store.store_messages(user_id, pending)
+            stored += _store_new(user_id, pending)
             pending, pending_bytes = [], 0
     if pending:
-        stored += mail_store.store_messages(user_id, pending)
+        stored += _store_new(user_id, pending)
     return stored
 
 
-def _record_folder_failure(user_id: int, folder: str, error: str) -> None:
+def _store_new(user_id: int, messages: list[ImportedMessage]) -> int:
+    seen = mail_store.stored_ids(user_id, (m.provider_message_id for m in messages))
+    new = {m.provider_message_id: m for m in messages if m.provider_message_id not in seen}
+    return mail_store.store_messages(user_id, new.values()) if new else 0
+
+
+def _record_folder_failure(mailbox: imap_accounts.Mailbox, folder: str, error: str) -> None:
     db.execute(
-        """
+        f"""
         INSERT INTO imap_folder_cursors (user_id, folder, failed_at, error)
         SELECT %(user_id)s, %(folder)s, now(), %(error)s
-        WHERE EXISTS (SELECT 1 FROM imap_mailboxes WHERE user_id = %(user_id)s)
+        WHERE {_SAME_MAILBOX}
         ON CONFLICT (user_id, folder) DO UPDATE SET
             failed_at = now(), error = EXCLUDED.error, updated_at = now()
         """,
-        {"user_id": user_id, "folder": folder, "error": error},
+        _params(mailbox, folder, error=error),
     )
-    logger.warning("imap folder %r for user %s could not be opened: %s", folder, user_id, error)
+    logger.warning(
+        "imap folder %r for user %s could not be opened: %s", folder, mailbox.user_id, error
+    )

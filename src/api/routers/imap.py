@@ -12,10 +12,10 @@ IMAP_UNREACHABLE or IMAP_TLS_UNAVAILABLE.
 from __future__ import annotations
 
 import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, StringConstraints
 
 from api.auth import AuthedUser, require_user
 from api.mail import imap, imap_accounts
@@ -38,6 +38,12 @@ ImapState = Literal[
 FolderState = Literal["folder_failed", "resyncing", "backfilling", "pending", "ok"]
 
 
+# A folder name as LIST spells it: modified UTF-7 (RFC 3501 5.1.3), so
+# printable ASCII. Anything else, CR and LF above all, could end the command
+# it is sent in and start another.
+FolderName = Annotated[str, StringConstraints(min_length=1, max_length=1000, pattern=r"^[ -~]+$")]
+
+
 class ImapCredentials(BaseModel):
     host: str = Field(min_length=1, max_length=253)
     port: int = Field(ge=1, le=65535)
@@ -48,7 +54,7 @@ class ImapCredentials(BaseModel):
     password: SecretStr = Field(min_length=1, max_length=1024)
     # As LIST names them. Omitted: INBOX, and All Mail where the server has
     # one (`api.mail.imap.default_folders`).
-    folders: list[str] | None = Field(default=None, min_length=1, max_length=50)
+    folders: list[FolderName] | None = Field(default=None, min_length=1, max_length=50)
 
     def server(self) -> imap.Server:
         return imap.Server(host=self.host.strip().lower(), port=self.port, security=self.security)

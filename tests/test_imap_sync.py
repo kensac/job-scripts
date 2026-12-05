@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from api import crypto, db
-from api.mail import imap_accounts
+from api.mail import imap, imap_accounts
 from api.mail import store as mail_store
 from core.mail.importer import ImportedMessage
 from tasks.mail import imap_sync
@@ -353,3 +353,39 @@ def test_another_person_sees_and_removes_nothing(
     assert _status(client, other_user_headers)["connected"] is False
     assert client.delete("/v1/user/imap", headers=other_user_headers).json() == {"ok": False}
     assert db.query_one("SELECT 1 AS x FROM imap_mailboxes") is not None
+
+
+def test_a_sync_of_replaced_credentials_writes_no_positions(mailbox, client, admin_headers):
+    mailbox.deliver("INBOX", message(1))
+    _connect(client, admin_headers, mailbox)
+    stale = imap_accounts.load(_admin())
+    _connect(client, admin_headers, mailbox)
+    with imap.session(mailbox.server(), mailbox.username, mailbox.password) as session:
+        imap_sync._sync_folder(session, stale, "INBOX", recent=10, sweep=10)
+    assert db.query_one("SELECT 1 AS x FROM imap_folder_cursors") is None
+
+
+@pytest.mark.asyncio
+async def test_one_mailbox_failing_does_not_stop_the_others(monkeypatch):
+    attempted: list[int] = []
+
+    def sync(task_id, user_id):
+        attempted.append(user_id)
+        if user_id == 1:
+            raise RuntimeError("unforeseen")
+        return 0
+
+    monkeypatch.setattr(imap_accounts, "syncable_user_ids", lambda: [1, 2])
+    monkeypatch.setattr(imap_sync, "sync_mailbox", sync)
+    with pytest.raises(RuntimeError):
+        await imap_sync.handle_sync_imap(0, {})
+    assert attempted == [1, 2]
+
+
+def test_a_folder_name_that_could_end_the_command_is_refused(mailbox, client, admin_headers):
+    resp = client.post(
+        "/v1/user/imap",
+        json=mailbox.credentials(folders=['INBOX"\r\nX1 DELETE Archive\r\nX2 EXAMINE "INBOX']),
+        headers=admin_headers,
+    )
+    assert resp.status_code == 422
