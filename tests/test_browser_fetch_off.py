@@ -122,7 +122,7 @@ def _fetches(url: str, method: str, *hours_ago: int) -> None:
         )
 
 
-def test_needing_the_browser_waits_like_a_failure_and_never_gives_up():
+def test_needing_the_browser_waits_like_a_failure_and_never_gives_up(browser_off):
     _config(fetch_retry_after_hours=24, fetch_retry_max_hours=1000, fetch_give_up_after_failures=3)
     waiting = "https://b.test/needs-browser-recent"
     long_ago = "https://b.test/needs-browser-long-ago"
