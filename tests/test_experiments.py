@@ -271,3 +271,32 @@ def test_the_agent_cli_sends_nothing_without_submit_and_scores_runs_side_by_side
     branch = summary["arms"]["branch:gpt-6-luna@low"]
     assert branch["agreement_with_reference"]["n"] == 3
     assert branch["cost_usd"] is not None and branch["cost_usd"] > 0
+
+
+def test_a_filter_run_can_measure_a_search_preset_without_a_filter_row(f):
+    """A preset's prompt lives in code; its run asks exactly what an adopter's
+    unedited filter asks, and is scored against that filter's verdicts."""
+    from core import search_presets
+    from core.filters import build_custom_decision_instructions
+
+    preset = search_presets.SOFTWARE_DATA_ML_PRESET
+    params = {"preset": preset.key, "sampled": 2, "arms": []}
+    assert exp.steps()["filter"].instructions(params) == build_custom_decision_instructions(
+        preset.prompt, preset.on_ambiguous
+    )
+    urls = _sample(f, 2)
+    f.make_verdict(urls[0], "custom", "rejected", prompt_hash=preset.prompt_hash)
+    rows = [
+        _row(
+            "claude-haiku-5-5@low",
+            u,
+            output={"should_filter": True, "reason": "x"},
+            usage={"input_tokens": 1000, "output_tokens": 50, "reasoning_tokens": 0},
+            cost_usd=0.0001,
+        )
+        for u in urls
+    ]
+    arm = exp.score("filter", params, rows)["arms"]["claude-haiku-5-5@low"]
+    assert arm["agreement_with_deployed"] == {"n": 1, "should_filter": 1.0}
+    with pytest.raises(LookupError):
+        exp.steps()["filter"].instructions({"preset": "finance"})
