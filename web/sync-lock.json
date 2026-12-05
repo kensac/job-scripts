@@ -1,0 +1,13 @@
+{
+  "adapted": {
+    "app/admin/ui/kit/shell.tsx": {
+      "from": "app/(jobs)/job-scripts/ui/kit/shell.tsx",
+      "sha256": "230f1652157c555bb641293bd87499b549ec4d7ea402e24ed839586fea2fd2e6"
+    },
+    "app/admin/ui/theme-init.ts": {
+      "from": "app/(jobs)/job-scripts/ui/theme-init.ts",
+      "sha256": "5950afdb9a062b1d588b739014ac62cce93f96953a545b992e84ce8f5f6855bf"
+    }
+  },
+  "own": []
+}
