@@ -35,6 +35,7 @@ from tasks.ingest import handle_ingest_source, handle_retire_switched_off
 from tasks.latest_posting_checks import handle_fold_latest_posting_checks
 from tasks.ledger_rollup import handle_ledger_rollup
 from tasks.mail.classification.handler import handle_classify_mail
+from tasks.mail.imap_sync import handle_sync_imap
 from tasks.mail.matching.handler import handle_match_mail
 from tasks.mail.pointers import handle_backfill_mail_pointers
 from tasks.mail.sync import (
@@ -66,6 +67,7 @@ HANDLERS = {
     "classify_mail": handle_classify_mail,
     "match_mail": handle_match_mail,
     "sync_gmail": handle_sync_gmail,
+    "sync_imap": handle_sync_imap,
     "import_archive": handle_import_archive,
     "probe_credentials": handle_probe_credentials,
     "run_filter": handle_run_filter,

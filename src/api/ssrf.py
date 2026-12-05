@@ -18,6 +18,13 @@ import httpx
 _CGNAT = ipaddress.ip_network("100.64.0.0/10")
 
 
+class NonPublicAddress(ValueError):
+    """The host resolved, and to an address this server must not reach. A
+    ValueError so every caller that catches resolution failures still does;
+    one that tells the two apart (a mail host refused, not unreachable)
+    catches this first."""
+
+
 def _addr_ok(ip_str: str) -> bool:
     try:
         addr = ipaddress.ip_address(ip_str)
@@ -57,9 +64,13 @@ def validate_base_url(url: str) -> str | None:
     return None
 
 
-def resolve_public_ip(host: str) -> str:
-    """Resolves host and returns one address; raises ValueError if any resolved
-    address is private/loopback/link-local/CGNAT/reserved."""
+def resolve_public_ips(host: str) -> list[str]:
+    """Resolves host and returns every address, IPv4 first; raises ValueError
+    if any resolved address is private/loopback/link-local/CGNAT/reserved.
+
+    IPv4 first because a host without an IPv6 route fails to connect to an
+    IPv6 address that sorts first as a string, and a caller that can try
+    several addresses tries them in this order."""
     try:
         infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
     except socket.gaierror as exc:
@@ -69,8 +80,14 @@ def resolve_public_ip(host: str) -> str:
         raise ValueError(f"no addresses for {host}")
     for ip in ips:
         if not _addr_ok(ip):
-            raise ValueError(f"{host} resolves to a non-public address")
-    return sorted(ips)[0]
+            raise NonPublicAddress(f"{host} resolves to a non-public address")
+    return sorted(ips, key=lambda ip: (":" in ip, ip))
+
+
+def resolve_public_ip(host: str) -> str:
+    """Resolves host and returns one address; raises ValueError if any resolved
+    address is private/loopback/link-local/CGNAT/reserved."""
+    return sorted(resolve_public_ips(host))[0]
 
 
 def validate_public_url(url: str) -> str | None:

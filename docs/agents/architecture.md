@@ -42,6 +42,21 @@ again so mail added to an earlier range is found later. If more than one page
 falls in a single second, fail visibly instead of marking the sweep complete.
 The per-cycle work budgets live in `app_config`; they never discard mail.
 
+**IMAP sync reads by UID under UIDVALIDITY, never by date.**
+`tasks.mail.imap_sync` keeps one row of `imap_folder_cursors` per chosen
+folder: new mail is the UIDs above `high_uid`, and a full sweep walks down
+from `sweep_below` and starts again from the top once it completes, so it
+plays the part of Gmail's reconciliation. Both ask the server for
+Message-IDs first and fetch a body only for mail the person does not
+already have from any source. A changed UIDVALIDITY restarts both positions;
+re-read mail deduplicates on write. Refused logins, unreachable servers and
+folders that will not open are recorded on the mailbox and its cursors and
+shown to the person as states (`api.mail.imap_accounts.status`); they never
+fail the task, and a refused login stops syncs until the person reconnects,
+because a login retried every hour is how a provider locks an account. The
+host passes `api.ssrf` and the connection is pinned to the checked address;
+the password is sent only after implicit TLS or STARTTLS.
+
 - `email_messages`: the message as it arrived. Body text and body HTML are
   both retained; the text is derived from the HTML, so the HTML must be stored
   before anything re-derives the text. `provider_message_id` is the

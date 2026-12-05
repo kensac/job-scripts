@@ -32,6 +32,8 @@ jobs:
       TEST_SHARDS: ${{ inputs.shards }}
       TEST_LANE: ${{ inputs.lane }}
       TEST_REPETITION: ${{ inputs.repetition }}
+      # The IMAP tests' server (tests/imap_support.py).
+      IMAP_TEST_ADDRESS: 127.0.0.1
     steps:
       # Postgres starts in the background so its image pull overlaps the
       # checkout and the dependency sync below. As a `services:` block the
@@ -44,6 +46,14 @@ jobs:
           nohup docker run --rm -d --name pg -p 5432:5432 \
             -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=jobtracker_ci \
             pgvector/pgvector:pg18-trixie@sha256:78bf48b801e792f99e3ac62b5036fd3876e9be48afda16c1e331af1c75ceb2ff >/dev/null 2>&1 &
+      # A real IMAP server for the IMAP tests, started the same way so its
+      # pull overlaps the setup: Dovecot, with implicit TLS on 31993 and
+      # STARTTLS on 31143, any username, and the one password the tests use.
+      - name: Start Dovecot in the background
+        run: |
+          nohup docker run --rm -d --name imap -p 31143:31143 -p 31993:31993 \
+            -e USER_PASSWORD=imap-test-password \
+            dovecot/dovecot:2.4.5@sha256:6b9904b24238f93539a54e409a0b93afe19fe03775844102a17b45a79e2d4ff5 >/dev/null 2>&1 &
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.revision }}
@@ -68,6 +78,17 @@ jobs:
           done
           echo "::error::Postgres never became ready"
           docker logs pg 2>&1 | tail -50 || true
+          exit 1
+      - name: Wait for Dovecot
+        run: |
+          for _ in $(seq 1 60); do
+            if python -c "import socket; socket.create_connection(('127.0.0.1', 31993), 1).close()" 2>/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Dovecot never became ready"
+          docker logs imap 2>&1 | tail -50 || true
           exit 1
       - name: Measure tests
         run: |

@@ -332,6 +332,9 @@ def _schedule_mail(cycle: str, ai_on: bool) -> None:
     """Sync the inbox, classify and match what it brought in, and probe the
     mail credentials."""
     enqueue("sync_gmail", {"cycle": cycle}, dedupe_key=f"gmail:{cycle}")
+    # IMAP needs no probe of its own: its sync logs in every cycle, so a
+    # refused password is found by the sync that would have stalled on it.
+    enqueue("sync_imap", {"cycle": cycle}, dedupe_key=f"imap:{cycle}")
     # Importing mail nobody classifies is an inbox, not an ingest. The sync
     # above runs hourly, so without these two the pipeline would fill
     # email_messages forever and derive nothing from it.
