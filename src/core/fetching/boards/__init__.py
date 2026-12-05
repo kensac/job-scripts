@@ -34,6 +34,7 @@ from core.fetching.posting import JobPosting
 __all__ = [
     "AUTHORITATIVE",
     "NEEDS_COMPANY",
+    "TEXT_NEEDS_BROWSER",
     "_APPLE_PAGE",
     "_WORKDAY_PAGE",
     "_WORKDAY_WINDOW",
@@ -60,6 +61,9 @@ NEEDS_COMPANY = frozenset(
 )
 AUTHORITATIVE = frozenset(
     board_format.name for board_format in FORMATS if board_format.authoritative
+)
+TEXT_NEEDS_BROWSER = frozenset(
+    board_format.name for board_format in FORMATS if board_format.text_needs_browser
 )
 
 

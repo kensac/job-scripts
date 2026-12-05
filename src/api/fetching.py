@@ -1,6 +1,7 @@
 """Fetch a posting's page: with a browser (fetch_page) or, where the engine
 config allows, without one (fetch_static), and recognise a block or
 interstitial page that says nothing about the posting (looks_blocked).
+browser_available says whether any live worker runs the browser at all.
 """
 
 from __future__ import annotations
@@ -12,7 +13,8 @@ import re
 import time
 from urllib.parse import urlparse
 
-from api import metrics
+from api import db, metrics
+from api.health.evidence import WORKER_FRESH
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +42,24 @@ _BLOCK_MARKERS = (
     "error 503",
     "error 502",
 )
+
+
+# A worker's own report of its browser (worker_status.browser), or NULL when
+# the image now running wrote none: an older image, which always ran it.
+REPORTED_BROWSER = "CASE WHEN browser_release IS NOT DISTINCT FROM release THEN browser END"
+
+
+def browser_available() -> bool:
+    """Whether a live worker runs the browser fetch tier. Each host says so in
+    its own report (from JOBTRACKER_BROWSER_FETCH); a worker on an image older
+    than the report says nothing and always did. False also when no worker
+    is live, since then nothing reads a page."""
+    row = db.query_one(
+        "SELECT EXISTS (SELECT 1 FROM worker_status WHERE last_seen > now() - %s::interval "
+        f"AND ({REPORTED_BROWSER}) IS NOT FALSE) AS available",
+        (WORKER_FRESH,),
+    )
+    return bool(row and row["available"])
 
 
 def looks_blocked(content: str | None) -> bool:

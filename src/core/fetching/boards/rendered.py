@@ -29,7 +29,9 @@ from selenium.common.exceptions import TimeoutException, WebDriverException
 from core.fetching.scrape import (
     BROWSER_CONTENT_WAIT,
     BROWSER_PAGE_LOAD_TIMEOUT,
+    BrowserOff,
     get_chrome_options,
+    require_browser,
 )
 
 logger = logging.getLogger(__name__)
@@ -91,6 +93,10 @@ def _drain(driver: webdriver.Chrome) -> list[str]:
 
 def render(url: str) -> Rendered | str:
     """The page rendered until it settles, or why it could not be."""
+    try:
+        require_browser()
+    except BrowserOff as off:
+        return str(off)
     with _slots:
         driver = None
         try:

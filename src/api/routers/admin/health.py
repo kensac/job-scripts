@@ -12,6 +12,7 @@ from api import db, health
 from api.auth import AuthedUser
 from api.routers.admin.shared import require_admin
 from api.stale_cache import Stale
+from core import page_fetches
 
 router = APIRouter()
 
@@ -186,12 +187,15 @@ class FailureBreakdown(BaseModel):
 # Failed model calls and failed page fetches, one row each, as `f`, kept to
 # the window and to the worker and url host when the request names them. A
 # row with no worker is filed under 'unknown', and a host is read off the url.
-_FAILURES = """(
+# A fetch that stopped short of the browser on a host without one
+# (core.page_fetches.NEEDS_BROWSER) is left out: it is that host's setting,
+# not the site refusing it, and would read as the IP-block signature below.
+_FAILURES = f"""(
     SELECT id, created_at, url, check_type, company, job_title, worker, error, reason
     FROM ai_queries WHERE status = 'failed'
     UNION ALL
     SELECT id, created_at, url, 'content', NULL, NULL, worker, NULL, method
-    FROM page_fetches WHERE status = 'failed'
+    FROM page_fetches WHERE status = 'failed' AND method IS DISTINCT FROM '{page_fetches.NEEDS_BROWSER}'
 ) f
 WHERE created_at > now() - make_interval(hours => %(hours)s)
   AND (%(worker)s::text IS NULL OR COALESCE(worker, 'unknown') = %(worker)s)

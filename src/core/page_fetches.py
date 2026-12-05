@@ -67,6 +67,33 @@ class Fetch(NamedTuple):
     content: str | None = None
 
 
+# The method of a failed fetch that stopped where the browser would have
+# started, on a host that runs without one (core.env.BROWSER_FETCH). It is
+# why the posting has no text, and that a worker with the browser may read it.
+NEEDS_BROWSER = "needs browser"
+
+
+def latest_id(url: str) -> int:
+    """The id of the latest fetch of `url`, 0 when there is none."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT max(id) AS id FROM page_fetches WHERE url = %s", (url,)
+        ).fetchone()
+    return (row["id"] if row else None) or 0
+
+
+def needs_browser(url: str, after_id: int = 0) -> bool:
+    """Whether the latest fetch of `url`, if it came after `after_id`,
+    stopped short of the browser. With `after_id` from latest_id before a
+    fetch, this says what that fetch did, not what an older one did."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT method FROM page_fetches WHERE url = %s AND id > %s ORDER BY id DESC LIMIT 1",
+            (url, after_id),
+        ).fetchone()
+    return row is not None and row["method"] == NEEDS_BROWSER
+
+
 def upload(texts: Iterable[str], store: PayloadStore | None = None) -> dict[str, Link]:
     """Each text's bundle link, keyed by the text's digest: uploaded and read
     back before this returns (PayloadStore.put_bundle). Outside transactions."""

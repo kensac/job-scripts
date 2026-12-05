@@ -155,7 +155,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         value_type=str,
         help="Which engine fetches a posting page after the ATS resolvers decline. "
         "static_first tries a browserless fetch and falls back to the browser "
-        "unless the page came back whole; chromium goes straight to the browser.",
+        "unless the page came back whole; chromium goes straight to the browser. "
+        "A host that runs without the browser (JOBTRACKER_BROWSER_FETCH=0) always "
+        "tries the browserless fetch and stops there.",
         choices=("chromium", "static_first"),
     ),
     # The text-length gate under static_first; see api.fetching.fetch_static

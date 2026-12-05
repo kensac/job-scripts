@@ -248,6 +248,19 @@ class BoardFormat:
     # HTML) names it. The resolver looks there for the company's own board
     # before it takes this one.
     employer_site: Callable[[str, str], str | None] | None = field(default=None, kw_only=True)
+    # Its postings' text is read only by the browser: the rows carry none, no
+    # resolver answers it, and the posting page is a script shell the static
+    # tier rejects. On a fleet without the browser (core.env.BROWSER_FETCH)
+    # its postings are listed but never read, and the source surfaces say
+    # so. Set from production: of the postings these formats' sources
+    # fetched in the 60 days to 2026-12-05, every text came from the browser
+    # (bamboohr 560, ibm 8,023, paycom 444, harri 394, applicantpro 358,
+    # comeet 309, dover 158, recruitcrm 68). A static fetch of one posting
+    # each of the last six read 16 to 1,220 characters of shell; BambooHR's
+    # page is a shell under 10 and IBM's a WAF challenge. The next most
+    # browser-bound formats were taleo (91%) and clearcompany (80%), whose
+    # other postings the cheaper tiers read.
+    text_needs_browser: bool = field(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
         if self.needs_company and not self.authoritative:
@@ -378,6 +391,7 @@ FORMATS = (
         read_ibm,
         needs_company=True,
         authoritative=True,
+        text_needs_browser=True,
     ),
     BoardFormat(
         "goldman",
@@ -476,6 +490,7 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=bamboohr_board_of,
+        text_needs_browser=True,
     ),
     BoardFormat(
         "pinpoint",
@@ -530,6 +545,7 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=paycom_board_of,
+        text_needs_browser=True,
     ),
     BoardFormat(
         "applicantpro",
@@ -542,6 +558,7 @@ FORMATS = (
         authoritative=True,
         board_of=applicantpro_board_of,
         board_on_page=applicantpro_board_on_page,
+        text_needs_browser=True,
     ),
     BoardFormat(
         "dayforce",
@@ -569,6 +586,7 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=dover_board_of,
+        text_needs_browser=True,
     ),
     BoardFormat(
         "gusto",
@@ -602,6 +620,7 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=comeet_board_of,
+        text_needs_browser=True,
     ),
     BoardFormat(
         "careerplug",
@@ -631,6 +650,7 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=harri_board_of,
+        text_needs_browser=True,
     ),
     BoardFormat(
         "zoho",
@@ -651,6 +671,7 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=recruitcrm_board_of,
+        text_needs_browser=True,
     ),
     BoardFormat(
         "freshteam",
