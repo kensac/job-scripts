@@ -30,12 +30,6 @@ MIN_SERVER_MAJOR = 14
 # in pgvector 0.7.0. pg_trgm: gin_trgm_ops indexes, in every version.
 EXTENSIONS: dict[str, tuple[int, ...]] = {"vector": (0, 7, 0), "pg_trgm": ()}
 
-# Consecutive autocommit statements on one client connection that report
-# different server processes went through a pooler in transaction or
-# statement mode. The same pid proves nothing, so this only ever refuses on
-# evidence.
-_PID_SAMPLES = 3
-
 
 class DatabaseRequirementsError(RuntimeError):
     pass
@@ -46,6 +40,9 @@ class Extension:
     name: str
     installed: str | None
     available: str | None
+    # A trusted extension can be created by any role with CREATE on the
+    # database; any other needs a superuser or a provider's equivalent.
+    trusted: bool
     # Why CREATE EXTENSION failed when probed, or None: it succeeded, or it
     # was already installed and not probed.
     create_error: str | None
@@ -54,6 +51,7 @@ class Extension:
 @dataclass(frozen=True)
 class Facts:
     server_version_num: int
+    database: str
     schema: str | None
     can_create_in_schema: bool
     extensions: tuple[Extension, ...]
@@ -112,12 +110,17 @@ def problems(facts: Facts) -> list[str]:
                 f"schema needs{need}: install a newer {ext.name} package on the server."
             )
         elif ext.create_error is not None:
+            fix = (
+                f'run GRANT CREATE ON DATABASE "{facts.database}" TO this role, or '
+                f"run CREATE EXTENSION {ext.name} once as a role that has it"
+                if ext.trusted
+                else f"run CREATE EXTENSION {ext.name} once as a role that may (a "
+                "superuser, or on a managed database its administrative role, with "
+                "the extension allowed by the provider)"
+            )
             found.append(
                 f"Extension {ext.name} is not installed and this role cannot create "
-                f"it ({ext.create_error}): run CREATE EXTENSION {ext.name} once as a "
-                "role that may (a superuser, or on a managed database its "
-                "administrative role, with the extension allowed by the provider), "
-                "or grant this role that right."
+                f"it ({ext.create_error}): {fix}."
             )
     if len(set(facts.backend_pids)) > 1:
         found.append(
@@ -143,39 +146,71 @@ def _probe_create(conn: psycopg.Connection, name: str) -> str | None:
     return None
 
 
-def inspect(conn: psycopg.Connection) -> Facts:
-    """Read the facts problems() judges, on an autocommit connection."""
+def _server_pids(conn: psycopg.Connection, other: psycopg.Connection) -> tuple[int, ...]:
+    """The server processes `conn` reaches across three autocommit
+    statements, while `other` holds a transaction open over the middle one.
+
+    Connected directly, a client connection is one server process for life, so
+    any second pid is a pooler in transaction or statement mode. An idle pooler
+    hands the same server back to consecutive statements, which is why `other`
+    pins one server for a while: the middle statement must then run elsewhere,
+    and the last usually lands on the server `other` just released. The same pid
+    throughout proves nothing, so this only ever refuses on evidence."""
+
+    def pid(c: psycopg.Connection) -> int:
+        row = c.execute("SELECT pg_backend_pid()").fetchone()
+        assert row is not None
+        return row[0]
+
+    first = pid(conn)
+    with other.transaction():
+        pid(other)
+        middle = pid(conn)
+    return (first, middle, pid(conn))
+
+
+def inspect(conn: psycopg.Connection, other: psycopg.Connection) -> Facts:
+    """Read the facts problems() judges, on two autocommit connections."""
     row = conn.execute(
-        "SELECT current_setting('server_version_num')::int, current_schema(), "
-        "COALESCE(has_schema_privilege(current_schema(), 'CREATE'), false)"
+        "SELECT current_setting('server_version_num')::int, current_database(), "
+        "current_schema(), COALESCE(has_schema_privilege(current_schema(), 'CREATE'), false)"
     ).fetchone()
     assert row is not None
-    version_num, schema, can_create = row
+    version_num, database, schema, can_create = row
     extensions = []
     for name in EXTENSIONS:
         found = conn.execute(
             "SELECT (SELECT extversion FROM pg_extension WHERE extname = %(n)s), "
-            "(SELECT default_version FROM pg_available_extensions WHERE name = %(n)s)",
+            "a.default_version, COALESCE(v.trusted, false) "
+            "FROM (SELECT 1) one "
+            "LEFT JOIN pg_available_extensions a ON a.name = %(n)s "
+            "LEFT JOIN pg_available_extension_versions v "
+            "ON v.name = a.name AND v.version = a.default_version",
             {"n": name},
         ).fetchone()
         assert found is not None
-        installed, available = found
+        installed, available, trusted = found
         error = None
         if installed is None and available is not None:
             error = _probe_create(conn, name)
-        extensions.append(Extension(name, installed, available, error))
-    pids = []
-    for _ in range(_PID_SAMPLES):
-        pid = conn.execute("SELECT pg_backend_pid()").fetchone()
-        assert pid is not None
-        pids.append(pid[0])
-    return Facts(version_num, schema, bool(can_create), tuple(extensions), tuple(pids))
+        extensions.append(Extension(name, installed, available, bool(trusted), error))
+    return Facts(
+        version_num,
+        database,
+        schema,
+        bool(can_create),
+        tuple(extensions),
+        _server_pids(conn, other),
+    )
 
 
 def check(dsn: str) -> None:
     """Refuse to start, with every unmet requirement in one message."""
-    with psycopg.connect(dsn, autocommit=True) as conn:
-        facts = inspect(conn)
+    with (
+        psycopg.connect(dsn, autocommit=True) as conn,
+        psycopg.connect(dsn, autocommit=True) as other,
+    ):
+        facts = inspect(conn, other)
     found = problems(facts)
     if found:
         message = "The database does not meet this application's requirements:\n" + "\n".join(

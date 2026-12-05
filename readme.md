@@ -239,10 +239,11 @@ with one message naming each unmet requirement and its fix
   advisory lock across commits (`api.db.init_schema`), the posting-check
   fold takes one around a statement (`core.latest_posting_checks`), and
   psycopg prepares a statement after five executions (its default
-  `prepare_threshold`). The check refuses when it sees one client
-  connection's statements run on different server processes; a pooler that
-  happens to reuse one process during the check is not caught, so configure
-  session mode. LISTEN/NOTIFY is not used, session settings are only
+  `prepare_threshold`). The check refuses when one client connection's
+  statements run on different server processes, which it provokes by
+  holding a second connection's transaction open between them (seen against
+  PgBouncer in transaction mode); a pooler that still hands back one process
+  is not caught, so configure session mode. LISTEN/NOTIFY is not used, session settings are only
   `SET LOCAL` inside transactions, and named cursors live inside one
   transaction, so session pooling is safe. The maintenance commands that set
   `PGOPTIONS` (`api.migrate_listings`, `api.run_experiment`,
