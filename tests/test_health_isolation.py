@@ -137,7 +137,8 @@ def test_a_task_whose_progress_is_not_a_number_does_not_break_a_detector(f):
     ], "a non-numeric progress value must drop out of the comparison, not raise"
 
 
-def test_a_non_numeric_fetch_failure_count_does_not_break_board_detection(f):
+def test_a_non_numeric_fetch_failure_count_does_not_break_board_detection(f, set_config):
+    set_config("fleet_mode", "on")
     db.execute(
         "INSERT INTO tasks (kind, status, payload, progress, worker, finished_at) "
         "VALUES ('ingest_source', 'done', '{}', %s, 'worker', now())",
@@ -145,6 +146,7 @@ def test_a_non_numeric_fetch_failure_count_does_not_break_board_detection(f):
     )
 
     health._detect_boards()
+    health._detect_fleet()
 
 
 @pytest.mark.parametrize("column,key", [("progress", "total"), ("progress", "done")])

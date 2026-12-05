@@ -51,6 +51,10 @@ class ConfigKey:
     section: str = "General"
     choices: tuple[str, ...] = ()
     kind: Literal["value", "text", "groups", "hosts", "columns", "json"] = "value"
+    # Meaningful only where several workers share the queue (api.fleet_mode).
+    # The admin config page leaves the key out until fleet mode is on; a value
+    # already stored is honoured either way.
+    fleet: bool = False
     _adapter: TypeAdapter = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
