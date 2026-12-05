@@ -83,6 +83,12 @@ class Derivation:
     switch: str | None = None
     store_many: Callable[[list[Store]], list[str]] | None = None
 
+    def __post_init__(self) -> None:
+        # One routes the request: a shape is resolved and may take an
+        # override or a fallback, so a model beside it would be ignored.
+        if (self.shape is None) == (self.model is None):
+            raise ValueError(f"{self.kind} declares exactly one of a shape or a model")
+
     @property
     def reads_page(self) -> bool:
         return self.input_chars is not None
@@ -122,9 +128,7 @@ async def _submit(
     task_id: int, derivation: Derivation, specs: list[BatchSpec]
 ) -> list[BatchResult]:
     if derivation.shape is None:
-        assert derivation.model is not None, (
-            f"{derivation.kind} declares neither a shape nor a model"
-        )
+        assert derivation.model is not None
         hook = batch_event_hook(task_id, derivation.purpose, derivation.model)
         return await submit_or_collect(task_id, specs, derivation.model, "", 0, hook)
     results, _ = await run_batched(task_id, derivation.shape, specs)
