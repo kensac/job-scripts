@@ -109,6 +109,7 @@ mint invites.
 
 | Name | Required | Default | Description |
 |---|---|---|---|
+| `JOBTRACKER_LISTEN_DATABASE_URL` | No | `DATABASE_URL` | A direct database URL for the api's one connection that listens for live events, needed only when `DATABASE_URL` goes through a transaction-mode pooler (listening needs a session). |
 | `CENTRIFUGO_API_URL` | No | none | A Centrifugo server's API URL, for pushing task and board changes to open pages. Unset, pages refresh on their own. |
 | `CENTRIFUGO_API_KEY` | No | none | Its API key. |
 
