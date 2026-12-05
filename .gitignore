@@ -234,6 +234,7 @@ service_account_credentials.json
 !extension/adapters/tables/*.json
 !extension/adapters/hosts.json
 !.superset/config.json
+!e2e/fixtures/boards/*.json
 extension/node_modules/
 packages/api-client/node_modules/
 extension/.wxt/
