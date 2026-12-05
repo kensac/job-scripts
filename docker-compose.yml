@@ -32,7 +32,10 @@ x-app: &app
     - data:/data
   environment: &app-env
     DATABASE_URL: ${DATABASE_URL:-postgresql://jobscripts:${POSTGRES_PASSWORD:-}@db:5432/jobscripts}
-    APP_ENCRYPTION_KEY: "${APP_ENCRYPTION_KEY:?is required, see example.env for how to generate it}"
+    # Required (example.env). The api and worker refuse to start without a
+    # usable one and print the command that makes it; not `:?`, so a
+    # compose.override.yml can give APP_ENCRYPTION_KEY_FILE instead.
+    APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
     JOBTRACKER_SERVICE_TOKEN: ${JOBTRACKER_SERVICE_TOKEN:-}
     # Payloads (page text, request snapshots, uploaded files) go here unless
     # JOBTRACKER_S3_BUCKET names a bucket. A directory is one machine's.

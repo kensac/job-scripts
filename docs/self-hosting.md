@@ -17,7 +17,8 @@ workers are options for later.
 ## Install
 
 1. Download `docker-compose.yml` and `example.env` from the latest release
-   into an empty directory, and copy `example.env` to `.env`.
+   (or from the repository, to run the newest main build) into an empty
+   directory, and copy `example.env` to `.env`.
 2. Generate the two required secrets into `.env`:
 
    ```
@@ -50,9 +51,24 @@ bundle.
 
 `APP_ENCRYPTION_KEY` is the one required secret; the processes refuse to
 start without it, with a placeholder value, or with a value that is not a key.
-Every secret can come from a file instead, for Docker secrets: set
-`NAME_FILE` to its path rather than `NAME` (`src/core/secret_env.py` lists
-the secrets this applies to).
+Every secret can come from a file instead, for Docker secrets: give
+`NAME_FILE` with the file's path in place of `NAME` (`src/core/secret_env.py`
+lists the secrets this applies to). With this compose file that is a
+`compose.override.yml` beside it, for example:
+
+```
+services:
+  api: &secret-key
+    secrets: [app_encryption_key]
+    environment:
+      APP_ENCRYPTION_KEY_FILE: /run/secrets/app_encryption_key
+  worker: *secret-key
+secrets:
+  app_encryption_key:
+    file: ./app_encryption_key
+```
+
+with `APP_ENCRYPTION_KEY` left empty in `.env`.
 
 ## Upgrading
 
