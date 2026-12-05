@@ -13,19 +13,21 @@ from __future__ import annotations
 import pathlib
 import re
 
-_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
+_ROOT = pathlib.Path(__file__).resolve().parent.parent
+# The product, and the maintainer tooling that reads production with it.
+_TREES = (_ROOT / "src", _ROOT / "tools" / "evaluation")
 _DELETE = re.compile(
     r"\b(?:DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?)\s+(?:public\.)?(?:ai_queries|page_fetches)\b",
     re.IGNORECASE,
 )
 
 
-def test_nothing_under_src_deletes_answers_or_fetches():
+def test_nothing_deletes_answers_or_fetches():
     found = []
-    for path in sorted(_SRC.rglob("*.py")):
+    for path in sorted(p for tree in _TREES for p in tree.rglob("*.py")):
         text = path.read_text()
         for m in _DELETE.finditer(text):
-            found.append(f"{path.relative_to(_SRC)}:{text.count(chr(10), 0, m.start()) + 1}")
+            found.append(f"{path.relative_to(_ROOT)}:{text.count(chr(10), 0, m.start()) + 1}")
     assert not found, "ai_queries and page_fetches are never deleted: " + ", ".join(found)
 
 

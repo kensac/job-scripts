@@ -1,13 +1,13 @@
 """Measure drafted application answers against a written rubric.
 
 The answers a person drafts are prose, so the experiment runner's field
-agreement (api.experiments) cannot score them. This module holds what an
+agreement (tools.evaluation.experiments) cannot score them. This module holds what an
 answer evaluation needs: real questions drawn from a person's own forms
 (frozen with their postings so a later run answers the same thing), the
 rubric a hiring manager would read an answer by, the judge's request and
 answer shape, and the deterministic measures that need no judge: empty
 answers, length, stock phrases and the same sentences reused across
-answers. `api.run_answer_eval` is the only caller.
+answers. `tools.evaluation.run_answer_eval` is the only caller.
 
 Drafts are built by `api.apply.drafting.writer` and `draft_input`, the
 functions the sweep and the button use, so a run on a branch measures the

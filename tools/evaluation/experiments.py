@@ -8,7 +8,7 @@ comparison fed every request the posting's first line, and its wrong headline
 was nearly acted on. `score` reports per arm (model and effort): cost,
 tokens, parse failures, and agreement with a reference arm and with what
 production decided. The sample is drawn by seed, so the same postings can be
-re-measured later. `api.run_experiment` is the only caller.
+re-measured later. `tools.evaluation.run_experiment` is the only caller.
 """
 
 from __future__ import annotations

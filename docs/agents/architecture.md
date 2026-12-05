@@ -336,9 +336,10 @@ fresh copy:
 - **Person-state writes**: `api/board/person_state.py`. HTTP adapters may
   authorize and shape a command, but the status/date rules, history and board
   event publication have one service owner.
-- **Experiment semantics**: `api/experiments.py`. Its explicit, immutable
-  `ExperimentStep` declarations own request construction, comparison
-  projection and deployed-result loading; `api.run_experiment` is its only
+- **Experiment semantics**: `tools/evaluation/experiments.py`, maintainer
+  tooling outside the product. Its explicit, immutable `ExperimentStep`
+  declarations own request construction, comparison projection and
+  deployed-result loading; `tools.evaluation.run_experiment` is its only
   caller. Experiments are opt-in; this is not a universal derivation registry.
 - **Structured batch transport**: `core/batch/__init__.py` is the public entry point;
   `core/batch/specs.py` derives the response-model name and strict JSON schema

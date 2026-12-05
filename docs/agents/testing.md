@@ -121,8 +121,10 @@ assumption again within a month. `make profile-check` reads production and
 fails when production holds a shape the generator cannot produce: a new
 categorical value, a column that started holding nulls, a range that moved, a
 table nobody added to the profile. It runs by hand, not in CI, because CI
-holds no production credential. Run it before a change whose tests lean on a
-shape the corpus may not have yet.
+holds no production credential. It and `make profile` are maintainer
+tooling: they read the project's own production, which only its maintainers
+can reach, and running an instance never needs either. Run it before a
+change whose tests lean on a shape the corpus may not have yet.
 
 When it fails, re-measure with `make profile`, commit the result, then check
 that the corpus and the tests reading it still cover what it now says. Do not
