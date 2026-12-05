@@ -24,6 +24,7 @@ running fleet over a check it never had.
 from __future__ import annotations
 
 import logging
+import threading
 from dataclasses import dataclass
 
 from core.payloads import backends
@@ -70,7 +71,8 @@ def refusal(objects: Objects, stores: list[Recorded]) -> str | None:
             f"JOBTRACKER_DATA_DIR here is {objects.describe()}, store {objects.bucket}. "
             "A directory is seen by one host only: run every process of a one-machine "
             "instance on the same directory, or give every host the same S3-compatible "
-            "bucket (JOBTRACKER_S3_*) once the payloads are moved into it."
+            "bucket (JOBTRACKER_S3_*) once the payloads are moved into it with "
+            "`python -m api.payload_moves to-s3`."
         )
     directories = [s for s in others if s.kind == "filesystem"]
     if objects.kind == "s3" and directories:
@@ -78,7 +80,7 @@ def refusal(objects: Objects, stores: list[Recorded]) -> str | None:
         return (
             f"This instance keeps its payloads in the directory store {other.name} "
             f"({other.location}), which this host cannot read. Move them into "
-            f"{objects.describe()} first."
+            f"{objects.describe()} first with `python -m api.payload_moves to-s3`."
         )
     return None
 
@@ -112,3 +114,54 @@ def claim() -> Objects | None:
             raise WrongStore(reason)
     logger.info("Payload store: %s %s (%s)", objects.kind, objects.bucket, objects.describe())
     return objects
+
+
+_aliases: dict[str, frozenset[str]] = {}
+_aliases_lock = threading.Lock()
+
+
+def moved_into(name: str) -> frozenset[str]:
+    """The stores whose objects were all copied into `name`, directly or
+    through other moves: references naming them are read from `name`.
+    Read once per process. A move is recorded only while nothing runs
+    (api.payload_moves), so a process started after it reads it whole."""
+    with _aliases_lock:
+        found = _aliases.get(name)
+        if found is None:
+            moved = {s.name: s.moved_to for s in recorded() if s.moved_to is not None}
+            found = set()
+            frontier = {name}
+            while frontier:
+                frontier = {src for src, dst in moved.items() if dst in frontier} - found - {name}
+                found |= frontier
+            found = _aliases[name] = frozenset(found)
+        return found
+
+
+def forget_moves() -> None:
+    """Drop what moved_into read (tests that record a move)."""
+    with _aliases_lock:
+        _aliases.clear()
+
+
+def record_move(source: Objects, target: Objects) -> None:
+    """Record that every object of `source` is in `target`: references
+    naming `source` are read from `target` from now on, and a process opening
+    `source` is refused. The target becomes current even if an earlier move
+    left it marked as moved (moving back)."""
+    with transaction(), statement() as conn:
+        conn.execute("LOCK TABLE payload_stores IN SHARE ROW EXCLUSIVE MODE")
+        for objects in (source, target):
+            conn.execute(
+                "INSERT INTO payload_stores (name, kind, location) VALUES (%s, %s, %s) "
+                "ON CONFLICT (name) DO NOTHING",
+                (objects.bucket, objects.kind, objects.describe()),
+            )
+        conn.execute(
+            "UPDATE payload_stores SET moved_to = NULL, moved_at = NULL WHERE name = %s",
+            (target.bucket,),
+        )
+        conn.execute(
+            "UPDATE payload_stores SET moved_to = %s, moved_at = now() WHERE name = %s",
+            (target.bucket, source.bucket),
+        )

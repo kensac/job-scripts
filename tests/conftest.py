@@ -200,7 +200,9 @@ def _payload_storage(monkeypatch, tmp_path):
     import os
 
     import core.payloads.objects
+    import core.payloads.stores
 
+    core.payloads.stores.forget_moves()
     for name in [n for n in os.environ if n.startswith("JOBTRACKER_S3_")]:
         monkeypatch.delenv(name)
     monkeypatch.setenv("JOBTRACKER_DATA_DIR", str(tmp_path / "payloads"))
