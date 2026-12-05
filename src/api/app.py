@@ -30,6 +30,7 @@ from api.routers import (
     filter_insights,
     filters,
     gmail,
+    imap,
     jobs,
     live,
     mail,
@@ -201,6 +202,7 @@ app.include_router(mail.router, prefix="/v1", responses=REFUSALS)
 app.include_router(resolve.router, prefix="/v1", responses=REFUSALS)
 app.include_router(filter_insights.router, prefix="/v1", responses=REFUSALS)
 app.include_router(gmail.router, prefix="/v1", responses=REFUSALS)
+app.include_router(imap.router, prefix="/v1", responses=REFUSALS)
 app.include_router(live.router, prefix="/v1", responses=REFUSALS)
 metrics.instrument(app)
 # At import, before the middleware stack is built: the instrumentation takes a

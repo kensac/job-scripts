@@ -81,6 +81,10 @@ pipeline").
   ([src/api/oauth/](src/api/oauth/)), and `import_archive` streams a Gmail
   mbox or Outlook .olm export ([src/core/mail/importer/](src/core/mail/importer/)).
   Both go through [src/tasks/mail/sync.py](src/tasks/mail/sync.py).
+  `sync_imap` reads any other mailbox over IMAP with an app password
+  ([src/api/mail/imap.py](src/api/mail/imap.py),
+  [src/tasks/mail/imap_sync.py](src/tasks/mail/imap_sync.py)). Every source
+  stores into the same `email_messages`, deduplicated by Message-ID.
 - **Classify**: a model labels each message with what the sender is saying
   (an acknowledgement, an interview invitation, a rejection, an offer, ...),
   appended to `email_events`. The persisted `mail_classification_enabled`

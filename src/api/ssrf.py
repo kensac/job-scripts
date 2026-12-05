@@ -18,6 +18,13 @@ import httpx
 _CGNAT = ipaddress.ip_network("100.64.0.0/10")
 
 
+class NonPublicAddress(ValueError):
+    """The host resolved, and to an address this server must not reach. A
+    ValueError so every caller that catches resolution failures still does;
+    one that tells the two apart (a mail host refused, not unreachable)
+    catches this first."""
+
+
 def _addr_ok(ip_str: str) -> bool:
     try:
         addr = ipaddress.ip_address(ip_str)
@@ -69,7 +76,7 @@ def resolve_public_ip(host: str) -> str:
         raise ValueError(f"no addresses for {host}")
     for ip in ips:
         if not _addr_ok(ip):
-            raise ValueError(f"{host} resolves to a non-public address")
+            raise NonPublicAddress(f"{host} resolves to a non-public address")
     return sorted(ips)[0]
 
 

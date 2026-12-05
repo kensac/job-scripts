@@ -109,15 +109,7 @@ def _store_unseen(user_id: int, messages: list[ImportedMessage], limit: int) -> 
     """Store new messages from one bounded provider page."""
     if not messages:
         return 0
-    ids = [message.provider_message_id for message in messages]
-    seen = {
-        row["provider_message_id"]
-        for row in db.query(
-            "SELECT provider_message_id FROM email_messages "
-            "WHERE user_id = %s AND provider_message_id = ANY(%s)",
-            (user_id, ids),
-        )
-    }
+    seen = mail_store.stored_ids(user_id, (m.provider_message_id for m in messages))
     new_messages = []
     for message in messages:
         if message.provider_message_id not in seen:
