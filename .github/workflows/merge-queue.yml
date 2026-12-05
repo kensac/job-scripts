@@ -77,7 +77,7 @@ jobs:
           # Batches are pushed with the workflow token; MERGE_QUEUE_TOKEN
           # only opens their pull requests and cannot write contents.
           token: ${{ github.token }}
-      - uses: kensac/merge-queue@3338dea66c196a05925f10e94333101bbfbaae00 # v1.0.0
+      - uses: kensac/merge-queue@bc7b79e10538c004d4e60fa43b90510e163dcd67 # v1.1.0
         with:
           pull-request-token: ${{ secrets.MERGE_QUEUE_TOKEN }}
           dry-run: ${{ inputs.dry_run || false }}

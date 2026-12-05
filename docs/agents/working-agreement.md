@@ -77,7 +77,7 @@ label it again.
 One case goes around the queue. A pull request that changes
 `.github/workflows` cannot be pushed with the workflow token, so the queue
 removes it and says so: merge it directly with
-`gh pr merge --squash` once its `check` is green.
+`gh pr merge --squash --delete-branch` once its `check` and `scan` are green.
 
 The queue is its own project, [kensac/merge-queue](https://github.com/kensac/merge-queue),
 a GitHub Action that `.github/workflows/merge-queue.yml` calls, pinned by
@@ -85,12 +85,15 @@ commit. Its design and policies are in that repository's
 `merge_queue/__init__.py` and README; this repository's configuration is
 `.github/merge-queue.toml`. A change to how the queue behaves is a pull
 request there, then a bump of the pinned commit here (a workflow change, so
-merged directly). Any run can be previewed without changing anything, from
+merged directly). CI's `Merge queue wiring` step runs the queue's own setup
+check at the pinned commit, so a change here that would stop the queue fails
+its pull request. Any run can be previewed without changing anything, from
 the root of a checkout of this repository with a clone of the queue beside
-it:
+it, checked out at the pinned commit so the preview runs what the queue runs:
 
 ```
-PYTHONPATH=../merge-queue python3 -m merge_queue run --dry-run [--assume-labelled 1628,1635]
+git -C ../merge-queue checkout "$(grep -oP 'kensac/merge-queue@\K[0-9a-f]{40}' .github/workflows/merge-queue.yml)"
+PYTHONPATH=../merge-queue python3 -P -m merge_queue run --dry-run [--assume-labelled 1628,1635]
 ```
 
 ## Your own worktree
