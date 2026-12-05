@@ -1,7 +1,7 @@
 """imap_mailboxes and imap_folder_cursors: mail read over IMAP
 
 Revision ID: 72db01cf475a
-Revises: d4aacf84d28d
+Revises: a9c3e5f70b12
 Create Date: 2026-12-05
 
 A second live mail source beside Gmail OAuth: a mailbox a person connects
@@ -17,7 +17,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "72db01cf475a"
-down_revision: str | None = "d4aacf84d28d"
+down_revision: str | None = "a9c3e5f70b12"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
