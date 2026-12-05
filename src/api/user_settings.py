@@ -1,14 +1,15 @@
 """The one owner of `user_settings`.
 
-The row holds seven kinds of a person's data, each 1:1 with the person:
+The row holds eight kinds of a person's data, each 1:1 with the person:
 the board layout and page preferences (`column_layout`, `prefs`), their own
 AI credentials (`api_key_enc`, `ai_provider`, `ai_base_url`, `ai_model`,
 `ai_params`), their posting criteria (`criteria`,
 `bypass_sponsorship_filter`), the digest state (`email_digest`,
 `digest_token`, `last_digest_at`), the apply profile (`profile`), their
-writing style (`writing_style`) and what For you ranks (`for_you_scope`).
-Every read and write of the table is here, typed per kind; a query that needs a person's settings beside other tables
-takes its SQL piece from here. `tests/test_user_settings_owner.py` fails on
+writing style (`writing_style`), what For you ranks (`for_you_scope`) and
+the search preset they answered with (`search_preset`). Every read and
+write of the table is here, typed per kind; a query that needs a person's
+settings beside other tables takes its SQL piece from here. `tests/test_user_settings_owner.py` fails on
 a mention of the table anywhere else.
 
 The kinds stay in one row, measured 2026-10-10: production holds 2 rows,
@@ -131,6 +132,36 @@ def for_you_scope(user_id: int) -> ForYouScope | None:
     """What the person's For you ranks; None, also for a person with no row,
     ranks nothing."""
     return (_one("for_you_scope", user_id) or {}).get("for_you_scope")
+
+
+@dataclass(frozen=True)
+class SearchPresetChoice:
+    """The person's answer to which search preset they start from: a key of
+    core.search_presets.PRESETS, or "none". No row means never asked."""
+
+    preset: str
+    chosen_at: datetime.datetime
+
+
+def search_preset_choice(user_id: int) -> SearchPresetChoice | None:
+    row = _one("search_preset, search_preset_chosen_at", user_id)
+    if row is None or row["search_preset"] is None:
+        return None
+    return SearchPresetChoice(row["search_preset"], row["search_preset_chosen_at"])
+
+
+def record_search_preset(user_id: int, preset: str) -> None:
+    """Keep the person's answer. It decides nothing: applying a preset writes
+    the settings it stands for, and those are what is read."""
+    db.execute(
+        """
+        INSERT INTO user_settings (user_id, search_preset, search_preset_chosen_at)
+        VALUES (%s, %s, now())
+        ON CONFLICT (user_id) DO UPDATE SET search_preset = EXCLUDED.search_preset,
+            search_preset_chosen_at = EXCLUDED.search_preset_chosen_at, updated_at = now()
+        """,
+        (user_id, preset),
+    )
 
 
 def for_you_user_ids() -> list[int]:

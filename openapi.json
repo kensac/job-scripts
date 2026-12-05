@@ -13585,6 +13585,277 @@
         }
       }
     },
+    "/v1/search-presets": {
+      "get": {
+        "summary": "List Search Presets",
+        "operationId": "list_search_presets_v1_search_presets_get",
+        "parameters": [
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchPresets"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/user/search-preset": {
+      "put": {
+        "summary": "Apply Search Preset",
+        "description": "Apply a preset, or record \"none\". A preset's filter is added enabled,\nso a person with a filter already on is refused with 409 ONE_FILTER\nnaming it, and one with a filter of the preset's name with 409\nDUPLICATE_NAME; nothing is written either way.",
+        "operationId": "apply_search_preset_v1_user_search_preset_put",
+        "parameters": [
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchPresetPick"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchPresetApplied"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/ai/improve-prompt": {
       "post": {
         "summary": "Improve Prompt",
@@ -59370,6 +59641,206 @@
           "has_more"
         ],
         "title": "ScreenedPostings"
+      },
+      "SearchPreset": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "software_data_ml",
+              "any_field"
+            ],
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "filter_name": {
+            "type": "string",
+            "title": "Filter Name"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "prompt_hash": {
+            "type": "string",
+            "title": "Prompt Hash"
+          },
+          "title_screen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "internship_v1",
+                  "new_grad_v1",
+                  "aero_major_v1",
+                  "nontechnical_occupations_v1",
+                  "occupation_words_v1",
+                  "levels_occupations_v1",
+                  "levels_roles_occupations_v1",
+                  "finance_new_grad_v1",
+                  "finance_new_grad_v2",
+                  "finance_experienced_v1",
+                  "finance_experienced_v2",
+                  "finance_experienced_v3",
+                  "software_title_v1",
+                  "technical_title_v1"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Screen"
+          },
+          "pay_screen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "stated_base_under_150k_v1"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pay Screen"
+          },
+          "for_you_scope": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "software_data_ml"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "For You Scope"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "description",
+          "filter_name",
+          "prompt",
+          "prompt_hash",
+          "title_screen",
+          "pay_screen",
+          "for_you_scope"
+        ],
+        "title": "SearchPreset",
+        "description": "What applying the preset writes: a filter named `filter_name` holding\n`prompt`, and `for_you_scope`. `title_screen` and `pay_screen` screen\nthat filter while its prompt is unedited (they are keyed by\n`prompt_hash`); editing the prompt drops them."
+      },
+      "SearchPresetApplied": {
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/SearchPresetChoice"
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavedFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "for_you_scope": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "software_data_ml"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "For You Scope"
+          }
+        },
+        "type": "object",
+        "required": [
+          "choice",
+          "filter",
+          "for_you_scope"
+        ],
+        "title": "SearchPresetApplied",
+        "description": "What the answer wrote. `filter` is null for \"none\"."
+      },
+      "SearchPresetChoice": {
+        "properties": {
+          "preset": {
+            "type": "string",
+            "title": "Preset"
+          },
+          "chosen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Chosen At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "preset",
+          "chosen_at"
+        ],
+        "title": "SearchPresetChoice",
+        "description": "The person's answer: a preset's key, or \"none\"."
+      },
+      "SearchPresetPick": {
+        "properties": {
+          "preset": {
+            "type": "string",
+            "enum": [
+              "software_data_ml",
+              "any_field",
+              "none"
+            ],
+            "title": "Preset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "preset"
+        ],
+        "title": "SearchPresetPick"
+      },
+      "SearchPresets": {
+        "properties": {
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/SearchPreset"
+            },
+            "type": "array",
+            "title": "Presets"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchPresetChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "presets",
+          "choice"
+        ],
+        "title": "SearchPresets",
+        "description": "`choice` is null when the person has never answered."
       },
       "SenderDomainRow": {
         "properties": {

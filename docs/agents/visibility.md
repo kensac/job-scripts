@@ -732,6 +732,19 @@ shared presets and prompt assistance in that order, from
 `api.routers.filtering`. `saved_filters` owns the person-scoped filter rows
 and writes. `run_controls` owns manual run permission, budget admission and
 in-flight task lookup. `presets` owns current coverage and adoption. A preset
-is adopted through the same filter write rules as a hand-written filter. Keep
+is adopted through the same filter write rules as a hand-written filter.
+`search_presets` owns the search presets (`core.search_presets`), the
+starting point a first-run picker offers: `GET /search-presets` says what
+each sets, and `PUT /user/search-preset` applies one or records `none`.
+Applying writes ordinary settings and nothing hidden: a filter holding the
+preset's prompt, under the same one-enabled and unique-name rules, and the
+person's `for_you_scope`. The answer is kept in `user_settings.search_preset`
+so never asked and chose none stay apart; nothing reads it to decide. A
+preset's title and pay screens are keyed by its prompt's hash, so they
+screen an unedited adopter's filter and an edit drops them, as for any
+filter. Every screen reader goes through `api.prompt_screens`, which lays
+the instance's `title_screens` and `pay_screens` over the presets' own.
+Filter presets (`filter_presets`) are a different thing: prompts an
+administrator offers, stored as rows. Keep
 permission to start a run separate from admission right now, so a person who
 cannot start one can still see a run already in flight. Keep every filter read and write scoped to the caller's id.

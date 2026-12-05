@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
-from api import ai_pause, db, live_events, metrics, telemetry, versioning
+from api import ai_pause, db, live_events, metrics, prompt_screens, telemetry, versioning
 from api.ai import access as ai_access
 from api.auth import require_user
 from api.board import visibility
@@ -128,7 +128,7 @@ def _warm_admin_pages() -> None:
     days = 30
     spend._spend_pages.warm(days, lambda: spend._spend(days))
     default_report = (days, None, None, None, None)
-    screens = json.dumps(db.get_config("title_screens"), sort_keys=True)
+    screens = json.dumps(prompt_screens.title(), sort_keys=True)
     review_gates._reports.warm(
         (*default_report, screens), lambda: review_gates._report(*default_report)
     )
