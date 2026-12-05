@@ -162,6 +162,7 @@ Per-host settings. Fleet-wide tunables are on the admin config page.
 | `JOBTRACKER_DB_POOL_MAX` | No | `20` | The most database connections the process holds. |
 | `JOBTRACKER_MAX_CONCURRENCY` | No | `6` | Jobs one task chunk works on at once; the worker tunes the level per host up to this. |
 | `JOBTRACKER_SCRAPE_CONCURRENCY` | No | `2` | Page fetches one task chunk has in flight at once. |
+| `JOBTRACKER_BROWSER_FETCH` | No | on | `0` turns this host's browser fetch tier off: it starts no Chromium, and pages only a browser can read are left to hosts that run one. |
 | `JOBTRACKER_SCRAPE_TIMEOUT_SECONDS` | No | `180` | How long one browser fetch may take. |
 | `JOBTRACKER_BATCH_POLL_MINUTES` | No | `1` | Minutes between checks on submitted provider batches. |
 | `JOBTRACKER_BATCH_WAVE_CONCURRENCY` | No | `4` | OpenAI batches one task has queued with the provider at once. |
