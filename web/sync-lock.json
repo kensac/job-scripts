@@ -1,12 +1,56 @@
 {
   "adapted": {
+    "app/(tracker)/(app)/layout.tsx": {
+      "from": "app/(jobs)/job-tracker/(app)/layout.tsx",
+      "sha256": "244d634e81e167526629639b5c1d39a46236b42c560936e2d3f25b66d45e022d"
+    },
+    "app/(tracker)/(app)/preferences/page.tsx": {
+      "from": "app/(jobs)/job-tracker/(app)/preferences/page.tsx",
+      "sha256": "504ae4d37dda7b1c0f457c02fcbe8ddebb11f94188cab58000249d85b929382f"
+    },
+    "app/(tracker)/unsubscribe/page.tsx": {
+      "from": "app/(jobs)/job-tracker/unsubscribe/page.tsx",
+      "sha256": "021bb942a91f2555a130ea22c0947c664bd3eee837491fcb05f60ea37479adc5"
+    },
+    "app/admin/api/realtime-token/route.ts": {
+      "from": "app/(jobs)/job-scripts/api/realtime-token/route.ts",
+      "sha256": "6bbbe4f2ec43ff402063ed749d8946559abce0e9b61fbc5effdf08f41560c821"
+    },
+    "app/admin/layout.tsx": {
+      "from": "app/(jobs)/job-scripts/layout.tsx",
+      "sha256": "65f36d8d453b555a02c816b7d7fe0bd52c6973350f537028704f6f15f334d1c6"
+    },
+    "app/admin/lib/api/client.ts": {
+      "from": "app/(jobs)/job-scripts/lib/api/client.ts",
+      "sha256": "800905cd02d927dc9e64ec4c4a7b3317cfe1054bd7dde47e5bc9cf9803b7a14c"
+    },
+    "app/admin/lib/guard.ts": {
+      "from": "app/(jobs)/job-scripts/lib/guard.ts",
+      "sha256": "95b2df817ae64235f69e174549060f14f9c7448eb72022063bbc5bc1934b90d6"
+    },
+    "app/admin/ui/kit-prop-forwarding.test.ts": {
+      "from": "app/(jobs)/job-scripts/ui/kit-prop-forwarding.test.ts",
+      "sha256": "34c9e48245f054234750b31336c9243aa6779c7fb3a672e6251ac571fdd09ee8"
+    },
     "app/admin/ui/kit/shell.tsx": {
       "from": "app/(jobs)/job-scripts/ui/kit/shell.tsx",
       "sha256": "230f1652157c555bb641293bd87499b549ec4d7ea402e24ed839586fea2fd2e6"
     },
+    "app/admin/ui/list-tail.test.ts": {
+      "from": "app/(jobs)/job-scripts/ui/list-tail.test.ts",
+      "sha256": "39f71673ed5e6ec39bc025cfeb0f371532d06c498cb48357ea969362a290a27d"
+    },
     "app/admin/ui/theme-init.ts": {
       "from": "app/(jobs)/job-scripts/ui/theme-init.ts",
       "sha256": "5950afdb9a062b1d588b739014ac62cce93f96953a545b992e84ce8f5f6855bf"
+    },
+    "app/lists/portfolio-link.tsx": {
+      "from": "app/(jobs)/job-lists/portfolio-link.tsx",
+      "sha256": "1552fb1c3ed43859fa18ae4fa9f14244f36732f2ad09248aa81053dc69072589"
+    },
+    "lib/centrifugo/server.ts": {
+      "from": "lib/centrifugo/server.ts",
+      "sha256": "b5f2f646b8adb38aac578631e8be90d14d6e8439fc32851a499e006e622dc1cd"
     }
   },
   "own": []
