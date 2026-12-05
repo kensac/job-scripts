@@ -159,8 +159,6 @@ STRUCTURAL = frozenset(
         "job_skills.url",
         "job_requirements.url",
         "job_requirements.content_hash",
-        "job_embeddings.url",
-        "job_embeddings.content_hash",
         "job_comp.url",
         "job_comp.content_hash",
         "job_comp.content_row_id",
@@ -175,7 +173,6 @@ STRUCTURAL = frozenset(
         "worker_status.current_task_id",
         "ai_batches.task_id",
         "job_requirements.content_row_id",
-        "job_embeddings.content_row_id",
         "email_messages.provider_message_id",
         "email_messages.provider_thread_id",
     }
