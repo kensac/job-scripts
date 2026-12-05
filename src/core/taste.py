@@ -12,7 +12,8 @@ would have liked but never saw is in it, so a score orders postings rather
 than judging one.
 
 The weights are a ranking_models row, so a posting's score is one inner
-product in SQL, as the scope's is.
+product in SQL, as the scope's is. A model is fitted on, and read for, the
+instance's embedding model's vectors only (%(embedding_model)s).
 
 Measured on one person (2026-11-27, 364 in-scope applications against 20,000
 untouched in-scope postings): held-out ROC AUC 0.979, 90% of held-out
@@ -72,7 +73,9 @@ def _vectors(conn: Any, sql: str, params: dict[str, Any]) -> list[list[float]]:
     return [r["v"] for r in conn.execute(cast("LiteralString", sql), params).fetchall()]
 
 
-def examples(user_id: int, window_days: int) -> tuple[list[list[float]], list[list[float]]]:
+def examples(
+    user_id: int, window_days: int, embedding_model: str
+) -> tuple[list[list[float]], list[list[float]]]:
     """The person's applied postings' embeddings, and the negatives: the
     postings they marked NOT_FOR_ME and a sample of recent in-scope postings
     they never touched."""
@@ -81,13 +84,14 @@ def examples(user_id: int, window_days: int) -> tuple[list[list[float]], list[li
         "window_days": window_days,
         "n": BACKGROUND,
         "not_for_me": NOT_FOR_ME,
+        "embedding_model": embedding_model,
     }
     with connection() as conn:
         applied = _vectors(
             conn,
             f"""
             SELECT pe.embedding::vector::real[] AS v FROM jobs j
-            JOIN posting_embeddings pe ON pe.url = j.url
+            JOIN posting_embeddings pe ON pe.url = j.url AND pe.model = %(embedding_model)s
             WHERE j.id IN ({_APPLIED})
             """,
             params,
@@ -96,7 +100,7 @@ def examples(user_id: int, window_days: int) -> tuple[list[list[float]], list[li
             conn,
             f"""
             SELECT pe.embedding::vector::real[] AS v FROM jobs j
-            JOIN posting_embeddings pe ON pe.url = j.url
+            JOIN posting_embeddings pe ON pe.url = j.url AND pe.model = %(embedding_model)s
             JOIN posting_scopes s ON s.url = j.url AND s.in_scope
             WHERE {tech_scope.RECENT} AND j.id NOT IN ({TOUCHED})
             ORDER BY random() LIMIT %(n)s
@@ -108,7 +112,7 @@ def examples(user_id: int, window_days: int) -> tuple[list[list[float]], list[li
             f"""
             SELECT pe.embedding::vector::real[] AS v FROM user_jobs uj
             JOIN jobs j ON j.id = uj.job_id
-            JOIN posting_embeddings pe ON pe.url = j.url
+            JOIN posting_embeddings pe ON pe.url = j.url AND pe.model = %(embedding_model)s
             WHERE uj.user_id = %(user_id)s AND uj.status = %(not_for_me)s
               AND uj.job_id NOT IN ({_APPLIED})
             """,
@@ -166,7 +170,7 @@ def train(user_id: int, window_days: int, embedding_model: str) -> dict[str, Any
     import numpy as np
     from psycopg.types.json import Jsonb
 
-    applied_rows, background_rows = examples(user_id, window_days)
+    applied_rows, background_rows = examples(user_id, window_days, embedding_model)
     if len(applied_rows) < _EVALUATION_FOLDS or len(background_rows) < _EVALUATION_FOLDS:
         raise ValueError(
             f"{len(applied_rows)} applied and {len(background_rows)} untouched in-scope postings "
@@ -207,8 +211,9 @@ def train(user_id: int, window_days: int, embedding_model: str) -> dict[str, Any
 
 def latest_sql() -> LiteralString:
     """The person's latest taste model (id, weights, intercept, evaluation,
-    examples, trained_at), for %(user_id)s."""
+    examples, trained_at) of %(embedding_model)s's vectors, for %(user_id)s."""
     return (
         "SELECT id, weights, intercept, evaluation, examples, trained_at FROM ranking_models "
-        f"WHERE kind = '{KIND}' AND user_id = %(user_id)s ORDER BY id DESC LIMIT 1"
+        f"WHERE kind = '{KIND}' AND user_id = %(user_id)s "
+        "AND embedding_model = %(embedding_model)s ORDER BY id DESC LIMIT 1"
     )
