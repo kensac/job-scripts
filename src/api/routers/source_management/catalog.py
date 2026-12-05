@@ -136,30 +136,54 @@ def check_one_active_per_board(turning_on: dict[str, str]) -> None:
         )
 
 
-@router.post("/sources")
-def create_source(body: SourceBody, user: AuthedUser = Depends(require_admin)) -> CatalogSource:
-    if not body.name or not body.listings_url:
-        raise refuse(400, "MISSING_FIELDS", "name and listings_url are required")
-    _check_source(body.listings_url, body.company, body.title_pattern)
-    if db.query_one("SELECT name FROM sources WHERE name = %s", (body.name,)):
+def insert_source(
+    name: str,
+    listings_url: str,
+    *,
+    description: str = "",
+    active: bool = True,
+    company: str | None = None,
+    title_pattern: str | None = None,
+    ingest_interval_hours: int = 1,
+) -> CatalogSource:
+    """The one way a new source row is written: validated as a create is, and
+    refused when the name exists or, switched on, when an active source reads
+    the same board."""
+    _check_source(listings_url, company, title_pattern)
+    if db.query_one("SELECT name FROM sources WHERE name = %s", (name,)):
         raise refuse(409, "DUPLICATE_NAME", "source name exists")
-    if body.active is not False:
-        check_one_active_per_board({body.name: body.listings_url})
+    if active:
+        check_one_active_per_board({name: listings_url})
     row = db.query_one(
         "INSERT INTO sources (name, listings_url, description, active, company, title_pattern, "
         f"ingest_interval_hours) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING {_SOURCE_COLS}",
         (
-            body.name,
-            body.listings_url,
-            body.description or "",
-            body.active if body.active is not None else True,
-            (body.company or "").strip() or None,
-            (body.title_pattern or "").strip() or None,
-            body.ingest_interval_hours or 1,
+            name,
+            listings_url,
+            description,
+            active,
+            (company or "").strip() or None,
+            (title_pattern or "").strip() or None,
+            ingest_interval_hours,
         ),
     )
     assert row is not None  # an insert with RETURNING always yields its row
     return CatalogSource(**row, kind=boards.kind(row["listings_url"]))
+
+
+@router.post("/sources")
+def create_source(body: SourceBody, user: AuthedUser = Depends(require_admin)) -> CatalogSource:
+    if not body.name or not body.listings_url:
+        raise refuse(400, "MISSING_FIELDS", "name and listings_url are required")
+    return insert_source(
+        body.name,
+        body.listings_url,
+        description=body.description or "",
+        active=body.active is not False,
+        company=body.company,
+        title_pattern=body.title_pattern,
+        ingest_interval_hours=body.ingest_interval_hours or 1,
+    )
 
 
 @router.delete("/sources/{name}")
