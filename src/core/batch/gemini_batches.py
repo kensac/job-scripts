@@ -187,8 +187,6 @@ def request_body(spec: BatchSpec, model: str, effort: str, max_output_tokens: in
     such as minLength, rather than refusing the request. The managed-board
     `no_cache` policy needs nothing here: implicit caching charges no write.
     """
-    if spec.endpoint != "/v1/responses":
-        raise ValueError(f"{model} has no batch transport for {spec.endpoint}")
     if not spec.input:
         raise ValueError("a generateContent request needs input text")
     config: dict[str, Any] = {

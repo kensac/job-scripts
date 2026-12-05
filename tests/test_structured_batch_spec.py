@@ -30,16 +30,3 @@ def test_structured_response_spec_derives_its_schema_and_name_together():
         "the input",
         {"subject": 42},
     )
-
-
-def test_embedding_specs_remain_the_distinct_batch_shape():
-    spec = batch.BatchSpec(
-        "embedding-wave",
-        inputs=["first", "second"],
-        endpoint="/v1/embeddings",
-        context={"dimensions": 1536},
-    )
-
-    assert spec.inputs == ["first", "second"]
-    assert spec.endpoint == "/v1/embeddings"
-    assert spec.instructions == "" and spec.schema == {}

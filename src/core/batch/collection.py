@@ -10,7 +10,7 @@ lazy from openai import AsyncOpenAI
 lazy from openai.types import Batch
 
 from core import store
-from core.batch.specs import BATCH_ENDPOINT, BatchResult, wire_id
+from core.batch.specs import BatchResult, wire_id
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +53,7 @@ def _jsonl(text: str) -> Iterator[dict]:
 
 
 def _unanswered(result: BatchResult) -> bool:
-    return result.text is None and result.embedding_vectors is None
+    return result.text is None
 
 
 def _result_for(
@@ -65,34 +65,6 @@ def _result_for(
     if result is None and create_missing and custom_id:
         result = results.setdefault(custom_id, BatchResult(custom_id))
     return result
-
-
-def _ordered_vectors(data: object) -> list[list[float]] | None:
-    """The vectors in index order, or None unless the indices are exactly
-    0..n-1 and every vector is a list."""
-    if not isinstance(data, list) or not data:
-        return None
-    if not all(isinstance(item, dict) and type(item.get("index")) is int for item in data):
-        return None
-    if {item["index"] for item in data} != set(range(len(data))):
-        return None
-    vectors = [item.get("embedding") for item in sorted(data, key=lambda item: item["index"])]
-    return vectors if all(isinstance(vector, list) for vector in vectors) else None
-
-
-def _read_embedding(result: BatchResult, body: dict) -> None:
-    result.usage = body.get("usage")
-    if result.usage is not None:
-        result.usage = {
-            "input_tokens": result.usage.get("prompt_tokens", 0),
-            "output_tokens": 0,
-            "total_tokens": result.usage.get("total_tokens", 0),
-        }
-    vectors = _ordered_vectors(body.get("data") or [])
-    if vectors is not None:
-        result.embedding_vectors = vectors
-    if result.embedding_vectors is None:
-        result.error = "invalid embedding vector indices"
 
 
 def _read_response(result: BatchResult, body: dict) -> None:
@@ -129,7 +101,6 @@ async def _collect_batch(
 ) -> dict[str, BatchResult]:
     original = _originals(results, batch.id)
     if batch.output_file_id:
-        embeddings = getattr(batch, "endpoint", BATCH_ENDPOINT) == "/v1/embeddings"
         content = await client.files.content(batch.output_file_id)
         for obj in _jsonl(content.text):
             result = _result_for(results, original(obj.get("custom_id")), create_missing)
@@ -138,8 +109,6 @@ async def _collect_batch(
             resp = obj.get("response")
             if obj.get("error") or not resp or resp.get("status_code") != 200:
                 result.error = _line_error(obj) or "unknown"
-            elif embeddings:
-                _read_embedding(result, resp.get("body", {}))
             else:
                 _read_response(result, resp.get("body", {}))
 

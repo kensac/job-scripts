@@ -25,7 +25,6 @@ from core.payloads.objects import (
     MAX_CONNECTIONS,
     BundleCache,
     Link,
-    PayloadRef,
     PayloadStore,
     PayloadUnavailable,
     bundle_groups,
@@ -38,14 +37,8 @@ from core.pool import in_transaction
 
 
 def _encoded(spec: BatchSpec) -> bytes:
-    """The stored bytes of a request, without the fields a plain Responses
-    request leaves at their defaults."""
-    snapshot = dataclasses.asdict(spec)
-    if spec.endpoint == "/v1/responses":
-        snapshot.pop("endpoint")
-    if spec.inputs is None:
-        snapshot.pop("inputs")
-    return encode_payload(snapshot)
+    """The stored bytes of a request."""
+    return encode_payload(dataclasses.asdict(spec))
 
 
 def snapshot_of(spec: BatchSpec) -> Any:
@@ -131,18 +124,18 @@ def _upload_snapshots(fresh: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return refs
 
 
-def _response(result: BatchResult, vectors: PayloadRef | None) -> dict[str, Any]:
-    """The receipt's response object for one result; an embedding's vectors
-    are held by reference, never inline."""
-    response: dict[str, Any] = {
+# What a receipt's response holds (_response), and nothing else.
+_RESPONSE_FIELDS = frozenset({"text", "usage", "error", "finish_reason"})
+
+
+def _response(result: BatchResult) -> dict[str, Any]:
+    """The receipt's response object for one result."""
+    return {
         "text": result.text,
         "usage": result.usage,
         "error": result.error,
         "finish_reason": result.finish_reason,
     }
-    if vectors is not None:
-        response["embedding_vectors_ref"] = dataclasses.asdict(vectors)
-    return response
 
 
 def output_tokens_of(response: dict[str, Any]) -> int | None:
@@ -161,9 +154,8 @@ def checkpoint(
 ) -> None:
     """Record collected results before their provider batches stop being pending.
 
-    Each response is a member of a verified bundle and each embedding's
-    vectors a verified object, both read back before the receipt exists; the
-    receipt holds the references. A storage failure raises PayloadUnavailable
+    Each response is a member of a verified bundle, read back before the
+    receipt exists; the receipt holds the reference. A storage failure raises PayloadUnavailable
     before any receipt is written or any batch ID is removed, so the batch is
     collected again from the provider once storage is back. The response
     bundles as read back are left in `cache`, for unconsumed. While an older
@@ -175,22 +167,12 @@ def checkpoint(
     for result in results:
         if not result.batch_id:
             raise ValueError("a collected result must identify its provider batch")
-    embedded = [result for result in results if result.embedding_vectors is not None]
-    refs: dict[int, PayloadRef] = {}
-    store: PayloadStore | None = None
-    if embedded:
-        store = shared_store()
-        with ThreadPoolExecutor(max_workers=MAX_CONNECTIONS) as executor:
-            uploaded = executor.map(
-                store.put_verified, [result.embedding_vectors for result in embedded]
-            )
-            refs = {id(result): ref for result, ref in zip(embedded, uploaded, strict=True)}
-    responses = [_response(result, refs.get(id(result))) for result in results]
+    responses = [_response(result) for result in results]
     links: dict[str, Link] = {}
     if responses and data_level.behind(data_level.LEVEL) == 0:
         links = put_values(
             {payload_digest(response): response for response in responses},
-            store or shared_store(),
+            shared_store(),
             cache=cache,
         )
     with db.transaction():
@@ -261,16 +243,12 @@ def resolve_responses(
     return resolved
 
 
-def response_payload(response: dict[str, Any], store: PayloadStore | None = None) -> dict[str, Any]:
-    """A stored response as BatchResult fields, with embedding vectors read
-    back from their object."""
-    payload = dict(response)
-    reference = payload.pop("embedding_vectors_ref", None)
-    if reference is not None:
-        # An unavailable required input raises before consumption or accounting.
-        # Consumed receipts are never hydrated by the replay path.
-        payload["embedding_vectors"] = (store or shared_store()).get(PayloadRef.parse(reference))
-    return payload
+def response_fields(response: dict[str, Any]) -> dict[str, Any]:
+    """A stored response as BatchResult fields, refused as a required input
+    that cannot be read when it holds anything a response does not."""
+    if not set(response) <= _RESPONSE_FIELDS:
+        raise PayloadUnavailable("Receipt response holds unknown fields")
+    return response
 
 
 def unconsumed(task_id: int, cache: BundleCache | None = None) -> list[BatchResult]:
@@ -291,7 +269,7 @@ def unconsumed(task_id: int, cache: BundleCache | None = None) -> list[BatchResu
             batch_id=row["provider_batch_id"],
             model=row["model"],
             request=request_snapshots.resolve(row, cache=cache),
-            **response_payload(row["response"], store),
+            **response_fields(row["response"]),
         )
         for row in resolve_responses(rows, store, cache)
     ]

@@ -13,7 +13,7 @@ lazy from openai import AsyncOpenAI
 lazy from openai.types import Batch
 
 from core.batch.progress import TERMINAL_STATES, BatchProgress, progress
-from core.batch.specs import BatchSpec, _build_line, _estimate_tokens
+from core.batch.specs import BATCH_ENDPOINT, BatchSpec, _build_line, _estimate_tokens
 
 logger = logging.getLogger(__name__)
 BATCH_COMPLETION_WINDOW = "24h"
@@ -92,10 +92,6 @@ async def _submit_chunk(
     on_event: BatchEventHook = None,
 ) -> str:
     """Uploads one wave and returns its provider batch id."""
-    endpoints = {spec.endpoint for spec in specs}
-    if len(endpoints) != 1:
-        raise ValueError("a provider batch must contain exactly one endpoint")
-    endpoint = specs[0].endpoint
     payload = "\n".join(
         json.dumps(_build_line(spec, model, reasoning_effort, max_output_tokens)) for spec in specs
     ).encode("utf-8")
@@ -105,7 +101,7 @@ async def _submit_chunk(
     )
     batch = await client.batches.create(
         input_file_id=upload.id,
-        endpoint=endpoint,
+        endpoint=BATCH_ENDPOINT,
         completion_window=BATCH_COMPLETION_WINDOW,
     )
     logger.info(f"Submitted batch {batch.id} with {len(specs)} requests")
