@@ -1,0 +1,79 @@
+{
+  "system": "paylocity",
+  "label": "Paylocity",
+  "pages": ["https://recruiting.paylocity.com/*"],
+  "apply": "a.apply-link-marker",
+  "facts": [
+    {
+      "fact": "resume",
+      "control": "body.modal-open #forceUploadResumeModal #btn-forceResume, body:not(.modal-open) #btn-resume",
+      "shown": ".rounded-box:has(#remove-resume) .no-wrap",
+      "busy": "body.modal-open #forceUploadResumeModal"
+    },
+    { "fact": "first_name", "control": "[id=\"info.firstName\"]" },
+    { "fact": "last_name", "control": "[id=\"info.lastName\"]" },
+    { "fact": "middle_name", "control": "[id=\"info.middleName\"]" },
+    { "fact": "email", "control": "[id=\"info.email\"]" },
+    { "fact": "phone", "control": "[id=\"info.cellPhone\"]" },
+    {
+      "fact": "country",
+      "control": "#public-site-address-country",
+      "picker": { "option": "[id^=\"public-site-address-country-select-row-\"]", "search": true },
+      "shown": "#public-site-address-country-select-wrapper:has(i[aria-label=\"delete\"]) .input-select-input-single-value"
+    },
+    { "fact": "address", "control": "#public-site-address-address-1" },
+    { "fact": "address_2", "control": "#public-site-address-address-2" },
+    { "fact": "city", "control": "#public-site-address-city" },
+    {
+      "fact": "state",
+      "control": "#public-site-address-us-state",
+      "picker": { "option": "[id^=\"public-site-address-us-state-select-row-\"]", "search": true },
+      "shown": "#public-site-address-us-state-select-wrapper:has(i[aria-label=\"delete\"]) .input-select-input-single-value"
+    },
+    { "fact": "postal_code", "control": "#public-site-address-zip" },
+    { "fact": "linkedin", "control": "[id=\"info.linkedIn\"]" }
+  ],
+  "entries": [
+    {
+      "fact": "experience",
+      "list": "#pcty-wr-apply-workhistory .work-history-group",
+      "add": "[data-automation-id=\"btnAddWorkHistory\"]",
+      "fields": {
+        "company": "input[id^=\"workHistory.companyName.\"]",
+        "title": "input[id^=\"workHistory.position.\"]",
+        "description": "textarea[id^=\"workHistory.responsibilities.\"]",
+        "start": { "control": "input[id^=\"txt-workHistory-startDate-\"]", "date": "MM/YYYY" },
+        "current": "input[type=\"checkbox\"][id^=\"workHistory.currentlyWorkingHere.\"]",
+        "end": { "control": "input[id^=\"txt-workHistory-endDate-\"]", "date": "MM/YYYY" }
+      }
+    },
+    {
+      "fact": "education",
+      "list": "#pcty-wr-apply-education .education-history-group",
+      "add": "[data-automation-id=\"btnAddEducationHistory\"]",
+      "fields": {
+        "school": "input[id^=\"educationHistory.name.\"]",
+        "field": "input[id^=\"educationHistory.areaOfStudy.\"]",
+        "gpa": "input[id^=\"educationHistory.gpa.\"]"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": ".form-group",
+      "label": "label",
+      "control": ".rw-dropdownlist[role=\"combobox\"]",
+      "picker": { "option": "ul.rw-list[role=\"listbox\"] > li[role=\"option\"]" },
+      "required": ".form-group.form-required"
+    },
+    {
+      "box": ".form-group",
+      "label": "label > span.radio",
+      "choices": "[role=\"radiogroup\"] input[type=\"radio\"]",
+      "choice_label": "[id$=\"-for-labelledby\"]",
+      "required": "[role=\"radiogroup\"][aria-required=\"true\"]"
+    }
+  ],
+  "next": "button[data-automation-id=\"btnNext\"]",
+  "submit": "button[data-automation-id=\"btnSubmit\"]"
+}

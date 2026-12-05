@@ -30,7 +30,8 @@ const PRESS_RETRY_MS = 150;
 // resume took 2.7 s, and the last of what it drew from it came 1.2 s after
 // its upload list stopped marking the file as uploading. QUIET_MS clears
 // that pause; the caps are several times the times seen, so a page that
-// never settles costs a bounded wait.
+// never settles costs a bounded wait. Paylocity's read of a resume took
+// about ten seconds, 2026-12-05.
 const BUSY_CAP_MS = 45000;
 const QUIET_MS = 1500;
 const QUIET_CAP_MS = 8000;
@@ -378,6 +379,12 @@ export function createTableAdapter(bundled, context) {
     }
     for (const want of wants) {
       if (picker.search) {
+        // Into the control first, as a person does: a list that searches
+        // may offer what was typed into a closed control but take no pick
+        // from it (Paylocity's state, 2026-12-05).
+        el.focus?.();
+        // Once: a list that toggles on a click would close for the next spelling.
+        if (!shown().length) click(el);
         keyIn(el, want);
         options = await offered(want);
       }
