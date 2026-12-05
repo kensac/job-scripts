@@ -211,6 +211,48 @@ named like a disposable one.
 - Prometheus metrics are served on an internal port
   (`JOBTRACKER_METRICS_PORT`, default 9091). Never expose it publicly.
 
+## Database requirements
+
+`DATABASE_URL` is a libpq connection URI, passed unchanged to the driver, so
+its `sslmode` and other parameters are honoured (for example
+`postgresql://user:pass@db.example:5432/jobtracker?sslmode=require`). The api
+and the worker check the database before migrating it and refuse to start
+with one message naming each unmet requirement and its fix
+(`src/api/database_requirements.py`). What they need:
+
+- **PostgreSQL 14 or newer.** Every migration applies and the test suite
+  passes on 14 through 18. CI runs 18.
+- **The `vector` extension (pgvector) 0.7.0 or newer**, for `halfvec`
+  columns and HNSW indexes on them, and **`pg_trgm`**, for trigram indexes.
+  Migrations run `CREATE EXTENSION IF NOT EXISTS` for both. `pg_trgm` is a
+  trusted extension, which any role with CREATE on the database may create;
+  `vector` is not, so either it is already installed or the role may create
+  it: a superuser, or on a managed database its administrative role with the
+  extension allowed by the provider. Otherwise run `CREATE EXTENSION vector;`
+  once as a role that may, before the first start.
+- **CREATE on the schema the role's `search_path` resolves to.** PostgreSQL
+  15 and later do not grant CREATE on `public` to every role, so a role that
+  does not own the database needs `GRANT CREATE ON SCHEMA public TO <role>`.
+- **A direct connection, or a pooler in session mode.** Transaction or
+  statement pooling (PgBouncer `pool_mode = transaction`, Supavisor's
+  transaction port) is not supported: startup migration holds a session
+  advisory lock across commits (`api.db.init_schema`), the posting-check
+  fold takes one around a statement (`core.latest_posting_checks`), and
+  psycopg prepares a statement after five executions (its default
+  `prepare_threshold`). The check refuses when it sees one client
+  connection's statements run on different server processes; a pooler that
+  happens to reuse one process during the check is not caught, so configure
+  session mode. LISTEN/NOTIFY is not used, session settings are only
+  `SET LOCAL` inside transactions, and named cursors live inside one
+  transaction, so session pooling is safe. The maintenance commands that set
+  `PGOPTIONS` (`api.migrate_listings`, `api.run_experiment`,
+  `api.run_answer_eval`, `tasks.retry_payload_task`) send the `options`
+  startup parameter, which PgBouncer refuses unless configured to accept it;
+  run them against the server directly.
+- Connections: each process opens up to `JOBTRACKER_DB_POOL_MAX` (default
+  20), so allow that many per api and worker process, and a few more while
+  each starts (the check and the migration each open their own).
+
 ## Deployment
 
 Images build for amd64 and arm64 via GitHub Actions to
