@@ -860,7 +860,8 @@ Three layers, each answering a different question, none standing in for
 another.
 
 **Metrics** (`api/metrics.py`, Prometheus) answer "how much, how fast":
-counters and gauges, no identity.
+counters and gauges, no identity, served on `JOBTRACKER_METRICS_PORT` and not at all
+when it is unset. A host whose healthcheck or scrape reads `/metrics` sets it.
 
 **Conditions** (`api/health/`, `health_alerts`) answer "is something wrong":
 app-aware detectors comparing a window against a baseline, opening and
