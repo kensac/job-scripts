@@ -1,8 +1,15 @@
-"""Price model calls from the provider datasheets in ``core.providers``.
+"""Price model calls from the provider datasheets in ``core.providers``, and
+from the prices an administrator sets for models no datasheet lists.
 
-Each datasheet owns its sourced rates. This module applies those rates in
-Python and SQL; a parity test keeps the two calculations aligned. Batch and
-cached-input rates come from each provider and model, not global discounts.
+Each datasheet owns its sourced rates; `model_prices` holds the owner's, for
+an OpenAI-compatible endpoint a person or the instance brings or a local model
+($0 is a price). This module applies those rates in Python and SQL; a parity
+test keeps the two calculations aligned. Batch and cached-input rates come
+from each provider and model, not global discounts.
+
+A model with neither is unpriced, and a call to it is refused before it is
+made (`require_price`): its spend could not be counted, and counting it as
+free would understate every total it joins.
 """
 
 from __future__ import annotations
@@ -11,7 +18,8 @@ import datetime
 from decimal import Decimal
 
 from core import providers
-from core.providers.spec import RateChange, Rates, Tier
+from core.pool import connection
+from core.providers.spec import RateChange, Rates, Source, Tier
 
 _PER_MTOK = Decimal(1_000_000)
 
@@ -23,9 +31,91 @@ class _UnspecifiedCacheWrite:
 _UNSPECIFIED_CACHE_WRITE = _UnspecifiedCacheWrite()
 
 
-def rates_for(model: str | None) -> Rates | None:
+# The owner's price in force for `{model}` at `{at}`: the latest row that took
+# effect by then. Python reads a price through this same statement
+# (`owner_rates`), so the two renderings cannot pick different rows; an SQL
+# caller pricing stored calls joins it LATERAL and binds its columns into
+# `cost_sql`.
+OWNER_PRICE_SQL = """
+    SELECT rate_in, rate_out, rate_cached_in, effective_from, note
+    FROM model_prices
+    WHERE model = {model} AND effective_from <= {at}
+    ORDER BY effective_from DESC, id DESC
+    LIMIT 1"""
+
+# Where an owner's price says it came from, since it has no vendor page.
+OWNER_SOURCE_NOTE = "set by an administrator"
+
+
+class UnpricedModel(LookupError):
+    """A call to a model that no datasheet prices and no administrator has
+    priced. Raised before the call, so nothing is spent that cannot be
+    counted."""
+
+    def __init__(self, model: str | None):
+        self.model = model or ""
+        super().__init__(unpriced_message(self.model))
+
+
+def unpriced_message(model: str) -> str:
+    """The sentence a refusal names an unpriced model with, and where its
+    price is set."""
+    return (
+        f"{model or 'This model'} has no price: no provider datasheet lists it and no "
+        "administrator has set one, so its spend could not be counted. An administrator "
+        f"sets it under the admin model prices (PUT /v1/admin/model-prices/{model}), in USD "
+        "per million tokens; 0 is a valid price for a model you run yourself."
+    )
+
+
+def owner_rates(model: str, at: datetime.datetime | None = None) -> Rates | None:
+    """The price an administrator set for `model`, in force at `at` (the
+    wall clock when None), as one flat tier with no batch lane; None when
+    there is none. Never consulted for a model a datasheet lists."""
+    sql = OWNER_PRICE_SQL.format(model="%(model)s", at="COALESCE(%(at)s::timestamptz, now())")
+    with connection() as conn:
+        row = conn.execute(sql, {"model": model, "at": at}).fetchone()
+    if row is None:
+        return None
+    return Rates(
+        tiers=(Tier(None, row["rate_in"], row["rate_out"], row["rate_cached_in"]),),
+        batch_rate=None,
+        source=Source(
+            url="",
+            read_on=row["effective_from"].date(),
+            vendor=False,
+            note=row["note"] or OWNER_SOURCE_NOTE,
+        ),
+    )
+
+
+def owner_priced_models() -> dict[str, Rates]:
+    """Every model an administrator has priced, with its price in force now."""
+    with connection() as conn:
+        names = [
+            r["model"]
+            for r in conn.execute(
+                "SELECT DISTINCT model FROM model_prices WHERE effective_from <= now() "
+                "ORDER BY model"
+            ).fetchall()
+        ]
+    priced = {name: owner_rates(name) for name in names}
+    return {name: rates for name, rates in priced.items() if rates is not None}
+
+
+def rates_for(model: str | None, at: datetime.datetime | None = None) -> Rates | None:
+    """A model's rates: its datasheet's, else the owner's price in force at
+    `at`, else None."""
     entry = providers.model(model)
-    return entry.rates if entry else None
+    if entry is not None:
+        return entry.rates
+    return owner_rates(model, at) if model else None
+
+
+def require_price(model: str | None) -> None:
+    """Raise UnpricedModel unless a call to `model` made now can be priced."""
+    if rates_for(model) is None:
+        raise UnpricedModel(model)
 
 
 def _now() -> datetime.datetime:
@@ -111,7 +201,7 @@ def estimate_cost_usd(
     assuming an off-peak discount, and the price list in force now
     (tiers_in_force).
     """
-    rates = rates_for(model)
+    rates = rates_for(model, at)
     if rates is None:
         return None
     prompt = max(Decimal(prompt_tokens or 0), Decimal(0))
@@ -168,7 +258,9 @@ def cost_sql(
 
     Callers bind per-tier rates (and 1 for `batch_rate` when a model has no batch
     lane), filter rows by tier prompt range when needed, and handle wall-clock
-    off-peak discounts outside SQL.
+    off-peak discounts outside SQL. An owner-priced model's rates come from
+    `OWNER_PRICE_SQL` joined LATERAL on the call's model and time; it has one
+    tier and no batch lane.
     """
     p = f"GREATEST(COALESCE({prompt}, 0), 0)"
     c = f"GREATEST(COALESCE({completion}, 0), 0)"
