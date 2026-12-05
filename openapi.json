@@ -16711,6 +16711,9 @@
     },
     "/v1/admin/host-budgets": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Host Budgets",
         "description": "The pace each egress address keeps against each board host, as the\nfleet has learned it: a host that keeps refusing shows a growing gap and\na rising refused count, and the address that is fine shows neither.",
         "operationId": "host_budgets_v1_admin_host_budgets_get",
@@ -23264,6 +23267,9 @@
     },
     "/v1/admin/jobs": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "List Jobs",
         "operationId": "list_jobs_v1_admin_jobs_get",
         "parameters": [
@@ -23505,6 +23511,9 @@
     },
     "/v1/admin/jobs/catalog": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "List Catalog Jobs",
         "description": "Every posting in the catalog, checked or not, under the board's typed\ncolumn filters. `/jobs` is the verdict ledger's view and never shows a\nposting nothing has checked; this is the catalog's.",
         "operationId": "list_catalog_jobs_v1_admin_jobs_catalog_get",
@@ -23785,6 +23794,9 @@
     },
     "/v1/admin/jobs/responses": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Job Responses",
         "operationId": "job_responses_v1_admin_jobs_responses_get",
         "parameters": [
@@ -23924,6 +23936,9 @@
     },
     "/v1/admin/jobs/timeline": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Job Timeline",
         "operationId": "job_timeline_v1_admin_jobs_timeline_get",
         "parameters": [
@@ -24063,6 +24078,9 @@
     },
     "/v1/admin/jobs/path": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Job Path",
         "description": "Every published board's and every enabled filter's path for one posting,\nor, with `board_user`, that person's filters and personal board: the view\nthey get, including why the posting is or is not on their board.",
         "operationId": "job_path_v1_admin_jobs_path_get",
@@ -24219,6 +24237,9 @@
     },
     "/v1/admin/options": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Options",
         "operationId": "options_v1_admin_options_get",
         "parameters": [
@@ -24349,6 +24370,9 @@
     },
     "/v1/admin/stats": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Stats",
         "description": "Lifetime totals over every answer, served stale for\nadmin_stats_cache_seconds (api.stale_cache). The dashboard asks on every\nworker event; the totals move by a few rows an hour.",
         "operationId": "stats_v1_admin_stats_get",
@@ -24480,6 +24504,9 @@
     },
     "/v1/admin/review-gates/report": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Report",
         "description": "Served stale for admin_stats_cache_seconds per query: the skip count\nreplays every screen over the window's postings, 36 s on production\n(2026-10-13).",
         "operationId": "report_v1_admin_review_gates_report_get",
@@ -24689,6 +24716,9 @@
     },
     "/v1/admin/data-flow": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Data Flow",
         "description": "Sources to pulls to postings, and one board's or one person's gates,\nover the window.\n\nThe stages count the postings the board's sources, or the sources the\nperson follows, brought in during the window, each at the first gate it\nstops at.",
         "operationId": "data_flow_v1_admin_data_flow_get",
@@ -29326,6 +29356,9 @@
     },
     "/v1/admin/mail/consistency": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Classification Consistency",
         "description": "Where the classifier gave identical inputs different answers.\n\nA label-free regression metric: no ground truth, only self-agreement, so\nit stays checkable after the corpus changes and after the model does.\n\nIT COVERS A MINORITY OF THE CORPUS and says so rather than being read as\nan accuracy figure - only messages whose body repeats can be checked this\nway, and that is a fraction of the whole. `messages_covered` against\n`messages_classified` is the denominator; a rate quoted without it would\nbe describing a canary as if it were a census.",
         "operationId": "classification_consistency_v1_admin_mail_consistency_get",
@@ -34780,6 +34813,9 @@
     },
     "/v1/admin/filter-insights/groups": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Groups",
         "description": "The taxonomy itself: keys, labels, and what evidence_missing means.\n\nA drill-through link carries only the key, so the page it lands on has to\nturn that back into words. Resolving it here rather than passing display\ntext through the URL keeps one definition of a label - a link is a durable\nthing and a label baked into one goes stale the moment the taxonomy is\nedited, while a humanised key silently loses whatever the label said that\nthe key does not. `seniority` covers new-grad and first-year mismatches,\nnot only over-seniority, and `location` covers work authorisation.",
         "operationId": "groups_v1_admin_filter_insights_groups_get",
@@ -34911,6 +34947,9 @@
     },
     "/v1/admin/filter-insights/phrasings": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Phrasings",
         "description": "Every distinct phrasing in one group of one prompt version, with counts.\n\nThe counts are the point. \"159 distinct phrasings\" answers a different\nquestion depending on whether it is three sentences repeated fifty times\nor 159 near-unique ones, and in this corpus it is overwhelmingly the\nlatter - so the distribution is the evidence that the grouping is doing\nreal work rather than collapsing text that was already identical.\n\nScoped by prompt_hash like everything else here, because a phrasing count\nthat spanned prompt versions would not match the group count it was opened\nfrom.",
         "operationId": "phrasings_v1_admin_filter_insights_phrasings_get",
@@ -35118,6 +35157,9 @@
     },
     "/v1/admin/filter-insights/rejection-reasons": {
       "get": {
+        "tags": [
+          "Diagnostics"
+        ],
         "summary": "Rejection Reasons",
         "description": "Served stale per query (docs/agents/admin-query-reads.md): a 30-day\nwindow is 740,000 verdicts and their rejection reasons, 6.0 s to read\nand group on a production copy (2026-11-26).",
         "operationId": "rejection_reasons_v1_admin_filter_insights_rejection_reasons_get",

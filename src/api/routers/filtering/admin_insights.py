@@ -12,6 +12,7 @@ from api import params as params_
 from api.auth import AuthedUser
 from api.problem import refuse
 from api.routers.admin import require_admin
+from api.routers.admin.shared import DIAGNOSTICS
 from api.routers.filtering.insight_breakdowns import (
     DECISION_WINDOW_SQL,
     DEFAULT_MIN_DECISIONS,
@@ -37,7 +38,7 @@ from api.stale_cache import StaleByKey
 from core import reason_taxonomy
 from core.reason_taxonomy import GROUP_LABELS, GROUPS
 
-router = APIRouter(prefix="/admin/filter-insights")
+router = APIRouter(prefix="/admin/filter-insights", tags=[DIAGNOSTICS])
 
 
 @router.get("/groups")
