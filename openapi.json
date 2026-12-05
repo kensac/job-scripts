@@ -292,7 +292,7 @@
     "/v1/auth/password": {
       "post": {
         "summary": "Change Password",
-        "description": "Change the signed-in person's password. Every other session of theirs\nends, so a change made because the password leaked shuts the leak.",
+        "description": "Change the signed-in person's password. Every other session of theirs\nends, and every access token, so a change made because the password\nleaked shuts the leak. A token cannot change it: that would turn a\ndevice's credential into the account's.",
         "operationId": "change_password_v1_auth_password_post",
         "parameters": [
           {

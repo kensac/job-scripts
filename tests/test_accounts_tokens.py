@@ -6,7 +6,7 @@ from __future__ import annotations
 import hashlib
 
 from api import db
-from api.accounts import sessions
+from api.accounts import passwords, sessions
 from tests.auth_support import auth_headers
 
 
@@ -91,3 +91,21 @@ def test_an_unknown_bearer_token_is_refused(client):
     for token in ("jt_nothing", "not-even-prefixed"):
         resp = client.get("/v1/auth/session", headers={"Authorization": f"Bearer {token}"})
         assert resp.status_code == 401
+
+
+def test_a_password_change_revokes_every_token_and_a_token_cannot_make_one(client, f):
+    csrf = _browser(client, f, [])
+    user_id = db.query_one("SELECT id FROM users")["id"]
+    db.execute(
+        "INSERT INTO user_identities (user_id, kind, subject, password_hash) "
+        "VALUES (%s, 'password', 't@example.test', %s)",
+        (user_id, passwords.hash_password("the old password")),
+    )
+    minted = _mint(client, csrf)
+    bearer = {"Authorization": f"Bearer {minted['token']}"}
+    body = {"current_password": "the old password", "new_password": "the new password"}
+    by_token = client.post("/v1/auth/password", json=body, headers=bearer)
+    assert by_token.status_code == 403
+    assert client.post("/v1/auth/password", json=body, headers=csrf).status_code == 200
+    client.cookies.clear()
+    assert client.get("/v1/auth/session", headers=bearer).status_code == 401
