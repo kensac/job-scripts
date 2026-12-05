@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
-from api import ai_pause, db, live_events, metrics, telemetry
+from api import ai_pause, db, live_events, metrics, telemetry, versioning
 from api.ai import access as ai_access
 from api.auth import require_user
 from api.board import visibility
@@ -45,6 +45,7 @@ from api.routers import (
     stats,
     task_models,
     users,
+    version,
 )
 from core import secret_env
 from core.payloads import stores as payload_stores
@@ -125,6 +126,7 @@ def _warm_admin_pages() -> None:
 
 app = FastAPI(
     title="jobtracker-api",
+    version=str(versioning.API_VERSION),
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -139,6 +141,8 @@ app = FastAPI(
 app.add_middleware(
     GZipMiddleware, exclude_content_types=(*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/pdf")
 )
+# Every response from a deprecated route says so (api.versioning.deprecated).
+app.add_middleware(versioning.DeprecationHeaders)
 
 
 @app.exception_handler(ai_pause.AIPaused)
@@ -204,6 +208,8 @@ app.include_router(filter_insights.router, prefix="/v1", responses=REFUSALS)
 app.include_router(gmail.router, prefix="/v1", responses=REFUSALS)
 app.include_router(imap.router, prefix="/v1", responses=REFUSALS)
 app.include_router(live.router, prefix="/v1", responses=REFUSALS)
+# Refuses nothing: no sign-in, no database.
+app.include_router(version.router, prefix="/v1")
 metrics.instrument(app)
 # At import, before the middleware stack is built: the instrumentation takes a
 # lazy tracer that starts producing spans once telemetry.init() sets the
