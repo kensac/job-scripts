@@ -13,6 +13,7 @@ from api.health.evidence import (
     MIN_SAMPLES,
     _pct,
 )
+from core import page_fetches
 from core.checks import POSTING_CHECK_NAMES
 
 logger = logging.getLogger(__name__)
@@ -285,8 +286,12 @@ def _failing_extractions() -> list[dict[str, Any]]:
                                 AND now() - interval '24 hours' AND status = 'failed') AS base_failed
         FROM page_fetches
         WHERE created_at > now() - interval '8 days'
+          -- Stopped short of the browser on a host without one: the site
+          -- refused nothing (postings_need_browser reports these).
+          AND method IS DISTINCT FROM %(needs_browser)s
         GROUP BY 1
-        """
+        """,
+        {"needs_browser": page_fetches.NEEDS_BROWSER},
     ):
         if r["recent_total"] < 20 or r["base_total"] < 20:
             continue
@@ -307,6 +312,48 @@ def _failing_extractions() -> list[dict[str, Any]]:
                 }
             )
     return found
+
+
+def _unread_without_browser() -> list[dict[str, Any]]:
+    # Postings a worker left unread because its host runs without the
+    # browser (JOBTRACKER_BROWSER_FETCH=0, page_fetches.NEEDS_BROWSER). Not a
+    # failure of the site and not one of the fleet, but a gap a person sees
+    # as boards whose postings never get checked, so it is said rather than
+    # left to look like silence. One alert for the set, since it is one
+    # decision about the fleet, not one per board.
+    # Only a posting no fetch has read since: in a fleet where other hosts
+    # run the browser, those read most of what a small host left.
+    rows = db.query(
+        """
+        SELECT j.source, count(DISTINCT f.url) AS postings
+        FROM page_fetches f JOIN jobs j ON j.url = f.url
+        WHERE f.created_at > now() - interval '24 hours' AND f.method = %(needs_browser)s
+          AND NOT EXISTS (SELECT 1 FROM page_fetches later
+                          WHERE later.url = f.url AND later.id > f.id
+                            AND later.status = 'passed')
+        GROUP BY 1 ORDER BY 2 DESC, 1
+        """,
+        {"needs_browser": page_fetches.NEEDS_BROWSER},
+    )
+    if not rows:
+        return []
+    total = sum(r["postings"] for r in rows)
+    named = ", ".join(f"{r['source']} ({r['postings']})" for r in rows[:10])
+    return [
+        {
+            "kind": "postings_need_browser",
+            "subject": "boards",
+            "severity": "warning",
+            "message": (
+                f"{total} postings from {len(rows)} boards are unread: the worker that "
+                f"fetched them in the last 24h runs without the browser: {named}"
+                f"{', ...' if len(rows) > 10 else ''}. Their pages are read only in a "
+                "browser, so nothing is checked against their text until a worker with "
+                "the memory for one runs it (JOBTRACKER_BROWSER_FETCH)."
+            ),
+            "detail": {"postings": {r["source"]: r["postings"] for r in rows}},
+        }
+    ]
 
 
 def _invalid_oauth_tokens() -> list[dict[str, Any]]:
@@ -492,8 +539,8 @@ def _whole_failed_batches(window: int) -> list[dict[str, Any]]:
 
 def _detect_sources() -> list[dict[str, Any]]:
     """The per-source comparisons: ATS text share, first-check verdict rates,
-    extraction failures concentrated on one host, and the batch failures that
-    close clean.
+    extraction failures concentrated on one host, postings left unread for
+    want of the browser, and the batch failures that close clean.
 
     A section rather than code inline in detect(), because inline is what it
     was and inline meant unprotected. The loop in detect() wrapped the four
@@ -511,6 +558,7 @@ def _detect_sources() -> list[dict[str, Any]]:
         *_ats_text_collapses({r["subject"] for r in resolvers}),
         *_verdict_rate_spikes(),
         *_failing_extractions(),
+        *_unread_without_browser(),
         *_invalid_oauth_tokens(),
         *_parked_batches(),
         *_whole_failed_batches(window),

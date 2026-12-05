@@ -10,7 +10,7 @@ import datetime
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import db, source_selection
+from api import db, fetching, source_selection
 from api.auth import AuthedUser, require_user
 from api.board import visibility
 from api.models import SourcesPut
@@ -155,10 +155,18 @@ class Source(BaseModel):
     enabled: bool
     groups: list[str]
     kind: str
+    # Its postings are read only by the browser (BoardFormat.text_needs_browser):
+    # with `browser` false on the list, they are listed and never read, so
+    # nothing can be checked against their text.
+    text_needs_browser: bool
 
 
 class SourceList(BaseModel):
+    """`browser` is whether this instance runs the browser fetch tier on any
+    live worker (api.fetching.browser_available)."""
+
     sources: list[Source]
+    browser: bool
 
 
 @router.get("/sources")
@@ -193,7 +201,8 @@ def list_sources(user: AuthedUser = Depends(require_user)) -> SourceList:
     # show a wall of slugs.
     for r in rows:
         r["kind"] = boards.kind(r["listings_url"])
-    return SourceList(sources=[Source(**r) for r in rows])
+        r["text_needs_browser"] = r["kind"] in boards.TEXT_NEEDS_BROWSER
+    return SourceList(sources=[Source(**r) for r in rows], browser=fetching.browser_available())
 
 
 class SourcesPatch(BaseModel):

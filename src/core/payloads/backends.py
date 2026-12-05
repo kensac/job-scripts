@@ -211,6 +211,24 @@ def from_env(max_connections: int = MAX_CONNECTIONS, timeout: float | None = Non
 
     `timeout` bounds each connect and socket read and disables retries,
     for a caller with a time budget of its own to keep."""
+    s3 = _s3_settings()
+    if s3["BUCKET"]:
+        return s3_from_env(max_connections, timeout)
+    if any(s3.values()):
+        raise ValueError(f"{_S3}BUCKET is unset while other {_S3}* settings are set")
+    return directory_from_env()
+
+
+def directory_from_env() -> FilesystemObjects:
+    """The directory JOBTRACKER_DATA_DIR names, whether or not a bucket is
+    configured too (api.payload_moves copies between the two)."""
+    root = os.environ.get("JOBTRACKER_DATA_DIR", "").strip()
+    if not root:
+        raise ValueError(f"neither {_S3}BUCKET nor JOBTRACKER_DATA_DIR is set")
+    return FilesystemObjects(Path(root))
+
+
+def _s3_settings() -> dict[str, str]:
     s3 = {
         "BUCKET": os.environ.get("JOBTRACKER_S3_BUCKET", ""),
         "ENDPOINT": os.environ.get("JOBTRACKER_S3_ENDPOINT", ""),
@@ -219,14 +237,14 @@ def from_env(max_connections: int = MAX_CONNECTIONS, timeout: float | None = Non
         "SECRET_ACCESS_KEY": os.environ.get("JOBTRACKER_S3_SECRET_ACCESS_KEY", ""),
         "ADDRESSING_STYLE": os.environ.get("JOBTRACKER_S3_ADDRESSING_STYLE", ""),
     }
-    s3 = {name: value.strip() for name, value in s3.items()}
+    return {name: value.strip() for name, value in s3.items()}
+
+
+def s3_from_env(max_connections: int = MAX_CONNECTIONS, timeout: float | None = None) -> S3Objects:
+    """The bucket the JOBTRACKER_S3_* settings name."""
+    s3 = _s3_settings()
     if not s3["BUCKET"]:
-        if any(s3.values()):
-            raise ValueError(f"{_S3}BUCKET is unset while other {_S3}* settings are set")
-        root = os.environ.get("JOBTRACKER_DATA_DIR", "").strip()
-        if not root:
-            raise ValueError(f"neither {_S3}BUCKET nor JOBTRACKER_DATA_DIR is set")
-        return FilesystemObjects(Path(root))
+        raise ValueError(f"{_S3}BUCKET is unset")
     # Explicit credentials prevent an accidental fallback to another
     # account through the SDK credential discovery chain.
     if not s3["ACCESS_KEY_ID"] or not s3["SECRET_ACCESS_KEY"]:

@@ -58,11 +58,10 @@ refuses the pull too, so a row that reached the table another way fails on
 the failure path and ends on the `sources_switched_off` list. Before that
 check, 884 Lever and Ashby sources inserted by hand on 2026-09-12 pulled
 "successfully" for seven weeks and stored 71,070 postings with no company,
-which leaves a posting with no company link to open it by. A posting stored
-with an empty company takes the company of the next pull that lists it
-(`catalog.upsert_postings` replaces only an empty company or title, or an
-upload's), so a board fixed to name its company names its postings on its
-next pull.
+which leaves a posting with no company link to open it by.
+`tools/fill_board_companies.py` named them from the catalog's other postings
+on the same board and filled their postings through
+`catalog.fill_source_company`, which writes only empty values.
 
 `source_title_patterns_enabled` is the fleet-wide admission switch. When true,
 only titles matching a source's pattern enter `jobs`. When false, every fetched
@@ -115,8 +114,8 @@ one row (`GET /admin/sources/{name}`) carries it. At 1,732 sources the pattern
 was more than half of a 1.8 MB body, and only the edit form reads it.
 
 `api.routers.source_admin` assembles the routes in
-`api.routers.source_management` in this order: listing, the starter catalog,
-catalog writes, bulk switches and title screening. `listing.py` owns the names, counts and full
+`api.routers.source_management` in this order: listing, catalog writes, bulk
+switches and title screening. `listing.py` owns the names, counts and full
 ledger shapes. `catalog.py` owns single-source validation and writes, including
 the dependency check and managed-board revision when deleting.
 `bulk_switch.py` selects rows by format, bundle and explicit name, then writes
@@ -124,19 +123,6 @@ the source rows themselves. `title_screening.py` previews a candidate against
 current catalog and screened listings and reads screened rows. Keep source format derived from the
 listings URL, not stored as another source field. Keep the title pattern out
 of the full ledger, and include it on the single-source edit read.
-
-**A new instance starts from the starter catalog, not from a migration.**
-`source_management/starter_catalog.toml` lists public boards of well-known
-employers (name, company, listings URL), each already in the URL its format
-reduces its own pages to and each pulled by its reader before it was listed.
-`POST /admin/sources/starter-catalog` adds the boards no source reads yet
-through `catalog.insert_source`, the single create's own path, and puts every
-board the catalog reaches in the `Starter catalog` bundle; a board some
-source already reads, in any case, is left as it is, so the call is
-idempotent. `GET` on the same path says which boards are present. Before
-adding a row to the file, pull it with `boards.fetch_listings` and keep it
-only if it lists postings; `tests/test_starter_catalog.py` checks the file's
-shape and formats, not the boards, because tests make no network request.
 
 **A paged listing stops on the count its first page states.** Workday sends
 `total` on the first page only and 0 on every later one; a fetcher that re-reads
@@ -243,12 +229,12 @@ the employer) and is authoritative (2026-11-28):
 | `gusto` | `https://jobs.gusto.com/boards/<slug>-<board uuid>` | the standard library, which its Cloudflare serves | one page; an empty board says so | static page |
 | `trinet` | `https://app.trinethire.com/companies/<company number>/jobs` | nothing | one page; an empty board says so | static page |
 | `jobscore` | `https://careers.jobscore.com/jobs/<code>/feed.json` | nothing | one unpaged feed | listing |
-| `comeet` | `https://www.comeet.com/jobs/<slug>/<company uid>` | nothing; the page embeds its positions | one page | listing |
+| `comeet` | `https://www.comeet.com/jobs/<slug>/<company uid>` | nothing; the page embeds its positions | one page | browser |
 | `careerplug` | `https://<tenant>.careerplug.com/jobs` (or `apscareerportal.com`) | nothing | every page the first page's pager names, each as full as the first | static page |
 | `clearcompany` | `https://careers-api.clearcompany.com/v1/<site id>` | nothing | `totalCount` | listing |
 | `harri` | `https://gateway.harri.com/core/api/v1/profile/slug/<slug>` | the brand id the profile names | the search's `hits`, read in one request | browser |
 | `zoho` | `https://<tenant>.zohorecruit.com/recruit/v2/public/Job_Openings?pagename=<page>` | nothing | one unpaged reply | listing, or the page where a tenant sends a teaser |
-| `recruitcrm` | `https://recruitcrm.io/jobs/<page>` | the jobs page's `Origin` header | offsets to an empty page, no row twice | listing |
+| `recruitcrm` | `https://recruitcrm.io/jobs/<page>` | the jobs page's `Origin` header | offsets to an empty page, no row twice | browser |
 | `freshteam` | `https://<tenant>.freshteam.com/hire/widgets/jobs.json` | nothing | one unpaged reply | listing |
 | `paycor` | `https://recruitingbypaycor.com/career/CareerAtomFeed.action?clientId=<client id>` | nothing | one Atom feed | listing |
 | `talentlyft` | `https://<tenant>.talentlyft.com/` | the layout and theme the site names | one card fragment | page |
@@ -271,8 +257,8 @@ calls as the page does; every board needs its company and is authoritative
 
 | Kind | Listings URL | What the call needs | Text |
 |---|---|---|---|
-| `paycom` | `https://www.paycomonline.net/v4/ats/web.php/portal/<client key>/career-page` | the session token the page carries | static page (JSON-LD) |
-| `applicantpro` | `https://<tenant>.applicantpro.com/core/jobs/<domain id>` (or `isolvedhire.com`) | nothing | static page |
+| `paycom` | `https://www.paycomonline.net/v4/ats/web.php/portal/<client key>/career-page` | the session token the page carries | browser |
+| `applicantpro` | `https://<tenant>.applicantpro.com/core/jobs/<domain id>` (or `isolvedhire.com`) | nothing | browser |
 | `dayforce` | `https://jobs.dayforcehcm.com/<culture>/<client>/<site code>` | the site's CSRF token | listing |
 | `hirebridge` | `https://hbapi.hirebridge.com/careercenter/v2/GetJobListings?cid=<cid>` | nothing | listing |
 
@@ -673,6 +659,10 @@ with the same keys and bytes either way. A directory serves one machine only;
 `core.payloads.stores` records the store each process opens in
 `payload_stores` and refuses to start a process whose store disagrees with
 the instance's, so a second host cannot write payloads the first cannot read.
+`python -m api.payload_moves to-s3|to-directory` copies every object between
+the two, resumably, and its `--finish` pass records the move
+(`payload_stores.moved_to`): a reference naming the old store is then read
+from the new one (`stores.moved_into`), so no row is rewritten.
 Tests run on a directory store (conftest); a test that inspects or breaks the
 store uses `tests.payload_store_support`.
 `core.payloads.listings` owns listing fields stored inline or by reference.
@@ -1378,6 +1368,41 @@ A page fetch's `method` (`ats text`, `static`, `scraped`, and `listing text`
 for text a listing carried) is how the share
 each tier serves is read, so the engine can be switched in config and judged
 from `page_fetches` rather than assumed.
+
+**A host can run without the browser, and a page it would have needed one
+for is recorded as such.** `JOBTRACKER_BROWSER_FETCH=0` in a host's
+environment (`core.env.BROWSER_FETCH`) is for a host without the memory for a
+headless Chrome: it never starts one, for the page fetch or the board
+resolver's render. It is the host's fact, like its task slots, so it is not
+an `app_config` row; each worker reports it in `worker_status.browser`, and
+`api.fetching.browser_available` reads whether any live worker runs it. Such
+a host tries the static tier whatever `fetch_engine` says, and where that
+declines it writes a failed fetch with method `needs browser`
+(`page_fetches.NEEDS_BROWSER`) instead of rendering. That row never counts
+toward giving up on the posting, and parks it only on hosts without the
+browser (`FETCH_STREAK`'s `misses` against its `failures`), so they do not ask
+the cheap tiers every cycle while a host with the browser reads it at its
+next pass. It spends none of the host's `fetch_host_limits` allowance. Ingest
+counts it as `needs_browser`, not `fetch_failed`, so a host with the tier off
+is not read as a blocked address; `extraction_failing` and `/admin/failures`
+leave it out; `postings_need_browser` names the boards whose postings are
+still unread; and the posting's path says it waits for the browser. The
+report in `worker_status` holds only while `browser_release` is the worker's
+`release`, so a host rolled back to an image that always ran the browser
+counts as running it.
+
+A format whose postings only the browser reads declares it
+(`BoardFormat.text_needs_browser`, `boards.TEXT_NEEDS_BROWSER`): its rows
+carry no text, no resolver answers it, and its posting page is a shell. Every
+text of its postings in the 60 days to 2026-12-05 came from the browser.
+Both source lists carry the flag per board and `browser` for the fleet, so a
+board that a fleet without the browser can list but never read says so.
+
+No task kind needs the browser on its own: ingest, verification, the content
+backfill and filter runs all fetch through every tier, so the kind filters
+cannot route browser work to the hosts that have one. A host without it
+records what it could not read, and the hosts with it read that at the next
+try.
 
 ## A host that blocks bursts is drip-fed, not pulled off
 
