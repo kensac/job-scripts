@@ -29,20 +29,27 @@ def _queue_alerts():
     return {(a["kind"], a["subject"]) for a in health._detect_queue()}
 
 
-def test_an_idle_worker_beside_old_pending_work_is_a_stall_and_a_busy_one_is_not():
+def _stalls():
+    return {
+        (a["kind"], a["subject"]) for a in health._detect_fleet() if a["kind"] == "queue_stalled"
+    }
+
+
+def test_an_idle_worker_beside_old_pending_work_is_a_stall_and_a_busy_one_is_not(set_config):
+    set_config("fleet_mode", "on")
     _worker("idle-fresh", idle=True)
     _worker("busy", idle=False)
     # Gone, not idle: the reaper's problem, not this detector's.
     _worker("idle-stale", idle=True, seen_minutes_ago=30)
-    assert _queue_alerts() == set()
+    assert _stalls() == set()
     _pending("classify_mail", 3)
     # Three minutes is one poll's worth of latency, not a stall.
-    assert _queue_alerts() == set()
+    assert _stalls() == set()
     _pending("classify_mail", 15)
-    assert _queue_alerts() == {("queue_stalled", "idle-fresh")}
+    assert _stalls() == {("queue_stalled", "idle-fresh")}
     # The threshold is persisted config, not a constant.
     db.execute("UPDATE app_config SET value = '30' WHERE key = 'queue_stall_minutes'")
-    assert _queue_alerts() == set()
+    assert _stalls() == set()
 
 
 def test_the_fleet_and_queue_views_agree_on_which_workers_are_alive(client, admin_headers):
@@ -185,7 +192,9 @@ def test_queue_gauges_read_zero_for_a_kind_that_drained():
     assert metrics.OLDEST_PENDING_AGE_BY_KIND.labels("classify_mail")._value.get() == 0
 
 
-def test_the_two_thresholds_are_admin_config(client, admin_headers):
+def test_the_two_thresholds_are_admin_config(client, admin_headers, set_config):
+    # queue_stall_minutes judges one worker against the others: a fleet key.
+    set_config("fleet_mode", "on")
     cfg = client.get("/v1/admin/config", headers=admin_headers).json()["config"]
     assert (cfg["queue_stall_minutes"], cfg["ingest_backlog_cycles"]) == (10, 2)
     r = client.put(

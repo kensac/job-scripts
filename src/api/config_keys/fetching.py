@@ -87,6 +87,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # pulls: one address's good pull that recent still shows the board is up.
     "ingest_other_address_days": ConfigKey(
         section="Fetching",
+        fleet=True,
         default=30,
         value_type=PositiveInt,
         help="Days back another address's good pull of a board still shows the board is up. "
