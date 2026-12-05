@@ -81,7 +81,9 @@ def deprecated(
     deprecated) and `Sunset` (RFC 8594, the first day it may stop
     answering). The schema marks the operation `deprecated` and carries
     `x-sunset`, which the breaking-change check in CI reads (removing the
-    route before that day fails it), and `x-replaced-by`. No `Link` names the
+    route before that day fails it; after, it needs the
+    `changelog:breaking-change` label, as any removal does), and
+    `x-replaced-by`. No `Link` names the
     replacement: behind the web app's `/api` proxy a path the API writes
     resolves against the wrong root.
 
