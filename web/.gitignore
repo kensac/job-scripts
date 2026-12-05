@@ -1,0 +1,12 @@
+/node_modules
+/.next/
+/.next-*/
+/out/
+/coverage
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+# The repository's Python ignores name `lib/` and `build/` at any depth.
+!lib/
+!/lib/**

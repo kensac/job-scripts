@@ -1,0 +1,57 @@
+# Two copies of the job surfaces
+
+The tracker, the admin and the public lists exist in two places until the
+portfolio copy is retired:
+
+- the `personal-portfolio` repository, under `app/(jobs)/` and `lib/jobs/`,
+  served from the owner's site;
+- this web app, `web/`, the product's own frontend.
+
+**A change to a job surface lands in both copies, in the same piece of
+work, until the portfolio copy is retired.** A change made in one copy only
+is half-built: the other copy keeps the old behaviour while looking current,
+and nothing but this rule catches it.
+
+## What may differ
+
+Every file here that came from the portfolio is one of:
+
+- **Mirrored.** Exactly the portfolio file put through `transform` in
+  `scripts/sync.mjs`: the surfaces move to this app's routes (`/job-tracker`
+  to `/`, `/job-scripts` to `/admin`, `/job-lists` to `/lists`), the browser's
+  API calls go to this origin's `/api/v1/*` under the base path, and the
+  result is formatted. Nothing else differs. Edit the portfolio file and pull
+  it, or make the same edit in both.
+- **Adapted.** Changed by hand for what this app does differently: identity
+  (the API's session cookie instead of Auth.js and a service token), routing
+  and the base path, and the values one deployment put in the portfolio. The
+  lock records a digest of the portfolio file each was adapted from.
+- **Own.** No portfolio counterpart (the API proxy, the identity modules,
+  telemetry, the scaffold).
+
+`sync-lock.json` lists the adapted and own files.
+
+## Checking drift
+
+With a checkout of the portfolio's main branch:
+
+```
+cd web
+npm run sync -- check ../../personal-portfolio
+```
+
+It reports a mirrored file that differs, a portfolio file with no copy here,
+an adapted file whose portfolio source changed since it was adapted, and a
+file here that is none of the three. It exits non-zero on any of them.
+
+To bring a portfolio change across:
+
+- a mirrored file: `npm run sync -- pull <portfolio> <web path>` (or no path
+  for every mirrored file);
+- an adapted file: port the change by hand, then
+  `npm run sync -- adapted <portfolio> <web path>` to record the source it
+  now matches;
+- a new file this app owns: `npm run sync -- own <web path>`.
+
+When a change starts here, make the same change in the portfolio file, and
+pull or re-record so `check` agrees.

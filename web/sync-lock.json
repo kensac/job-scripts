@@ -1,0 +1,9 @@
+{
+  "adapted": {
+    "app/admin/ui/theme-init.ts": {
+      "from": "app/(jobs)/job-scripts/ui/theme-init.ts",
+      "sha256": "5950afdb9a062b1d588b739014ac62cce93f96953a545b992e84ce8f5f6855bf"
+    }
+  },
+  "own": []
+}

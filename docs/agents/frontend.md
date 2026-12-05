@@ -1,8 +1,11 @@
 # User-visible surfaces
 
-The frontend lives in the `personal-portfolio` repository, under
-`app/job-tracker/` and `app/job-scripts/`. These are the standards a change to
-those surfaces must meet.
+The frontend is `web/` in this repository: the tracker at `/`, the
+administration at `/admin` and the public lists at `/lists`. A second copy
+runs in the `personal-portfolio` repository, under `app/(jobs)/`, until it is
+retired; a change to a job surface lands in both, and
+[web/SYNC.md](../../web/SYNC.md) says how to check the two agree. These are
+the standards a change to those surfaces must meet.
 
 They are recorded here rather than there so a feature can be specified
 completely from this repository: an API change and the surface that consumes

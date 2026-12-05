@@ -251,6 +251,30 @@ jobs:
           name: job-tracker-apply
           path: extension/.output/*.zip
           if-no-files-found: error
+
+  web:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm run lint
+        working-directory: web
+      - run: npm run typecheck
+        working-directory: web
+      - run: npm test
+        working-directory: web
+      - run: npm run build
+        working-directory: web
           include-hidden-files: true
 
   tests:
@@ -276,7 +300,7 @@ jobs:
   # `check` only ever comes from a run that judged the commit it started from.
   check:
     if: always()
-    needs: [gate, static, extension, tests]
+    needs: [gate, static, extension, web, tests]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -286,11 +310,13 @@ jobs:
           GATE_RESULT: ${{ needs.gate.result }}
           STATIC_RESULT: ${{ needs.static.result }}
           EXTENSION_RESULT: ${{ needs.extension.result }}
+          WEB_RESULT: ${{ needs.web.result }}
           TEST_RESULT: ${{ needs.tests.result }}
         run: |
           test "$GATE_RESULT" = success
           test "$STATIC_RESULT" = success
           test "$EXTENSION_RESULT" = success
+          test "$WEB_RESULT" = success
           test "$TEST_RESULT" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
