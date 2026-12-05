@@ -487,7 +487,8 @@ export interface paths {
          * @description The rows of the person's ranking nearest to one posting, less its
          *     copies (near text and the same job, core.recommendations.JobIdentity),
          *     nearest first. Another row however near is another job, so it is listed.
-         *     Refused with 409 EMBEDDINGS_OFF while postings cannot be embedded.
+         *     A person whose For you ranks nothing has no rows to list. Refused with
+         *     409 EMBEDDINGS_OFF while postings cannot be embedded.
          */
         get: operations["similar_postings_v1_user_jobs__job_id__similar_get"];
         put?: never;
@@ -515,8 +516,9 @@ export interface paths {
          *     embeddings) and calls no model, so it costs nothing but worker time.
          *     When it lands, the next read ranks with the new model as usual. One fit
          *     a person at a time: a second while one is queued or running is refused
-         *     with 409 FIT_RUNNING and that task's id; none while postings cannot be
-         *     embedded (409 EMBEDDINGS_OFF).
+         *     with 409 FIT_RUNNING and that task's id; none for a person whose For you
+         *     ranks nothing (409 FOR_YOU_OFF) or while postings cannot be embedded
+         *     (409 EMBEDDINGS_OFF).
          */
         post: operations["rebuild_recommendations_v1_user_recommendations_rebuild_post"];
         delete?: never;
@@ -11798,6 +11800,8 @@ export interface components {
             page_info: components["schemas"]["PageInfo"];
             /** Total Count */
             total_count: number;
+            /** Scope */
+            scope: "software_data_ml" | null;
             model: components["schemas"]["TasteModel"] | null;
             /** Training */
             training: boolean;
@@ -12796,7 +12800,8 @@ export interface components {
          * SettingsPut
          * @description Partial settings update: omitted fields preserve their saved value.
          *
-         *     Null resets column_layout, ai_model and writing_style to their defaults.
+         *     Null resets column_layout, ai_model and writing_style to their defaults,
+         *     and sets for_you_scope to no scope (For you ranks nothing).
          *     Other fields retain their legacy null-as-omission behavior. Supplied
          *     objects replace the whole object; {} clears it, subject to the age cap
          *     when criteria are written. False is a saved value, not an omission.
@@ -12828,6 +12833,8 @@ export interface components {
             email_digest?: boolean | null;
             /** Writing Style */
             writing_style?: string | null;
+            /** For You Scope */
+            for_you_scope?: "software_data_ml" | null;
         };
         /**
          * Signals
@@ -14526,6 +14533,8 @@ export interface components {
             email_digest: boolean;
             /** Writing Style */
             writing_style: string | null;
+            /** For You Scope */
+            for_you_scope: "software_data_ml" | null;
             /** Has Byo Key */
             has_byo_key: boolean;
             /** Default Style */
@@ -14578,6 +14587,8 @@ export interface components {
             email_digest: boolean;
             /** Writing Style */
             writing_style: string | null;
+            /** For You Scope */
+            for_you_scope: "software_data_ml" | null;
             /** Has Byo Key */
             has_byo_key: boolean;
             /** Default Style */
