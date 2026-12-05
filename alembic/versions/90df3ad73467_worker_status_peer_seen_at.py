@@ -1,7 +1,7 @@
 """worker_status.peer_seen_at: when a worker last ran beside another
 
 Revision ID: 90df3ad73467
-Revises: b7e2c4a91f30
+Revises: 72db01cf475a
 Create Date: 2026-12-05 14:00:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 revision: str = "90df3ad73467"
-down_revision: Union[str, None] = "b7e2c4a91f30"
+down_revision: Union[str, None] = "72db01cf475a"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
