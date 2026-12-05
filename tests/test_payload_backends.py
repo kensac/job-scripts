@@ -14,7 +14,13 @@ import pytest
 from core.payloads import backends
 from core.payloads.backends import MARKER, FilesystemObjects, S3Objects
 from core.payloads.blob_parts import BlobPartStore
-from core.payloads.objects import PayloadRef, PayloadStore, PayloadUnavailable, put_values
+from core.payloads.objects import (
+    PayloadRef,
+    PayloadStore,
+    PayloadUnavailable,
+    payload_digest,
+    put_values,
+)
 
 
 def test_a_directory_store_round_trips_every_kind_of_payload(tmp_path):
@@ -23,9 +29,10 @@ def test_a_directory_store_round_trips_every_kind_of_payload(tmp_path):
     assert store.get(ref) == {"jobs": [1, 2]}
     refs = store.put_bundle({"a": "page a", "b": ["page", "b"]})
     assert store.get_member(refs["b"]) == ["page", "b"]
-    links = put_values({"x": 1, "y": 2}, store)
-    sha, size = links["x"]
-    assert store.get_digest_member(sha.hex(), size, "x", {}) == 1
+    member = payload_digest(1)
+    links = put_values({member: 1, payload_digest(2): 2}, store)
+    sha, size = links[member]
+    assert store.get_digest_member(sha.hex(), size, member, {}) == 1
     parts = BlobPartStore(store.objects)
     part = parts.put(uuid.uuid4(), 0, b"%PDF-1.7")
     assert parts.read(part) == b"%PDF-1.7"
