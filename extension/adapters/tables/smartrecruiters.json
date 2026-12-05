@@ -1,0 +1,122 @@
+{
+  "system": "smartrecruiters",
+  "label": "SmartRecruiters",
+  "pages": ["https://jobs.smartrecruiters.com/*/*"],
+  "apply": "a#st-apply[href*=\"/oneclick-ui/\"]",
+  "facts": [
+    { "fact": "first_name", "control": "spl-input#first-name-input >>> input" },
+    { "fact": "last_name", "control": "spl-input#last-name-input >>> input" },
+    { "fact": "email", "control": "spl-input#email-input >>> input" },
+    { "fact": "email", "control": "spl-input#confirm-email-input >>> input" },
+    {
+      "fact": "location",
+      "control": "[data-test=\"personal-info-location\"] spl-autocomplete >>> spl-input >>> input",
+      "picker": { "option": "[data-test=\"personal-info-location\"] spl-autocomplete >>> spl-select-option", "search": true }
+    },
+    {
+      "fact": "phone_country",
+      "control": "spl-phone-field >>> spl-select >>> button",
+      "picker": { "option": "spl-phone-field >>> spl-select-option", "chosen": ">>> spl-dropdown-item >>> [aria-selected=\"true\"]" }
+    },
+    { "fact": "phone", "control": "spl-phone-field >>> spl-input >>> input[type=\"tel\"]" },
+    { "fact": "linkedin", "control": "spl-input#linkedin-input >>> input" },
+    { "fact": "twitter", "control": "spl-input#twitter-input >>> input" },
+    { "fact": "website", "control": "spl-input#website-input >>> input" },
+    {
+      "fact": "resume",
+      "control": "spl-dropzone[data-test=\"resume-upload\"] >>> input[type=\"file\"]",
+      "shown": "spl-dropzone[data-test=\"resume-upload\"] >>> .c-spl-file-list-item-name"
+    }
+  ],
+  "entries": [
+    {
+      "fact": "experience",
+      "list": "oc-experience-entry",
+      "add": "oc-button[data-test=\"add-experience\"] spl-button >>> button",
+      "save": "oc-button[data-test=\"experience-save\"] spl-button >>> button",
+      "fields": {
+        "title": {
+          "control": "spl-autocomplete[data-test=\"job-title-autocomplete\"] >>> spl-input >>> input",
+          "picker": { "option": "spl-autocomplete[data-test=\"job-title-autocomplete\"] >>> spl-select-option", "search": true }
+        },
+        "company": {
+          "control": "spl-autocomplete[data-test=\"company-autocomplete\"] >>> spl-input >>> input",
+          "picker": { "option": "spl-autocomplete[data-test=\"company-autocomplete\"] >>> spl-select-option", "search": true }
+        },
+        "description": "oc-textarea[data-test=\"experience-description\"] spl-textarea >>> textarea",
+        "start": { "control": "oc-datepicker[data-test=\"experience-date-from\"] spl-date-field >>> spl-date-picker >>> input[aria-label=\"From\"]", "date": "YYYY-MM" },
+        "current": "oc-checkbox[data-test=\"experience-current\"] spl-checkbox >>> input[type=\"checkbox\"]",
+        "end": { "control": "oc-datepicker[data-test=\"experience-date-to\"] spl-date-field >>> spl-date-picker >>> input[aria-label=\"To\"]", "date": "YYYY-MM" }
+      }
+    },
+    {
+      "fact": "education",
+      "list": "oc-education-entry",
+      "add": "oc-button[data-test=\"add-education\"] spl-button >>> button",
+      "save": "oc-button[data-test=\"education-save\"] spl-button >>> button",
+      "fields": {
+        "school": {
+          "control": "spl-autocomplete[data-test=\"institution-autocomplete\"] >>> spl-input >>> input",
+          "picker": { "option": "spl-autocomplete[data-test=\"institution-autocomplete\"] >>> spl-select-option", "search": true }
+        },
+        "field": "oc-input[data-test=\"education-major\"] spl-input >>> input",
+        "degree": "oc-input[data-test=\"education-degree\"] spl-input >>> input",
+        "start": { "control": "oc-datepicker[data-test=\"education-date-from\"] spl-date-field >>> spl-date-picker >>> input[aria-label=\"From\"]", "date": "YYYY-MM" },
+        "end": { "control": "oc-datepicker[data-test=\"education-date-to\"] spl-date-field >>> spl-date-picker >>> input[aria-label=\"To\"]", "date": "YYYY-MM" }
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "[data-test=\"hiring-manager-message-container\"]",
+      "label": "[data-test=\"section-title\"]",
+      "control": "spl-textarea >>> textarea"
+    },
+    {
+      "box": "sr-screening-questions-form >>> [data-test=\"question-container\"]",
+      "label": "[slot=\"label-content\"]",
+      "control": "spl-autocomplete >>> spl-input >>> input",
+      "picker": { "option": "sr-screening-questions-form >>> spl-autocomplete >>> spl-select-option" },
+      "required": "[required]"
+    },
+    {
+      "box": "sr-screening-questions-form >>> [data-test=\"question-container\"]",
+      "label": "[slot=\"label-content\"]",
+      "choices": "spl-radio-group > spl-radio[role=\"radio\"]",
+      "required": "[required]"
+    },
+    {
+      "box": "sr-screening-questions-form >>> [data-test=\"question-container\"]",
+      "label": "[slot=\"label-content\"]",
+      "control": "spl-number-field >>> spl-input >>> input",
+      "required": "[required]"
+    },
+    {
+      "box": "sr-screening-questions-form >>> [data-test=\"question-container\"]",
+      "label": "[slot=\"label-content\"]",
+      "control": "spl-textarea >>> textarea",
+      "required": "[required]"
+    },
+    {
+      "box": "sr-screening-questions-form >>> [data-test=\"question-container\"]",
+      "label": "[slot=\"label-content\"]",
+      "control": "spl-input >>> input",
+      "required": "[required]"
+    },
+    {
+      "box": "sr-screening-questions-form >>> [data-test=\"question-container\"]",
+      "label": "[slot=\"label-content\"]",
+      "control": "spl-checkbox >>> input[type=\"checkbox\"]",
+      "required": "[required]"
+    },
+    {
+      "box": "oc-consent-decisions spl-checkbox, oc-no-policy-decision spl-checkbox",
+      "label": "[slot=\"label-content\"]",
+      "control": ">>> input[type=\"checkbox\"]",
+      "required": "[required]"
+    }
+  ],
+  "next": "oc-button[data-test=\"footer-next\"] spl-button >>> button",
+  "submit": "oc-button[data-test=\"footer-submit\"] spl-button >>> button",
+  "done": ["oc-success-page-content [data-test=\"success-page-confirmation\"]"]
+}

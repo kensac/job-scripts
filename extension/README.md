@@ -326,6 +326,11 @@ deployment does not update it.
   education and experience editors, one profile row per entry. Open the
   Application tab first: its link moves to another page, which would end a
   fill.
+- SmartRecruiters (`jobs.smartrecruiters.com/oneclick-ui/company/<company>/publication/<id>`):
+  the personal details, city and phone country pickers, resume, the
+  experience and education editors, and the screening page's lists, yes or
+  no choices, numbers, text and consents, all inside web components' shadow
+  roots. On the posting page the panel offers the link to the form.
 
 Forms embedded on an employer's own careers page in an iframe work
 too (Greenhouse's embed is one). An ATS that serves its careers site from
@@ -348,7 +353,7 @@ described in `adapters/table-format.js`, which also checks it: the build
 refuses a table with a problem. Every table's pull request says which public
 postings it was written from and verified on.
 
-Every other ATS under `adapters/recipes/` (SmartRecruiters, iCIMS,
+Every other ATS under `adapters/recipes/` (iCIMS,
 Jobvite, Rippling and the rest) is filled by `adapters/recipe.js` from
 converted tables that form tables are replacing: fields that know their
 fact, custom questions found by selector, and forms that span pages, advanced page by page up to the one
