@@ -13,6 +13,8 @@
 
 // A form table's marks are CSS selectors (`css`); a converted recipe's are
 // XPath (`marks`).
+import { selectAll } from "../adapters/select.js";
+
 export type Detector = { name: string; marks?: string[][]; css?: string[][] };
 
 /** True when every path of any one group finds a node. */
@@ -27,15 +29,9 @@ export function pageCarries(marks: string[][], doc: Document): boolean {
   }));
 }
 
-/** True when every selector of any one group matches. */
+/** True when every selector of any one group matches, as the table reader matches it. */
 export function pageMatches(groups: string[][], doc: Document): boolean {
-  return groups.some(group => group.length > 0 && group.every(selector => {
-    try {
-      return doc.querySelector(selector) !== null;
-    } catch (_) {
-      return false;
-    }
-  }));
+  return groups.some(group => group.length > 0 && group.every(selector => selectAll(selector, doc).length > 0));
 }
 
 export function detectReader(detectors: Detector[], doc: Document): string | null {

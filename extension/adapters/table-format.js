@@ -33,7 +33,8 @@
 //              label of one choice (relative to the choice input), and for
 //              a list that opens on click, `picker.option` (an option of
 //              the open list, anywhere on the page) and `picker.label` (its
-//              text, relative to the option)
+//              text, relative to the option); `required` is a selector
+//              inside the box that is there when the page asks for an answer
 //   next       the button that goes on to the form's next page
 //   submit     the form's own submit button
 //   done       what a submitted application shows: selectors, or {text}
@@ -62,8 +63,16 @@ export function tableProblems(table) {
   need(table.marks === undefined || (Array.isArray(table.marks) && table.marks.every(isTexts)), "marks are groups of selectors");
   for (const key of ["form", "open", "next", "submit"]) need(table[key] === undefined || isText(table[key]), `${key} is a selector`);
   need(isTexts(table.done) || (Array.isArray(table.done) && table.done.length > 0 && table.done.every((d) => isText(d) || isText(d?.text))), "done names what a submitted application shows");
+  const only = (object, keys, what) => {
+    for (const key of Object.keys(object && typeof object === "object" ? object : {})) need(keys.includes(key), `unknown key ${key} in ${what}`);
+  };
   need(Array.isArray(table.facts), "facts is a list");
-  for (const f of table.facts || []) need(isText(f?.fact) && isText(f?.control), `fact ${JSON.stringify(f?.fact)} has a fact and a control`);
+  for (const f of table.facts || []) only(f, ["fact", "control"], `fact ${f?.fact}`);
+  for (const e of table.entries || []) only(e, ["fact", "list", "add", "save", "fields"], `entries ${e?.fact}`);
+  for (const e of table.entries || []) for (const spec of Object.values(e?.fields || {})) if (typeof spec === "object") only(spec, ["control", "date"], `${e?.fact} field`);
+  for (const q of table.questions || []) only(q, ["box", "label", "control", "choices", "choice_label", "picker", "required"], "a question");
+  for (const q of table.questions || []) if (q?.picker) only(q.picker, ["option", "label"], "a picker");
+  for (const f of table.facts || []) need(isText(f?.fact) && /^[a-z_]+$/.test(f.fact) && isText(f?.control), `fact ${JSON.stringify(f?.fact)} has a fact and a control`);
   for (const e of table.entries || []) {
     need(e?.fact === "education" || e?.fact === "experience", "an entry section is education or experience");
     need(isText(e?.list) && isText(e?.add), `${e?.fact} has a list and an add control`);

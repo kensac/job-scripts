@@ -1,0 +1,64 @@
+{
+  "system": "workable",
+  "label": "Workable",
+  "pages": ["https://apply.workable.com/*"],
+  "form": "form[data-ui=\"application-form\"]",
+  "facts": [
+    { "fact": "first_name", "control": "input[name=\"firstname\"]" },
+    { "fact": "last_name", "control": "input[name=\"lastname\"]" },
+    { "fact": "email", "control": "input[name=\"email\"][type=\"email\"]" },
+    { "fact": "phone", "control": "input[name=\"phone\"][type=\"tel\"]" },
+    { "fact": "location", "control": "input[name=\"address\"]:not([aria-hidden=\"true\"])" },
+    { "fact": "resume", "control": "input[type=\"file\"][data-ui=\"resume\"]" }
+  ],
+  "entries": [
+    {
+      "fact": "education",
+      "list": "[data-ui=\"education\"] > ul > li",
+      "add": "[data-ui=\"education\"] button[data-ui=\"add-section\"]",
+      "save": "button[data-ui=\"save-section\"]",
+      "fields": {
+        "school": "input[name=\"school\"]",
+        "field": "input[name=\"field_of_study\"]",
+        "degree": "input[name=\"degree\"]",
+        "start": { "control": "input[name=\"start_date\"]", "date": "MM/YYYY" },
+        "end": { "control": "input[name=\"end_date\"]", "date": "MM/YYYY" }
+      }
+    },
+    {
+      "fact": "experience",
+      "list": "[data-ui=\"experience\"] > ul > li",
+      "add": "[data-ui=\"experience\"] button[data-ui=\"add-section\"]",
+      "save": "button[data-ui=\"save-section\"]",
+      "fields": {
+        "title": "input[name=\"title\"]",
+        "company": "input[name=\"company\"]",
+        "description": "textarea[name=\"summary\"]",
+        "start": { "control": "input[name=\"start_date\"]", "date": "MM/YYYY" },
+        "current": "input[type=\"checkbox\"][name=\"current\"]",
+        "end": { "control": "input[name=\"end_date\"]", "date": "MM/YYYY" }
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "[data-ui=\"section-fields\"] > div:not([data-ui])",
+      "label": "span[id$=\"_label\"]:not([id^=\"radio_label_\"]):not([id^=\"checkbox_label_\"])",
+      "control": "input[role=\"combobox\"]",
+      "picker": { "option": "ul[role=\"listbox\"] > li[role=\"option\"]", "label": "[data-role=\"option-label\"]" }
+    },
+    {
+      "box": "[data-ui=\"section-fields\"] > div:not([data-ui])",
+      "label": "span[id$=\"_label\"]:not([id^=\"radio_label_\"]):not([id^=\"checkbox_label_\"])",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]",
+      "choice_label": "span[id^=\"radio_label_\"], span[id^=\"checkbox_label_\"]"
+    },
+    {
+      "box": "[data-ui=\"section-fields\"] > div:not([data-ui])",
+      "label": "span[id$=\"_label\"]:not([id^=\"radio_label_\"]):not([id^=\"checkbox_label_\"])",
+      "control": "textarea, input[type=\"file\"]:not([data-ui=\"avatar\"]), input:not([type]):not([aria-hidden=\"true\"]), input[type=\"text\"]:not([aria-hidden=\"true\"]):not([role=\"combobox\"]), input[type=\"number\"], input[type=\"url\"]"
+    }
+  ],
+  "submit": "form[data-ui=\"application-form\"] button[type=\"submit\"][data-ui=\"apply-button\"]",
+  "done": [{ "text": "Your application has been submitted successfully." }, "form[data-ui=\"eeoc-form\"]"]
+}

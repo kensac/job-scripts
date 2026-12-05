@@ -1,6 +1,7 @@
 import { isStopped } from "../runtime/operation";
 import { alternatives } from "./alternatives";
 import { commitControl, until } from "./dom";
+import { selectAll } from "./select.js";
 // The reader for a form table (adapters/tables/<system>.json, format in
 // table-format.js). It finds the controls the table names, reads them as
 // fields for the resolver, and fills each the way the control itself takes
@@ -8,8 +9,11 @@ import { commitControl, until } from "./dom";
 // checked, a file input given the file, a list that opens on click opened
 // and its option clicked.
 
+// How long a step waits for the page: a list to open, an add to show its
+// editor, a save to close it. Past this the page did not do it.
 const ENTRY_WAIT_MS = 5000;
 const PICKER_WAIT_MS = 3000;
+const NO = /^(no|false|n|0)\b/i;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
@@ -17,40 +21,6 @@ export const clean = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 /** A url glob: `*` is any run of characters, everything else is literal. */
 export function globMatches(glob, url) {
   return new RegExp("^" + glob.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$").test(url);
-}
-
-// An open shadow root is on the element; a closed one only an extension can reach.
-function shadowOf(el) {
-  try {
-    return el.shadowRoot || globalThis.chrome?.dom?.openOrClosedShadowRoot?.(el) || null;
-  } catch (_) {
-    return null;
-  }
-}
-
-/**
- * Every element a selector matches under root, stepping into shadow roots at ` >>> `.
- * @param {string} selector
- * @param {ParentNode} [root]
- * @returns {Element[]}
- */
-export function selectAll(selector, root = document) {
-  /** @type {any[]} */
-  let scopes = [root];
-  for (const [i, part] of selector.split(" >>> ").entries()) {
-    const found = [];
-    for (const scope of scopes) {
-      const within = i === 0 ? scope : shadowOf(scope);
-      if (!within) continue;
-      try {
-        found.push(...within.querySelectorAll(part));
-      } catch (_) {
-        // A selector the page's engine rejects matches nothing.
-      }
-    }
-    scopes = found;
-  }
-  return [...new Set(scopes)];
 }
 
 const visible = (el) => !!el && (el.type === "file" || el.getClientRects().length > 0 || el.offsetParent !== null);
@@ -95,16 +65,22 @@ export function rowValue(key, row, spec) {
 
 // The words of a label, for matching an option the form spells its own way.
 const words = (s) => clean(s).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(" ").filter(Boolean);
-/** The option whose text is the value, then one that starts with it, then one holding all its words. */
+/**
+ * The option whose text is the value; else the shortest that begins with the
+ * value as a whole word ("Yes" takes "Yes, I am", never "Yesterday"); else
+ * the shortest holding every word of the value.
+ */
 export function matchOption(options, value, text) {
   const want = clean(value).toLowerCase();
   if (!want) return null;
   const named = options.map((el) => [el, clean(text(el)).toLowerCase()]);
-  const exact = named.find(([, t]) => t === want) || named.find(([, t]) => t.startsWith(want) || want.startsWith(t) && t.length > 1);
+  const exact = named.find(([, t]) => t === want);
   if (exact) return exact[0];
+  const shortest = (list) => list.sort((a, b) => a[1].length - b[1].length)[0]?.[0] ?? null;
+  const prefixed = named.filter(([, t]) => t.startsWith(want) && !/[a-z0-9]/.test(t.charAt(want.length)));
+  if (prefixed.length) return shortest(prefixed);
   const need = words(value);
-  const all = named.find(([, t]) => need.length > 0 && need.every((w) => words(t).includes(w)));
-  return all ? all[0] : null;
+  return shortest(named.filter(([, t]) => need.length > 0 && need.every((w) => words(t).includes(w))));
 }
 
 /**
@@ -154,17 +130,18 @@ export function createTableAdapter(table, context) {
     return true;
   }
   function choose(select, value) {
-    const option = matchOption([...select.options].filter((o) => o.value !== ""), value, (o) => o.text);
+    const options = [...select.options].filter((o) => o.value !== "");
+    const option = alternatives(value).map((want) => matchOption(options, want, (o) => o.text)).find(Boolean);
     if (!option) return false;
     select.value = option.value;
     select.dispatchEvent(new Event("input", events));
     select.dispatchEvent(new Event("change", events));
     return true;
   }
-  function check(input) {
-    // A click is what a person does, and the page's own handler sees it.
-    if (!input.checked) input.click();
-    return input.checked;
+  // A click is what a person does, and the page's own handler sees it.
+  function check(input, on = true) {
+    if (input.checked !== on) input.click();
+    return input.checked === on;
   }
   function upload(input, file) {
     if (!file) return false;
@@ -183,7 +160,7 @@ export function createTableAdapter(table, context) {
     const picker = field._picker;
     click(el);
     let options = [];
-    await until(operation, () => (options = selectAll(picker.option).filter(visible)).length > 0 || false);
+    await until(operation, () => (options = selectAll(picker.option).filter(visible)).length > 0, PICKER_WAIT_MS);
     const label = (o) => textOf(selectFirst(picker.label, o, true) || o);
     for (const want of alternatives(value)) {
       const option = matchOption(options, want, label);
@@ -207,6 +184,8 @@ export function createTableAdapter(table, context) {
   const required = (el) => el.required || el.getAttribute("aria-required") === "true";
   function controlKind(el, fact) {
     if (fact === "resume" || el.type === "file") return "file";
+    // One box to tick is a yes or no: ticked for yes, clear for no.
+    if (el.type === "checkbox" || el.getAttribute("role") === "checkbox") return "yesno";
     if (el.tagName === "TEXTAREA") return "long";
     if (el.tagName === "SELECT" || isPickerControl(el)) return "select";
     return "text";
@@ -290,10 +269,11 @@ export function createTableAdapter(table, context) {
   // ---- filling ----------------------------------------------------------------
   async function put(field, el, value, file) {
     if (field.kind === "file" || el.type === "file") return upload(el, file);
-    if (el.tagName === "SELECT") return choose(el, alternatives(value)[0] ?? "");
+    if (el.tagName === "SELECT") return choose(el, value);
     if (el.type === "checkbox" || el.type === "radio" || el.getAttribute("role") === "checkbox") {
-      if (el.type) return check(el);
-      if (el.getAttribute("aria-checked") !== "true") click(el);
+      const on = !NO.test(clean(value));
+      if (el.type) return check(el, on);
+      if ((el.getAttribute("aria-checked") === "true") !== on) click(el);
       return true;
     }
     if (field._picker) return pick(field, el, value);
@@ -311,42 +291,50 @@ export function createTableAdapter(table, context) {
     return took;
   }
 
-  // One entry per profile row: a new entry when the page shows fewer than
-  // the row needs, each mapped field the row has a value for, then save.
+  // One entry per profile row. A row the page already lists (its school or
+  // company in a saved entry) is left as it is. Otherwise the row takes an
+  // open editor not yet used, or the entry an add creates: the one that was
+  // not there before, wherever the page puts it (Workable opens its editor
+  // above the entries already saved). A control that already holds a value
+  // keeps it.
   async function fillEntries(field) {
     const spec = field._entry;
+    const controls = Object.values(spec.fields).map((c) => (typeof c === "string" ? c : c.control));
+    const editable = (entry) => controls.some((c) => selectFirst(c, entry, true));
     const rows = (context.profile[spec.fact] || []).filter((row) => row && (row.school || row.company));
-    let filled = false;
-    for (let i = 0; i < rows.length; i++) {
+    const used = new Set();
+    let wrote = false;
+    for (const row of rows) {
       await operation.checkpoint();
       const scope = root() || document;
-      let entry = selectAll(spec.list, scope)[i];
+      const name = clean(row.school || row.company).toLowerCase();
+      const entries = selectAll(spec.list, scope);
+      if (entries.some((e) => !editable(e) && textOf(e).toLowerCase().includes(name))) continue;
+      let entry = entries.find((e) => !used.has(e) && editable(e));
       if (!entry) {
-        // The entry an add makes is the one that was not there before,
-        // wherever the page puts it: Workable opens its editor above the
-        // entries already saved.
-        const before = new Set(selectAll(spec.list, scope));
+        const before = new Set(entries);
         const add = selectFirst(spec.add, scope);
         if (!add || add.disabled) break;
         click(add);
-        if (!(await until(operation, () => !!(entry = selectAll(spec.list, scope).find((el) => !before.has(el)))))) break;
+        if (!(await until(operation, () => !!(entry = selectAll(spec.list, scope).find((e) => !before.has(e))), ENTRY_WAIT_MS))) break;
       }
+      used.add(entry);
       for (const [key, control] of Object.entries(spec.fields)) {
-        const value = rowValue(key, rows[i], control);
+        const value = rowValue(key, row, control);
         if (value === null) continue;
         const el = selectFirst(typeof control === "string" ? control : control.control, entry, true);
-        if (el) await put({ kind: "text" }, el, value, null);
+        if (!el || ((el.tagName === "INPUT" || el.tagName === "TEXTAREA") && el.type !== "checkbox" && el.value)) continue;
+        wrote = (await put({ kind: "text" }, el, value, null)) || wrote;
       }
       if (spec.save) {
         const save = selectFirst(spec.save, entry);
         if (save) {
           click(save);
-          await until(operation, () => !save.isConnected || !visible(save));
+          await until(operation, () => !save.isConnected || !visible(save), ENTRY_WAIT_MS);
         }
       }
-      filled = true;
     }
-    return filled;
+    return wrote;
   }
 
   async function fill(field, value, file) {
@@ -373,7 +361,9 @@ export function createTableAdapter(table, context) {
     if (!el || !el.isConnected) return "";
     if (el.type === "file") return el.files?.[0]?.name || "";
     if (el.tagName === "SELECT") return el.value ? clean(el.selectedOptions[0]?.text) : "";
-    if (el.type === "checkbox" || el.type === "radio") return el.checked ? labelOf(el) : "";
+    if (el.type === "checkbox") return el.checked ? "Yes" : "";
+    if (el.getAttribute("role") === "checkbox") return el.getAttribute("aria-checked") === "true" ? "Yes" : "";
+    if (el.type === "radio") return el.checked ? labelOf(el) : "";
     return el.value || "";
   }
 

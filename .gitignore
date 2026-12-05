@@ -225,6 +225,7 @@ service_account_credentials.json
 !tsconfig.json
 !extension/package-lock.json
 !extension/adapters/recipes/*.json
+!extension/adapters/tables/*.json
 !extension/adapters/hosts.json
 !.superset/config.json
 extension/node_modules/

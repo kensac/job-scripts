@@ -32,6 +32,8 @@ test("the format refuses a table that names a fill method or an unknown row key"
   assert.ok(tableProblems({ ...base, entries: [{ fact: "education", list: "li", add: "button", fields: { university: "input" } }] }).length);
   assert.ok(tableProblems({ ...base, pages: ["http://x.example/*"] }).length);
   assert.ok(tableProblems({ ...base, entries: [{ fact: "education", list: "li", add: "b", fields: { start: { control: "input", date: "dd.mm" } } }] }).length);
+  assert.ok(tableProblems({ ...base, questions: [{ box: "div", label: "span", control: "input", method: "click" }] }).some(p => p.includes("unknown key method")));
+  assert.ok(tableProblems({ ...base, questions: [{ box: "div", label: "span", choices: "input", choise_label: "span" }] }).length);
 });
 
 test("dates take the table's format, and an ongoing entry has no end", () => {
@@ -58,6 +60,11 @@ test("an option matches by its text, then by a prefix, then by all its words", (
   assert.equal(matchOption(options, "Yes", text), "Yes, I am");
   assert.equal(matchOption(options, "science bachelor", text), "Bachelor of Science (BS)");
   assert.equal(matchOption(options, "Maybe", text), null);
+  // A shorter option that the value merely begins with is not the value.
+  assert.equal(matchOption(["No", "Prefer not to say", "Non-binary"], "Nonbinary", text), null);
+  assert.equal(matchOption(["India", "Indonesia"], "Indiana", text), null);
+  assert.equal(matchOption(["Yesterday", "Yes, I am", "Yes"], "yes", text), "Yes");
+  assert.equal(matchOption(["Yesterday", "Yes, I am willing"], "yes", text), "Yes, I am willing");
 });
 
 // apply.workable.com/new-flyer/j/49F002D7B3/apply/ as served on 2026-12-05,
@@ -176,6 +183,46 @@ test("each profile row fills the entry its add created, wherever the page puts i
   page.operation.finish();
   assert.deepEqual([...list.children].map(li => li.textContent), ["Analyst at Globex", "Engineer at Acme"]);
   assert.equal(adapter.current(field!), "2 entries");
+  page.close();
+});
+
+test("a single box is a yes or no, a select takes any alternative, and an entry already listed is left alone", async () => {
+  const demo = {
+    system: "demo", label: "Demo", pages: ["https://demo.example/*"], done: ["#ok"],
+    facts: [{ fact: "degree", control: "select#degree" }],
+    questions: [{ box: "div.q", label: "label", control: "input, select" }],
+    entries: [{ fact: "education", list: "#schools > li", add: "#add", fields: { school: "input.school" } }],
+  };
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body>' +
+    '<select id="degree"><option value="">Select</option><option value="b">Bachelor of Science</option></select>' +
+    '<div class="q"><label for="news">Email me about new jobs</label><input type="checkbox" id="news" name="news"></div>' +
+    '<ul id="schools"><li>State University, 2022</li></ul><button id="add">Add</button></body></html>');
+  let added = 0;
+  page.document.getElementById("add")!.addEventListener("click", () => added++);
+  page.context.profile = { education: [{ school: "State University" }] };
+  const adapter = createTableAdapter(demo, page.context)!;
+  const fields = await adapter.read();
+  const news = byLabel(fields, "Email me about new jobs");
+  assert.equal(news.kind, "yesno");
+  page.operation.start();
+  assert.equal(await adapter.fill(news, "Yes", null), true);
+  assert.equal(adapter.current(news), "Yes");
+  assert.equal(await adapter.fill(news, "No", null), true);
+  assert.equal(adapter.current(news), "");
+  const degree = fields.find(f => f.fact === "degree")!;
+  assert.equal(await adapter.fill(degree, "BS | Bachelor of Science", null), true);
+  assert.equal(adapter.current(degree), "Bachelor of Science");
+  // The page lists the profile's only school already: nothing is added or written.
+  assert.equal(await adapter.fill(fields.find(f => f.fact === "education")!, "1 entries", null), false);
+  assert.equal(added, 0);
+  page.operation.finish();
+  page.close();
+});
+
+test("a mark may step into a shadow root, on the employer's page as in the reader", () => {
+  const page = jsdomPage("https://careers.employer.example/apply", "<!doctype html><html><body><acme-apply></acme-apply></body></html>");
+  page.document.querySelector("acme-apply")!.attachShadow({ mode: "open" }).innerHTML = '<form id="apply"></form>';
+  assert.equal(detectReader([{ name: "acme", css: [["acme-apply >>> form#apply"]] }], page.document), "acme");
   page.close();
 });
 
