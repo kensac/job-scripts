@@ -24,9 +24,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         kind="groups",
         help="Authentik groups whose members may connect a mailbox.",
     ),
-    # Off on a new instance: a published board's list is then read only by
-    # signed-in administrators, and nothing is served to the open web until
-    # its owner says so. Publishing a board stays its own choice either way.
+    # Off on a new instance: nothing is served to the open web until its
+    # owner says so, and while it is off nobody reads a published board's
+    # list. Publishing a board stays its own choice either way.
     "public_job_lists_enabled": ConfigKey(
         section="Access",
         default=False,

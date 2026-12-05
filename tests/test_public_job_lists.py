@@ -34,6 +34,7 @@ def test_an_instance_that_serves_no_lists_refuses_every_public_route(
     ):
         assert response.status_code == 404
         assert response.json()["detail"]["code"] == "PUBLIC_LISTS_OFF"
+        assert response.headers["cache-control"] == "no-store"
     assert db.query_one("SELECT count(*) AS n FROM job_list_feedback")["n"] == 0
     assert db.query_one("SELECT count(*) AS n FROM reports")["n"] == 0
     listed = client.get("/v1/admin/managed-boards", headers=admin_headers).json()

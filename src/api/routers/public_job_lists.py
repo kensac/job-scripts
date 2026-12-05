@@ -35,7 +35,14 @@ def require_public_lists() -> None:
     (`public_job_lists_enabled`). The code tells a visitor's page that the
     instance publishes nothing, which an unknown slug's NOT_FOUND does not."""
     if not db.get_config("public_job_lists_enabled"):
-        raise refuse(404, "PUBLIC_LISTS_OFF", "this instance does not publish job lists")
+        # Not cached, like the unknown-list refusals: turning lists on must
+        # serve them at once.
+        raise refuse(
+            404,
+            "PUBLIC_LISTS_OFF",
+            "this instance does not publish job lists",
+            headers={"Cache-Control": "no-store"},
+        )
 
 
 router = APIRouter(
