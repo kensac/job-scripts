@@ -174,9 +174,13 @@ class Flow:
     verifier: str
     return_to: str
     link_user_id: int | None
+    # A built-in invitation's token, carried to the account it creates.
+    invite: str | None = None
 
 
-def new_flow(provider: Provider, *, return_to: str, link_user_id: int | None) -> Flow:
+def new_flow(
+    provider: Provider, *, return_to: str, link_user_id: int | None, invite: str | None = None
+) -> Flow:
     return Flow(
         provider=provider.id,
         state=secrets.token_urlsafe(32),
@@ -185,6 +189,7 @@ def new_flow(provider: Provider, *, return_to: str, link_user_id: int | None) ->
         verifier=secrets.token_urlsafe(64),
         return_to=return_to,
         link_user_id=link_user_id,
+        invite=invite,
     )
 
 

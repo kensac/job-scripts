@@ -116,6 +116,28 @@ class AccessToken(Base):
     revoked_at: Mapped[datetime.datetime | None] = mapped_column()
 
 
+class Invite(Base):
+    """An administrator's invitation to an email address
+    (api.accounts.invites). The sha256 of the token is kept; the link is
+    shown once and mailed."""
+
+    __tablename__ = "invites"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    email: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[bytes] = mapped_column(BYTEA, unique=True)
+    created_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    expires_at: Mapped[datetime.datetime] = mapped_column()
+    used_at: Mapped[datetime.datetime | None] = mapped_column()
+    used_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    revoked_at: Mapped[datetime.datetime | None] = mapped_column()
+
+
 class AuthAttempt(Base):
     """One sign-in or signup attempt through /v1/auth, which the per-account
     and per-address limits count. `email` is as submitted, lowercased,

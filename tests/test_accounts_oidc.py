@@ -14,7 +14,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from api import admin_groups, db, instance
+from api import admin_groups, db, instance, mail
 from api.accounts import oidc, sessions
 from api.app import app
 from tests.auth_support import auth_headers
@@ -101,7 +101,7 @@ def _set(key: str, value) -> None:
     )
 
 
-def _sign_in(browser, idp, *, return_to="/board", link=False, state=None):
+def _sign_in(browser, idp, *, return_to="/board", link=False, state=None, invite=None):
     if link:
         csrf = browser.get("/v1/auth/session").json()["csrf_token"]
         started = browser.post(
@@ -110,7 +110,8 @@ def _sign_in(browser, idp, *, return_to="/board", link=False, state=None):
         assert started.status_code == 200, started.text
         location = started.json()["authorization_url"]
     else:
-        started = browser.get("/v1/auth/oidc/idp/start", params={"return_to": return_to})
+        params = {"return_to": return_to} | ({"invite": invite} if invite else {})
+        started = browser.get("/v1/auth/oidc/idp/start", params=params)
         assert started.status_code == 303, started.text
         location = started.headers["location"]
     query = parse_qs(urlsplit(location).query)
@@ -370,3 +371,19 @@ def test_a_provider_no_longer_configured_does_not_count_as_a_way_in(web_owner, i
     password_id = next(n["id"] for n in nodes if n["kind"] == "password")
     resp = web_owner.delete(f"/v1/auth/identities/{password_id}", headers=csrf)
     assert resp.status_code == 409
+
+
+def test_an_invite_admits_a_new_person_through_a_provider(web_owner, idp, monkeypatch):
+    monkeypatch.setattr(mail, "configured", lambda: False)
+    csrf = {"X-CSRF-Token": web_owner.get("/v1/auth/session").json()["csrf_token"]}
+    created = web_owner.post(
+        "/v1/admin/invites", json={"email": "invited@example.test"}, headers=csrf
+    ).json()
+    token = created["invite_url"].split("invite=", 1)[1]
+    idp.claims = {"sub": "invited", "email": "invited@example.test"}
+    assert _error(_sign_in(_browser(), idp)) == "SIGNUPS_DISABLED"
+    done = _sign_in(_browser(), idp, invite=token)
+    assert done.headers["location"] == f"{PUBLIC}/board"
+    assert db.query_one("SELECT used_by FROM invites")["used_by"] is not None
+    idp.claims = {"sub": "someone-else"}
+    assert _error(_sign_in(_browser(), idp, invite=token)) == "INVITE_INVALID"

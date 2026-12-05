@@ -36,6 +36,9 @@ class SignupBody(BaseModel):
     email: str = Field(min_length=3, max_length=320, pattern=_EMAIL)
     password: NewPassword
     name: str = Field(default="", max_length=200)
+    # A built-in invitation's token (api.accounts.invites), from the link's
+    # `?invite=`. It admits this address while signups are closed.
+    invite: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class LoginBody(BaseModel):
@@ -124,9 +127,16 @@ def signup(body: SignupBody, request: Request, response: Response) -> SignupResu
                 password_hash=passwords.hash_password(body.password),
             ),
             admitted=bool(db.get_config("signups_enabled")),
+            invite=body.invite,
         )
     except accounts.SignupsClosed:
         raise refuse(403, "SIGNUPS_DISABLED", "new signups are by invite only") from None
+    except accounts.InviteInvalid:
+        raise refuse(
+            403,
+            "INVITE_INVALID",
+            "this invitation is used, expired, revoked, or for another address",
+        ) from None
     except accounts.IdentityTaken:
         if not mailing:
             raise refuse(409, "EMAIL_TAKEN", "an account already uses this email") from None
@@ -135,13 +145,14 @@ def signup(body: SignupBody, request: Request, response: Response) -> SignupResu
             mail.send_signup_attempt_notice(email, mail_links.issue(existing["id"], "reset"))
         return SignupResult(status="verify_email", session=None)
     attempts.succeeded(attempt)
-    if mailing and not created.first:
+    if mailing and not created.first and not created.email_verified:
         mail.send_email_verification(email, mail_links.issue(created.identity_id, "verify"))
         return SignupResult(status="verify_email", session=None)
     if mailing:
         # The administrator of a fresh instance is signed straight in: there
         # is nobody yet to protect an address from, and a relay that turns out
         # to be wrong would otherwise lock them out of the instance they run.
+        # (An invited address is too; the invite already verified it.)
         db.execute(
             "UPDATE user_identities SET email_verified_at = now() WHERE id = %s",
             (created.identity_id,),

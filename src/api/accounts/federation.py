@@ -56,7 +56,7 @@ def _groups(provider: Provider, claims: Claims, current: list[str]) -> list[str]
 
 
 def sign_in(
-    provider: Provider, claims: Claims, *, link_user_id: int | None, invited: bool = False
+    provider: Provider, claims: Claims, *, link_user_id: int | None, invite: str | None = None
 ) -> SignedIn:
     if provider.user_group and (claims.groups is None or provider.user_group not in claims.groups):
         raise Refused("NOT_IN_USER_GROUP", f"{provider.name} does not admit you to this instance")
@@ -77,7 +77,7 @@ def sign_in(
         )
         user_id = proxied["user_id"] if proxied else None
     if user_id is None:
-        return _create(provider, claims, invited=invited)
+        return _create(provider, claims, invite=invite)
     with db.transaction():
         db.execute(
             "INSERT INTO user_identities (user_id, kind, issuer, subject, last_used_at) "
@@ -98,11 +98,10 @@ def sign_in(
     return SignedIn(user_id=user_id, created=False)
 
 
-def _create(provider: Provider, claims: Claims, *, invited: bool) -> SignedIn:
+def _create(provider: Provider, claims: Claims, *, invite: str | None) -> SignedIn:
     groups = _groups(provider, claims, []) or []
     admitted = (
-        invited
-        or bool(db.get_config("signups_enabled"))
+        bool(db.get_config("signups_enabled"))
         or bool(provider.user_group)
         or auth.may_enter_while_closed(groups)
     )
@@ -119,9 +118,12 @@ def _create(provider: Provider, claims: Claims, *, invited: bool) -> SignedIn:
             # that subject, and a proxy identity, so a proxied request by the
             # same person reaches this row.
             sub=claims.subject if provider.proxy_subjects else None,
+            invite=invite,
         )
     except accounts.SignupsClosed:
         raise Refused("SIGNUPS_DISABLED", "new signups are by invite only") from None
+    except accounts.InviteInvalid:
+        raise Refused("INVITE_INVALID", "this invitation is used, expired or revoked") from None
     except accounts.IdentityTaken:
         # Another sign-in by the same person won the race: they exist now.
         return sign_in(provider, claims, link_user_id=None)
