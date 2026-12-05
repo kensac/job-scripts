@@ -1,6 +1,6 @@
 export PYTHONPATH := src
 
-.PHONY: sync check web api-client prose migrations-check lint fmt types coverage test test-par dev-api dev-worker dev-headers testdb-up testdb-down testdb-url corpus profile profile-check schema migrate migration
+.PHONY: sync check web api-client api-compat prose migrations-check lint fmt types coverage test test-par dev-api dev-worker dev-headers testdb-up testdb-down testdb-url corpus profile profile-check schema migrate migration
 
 sync:           ## install exactly the lockfile into .venv (then activate it)
 	uv sync --frozen
@@ -90,6 +90,17 @@ test:           ## run the test suite
 
 test-par:       ## run the python suite across cores (one database per worker)
 	pytest -q -n auto tests
+
+# A breaking change to the contract against API_BASE (docs/api-versioning.md).
+# Needs oasdiff on PATH or named by OASDIFF. CI runs it on pull requests,
+# where the changelog:breaking-change label lets a deliberate one through.
+# The default base is where this branch left main, not main's tip: main may
+# since have gained what this branch lacks, which would read as a removal.
+OASDIFF ?= oasdiff
+API_BASE ?= $(shell git merge-base HEAD origin/main 2>/dev/null)
+api-compat:     ## fail on a breaking change to openapi.json against API_BASE (needs oasdiff)
+	@test -n "$(API_BASE)" || { echo 'No merge base with origin/main: name one with API_BASE=<revision>.'; exit 2; }
+	python -m tools.api_compat --base $(API_BASE) --oasdiff $(OASDIFF) $(ARGS)
 
 # Written through a temporary file, so a failed export leaves the committed
 # openapi.json in place rather than an empty one. CI's auto-fix runs this.
