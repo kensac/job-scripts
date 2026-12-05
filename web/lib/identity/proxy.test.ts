@@ -14,6 +14,8 @@ describe('upstreamRequestHeaders', () => {
     'accept-encoding': 'gzip',
     'if-none-match': '"v1"',
     'x-forwarded-for': '203.0.113.9',
+    'x-csrf-token': 'c1',
+    origin: 'https://tracker.example',
     host: 'tracker.example',
   })
 
@@ -27,6 +29,8 @@ describe('upstreamRequestHeaders', () => {
     expect(h.get('x-forwarded-for')).toBe('203.0.113.9')
     expect(h.get('x-forwarded-host')).toBe('tracker.example')
     expect(h.get('x-forwarded-proto')).toBe('https')
+    expect(h.get('origin')).toBe('https://tracker.example')
+    expect(h.get('x-csrf-token')).toBe('c1')
   })
 
   it('carries no identity at all to a public route', () => {

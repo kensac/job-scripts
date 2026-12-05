@@ -12,8 +12,13 @@ const REQUEST_HEADERS = [
   'if-match',
   'if-none-match',
   'if-modified-since',
+  // The API refuses a cookie-authenticated write unless its Origin is the
+  // instance's or it carries the session's CSRF token (#1839), so both
+  // travel as the browser sent them.
+  'origin',
   'range',
   'user-agent',
+  'x-csrf-token',
 ] as const
 
 /** Response headers the browser may read. content-encoding and
