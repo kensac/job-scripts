@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -70,7 +71,11 @@ async def _lifespan(app: FastAPI):
         visibility.request_refresh(u["id"])
     metrics.serve()
     telemetry.init("jobtracker-api")
-    _warm_admin_pages()
+    # Opt-in: warming starts every heavy admin computation at each start,
+    # which an instance whose administrator rarely opens those pages pays for
+    # in database time on every roll for nothing.
+    if os.environ.get("JOBTRACKER_WARM_ADMIN_PAGES") == "1":
+        _warm_admin_pages()
     await live_events.start()
     yield
     await live_events.stop()
