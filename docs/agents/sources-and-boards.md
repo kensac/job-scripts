@@ -114,8 +114,8 @@ one row (`GET /admin/sources/{name}`) carries it. At 1,732 sources the pattern
 was more than half of a 1.8 MB body, and only the edit form reads it.
 
 `api.routers.source_admin` assembles the routes in
-`api.routers.source_management` in this order: listing, catalog writes, bulk
-switches and title screening. `listing.py` owns the names, counts and full
+`api.routers.source_management` in this order: listing, the starter catalog,
+catalog writes, bulk switches and title screening. `listing.py` owns the names, counts and full
 ledger shapes. `catalog.py` owns single-source validation and writes, including
 the dependency check and managed-board revision when deleting.
 `bulk_switch.py` selects rows by format, bundle and explicit name, then writes
@@ -123,6 +123,19 @@ the source rows themselves. `title_screening.py` previews a candidate against
 current catalog and screened listings and reads screened rows. Keep source format derived from the
 listings URL, not stored as another source field. Keep the title pattern out
 of the full ledger, and include it on the single-source edit read.
+
+**A new instance starts from the starter catalog, not from a migration.**
+`source_management/starter_catalog.toml` lists public boards of well-known
+employers (name, company, listings URL), each already in the URL its format
+reduces its own pages to and each pulled by its reader before it was listed.
+`POST /admin/sources/starter-catalog` adds the boards no source reads yet
+through `catalog.insert_source`, the single create's own path, and puts every
+board the catalog reaches in the `Starter catalog` bundle; a board some
+source already reads, in any case, is left as it is, so the call is
+idempotent. `GET` on the same path says which boards are present. Before
+adding a row to the file, pull it with `boards.fetch_listings` and keep it
+only if it lists postings; `tests/test_starter_catalog.py` checks the file's
+shape and formats, not the boards, because tests make no network request.
 
 **A paged listing stops on the count its first page states.** Workday sends
 `total` on the first page only and 0 on every later one; a fetcher that re-reads
