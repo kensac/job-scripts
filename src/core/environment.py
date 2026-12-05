@@ -58,7 +58,29 @@ class Removed:
 
 RENAMED: tuple[Renamed, ...] = ()
 
-REMOVED: tuple[Removed, ...] = ()
+_TASK_MODELS = (
+    "Its model is chosen on the admin Task models page, which keeps the choice "
+    "in the database and changes it without a deploy."
+)
+
+REMOVED: tuple[Removed, ...] = (
+    # Removed with the task models page as the one place a task's model is
+    # chosen (#1888).
+    Removed(
+        "JOBTRACKER_REQUIREMENTS_MODEL", f"The requirements task reads no variable. {_TASK_MODELS}"
+    ),
+    Removed(
+        "JOBTRACKER_MAIL_BACKFILL_MODEL", f"Mail classification reads no variable. {_TASK_MODELS}"
+    ),
+    Removed(
+        "JOBTRACKER_MAIL_ONGOING_MODEL", f"Mail classification reads no variable. {_TASK_MODELS}"
+    ),
+    Removed(
+        "JOBTRACKER_IMPROVE_MODEL",
+        "Improving a prompt on the shared key uses the model each release names; "
+        "a person's own key still uses their own model.",
+    ),
+)
 
 _Environ = dict[str, str] | os._Environ[str]
 

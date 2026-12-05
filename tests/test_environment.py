@@ -154,3 +154,22 @@ def test_the_code_no_longer_reads_an_old_or_removed_name():
 
 def test_the_code_reads_every_new_name():
     assert {r.new for r in RENAMED} - _read() == set()
+
+
+def test_the_worker_refuses_to_start_with_a_removed_variable_set():
+    """End to end, through the worker's own start: the table is the real
+    one, so this needs a removed variable to exist."""
+    from tests.test_secret_env import KEY as A_KEY
+    from tests.test_secret_env import _run
+
+    result = _run(
+        "from api import worker; worker.main()",
+        {
+            "DATABASE_URL": os.environ["DATABASE_URL"],
+            "APP_ENCRYPTION_KEY": A_KEY,
+            "JOBTRACKER_IMPROVE_MODEL": "some-model",
+        },
+    )
+    assert result.returncode == 1
+    assert "Refusing to start" in result.stderr
+    assert "JOBTRACKER_IMPROVE_MODEL is no longer read." in result.stderr
