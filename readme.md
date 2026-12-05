@@ -256,6 +256,9 @@ with one message naming each unmet requirement and its fix
 
 ## Deployment
 
+To run your own instance, see [docs/self-hosting.md](docs/self-hosting.md):
+one machine with `docker compose up -d`.
+
 Images build for amd64 and arm64 via GitHub Actions to
 `ghcr.io/kensac/job-scripts`. A release is a tag `vX.Y.Z` on main, and
 its image is tagged `vX.Y.Z`, `vX.Y` and `vX` (from v1); every main commit is tagged

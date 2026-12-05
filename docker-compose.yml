@@ -1,0 +1,204 @@
+# Job Scripts on one machine: the api, one worker, Postgres with pgvector and
+# a nightly database backup, with payloads in a directory on the data volume.
+#
+#   1. Put this file and example.env in a directory, and copy example.env to .env.
+#   2. Fill in the required values in .env (it says how to generate each).
+#   3. docker compose up -d
+#
+# docs/self-hosting.md is the guide: settings, backups and restore, bringing
+# your own database or S3-compatible storage, and growing into a fleet.
+#
+# Which optional services run is COMPOSE_PROFILES in .env:
+#   db   the bundled Postgres and its backups (on in example.env). Leave it out
+#        and set DATABASE_URL to use your own database instead.
+#   s3   a bundled S3-compatible store (Garage), for a fleet of several hosts
+#        with no storage provider of their own.
+
+name: jobscripts
+
+x-app: &app
+  image: ${JOBTRACKER_IMAGE:-ghcr.io/kensac/job-scripts}:${JOBTRACKER_VERSION:-latest}
+  restart: unless-stopped
+  # Only `command` is set, never `entrypoint`: the image's entrypoint is the
+  # init that reaps the browser's exited processes.
+  depends_on:
+    db:
+      condition: service_healthy
+      required: false
+    garage:
+      condition: service_healthy
+      required: false
+  volumes:
+    - data:/data
+  environment: &app-env
+    DATABASE_URL: ${DATABASE_URL:-postgresql://jobscripts:${POSTGRES_PASSWORD:-}@db:5432/jobscripts}
+    APP_ENCRYPTION_KEY: "${APP_ENCRYPTION_KEY:?is required, see example.env for how to generate it}"
+    JOBTRACKER_SERVICE_TOKEN: ${JOBTRACKER_SERVICE_TOKEN:-}
+    # Payloads (page text, request snapshots, uploaded files) go here unless
+    # JOBTRACKER_S3_BUCKET names a bucket. A directory is one machine's.
+    JOBTRACKER_DATA_DIR: /data/payloads
+    JOBTRACKER_S3_BUCKET: ${JOBTRACKER_S3_BUCKET:-}
+    JOBTRACKER_S3_ENDPOINT: ${JOBTRACKER_S3_ENDPOINT:-}
+    JOBTRACKER_S3_REGION: ${JOBTRACKER_S3_REGION:-}
+    JOBTRACKER_S3_ACCESS_KEY_ID: ${JOBTRACKER_S3_ACCESS_KEY_ID:-}
+    JOBTRACKER_S3_SECRET_ACCESS_KEY: ${JOBTRACKER_S3_SECRET_ACCESS_KEY:-}
+    JOBTRACKER_S3_ADDRESSING_STYLE: ${JOBTRACKER_S3_ADDRESSING_STYLE:-}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    XAI_API_KEY: ${XAI_API_KEY:-}
+    # Metrics stay inside the container; the worker's healthcheck reads them.
+    JOBTRACKER_METRICS_PORT: "9091"
+
+services:
+  api:
+    <<: *app
+    # Migrations run here and in the worker at start, one process at a time.
+    command: ["uvicorn", "api.app:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      <<: *app-env
+      JOBTRACKER_WORKER_NAME: api
+    healthcheck:
+      # /healthz answers once migrations are done and the database answers.
+      test: ["CMD", "python", "-m", "api.healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 5m
+
+  worker:
+    <<: *app
+    command: ["python", "-m", "api.worker"]
+    environment:
+      <<: *app-env
+      JOBTRACKER_WORKER_NAME: worker
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9091/metrics', timeout=4)"
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 5m
+
+  # --- web ----------------------------------------------------------------
+  # Slot for the web app (web/ in this repository, its own image). It serves
+  # the site and proxies /api/* to http://api:8000 on this network.
+  # web:
+  #   image: ...
+  # ------------------------------------------------------------------------
+
+  db:
+    profiles: [db]
+    image: pgvector/pgvector:pg18-trixie
+    restart: unless-stopped
+    # Parallel query exchanges rows through /dev/shm; Docker's 64 MB default
+    # fails large queries with "could not resize shared memory segment".
+    shm_size: 1gb
+    environment:
+      POSTGRES_USER: jobscripts
+      POSTGRES_DB: jobscripts
+      # Required (example.env). Not `:?`, which compose would enforce even with
+      # this service's profile off; the image itself refuses an empty one.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobscripts -d jobscripts"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # pg_dump of the bundled database every day at DB_BACKUP_TIME, keeping the
+  # newest DB_BACKUP_KEEP, in /data/database-backups on the data volume.
+  # docs/self-hosting.md says how to restore one.
+  db-backup:
+    profiles: [db]
+    image: pgvector/pgvector:pg18-trixie
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - data:/data
+    environment:
+      PGHOST: db
+      PGUSER: jobscripts
+      PGDATABASE: jobscripts
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      DB_BACKUP_TIME: ${DB_BACKUP_TIME:-03:00}
+      DB_BACKUP_KEEP: ${DB_BACKUP_KEEP:-14}
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        dir=/data/database-backups
+        mkdir -p "$$dir"
+        while :; do
+          now=$$(date +%s)
+          next=$$(date -d "today $$DB_BACKUP_TIME" +%s)
+          [ "$$next" -gt "$$now" ] || next=$$(date -d "tomorrow $$DB_BACKUP_TIME" +%s)
+          sleep $$((next - now))
+          file="$$dir/jobscripts-$$(date +%Y%m%dT%H%M%S).dump"
+          if pg_dump --format=custom --file="$$file.partial"; then
+            mv "$$file.partial" "$$file"
+            echo "backup written: $$file"
+            ls -1t "$$dir"/jobscripts-*.dump | tail -n +$$((DB_BACKUP_KEEP + 1)) | xargs -r rm --
+          else
+            rm -f "$$file.partial"
+            echo "backup failed; the next attempt is tomorrow" >&2
+          fi
+        done
+
+  # A single-node S3-compatible store, for hosts beyond this one to share
+  # payloads with (docs/self-hosting.md, "A fleet"). Its S3 API is published
+  # on GARAGE_PORT so workers on other hosts can reach it.
+  garage:
+    profiles: [s3]
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    ports:
+      - "${GARAGE_PORT:-3900}:3900"
+    configs:
+      - source: garage
+        target: /etc/garage.toml
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-}
+      GARAGE_DEFAULT_BUCKET: ${JOBTRACKER_S3_BUCKET:-}
+      GARAGE_DEFAULT_ACCESS_KEY: ${JOBTRACKER_S3_ACCESS_KEY_ID:-}
+      GARAGE_DEFAULT_SECRET_KEY: ${JOBTRACKER_S3_SECRET_ACCESS_KEY:-}
+    volumes:
+      - garage:/var/lib/garage
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "sqlite"
+      replication_factor = 1
+      rpc_bind_addr = "[::]:3901"
+      rpc_public_addr = "127.0.0.1:3901"
+      [s3_api]
+      s3_region = "garage"
+      api_bind_addr = "[::]:3900"
+
+volumes:
+  # Payloads and database backups. Back it up with the database.
+  data:
+  postgres:
+  garage:
