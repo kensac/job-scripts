@@ -262,7 +262,7 @@ def _unnotified_alerts() -> list[dict[str, Any]]:
     from api import mail
     from api.health.notifications import due_alerts
 
-    if not mail.configured():
+    if not db.get_config("health_alert_email_enabled") or not mail.configured():
         return []
     clock = db.query_one("SELECT now() AS now")
     assert clock is not None
