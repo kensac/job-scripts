@@ -25,11 +25,11 @@ from api.connections import (
 )
 from api.problem import refuse
 from api.routers.admin.query_ledger import QueryRecord, query_records
-from api.routers.admin.shared import count_of, require_admin
+from api.routers.admin.shared import DIAGNOSTICS, count_of, require_admin
 from api.stale_cache import Stale, StaleByKey
 from core import catalog, verdict_reads
 
-router = APIRouter()
+router = APIRouter(tags=[DIAGNOSTICS])
 
 
 # Every url the ledger has checked, for the unfiltered page's total: a
