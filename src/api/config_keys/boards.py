@@ -104,7 +104,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         default=[],
         value_type=list[str],
         kind="groups",
-        help="Authentik groups whose filter saves re-judge the whole board at once; "
+        help="Groups whose filter saves re-judge the whole board at once; "
         'everyone else waits for the hourly sweep. "*" means everyone.',
     ),
     # Groups whose members may start a filter run by hand. Seeded closed, so
@@ -117,7 +117,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         default=[],
         value_type=list[str],
         kind="groups",
-        help="Authentik groups whose members may start a filter run by hand. "
+        help="Groups whose members may start a filter run by hand. "
         "Admins always may. Everyone else waits for the hourly sweep. "
         '"*" means everyone.',
     ),

@@ -34,7 +34,7 @@ def dev_headers(client, seeded):
         "X-User-Sub": DEV_SUB,
         "X-User-Email": "dev@example.test",
         "X-User-Name": "Dev User",
-        "X-User-Groups": "infra-admins,jobtracker-users-internal",
+        "X-User-Groups": "jobtracker-admins,internal-testers",
     }
 
 

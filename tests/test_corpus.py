@@ -15,6 +15,7 @@ import pytest
 
 from api import db
 from tests import corpus
+from tests.corpus_generator.config import CONFIGURED_VALUES
 
 pytestmark = pytest.mark.corpus
 
@@ -118,6 +119,8 @@ def test_every_measured_value_appears_somewhere_in_the_corpus():
             continue
         rows = _one(f"SELECT count(*) FROM {table}")
         for column, column_shape in shape["columns"].items():
+            if f"{table}.{column}" in CONFIGURED_VALUES:
+                continue
             # Partitions too, not just plain categoricals: ai_queries.reason
             # only has a value set once conditioned on check_type.
             wanted: dict[str, set[str]] = {}

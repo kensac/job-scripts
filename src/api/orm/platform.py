@@ -15,6 +15,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, BYTEA, JSONB
@@ -24,8 +25,10 @@ from api.orm.base import Base, _now
 
 
 class User(Base):
-    """A person who has signed in, keyed by their identity provider subject.
-    groups are the identity groups that decide their access and budget."""
+    """A person with an account. `sub` is their stable public id: the subject
+    the trusted proxy forwarded for an account it created. How a person proves who they are is in
+    user_identities. groups are the groups that decide their access and
+    budget: the proxy's on every proxied request, otherwise as stored."""
 
     __tablename__ = "users"
 
@@ -36,6 +39,58 @@ class User(Base):
     groups: Mapped[list[str]] = mapped_column(server_default=text("'{}'"))
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
     last_seen_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+
+
+class UserIdentity(Base):
+    """One way a person proves who they are, many per person.
+
+    kind 'proxy': the subject the trusted proxy forwards (issuer empty).
+    kind 'password': subject is the lowercased email, with its argon2id hash.
+    kind 'oidc': an OpenID Connect provider's issuer and its `sub` claim.
+    An identity belongs to exactly one person, whichever kind it is."""
+
+    __tablename__ = "user_identities"
+    __table_args__ = (
+        UniqueConstraint("kind", "issuer", "subject"),
+        CheckConstraint("kind IN ('proxy', 'password', 'oidc')", name="user_identities_kind"),
+        CheckConstraint(
+            "(kind = 'password') = (password_hash IS NOT NULL)",
+            name="user_identities_password_hash",
+        ),
+        Index("idx_user_identities_user", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Text)
+    issuer: Mapped[str] = mapped_column(Text, server_default=text("''"), nullable=False)
+    subject: Mapped[str] = mapped_column(Text)
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    last_used_at: Mapped[datetime.datetime | None] = mapped_column()
+
+
+class UserSession(Base):
+    """A signed-in browser: the sha256 of the opaque token its `jt_session`
+    cookie holds, never the token. A session is live until it expires or is
+    revoked; neither deletes the row."""
+
+    __tablename__ = "user_sessions"
+    __table_args__ = (Index("idx_user_sessions_user", "user_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[bytes] = mapped_column(BYTEA, unique=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    last_used_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    expires_at: Mapped[datetime.datetime] = mapped_column()
+    revoked_at: Mapped[datetime.datetime | None] = mapped_column()
+    user_agent: Mapped[str | None] = mapped_column(Text)
+    address: Mapped[str | None] = mapped_column(Text)
 
 
 class AppConfig(Base):

@@ -22,6 +22,7 @@ from api.problem import (
     ProblemResponse,
 )
 from api.routers import (
+    accounts,
     admin,
     analytics,
     application,
@@ -172,12 +173,15 @@ async def _capture_unhandled(request: Request, call_next):
     except Exception as exc:
         telemetry.capture_exception(
             exc,
-            distinct_id=request.headers.get("X-User-Sub") or telemetry.SERVICE,
+            distinct_id=getattr(request.state, "user_sub", None)
+            or request.headers.get("X-User-Sub")
+            or telemetry.SERVICE,
             properties={"path": request.url.path, "method": request.method},
         )
         raise
 
 
+app.include_router(accounts.router, prefix="/v1", responses=REFUSALS)
 app.include_router(users.router, prefix="/v1", responses=REFUSALS)
 app.include_router(public_job_lists.router, prefix="/v1", responses=PUBLIC_REFUSALS)
 app.include_router(public_job_list_feedback.router, prefix="/v1", responses=PUBLIC_WRITE_REFUSALS)

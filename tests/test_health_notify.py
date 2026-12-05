@@ -76,7 +76,7 @@ def test_alerts_go_to_the_configured_admin_groups(alert_row, monkeypatch):
     from tests import factories as f
 
     f.make_user(email="ops@example.com", groups=["ops"])
-    f.make_user(email="old@example.com", groups=["infra-admins"])
+    f.make_user(email="old@example.com", groups=["jobtracker-admins"])
     monkeypatch.setattr(auth, "ADMIN_GROUPS", frozenset({"ops"}))
     sent: list[str] = []
     monkeypatch.setattr("api.mail.configured", lambda: True)

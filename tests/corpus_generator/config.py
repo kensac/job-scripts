@@ -78,5 +78,11 @@ HOT_SHARE = 0.5
 # wrote nothing on CI even before it was removed.
 SEEDED = {"app_config", "group_budgets"}
 
+# Seeded columns whose values are an instance's configuration rather than a
+# shape: the group names come from JOBTRACKER_ADMIN_GROUPS and
+# JOBTRACKER_INTERNAL_GROUPS, so the names production measures are its own and
+# the corpus holds the ones the suite configures.
+CONFIGURED_VALUES = {"group_budgets.group_name"}
+
 # Never generated. alembic_version says which migration built the schema.
 SKIP = {"alembic_version"}

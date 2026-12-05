@@ -38,7 +38,7 @@ def test_rates_say_not_measured_rather_than_zero(client, me):
     """A tier nobody has reviewed has no confirm rate. Rendering that as 0%
     says the tier is always wrong, which is the opposite of what it means."""
     headers, uid = me
-    admin = auth_headers("inbox-admin", "inboxadmin@example.com", ["infra-admins"])
+    admin = auth_headers("inbox-admin", "inboxadmin@example.com", ["jobtracker-admins"])
     assert client.post("/v1/users/bootstrap", headers=admin).status_code == 200
     app = insert_tracked_application(uid)
     attach_by_matcher(insert_classified_message(uid, "<r1@x>", "rejection", "Acme"), app)
@@ -75,7 +75,7 @@ def test_rates_answer_the_fleet_wide_question_without_an_owner(client, me, f):
     whether a tier keeps attaching mail unattended, and requiring an owner made
     the only useful form of it unaskable."""
     headers, uid = me
-    admin = auth_headers("inbox-admin3", "inboxadmin3@example.com", ["infra-admins"])
+    admin = auth_headers("inbox-admin3", "inboxadmin3@example.com", ["jobtracker-admins"])
     assert client.post("/v1/users/bootstrap", headers=admin).status_code == 200
     attach_by_matcher(
         insert_classified_message(uid, "<mine@x>", "rejection", "Acme"),
@@ -102,7 +102,7 @@ def test_a_rejection_is_counted_against_the_tier_that_made_the_attachment(client
     method would put every one of them in one bucket and no tier would ever
     look wrong."""
     headers, uid = me
-    admin = auth_headers("inbox-admin2", "inboxadmin2@example.com", ["infra-admins"])
+    admin = auth_headers("inbox-admin2", "inboxadmin2@example.com", ["jobtracker-admins"])
     assert client.post("/v1/users/bootstrap", headers=admin).status_code == 200
     app = insert_tracked_application(uid)
     attach_by_matcher(

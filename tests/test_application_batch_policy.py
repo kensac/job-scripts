@@ -10,7 +10,7 @@ from tests.resume_support import seed_text_resume
 
 
 def _setup(f, *, cached=True):
-    uid = f.make_user(groups=["infra-admins"])
+    uid = f.make_user(groups=["jobtracker-admins"])
     source = f.make_source()
     f.subscribe(uid, source)
     jid, url = f.make_ready_job(source=source)

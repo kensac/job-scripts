@@ -18,7 +18,7 @@ SENT = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
 @pytest.fixture
 def me(client):
     """A signed-in person: (headers, user_id)."""
-    headers = auth_headers("inbox-user", "inbox@example.com", ["jobtracker-users-internal"])
+    headers = auth_headers("inbox-user", "inbox@example.com", ["internal-testers"])
     assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
     return headers, user_id_for_subject("inbox-user")
 

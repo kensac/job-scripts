@@ -76,7 +76,7 @@ def test_gate_opens_by_config_not_by_deploy(google, user_headers, client):
     compiled into the check: the same user is refused, then allowed, with
     nothing but an app_config row changing between the two calls."""
     assert client.post("/v1/user/gmail/authorize", json={}, headers=user_headers).status_code == 403
-    allow_gmail_connection_for_groups("jobtracker-users-internal")
+    allow_gmail_connection_for_groups("internal-testers")
     assert client.post("/v1/user/gmail/authorize", json={}, headers=user_headers).status_code == 200
     assert client.get("/v1/user/gmail/status", headers=user_headers).json()["available"] is True
 
@@ -89,11 +89,11 @@ def test_gate_wildcard_opens_it_to_everyone(google, user_headers, client):
 def test_gate_is_editable_through_the_admin_config_endpoint(google, admin_headers, client):
     resp = client.put(
         f"/v1/admin/config/{oauth.CONNECT_GROUPS_KEY}",
-        json={"value": ["infra-admins", "jobtracker-users-internal"]},
+        json={"value": ["jobtracker-admins", "internal-testers"]},
         headers=admin_headers,
     )
     assert resp.status_code == 200, resp.text
-    assert oauth.connect_allowed(["jobtracker-users-internal"]) is True
+    assert oauth.connect_allowed(["internal-testers"]) is True
 
 
 def test_admin_config_rejects_the_wrong_value_shape(admin_headers, client):
@@ -114,7 +114,7 @@ def test_admin_config_rejects_the_wrong_value_shape(admin_headers, client):
 
 
 def test_malformed_gate_config_denies_rather_than_crashes(google, user_headers, client):
-    write_config(oauth.CONNECT_GROUPS_KEY, "infra-admins")
+    write_config(oauth.CONNECT_GROUPS_KEY, "jobtracker-admins")
     assert client.get("/v1/user/gmail/status", headers=user_headers).json()["available"] is False
 
 
@@ -127,7 +127,7 @@ def test_state_is_rejected_when_replayed_by_another_user(
     """The check that stops an attacker planting their own authorization code
     in someone else's account: the state names the user it was issued to, and
     the callback is authenticated, so the two have to agree."""
-    allow_gmail_connection_for_groups("infra-admins", "jobtracker-users-internal")
+    allow_gmail_connection_for_groups("jobtracker-admins", "internal-testers")
     issued = client.post("/v1/user/gmail/authorize", json={}, headers=admin_headers)
     state = parse_qs(urlparse(issued.json()["authorization_url"]).query)["state"][0]
 

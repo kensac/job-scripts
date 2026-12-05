@@ -28,6 +28,9 @@ if str(SRC) not in sys.path:
 os.environ.setdefault("JOBTRACKER_SERVICE_TOKEN", "test-service-token")
 os.environ.setdefault("APP_ENCRYPTION_KEY", Fernet.generate_key().decode())
 os.environ.setdefault("JOBTRACKER_METRICS_PORT", "19391")
+# The admin group is the default one (api.admin_groups); the suite's internal
+# tier is named here, because an instance has none by default.
+os.environ.setdefault("JOBTRACKER_INTERNAL_GROUPS", "internal-testers")
 
 from core.disposable_db import require_disposable_dsn  # noqa: E402
 from tests import database_bootstrap  # noqa: E402
@@ -297,7 +300,7 @@ def _signed_in(client, sub: str, email: str, groups: list[str]) -> dict[str, str
 
 @pytest.fixture
 def user_headers(client) -> dict:
-    return _signed_in(client, "test-user", "user@example.com", ["jobtracker-users-internal"])
+    return _signed_in(client, "test-user", "user@example.com", ["internal-testers"])
 
 
 @pytest.fixture
@@ -305,12 +308,12 @@ def other_user_headers(client) -> dict:
     """A second, unrelated signed-in user. Every object-level authorization
     test needs one, and the suite had none - which is why four cross-user
     holes sat open behind fully-correct route-level gating."""
-    return _signed_in(client, "test-user-2", "user2@example.com", ["jobtracker-users-internal"])
+    return _signed_in(client, "test-user-2", "user2@example.com", ["internal-testers"])
 
 
 @pytest.fixture
 def admin_headers(client) -> dict:
-    return _signed_in(client, "test-admin", "admin@example.com", ["infra-admins"])
+    return _signed_in(client, "test-admin", "admin@example.com", ["jobtracker-admins"])
 
 
 @pytest.fixture

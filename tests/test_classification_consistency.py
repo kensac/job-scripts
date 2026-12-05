@@ -35,7 +35,7 @@ def _msg(uid: int, mid: str, body: str, kind: str, sender: str = "hr@acme.test")
 
 @pytest.fixture
 def admin(client):
-    headers = auth_headers("cons-admin", "cons@example.com", ["infra-admins"])
+    headers = auth_headers("cons-admin", "cons@example.com", ["jobtracker-admins"])
     assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
     return headers
 
@@ -118,6 +118,6 @@ def test_a_stub_body_is_not_a_template(client, admin, f):
 
 
 def test_an_ordinary_user_cannot_read_it(client, f):
-    headers = auth_headers("cons-plain", "consplain@example.com", ["jobtracker-users-internal"])
+    headers = auth_headers("cons-plain", "consplain@example.com", ["internal-testers"])
     assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
     assert client.get("/v1/admin/mail/consistency", headers=headers).status_code == 403

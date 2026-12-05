@@ -59,7 +59,7 @@ def test_concurrent_filter_creation_has_one_winner(client, user_headers):
 def test_scheduler_refuses_pending_individual_run(f):
     from tasks.ingest import schedule_filter_runs
 
-    uid = f.make_user(groups=["jobtracker-users-internal"])
+    uid = f.make_user(groups=["internal-testers"])
     f.subscribe(uid, "test-source")
     flt = f.make_filter(uid, enabled=True)
     db.execute(

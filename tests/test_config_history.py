@@ -81,7 +81,7 @@ def test_history_and_scopes_are_admin_only(client, user_headers):
 
 def test_config_and_history_roll_back_together(monkeypatch, f):
     user_id = f.make_user()
-    actor = AuthedUser(user_id, "actor", "", "", ["infra-admins"])
+    actor = AuthedUser(user_id, "actor", "", "", ["jobtracker-admins"])
     original = db.execute
 
     def fail_projection(sql, params=None):
@@ -97,7 +97,7 @@ def test_config_and_history_roll_back_together(monkeypatch, f):
 
 
 def test_concurrent_saves_keep_a_serial_predecessor_chain(f):
-    actor = AuthedUser(f.make_user(), "actor", "", "", ["infra-admins"])
+    actor = AuthedUser(f.make_user(), "actor", "", "", ["jobtracker-admins"])
     key = "fetch_retry_after_hours"
     old = db.get_config(key)
     with ThreadPoolExecutor(max_workers=2) as executor:

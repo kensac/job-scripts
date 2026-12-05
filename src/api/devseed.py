@@ -33,7 +33,7 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-from api import db, source_selection
+from api import admin_groups, db, source_selection
 from api.mail import applications
 from api.mail import events as mail_events
 from api.mail import match as mail_match
@@ -69,7 +69,7 @@ def seed() -> dict[str, int]:
     user_id = _one(
         "INSERT INTO users (sub, email, name, groups) VALUES (%s, %s, 'Dev User', %s) "
         "ON CONFLICT (sub) DO UPDATE SET email = EXCLUDED.email RETURNING id",
-        (DEV_SUB, DEV_EMAIL, ["infra-admins", "jobtracker-users-internal"]),
+        (DEV_SUB, DEV_EMAIL, sorted(admin_groups.ADMIN_GROUPS)),
     )
     counts = {"jobs": 0, "messages": 0, "applications": 0}
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import NonNegativeInt
+from pydantic import NonNegativeInt, PositiveInt
 
 from api.admin_groups import ADMIN_GROUPS
 from api.config_types import ConfigKey
@@ -14,6 +14,16 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         value_type=bool,
         help="Whether brand-new people can create tracker accounts. Existing users, and the internal and admin groups, get in either way.",
     ),
+    # A judgment: a month keeps a person signed in across the weeks a job
+    # search goes quiet, and a stolen cookie still dies on its own. Signing
+    # out, or an administrator, ends one sooner.
+    "session_days": ConfigKey(
+        section="Access",
+        default=30,
+        value_type=PositiveInt,
+        help="How many days a sign-in lasts before the person is asked to sign in again. "
+        "Applies to sessions started after a change.",
+    ),
     # Testing-mode OAuth is limited to 100 test users; keep the default
     # closed to all but the admin groups (JOBTRACKER_ADMIN_GROUPS) until the
     # client is ready for them.
@@ -22,7 +32,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         default=[group for group in sorted(ADMIN_GROUPS)],
         value_type=list[str],
         kind="groups",
-        help="Authentik groups whose members may connect a mailbox.",
+        help="Groups whose members may connect a mailbox.",
     ),
     # A judgment, not a measurement: nothing anonymous was accepted before
     # this key, so there is no volume to derive it from. It bounds what a

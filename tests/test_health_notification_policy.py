@@ -72,7 +72,7 @@ def test_finished_task_stall_resolves_without_waiting_for_grace(f):
 async def test_warning_waits_for_digest_without_being_marked_delivered(f, monkeypatch):
     row = db.query_one("SELECT EXTRACT(HOUR FROM now() AT TIME ZONE 'UTC')::int AS hour")
     write_config("health_warning_digest_hour_utc", (row["hour"] + 1) % 24)
-    f.make_user(groups=["infra-admins"])
+    f.make_user(groups=["jobtracker-admins"])
     finding = {
         "kind": "source_feed_empty",
         "subject": "tiny-board",
@@ -96,7 +96,7 @@ async def test_warning_waits_for_digest_without_being_marked_delivered(f, monkey
 
 @pytest.mark.asyncio
 async def test_existing_critical_alert_retries_delivery(f, monkeypatch):
-    f.make_user(groups=["infra-admins"])
+    f.make_user(groups=["jobtracker-admins"])
     finding = {
         "kind": "ingest_failing",
         "subject": "broken-board",

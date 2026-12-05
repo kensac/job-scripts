@@ -112,7 +112,7 @@ async def test_handler_attributes_usage_and_atomically_replaces_projection(f, mo
     """A pre-cutover payload remains receivable through its original live path."""
 
     monkeypatch.setattr("core.routing.server_key", lambda provider: "test-server-key")
-    sponsor = f.make_user(groups=["infra-admins"])
+    sponsor = f.make_user(groups=["jobtracker-admins"])
     source = f.make_source("managed-source")
     job_id, url = f.make_ready_job(source=source)
     board = db.query_one(
@@ -181,7 +181,7 @@ async def test_handler_attributes_usage_and_atomically_replaces_projection(f, mo
 async def test_new_execution_contract_uses_batch_only_and_prices_batch(f, monkeypatch):
 
     monkeypatch.setattr("core.routing.server_key", lambda provider: "test-server-key")
-    sponsor = f.make_user(groups=["infra-admins"])
+    sponsor = f.make_user(groups=["jobtracker-admins"])
     source = f.make_source("managed-batch-source")
     job_id, url = f.make_ready_job(source=source)
     prompt_hash = compute_filter_hash("prompt", "filter")

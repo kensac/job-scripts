@@ -112,11 +112,15 @@ def test_malformed_stored_group_flags_fail_closed():
 
     for key in ("gmail_connect_groups", "filter_rejudge_on_change_groups"):
         db.execute("UPDATE app_config SET value = %s WHERE key = %s", (db.jsonb([{}]), key))
-    assert oauth.connect_allowed(["infra-admins"]) is False
+    assert oauth.connect_allowed(["jobtracker-admins"]) is False
     assert (
         run_controls._rejudge_on_change(
             AuthedUser(
-                id=1, sub="test", name="Test", email="test@example.com", groups=["infra-admins"]
+                id=1,
+                sub="test",
+                name="Test",
+                email="test@example.com",
+                groups=["jobtracker-admins"],
             )
         )
         is False
@@ -150,4 +154,4 @@ def test_group_access_refuses_a_non_policy_string_list(monkeypatch):
         ("text_fragments", db.jsonb(["*"])),
     )
     with pytest.raises(ValueError, match="not a group policy"):
-        group_access_allowed("text_fragments", ["infra-admins"])
+        group_access_allowed("text_fragments", ["jobtracker-admins"])
