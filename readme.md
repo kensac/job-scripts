@@ -214,7 +214,13 @@ named like a disposable one.
 ## Deployment
 
 Images build for amd64 and arm64 via GitHub Actions to
-`ghcr.io/kensac/job-scripts`. `deploy/Dockerfile` bundles Chromium for
+`ghcr.io/kensac/job-scripts`. A release is a tag `vX.Y.Z` on main, and
+its image is tagged `vX.Y.Z`, `vX.Y` and `vX` (from v1); every main commit is tagged
+`sha-<short>` and `main`. Pin a release tag, or a digest, rather than a
+rolling tag. Which build `latest` names is set in
+`.github/workflows/build-push-ghcr.yml`: today the newest main build, and
+the newest release once the repository variable `LATEST_FOLLOWS_RELEASES` is
+`true`. `deploy/Dockerfile` bundles Chromium for
 pages that need a browser. The api container runs `uvicorn api.app:app` and
 each worker runs `python -m api.worker`. Healthcheck:
 `python -m api.healthcheck`. See
