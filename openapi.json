@@ -60088,7 +60088,7 @@
           "source"
         ],
         "title": "StarterEntry",
-        "description": "One catalog board on this instance. `added`: no source read the board\nand one now does under the catalog's name. `present`: a source already\nreads it (`source` names it, switched on or off as it was). `name_taken`:\nno source reads the board, but its catalog name belongs to a source that\nreads another board, so it was not added."
+        "description": "One catalog board on this instance. `missing`: no source reads the\nboard and its name is free, so POST adds it. `added`: no source read the board\nand one now does under the catalog's name. `present`: a source already\nreads it (`source` names it, switched on or off as it was). `name_taken`:\nno source reads the board, but its catalog name belongs to a source that\nreads another board, so it was not added."
       },
       "Stats": {
         "properties": {
