@@ -19,13 +19,14 @@ from typing import Any, LiteralString, cast
 
 from psycopg.types.json import Jsonb
 
+from api import database_requirements
 from api.admin_groups import ADMIN_GROUPS
 from api.config import CONFIG_KEYS
 
 # The pool and its instrumentation live in core.pool, shared by store and
 # catalog writes.
+from core.pool import DATABASE_URL, pool, statement, transaction
 from core.pool import connection as _connection
-from core.pool import pool, statement, transaction
 
 # Weekly owner-key token budgets by Authentik group. Seeded once with ON
 # CONFLICT DO NOTHING so runtime edits via /v1/admin/group-budgets stick;
@@ -52,7 +53,12 @@ def init_schema() -> None:
     """Migrate to head, one process at a time across the fleet, then seed
     defaults.
 
-    Wait, never skip: running against a half-migrated schema is wrong."""
+    Wait, never skip: running against a half-migrated schema is wrong.
+
+    Refuses before migrating when the database lacks what the schema needs
+    (api.database_requirements). The check runs under the lock: its probe of
+    an extension not yet installed, run beside a peer's migration creating
+    that extension, would wait for it and then fail on the duplicate."""
     # Poll pg_try_advisory_lock and commit every attempt so neither waiters nor
     # the lock holder keep an open snapshot that blocks CREATE INDEX CONCURRENTLY
     # (reproduced 2026-10-03). The session advisory lock outlives the commit.
@@ -65,6 +71,7 @@ def init_schema() -> None:
                 break
             time.sleep(_SCHEMA_LOCK_POLL_SECONDS)
         try:
+            database_requirements.check(DATABASE_URL)
             _migrate()
         finally:
             conn.execute("SELECT pg_advisory_unlock(%s)", (_SCHEMA_LOCK_KEY,))
