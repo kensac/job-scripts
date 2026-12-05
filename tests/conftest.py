@@ -24,10 +24,9 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-# Must be set before api.auth / api.crypto / api.metrics are imported anywhere.
+# Must be set before api.auth / api.crypto are imported anywhere.
 os.environ.setdefault("JOBTRACKER_SERVICE_TOKEN", "test-service-token")
 os.environ.setdefault("APP_ENCRYPTION_KEY", Fernet.generate_key().decode())
-os.environ.setdefault("JOBTRACKER_METRICS_PORT", "19391")
 
 from core.disposable_db import require_disposable_dsn  # noqa: E402
 from tests import database_bootstrap  # noqa: E402
