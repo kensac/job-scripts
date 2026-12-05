@@ -6,7 +6,7 @@ import datetime
 from dataclasses import dataclass
 from typing import Any
 
-from api import clearance_check, db
+from api import clearance_check, db, prompt_screens
 from api.board import criteria as board_criteria
 from api.board import eligibility
 from api.verdict_equivalence import answering_models
@@ -219,7 +219,7 @@ def verification_questions(
     urls = [job["url"] for job in jobs]
     if not urls:
         return {}
-    screens = db.get_config("title_screens")
+    screens = prompt_screens.title()
     questions: dict[str, list[BoardQuestion]] = {}
     for row in db.query(
         "SELECT id FROM managed_boards WHERE published AND execution_mode = 'managed_filter' "
