@@ -14,7 +14,10 @@ that report on it. A cookie is sent by the browser whatever page made the reques
 cookie-authenticated write must also come from this instance's own origin or
 carry the session's CSRF token.
 
-Both resolve to the same AuthedUser.
+A request with `Authorization: Bearer` is authenticated by a personal access
+token (api.accounts.access_tokens), for a device such as the extension.
+
+All three resolve to the same AuthedUser.
 """
 
 from __future__ import annotations
@@ -23,11 +26,12 @@ import hmac
 import logging
 import os
 from dataclasses import dataclass
+from typing import Literal
 
 from fastapi import Header, Request
 
 from api import admin_groups, db, instance, metrics, params
-from api.accounts import sessions
+from api.accounts import access_tokens, sessions
 from api.accounts import users as accounts_users
 from api.problem import refuse
 
@@ -59,6 +63,12 @@ def is_admin(groups: list[str] | None) -> bool:
     return not ADMIN_GROUPS.isdisjoint(groups or ())
 
 
+def administers(user: AuthedUser) -> bool:
+    """Whether this request may act as an administrator: the person is in an
+    admin group and did not authenticate with a personal access token."""
+    return user.via != "token" and is_admin(user.groups)
+
+
 def may_enter_while_closed(groups: list[str] | None) -> bool:
     """Whether these groups get an account while signups are closed."""
     return is_admin(groups) or not admin_groups.INTERNAL_GROUPS.isdisjoint(groups or ())
@@ -71,6 +81,9 @@ class AuthedUser:
     email: str
     name: str
     groups: list[str]
+    # How the request proved who it is. A personal access token is a
+    # device's credential: it may not administer or mint more tokens.
+    via: Literal["proxy", "session", "token"] = "proxy"
 
 
 def require_service(x_service_token: str = Header(default="")) -> None:
@@ -89,10 +102,32 @@ def require_user(
     x_user_groups: str = Header(default=""),
 ) -> AuthedUser:
     """The person calling: through the proxy when the request carries the
-    service token, otherwise through their session cookie."""
+    service token, through a personal access token when it carries
+    `Authorization: Bearer`, otherwise through their session cookie."""
     if x_service_token:
         return _proxied(x_service_token, x_user_sub, x_user_email, x_user_name, x_user_groups)
+    scheme, _, credential = (request.headers.get("authorization") or "").partition(" ")
+    if scheme.lower() == "bearer":
+        return _bearer(request, credential.strip())
     return _session(request)
+
+
+def _bearer(request: Request, token: str) -> AuthedUser:
+    """A personal access token (api.accounts.access_tokens). No CSRF check:
+    a browser never attaches a bearer token on its own, so a page on
+    another site cannot send one it does not hold."""
+    found = access_tokens.resolve(token)
+    if found is None:
+        raise refuse(401, "UNAUTHORIZED", "the access token is not valid or was revoked")
+    request.state.user_sub = found.sub
+    return AuthedUser(
+        id=found.user_id,
+        sub=found.sub,
+        email=found.email,
+        name=found.name,
+        groups=found.groups,
+        via="token",
+    )
 
 
 def _session(request: Request) -> AuthedUser:
@@ -114,6 +149,7 @@ def _session(request: Request) -> AuthedUser:
         email=found.email,
         name=found.name,
         groups=found.groups,
+        via="session",
     )
 
 

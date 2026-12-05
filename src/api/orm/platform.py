@@ -97,6 +97,25 @@ class UserSession(Base):
     address: Mapped[str | None] = mapped_column(Text)
 
 
+class AccessToken(Base):
+    """A personal access token: a named, revocable credential a person mints
+    for one device (the extension), sent as `Authorization: Bearer`. The
+    sha256 of the token is kept; the token is shown once."""
+
+    __tablename__ = "access_tokens"
+    __table_args__ = (Index("idx_access_tokens_user", "user_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[bytes] = mapped_column(BYTEA, unique=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    last_used_at: Mapped[datetime.datetime | None] = mapped_column()
+    revoked_at: Mapped[datetime.datetime | None] = mapped_column()
+
+
 class AuthAttempt(Base):
     """One sign-in or signup attempt through /v1/auth, which the per-account
     and per-address limits count. `email` is as submitted, lowercased,
