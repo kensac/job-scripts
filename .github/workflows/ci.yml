@@ -73,6 +73,17 @@ jobs:
       # commit is judged by a run of its own. Only the pull request's own run
       # fixes, and only for branches in this repository; a fork's run never
       # sees the secret and falls through to the checks below.
+      # The client is generated from openapi.json, so the fix that rewrites
+      # one rewrites the other: the step below runs `make schema`, the target
+      # a person runs. A branch cut before the client existed has no lockfile
+      # here (this job checks out the head, not the merge), and regenerates
+      # only openapi.json.
+      - if: steps.autofix_token.outputs.set == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && hashFiles('packages/api-client/package-lock.json') != ''
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: packages/api-client/package-lock.json
       - name: Auto-fix lint, format and schema
         id: autofix
         if: steps.autofix_token.outputs.set == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -83,17 +94,22 @@ jobs:
           make lint ARGS=--fix || true
           make fmt
           # No migration first, and no database at all: the export reads
-          # the route table off the app object.
+          # the route table off the app object. `make schema` leaves
+          # openapi.json as it was when the export fails.
           schema_status=0
-          schema_file=$(mktemp)
-          if python -m api.export_schema > "$schema_file"; then
-            mv "$schema_file" openapi.json
+          if [ -f packages/api-client/package-lock.json ]; then
+            make schema || schema_status=1
           else
-            schema_status=1
+            schema_file=$(mktemp)
+            if python -m api.export_schema > "$schema_file"; then
+              mv "$schema_file" openapi.json
+            else
+              schema_status=1
+            fi
           fi
           # Preserve lint and format fixes even when schema generation fails.
           # The pushed commit's own run checks the schema again.
-          fixable="src tests tools scripts openapi.json"
+          fixable="src tests tools scripts openapi.json packages/api-client/src/schema.ts"
           if git diff --quiet -- $fixable; then
             exit "$schema_status"
           fi
@@ -108,7 +124,7 @@ jobs:
       - name: Stop on a fix
         if: steps.autofix.outputs.fixed == 'true'
         run: |
-          echo "::error::Auto-fix changed lint, format or openapi.json. The autofix job pushes it as a commit whose own run is the verdict; this run started from the commit before it and judges nothing."
+          echo "::error::Auto-fix changed lint, format, openapi.json or the API client. The autofix job pushes it as a commit whose own run is the verdict; this run started from the commit before it and judges nothing."
           exit 1
       - name: Lint and format
         run: |
@@ -279,6 +295,25 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: make web
 
+  # The typed client in packages/api-client: its types, its tests, and its
+  # generated schema equal to what the committed openapi.json generates.
+  # tests/test_openapi_current.py holds openapi.json to the routes, so the
+  # two hold the client to the server. No Python: it reads the committed file.
+  api-client:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: packages/api-client/package-lock.json
+      - run: make api-client
+
   tests:
     strategy:
       fail-fast: false
@@ -302,7 +337,7 @@ jobs:
   # `check` only ever comes from a run that judged the commit it started from.
   check:
     if: always()
-    needs: [gate, static, extension, web, tests]
+    needs: [gate, static, extension, web, api-client, tests]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -313,12 +348,14 @@ jobs:
           STATIC_RESULT: ${{ needs.static.result }}
           EXTENSION_RESULT: ${{ needs.extension.result }}
           WEB_RESULT: ${{ needs.web.result }}
+          API_CLIENT_RESULT: ${{ needs.api-client.result }}
           TEST_RESULT: ${{ needs.tests.result }}
         run: |
           test "$GATE_RESULT" = success
           test "$STATIC_RESULT" = success
           test "$EXTENSION_RESULT" = success
           test "$WEB_RESULT" = success
+          test "$API_CLIENT_RESULT" = success
           test "$TEST_RESULT" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

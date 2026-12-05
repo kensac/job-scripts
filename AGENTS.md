@@ -77,7 +77,7 @@ what; read it first. Where new code goes:
 ## Commands
 
 - `make check`: lint, format, types, the import contract, compile, em dashes,
-  and the extension. This is everything to run locally.
+  the extension, and the API client. This is everything to run locally.
 - **Database gates run in CI only**: the Python tests and the migration check
   (`make migrations-check`). Push and read the run; do not start a local test
   database for them. Parallel agents each starting one hung Docker and piled

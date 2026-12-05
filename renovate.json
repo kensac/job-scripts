@@ -24,6 +24,7 @@
       "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
       "groupName": "non-major dependencies",
       "description": "Lands through the merge queue: the label enqueues it, and the queue tests it on main with its batch",
+      "matchPackageNames": ["!openapi-typescript"],
       "addLabels": ["ready-to-merge"]
     },
     {
@@ -31,6 +32,11 @@
       "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
       "groupName": "GitHub Actions",
       "description": "Actions are pinned by commit with the version in a comment. An update changes .github/workflows, which the merge queue cannot push, so it is its own pull request, merged directly once check is green"
+    },
+    {
+      "description": "Generates packages/api-client/src/schema.ts, so a new version can change that file and fail the api-client job. Not queued: run `make schema` on the branch, commit, then label it ready-to-merge",
+      "matchPackageNames": ["openapi-typescript"],
+      "groupName": "API client generator"
     },
     {
       "matchUpdateTypes": ["major"],

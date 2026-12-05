@@ -141,7 +141,8 @@ in [pyproject.toml](pyproject.toml), checked by `make check`).
 | `extension/` | The browser extension that fills application forms |
 | `deploy/` | The container image |
 | `scripts/`, `tools/` | One-off measurement and maintenance scripts |
-| `openapi.json` | Generated API schema (`make schema`), the source of the frontend's types |
+| `openapi.json` | Generated API schema (`make schema`), the contract every client is built from |
+| `packages/api-client/` | The typed TypeScript client for the API, generated from `openapi.json` by the same `make schema` |
 | `docs/agents/` | The project's rules, one document per topic, indexed from [AGENTS.md](AGENTS.md) |
 
 To find the code for a background job, look its kind up in `HANDLERS` in
