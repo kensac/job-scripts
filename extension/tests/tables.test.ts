@@ -132,15 +132,45 @@ test("Workable's list question opens its list and clicks the option the value na
   page.close();
 });
 
-test("Workable's table sees its posting's Apply link and its confirmation", async () => {
+// Workable's Apply link moves to another url, which would end a fill, so
+// the reader waits on the posting page for the form the link leads to.
+test("Workable's table waits for its form on the posting page and sees its confirmation", async () => {
   const posting = jsdomPage("https://apply.workable.com/coldquanta/j/0580AA6210/", '<!doctype html><html><body><a data-ui="apply-button" href="/coldquanta/j/0580AA6210/apply/">Apply for this job</a></body></html>');
   const adapter = createTableAdapter(table("workable"), posting.context)!;
-  assert.equal(adapter.ready(), true);
+  assert.equal(adapter.ready(), false);
   assert.equal(adapter.submitted(), false);
   posting.close();
   const done = jsdomPage(NEW_FLYER, "<!doctype html><html><body><h2>Thank you!</h2><p>Your application has been submitted successfully.</p></body></html>");
   assert.equal(createTableAdapter(table("workable"), done.context)!.submitted(), true);
   done.close();
+});
+
+// Seen on new-flyer's form on 2026-12-05: Add opens the new editor above the
+// entries already saved, and Update turns the editor into a summary.
+test("each profile row fills the entry its add created, wherever the page puts it", async () => {
+  const entries = {
+    system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [], done: ["#ok"],
+    entries: [{ fact: "experience", list: "#jobs > li", add: "#add", save: "button.save", fields: { company: "input.company", title: "input.title" } }],
+  };
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><button id="add">Add</button><ul id="jobs"></ul></body></html>');
+  const list = page.document.getElementById("jobs")!;
+  page.document.getElementById("add")!.addEventListener("click", () => {
+    const li = page.document.createElement("li");
+    li.innerHTML = '<input class="title"><input class="company"><button class="save">Update</button>';
+    li.querySelector("button")!.addEventListener("click", () => {
+      li.textContent = `${(li.querySelector(".title") as HTMLInputElement).value} at ${(li.querySelector(".company") as HTMLInputElement).value}`;
+    });
+    list.prepend(li);
+  });
+  page.context.profile = { experience: [{ company: "Acme", title: "Engineer" }, { company: "Globex", title: "Analyst" }] };
+  const adapter = createTableAdapter(entries, page.context)!;
+  const [field] = await adapter.read();
+  page.operation.start();
+  assert.equal(await adapter.fill(field!, "2 entries", null), true);
+  page.operation.finish();
+  assert.deepEqual([...list.children].map(li => li.textContent), ["Analyst at Globex", "Engineer at Acme"]);
+  assert.equal(adapter.current(field!), "2 entries");
+  page.close();
 });
 
 test("a table runs elsewhere only on a page carrying its marks", () => {

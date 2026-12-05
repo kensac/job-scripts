@@ -17,7 +17,8 @@
 //   marks      groups of selectors; a page whose every selector in any one
 //              group matches carries this system's form on a host of its own
 //   form       the form's root; every other selector is read inside it
-//   open       a control that reveals the form (an Apply link); never Submit
+//   open       a control that reveals the form on the same page; never
+//              Submit, and never a link to another url, which ends the fill
 //   facts      [{fact, control}]: the control that takes a profile fact
 //   entries    [{fact, list, add, save, fields}]: a repeated section filled
 //              one profile row (education, experience) per entry. `list`

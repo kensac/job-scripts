@@ -297,13 +297,17 @@ export function createTableAdapter(table, context) {
     for (let i = 0; i < rows.length; i++) {
       await operation.checkpoint();
       const scope = root() || document;
-      if (selectAll(spec.list, scope).length <= i) {
+      let entry = selectAll(spec.list, scope)[i];
+      if (!entry) {
+        // The entry an add makes is the one that was not there before,
+        // wherever the page puts it: Workable opens its editor above the
+        // entries already saved.
+        const before = new Set(selectAll(spec.list, scope));
         const add = selectFirst(spec.add, scope);
         if (!add || add.disabled) break;
         click(add);
-        if (!(await until(operation, () => selectAll(spec.list, scope).length > i))) break;
+        if (!(await until(operation, () => !!(entry = selectAll(spec.list, scope).find((el) => !before.has(el)))))) break;
       }
-      const entry = selectAll(spec.list, scope)[i];
       for (const [key, control] of Object.entries(spec.fields)) {
         const value = rowValue(key, rows[i], control);
         if (value === null) continue;
