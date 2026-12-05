@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigestsToSemver"],
   "dependencyDashboard": {
     "enabled": true
   },
@@ -20,10 +20,17 @@
       "enabled": false
     },
     {
+      "matchManagers": ["!github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
       "groupName": "non-major dependencies",
       "description": "Lands through the merge queue: the label enqueues it, and the queue tests it on main with its batch",
       "addLabels": ["ready-to-merge"]
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
+      "groupName": "GitHub Actions",
+      "description": "Actions are pinned by commit with the version in a comment. An update changes .github/workflows, which the merge queue cannot push, so it is its own pull request, merged directly once check is green"
     },
     {
       "matchUpdateTypes": ["major"],
