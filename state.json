@@ -2,33 +2,29 @@
   "batches": [
     {
       "base": "fdeaf98afea0ac96df9f8d9103f4eb0a5bceb0f1",
-      "branch": "merge-queue/batch-106",
+      "branch": "merge-queue/batch-107",
       "commits": {
-        "1841": "2401d49fec6fb4fce116efdd0fdbbfa7acd058d7",
-        "1866": "d292746bcbe14f46aecd5df9a2bbeaf7a3e859ce",
-        "1875": "b09fb7f756637799a8c5d10ccb9a000712457c65",
-        "1888": "891792febd36413ad2e9da8e8c2c956f2f65c499"
+        "1841": "228a845ebd01d9b5dbc82b3dec35b6b553006b85",
+        "1866": "2be42a5858530e0da440c54c78005cf9b9de3ba3"
       },
-      "created_at": "2026-12-05T20:53:07+00:00",
-      "head": "b09fb7f756637799a8c5d10ccb9a000712457c65",
-      "id": 106,
+      "created_at": "2026-12-05T20:58:44+00:00",
+      "head": "2be42a5858530e0da440c54c78005cf9b9de3ba3",
+      "id": 107,
       "prs": [
         1841,
-        1866,
-        1888,
-        1875
+        1866
       ]
     }
   ],
   "entries": {
     "1841": {
-      "batch_limit": 4,
+      "batch_limit": 2,
       "comment_id": 7444586313,
       "enqueued_at": "2026-12-05T20:09:38+00:00",
       "head": "a16f74953efcf8ba5145477724d136edc4db409d",
       "pr": 1841,
       "priority": 0,
-      "status_digest": "6319bd7320f9a8d7"
+      "status_digest": "c01fbe1444c766b1"
     },
     "1854": {
       "batch_limit": null,
@@ -58,22 +54,22 @@
       "status_digest": "469074141a40709a"
     },
     "1866": {
-      "batch_limit": 4,
+      "batch_limit": 2,
       "comment_id": 7444018607,
       "enqueued_at": "2026-12-05T20:09:38+00:00",
       "head": "ffe1e7a491ef4742503c9d8dc2ceb95f51232c66",
       "pr": 1866,
       "priority": 0,
-      "status_digest": "6319bd7320f9a8d7"
+      "status_digest": "c01fbe1444c766b1"
     },
     "1875": {
-      "batch_limit": 4,
+      "batch_limit": 2,
       "comment_id": 7444670915,
       "enqueued_at": "2026-12-05T20:15:23+00:00",
       "head": "57f8a7d46f8befe0e02074f5f275d2a65610cf25",
       "pr": 1875,
       "priority": 0,
-      "status_digest": "6319bd7320f9a8d7"
+      "status_digest": "438058ebd27c7cf3"
     },
     "1876": {
       "batch_limit": 4,
@@ -94,15 +90,15 @@
       "status_digest": "07feea8985966103"
     },
     "1888": {
-      "batch_limit": 4,
+      "batch_limit": 2,
       "comment_id": 7444586998,
       "enqueued_at": "2026-12-05T20:09:38+00:00",
       "head": "fc3686fd347f3e2f8e78b289ee2c70aa271c1673",
       "pr": 1888,
       "priority": 0,
-      "status_digest": "6319bd7320f9a8d7"
+      "status_digest": "e03d66bf4064d356"
     }
   },
-  "next_batch": 107,
+  "next_batch": 108,
   "version": 1
 }
