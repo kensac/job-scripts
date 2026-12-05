@@ -48,7 +48,7 @@ class PasswordChangeBody(BaseModel):
     new_password: NewPassword
 
 
-class ResetRequestBody(BaseModel):
+class EmailBody(BaseModel):
     email: str = Field(min_length=1, max_length=320)
 
 
@@ -78,7 +78,12 @@ def _normal(email: str) -> str:
 
 def _password_identity(email: str) -> dict | None:
     return db.query_one(
-        "SELECT i.id, i.user_id, i.password_hash, i.email_verified_at "
+        # Awaiting verification: a link was mailed and none was followed. An
+        # account made while the instance could not send mail was never asked
+        # to verify, and turning mail on later does not lock it out.
+        "SELECT i.id, i.user_id, i.password_hash, "
+        "i.email_verified_at IS NULL AND EXISTS (SELECT 1 FROM account_tokens t "
+        "WHERE t.identity_id = i.id AND t.purpose = 'verify') AS awaiting_verification "
         "FROM user_identities i WHERE kind = 'password' AND issuer = '' AND subject = %s",
         (email,),
     )
@@ -89,8 +94,7 @@ def signup(body: SignupBody, request: Request, response: Response) -> SignupResu
     auth.refuse_cross_site(request)
     email = _normal(body.email)
     where = address(request)
-    attempts.check(email, where)
-    attempts.record("signup", email, where, succeeded=True)
+    attempt = attempts.begin("signup", email, where)
     mailing = mail_links.available()
     try:
         created = accounts.create(
@@ -113,6 +117,7 @@ def signup(body: SignupBody, request: Request, response: Response) -> SignupResu
         if existing is not None:
             mail.send_signup_attempt_notice(email, mail_links.issue(existing["id"], "reset"))
         return SignupResult(status="verify_email", session=None)
+    attempts.succeeded(attempt)
     if mailing and not created.first:
         mail.send_email_verification(email, mail_links.issue(created.identity_id, "verify"))
         return SignupResult(status="verify_email", session=None)
@@ -134,13 +139,13 @@ def login(body: LoginBody, request: Request, response: Response) -> CurrentSessi
     auth.refuse_cross_site(request)
     email = _normal(body.email)
     where = address(request)
-    attempts.check(email, where)
+    attempt = attempts.begin("login", email, where)
     identity = _password_identity(email)
     ok = passwords.verify(identity["password_hash"] if identity else None, body.password)
-    attempts.record("login", email, where, succeeded=ok)
     if not ok or identity is None:
         raise refuse(401, "INVALID_CREDENTIALS", "email or password is wrong")
-    if identity["email_verified_at"] is None and mail_links.available():
+    attempts.succeeded(attempt)
+    if identity["awaiting_verification"]:
         raise refuse(403, "EMAIL_UNVERIFIED", "follow the link mailed to this address first")
     if passwords.needs_rehash(identity["password_hash"]):
         db.execute(
@@ -165,11 +170,10 @@ def change_password(
     if identity is None:
         raise refuse(409, "NO_PASSWORD", "this account signs in without a password")
     where = address(request)
-    attempts.check(identity["subject"], where)
-    ok = passwords.verify(identity["password_hash"], body.current_password)
-    attempts.record("password_change", identity["subject"], where, succeeded=ok)
-    if not ok:
+    attempt = attempts.begin("password_change", identity["subject"], where)
+    if not passwords.verify(identity["password_hash"], body.current_password):
         raise refuse(401, "INVALID_CREDENTIALS", "the current password is wrong")
+    attempts.succeeded(attempt)
     db.execute(
         "UPDATE user_identities SET password_hash = %s WHERE id = %s",
         (passwords.hash_password(body.new_password), identity["id"]),
@@ -180,7 +184,7 @@ def change_password(
 
 
 @router.post("/auth/password-reset", status_code=202, responses=SIGN_IN_REFUSALS)
-def request_password_reset(body: ResetRequestBody, request: Request) -> Ok:
+def request_password_reset(body: EmailBody, request: Request) -> Ok:
     """Mail a reset link if the address has a password account. Answers the
     same either way. Without mail there is no way to prove the address, and
     this says so: an administrator resets the password instead."""
@@ -189,8 +193,7 @@ def request_password_reset(body: ResetRequestBody, request: Request) -> Ok:
     auth.refuse_cross_site(request)
     email = _normal(body.email)
     where = address(request)
-    attempts.check(email, where)
-    attempts.record("password_reset", email, where, succeeded=True)
+    attempts.succeeded(attempts.begin("password_reset", email, where))
     identity = _password_identity(email)
     if identity is not None:
         mail.send_password_reset(email, mail_links.issue(identity["id"], "reset"))
@@ -213,6 +216,21 @@ def confirm_password_reset(body: ResetConfirmBody, request: Request) -> Ok:
     )
     assert row is not None
     sessions.revoke_others(row["user_id"], keep_session_id=None)
+    return Ok()
+
+
+@router.post("/auth/verify-email/resend", status_code=202, responses=SIGN_IN_REFUSALS)
+def resend_verification(body: EmailBody, request: Request) -> Ok:
+    """Mail a fresh verification link to an account still awaiting one.
+    Answers the same whether or not there is such an account."""
+    if not mail_links.available():
+        raise refuse(503, "MAIL_NOT_CONFIGURED", "this instance cannot send mail")
+    auth.refuse_cross_site(request)
+    email = _normal(body.email)
+    attempts.succeeded(attempts.begin("password_reset", email, address(request)))
+    identity = _password_identity(email)
+    if identity is not None and identity["awaiting_verification"]:
+        mail.send_email_verification(email, mail_links.issue(identity["id"], "verify"))
     return Ok()
 
 

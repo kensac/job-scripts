@@ -291,3 +291,62 @@ def test_the_first_proxied_person_enters_a_closed_empty_instance(client):
     assert client.post("/v1/users/bootstrap", headers=first).status_code == 200
     second = auth_headers("second-proxied", "s@example.test", [])
     assert client.post("/v1/users/bootstrap", headers=second).status_code == 403
+
+
+def test_concurrent_guesses_cannot_outrun_the_account_limit(web):
+    _signup(web, "owner@example.test")
+    _set("login_failures_per_account_hourly", 3)
+
+    def guess(n: int) -> int:
+        browser = TestClient(app, base_url="https://testserver")
+        return browser.post(
+            "/v1/auth/login", json={"email": "owner@example.test", "password": f"guess {n}"}
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        codes = list(pool.map(guess, range(12)))
+    # Each guess is counted before its password is checked, so at most the
+    # limit of them ever reach the check.
+    assert codes.count(401) <= 3
+    assert set(codes) <= {401, 429}
+
+
+def test_wrong_current_passwords_count_toward_the_account_limit(web):
+    _signup(web, "owner@example.test")
+    _set("login_failures_per_account_hourly", 2)
+    csrf = {"X-CSRF-Token": web.get("/v1/auth/session").json()["csrf_token"]}
+    for _ in range(2):
+        web.post(
+            "/v1/auth/password",
+            json={"current_password": "nope", "new_password": "another long one"},
+            headers=csrf,
+        )
+    locked = web.post(
+        "/v1/auth/password",
+        json={"current_password": PASSWORD, "new_password": "another long one"},
+        headers=csrf,
+    )
+    assert locked.status_code == 429
+
+
+def test_turning_mail_on_later_does_not_lock_out_existing_accounts(web, monkeypatch):
+    _signup(web, "owner@example.test")
+    _set("signups_enabled", True)
+    _signup(TestClient(app, base_url="https://testserver"), "second@example.test")
+    monkeypatch.setattr(mail_links, "available", lambda: True)
+    resp = TestClient(app, base_url="https://testserver").post(
+        "/v1/auth/login", json={"email": "second@example.test", "password": PASSWORD}
+    )
+    assert resp.status_code == 200, resp.text
+
+
+def test_a_lost_verification_link_can_be_sent_again(web, mailbox):
+    _signup(web, "owner@example.test")
+    _set("signups_enabled", True)
+    _signup(TestClient(app, base_url="https://testserver"), "second@example.test")
+    resent = web.post("/v1/auth/verify-email/resend", json={"email": "second@example.test"})
+    assert resent.status_code == 202
+    verifications = [m for m in mailbox if m[0] == "email_verification"]
+    assert [m[1] for m in verifications] == ["second@example.test", "second@example.test"]
+    web.post("/v1/auth/verify-email/resend", json={"email": "owner@example.test"})
+    assert len([m for m in mailbox if m[0] == "email_verification"]) == 2
