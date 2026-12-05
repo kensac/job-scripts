@@ -153,7 +153,8 @@ used. A publish fixes a site whose form changed without a new package;
 rollback is server-side. The table arrives as base64 chunks of plain JSON;
 nothing about it is hidden. The
 Chrome Web Store's policy treats such a table as remote logic, so an install
-from the store would run with this route switched off.
+from the store would run with this route switched off. A form table
+(`adapters/tables/`) is always the one bundled with the build.
 
 ## What the panel says before it fills
 
@@ -257,6 +258,11 @@ deployment does not update it.
   dropdowns, which open only in a visible tab.
 - Lever (`jobs.lever.co/<company>/<id>/apply`): text, select, radio and
   checkbox cards, textareas, file.
+- Workable (`apply.workable.com/<company>/j/<id>/apply/`): text, phone,
+  file, radio and checkbox questions, the lists that open on click, and the
+  education and experience editors, one profile row per entry. Open the
+  Application tab first: its link moves to another page, which would end a
+  fill.
 
 Forms embedded on an employer's own careers page in an iframe work
 too (Greenhouse's embed is one). An ATS that serves its careers site from
@@ -268,10 +274,21 @@ reader's pattern covers, looks for the marks a recipe lists in
 content script in the frame. It sends nothing unless a page carries a
 mark. An ATS with no recipe, or whose recipe lists no marks, is still
 reached only on the hosts it names.
-Every other ATS under `adapters/recipes/` (Workday, SmartRecruiters, iCIMS,
-Jobvite, Workable, Rippling and the rest) is filled by `adapters/recipe.js` from
-that data: fields that know their fact, custom questions found by
-selector, and forms that span pages, advanced page by page up to the one
+
+The systems above Workable have readers written in code. Workable and every
+system added after it is a form table under `adapters/tables/`, read by
+`adapters/table.js`. A table is written from the system's live public form
+and names only where the reader runs and which control takes which profile
+fact; how a control takes its value (typed, chosen, checked, uploaded,
+picked from a list) the reader works out from the control. The format is
+described in `adapters/table-format.js`, which also checks it: the build
+refuses a table with a problem. Every table's pull request says which public
+postings it was written from and verified on.
+
+Every other ATS under `adapters/recipes/` (SmartRecruiters, iCIMS,
+Jobvite, Rippling and the rest) is filled by `adapters/recipe.js` from
+converted tables that form tables are replacing: fields that know their
+fact, custom questions found by selector, and forms that span pages, advanced page by page up to the one
 that submits. Education and experience sections are filled from the rows on your
 profile, one entry at a time. Consents are filled: the extension relays
 your consent.
@@ -286,8 +303,8 @@ screen, which is what marks the posting submitted). The public contract is
 factory, never installed on `window`. Shared native-value writes live in
 `adapters/dom.ts`; widget-specific selectors stay with their adapter.
 
-`scripts/entrypoints.mjs` derives one WXT content entry from each recipe and
-the handwritten host registry. The build includes only that host's table in
+`scripts/entrypoints.mjs` derives one WXT content entry from each form table,
+each recipe and the handwritten host registry. The build includes only that host's table in
 its content bundle. The generated entries, manifest and output are not source
 files and are not edited or committed. `tools/convert_ats_config.py` produces
 the recipe JSON; `tools/publish_recipes.py` reads the same files. There is no
