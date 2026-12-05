@@ -102,7 +102,7 @@ async def test_comp_reads_the_board_of_a_person_without_a_filter(f, monkeypatch)
     source = f.make_source()
     f.subscribe(user, source)
     shown_id, shown = f.make_ready_job(source=source)
-    _, hidden = f.make_ready_job(source=source)
+    f.make_ready_job(source=source)
     db.execute("INSERT INTO board_visible (user_id, job_id) VALUES (%s, %s)", (user, shown_id))
     asked = []
 
