@@ -6,83 +6,17 @@ import logging
 from typing import Any
 
 from api import db
-from api.health.evidence import WORKER_FRESH
 
 logger = logging.getLogger(__name__)
 
 
 def _detect_queue() -> list[dict[str, Any]]:
-    """The queue not moving when it should.
-
-    Two shapes, each invisible from the totals on the dashboard: a worker
-    reporting idle while pending work sits there (a claim takes one poll, so
-    minutes of that is a stall, or a kinds allowlist that excludes what is
-    queued), and pending ingests older than the cycle allows (the fleet is
-    behind the hour and boards are going stale). Thresholds are persisted
-    config, so an operator tunes them without a deploy.
-    """
-    return [*_stalled_workers(), *_ingest_backlog()]
-
-
-def _stalled_workers() -> list[dict[str, Any]]:
-    """Idle, live workers with pending work they could claim older than
-    `queue_stall_minutes`."""
-    found: list[dict[str, Any]] = []
-    stall_minutes = int(db.get_config("queue_stall_minutes"))
-    for r in db.query(
-        """
-        SELECT w.name, w.last_seen, o.n AS pending, o.kinds,
-               EXTRACT(EPOCH FROM now() - o.at) / 60 AS oldest_minutes
-        FROM worker_status w
-        CROSS JOIN LATERAL (
-            -- Per worker, not fleet-wide: a host that refuses ingest is not
-            -- stalled by a queue full of ingest. The filters mirror
-            -- _claim_task's, so this counts exactly what that worker would
-            -- have taken had it been able to.
-            SELECT MIN(t.created_at) AS at, COUNT(*) AS n,
-                   array_agg(DISTINCT t.kind ORDER BY t.kind) AS kinds
-            FROM tasks t
-            WHERE t.status = 'pending'
-              AND (cardinality(w.kinds) = 0 OR t.kind = ANY(w.kinds))
-              AND NOT (t.kind = ANY(w.excluded_kinds))
-              -- What the claim would refuse this worker is not work it could
-              -- have taken: a pull waiting for its host's slot is not a stall.
-              AND (t.not_before IS NULL OR t.not_before <= now())
-              AND NOT EXISTS (
-                  SELECT 1 FROM host_budget b
-                  WHERE b.host = t.payload->>'host'
-                    AND b.egress_group = COALESCE(w.egress_group, w.name)
-                    AND b.next_allowed_at > now())
-              AND NOT (COALESCE(t.payload->'refused_by', '[]'::jsonb)
-                       ? COALESCE(w.egress_group, w.name))
-        ) o
-        WHERE w.current_task_id IS NULL
-          AND w.last_seen > now() - %(fresh)s::interval
-          AND o.at < now() - make_interval(mins => %(stall)s)
-        """,
-        {"fresh": WORKER_FRESH, "stall": stall_minutes},
-    ):
-        found.append(
-            {
-                "kind": "queue_stalled",
-                "subject": r["name"],
-                "severity": "critical",
-                "message": (
-                    f"{r['name']} has reported idle while {r['pending']} tasks sit pending, the "
-                    f"oldest for {r['oldest_minutes']:.0f} minutes ({', '.join(r['kinds'])}). A "
-                    f"claim takes one poll, and this count already excludes kinds this "
-                    "worker refuses, so it cannot be explained by its kind filters."
-                ),
-                "detail": {
-                    "worker": r["name"],
-                    "pending": r["pending"],
-                    "kinds": r["kinds"],
-                    "oldest_minutes": round(float(r["oldest_minutes"]), 1),
-                    "stall_minutes": stall_minutes,
-                },
-            }
-        )
-    return found
+    """The queue not moving when it should: pending ingests older than the
+    cycle allows (the workers are behind the hour and boards are going
+    stale). The threshold is persisted config, so an operator tunes it
+    without a deploy. A worker idle beside work it could claim is judged per
+    worker, in api.health.fleet."""
+    return _ingest_backlog()
 
 
 def _ingest_backlog() -> list[dict[str, Any]]:
