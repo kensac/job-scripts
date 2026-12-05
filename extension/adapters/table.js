@@ -22,7 +22,7 @@ const PRESS_RETRY_MS = 150;
 // and fills the form from it): the fill waits until the page has held still
 // this long, and no longer than the cap.
 const QUIET_MS = 1500;
-const QUIET_CAP_MS = 30000;
+const QUIET_CAP_MS = 8000;
 const NO = /^(no|false|n|0)\b/i;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -234,7 +234,7 @@ export function createTableAdapter(table, context) {
     let last = Date.now();
     const watch = new MutationObserver(() => (last = Date.now()));
     // Elements and text come and go; attributes alone (a spinner, a caret) are not work done.
-    watch.observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+    watch.observe(root() || document.documentElement, { subtree: true, childList: true, characterData: true });
     try {
       await until(operation, () => Date.now() - last >= QUIET_MS, QUIET_CAP_MS);
     } finally {
@@ -272,9 +272,17 @@ export function createTableAdapter(table, context) {
     const shown = () => ownOptions(field, selectAll(picker.option).filter(visible));
     // A list that searches offers what starts with the typed text: an
     // option that only shares a word ("Albany, NY, US" for a typed "NY") is
-    // another place. Every word of a longer name does name it ("+1 United
-    // States of America" for "United States", Dayforce's dialing codes).
-    const match = (options, want) => matchOption(options, want, label, !picker.search || words(want).length > 1);
+    // another place, and so is one that holds every word after others
+    // ("South Portland, Maine" for "Portland, Maine"). An option whose name
+    // begins with the value's words, after a flag or a dialing code, is it
+    // ("+1 United States of America" for "United States", Dayforce's
+    // dialing codes).
+    const leads = (o, want) => {
+      const named = words(label(o)).filter((w, i, all) => all.slice(0, i + 1).some((x) => /[a-z]/.test(x)));
+      const need = words(want);
+      return need.length > 1 && need.every((w, i) => named[i] === w);
+    };
+    const match = (options, want) => matchOption(options, want, label, !picker.search) || (picker.search ? matchOption(options.filter((o) => leads(o, want)), want, label) : null);
     // A searching list may still show what it offered for the text before,
     // and redraws as its search answers: an option clicked before then is
     // gone, and the pick with it (SmartRecruiters offers the typed text at
@@ -321,7 +329,8 @@ export function createTableAdapter(table, context) {
         // may offer what was typed into a closed control but take no pick
         // from it (Paylocity's state, 2026-12-05).
         el.focus?.();
-        click(el);
+        // Once: a list that toggles on a click would close for the next spelling.
+        if (!shown().length) click(el);
         keyIn(el, want);
         options = await offered(want);
       }
@@ -510,7 +519,7 @@ export function createTableAdapter(table, context) {
     const spec = field._entry;
     const controls = Object.values(spec.fields).map((c) => (typeof c === "string" ? c : c.control));
     const editable = (entry) => controls.some((c) => selectFirst(c, entry, true));
-    // What an editor's own boxes hold.
+    // What an editor's own boxes hold, and what one of them holds.
     const holds = (entry) =>
       controls
         .map((c) => selectFirst(c, entry, true))
@@ -518,6 +527,11 @@ export function createTableAdapter(table, context) {
         .map((el) => clean(el.value).toLowerCase())
         .filter(Boolean)
         .join(" ");
+    const box = (key) => spec.fields[key] && (typeof spec.fields[key] === "string" ? spec.fields[key] : spec.fields[key].control);
+    const holding = (entry, key) => {
+      const el = box(key) && selectFirst(box(key), entry, true);
+      return el ? clean(el.value).toLowerCase() : "";
+    };
     const rows = (context.profile[spec.fact] || []).filter((row) => row && (row.school || row.company));
     const used = new Set();
     let wrote = false;
@@ -527,10 +541,14 @@ export function createTableAdapter(table, context) {
       const name = clean(row.school || row.company).toLowerCase();
       const entries = selectAll(spec.list, scope);
       if (entries.some((e) => !editable(e) && textOf(e).toLowerCase().includes(name))) continue;
-      // An open editor that already names this row is its own (Dayforce
-      // opens one per role it read from the resume); else a blank one; an
-      // editor holding another row is left as it is.
-      let entry = entries.find((e) => !used.has(e) && editable(e) && holds(e).includes(name)) || entries.find((e) => !used.has(e) && editable(e) && !holds(e));
+      // An open editor whose school or company is this row's is its own
+      // (Dayforce opens one per role it read from the resume), the one
+      // with this row's title too first, as one may work somewhere twice;
+      // else a blank one; an editor holding another row is left as it is.
+      const nameKey = row.school ? "school" : "company";
+      const title = clean(row.title || "").toLowerCase();
+      const own = entries.filter((e) => !used.has(e) && editable(e) && holding(e, nameKey) === name);
+      let entry = own.find((e) => !title || holding(e, "title") === title) || own[0] || entries.find((e) => !used.has(e) && editable(e) && !holds(e));
       const added = !entry;
       if (!entry) {
         const before = new Set(entries);

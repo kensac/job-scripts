@@ -63,7 +63,7 @@ export const BUNDLED_READERS = [
   'bytedance',
   'comeet',
   'cursor',
-  'dayforcehcm',
+  'dayforce',
   'dover',
   'eightfold',
   'freshteam',

@@ -333,7 +333,7 @@ deployment does not update it.
   roots. On the posting page the panel offers the link to the form.
 - Dayforce (`jobs.dayforcehcm.com/<locale>/<company>/<portal>/jobs/<id>/apply/...`,
   applying without an account): the resume, which Dayforce reads into the
-  form (the fill waits for it, then fills over it), the personal details,
+  form (the fill waits for it, keeps what it read and fills the rest), the personal details,
   the country, state, dialing code and source lists, the education and
   employment records, one profile row per record, and the questionnaire's
   yes or no questions. A record Dayforce opened from the resume that it

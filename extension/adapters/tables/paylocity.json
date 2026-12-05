@@ -6,7 +6,7 @@
   "facts": [
     {
       "fact": "resume",
-      "control": "body.modal-open #forceUploadResumeModal #btn-forceResume, #btn-resume",
+      "control": "body.modal-open #forceUploadResumeModal #btn-forceResume, body:not(.modal-open) #btn-resume",
       "shown": ".rounded-box:has(#remove-resume) .no-wrap"
     },
     { "fact": "first_name", "control": "[id=\"info.firstName\"]" },
@@ -73,5 +73,6 @@
       "required": "[role=\"radiogroup\"][aria-required=\"true\"]"
     }
   ],
-  "next": "#btn-submit"
+  "next": "button[data-automation-id=\"btnNext\"]",
+  "submit": "button[data-automation-id=\"btnSubmit\"]"
 }

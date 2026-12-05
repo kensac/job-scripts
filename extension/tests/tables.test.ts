@@ -269,6 +269,41 @@ test("a search picker takes an option every word of a longer name is in", async 
   page.close();
 });
 
+test("an editor is a row's only by its own company box, and a second role there by its title", async () => {
+  const demo = {
+    system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [],
+    entries: [{ fact: "experience", list: "#jobs > li", add: "#add", fields: { company: "input.company", title: "input.title", description: "textarea" } }],
+  };
+  const editor = (company: string, title: string, about: string) => `<li><input class="company" value="${company}"><input class="title" value="${title}"><textarea>${about}</textarea></li>`;
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><ul id="jobs">' +
+    editor("Acme", "Engineer", "Moved services to Google Cloud") + editor("Vitro", "Intern", "") + editor("Vitro", "Developer", "") +
+    '</ul><button id="add">Add</button></body></html>');
+  const doc = page.document;
+  doc.getElementById("add")!.addEventListener("click", () => { doc.getElementById("jobs")!.insertAdjacentHTML("beforeend", editor("", "", "")); });
+  page.context.profile = { experience: [{ company: "Google", title: "SRE", description: "Kept it up" }, { company: "Vitro", title: "Developer", description: "Built it" }] };
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [field] = await adapter.read();
+  page.operation.start();
+  await adapter.fill(field!, "2 entries", null);
+  page.operation.finish();
+  const rows = [...doc.querySelectorAll("#jobs > li")].map(li => [(li.querySelector(".company") as HTMLInputElement).value, (li.querySelector("textarea") as HTMLTextAreaElement).value]);
+  // Google is not Acme's editor for naming Google in its text: it gets one of its own.
+  assert.deepEqual(rows, [["Acme", "Moved services to Google Cloud"], ["Vitro", ""], ["Vitro", "Built it"], ["Google", "Kept it up"]]);
+  page.close();
+});
+
+test("a search picker does not take a place that only holds the value's words after others", async () => {
+  const page = jsdomPage(ONECLICK, '<!doctype html><html><body><div data-test="personal-info-location"><spl-autocomplete></spl-autocomplete></div></body></html>');
+  const input = autocomplete(page.document, page.document.querySelector("spl-autocomplete")!, () => ["South Portland, Maine, US"]);
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  const location = (await adapter.read()).find(f => f.fact === "location")!;
+  page.operation.start();
+  assert.equal(await adapter.fill(location, "Portland, Maine", null), false);
+  page.operation.finish();
+  assert.equal(input.value, "");
+  page.close();
+});
+
 test("a search list takes a pick only once its control was opened, and the value's short form is tried", async () => {
   const demo = {
     system: "demo", label: "Demo", pages: ["https://demo.example/*"],
