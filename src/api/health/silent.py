@@ -30,8 +30,7 @@ SWEEP_KINDS = frozenset(
         "run_managed_board_batch",
         "classify_locations",
         "classify_mail",
-        "embed_postings_batch",
-        "embed_postings_local",
+        "embed_postings",
         "fetch_missing_content",
         "backfill_mail_pointers",
     }

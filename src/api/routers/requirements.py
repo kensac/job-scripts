@@ -17,7 +17,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import db, grouped
+from api import db, embedding_settings, grouped
 from api.auth import AuthedUser, require_user
 from api.board import visibility
 from api.board.access import require_visible_job
@@ -291,14 +291,20 @@ def similar(job_id: int, user: AuthedUser = Depends(require_user)) -> Similar:
     per-job route, and per-job routes taking any of 49k ids is a bug this
     codebase has already shipped once. The neighbours are constrained to the
     same visible slice, so the route cannot become a way to read a posting the
-    user could not otherwise see.
+    user could not otherwise see. Refused with 409 EMBEDDINGS_OFF while
+    postings cannot be embedded (api.embedding_settings.unavailable).
 
     No vector index backs this, deliberately. The slice is a fraction of the
-    corpus, which makes an exact scan single-digit milliseconds and exact
-    rather than approximate; the migration carries the measurements.
+    corpus, which makes an exact scan fast and exact rather than approximate.
     """
     job = require_visible_job(user, job_id, "j.id, j.url")
-    anchor = db.query_one("SELECT embedding FROM job_embeddings WHERE url = %s", (job["url"],))
+    reason = embedding_settings.unavailable()
+    if reason is not None:
+        raise refuse(409, "EMBEDDINGS_OFF", reason)
+    model = embedding_settings.endpoint().model
+    anchor = db.query_one(
+        "SELECT 1 FROM posting_embeddings WHERE url = %s AND model = %s", (job["url"], model)
+    )
     if not anchor:
         # Not an error: the sweep is a backlog walker, so a posting ingested in
         # the last hour legitimately has no vector yet.
@@ -311,18 +317,22 @@ def similar(job_id: int, user: AuthedUser = Depends(require_user)) -> Similar:
             _visible_sql(
                 """
                 SELECT j.id, j.company, j.title, j.url,
-                       1 - (e.embedding <=> %(anchor)s::vector) AS similarity
+                       1 - (e.embedding <=> a.embedding) AS similarity
                 FROM visible v
                 JOIN jobs j ON j.url = v.url
-                JOIN job_embeddings e ON e.url = v.url
+                JOIN posting_embeddings e ON e.url = v.url AND e.model = %(model)s
+                CROSS JOIN (
+                    SELECT embedding FROM posting_embeddings
+                    WHERE url = %(url)s AND model = %(model)s
+                ) a
                 WHERE v.url != %(url)s
-                ORDER BY e.embedding <=> %(anchor)s::vector
+                ORDER BY e.embedding <=> a.embedding
                 LIMIT %(limit)s
                 """
             ),
             {
                 **params,
-                "anchor": str(anchor["embedding"]),
+                "model": model,
                 "url": job["url"],
                 "limit": SIMILAR_LIMIT,
             },

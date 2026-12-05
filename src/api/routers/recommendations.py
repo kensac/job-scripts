@@ -16,7 +16,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import db, for_you
+from api import db, embedding_settings, for_you
 from api.auth import AuthedUser
 from api.connections import MAX_FIRST, PageInfo, cursor_for, decode_cursor
 from api.problem import refuse
@@ -99,6 +99,9 @@ class Recommendations(BaseModel):
     training: bool
     # Why today's fit failed, when it did; the page asks again tomorrow.
     fit_failed: str | None = None
+    # Why there is no ranking at all: postings cannot be embedded yet
+    # (api.embedding_settings.unavailable), so nothing is fitted or ranked.
+    unavailable: str | None = None
 
 
 class Rebuild(BaseModel):
@@ -144,13 +147,22 @@ def _first(first: int | None) -> int:
     return first or DEFAULT_FIRST
 
 
-def _model(user_id: int) -> tuple[TasteModel | None, bool, str | None]:
+def _embedding_model() -> str:
+    """The instance's embedding model, refusing when postings cannot be
+    embedded, so a read never asks for a fit nothing can make."""
+    reason = embedding_settings.unavailable()
+    if reason is not None:
+        raise refuse(409, "EMBEDDINGS_OFF", reason)
+    return embedding_settings.endpoint().model
+
+
+def _model(user_id: int, embedding_model: str) -> tuple[TasteModel | None, bool, str | None]:
     """The person's taste model, whether a fit is under way, and why the last
     one failed when it did. A fit is asked for when they have none, or theirs
     was fitted before today (UTC), the day the schedule refits on; one
     scheduled fit a person a day, so a failed one stands until tomorrow or
     until the person asks again (POST /user/recommendations/rebuild)."""
-    row = db.query_one(taste.latest_sql(), {"user_id": user_id})
+    row = db.query_one(taste.latest_sql(), {"user_id": user_id, "embedding_model": embedding_model})
     today = datetime.datetime.now(datetime.UTC).date()
     if row is None or row["trained_at"].astimezone(datetime.UTC).date() < today:
         key = f"train-taste:{user_id}:{today.isoformat()}"
@@ -217,19 +229,22 @@ def _copies_by_posting(ids: list[int], params: dict[str, Any]) -> dict[int, list
     return copies
 
 
-def _nearest_applications(urls: list[str], user_id: int) -> dict[str, dict[str, Any]]:
+def _nearest_applications(
+    urls: list[str], user_id: int, embedding_model: str
+) -> dict[str, dict[str, Any]]:
     """The person's application nearest to each posting, by posting url."""
     if not urls:
         return {}
     return {
         r["url"]: r
         for r in db.query(
-            recommendations.nearest_application_sql(), {"urls": urls, "user_id": user_id}
+            recommendations.nearest_application_sql(),
+            {"urls": urls, "user_id": user_id, "embedding_model": embedding_model},
         )
     }
 
 
-def _applied_copies(rows: list[dict[str, Any]], user_id: int) -> set[str]:
+def _applied_copies(rows: list[dict[str, Any]], user_id: int, embedding_model: str) -> set[str]:
     """The urls of the postings on the page that are a copy of an application:
     near text and the same job (core.recommendations.JobIdentity)."""
     if not rows:
@@ -239,7 +254,12 @@ def _applied_copies(rows: list[dict[str, Any]], user_id: int) -> set[str]:
         a["url"]
         for a in db.query(
             recommendations.applied_near_sql(),
-            {"urls": list(by_url), "user_id": user_id, "near_copy": recommendations.NEAR_COPY},
+            {
+                "urls": list(by_url),
+                "user_id": user_id,
+                "near_copy": recommendations.NEAR_COPY,
+                "embedding_model": embedding_model,
+            },
         )
         if by_url[a["url"]].same_job(recommendations.JobIdentity.of_row(a))
     }
@@ -288,9 +308,21 @@ def recommendations_page(
     application it is nearest to, whether it is a copy of one, what their
     enabled filters said, and its own copies folded in. Read from
     the person's computed ranking (tasks.for_you); total_count counts its
-    rows."""
+    rows. With postings that cannot be embedded yet, there is nothing, and
+    `unavailable` says why."""
     limit = _first(first)
-    model, training, fit_failed = _model(user.id)
+    reason = embedding_settings.unavailable()
+    if reason is not None:
+        return Recommendations(
+            nodes=[],
+            page_info=PageInfo(end_cursor=None, has_next_page=False),
+            total_count=0,
+            model=None,
+            training=False,
+            unavailable=reason,
+        )
+    embedding_model = embedding_settings.endpoint().model
+    model, training, fit_failed = _model(user.id, embedding_model)
     empty = Recommendations(
         nodes=[],
         page_info=PageInfo(end_cursor=None, has_next_page=False),
@@ -312,8 +344,8 @@ def recommendations_page(
     more = len(rows) > limit
     rows = rows[:limit]
     copies = _copies_by_posting([r["id"] for r in rows], params)
-    nearest = _nearest_applications([r["url"] for r in rows], user.id)
-    applied = _applied_copies(rows, user.id)
+    nearest = _nearest_applications([r["url"] for r in rows], user.id, embedding_model)
+    applied = _applied_copies(rows, user.id, embedding_model)
     has_filter = for_you.has_filter(user.id)
     nodes = [
         _recommendation(
@@ -348,17 +380,24 @@ def similar_postings(
 ) -> SimilarPostings:
     """The rows of the person's ranking nearest to one posting, less its
     copies (near text and the same job, core.recommendations.JobIdentity),
-    nearest first. Another row however near is another job, so it is listed."""
+    nearest first. Another row however near is another job, so it is listed.
+    Refused with 409 EMBEDDINGS_OFF while postings cannot be embedded."""
     limit = _first(first)
+    embedding_model = _embedding_model()
     target = db.query_one(
         "SELECT j.company, j.title, j.locations FROM jobs j "
-        "JOIN posting_embeddings pe ON pe.url = j.url WHERE j.id = %s",
-        (job_id,),
+        "JOIN posting_embeddings pe ON pe.url = j.url AND pe.model = %s WHERE j.id = %s",
+        (embedding_model, job_id),
     )
     if not target:
         raise refuse(404, "NOT_FOUND", "no embedded posting with that id")
     identity = recommendations.JobIdentity.of_row(target)
-    near = {"user_id": user.id, "job_id": job_id, "near_copy": recommendations.NEAR_COPY}
+    near = {
+        "user_id": user.id,
+        "job_id": job_id,
+        "near_copy": recommendations.NEAR_COPY,
+        "embedding_model": embedding_model,
+    }
     copies = [
         r["id"]
         for r in db.query(for_you.NEAR_ROWS, near)
@@ -375,6 +414,7 @@ def similar_postings(
             "after_distance": after_distance,
             "after_id": after_id,
             "limit": limit + 1,
+            "embedding_model": embedding_model,
         },
     )
     more = len(rows) > limit
@@ -410,7 +450,9 @@ def rebuild_recommendations(user: AuthedUser = Depends(require_admin)) -> Rebuil
     embeddings) and calls no model, so it costs nothing but worker time.
     When it lands, the next read ranks with the new model as usual. One fit
     a person at a time: a second while one is queued or running is refused
-    with 409 FIT_RUNNING and that task's id."""
+    with 409 FIT_RUNNING and that task's id; none while postings cannot be
+    embedded (409 EMBEDDINGS_OFF)."""
+    _embedding_model()
     admission = admit("train_taste", {"user_id": user.id}, {"cycle": "rebuild"})
     if admission.conflict is not None:
         raise refuse(

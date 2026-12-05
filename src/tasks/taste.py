@@ -10,10 +10,9 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from api import db
+from api import db, embedding_settings
 from api.queue import enqueue
 from core import taste
-from core.derivations.local_embeddings import LOCAL_EMBEDDING_MODEL
 from tasks.runtime import set_progress
 
 
@@ -21,7 +20,8 @@ async def handle_train_taste(task_id: int, payload: dict[str, Any]) -> None:
     user_id = int(payload["user_id"])
     window = int(db.get_config("recommendation_window_days"))
     set_progress(task_id, 0, 1, f"fitting user {user_id}'s taste model")
-    stored = await asyncio.to_thread(taste.train, user_id, window, LOCAL_EMBEDDING_MODEL)
+    model = embedding_settings.endpoint().model
+    stored = await asyncio.to_thread(taste.train, user_id, window, model)
     evaluation = stored["evaluation"]
     set_progress(
         task_id,

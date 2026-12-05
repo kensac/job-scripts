@@ -3,13 +3,22 @@ postings in taste order, and the postings nearest to one."""
 
 from __future__ import annotations
 
-from api import db, for_you
+import pytest
+
+from api import db, embedding_settings, for_you
 from core import recommendations
-from core.derivations.local_embeddings import LOCAL_EMBEDDING_DIMENSIONS
+
+# Any width: a model's vectors are as wide as it makes them.
+DIMS = 768
+
+
+@pytest.fixture(autouse=True)
+def _embedded(embeddings_on):
+    """Every test here reads vectors of model `m`."""
 
 
 def _vector(weights: dict[int, float]) -> str:
-    values = [0.0] * LOCAL_EMBEDDING_DIMENSIONS
+    values = [0.0] * DIMS
     for axis, value in weights.items():
         values[axis] = value
     return "[" + ",".join(str(v) for v in values) + "]"
@@ -54,6 +63,56 @@ def _taste(user_id: int, weights: dict[int, float]) -> int:
     )
     assert row is not None
     return row["id"]
+
+
+def test_without_an_embedding_model_the_page_says_why_and_asks_for_nothing(
+    client, admin_headers, set_config
+):
+    set_config("embedding_endpoint", {"url": "", "model": ""})
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert body["nodes"] == [] and body["training"] is False
+    assert body["unavailable"] == embedding_settings.UNSET
+    assert db.query_one("SELECT 1 FROM tasks WHERE kind = 'train_taste'") is None
+    rebuild = client.post("/v1/user/recommendations/rebuild", headers=admin_headers)
+    assert rebuild.status_code == 409 and rebuild.json()["detail"]["code"] == "EMBEDDINGS_OFF"
+
+
+def test_with_a_model_no_worker_can_embed_with_the_page_says_why(client, admin_headers, set_config):
+    set_config("embedding_endpoint", {"url": "", "model": "m"})
+    db.execute("UPDATE worker_status SET excluded_kinds = ARRAY['embed_postings']")
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert body["unavailable"] == embedding_settings.NO_WORKER
+    db.execute(
+        "UPDATE worker_status SET last_seen = now() - interval '1 hour', excluded_kinds = '{}'"
+    )
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert body["unavailable"] == embedding_settings.NO_WORKER
+    # A model with vectors stays readable while its workers are away.
+    db.execute(
+        "INSERT INTO embedding_models (model, dimensions, document_prefix) VALUES ('m', 2, '')"
+    )
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert body["unavailable"] is None
+
+
+def test_another_models_vectors_are_not_ranked_or_compared(client, admin_headers, f):
+    admin = _admin_id()
+    shown = _posting(f, "shown", {0: 1.0})
+    other = f.make_job(url="https://jobs.test/other", title="Software Engineer other")
+    db.execute(
+        "INSERT INTO posting_embeddings (url, embedding, model) VALUES (%s, '[1,0]', 'other')",
+        ("https://jobs.test/other",),
+    )
+    db.execute(
+        "INSERT INTO posting_scopes (url, in_scope, decided_by) "
+        "VALUES ('https://jobs.test/other', TRUE, 'title')"
+    )
+    _taste(admin, {0: 1.0})
+    _rank(admin)
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert [n["job_id"] for n in body["nodes"]] == [shown]
+    missing = client.get(f"/v1/user/jobs/{other}/similar", headers=admin_headers)
+    assert missing.status_code == 404
 
 
 def test_only_admins_see_the_page(client, user_headers):

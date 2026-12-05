@@ -17,8 +17,8 @@ are judged again when the next fetch of that text arrives.
 
 An answer that read a rejected fetch stops counting (the verdicts view,
 migration 835b21f59b79), so the postings it judged are marked for the
-latest-check fold in the same transaction. A newly rejected fetch's local
-embedding is removed with it there too, so tasks.derivations.local_embeddings
+latest-check fold in the same transaction. A newly rejected fetch's
+embedding is removed with it there too, so tasks.derivations.posting_embeddings
 embeds the posting again from its own text, or leaves it unembedded when it
 has none. The other
 derivations re-derive by themselves: each compares its stored content_row_id
