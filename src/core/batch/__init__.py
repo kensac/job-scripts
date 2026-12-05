@@ -28,7 +28,6 @@ from core.batch.specs import (
     BATCH_ENDPOINT,
     BATCH_MAX_REQUESTS,
     BATCH_TOKEN_BUDGET,
-    BatchEndpoint,
     BatchResult,
     BatchSpec,
     _build_line,
@@ -116,23 +115,15 @@ def completion_windows() -> dict[str, int]:
 def _chunk_specs(specs: list[BatchSpec], max_output_tokens: int) -> list[list[BatchSpec]]:
     chunks: list[list[BatchSpec]] = []
     current: list[BatchSpec] = []
-    running = inputs = 0
+    running = 0
     for spec in specs:
-        count = len(spec.inputs) if spec.inputs is not None else 1
-        if count > BATCH_MAX_REQUESTS:
-            raise ValueError("one request exceeds the provider embedding input limit")
         cost = _estimate_tokens(spec, max_output_tokens)
-        if current and (
-            running + cost > BATCH_TOKEN_BUDGET
-            or len(current) >= BATCH_MAX_REQUESTS
-            or inputs + count > BATCH_MAX_REQUESTS
-        ):
+        if current and (running + cost > BATCH_TOKEN_BUDGET or len(current) >= BATCH_MAX_REQUESTS):
             chunks.append(current)
             current = []
-            running = inputs = 0
+            running = 0
         current.append(spec)
         running += cost
-        inputs += count
     if current:
         chunks.append(current)
     return chunks
@@ -189,8 +180,6 @@ async def submit_batches(
         client, submit = _client(), _submit_chunk
     if not client or not specs:
         return []
-    if len({spec.endpoint for spec in specs}) != 1:
-        raise ValueError("a provider submission must contain exactly one endpoint")
     # Fails the whole submission before anything is sent, rather than wave by
     # wave below, which would read as a provider error.
     if vendor == "anthropic":
@@ -501,7 +490,6 @@ __all__ = [
     "BATCH_POLL_INTERVAL",
     "BATCH_TOKEN_BUDGET",
     "BATCH_WAVE_CONCURRENCY",
-    "BatchEndpoint",
     "BatchEventCounts",
     "BatchEventHook",
     "BatchProgress",

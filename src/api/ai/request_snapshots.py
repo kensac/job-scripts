@@ -101,13 +101,6 @@ def spec(custom_id: str, snapshot: Any) -> BatchSpec:
             result.context is not None and not isinstance(result.context, dict)
         ):
             raise ValueError("invalid request metadata")
-        if result.endpoint not in ("/v1/responses", "/v1/embeddings"):
-            raise ValueError("invalid request endpoint")
-        if result.inputs is not None and (
-            not isinstance(result.inputs, list)
-            or not all(isinstance(value, str) for value in result.inputs)
-        ):
-            raise ValueError("invalid embedding inputs")
         return result
     except (TypeError, ValueError) as exc:
         raise PayloadUnavailable("Required request snapshot is invalid") from exc

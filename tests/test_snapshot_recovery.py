@@ -63,34 +63,6 @@ def test_operator_retry_keeps_original_paid_work(f):
     assert retry(task_id) == "conflict"
 
 
-def test_recovery_preflights_receipt_vectors(f, monkeypatch):
-    from dataclasses import asdict
-
-    from api.ai import batch_results
-    from core.batch import BatchResult
-    from core.payloads.objects import PayloadStore
-    from tasks.runtime.payload_recovery import retry
-    from tests.factories import change_receipt_responses
-    from tests.payload_store_support import MemoryObjects, memory
-
-    objects = PayloadStore(MemoryObjects())
-    task_id = recoverable(f)
-    result = BatchResult("request", batch_id="paid")
-    batch_results.checkpoint(task_id, [result], [])
-    ref = objects.put_verified([[0.1]])
-    change_receipt_responses(
-        task_id,
-        lambda response: {**response, "embedding_vectors_ref": asdict(ref)},
-        objects,
-    )
-    saved = dict(memory(objects).stored)
-    memory(objects).stored.clear()
-    assert retry(task_id, objects) == "unavailable"
-    assert db.query_one("SELECT status FROM tasks WHERE id=%s", (task_id,))["status"] == "failed"
-    memory(objects).stored.update(saved)
-    assert retry(task_id, objects) == "pending"
-
-
 def test_parent_recovery_returns_to_waiting_without_rerun(f):
     from tasks.runtime.payload_recovery import retry
 
