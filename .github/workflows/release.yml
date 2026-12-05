@@ -6,7 +6,8 @@ name: Release
 # notes come from tools/release_notes.py: upgrade notes (migrations,
 # settings added and removed, where it upgrades from), then every pull
 # request since the previous release grouped by changelog label, read from
-# main's history. A commit it cannot file fails this job. A person reads
+# main's history. A commit it cannot file fails this job. The extension
+# zip is then built and attached (release-extension.yml). A person reads
 # the draft and publishes it (docs/releasing.md). The image is
 # built by build-push-ghcr.yml from the same tag.
 
@@ -48,3 +49,11 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag "${prerelease[@]}" \
             --notes-file "$RUNNER_TEMP/notes.md" \
             docker-compose.yml example.env
+
+  extension:
+    needs: release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-extension.yml
+    with:
+      tag: ${{ github.ref_name }}

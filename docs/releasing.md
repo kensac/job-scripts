@@ -12,7 +12,9 @@ things:
 - `.github/workflows/release.yml` drafts the GitHub release with
   `docker-compose.yml` and `example.env` attached, `JOBTRACKER_VERSION`
   pinned to the tag, so an install is those two files and
-  `docker compose up -d` ([self-hosting.md](self-hosting.md)).
+  `docker compose up -d` ([self-hosting.md](self-hosting.md)), then
+  attaches the browser extension built from the tag as
+  `job-tracker-apply.zip` (`release-extension.yml`, which it calls).
 - The draft's notes come from `tools/release_notes.py`. They open with
   upgrade notes: the migrations the release runs at start, the settings
   added and removed since the previous release, and which releases it

@@ -7,11 +7,17 @@ name: Release the extension
 # https://github.com/<repository>/releases/latest/download/job-tracker-apply.zip.
 # The build presets no instance (no JT_INSTANCE_URL): it works with any
 # instance once paired.
+#
+# release.yml calls this once it has drafted the release, so the zip is on
+# the draft before a person publishes it, and only release.yml creates a
+# release from a tag push. Run it by hand to attach a zip to an older tag.
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       tag:
@@ -19,7 +25,7 @@ on:
         required: true
 
 concurrency:
-  group: release-extension-${{ github.event.inputs.tag || github.ref_name }}
+  group: release-extension-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
@@ -28,7 +34,7 @@ jobs:
     permissions:
       contents: write
     env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
