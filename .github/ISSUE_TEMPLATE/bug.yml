@@ -1,0 +1,78 @@
+name: Bug report
+description: Something in Job Scripts does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One problem per issue. Security problems go through private reporting, not here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The smallest set of steps that shows it.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release tag (for example `v0.4.1`) or `sha-` tag of the image you run, not `latest`; `docker inspect --format '{{index .RepoDigests 0}}' <container>` gives the digest. The commit if you build from source.
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options:
+        - docker compose on one machine
+        - A fleet (API and workers on several hosts)
+        - Built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - Bundled Postgres
+        - External Postgres
+    validations:
+      required: true
+  - type: dropdown
+    id: storage
+    attributes:
+      label: Payload storage
+      options:
+        - Filesystem (the default)
+        - S3-compatible service
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - Web app
+        - Browser extension
+        - Mail import
+        - Sources and board ingest
+        - Model calls and spend
+        - Admin
+        - Installation or upgrade
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The API or worker log lines around the problem. Remove tokens, addresses and anything personal.
+      render: text

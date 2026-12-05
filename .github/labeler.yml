@@ -1,0 +1,19 @@
+# Labels a pull request by the paths it changes (.github/workflows/labeler.yml).
+area:migrations:
+  - changed-files:
+      - any-glob-to-any-file: alembic/versions/**
+area:environment:
+  - changed-files:
+      - any-glob-to-any-file: .env.example
+area:extension:
+  - changed-files:
+      - any-glob-to-any-file: extension/**
+area:web:
+  - changed-files:
+      - any-glob-to-any-file: web/**
+area:docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - docs/**
+          - '*.md'
+          - adr/**
