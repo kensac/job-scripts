@@ -17,7 +17,7 @@ test("every adapter has one isolated build entry and no old runtime is packaged"
     const table = json(`adapters/tables/${file}`);
     expected.set(table.system, table.pages);
   }
-  assert.equal(manifest.content_scripts.length,   assert.equal(manifest.content_scripts.length, expected.size + 3);
+  assert.equal(manifest.content_scripts.length, expected.size + 3);
   // The setup page bridge: top frame only, everywhere an instance can be before pairing.
   const bridge = manifest.content_scripts.find((entry: {js: string[]}) => entry.js.includes("content-scripts/instance-bridge.js"));
   assert.ok(bridge);
