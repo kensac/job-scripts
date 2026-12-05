@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
@@ -15,7 +13,9 @@ from api.problem import AI_REFUSALS, refuse
 
 router = APIRouter()
 
-IMPROVE_MODEL = os.environ.get("JOBTRACKER_IMPROVE_MODEL", "gpt-6-luna")
+# Used on the shared key when the instance allows it; a person's own key keeps
+# their own model.
+IMPROVE_MODEL = "gpt-6-luna"
 
 
 class ImprovedPrompt(BaseModel):

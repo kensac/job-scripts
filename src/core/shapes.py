@@ -8,7 +8,6 @@ api.task_config.configured_shape."""
 from __future__ import annotations
 
 import datetime
-import os
 
 from core.answers import VERIFICATION_REQUEST
 from core.batch import BATCH_TOKEN_BUDGET, BATCH_WAVE_CONCURRENCY
@@ -42,7 +41,8 @@ COMP_TASK = TaskShape(
 
 # --- requirements extraction ---
 
-REQUIREMENTS_MODEL = os.environ.get("JOBTRACKER_REQUIREMENTS_MODEL", "gpt-5.6-luna")
+# The declared default; the task models page moves it (task_model_overrides).
+REQUIREMENTS_MODEL = "gpt-5.6-luna"
 
 # Cheapest accepted effort first so model swaps pick a supported value.
 _REQUIREMENTS_EFFORT_PREFERENCE = ("none", "minimal", "low")
@@ -115,7 +115,7 @@ REQUIREMENTS_TASK = TaskShape(
         "This task did NOT move to gpt-6-luna with the rest of the tasks on "
         "2026-09-22: the model here was chosen on a failure rate measured "
         "over 60,000 batched requests, and the newer model has no such "
-        "record. JOBTRACKER_REQUIREMENTS_MODEL moves it once one exists."
+        "record. The task models page moves it once one exists."
     ),
     structured=StructuredOutput.JSON_SCHEMA,
     batched=True,
@@ -179,9 +179,9 @@ VERIFY_TASK = TaskShape(
 
 # One model for both: the backfill ran on luna, and an ongoing feed on another model
 # would read the same mail by different standards, shifting the funnel unexplained.
-# Separate env overrides so backfill and ongoing can be moved independently.
-BACKFILL_MODEL = os.environ.get("JOBTRACKER_MAIL_BACKFILL_MODEL", "gpt-6-luna")
-ONGOING_MODEL = os.environ.get("JOBTRACKER_MAIL_ONGOING_MODEL", "gpt-6-luna")
+# Two purposes, so the task models page can move backfill and ongoing apart.
+BACKFILL_MODEL = "gpt-6-luna"
+ONGOING_MODEL = "gpt-6-luna"
 
 # Cheapest accepted effort first; accepted sets live in core/providers/. A shared
 # constant 400'd every ongoing call; luna at "none" measured ~40 output tokens/message.
