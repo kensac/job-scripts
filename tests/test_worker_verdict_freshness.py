@@ -311,6 +311,8 @@ async def test_verify_new_writes_no_verdict_for_a_line_it_could_not_read(monkeyp
 
     # Identical postings are twins (core.near_copy); this is about a different rule.
     write_config("verify_near_copy_reuse", False)
+    # Unreadable lines, not who reads: every subscribed posting is a candidate.
+    write_config("verification_reachability_gate_enabled", False)
 
     source = f.make_source("badline-src")
     uid = f.make_user()
