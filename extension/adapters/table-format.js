@@ -19,25 +19,39 @@
 //   form       the form's root; every other selector is read inside it
 //   open       a control that reveals the form on the same page; never
 //              Submit, and never a link to another url, which ends the fill
-//   facts      [{fact, control}]: the control that takes a profile fact
+//   apply      the posting page's button to the form, which may be a link
+//              to another url: offered to the person, never pressed by a fill
+//   facts      [{fact, control, picker}]: the control that takes a profile
+//              fact; a fact may take more than one control (an email and its
+//              confirmation)
 //   entries    [{fact, list, add, save, fields}]: a repeated section filled
 //              one profile row (education, experience) per entry. `list`
 //              matches one element per entry; `add` makes a new one; `save`
 //              closes an entry editor; `fields` maps a row key (school,
 //              degree, field, gpa, company, title, location, description,
-//              start, end, current) to a selector, or to {control, date}
-//              where date is a format such as "MM/YYYY"
+//              start, end, current) to a selector, or to {control, date,
+//              picker} where date is a format such as "MM/YYYY"
 //   questions  [{box, label, control, choices, choice_label, picker,
 //              required}]: one element per custom question (`box`), its
-//              label, its control or its radio and checkbox inputs, the
-//              label of one choice (relative to the choice input), and for
-//              a list that opens on click, `picker.option` (an option of
-//              the open list, anywhere on the page) and `picker.label` (its
-//              text, relative to the option); `required` is a selector
-//              inside the box that is there when the page asks for an answer
+//              label, its control or its radio and checkbox inputs, and the
+//              label of one choice (relative to the choice input; without
+//              one, the choice's own aria-label or label attribute);
+//              `required` is a selector inside the box that is there when
+//              the page asks for an answer
+//   picker     {option, label, search, chosen}: a control whose value is
+//              picked from a list that opens on it. `option` is an option
+//              of the open list, anywhere on the page; `label` its text,
+//              relative to the option (without one, the option's own text);
+//              `search` types the value first, for a list that offers what
+//              matches the typed text; `chosen` is there, relative to an
+//              option, when that option is the one picked, for a control
+//              that does not show its value as text. A selector relative to
+//              an element may begin with `>>> `, its own shadow root
 //   next       the button that goes on to the form's next page
 //   submit     the form's own submit button
-//   done       what a submitted application shows: selectors, or {text}
+//   done       what a submitted application shows: selectors, or {text};
+//              without it the panel reads the page for the thank-you words
+//              every tracking system uses
 
 /** The entry row keys a table may map, as ProfileRow names them. */
 export const ROW_KEYS = new Set(["school", "degree", "field", "gpa", "company", "title", "location", "description", "start", "end", "current"]);
@@ -54,24 +68,36 @@ export function tableProblems(table) {
     if (!ok) out.push(what);
   };
   if (!table || typeof table !== "object" || Array.isArray(table)) return ["a table is an object"];
-  const known = new Set(["system", "label", "pages", "skip", "marks", "form", "open", "facts", "entries", "questions", "next", "submit", "done"]);
+  const known = new Set(["system", "label", "pages", "skip", "marks", "form", "open", "apply", "facts", "entries", "questions", "next", "submit", "done"]);
   for (const key of Object.keys(table)) need(known.has(key), `unknown key ${key}`);
   need(typeof table.system === "string" && /^[a-z0-9]+$/.test(table.system), "system is a lowercase id");
   need(isText(table.label), "label is text");
   need(isTexts(table.pages) && table.pages.every((p) => p.startsWith("https://")), "pages are https:// globs");
   need(table.skip === undefined || isTexts(table.skip), "skip is a list of globs");
   need(table.marks === undefined || (Array.isArray(table.marks) && table.marks.every(isTexts)), "marks are groups of selectors");
-  for (const key of ["form", "open", "next", "submit"]) need(table[key] === undefined || isText(table[key]), `${key} is a selector`);
-  need(isTexts(table.done) || (Array.isArray(table.done) && table.done.length > 0 && table.done.every((d) => isText(d) || isText(d?.text))), "done names what a submitted application shows");
+  for (const key of ["form", "open", "apply", "next", "submit"]) need(table[key] === undefined || isText(table[key]), `${key} is a selector`);
+  need(table.done === undefined || (Array.isArray(table.done) && table.done.length > 0 && table.done.every((d) => isText(d) || isText(d?.text))), "done names what a submitted application shows");
   const only = (object, keys, what) => {
     for (const key of Object.keys(object && typeof object === "object" ? object : {})) need(keys.includes(key), `unknown key ${key} in ${what}`);
   };
+  const picker = (p, what) => {
+    if (p === undefined) return;
+    only(p, ["option", "label", "search", "chosen"], `${what} picker`);
+    need(isText(p?.option) && (p.label === undefined || isText(p.label)) && (p.chosen === undefined || isText(p.chosen)) && (p.search === undefined || typeof p.search === "boolean"), `${what} picker names its option`);
+  };
   need(Array.isArray(table.facts), "facts is a list");
-  for (const f of table.facts || []) only(f, ["fact", "control"], `fact ${f?.fact}`);
+  for (const f of table.facts || []) only(f, ["fact", "control", "picker"], `fact ${f?.fact}`);
+  for (const f of table.facts || []) picker(f?.picker, `fact ${f?.fact}`);
   for (const e of table.entries || []) only(e, ["fact", "list", "add", "save", "fields"], `entries ${e?.fact}`);
-  for (const e of table.entries || []) for (const spec of Object.values(e?.fields || {})) if (typeof spec === "object") only(spec, ["control", "date"], `${e?.fact} field`);
+  for (const e of table.entries || []) {
+    for (const spec of Object.values(e?.fields || {})) {
+      if (typeof spec !== "object") continue;
+      only(spec, ["control", "date", "picker"], `${e?.fact} field`);
+      picker(spec?.picker, `${e?.fact} field`);
+    }
+  }
   for (const q of table.questions || []) only(q, ["box", "label", "control", "choices", "choice_label", "picker", "required"], "a question");
-  for (const q of table.questions || []) if (q?.picker) only(q.picker, ["option", "label"], "a picker");
+  for (const q of table.questions || []) picker(q?.picker, "a question");
   for (const f of table.facts || []) need(isText(f?.fact) && /^[a-z_]+$/.test(f.fact) && isText(f?.control), `fact ${JSON.stringify(f?.fact)} has a fact and a control`);
   for (const e of table.entries || []) {
     need(e?.fact === "education" || e?.fact === "experience", "an entry section is education or experience");
@@ -85,8 +111,7 @@ export function tableProblems(table) {
   for (const q of table.questions || []) {
     need(isText(q?.box) && isText(q?.label), "a question has a box and a label");
     need(isText(q?.control) || isText(q?.choices), "a question has a control or choices");
-    need(q?.choices === undefined || isText(q.choice_label), "choices name their label");
-    need(q?.picker === undefined || (isText(q.picker.option) && isText(q.picker.label)), "a picker names its option and label");
+    need(q?.choice_label === undefined || isText(q.choice_label), "choice_label is a selector");
   }
   return out;
 }

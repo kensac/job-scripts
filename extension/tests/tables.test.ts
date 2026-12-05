@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { jsdomPage } from "./jsdom-page";
-import { createTableAdapter, formatDate, matchOption, rowValue } from "../adapters/table.js";
+import { createTableAdapter, formatDate, matchOption, pageOrder, rowValue } from "../adapters/table.js";
 import { tableProblems } from "../adapters/table-format.js";
 import { detectReader } from "../runtime/detect";
 import type { FormField } from "../adapters/types";
@@ -252,5 +252,158 @@ test("a table runs elsewhere only on a page carrying its marks", () => {
   const page = jsdomPage("https://careers.employer.example/apply", "<!doctype html><html><head><meta name=\"acme-portal\"></head><body><form id=\"acme-form\"></form></body></html>");
   assert.equal(createTableAdapter(marked, page.context)?.host, "acme");
   assert.equal(detectReader([{ name: "acme", css: marked.marks }], page.document), "acme");
+  page.close();
+});
+
+const ONECLICK = "https://jobs.smartrecruiters.com/oneclick-ui/company/Intelerad/publication/7131bdd4-3002-4bf5-a587-2ef4d4b1b409?dcr_ci=Intelerad";
+
+// The personal-information section of SmartRecruiters' oneclick-ui form as
+// served on 2026-11-29: spl-input web components whose <input> sits in their
+// open shadow root, beside a nested spl-internal-form-field shadow root.
+test("SmartRecruiters' table reads and fills the inputs inside spl-input's shadow root", async () => {
+  const page = jsdomPage(ONECLICK, `<!doctype html><html><body>${fixture("smartrecruiters-oneclick-personal.html")}</body></html>`);
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  assert.equal(adapter.ready(), true);
+  const fields = await adapter.read();
+  const keys = fields.map(f => f.key);
+  // The email and its confirmation both take the email, keyed apart.
+  assert.deepEqual(keys.slice(0, 4), ["fact:first_name", "fact:last_name", "fact:email", "fact:email:2"]);
+  assert.equal(fields[3]!.fact, "email");
+  const first = fields[0]!;
+  page.operation.start();
+  await adapter.fill(first, "Alex", null);
+  page.operation.finish();
+  assert.equal(adapter.current(first), "Alex");
+  assert.equal(page.document.querySelector("spl-input#first-name-input")!.shadowRoot!.querySelector("input")!.value, "Alex");
+  page.close();
+});
+
+// An spl-autocomplete as jobs.smartrecruiters.com/oneclick-ui/company/BoschGroup
+// served it on 2026-12-05: its input two shadow roots down, and the
+// spl-select-option list it offers for what was typed in its own shadow root.
+function autocomplete(document: Document, host: Element, offer: (typed: string) => string[]) {
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.innerHTML = "<div><spl-input></spl-input><div class=\"list\"></div></div>";
+  const inner = shadow.querySelector("spl-input")!.attachShadow({ mode: "open" });
+  inner.innerHTML = "<div><input type=\"text\" role=\"combobox\"></div>";
+  const input = inner.querySelector("input")!;
+  const list = shadow.querySelector(".list")!;
+  input.addEventListener("input", () => {
+    list.innerHTML = "";
+    for (const text of offer(input.value)) {
+      const option = document.createElement("spl-select-option");
+      option.textContent = text;
+      option.addEventListener("click", () => {
+        input.value = text;
+        list.innerHTML = "";
+      });
+      list.append(option);
+    }
+  });
+  return input;
+}
+
+test("a search picker types the value and clicks the option it offers", async () => {
+  const page = jsdomPage(ONECLICK, '<!doctype html><html><body><div data-test="personal-info-location"><spl-autocomplete></spl-autocomplete></div></body></html>');
+  const cities = ["New York, NY, US", "Newark, NJ, US"];
+  const input = autocomplete(page.document, page.document.querySelector("spl-autocomplete")!, typed => [...cities.filter(c => c.startsWith(typed)), "Cannot find your city? Click here to fill in manually"]);
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  const fields = await adapter.read();
+  const location = fields.find(f => f.fact === "location")!;
+  assert.equal(location.kind, "select");
+  page.operation.start();
+  assert.equal(await adapter.fill(location, "New York, NY", null), true);
+  assert.equal(input.value, "New York, NY, US");
+  assert.equal(adapter.current(location), "New York, NY, US");
+  // Nothing offered matches: what was offered goes back to the panel.
+  assert.equal(await adapter.fill(location, "Atlantis", null), false);
+  assert.ok((location as FormField & { _seen?: string[] })._seen!.some(s => s.startsWith("Cannot find your city")));
+  page.operation.finish();
+  page.close();
+});
+
+// The screening page of the same form on 2026-12-05: its questions inside
+// sr-screening-questions-form's shadow root, a yes or no drawn as spl-radio
+// elements named by their label attribute, and no profile fact on the page.
+test("SmartRecruiters' screening page is a form of questions alone", async () => {
+  const page = jsdomPage(ONECLICK.replace("?", "/screening?"), "<!doctype html><html><body><sr-screening-questions-form></sr-screening-questions-form></body></html>");
+  const shadow = page.document.querySelector("sr-screening-questions-form")!.attachShadow({ mode: "open" });
+  shadow.innerHTML = "<div>" +
+    '<div data-test="question-container"><spl-radio-group required=""><span slot="label-content">Have you worked here before?</span><spl-radio role="radio" label="Yes" aria-checked="false"></spl-radio><spl-radio role="radio" label="No" aria-checked="false"></spl-radio></spl-radio-group></div>' +
+    '<div data-test="question-container"><spl-autocomplete required=""><span slot="label-content">Notice period</span></spl-autocomplete></div>' +
+    "</div>";
+  for (const radio of shadow.querySelectorAll("spl-radio")) {
+    radio.addEventListener("click", () => {
+      for (const r of shadow.querySelectorAll("spl-radio")) r.setAttribute("aria-checked", String(r === radio));
+    });
+  }
+  autocomplete(page.document, shadow.querySelector("spl-autocomplete")!, () => ["Immediate joiner", "Less than 30 days"]);
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  assert.equal(adapter.ready(), true);
+  const fields = await adapter.read();
+  assert.deepEqual(fields.map(f => [f.label, f.kind, f.required]), [["Have you worked here before?", "select", true], ["Notice period", "select", true]]);
+  assert.deepEqual(fields[0]!.options, ["Yes", "No"]);
+  page.operation.start();
+  assert.equal(await adapter.fill(fields[0]!, "No", null), true);
+  page.operation.finish();
+  assert.equal(adapter.current(fields[0]!), "No");
+  page.close();
+});
+
+test("fields read in page order across shadow roots", () => {
+  const page = jsdomPage("https://demo.example/", "<!doctype html><html><body><x-a></x-a><x-b></x-b></body></html>");
+  const a = page.document.querySelector("x-a")!.attachShadow({ mode: "open" });
+  a.innerHTML = "<div><input id=\"one\"><input id=\"two\"></div>";
+  const b = page.document.querySelector("x-b")!.attachShadow({ mode: "open" });
+  b.innerHTML = "<div><input id=\"three\"></div>";
+  const [one, two, three] = [a.getElementById("one")!, a.getElementById("two")!, b.getElementById("three")!];
+  assert.equal(pageOrder(one, two), -1);
+  assert.equal(pageOrder(three, one), 1);
+  assert.equal(pageOrder(two, three), -1);
+  page.close();
+});
+
+test("SmartRecruiters' posting offers its apply link and is not the form", () => {
+  const page = jsdomPage("https://jobs.smartrecruiters.com/BoschGroup/744000165387458", '<!doctype html><html><body><a id="st-apply" href="https://jobs.smartrecruiters.com/oneclick-ui/company/BoschGroup/publication/c2f7e8a2">I\'m interested</a></body></html>');
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  assert.equal(adapter.ready(), false);
+  assert.equal(adapter.applyButton!()?.id, "st-apply");
+  assert.equal(adapter.submitted(), false);
+  page.close();
+});
+
+test("the format takes pickers on facts and entry fields, and a table without done", () => {
+  const base = { system: "x", label: "X", pages: ["https://x.example/*"], facts: [] };
+  assert.deepEqual(tableProblems(base), []);
+  assert.deepEqual(tableProblems({ ...base, facts: [{ fact: "location", control: "input", picker: { option: "li", search: true } }] }), []);
+  assert.ok(tableProblems({ ...base, facts: [{ fact: "location", control: "input", picker: { option: "li", typed: true } }] }).some(p => p.includes("unknown key typed")));
+  assert.ok(tableProblems({ ...base, facts: [{ fact: "location", control: "input", picker: { label: "span" } }] }).length);
+  assert.deepEqual(tableProblems({ ...base, entries: [{ fact: "experience", list: "li", add: "b", fields: { company: { control: "input", picker: { option: "li", search: true } } } }] }), []);
+});
+
+// The phone's country list on jobs.smartrecruiters.com/oneclick-ui on
+// 2026-12-05: a button showing only a flag, and the picked option marked
+// inside the option's own shadow root. A click on the option already picked
+// leaves the list open, so the reader does not open it for that value.
+test("a picker that shows no text reads its choice from the option marked picked, once a fill has picked it", async () => {
+  const page = jsdomPage(ONECLICK, "<!doctype html><html><body><spl-phone-field></spl-phone-field></body></html>");
+  const shadow = page.document.querySelector("spl-phone-field")!.attachShadow({ mode: "open" });
+  shadow.innerHTML = '<div><spl-select><button role="combobox"></button></spl-select><spl-select-option value="CA">Canada +1</spl-select-option><spl-select-option value="US">United States +1</spl-select-option></div>';
+  shadow.querySelector("spl-select")!.attachShadow({ mode: "open" }).innerHTML = '<div><button role="combobox" aria-label="Country code"></button></div>';
+  for (const option of shadow.querySelectorAll("spl-select-option")) {
+    option.attachShadow({ mode: "open" }).innerHTML = `<spl-dropdown-item></spl-dropdown-item>`;
+    option.shadowRoot!.querySelector("spl-dropdown-item")!.attachShadow({ mode: "open" }).innerHTML = `<div role="option" aria-selected="${option.getAttribute("value") === "US"}"></div>`;
+  }
+  let opened = 0;
+  shadow.querySelector("spl-select")!.shadowRoot!.querySelector("button")!.addEventListener("click", () => opened++);
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  const country = (await adapter.read()).find(f => f.fact === "phone_country")!;
+  // Preset by the page (from where the visitor is), not the person's answer.
+  assert.equal(adapter.current(country), "");
+  page.operation.start();
+  assert.equal(await adapter.fill(country, "United States", null), true);
+  page.operation.finish();
+  assert.equal(opened, 0);
+  assert.equal(adapter.current(country), "United States +1");
   page.close();
 });
