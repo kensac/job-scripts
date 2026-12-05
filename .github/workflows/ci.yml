@@ -314,6 +314,75 @@ jobs:
           cache-dependency-path: packages/api-client/package-lock.json
       - run: make api-client
 
+  # A change to openapi.json that breaks a client of main fails here unless
+  # the pull request carries `changelog:breaking-change`, which says it waits
+  # for a major release (docs/api-versioning.md). Immich's check-openapi is
+  # the model. Pull requests only: a merge-queue batch holds pull requests
+  # that each passed this already and carries no labels of its own, and a
+  # push to main has nothing to compare against but itself.
+  api-compat:
+    if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-queue/batch-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      OASDIFF_VERSION: 1.42.0
+      # checksums.txt of that release, for oasdiff_1.42.0_linux_amd64.tar.gz.
+      OASDIFF_SHA256: 38e86350eac8a1cb6e0dfe2e87b0fee04ebb44f552e2db693ce7284cbaed9462
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          # github.sha is the head merged into main; its first parent is the
+          # main it was merged into, which is the base to compare against.
+          fetch-depth: 2
+          persist-credentials: false
+      # tools/api_compat.py is the standard library only, so the runner's
+      # own Python runs it without a dependency sync.
+      - name: Install oasdiff
+        run: |
+          archive="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/$archive"
+          echo "$OASDIFF_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" oasdiff
+      - name: No breaking change, or the label that allows one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          OASDIFF: ${{ runner.temp }}/oasdiff
+        # The tool itself rather than its make target: make turns every
+        # failure into exit 2, and only a breaking change (1) may be excused
+        # by the label. Anything else is the check failing to run.
+        run: |
+          # Read now, not from the event: adding the label starts no run, so
+          # a re-run of this job is what sees it.
+          labelled=false
+          if gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name' \
+              | grep -qx 'changelog:breaking-change'; then
+            labelled=true
+          fi
+          # Annotations only where they are a failure: on a labelled pull
+          # request the breaks are allowed, and listed as text.
+          format=githubactions
+          if [ "$labelled" = true ]; then format=text; fi
+          status=0
+          python -m tools.api_compat --base HEAD^1 --oasdiff "$OASDIFF" --format "$format" || status=$?
+          if [ "$status" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "$status" -ne 1 ]; then
+            echo "::error::The compatibility check could not run (exit $status); see the output above."
+            exit "$status"
+          fi
+          if [ "$labelled" = true ]; then
+            echo "::notice::Breaking change to the API, allowed by the changelog:breaking-change label. It lands only in a major release (docs/api-versioning.md)."
+            exit 0
+          fi
+          echo "::error::This changes openapi.json in a way that breaks a client of main. Keep the old shape (deprecate a route rather than remove it), or, if it is meant for the next major release, add the changelog:breaking-change label and re-run this job. See docs/api-versioning.md."
+          exit 1
+
   tests:
     strategy:
       fail-fast: false
@@ -337,7 +406,7 @@ jobs:
   # `check` only ever comes from a run that judged the commit it started from.
   check:
     if: always()
-    needs: [gate, static, extension, web, api-client, tests]
+    needs: [gate, static, extension, web, api-client, api-compat, tests]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -349,6 +418,7 @@ jobs:
           EXTENSION_RESULT: ${{ needs.extension.result }}
           WEB_RESULT: ${{ needs.web.result }}
           API_CLIENT_RESULT: ${{ needs.api-client.result }}
+          API_COMPAT_RESULT: ${{ needs.api-compat.result }}
           TEST_RESULT: ${{ needs.tests.result }}
         run: |
           test "$GATE_RESULT" = success
@@ -356,6 +426,8 @@ jobs:
           test "$EXTENSION_RESULT" = success
           test "$WEB_RESULT" = success
           test "$API_CLIENT_RESULT" = success
+          # Skipped on a push and on a merge-queue batch, by its own `if`.
+          case "$API_COMPAT_RESULT" in success|skipped) ;; *) exit 1 ;; esac
           test "$TEST_RESULT" = success
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
