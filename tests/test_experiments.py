@@ -62,7 +62,9 @@ def test_verify_experiment_step_consumes_the_production_request_recipe():
     ("family", "cap"),
     [("comp", COMP_INPUT_CHARS), ("verify", VERIFY_INPUT_CHARS)],
 )
-async def test_task_and_experiment_inputs_share_the_derivation_cap(f, monkeypatch, family, cap):
+async def test_task_and_experiment_inputs_share_the_derivation_cap(
+    f, monkeypatch, set_config, family, cap
+):
     content = "x" * (cap + 137)
     captured = []
 
@@ -71,6 +73,8 @@ async def test_task_and_experiment_inputs_share_the_derivation_cap(f, monkeypatc
         return [], SimpleNamespace(model="unused")
 
     if family == "comp":
+        # With the demand gate off, the ready posting is a candidate.
+        set_config("compensation_demand_gate_enabled", False)
         f.make_ready_job(content=content)
         monkeypatch.setattr("tasks.derivations.sweep.run_batched", capture)
         await task_comp.PAY.handle(f.make_task("extract_comp", status="running"), {})
