@@ -2,6 +2,10 @@
   "system": "workable",
   "label": "Workable",
   "pages": ["https://apply.workable.com/*"],
+  "marks": [
+    ["meta[name=\"domain\"][content=\"workable.com\"]", "form[data-ui=\"application-form\"]"],
+    ["meta[name=\"domain\"][content=\"workable.com\"]", "a[data-ui=\"apply-button\"]"]
+  ],
   "form": "form[data-ui=\"application-form\"]",
   "facts": [
     { "fact": "first_name", "control": "input[name=\"firstname\"]" },

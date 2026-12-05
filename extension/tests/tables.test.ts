@@ -219,6 +219,23 @@ test("a single box is a yes or no, a select takes any alternative, and an entry 
   page.close();
 });
 
+// apply.belmond.com/_/j/2ED27F90DC/apply on 2026-12-05: Workable's own page
+// on the employer's domain, which says so in its head.
+test("Workable's form on an employer's domain is found by its marks", async () => {
+  const head = '<meta name="domain" content="workable.com"><meta name="hasCustomDomain" content="true">';
+  const tables = [table("workable")].map(t => ({ name: t.system, css: t.marks }));
+  const form = jsdomPage("https://apply.belmond.com/_/j/2ED27F90DC/apply", `<!doctype html><html><head>${head}</head><body>${fixture("workable-new-flyer.html")}</body></html>`);
+  assert.equal(detectReader(tables, form.document), "workable");
+  assert.equal(createTableAdapter(table("workable"), form.context)?.host, "workable");
+  form.close();
+  const posting = jsdomPage("https://apply.belmond.com/_/j/2ED27F90DC", `<!doctype html><html><head>${head}</head><body><a data-ui="apply-button" href="/_/j/2ED27F90DC/apply">Apply for this job</a></body></html>`);
+  assert.equal(detectReader(tables, posting.document), "workable");
+  posting.close();
+  const other = jsdomPage("https://careers.example.com/apply", `<!doctype html><html><head></head><body>${fixture("workable-new-flyer.html")}</body></html>`);
+  assert.equal(detectReader(tables, other.document), null);
+  other.close();
+});
+
 test("a mark may step into a shadow root, on the employer's page as in the reader", () => {
   const page = jsdomPage("https://careers.employer.example/apply", "<!doctype html><html><body><acme-apply></acme-apply></body></html>");
   page.document.querySelector("acme-apply")!.attachShadow({ mode: "open" }).innerHTML = '<form id="apply"></form>';
