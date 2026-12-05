@@ -147,12 +147,14 @@ def job_detail(job_id: int, user: AuthedUser = Depends(require_user)) -> JobDeta
         verdict_reads.latest_per(
             "check_type",
             "check_type, status, reason, model, created_at",
-            "url = %(url)s AND check_type = ANY(%(checks)s)",
+            # Literals, not a bound array: the partial latest-verdict index
+            # is over these two checks, and a generic plan cannot prove a
+            # bound array lies inside it.
+            "url = %(url)s AND check_type IN ("
+            + ("'closed', 'clearance'" if clearance_check.enabled() else "'closed'")
+            + ")",
         ),
-        {
-            "url": job["url"],
-            "checks": ["closed", "clearance"] if clearance_check.enabled() else ["closed"],
-        },
+        {"url": job["url"]},
     )
     latest_filter_verdict = verdict_reads.latest(
         "%(url)s", "custom", "status, reason, model, created_at", prompt_hash="f.prompt_hash"

@@ -89,3 +89,14 @@ def test_the_posting_path_says_the_instance_does_not_check(set_config):
     assert unchecked.outcome == "passed"
     assert unchecked.label == "Open; this instance does not check clearance or sponsorship"
     assert [s.check for s in _verification_steps(job)] == ["closed"]
+
+
+def test_a_person_cannot_ask_for_a_check_the_instance_does_not_apply(client, user_headers):
+    uid = user_id_for_subject("test-user")
+    job_id = _restricted_posting()
+    subscribe(uid, "src-cc")
+    asked = client.post(
+        f"/v1/user/jobs/{job_id}/explain", json={"check": "clearance"}, headers=user_headers
+    )
+    assert asked.status_code == 400
+    assert asked.json()["detail"]["code"] == "INVALID_CHECK"
