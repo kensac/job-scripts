@@ -1582,49 +1582,6 @@
    "rows": 110243,
    "sampled": 4000
   },
-  "job_embeddings": {
-   "columns": {
-    "content_hash": {
-     "kind": "key",
-     "null_rate": 0.0
-    },
-    "content_row_id": {
-     "kind": "key",
-     "null_rate": 0.0
-    },
-    "created_at": {
-     "age_days": [
-      0.885,
-      0.885,
-      1.634,
-      1.719,
-      1.758,
-      1.802,
-      1.893
-     ],
-     "kind": "timestamp",
-     "naive_rate": 0.0,
-     "null_rate": 0.0
-    },
-    "embedding": {
-     "kind": "opaque",
-     "null_rate": 1.0
-    },
-    "model": {
-     "kind": "categorical",
-     "null_rate": 0.0,
-     "values": {
-      "text-embedding-3-small": 1.0
-     }
-    },
-    "url": {
-     "kind": "key",
-     "null_rate": 0.0
-    }
-   },
-   "rows": 24750,
-   "sampled": 4000
-  },
   "job_requirements": {
    "columns": {
     "citizenship_required": {
