@@ -124,7 +124,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # How the board is ordered before anybody touches a header. Two keys,
     # because one is not enough: date_posted is what a person actually wants
     # (newest postings first), but 5,814 of 117,460 postings carry no
-    # date_posted and 339 of the 1,976 on Kanishk's board do, measured
+    # date_posted and 339 of the 1,976 on one person's board do, measured
     # 2026-09-11. Every sort here is NULLS LAST, so those 17 percent would
     # sink together into one arbitrary block. added_at breaks that tie with
     # the next best thing we know, when we first saw it.
@@ -140,9 +140,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         help="How the board is ordered before a person sorts it or picks a lens. "
         "Keys come from the board's sortable columns; later entries break ties.",
     ),
-    # The board a person sees before they touch a column: Kanishk's own
-    # layout on 2026-09-09 (order, hidden columns, pins, widths; no sort,
-    # the lenses own that). Served by GET /user/settings when the row
+    # The board a person sees before they touch a column: a layout taken
+    # from real use on 2026-09-09 (order, hidden columns, pins, widths; no
+    # sort, the lenses own that). Served by GET /user/settings when the row
     # holds no layout, so a new account and a reset both start here; the
     # column chooser still shows any hidden column.
     "board_default_column_layout": ConfigKey(
@@ -176,7 +176,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     # Minutes between recomputes of every person's board membership. A
     # preference write recomputes within a minute regardless; this is how
-    # long a new verdict waits to reach a board. Kanishk: minutes, never a day.
+    # long a new verdict waits to reach a board: minutes, never a day.
     "board_refresh_minutes": ConfigKey(
         section="Boards",
         default=3,
