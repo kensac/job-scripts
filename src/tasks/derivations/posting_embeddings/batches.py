@@ -17,26 +17,56 @@ from api.board import visibility
 from core.derivations import company_text
 from core.derivations.text_process import TextProcess
 from core.store import CONTENT_LATERAL
-from tasks.derivations.embeddings import candidate_sql
-from tasks.derivations.local_embeddings.profiles import read_profiles, refresh_profiles
-from tasks.derivations.local_embeddings.texts import in_text_process, readable
+from tasks.derivations.posting_embeddings.profiles import read_profiles, refresh_profiles
+from tasks.derivations.posting_embeddings.texts import in_text_process, readable
 
-# Postings some person can see whose vector is missing or out of date.
-VISIBLE = candidate_sql(visibility.across_users("j.url"), "posting_embeddings")
+# Postings some person can see whose vector is missing, from another model
+# (%(model)s is the endpoint's), from an older page, or from before its
+# company's text profile last changed. The first stage projects only the
+# current content id and compares it with the stored provenance before
+# returning text for the capped survivors. `stored_hash` rides along so an
+# identical re-scrape is re-stamped rather than embedded again; a row of
+# another model has none, so it is always embedded.
+VISIBLE = f"""
+    WITH current_row AS (
+        SELECT c.url, q.content_row_id
+        FROM ({visibility.across_users("j.url")}) c
+        {CONTENT_LATERAL.format(url="c.url", columns="id AS content_row_id")}
+    ),
+    todo AS (
+        SELECT cr.url, cr.content_row_id,
+               CASE WHEN e.model = %(model)s THEN e.content_hash END AS stored_hash
+        FROM current_row cr
+        LEFT JOIN posting_embeddings e ON e.url = cr.url
+        WHERE e.url IS NULL
+           OR e.model <> %(model)s
+           OR e.content_row_id IS DISTINCT FROM cr.content_row_id
+           OR EXISTS (
+               SELECT 1 FROM jobs pj
+               JOIN company_text_profiles p ON p.company_key = lower(btrim(pj.company))
+               WHERE pj.url = cr.url
+                 AND (e.profiled_at IS NULL OR p.profiled_at > e.profiled_at))
+        LIMIT %(cap)s
+    )
+    SELECT t.url, t.content_row_id, t.stored_hash, q.input_content, q.content_ref
+    FROM todo t
+    {CONTENT_LATERAL.format(url="t.url", columns="input_content, content_ref")}
+"""
 
-# Every posting with page text that has no row, newest first, below the
-# run's cursor (`below`, see prepare and the run), so one run walks the corpus
-# once. A new run walks from the top, so an idle run costs this walk: with all
-# 2.1M jobs embedded but one it took 23 s (2026-11-26, probing an embeddings
-# table's primary key per job), and the 230k jobs without page text cost one
-# page_texts probe each on top.
+# Every posting with page text that has no vector of the endpoint's model,
+# newest first, below the run's cursor (`below`, see prepare and the run), so
+# one run walks the corpus once. A new run walks from the top, so an idle run
+# costs this walk: with all 2.1M jobs embedded but one it took 23 s
+# (2026-11-26, probing an embeddings table's primary key per job), and the
+# 230k jobs without page text cost one page_texts probe each on top.
 BACKFILL = f"""
     SELECT j.id AS job_id, j.url, q.content_row_id, NULL::text AS stored_hash,
            q.input_content, q.content_ref
     FROM jobs j
     {CONTENT_LATERAL.format(url="j.url", columns="id AS content_row_id, input_content, content_ref")}
     WHERE j.id < %(below)s
-      AND NOT EXISTS (SELECT 1 FROM posting_embeddings e WHERE e.url = j.url)
+      AND NOT EXISTS (
+          SELECT 1 FROM posting_embeddings e WHERE e.url = j.url AND e.model = %(model)s)
       AND j.url <> ALL(%(taken)s)
     ORDER BY j.id DESC
     LIMIT %(cap)s
@@ -78,17 +108,19 @@ class PreparedBatch:
 
 
 def candidates(
-    cap: int, below: int, skip: dict[str, int | None] | None = None
+    model: str, cap: int, below: int, skip: dict[str, int | None] | None = None
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
-    """Up to `cap` postings: the visible ones that need a vector, then never
-    embedded ones below job id `below` to fill the batch (those carry their
+    """Up to `cap` postings: the visible ones that need a vector of `model`,
+    then ones never embedded with it below job id `below` to fill the batch (those carry their
     `job_id`), leaving out the postings in `skip` (url to job id, None for a
     visible one); apart, the ones whose page cannot be read; and whether the
     walk is exhausted (asked for postings and found fewer)."""
     skip = skip or {}
     visible_skipped = sum(1 for job_id in skip.values() if job_id is None)
     visible = [
-        row for row in db.query(VISIBLE, {"cap": cap + visible_skipped}) if row["url"] not in skip
+        row
+        for row in db.query(VISIBLE, {"cap": cap + visible_skipped, "model": model})
+        if row["url"] not in skip
     ][:cap]
     walked: list[dict[str, Any]] = []
     exhausted = False
@@ -99,6 +131,7 @@ def candidates(
             {
                 "cap": wanted,
                 "below": below,
+                "model": model,
                 # A visible failure can be walked to; a walked one only from
                 # below the cursor, where a set-aside posting newer than it
                 # moved the cursor back.
@@ -133,6 +166,7 @@ def _content_hash(text: str) -> str:
 
 
 def prepare(
+    model: str,
     cap: int,
     below: int,
     skip: dict[str, int | None],
@@ -141,7 +175,7 @@ def prepare(
     task_id: int | None = None,
     helper: TextProcess | None = None,
 ) -> PreparedBatch | None:
-    """Selects up to `cap` candidates below `below`, leaving out `skip` (the
+    """Selects up to `cap` candidates for `model` below `below`, leaving out `skip` (the
     run's failures) and `in_flight` (the visible postings of the batch the
     servers are embedding, which still need a vector and would otherwise be
     selected twice), rebuilds the profiles they need, and strips their text.
@@ -150,10 +184,10 @@ def prepare(
     profile progress (the first batch, which the run waits for)."""
     if stop.is_set():
         return None
-    rows, unread, exhausted = candidates(cap, below, {**skip, **dict.fromkeys(in_flight)})
+    rows, unread, exhausted = candidates(model, cap, below, {**skip, **dict.fromkeys(in_flight)})
     # Profiles built under an older rule, whether or not their postings are
     # candidates: rebuilding one moves its profiled_at, which makes its
-    # postings candidates for a later batch (embeddings._PROFILE_CHANGED).
+    # postings candidates for a later batch (VISIBLE).
     older = {
         row["company_key"]
         for row in db.query(
