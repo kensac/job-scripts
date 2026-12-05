@@ -29,7 +29,8 @@ router = APIRouter()
 class ModelPriceEntry(BaseModel):
     """A model's price in force now, USD per million tokens. A null cached
     rate bills cache hits at the input rate. `changes` counts every price
-    the model has had, this one included."""
+    the model has had, this one included. `datasheet_priced` marks a model a
+    provider datasheet has listed since: the datasheet bills it, not this."""
 
     model: str
     rate_in_per_mtok: float
@@ -39,6 +40,7 @@ class ModelPriceEntry(BaseModel):
     note: str
     set_by: int | None
     changes: int
+    datasheet_priced: bool
 
 
 class ModelPrices(BaseModel):
@@ -53,9 +55,9 @@ class ModelPriceBody(BaseModel):
     """A new price, from now. Money is a number here as everywhere in the
     API; it is stored as the decimal its shortest spelling names."""
 
-    rate_in_per_mtok: float = Field(ge=0)
-    rate_out_per_mtok: float = Field(ge=0)
-    rate_cached_in_per_mtok: float | None = Field(default=None, ge=0)
+    rate_in_per_mtok: float = Field(ge=0, allow_inf_nan=False)
+    rate_out_per_mtok: float = Field(ge=0, allow_inf_nan=False)
+    rate_cached_in_per_mtok: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     note: str = Field(default="", max_length=500)
 
 
@@ -84,6 +86,7 @@ def _entry(row: dict[str, Any]) -> ModelPriceEntry:
         note=row["note"],
         set_by=row["set_by"],
         changes=row["changes"],
+        datasheet_priced=providers.model(row["model"]) is not None,
     )
 
 
@@ -118,8 +121,10 @@ def put_model_price(
     the price any call ran at stays readable. A model a datasheet lists is
     refused: its price is reviewed code, and two prices for one name would
     price its calls twice over."""
-    name = model.strip()
-    if not name:
+    # Kept as sent: a call is priced by the model name exactly as it is
+    # configured, so a trimmed copy would price a different name.
+    name = model
+    if not name.strip():
         raise refuse(400, "INVALID_MODEL", "name the model to price")
     if providers.model(name) is not None:
         raise refuse(

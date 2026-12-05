@@ -55,6 +55,7 @@ async def test_a_call_to_an_unpriced_model_is_refused_before_it_is_made(monkeypa
     assert sent == []
     message = str(refused.value)
     assert LOCAL in message and f"/v1/admin/model-prices/{LOCAL}" in message
+    assert "model-prices/llama%203%3F" in pricing.unpriced_message("llama 3?")
 
     # Priced at zero, it runs, and zero is a price rather than an unknown.
     _price(LOCAL, "0", "0")
@@ -76,6 +77,10 @@ def test_an_owner_price_bills_at_the_row_in_force_when_the_call_ran():
     assert pricing.estimate_cost_usd(
         LOCAL, 1_000_000, 0, cached_tokens=1_000_000, batched=True
     ) == Decimal("0.5")
+    # A cache write an endpoint reports bills at the input rate, never unpriced.
+    assert pricing.estimate_cost_usd(LOCAL, 1_000_000, 0, cache_write_tokens=1_000_000) == Decimal(
+        3
+    )
     # Before its first price the model had none.
     assert pricing.estimate_cost_usd(LOCAL, 1, 1, at=now - datetime.timedelta(hours=100)) is None
 
@@ -135,6 +140,12 @@ def test_an_administrator_sets_lists_and_changes_a_price(client, admin_headers, 
         path, json={"rate_in_per_mtok": -1, "rate_out_per_mtok": 0}, headers=admin_headers
     )
     assert negative.status_code == 422
+    endless = client.put(
+        path,
+        content='{"rate_in_per_mtok": Infinity, "rate_out_per_mtok": 0}',
+        headers={**admin_headers, "content-type": "application/json"},
+    )
+    assert endless.status_code == 422
     listed_model = client.put(
         "/v1/admin/model-prices/gpt-5-nano",
         json={"rate_in_per_mtok": 0, "rate_out_per_mtok": 0},

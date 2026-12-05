@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from urllib.parse import quote
 
 from core import providers
 from core.pool import connection
@@ -63,7 +64,8 @@ def unpriced_message(model: str) -> str:
     return (
         f"{model or 'This model'} has no price: no provider datasheet lists it and no "
         "administrator has set one, so its spend could not be counted. An administrator "
-        f"sets it under the admin model prices (PUT /v1/admin/model-prices/{model}), in USD "
+        f"sets it under the admin model prices (PUT /v1/admin/model-prices/"
+        f"{quote(model, safe='/')}), in USD "
         "per million tokens; 0 is a valid price for a model you run yourself."
     )
 
@@ -75,10 +77,23 @@ def owner_rates(model: str, at: datetime.datetime | None = None) -> Rates | None
     sql = OWNER_PRICE_SQL.format(model="%(model)s", at="COALESCE(%(at)s::timestamptz, now())")
     with connection() as conn:
         row = conn.execute(sql, {"model": model, "at": at}).fetchone()
-    if row is None:
-        return None
+    return None if row is None else _owner_rates(row)
+
+
+def _owner_rates(row: dict) -> Rates:
+    # A cache write reported by an endpoint bills at the input rate: an owner
+    # price has no cache-write rate of its own, and a priced call must never
+    # come back unpriced.
     return Rates(
-        tiers=(Tier(None, row["rate_in"], row["rate_out"], row["rate_cached_in"]),),
+        tiers=(
+            Tier(
+                None,
+                row["rate_in"],
+                row["rate_out"],
+                row["rate_cached_in"],
+                rate_cache_write_in=row["rate_in"],
+            ),
+        ),
         batch_rate=None,
         source=Source(
             url="",
@@ -90,17 +105,16 @@ def owner_rates(model: str, at: datetime.datetime | None = None) -> Rates | None
 
 
 def owner_priced_models() -> dict[str, Rates]:
-    """Every model an administrator has priced, with its price in force now."""
+    """Every model an administrator has priced and no datasheet lists, with
+    its price in force now. A datasheet that has since listed a model bills
+    it (rates_for), so its owner price is not offered."""
     with connection() as conn:
-        names = [
-            r["model"]
-            for r in conn.execute(
-                "SELECT DISTINCT model FROM model_prices WHERE effective_from <= now() "
-                "ORDER BY model"
-            ).fetchall()
-        ]
-    priced = {name: owner_rates(name) for name in names}
-    return {name: rates for name, rates in priced.items() if rates is not None}
+        rows = conn.execute(
+            "SELECT DISTINCT ON (model) model, rate_in, rate_out, rate_cached_in, "
+            "effective_from, note FROM model_prices WHERE effective_from <= now() "
+            "ORDER BY model, effective_from DESC, id DESC"
+        ).fetchall()
+    return {r["model"]: _owner_rates(r) for r in rows if providers.model(r["model"]) is None}
 
 
 def rates_for(model: str | None, at: datetime.datetime | None = None) -> Rates | None:
