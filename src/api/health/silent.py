@@ -228,36 +228,6 @@ def _requeued_forever_tasks() -> list[dict[str, Any]]:
     ]
 
 
-def _blocked_host_addresses() -> list[dict[str, Any]]:
-    # An address a host has shut out: refused repeatedly, never accepted. The
-    # budget cannot open it and the work flows to the other addresses, but a
-    # person should know one lane is dead against one host.
-    from api import hosts as _hosts
-
-    return [
-        {
-            "kind": "address_blocked_by_host",
-            "subject": r["host"],
-            "severity": "warning",
-            "message": (
-                f"{r['host']} has refused every pull from {', '.join(r['addresses'])} "
-                f"({r['refused']} refusals, nothing accepted). Other addresses carry "
-                "its boards; this one needs a different exit or to be left alone."
-            ),
-            "detail": {"host": r["host"], "addresses": list(r["addresses"])},
-        }
-        for r in db.query(
-            """
-            SELECT host, array_agg(egress_group ORDER BY egress_group) AS addresses,
-                   sum(refused) AS refused
-            FROM host_budget WHERE ok = 0 AND refused >= %(n)s
-            GROUP BY host
-            """,
-            {"n": _hosts.BLOCKED_AFTER},
-        )
-    ]
-
-
 def _unnotified_alerts() -> list[dict[str, Any]]:
     from api import mail
     from api.health.notifications import due_alerts
@@ -300,6 +270,5 @@ def _detect_silent() -> list[dict[str, Any]]:
         *_stalled_tasks(),
         *_failing_task_kinds(),
         *_requeued_forever_tasks(),
-        *_blocked_host_addresses(),
         *_unnotified_alerts(),
     ]

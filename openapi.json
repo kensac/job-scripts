@@ -44665,6 +44665,10 @@
             },
             "type": "array",
             "title": "Releases"
+          },
+          "fleet_mode": {
+            "type": "boolean",
+            "title": "Fleet Mode"
           }
         },
         "type": "object",
@@ -44672,10 +44676,11 @@
           "workers",
           "alive",
           "busy",
-          "releases"
+          "releases",
+          "fleet_mode"
         ],
         "title": "FleetOverview",
-        "description": "`alive` is a heartbeat younger than the health detectors' freshness\nwindow. `releases` is the distinct releases the live workers report, so\nmore than one means a roll is half done."
+        "description": "`alive` is a heartbeat younger than the health detectors' freshness\nwindow. `releases` is the distinct releases the live workers report, so\nmore than one means a roll is half done. `fleet_mode` is\napi.fleet_mode.active(), which the navigation reads to show or leave out\nthe pages about several workers (workers, queue by worker)."
       },
       "FleetWorker": {
         "properties": {
@@ -44844,13 +44849,19 @@
             },
             "type": "array",
             "title": "Rows"
+          },
+          "fleet_mode": {
+            "type": "boolean",
+            "title": "Fleet Mode"
           }
         },
         "type": "object",
         "required": [
-          "rows"
+          "rows",
+          "fleet_mode"
         ],
-        "title": "FleetWorkers"
+        "title": "FleetWorkers",
+        "description": "`fleet_mode` is api.fleet_mode.active(): the page is about several\nworkers, and an instance running one may leave it out of its navigation."
       },
       "FormState": {
         "properties": {
@@ -55835,6 +55846,10 @@
             },
             "type": "array",
             "title": "Workers"
+          },
+          "fleet_mode": {
+            "type": "boolean",
+            "title": "Fleet Mode"
           }
         },
         "type": "object",
@@ -55843,9 +55858,11 @@
           "pending",
           "in_flight",
           "throughput",
-          "workers"
+          "workers",
+          "fleet_mode"
         ],
-        "title": "QueueSummary"
+        "title": "QueueSummary",
+        "description": "`fleet_mode` as on FleetWorkers."
       },
       "QueuedPosting": {
         "properties": {
@@ -62937,6 +62954,10 @@
             },
             "type": "array",
             "title": "Choices"
+          },
+          "fleet": {
+            "type": "boolean",
+            "title": "Fleet"
           }
         },
         "type": "object",
@@ -62946,7 +62967,8 @@
           "section",
           "default",
           "help",
-          "choices"
+          "choices",
+          "fleet"
         ],
         "title": "Tunable",
         "description": "One registry entry, as `api.config.ConfigKey` holds it. `type` is the\nname of a Python type rather than the type, because it travels as JSON and\nthe page only needs to tell an int box from a checkbox."
@@ -62984,15 +63006,20 @@
             },
             "type": "object",
             "title": "Keys"
+          },
+          "fleet_mode": {
+            "type": "boolean",
+            "title": "Fleet Mode"
           }
         },
         "type": "object",
         "required": [
           "config",
-          "keys"
+          "keys",
+          "fleet_mode"
         ],
         "title": "Tunables",
-        "description": "The stored values beside the registry that describes them, both keyed\nby the config key. `config` holds only keys app_config has a row for;\n`keys` holds every key the registry declares, which is what lets the page\nrender one it has never seen."
+        "description": "The stored values beside the registry that describes them, both keyed\nby the config key. `config` holds only keys app_config has a row for;\n`keys` holds every key the registry declares, which is what lets the page\nrender one it has never seen. Outside fleet mode (`fleet_mode` false) the\nkeys that matter only to several workers are left out of both."
       },
       "TypeCount": {
         "properties": {

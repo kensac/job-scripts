@@ -12,6 +12,13 @@ board columns, and group policies. A key belongs to the section named by its
 entry; section registries must not share a key. Keep entries in their
 intended display order within each section.
 
+A key that means something only where several workers share the queue is
+declared `fleet=True`. Until fleet mode is on (`api.fleet_mode`: two workers
+seen running together in the last week, or the `fleet_mode` key), GET
+`/admin/config` leaves it out and PUT refuses it; a stored value still
+applies. The health detectors that compare one worker or address with the
+others live in `api.health.fleet` under the same switch.
+
 Read the persisted value at the point of use. A host-specific deployment fact
 that the admin UI does not turn belongs in the host environment instead. Which
 task kinds a host claims is one: `JOBTRACKER_WORKER_KINDS` (allowlist) or
