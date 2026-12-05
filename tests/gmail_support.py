@@ -13,12 +13,13 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 import requests
 
-from api import db, oauth
+from api import db, instance, oauth
 from tests.config_support import write_config
 
 CLIENT_ID = "test-client-id.apps.googleusercontent.com"
 CLIENT_SECRET = "test-client-secret"
-REDIRECT_URI = "http://localhost:3000/job-tracker/settings/gmail/callback"
+PUBLIC_URL = "http://localhost:3000"
+REDIRECT_URI = "http://localhost:3000/settings/gmail/callback"
 
 
 class FakeResponse:
@@ -82,6 +83,7 @@ def google(monkeypatch) -> FakeGoogle:
     monkeypatch.setattr(oauth, "requests", fake)
     monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", CLIENT_ID)
     monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_SECRET", CLIENT_SECRET)
+    monkeypatch.setattr(instance, "PUBLIC_URL", PUBLIC_URL)
     return fake
 
 

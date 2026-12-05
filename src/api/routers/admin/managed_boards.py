@@ -54,10 +54,10 @@ Include only internship opportunities in software engineering, product managemen
 Include only full-time entry-level or new-graduate opportunities in software engineering, product management, data, infrastructure, machine learning, or closely adjacent technical or product roles at technology or technology-adjacent companies. Exclude internships, apprenticeships, experienced roles, clearly unrelated functions, and opportunities whose career stage or role family is unclear.""",
     ),
     _BootstrapBoard(
-        "kanishks-job-list",
+        "sponsor-job-list",
         "sponsor_filter_reuse",
-        "Kanishk's Job List",
-        "Jobs selected by Kanishk's enabled personal machine filters, without personal activity or fields.",
+        "Sponsor's Job List",
+        "Jobs selected by the sponsor's enabled personal machine filters, without personal activity or fields.",
         "This board reuses the sponsor's enabled personal machine-filter outcomes.",
     ),
 )

@@ -16,10 +16,15 @@ async def handle_send_digests(task_id: int, payload: dict[str, Any]) -> None:
     """Daily batched digest (never per-event: single-IP mail server, see
     homelab constraints). force+user_id sends the last day's rows regardless
     of digest state, used for template testing by admins."""
-    from api import mail
+    from api import instance, mail
 
-    if not mail.configured():
-        set_progress(task_id, 0, 0, "mail not configured")
+    # A digest is its board and unsubscribe links, so the instance's URL is as
+    # necessary as the relay. The task finishes rather than fails: retrying
+    # cannot supply a variable, and the progress line says which one to set.
+    unset = mail.missing() + ([] if instance.PUBLIC_URL else ["JOBTRACKER_PUBLIC_URL"])
+    if unset:
+        logger.warning("digests NOT sent: %s unset on this worker", ", ".join(unset))
+        set_progress(task_id, 0, 0, f"not sent: {', '.join(unset)} unset")
         return
     force = bool(payload.get("force"))
     users = user_settings.digest_recipients(force=force, only=payload.get("user_id"))

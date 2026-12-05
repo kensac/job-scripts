@@ -45290,7 +45290,7 @@
           "connected_at"
         ],
         "title": "GmailStatus",
-        "description": "The grant as the settings page renders it. `available` is about the\ncaller's groups and the rest is about the grant, which is why an\nunavailable mailbox is still a 200 with connected=false."
+        "description": "The grant as the settings page renders it. `available` is whether the\ncaller may connect here: their groups allow it and the instance has a\ncallback to connect through (JOBTRACKER_PUBLIC_URL). The rest is about the\ngrant, which is why an unavailable mailbox is still a 200 with\nconnected=false."
       },
       "GrantLimits": {
         "properties": {
