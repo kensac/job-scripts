@@ -40,7 +40,8 @@ function readersFor(href: string): string[] {
   const names: string[] = [];
   for (const script of manifest.content_scripts as { js: string[]; matches: string[]; exclude_matches?: string[] }[]) {
     const name = /content-scripts\/(.+)\.js$/.exec(script.js[0]!)?.[1];
-    if (!name || name === "ashby-save-observer") continue;
+    // Not readers: the Ashby save observer, and the setup page bridge, which runs everywhere and does nothing off a setup page.
+    if (!name || name === "ashby-save-observer" || name === "instance-bridge") continue;
     if (!script.matches.some(p => chromeMatches(p, url))) continue;
     if ((script.exclude_matches || []).some(p => chromeMatches(p, url))) continue;
     const recipe = recipes.get(name);

@@ -3,49 +3,22 @@ import { PolicyStore, RecipeStore } from "./policy.js";
 import { ReportUploadQueue } from "./report-uploads.js";
 import { ApplyQueue } from "./queue.js";
 import { createReaderInjector } from "./readers.js";
+import { InstanceStore } from "./instance.js";
+import { UNCONNECTED, call, callRecorded, fetchPdf, publicRoute } from "./api.js";
+import { createConnection } from "./connection.js";
 import detectors from "../adapters/detectors.generated.json";
-// Every API call goes through here: a fetch from the service worker with
-// host permission on the site rides the site's session cookie, while one
-// from the content script on the ATS page is cross-site and gets the
-// sign-in page instead. The content script sends {path, method, body} and
-// gets back {ok, status, json} or {ok: false, signin} when there is no
-// session.
-const SITE = "https://www.kanishksachdev.com";
-const API = `${SITE}/job-tracker/api/`;
 
-export async function call({ path, method = "GET", body }) {
-  const binary = body instanceof Uint8Array;
-  const res = await fetch(API + path, {
-    method,
-    credentials: "include",
-    headers: body ? { "content-type": binary ? "application/octet-stream" : "application/json" } : {},
-    body: binary ? body : body ? JSON.stringify(body) : undefined,
-    redirect: "manual",
-  });
-  // The site's middleware redirects a request without a session, and its
-  // proxy answers 401. Anything else that is not JSON is an outage in front
-  // of the API or an unhandled API error, never a reason to sign in again.
-  if (res.type === "opaqueredirect" || res.status === 401) {
-    return { ok: false, status: res.status || 401, signin: `${SITE}/job-tracker` };
-  }
-  const type = res.headers.get("content-type") || "";
-  if (!type.includes("json")) return { ok: false, status: res.status, error: `not JSON (${type || "no content type"})` };
-  return { ok: res.ok, status: res.status, json: await res.json() };
-}
+// preset: the instance URL this build was made for, or "" (JT_INSTANCE_URL).
+export function startBackground(adapterNames, preset) {
 
-export function startBackground(adapterNames) {
+const instances = new InstanceStore(chrome.storage.local, preset);
+const current = () => instances.current();
+const currentUrl = async () => (await current())?.url ?? null;
+const callInstance = async (msg, url) => callRecorded(msg, url, await current());
 
 async function pdf({ path }) {
-  const res = await fetch(API + path, { credentials: "include", redirect: "manual" });
-  if (!res.ok || !(res.headers.get("content-type") || "").includes("pdf")) {
-    return { ok: false, status: res.status };
-  }
-  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") || "");
-  return {
-    ok: true,
-    name: name ? name[1] : "resume.pdf",
-    bytes: Array.from(new Uint8Array(await res.arrayBuffer())),
-  };
+  const conn = await current();
+  return conn ? fetchPdf(path, conn) : UNCONNECTED;
 }
 
 // A public form API a reader needs that the page's own content security
@@ -60,8 +33,8 @@ async function get({ url }) {
 }
 
 
-const submissions = new SubmissionStore(chrome.storage.session, call);
-const reportUploads = new ReportUploadQueue(chrome.storage.local, (path, method, body) => call({ path, method, body }));
+const submissions = new SubmissionStore(chrome.storage.session, callInstance, currentUrl);
+const reportUploads = new ReportUploadQueue(chrome.storage.local, (path, method, body, url) => callInstance({ path, method, body }, url), currentUrl);
 const wakeReportUploads = async () => {
   void reportUploads.pump();
   return { ok: true };
@@ -71,14 +44,17 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "report-uploads") void reportUploads.pump();
 });
 void reportUploads.pump();
-// The server's feature switches, from a fixed public route (no session,
-// no identity): the content script names an adapter and gets back a
-// validated configuration or unavailable. See policy.js.
-
-const policy = new PolicyStore(chrome.storage.local, fetch, `${SITE}/api/extension/config`);
+// The server's feature switches, from the instance's public route (the API
+// answers it alike for everyone): the content script names an adapter and
+// gets back a validated configuration or unavailable. See policy.js.
+const routeOf = (name) => async () => {
+  const conn = await current();
+  return conn ? publicRoute(conn, name) : null;
+};
+const policy = new PolicyStore(chrome.storage.local, fetch, routeOf("config"));
 // The published table for a config-driven reader, decoded and checked
 // against its digest; 404 means the bundled table applies. See policy.js.
-const recipes = new RecipeStore(chrome.storage.local, fetch, `${SITE}/api/extension/recipe`);
+const recipes = new RecipeStore(chrome.storage.local, fetch, routeOf("recipe"));
 const injectReader = createReaderInjector(detectors.map((d) => d.name), chrome.scripting);
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   const all = await chrome.storage.session.get(null);
@@ -137,7 +113,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     : msg.kind === "policy" ? policy.resolve(msg.adapter)
     : msg.kind === "recipe" ? recipes.resolve(msg.adapter)
     : msg.kind === "reader-detected" ? injectReader(msg, sender)
-    : (msg.kind === "pdf" ? pdf : msg.kind === "get" ? get : call)(msg))
+    : msg.kind === "instance" ? connection.handle(msg, sender)
+    : msg.kind === "pdf" ? pdf(msg)
+    : msg.kind === "get" ? get(msg)
+    : current().then((conn) => call(msg, conn)))
     .then(reply)
     .catch((e) => reply({ ok: false, status: 0, error: String(e) }));
   return true;
@@ -157,7 +136,26 @@ async function tabAction({ tabId, action }) {
   }
 }
 
-const queue = new ApplyQueue(chrome.storage.session, call, adapterNames, chrome.tabs);
+const queue = new ApplyQueue(chrome.storage.session, async (msg) => call(msg, await current()), adapterNames, chrome.tabs);
+
+const connection = createConnection({
+  instances,
+  call,
+  session: chrome.storage.session,
+  permissions: chrome.permissions,
+  scripting: chrome.scripting,
+  tabs: chrome.tabs,
+  windows: chrome.windows,
+  extensionUrl: chrome.runtime.getURL(""),
+  version: chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version,
+  newId: () => crypto.randomUUID(),
+  now: () => Date.now(),
+  // Reports captured for the old instance stay addressed to it, and what was
+  // opened from the old instance's queue is not this one's.
+  beforeSwitch: (previous) => reportUploads.claim(previous?.url ?? null),
+  afterSwitch: () => queue.restart(),
+});
+chrome.windows.onRemoved.addListener((windowId) => { void connection.windowClosed(windowId); });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   const active = tab || (await chrome.tabs.query({ active: true, currentWindow: true }))[0];

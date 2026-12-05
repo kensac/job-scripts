@@ -6,19 +6,79 @@ submit button; the extension never does.
 
 ## Load it
 
-1. Sign in at https://www.kanishksachdev.com/job-tracker in the Chrome
-   profile you apply from. The extension uses that session; it cannot sign
-   in for you, and when the session has expired the panel says so.
-2. In this directory, run `npm ci` and `npm run build` with Node 24.
-   At `chrome://extensions`, turn on Developer mode, Load unpacked, and pick
-   `extension/.output/chrome-mv3`. Load the built directory, not the source.
-   When moving from the old source-folder install, disable that entry before
-   loading the new directory. Later updates use the same built directory:
-   rebuild, click Reload on its Chrome entry, then reload open application pages.
-3. Fill in your profile on the site (Applications page): the facts every
-   form asks, plus your experience and education, and choose a default
-   resume. A resume must be uploaded as a PDF for the extension to attach
-   it; a pasted one has no file.
+1. Download `job-tracker-apply.zip` from your Job Tracker's **Set up the
+   extension** page (`<your Job Tracker>/extension`), or from a release of
+   this repository, and unzip it. To build it yourself instead, run
+   `npm ci` and `npm run build` in this directory with Node 24; the build is
+   `extension/.output/chrome-mv3`.
+2. At `chrome://extensions`, turn on Developer mode, choose Load unpacked,
+   and pick the unzipped folder (or `.output/chrome-mv3`). Load the built
+   folder, not this source directory. To update, replace the folder's
+   contents, click Reload on the extension's entry, then reload open
+   application pages.
+3. Fill in your profile on your Job Tracker (Applications page): the facts
+   every form asks, plus your experience and education, and choose a
+   default resume. A resume must be uploaded as a PDF for the extension to
+   attach it; a pasted one has no file.
+
+## Connect it
+
+One build works with any Job Tracker. It connects by pairing: your Job
+Tracker gives the extension a personal access token named for this browser,
+and every request the extension makes carries that token
+(`Authorization: Bearer`) and never your browser's cookies. You can see and
+revoke the token on your Job Tracker. The extension never asks for your
+password.
+
+- **From the setup page.** Signed in to your Job Tracker, open its Set up
+  the extension page. It shows whether the extension is installed, paired
+  with this Job Tracker, and accepted by it. Choose Pair: the page creates a
+  token for this browser and hands it to the extension, which opens its own
+  window asking you to confirm the address. Nothing is stored until you
+  choose Pair there; Cancel, or closing the window, tells the page to revoke
+  the token.
+- **By hand.** Open the extension's popup and choose Connect to Job Tracker
+  (or Change, once connected), or its Options at `chrome://extensions`.
+  Enter your Job Tracker's address and paste a token created on its Set up
+  the extension page.
+
+Either way Chrome asks you to let the extension reach that host, unless it
+already can: every https host is already granted, because the extension
+reads forms on any employer's site, and so are `localhost` and `127.0.0.1`. A
+plain-http Job Tracker elsewhere on your network is asked for when you pair,
+and the page warns that the token crosses the network unencrypted.
+
+A Job Tracker behind an authenticating proxy (Cloudflare Access, an SSO
+gateway) needs headers on every request. Add them under Headers this
+instance needs when pairing, such as `CF-Access-Client-Id` and
+`CF-Access-Client-Secret` for a Cloudflare Access service token. The
+extension sets `Authorization` itself, and the browser owns `Cookie`, `Host`
+and `Origin`, so those cannot be added.
+
+When your Job Tracker refuses the token (you revoked it, or it expired), the
+panel and the popup say so and link the Set up the extension page to pair
+again; nothing fails silently. Disconnect, on the Options page, forgets the
+token in this browser; revoke it on your Job Tracker too.
+
+Paths the extension uses under your Job Tracker's address: `/api/` for its
+API, `/api/extension/config` and `/api/extension/recipe` for the public
+feature switches and form tables, and `/extension` for the setup page.
+
+**A build made for one Job Tracker.** `JT_INSTANCE_URL=<address> npm run
+build` presets an address. Until you pair, such a build uses that address
+the way builds did before pairing existed: it rides your session cookie on
+that site, so you sign in there in the Chrome profile you apply from, and an
+ended session says Sign in. Pairing replaces it, and the token is used from
+then on; Disconnect returns the build to its preset. A build without
+`JT_INSTANCE_URL` talks to nothing until it is paired.
+
+### The setup page's side
+
+The setup page belongs to the web app. It names its Job Tracker in
+`<meta name="job-tracker-instance" content="<address>">` (same origin as the
+page) and talks to the extension with `window.postMessage` on its own
+origin. The extension's half is `runtime/instance-bridge.ts`, which lists
+the messages; the decision to pair is `background/connection.js`.
 
 Each build names itself: `chrome://extensions`, the panel's footer and every
 report show the version, the commit it was built from and the day, such as
@@ -132,7 +192,7 @@ stay in the header.
 
 ## Server switches
 
-Before each Autofill the extension asks the site's public configuration
+Before each Autofill the extension asks your Job Tracker's public configuration
 route for this job site's adapter and pins the answer for that fill: four
 switches (autofill, AI suggestions, resume upload, automatic page advance)
 and whether the adapter is disabled. The response is data only, validated to
@@ -220,8 +280,11 @@ This is what `scripting` and the `https://*/*` host permission are for: the
 worker puts `panel.js` in the top frame of whatever page did the embedding,
 which is not a host the extension can name in advance. The same permission
 lets the worker put a detected reader's content script in an employer's
-page (see Supported). The three named hosts under `host_permissions` are subsumed by that
-pattern and stay because they record which API endpoints the worker calls.
+page (see Supported). Greenhouse's form API under `host_permissions` is
+subsumed by that pattern and stays because it records an endpoint the worker
+calls. `localhost` and `127.0.0.1` are for a Job Tracker run on your own
+machine, and `optional_host_permissions` (`http://*/*`) for one served over
+plain http elsewhere, granted only when you pair with it (see Connect it).
 
 `web_accessible_resources` publishes `panel.css` to the shadow root. Every
 match pattern there must have the path `/*` exactly, whatever the content

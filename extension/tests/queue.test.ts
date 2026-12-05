@@ -77,10 +77,10 @@ test("an exhausted queue and an empty one answer differently, and nothing opens"
 });
 
 test("a signed-out read passes through so the caller can say sign in", async () => {
-  const call = async () => ({ ok: false, status: 401, signin: "https://www.kanishksachdev.com/job-tracker" });
+  const call = async () => ({ ok: false, status: 401, signin: "https://tracker.example" });
   const queue = new ApplyQueue(memory(), call, ["lever"], tabs());
   const res = await queue.next({ tabId: 1, tabUrl: undefined });
-  assert.equal(res.signin, "https://www.kanishksachdev.com/job-tracker");
+  assert.equal(res.signin, "https://tracker.example");
   assert.equal(queueMiss(res), "Sign in to Job Tracker to read your apply queue.");
 });
 

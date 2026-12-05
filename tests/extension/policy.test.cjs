@@ -12,8 +12,13 @@ const { PolicyStore: Store, RecipeStore } = vm.runInNewContext(
   fs.readFileSync(path.join(__dirname, '../../extension/background/policy.js'), 'utf8').replace(/^export /gm, '') + '; ({ PolicyStore, RecipeStore })',
   context,
 );
-const BASE = 'https://www.kanishksachdev.com/api/extension/config';
-const RECIPES = 'https://www.kanishksachdev.com/api/extension/recipe';
+const BASE_URL = 'https://tracker.example/app/api/extension/config';
+const RECIPES_URL = 'https://tracker.example/app/api/extension/recipe';
+// The store resolves its route from the connected instance on every refresh,
+// with the options every request to that instance carries.
+const INIT = { credentials: 'omit', headers: { 'cf-access-client-id': 'id', authorization: 'Bearer token' } };
+const BASE = async () => ({ url: BASE_URL, init: INIT });
+const RECIPES = async () => ({ url: RECIPES_URL, init: INIT });
 
 function storage() {
   const data = {};
@@ -45,15 +50,17 @@ function responder(status, body) {
   return { fetchFn, calls };
 }
 
-test('a fresh response is validated, cached and served without credentials', async () => {
+test('a fresh response is validated, cached and served from the instance route', async () => {
   const saved = storage();
   const { fetchFn, calls } = responder(200, config());
   const got = await new Store(saved, fetchFn, BASE, () => 1000).resolve('greenhouse');
   assert.equal(got.ok, true);
   assert.equal(got.cached, false);
   assert.equal(got.config.features.autofill.allowed, true);
+  assert.equal(calls[0].init.redirect, 'manual');
+  assert.deepEqual(calls[0].init.headers, INIT.headers);
   assert.equal(calls[0].init.credentials, 'omit');
-  assert.match(calls[0].url, /schema_version=1&adapter=greenhouse$/);
+  assert.equal(calls[0].url, `${BASE_URL}?schema_version=1&adapter=greenhouse`);
   assert.equal(saved.data['policy:1:greenhouse'].fetchedAt, 1000);
 });
 
@@ -127,8 +134,10 @@ function published(pieces, overrides = {}) {
     encoding: 'identity-chunks', digest_algorithm: 'chunk-chain-sha256', chunk_count: pieces.length,
     ...overrides,
   };
-  const fetchFn = async (url) => {
+  const fetchFn = async (url, init) => {
     seen.push(url);
+    // Every chunk goes to the instance the way the manifest did.
+    assert.deepEqual(init.headers, INIT.headers);
     const index = new URL(url).searchParams.get('chunk_index');
     if (index === null) return { status: 200, json: async () => manifest };
     return { status: 200, json: async () => ({ schema_version: 2, adapter: 'workday',
@@ -204,4 +213,23 @@ test('fetch is called free of the store, the way the global scope demands', asyn
   const got = await new Store(storage(), strict, BASE).resolve('greenhouse');
   assert.equal(got.ok, true);
   assert.equal(got.reason, undefined);
+});
+
+test('with no instance connected nothing is fetched and the policy is unavailable', async () => {
+  const { fetchFn, calls } = responder(200, config());
+  const got = await new Store(storage(), fetchFn, async () => null).resolve('greenhouse');
+  assert.equal(got.ok, false);
+  assert.equal(got.unavailable, true);
+  assert.equal(got.reason, 'UNCONNECTED');
+  assert.equal(calls.length, 0);
+});
+
+test("a cached answer from another instance is not this instance's", async () => {
+  const saved = storage();
+  await new Store(saved, responder(200, config()).fetchFn, BASE, () => 1000).resolve('greenhouse');
+  const offline = async () => { throw new Error('offline'); };
+  const other = async () => ({ url: 'https://other-tracker.example/api/extension/config', init: INIT });
+  const got = await new Store(saved, offline, other, () => 2000).resolve('greenhouse');
+  assert.equal(got.ok, false);
+  assert.equal((await new Store(saved, offline, BASE, () => 2000).resolve('greenhouse')).ok, true);
 });
