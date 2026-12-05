@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { call, callRecorded, UNCONNECTED } from "../background/index.js";
+import { call, callRecorded, UNCONNECTED } from "../background/api.js";
 
 const PAIRED = { url: "https://tracker.example/app", token: "aaaaaaaaaaaaaaaaaaaaaaaa", headers: { "CF-Access-Client-Id": "id.access" } };
 const TOKEN_B = "bbbbbbbbbbbbbbbbbbbbbbbb";

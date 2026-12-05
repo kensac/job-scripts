@@ -43,10 +43,12 @@ manual edits, and submission tracking, which static checks do not establish.
 
 ## The instance connection
 
-No build names a site. Every request to the Job Tracker goes through the
-background worker's `call` with a connection from `background/instance.js`
-(URL, access token, the instance's extra headers), never from a content
-script and never with a hard-coded origin. Work recorded against one
+No build names a site. Every request to the Job Tracker is built in
+`background/api.js`, in the background worker, with a connection from
+`background/instance.js` (URL, access token, the instance's extra headers),
+never from a content script and never with a hard-coded origin. Keep it the
+one module that does so: a generated API client or a version check against
+the instance replaces it in one change. Work recorded against one
 instance carries its connection: a page report is addressed when the queue
 first sees it, a submission when it is armed, so pairing with another
 instance mid-flight never sends it there. A setup page can only ask; the
