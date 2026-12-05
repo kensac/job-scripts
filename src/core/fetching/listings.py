@@ -22,7 +22,6 @@ logger = logging.getLogger(__name__)
 AIRTABLE_HOST = "https://airtable.com"
 AIRTABLE_HEADERS = {
     "x-requested-with": "XMLHttpRequest",
-    "x-time-zone": "America/New_York",
     "x-user-locale": "en",
     "Accept": "application/json",
 }
@@ -37,9 +36,13 @@ def _parse_airtable_date(value: Any) -> int:
         return 0
 
 
-def fetch_airtable_postings(url: str) -> list[JobPosting]:
+def fetch_airtable_postings(url: str, time_zone: str = "UTC") -> list[JobPosting]:
+    """`time_zone` is the IANA zone Airtable formats the share's dates in,
+    the instance's (api.time_zone), passed down because core reads no
+    settings."""
+    headers = {**AIRTABLE_HEADERS, "x-time-zone": time_zone}
     pace(url)
-    page = session.get(url, headers=AIRTABLE_HEADERS)
+    page = session.get(url, headers=headers)
     page.raise_for_status()
     match = re.search(r'urlWithParams:\s*"([^"]+)"', page.text)
     if not match:
@@ -51,7 +54,7 @@ def fetch_airtable_postings(url: str) -> list[JobPosting]:
     pace(AIRTABLE_HOST)
     resp = session.get(
         AIRTABLE_HOST + path,
-        headers={**AIRTABLE_HEADERS, "x-airtable-application-id": app_id.group(1)},
+        headers={**headers, "x-airtable-application-id": app_id.group(1)},
     )
     resp.raise_for_status()
     data = resp.json().get("data", {})
@@ -125,9 +128,9 @@ def fetch_jobright_postings(url: str) -> list[JobPosting]:
     return postings
 
 
-def fetch_job_postings(url: str) -> list[JobPosting]:
+def fetch_job_postings(url: str, time_zone: str = "UTC") -> list[JobPosting]:
     if "airtable.com" in urlparse(url).netloc:
-        return fetch_airtable_postings(url)
+        return fetch_airtable_postings(url, time_zone)
 
     if "jobright.ai" in urlparse(url).netloc:
         return fetch_jobright_postings(url)

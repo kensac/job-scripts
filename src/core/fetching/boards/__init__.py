@@ -72,13 +72,16 @@ def kind(url: str) -> str:
     return format_for_url(url).name
 
 
-def fetch_listings(url: str, company: str | None = None) -> list[JobPosting]:
+def fetch_listings(
+    url: str, company: str | None = None, *, time_zone: str = "UTC"
+) -> list[JobPosting]:
     """Every posting a source's listings URL lists, read by its format's
     reader. Raises `PartialPull` when the reader could not prove it saw
-    every posting."""
+    every posting. `time_zone` is the instance's, for the fallback readers
+    of sites that format dates in the reader's zone."""
     board_format = format_for_url(url)
     if board_format.reader is None:
-        return fetch_job_postings(url)
+        return fetch_job_postings(url, time_zone)
     company = (company or "").strip()
     # The source's company is the only company these rows get. Fetched without
     # one, every posting is stored nameless and the pull reads as a success:

@@ -491,9 +491,34 @@ def test_a_board_that_needs_a_company_refuses_to_pull_without_one(monkeypatch, u
 
 def test_unknown_urls_fall_through_to_the_sheet_era_fetcher(monkeypatch):
     seen = []
-    monkeypatch.setattr(boards, "fetch_job_postings", lambda url: seen.append(url) or [])
+    monkeypatch.setattr(
+        boards, "fetch_job_postings", lambda url, zone: seen.append((url, zone)) or []
+    )
     assert boards.fetch_listings("https://airtable.com/appX/shrY", "Acme") == []
-    assert seen == ["https://airtable.com/appX/shrY"]
+    assert (
+        boards.fetch_listings("https://airtable.com/appX/shrY", "Acme", time_zone="Europe/Berlin")
+        == []
+    )
+    assert seen == [
+        ("https://airtable.com/appX/shrY", "UTC"),
+        ("https://airtable.com/appX/shrY", "Europe/Berlin"),
+    ]
+
+
+def test_an_airtable_share_is_read_in_the_zone_it_is_given(monkeypatch):
+    from core.fetching import listings
+
+    sent: list[dict] = []
+
+    def get(url, headers=None, **kw):
+        sent.append(headers or {})
+        raise RuntimeError("stop after the first request")
+
+    monkeypatch.setattr(listings, "pace", lambda url: None)
+    monkeypatch.setattr(listings.session, "get", get)
+    with pytest.raises(RuntimeError):
+        listings.fetch_job_postings("https://airtable.com/appX/shrY", "America/Chicago")
+    assert sent[0]["x-time-zone"] == "America/Chicago"
 
 
 def test_a_nul_byte_in_a_posting_is_dropped_before_it_reaches_jsonb():

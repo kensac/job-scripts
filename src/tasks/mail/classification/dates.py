@@ -114,8 +114,9 @@ class ParsedWhen:
 
     `at` is always aware UTC. `is_instant` says whether it is a real moment or
     only a date: a stated time with no stated zone is NOT resolvable, because
-    the fleet runs containers on America/New_York while Postgres is UTC, so
-    picking either would be a coin flip dressed as a fact. Such a value keeps
+    the sender's zone is unknown, and neither the instance's time_zone nor
+    UTC is evidence of it, so picking one would be a coin flip dressed as a
+    fact. Such a value keeps
     the date and drops the clock rather than assuming an offset.
     """
 

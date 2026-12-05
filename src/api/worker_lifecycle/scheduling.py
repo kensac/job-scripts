@@ -130,7 +130,7 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     successful or in-flight ingest is younger than that interval. Hourly
     sources (interval 1) are governed by the per-cycle dedupe alone, which
     is exact where an age check drifts. An interval of whole days is counted
-    back from daily_ingest_hour_eastern instead (queue.daily_pull_anchor), so
+    back from daily_ingest_hour instead (queue.daily_pull_anchor), so
     those boards are pulled at that hour, not 24 hours after a first pull that
     landed wherever it did.
 

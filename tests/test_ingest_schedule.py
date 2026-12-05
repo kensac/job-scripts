@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime
 
-from api import db, queue
+from api import db, queue, time_zone
 from tests.config_support import write_config
 
 
@@ -19,11 +19,11 @@ def _pending(source: str) -> int:
 
 
 def _anchor_hours_ago(hours: int) -> None:
-    """Put daily_ingest_hour_eastern `hours` (to `hours` + 1) before now, so a
-    test does not depend on the time of day the suite runs."""
-    now = datetime.datetime.now(queue.DAILY_PULL_ZONE)
+    """Put daily_ingest_hour `hours` (to `hours` + 1) before now, so a test
+    does not depend on the time of day the suite runs."""
+    now = datetime.datetime.now(time_zone.zone())
     hour = (now - datetime.timedelta(hours=hours)).hour
-    write_config("daily_ingest_hour_eastern", hour)
+    write_config("daily_ingest_hour", hour)
 
 
 def _pulled(source: str, status: str, hours_ago: float) -> None:
@@ -130,9 +130,10 @@ def test_a_daily_source_is_pulled_at_the_configured_hour_not_a_day_after_its_las
 
 
 def test_the_daily_anchor_keeps_its_wall_clock_hour_across_dst(f):
-    """5 pm Eastern is 21:00 UTC in October and 22:00 UTC in November. The
-    anchor before the hour is yesterday's, at yesterday's offset."""
-    write_config("daily_ingest_hour_eastern", 17)
+    """5 pm in New York is 21:00 UTC in October and 22:00 UTC in November.
+    The anchor before the hour is yesterday's, at yesterday's offset."""
+    write_config("time_zone", "America/New_York")
+    write_config("daily_ingest_hour", 17)
     utc = datetime.UTC
 
     def anchor(*when: int) -> datetime.datetime:
@@ -143,6 +144,21 @@ def test_the_daily_anchor_keeps_its_wall_clock_hour_across_dst(f):
     assert anchor(2026, 10, 14, 20, 59) == datetime.datetime(2026, 10, 13, 21, tzinfo=utc)
     assert anchor(2026, 11, 1, 15, 0) == datetime.datetime(2026, 10, 31, 21, tzinfo=utc)
     assert anchor(2026, 11, 2, 12, 0) == datetime.datetime(2026, 11, 1, 22, tzinfo=utc)
+
+
+def test_the_daily_anchor_follows_the_instance_time_zone(f):
+    """UTC by default; another zone moves the same hour to its own wall
+    clock, and Berlin's DST ends a week before New York's."""
+    write_config("daily_ingest_hour", 17)
+    utc = datetime.UTC
+
+    def anchor(*when: int) -> datetime.datetime:
+        return queue.daily_pull_anchor(datetime.datetime(*when, tzinfo=utc)).astimezone(utc)
+
+    assert anchor(2026, 10, 14, 21, 30) == datetime.datetime(2026, 10, 14, 17, tzinfo=utc)
+    write_config("time_zone", "Europe/Berlin")
+    assert anchor(2026, 10, 14, 21, 30) == datetime.datetime(2026, 10, 14, 15, tzinfo=utc)
+    assert anchor(2026, 10, 26, 21, 30) == datetime.datetime(2026, 10, 26, 16, tzinfo=utc)
 
 
 def test_requirements_extraction_runs_only_when_switched_on(f):
