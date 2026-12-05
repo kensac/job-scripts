@@ -44,6 +44,7 @@ from api.routers import (
     task_models,
     users,
 )
+from core import secret_env
 
 # uvicorn configures its own loggers and leaves the root at WARNING, so the
 # service's INFO records, the telemetry startup line among them, were dropped
@@ -57,6 +58,7 @@ telemetry.quiet_request_loggers()
 async def _lifespan(app: FastAPI):
     import core.store  # noqa: F401  (creates ai_queries on import)
 
+    secret_env.refuse_unusable()
     db.init_schema()
     # Every person's board membership is recomputed once per process start,
     # so a roll never serves an empty board for longer than a worker's poll.

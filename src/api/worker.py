@@ -34,7 +34,7 @@ from api.worker_lifecycle import scheduling as worker_scheduling
 from api.worker_lifecycle.claims import EXCLUDE_KINDS, WORKER_KINDS
 from api.worker_lifecycle.claims import _kinds_clause as _kinds_clause
 from api.worker_lifecycle.execution import _is_transient as _is_transient
-from core import pool
+from core import pool, secret_env
 from core.env import WORKER_NAME
 from tasks import HANDLERS as HANDLERS
 from tasks.runtime import (
@@ -441,6 +441,7 @@ def main() -> None:
     telemetry.quiet_request_loggers()
     signal.signal(signal.SIGTERM, _graceful_exit)
     signal.signal(signal.SIGINT, _graceful_exit)
+    secret_env.refuse_unusable()
     db.init_schema()
     db.execute(
         "INSERT INTO worker_status (name) VALUES (%s) ON CONFLICT (name) DO UPDATE "
