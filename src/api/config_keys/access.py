@@ -24,6 +24,18 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         kind="groups",
         help="Authentik groups whose members may connect a mailbox.",
     ),
+    # Off on a new instance: nothing is served to the open web until its
+    # owner says so, and while it is off nobody reads a published board's
+    # list. Publishing a board stays its own choice either way.
+    "public_job_lists_enabled": ConfigKey(
+        section="Access",
+        default=False,
+        value_type=bool,
+        help="Serve published managed boards to anyone without signing in, at "
+        "/public/job-lists, with their anonymous feedback and report forms. Off, every public "
+        "list route answers 404 PUBLIC_LISTS_OFF; boards still run, and a board stays "
+        "published, so turning this on serves the published boards at once.",
+    ),
     # A judgment, not a measurement: nothing anonymous was accepted before
     # this key, so there is no volume to derive it from. It bounds what a
     # script can put in the inbox in an hour, across every list. Revisit it
