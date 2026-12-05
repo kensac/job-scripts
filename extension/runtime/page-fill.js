@@ -1,4 +1,4 @@
-import { escapeHtml, workingStatus, TRY_AGAIN_BUTTON } from "./panel-markup.js";
+import { escapeHtml, workingStatus, TRY_AGAIN_BUTTON, UNCONNECTED_COPY, reconnectCopy } from "./panel-markup.js";
 
 // A ceiling on the pages one Autofill click advances through, so a form whose
 // Continue never reaches a Submit page cannot advance forever.
@@ -95,6 +95,16 @@ export function createPageFill({ openedFrom, state, render, operation, send, rea
     state.lastError = resolved;
     if (resolved.stale) {
       render(`<p class="warn">Job Tracker Apply was updated. Reload this page to continue.</p>`);
+      return;
+    }
+    if (resolved.reconnect) {
+      render(`<div class="result-heading"><span class="eyebrow">Reconnect needed</span><h4>Reconnect to Job Tracker</h4><p>${reconnectCopy(resolved.reconnect)}</p></div>${TRY_AGAIN_BUTTON}`);
+      on("click", "jt-autofill", runAutofill);
+      return;
+    }
+    if (resolved.unconnected) {
+      render(`<div class="result-heading"><span class="eyebrow">Not connected</span><h4>Connect to your Job Tracker</h4><p>${UNCONNECTED_COPY}</p></div>${TRY_AGAIN_BUTTON}`);
+      on("click", "jt-autofill", runAutofill);
       return;
     }
     render(
