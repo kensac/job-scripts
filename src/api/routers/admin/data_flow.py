@@ -27,14 +27,14 @@ from api.auth import AuthedUser
 from api.board import criteria as board_criteria
 from api.board import eligibility
 from api.problem import refuse
-from api.routers.admin.shared import count_of, require_admin
+from api.routers.admin.shared import DIAGNOSTICS, count_of, require_admin
 from api.stale_cache import StaleByKey
 from core import screening, verdict_reads
 from core.catalog.observations import IS_AVAILABLE
 from core.screening import Recipe
 from core.store import PERSON_SOURCE
 
-router = APIRouter()
+router = APIRouter(tags=[DIAGNOSTICS])
 
 # The page's window menu. A Literal[24, 168, 720] query parameter refused
 # every request: the query string arrives as "168", and a Literal of ints
