@@ -1,6 +1,6 @@
 export PYTHONPATH := src
 
-.PHONY: sync check web api-client api-compat prose migrations-check lint fmt types coverage test test-par dev-api dev-worker dev-headers testdb-up testdb-down testdb-url corpus profile profile-check schema migrate migration
+.PHONY: sync check web api-client api-compat prose migrations-check lint fmt types coverage test test-par dev-api dev-worker dev-headers testdb-up testdb-down testdb-url corpus profile profile-check schema migrate migration e2e
 
 sync:           ## install exactly the lockfile into .venv (then activate it)
 	uv sync --frozen
@@ -161,6 +161,10 @@ testdb-up:      ## docker postgres WITH pgvector for THIS checkout's test suite
 	  pgvector/pgvector:pg18-trixie >/dev/null
 	@until docker exec $(TESTPG_NAME) pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do sleep 1; done
 	@echo 'export TEST_DATABASE_URL=$(TESTPG_URL)'
+
+e2e:            ## the compose install end to end: build this checkout's image, run e2e/run.sh
+	docker build -f deploy/Dockerfile -t job-scripts-e2e:local .
+	e2e/run.sh
 
 testdb-down:    ## stop this checkout's test database
 	docker stop $(TESTPG_NAME) >/dev/null 2>&1 || true
