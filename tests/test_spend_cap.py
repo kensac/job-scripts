@@ -303,3 +303,33 @@ class TestTheCapIsVisibleBeforeItFires:
         assert st["enabled"] is False
         assert st["headroom_usd"] is None
         assert st["used_fraction"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_refused_live_check_records_no_verdict(set_config):
+    """Nothing was asked, so a failed verdict per posting would only be noise
+    standing in for the run being stopped."""
+    from pydantic import BaseModel
+
+    from api import ai
+    from api.ai import verdicts
+
+    class Answer(BaseModel):
+        keep: bool
+
+    set_config("weekly_spend_cap_usd", 1)
+    _spend("2")
+    cfg = ai.AIConfig("openai", "k", "owner", "gpt-5-nano")
+    with pytest.raises(budget.SpendCapReached):
+        await verdicts.run_check(
+            cfg,
+            url="https://example.com/job",
+            check_type="filter",
+            instructions="i",
+            input_text="t",
+            response_model=Answer,
+            verdict_of=lambda answer: (not answer.keep, None),
+            booking=budget.Booking(Payer(), "owner", "filter"),
+            page_fetch_id=None,
+        )
+    assert db.query("SELECT 1 FROM ai_verdicts") == []

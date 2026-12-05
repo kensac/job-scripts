@@ -15,7 +15,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import db
+from api import db, stale_cache
 
 CAP_KEY = "weekly_spend_cap_usd"
 
@@ -28,6 +28,17 @@ def instance_spend_this_week() -> Decimal:
         "AND created_at >= date_trunc('week', now() AT TIME ZONE 'UTC')"
     )
     return Decimal(str((row or {}).get("spent") or 0))
+
+
+# A live call reads the week's spend at most this often per process, in the
+# background once warm. The sum reads the week of model_calls (about 120,000
+# rows by Thursday, 91 ms on production), which a filter run would otherwise
+# repeat for every posting; a run that crosses the cap stops within these
+# seconds instead.
+LIVE_READ_SECONDS = 30
+_recent_spend: stale_cache.Stale[Decimal] = stale_cache.Stale(
+    instance_spend_this_week, lambda: LIVE_READ_SECONDS
+)
 
 
 class SpendCap(BaseModel):
@@ -54,10 +65,13 @@ class SpendCapReached(RuntimeError):
     """
 
 
-def spend_cap_status(projected_usd: Decimal | None = None) -> dict[str, Any]:
-    """This week's instance spend, the cap, headroom, and an optional pre-submit projection."""
+def spend_cap_status(
+    projected_usd: Decimal | None = None, *, recent: bool = False
+) -> dict[str, Any]:
+    """This week's instance spend, the cap, headroom, and an optional pre-submit
+    projection. `recent` accepts a read up to LIVE_READ_SECONDS old."""
     cap = Decimal(str(db.get_config(CAP_KEY)))
-    spent = instance_spend_this_week()
+    spent = _recent_spend.get() if recent else instance_spend_this_week()
     projected = spent + (projected_usd or Decimal(0))
     return {
         "enabled": cap > 0,
@@ -83,7 +97,7 @@ def spend_cap_status(projected_usd: Decimal | None = None) -> dict[str, Any]:
     }
 
 
-def check_spend_cap(projected_usd: Decimal | None = None) -> None:
+def check_spend_cap(projected_usd: Decimal | None = None, *, live: bool = False) -> None:
     """Raise SpendCapReached before new spend that would pass the weekly cap.
 
     Checked before submit because a submitted batch is already billable. It
@@ -91,8 +105,9 @@ def check_spend_cap(projected_usd: Decimal | None = None) -> None:
     ceiling sailed through and the refusal came a cycle late.
 
     A cap of 0 disables the check, which is how a deliberate backfill runs.
+    A `live` call takes a read up to LIVE_READ_SECONDS old.
     """
-    status = spend_cap_status(projected_usd)
+    status = spend_cap_status(projected_usd, recent=live)
     if not status["enabled"]:
         return
     spent, cap = status["spent_usd"], status["cap_usd"]

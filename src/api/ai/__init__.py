@@ -253,7 +253,7 @@ async def parse[T: BaseModel](
     ai_pause.check()
     pricing.require_price(cfg.model)
     if cfg.key_source != "byo":
-        budget.check_spend_cap()
+        budget.check_spend_cap(live=True)
     start = _time.monotonic()
     try:
         result = await _parse(cfg, instructions, input_text, response_model, timeout)

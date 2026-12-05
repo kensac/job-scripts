@@ -217,8 +217,11 @@ person's work on the shared key. A person's own key is their bill and is not
 counted; their group budget still applies on the shared key.
 `api.budget.check_spend_cap` sits at the same two chokepoints: before a batch
 is submitted, with that submission's projected cost, and before a live call
-on the instance's key. Collecting an accepted batch is never refused. A batch
-task refused there fails with the reason, so the queue's failing-kind alert
+on the instance's key, read at most every 30 seconds per process so a live
+run does not sum the week once per posting. Collecting an accepted batch is
+never refused. A live run meeting the cap or the pause stops whole and
+records no verdict for what it never asked. A batch task refused there fails
+with the reason, so the queue's failing-kind alert
 says the cap stopped it; an AI route answers 402 `SPEND_CAP_REACHED`. 0
 disables the cap. It is dollars, not sweeps: a sweep priced from per-cycle
 sizes left out the work with no size (verification, managed boards,

@@ -285,15 +285,17 @@ async def submit_or_collect(
     # for the switch or the cap, because that work is already paid for
     # (api.ai_pause, api.budget.cap).
     ai_pause.check()
-    specs = snapshot_specs(task_id, specs)
-    if not specs:
-        return []
     # Every batch runs on the instance's keys, so every submission is held
     # to the weekly cap. Priced with what THIS submission will cost, not just
     # what has been spent: a cap checked against history alone lets one large
     # batch cross it in a single step and refuses on the following cycle,
-    # after the money is gone.
-    budget.check_spend_cap(_projected(specs, model, fallback))
+    # after the money is gone. Before the snapshot, so a refused sweep
+    # uploads nothing.
+    if specs:
+        budget.check_spend_cap(_projected(specs, model, fallback))
+    specs = snapshot_specs(task_id, specs)
+    if not specs:
+        return []
     ids = await _submit(
         task_id,
         specs,

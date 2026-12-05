@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-from api import ai, budget, db, model_fallback
+from api import ai, ai_pause, budget, db, model_fallback
 from api.ai import batch_results, verdicts
 from api.ai.batch_results import progress_counts
 from api.model_calls import Payer
@@ -214,6 +214,12 @@ async def execute_live(
             done += 1
             try:
                 future.result()
+            except ai_pause.AIPaused, budget.SpendCapReached:
+                # A refusal for the whole run, not this posting: every other
+                # check would meet it too.
+                for other in pending:
+                    other.cancel()
+                raise
             except Exception as exc:
                 text = str(exc).lower()
                 limiter.record(error=True, rate_limited="429" in text or "rate limit" in text)

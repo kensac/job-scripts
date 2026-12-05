@@ -26,7 +26,7 @@ def require_config(user: AuthedUser) -> AIConfig:
         raise refuse(402, exc.reason, exc.message) from exc
     if cfg.key_source != "byo":
         try:
-            budget.check_spend_cap()
+            budget.check_spend_cap(live=True)
         except budget.SpendCapReached as exc:
             raise refuse(402, SPEND_CAP_REACHED, CAP_MESSAGE) from exc
     return cfg

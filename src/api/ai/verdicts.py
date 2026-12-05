@@ -25,7 +25,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
-from api import ai, budget, db, hosts, metrics, telemetry
+from api import ai, ai_pause, budget, db, hosts, metrics, telemetry
 from api.ai import AIConfig
 from core import catalog, env, page_fetches, pricing
 from core import providers as core_providers
@@ -90,6 +90,10 @@ async def run_check[T: BaseModel](
     start = time.monotonic()
     try:
         parsed, usage = await ai.parse(cfg, instructions, input_text, response_model)
+    except ai_pause.AIPaused, budget.SpendCapReached:
+        # Refused before any request: nothing was asked, so there is no
+        # verdict to record, failed or otherwise.
+        raise
     except Exception as exc:
         record(
             exc.usage if isinstance(exc, ai.PaidParseError) else {},
