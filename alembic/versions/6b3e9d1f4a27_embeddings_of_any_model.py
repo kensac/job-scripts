@@ -25,7 +25,7 @@ is off). local_embed_batch becomes embedding_batch, keeping its value. An
 image still on the fleet reads its seeded default for a key with no row.
 
 Revision ID: 6b3e9d1f4a27
-Revises: a9c3e5f70b12
+Revises: 72db01cf475a
 Create Date: 2026-12-05
 """
 
@@ -35,7 +35,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "6b3e9d1f4a27"
-down_revision: str | None = "a9c3e5f70b12"
+down_revision: str | None = "72db01cf475a"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
