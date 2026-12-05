@@ -26,7 +26,7 @@ from api.budget.fleet import (
     fleet_cycle_cost_usd,
     fleet_spend_this_week,
 )
-from core import providers, routing
+from core import pricing, providers, routing
 lazy from api.auth import AuthedUser
 
 if TYPE_CHECKING:
@@ -88,19 +88,21 @@ class Entitlement:
         return None
 
 
-AccessReason = Literal["NO_API_KEY", "NO_MODEL", "BUDGET_EXCEEDED"]
+AccessReason = Literal["NO_API_KEY", "NO_MODEL", "NO_PRICE", "BUDGET_EXCEEDED"]
 BUDGET_EXCEEDED = "BUDGET_EXCEEDED"
 
 
 class AIAccessError(Exception):
-    def __init__(self, reason: AccessReason, entitlement: Entitlement):
+    def __init__(self, reason: AccessReason, entitlement: Entitlement, model: str | None = None):
         super().__init__(reason)
         self.reason: AccessReason = reason
         self.entitlement = entitlement
+        # The model a NO_PRICE refusal is about.
+        self.model = model
 
     @property
     def message(self) -> str:
-        return access_message(self.reason, self.entitlement)
+        return access_message(self.reason, self.entitlement, self.model)
 
 
 class AIConfigUnavailable(AIAccessError, LookupError):
@@ -111,10 +113,12 @@ class AIBudgetExceeded(AIAccessError, PermissionError):
     pass
 
 
-def access_message(reason: AccessReason, entitlement: Entitlement) -> str:
+def access_message(reason: AccessReason, entitlement: Entitlement, model: str | None = None) -> str:
     """The sentence a person is shown for an access refusal."""
     if reason == "NO_MODEL":
         return "Choose a model for your provider under AI & keys."
+    if reason == "NO_PRICE":
+        return pricing.unpriced_message(model or "")
     if reason == "NO_API_KEY":
         return "There is no available key to run on. Add your own API key under AI & keys."
     cap = entitlement.weekly_token_budget or 0
@@ -208,12 +212,20 @@ def resolve_ai_config(user_id: int, entitlement: Entitlement) -> ai.AIConfig:
     owner key, within their groups' cap and allowed models."""
     creds = user_settings.credentials(user_id)
     if entitlement.has_byo_key and creds.api_key_enc:
-        return _own_key_config(creds, creds.api_key_enc, entitlement)
-    if not entitlement.owner_key:
+        config = _own_key_config(creds, creds.api_key_enc, entitlement)
+    elif not entitlement.owner_key:
         raise AIConfigUnavailable("NO_API_KEY", entitlement)
-    if entitlement.budget_exhausted:
+    elif entitlement.budget_exhausted:
         raise AIBudgetExceeded(BUDGET_EXCEEDED, entitlement)
-    return _owner_key_config(creds, entitlement)
+    else:
+        config = _owner_key_config(creds, entitlement)
+    # Said here, where the person's settings page and every route gate read
+    # it, rather than only when the call is refused (api.ai.parse): a model
+    # on their own key that no datasheet or administrator prices would run
+    # uncounted.
+    if pricing.rates_for(config.model) is None:
+        raise AIConfigUnavailable("NO_PRICE", entitlement, config.model)
+    return config
 
 
 def _own_key_config(

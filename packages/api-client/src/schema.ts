@@ -2879,6 +2879,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/model-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Model Prices
+         * @description Every model an administrator has priced, with the price in force now.
+         */
+        get: operations["list_model_prices_v1_admin_model_prices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/model-prices/{model}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Model Price
+         * @description Price `model` from now on. Earlier calls keep the price they were
+         *     recorded at; a new row is appended rather than the old one changed, so
+         *     the price any call ran at stays readable. A model a datasheet lists is
+         *     refused: its price is reviewed code, and two prices for one name would
+         *     price its calls twice over.
+         */
+        put: operations["put_model_price_v1_admin_model_prices__model__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/sources": {
         parameters: {
             query?: never;
@@ -9463,6 +9507,65 @@ export interface components {
             requests: number;
             /** Window Days */
             window_days: number;
+        };
+        /**
+         * ModelPriceBody
+         * @description A new price, from now. Money is a number here as everywhere in the
+         *     API; it is stored as the decimal its shortest spelling names.
+         */
+        ModelPriceBody: {
+            /** Rate In Per Mtok */
+            rate_in_per_mtok: number;
+            /** Rate Out Per Mtok */
+            rate_out_per_mtok: number;
+            /** Rate Cached In Per Mtok */
+            rate_cached_in_per_mtok?: number | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /**
+         * ModelPriceEntry
+         * @description A model's price in force now, USD per million tokens. A null cached
+         *     rate bills cache hits at the input rate. `changes` counts every price
+         *     the model has had, this one included. `datasheet_priced` marks a model a
+         *     provider datasheet has listed since: the datasheet bills it, not this.
+         */
+        ModelPriceEntry: {
+            /** Model */
+            model: string;
+            /** Rate In Per Mtok */
+            rate_in_per_mtok: number;
+            /** Rate Out Per Mtok */
+            rate_out_per_mtok: number;
+            /** Rate Cached In Per Mtok */
+            rate_cached_in_per_mtok: number | null;
+            /**
+             * Effective From
+             * Format: date-time
+             */
+            effective_from: string;
+            /** Note */
+            note: string;
+            /** Set By */
+            set_by: number | null;
+            /** Changes */
+            changes: number;
+            /** Datasheet Priced */
+            datasheet_priced: boolean;
+        };
+        /**
+         * ModelPrices
+         * @description A connection (api.connections), by model name.
+         */
+        ModelPrices: {
+            /** Nodes */
+            nodes: components["schemas"]["ModelPriceEntry"][];
+            page_info: components["schemas"]["PageInfo"];
+            /** Total Count */
+            total_count: number;
         };
         /**
          * ModelSpend
@@ -29247,6 +29350,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayloadStorage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_model_prices_v1_admin_model_prices_get: {
+        parameters: {
+            query: {
+                first: number;
+                after?: string | null;
+            };
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPrices"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_model_price_v1_admin_model_prices__model__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path: {
+                model: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelPriceBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPriceEntry"];
                 };
             };
             /** @description Bad Request */
