@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from api import admin_groups, db
 from api.app import app
+from tests.auth_support import auth_headers
 
 PASSWORD = "correct horse battery"
 
@@ -42,7 +43,10 @@ def test_stored_groups_decide_what_a_session_may_do(client):
         headers=owner_csrf,
     )
     assert resp.status_code == 200, resp.text
-    assert resp.json()["groups"] == sorted([admin_groups.GRANTED_ADMIN_GROUP, "staff"])
+    assert resp.json() == {
+        "groups": sorted([admin_groups.GRANTED_ADMIN_GROUP, "staff"]),
+        "overwritten_by": [],
+    }
     me = member.get("/v1/auth/session").json()["user"]
     assert me["is_admin"] is True
 
@@ -75,3 +79,16 @@ def test_an_unknown_person_is_404(client):
     owner, owner_csrf = _signed_up("owner@example.test")
     resp = owner.put("/v1/admin/users/999999/groups", json={"groups": []}, headers=owner_csrf)
     assert resp.status_code == 404
+
+
+def test_the_answer_says_the_proxy_will_replace_a_proxied_persons_groups(client):
+    owner, owner_csrf = _signed_up("owner@example.test")
+    proxied = auth_headers("proxied-sub", "proxied@example.test", ["internal-testers"])
+    assert client.get("/v1/auth/session", headers=proxied).status_code == 200
+    resp = owner.put(
+        f"/v1/admin/users/{_user_id('proxied@example.test')}/groups",
+        json={"groups": []},
+        headers=owner_csrf,
+    )
+    assert resp.status_code == 200
+    assert resp.json() == {"groups": [], "overwritten_by": ["proxy"]}
