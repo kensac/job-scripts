@@ -45786,7 +45786,10 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "type": "string",
+                  "maxLength": 1000,
+                  "minLength": 1,
+                  "pattern": "^[ -~]+$"
                 },
                 "type": "array",
                 "maxItems": 50,
