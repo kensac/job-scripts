@@ -1519,6 +1519,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/search-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Search Presets */
+        get: operations["list_search_presets_v1_search_presets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/user/search-preset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Apply Search Preset
+         * @description Apply a preset, or record "none". A preset's filter is added enabled,
+         *     so a person with a filter already on is refused with 409 ONE_FILTER
+         *     naming it, and one with a filter of the preset's name with 409
+         *     DUPLICATE_NAME; nothing is written either way.
+         */
+        put: operations["apply_search_preset_v1_user_search_preset_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/improve-prompt": {
         parameters: {
             query?: never;
@@ -12747,6 +12787,77 @@ export interface components {
             /** Has More */
             has_more: boolean;
         };
+        /**
+         * SearchPreset
+         * @description What applying the preset writes: a filter named `filter_name` holding
+         *     `prompt`, and `for_you_scope` when it names one (null leaves the
+         *     person's as it is). `title_screen` and `pay_screen` screen
+         *     that filter while its prompt is unedited (they are keyed by
+         *     `prompt_hash`); editing the prompt drops them.
+         */
+        SearchPreset: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "software_data_ml" | "any_field";
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Filter Name */
+            filter_name: string;
+            /** Prompt */
+            prompt: string;
+            /** Prompt Hash */
+            prompt_hash: string;
+            /** Title Screen */
+            title_screen: ("internship_v1" | "new_grad_v1" | "aero_major_v1" | "nontechnical_occupations_v1" | "occupation_words_v1" | "levels_occupations_v1" | "levels_roles_occupations_v1" | "finance_new_grad_v1" | "finance_new_grad_v2" | "finance_experienced_v1" | "finance_experienced_v2" | "finance_experienced_v3" | "software_title_v1" | "technical_title_v1") | null;
+            /** Pay Screen */
+            pay_screen: "stated_base_under_150k_v1" | null;
+            /** For You Scope */
+            for_you_scope: "software_data_ml" | null;
+        };
+        /**
+         * SearchPresetApplied
+         * @description What the answer wrote. `filter` is null for "none".
+         */
+        SearchPresetApplied: {
+            choice: components["schemas"]["SearchPresetChoice"];
+            filter: components["schemas"]["SavedFilter"] | null;
+            /** For You Scope */
+            for_you_scope: "software_data_ml" | null;
+        };
+        /**
+         * SearchPresetChoice
+         * @description The person's answer: a preset's key, or "none".
+         */
+        SearchPresetChoice: {
+            /** Preset */
+            preset: string;
+            /**
+             * Chosen At
+             * Format: date-time
+             */
+            chosen_at: string;
+        };
+        /** SearchPresetPick */
+        SearchPresetPick: {
+            /**
+             * Preset
+             * @enum {string}
+             */
+            preset: "software_data_ml" | "any_field" | "none";
+        };
+        /**
+         * SearchPresets
+         * @description `choice` is null when the person has never answered.
+         */
+        SearchPresets: {
+            /** Presets */
+            presets: components["schemas"]["SearchPreset"][];
+            choice: components["schemas"]["SearchPresetChoice"] | null;
+        };
         /** SenderDomainRow */
         SenderDomainRow: {
             /** Domain */
@@ -22699,6 +22810,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedFilter"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_search_presets_v1_search_presets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchPresets"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_search_preset_v1_user_search_preset_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchPresetPick"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchPresetApplied"];
                 };
             };
             /** @description Bad Request */
