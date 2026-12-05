@@ -27,9 +27,9 @@ older than `admin_stats_cache_seconds` returns the cached answer and starts
 one background recompute. `_warm_admin_pages` in `api.app` warms the
 default views that take 15 to 70 s (stats, query options, checked urls, spend,
 the review-gate report), the jobs list's Passed and Rejected totals, and the
-dashboard's content mix that every live tick refetches, at startup, so a roll
-does not make the next visitor
-wait. Key the cache on
+dashboard's content mix that every live tick refetches, at startup when the
+api's host sets `JOBTRACKER_WARM_ADMIN_PAGES=1`, so a roll does not make the
+next visitor wait. Unset, each computes on its first visit. Key the cache on
 everything the answer depends on, config included (the review report keys
 on `title_screens`). conftest clears every cache before each test.
 
@@ -69,7 +69,8 @@ before the screen so the planner cannot push the regex back into the join.
 Mail consistency and rejection reasons read the same way (6 to 9 s each on a
 production copy, 2026-11-26). The filter presets' coverage is no admin page
 but is the same for everyone and counts every available posting, so it is
-served stale too, keyed on the set of active presets, and warmed at startup.
+served stale too, keyed on the set of active presets, and warmed at every
+startup whatever the admin warming setting says.
 
 Source analytics (/analytics/sources) computes every source's aggregates in
 one cached set (`api.analytics.assembly.TABLES`), from which the list and each

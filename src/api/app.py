@@ -76,6 +76,11 @@ async def _lifespan(app: FastAPI):
     # in database time on every roll for nothing.
     if os.environ.get("JOBTRACKER_WARM_ADMIN_PAGES") == "1":
         _warm_admin_pages()
+    # Not an admin page: every person's filters page reads it, so it warms
+    # whatever the setting.
+    from api.routers.filtering import presets
+
+    presets.warm_coverage()
     await live_events.start()
     yield
     await live_events.stop()
@@ -84,8 +89,9 @@ async def _lifespan(app: FastAPI):
 
 def _warm_admin_pages() -> None:
     """The admin pages whose default view takes 15 to 70 s to compute, and the
-    jobs list's verdict tabs, start computing now, in the background, so the first visit after a roll does not
-    wait for them (api.stale_cache)."""
+    jobs list's verdict tabs, start computing now, in the background, so the
+    first visit after a roll does not wait for them (api.stale_cache). Run at
+    start only with JOBTRACKER_WARM_ADMIN_PAGES=1."""
     from api.analytics import assembly as source_analytics
     from api.routers.admin import (
         catalog as admin_catalog,
@@ -97,7 +103,7 @@ def _warm_admin_pages() -> None:
         query_ledger,
         review_gates,
     )
-    from api.routers.filtering import admin_insights, presets
+    from api.routers.filtering import admin_insights
     from api.routers.mail import debug_analytics
 
     ledger_stats._stats.warm()
@@ -111,7 +117,6 @@ def _warm_admin_pages() -> None:
     admin_catalog.open_postings.warm()
     source_analytics.TABLES.warm()
     debug_analytics._consistency.warm()
-    presets.warm_coverage()
     admin_insights._reports.warm(
         admin_insights.DEFAULT_REPORT,
         lambda: admin_insights._rejection_report(*admin_insights.DEFAULT_REPORT),

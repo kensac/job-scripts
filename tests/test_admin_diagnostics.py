@@ -45,13 +45,17 @@ def test_the_diagnostics_routes_and_only_they_carry_the_tag():
 
 
 def _start(monkeypatch) -> list[bool]:
-    """The api's startup, with what it does besides warming stubbed out."""
+    """The api's startup, with what it does besides warming stubbed out:
+    True for the admin pages warmed, False for the presets' coverage."""
     warmed: list[bool] = []
     monkeypatch.setattr(app_module, "_warm_admin_pages", lambda: warmed.append(True))
     monkeypatch.setattr(app_module.db, "init_schema", lambda: None)
     monkeypatch.setattr(app_module.metrics, "serve", lambda: None)
     monkeypatch.setattr(app_module.telemetry, "init", lambda *args, **kwargs: None)
     monkeypatch.setattr(app_module.telemetry, "shutdown", lambda: None)
+    from api.routers.filtering import presets
+
+    monkeypatch.setattr(presets, "warm_coverage", lambda: warmed.append(False))
 
     async def run() -> None:
         async with app_module._lifespan(app_module.app):
@@ -63,9 +67,10 @@ def _start(monkeypatch) -> list[bool]:
 
 def test_admin_pages_are_not_warmed_at_start_by_default(monkeypatch):
     monkeypatch.delenv("JOBTRACKER_WARM_ADMIN_PAGES", raising=False)
-    assert _start(monkeypatch) == []
+    # The presets' coverage (False) is every person's, so it warms anyway.
+    assert _start(monkeypatch) == [False]
 
 
 def test_a_host_that_asks_for_warming_gets_it(monkeypatch):
     monkeypatch.setenv("JOBTRACKER_WARM_ADMIN_PAGES", "1")
-    assert _start(monkeypatch) == [True]
+    assert _start(monkeypatch) == [True, False]
