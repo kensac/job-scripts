@@ -28,6 +28,7 @@ from fastapi import Header, Request
 
 from api import admin_groups, db, instance, metrics, params
 from api.accounts import sessions
+from api.accounts import users as accounts_users
 from api.problem import refuse
 
 logger = logging.getLogger(__name__)
@@ -138,6 +139,17 @@ def require_same_origin_or_token(request: Request, token: str) -> None:
     )
 
 
+def refuse_cross_site(request: Request) -> None:
+    """For a write that signs someone in before any session exists: refuse
+    one another site's page sent, so a page cannot sign a visitor into an
+    account of its choosing. A request with no Origin is not a browser's
+    cross-site write, and without a public URL there is nothing to compare."""
+    origin = (request.headers.get("origin") or "").lower()
+    expected = instance.public_origin()
+    if origin and expected is not None and not hmac.compare_digest(origin, expected):
+        raise refuse(403, "CSRF_REFUSED", "sign-in must come from this instance")
+
+
 def _proxied(
     x_service_token: str,
     x_user_sub: str,
@@ -154,8 +166,8 @@ def _proxied(
         raise refuse(401, "UNAUTHORIZED", "missing user subject")
     groups = params.csv(x_user_groups)
     existing = db.query_one("SELECT id FROM users WHERE sub = %s", (x_user_sub,))
-    if existing is None and not db.get_config("signups_enabled", True):
-        if not may_enter_while_closed(groups):
+    if existing is None and not db.get_config("signups_enabled"):
+        if not may_enter_while_closed(groups) and not accounts_users.instance_is_empty():
             raise refuse(403, "SIGNUPS_DISABLED", "new signups are currently disabled")
     if existing is None and not (x_user_email or "").strip():
         # Provisioning a user is a real side effect, and this endpoint trusts

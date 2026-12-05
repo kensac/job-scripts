@@ -1,0 +1,232 @@
+"""Email and password accounts: signup, sign-in, changing and resetting the
+password, and verifying the address.
+
+A failed sign-in answers the same whether or not the email holds an account,
+after the same argon2 work (api.accounts.passwords). Signup cannot hide that
+an address is taken unless it can mail its owner instead, so with mail it
+answers "check your email" either way, and without mail it says so.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Request, Response
+from pydantic import BaseModel, Field
+
+from api import auth, db, mail
+from api.accounts import attempts, mail_links, passwords, sessions
+from api.accounts import users as accounts
+from api.auth import AuthedUser, require_user
+from api.models import Ok
+from api.problem import SIGN_IN_REFUSALS, refuse
+from api.routers.auth_routes.shapes import CurrentSession, address, start_session
+
+router = APIRouter()
+
+_EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+NewPassword = Annotated[
+    str, Field(min_length=passwords.MIN_LENGTH, max_length=passwords.MAX_LENGTH)
+]
+
+
+class SignupBody(BaseModel):
+    email: str = Field(min_length=3, max_length=320, pattern=_EMAIL)
+    password: NewPassword
+    name: str = Field(default="", max_length=200)
+
+
+class LoginBody(BaseModel):
+    email: str = Field(min_length=1, max_length=320)
+    password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
+
+
+class PasswordChangeBody(BaseModel):
+    current_password: str = Field(min_length=1, max_length=passwords.MAX_LENGTH)
+    new_password: NewPassword
+
+
+class ResetRequestBody(BaseModel):
+    email: str = Field(min_length=1, max_length=320)
+
+
+class ResetConfirmBody(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+    new_password: NewPassword
+
+
+class VerifyBody(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+
+
+class SignupResult(BaseModel):
+    """`signed_in`: the account exists and this browser is signed in to it
+    (`session` holds who). `verify_email`: a link went to the address, and
+    the account, if one was made, works once it is followed. The second is
+    also the answer when the address already had an account, whose owner was
+    mailed instead."""
+
+    status: Literal["signed_in", "verify_email"]
+    session: CurrentSession | None
+
+
+def _normal(email: str) -> str:
+    return email.strip().lower()
+
+
+def _password_identity(email: str) -> dict | None:
+    return db.query_one(
+        "SELECT i.id, i.user_id, i.password_hash, i.email_verified_at "
+        "FROM user_identities i WHERE kind = 'password' AND issuer = '' AND subject = %s",
+        (email,),
+    )
+
+
+@router.post("/auth/signup", responses=SIGN_IN_REFUSALS)
+def signup(body: SignupBody, request: Request, response: Response) -> SignupResult:
+    auth.refuse_cross_site(request)
+    email = _normal(body.email)
+    where = address(request)
+    attempts.check(email, where)
+    attempts.record("signup", email, where, succeeded=True)
+    mailing = mail_links.available()
+    try:
+        created = accounts.create(
+            email=email,
+            name=body.name.strip(),
+            groups=[],
+            identity=accounts.NewIdentity(
+                kind="password",
+                subject=email,
+                password_hash=passwords.hash_password(body.password),
+            ),
+            admitted=bool(db.get_config("signups_enabled")),
+        )
+    except accounts.SignupsClosed:
+        raise refuse(403, "SIGNUPS_DISABLED", "new signups are by invite only") from None
+    except accounts.IdentityTaken:
+        if not mailing:
+            raise refuse(409, "EMAIL_TAKEN", "an account already uses this email") from None
+        existing = _password_identity(email)
+        if existing is not None:
+            mail.send_signup_attempt_notice(email, mail_links.issue(existing["id"], "reset"))
+        return SignupResult(status="verify_email", session=None)
+    if mailing and not created.first:
+        mail.send_email_verification(email, mail_links.issue(created.identity_id, "verify"))
+        return SignupResult(status="verify_email", session=None)
+    if mailing:
+        # The administrator of a fresh instance is signed straight in: there
+        # is nobody yet to protect an address from, and a relay that turns out
+        # to be wrong would otherwise lock them out of the instance they run.
+        db.execute(
+            "UPDATE user_identities SET email_verified_at = now() WHERE id = %s",
+            (created.identity_id,),
+        )
+    return SignupResult(
+        status="signed_in", session=start_session(request, response, created.user_id)
+    )
+
+
+@router.post("/auth/login", responses=SIGN_IN_REFUSALS)
+def login(body: LoginBody, request: Request, response: Response) -> CurrentSession:
+    auth.refuse_cross_site(request)
+    email = _normal(body.email)
+    where = address(request)
+    attempts.check(email, where)
+    identity = _password_identity(email)
+    ok = passwords.verify(identity["password_hash"] if identity else None, body.password)
+    attempts.record("login", email, where, succeeded=ok)
+    if not ok or identity is None:
+        raise refuse(401, "INVALID_CREDENTIALS", "email or password is wrong")
+    if identity["email_verified_at"] is None and mail_links.available():
+        raise refuse(403, "EMAIL_UNVERIFIED", "follow the link mailed to this address first")
+    if passwords.needs_rehash(identity["password_hash"]):
+        db.execute(
+            "UPDATE user_identities SET password_hash = %s WHERE id = %s",
+            (passwords.hash_password(body.password), identity["id"]),
+        )
+    db.execute("UPDATE user_identities SET last_used_at = now() WHERE id = %s", (identity["id"],))
+    return start_session(request, response, identity["user_id"])
+
+
+@router.post("/auth/password", responses=SIGN_IN_REFUSALS)
+def change_password(
+    body: PasswordChangeBody, request: Request, user: AuthedUser = Depends(require_user)
+) -> Ok:
+    """Change the signed-in person's password. Every other session of theirs
+    ends, so a change made because the password leaked shuts the leak."""
+    identity = db.query_one(
+        "SELECT id, subject, password_hash FROM user_identities "
+        "WHERE user_id = %s AND kind = 'password'",
+        (user.id,),
+    )
+    if identity is None:
+        raise refuse(409, "NO_PASSWORD", "this account signs in without a password")
+    where = address(request)
+    attempts.check(identity["subject"], where)
+    ok = passwords.verify(identity["password_hash"], body.current_password)
+    attempts.record("password_change", identity["subject"], where, succeeded=ok)
+    if not ok:
+        raise refuse(401, "INVALID_CREDENTIALS", "the current password is wrong")
+    db.execute(
+        "UPDATE user_identities SET password_hash = %s WHERE id = %s",
+        (passwords.hash_password(body.new_password), identity["id"]),
+    )
+    current: sessions.SessionUser | None = getattr(request.state, "session", None)
+    sessions.revoke_others(user.id, keep_session_id=current.session_id if current else None)
+    return Ok()
+
+
+@router.post("/auth/password-reset", status_code=202, responses=SIGN_IN_REFUSALS)
+def request_password_reset(body: ResetRequestBody, request: Request) -> Ok:
+    """Mail a reset link if the address has a password account. Answers the
+    same either way. Without mail there is no way to prove the address, and
+    this says so: an administrator resets the password instead."""
+    if not mail_links.available():
+        raise refuse(503, "MAIL_NOT_CONFIGURED", "this instance cannot send mail")
+    auth.refuse_cross_site(request)
+    email = _normal(body.email)
+    where = address(request)
+    attempts.check(email, where)
+    attempts.record("password_reset", email, where, succeeded=True)
+    identity = _password_identity(email)
+    if identity is not None:
+        mail.send_password_reset(email, mail_links.issue(identity["id"], "reset"))
+    return Ok()
+
+
+@router.post("/auth/password-reset/confirm", responses=SIGN_IN_REFUSALS)
+def confirm_password_reset(body: ResetConfirmBody, request: Request) -> Ok:
+    """Set a new password from a mailed link. Following the link proves the
+    address, and every session of the account ends."""
+    auth.refuse_cross_site(request)
+    identity_id = mail_links.redeem(body.token, "reset")
+    if identity_id is None:
+        raise refuse(400, "LINK_INVALID", "this link has expired or was already used")
+    row = db.query_one(
+        "UPDATE user_identities SET password_hash = %s, "
+        "email_verified_at = COALESCE(email_verified_at, now()) "
+        "WHERE id = %s RETURNING user_id",
+        (passwords.hash_password(body.new_password), identity_id),
+    )
+    assert row is not None
+    sessions.revoke_others(row["user_id"], keep_session_id=None)
+    return Ok()
+
+
+@router.post("/auth/verify-email", responses=SIGN_IN_REFUSALS)
+def verify_email(body: VerifyBody, request: Request, response: Response) -> CurrentSession:
+    """Confirm an address from a mailed link, and sign in on this browser."""
+    auth.refuse_cross_site(request)
+    identity_id = mail_links.redeem(body.token, "verify")
+    if identity_id is None:
+        raise refuse(400, "LINK_INVALID", "this link has expired or was already used")
+    row = db.query_one(
+        "UPDATE user_identities SET email_verified_at = COALESCE(email_verified_at, now()) "
+        "WHERE id = %s RETURNING user_id",
+        (identity_id,),
+    )
+    assert row is not None
+    return start_session(request, response, row["user_id"])

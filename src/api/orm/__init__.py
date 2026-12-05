@@ -75,8 +75,10 @@ from api.orm.managed_boards import (
     ManagedBoardSource,
 )
 from api.orm.platform import (
+    AccountToken,
     AppConfig,
     AppConfigChange,
+    AuthAttempt,
     GroupBudget,
     HealthAlert,
     HostBudget,
@@ -91,6 +93,7 @@ from api.orm.platform import (
 )
 
 __all__ = [
+    "AccountToken",
     "AiBatch",
     "AiBatchError",
     "AiInstructionText",
@@ -105,6 +108,7 @@ __all__ = [
     "ApplicationForm",
     "ApplicationMatch",
     "ApplicationReport",
+    "AuthAttempt",
     "Base",
     "BatchRequest",
     "BatchResultReceipt",
