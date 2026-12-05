@@ -7437,7 +7437,9 @@ export interface components {
          * FleetOverview
          * @description `alive` is a heartbeat younger than the health detectors' freshness
          *     window. `releases` is the distinct releases the live workers report, so
-         *     more than one means a roll is half done.
+         *     more than one means a roll is half done. `fleet_mode` is
+         *     api.fleet_mode.active(), which the navigation reads to show or leave out
+         *     the pages about several workers (workers, queue by worker).
          */
         FleetOverview: {
             /** Workers */
@@ -7448,6 +7450,8 @@ export interface components {
             busy: number;
             /** Releases */
             releases: string[];
+            /** Fleet Mode */
+            fleet_mode: boolean;
         };
         /**
          * FleetWorker
@@ -7500,10 +7504,16 @@ export interface components {
             /** Failed 24H */
             failed_24h: number | null;
         };
-        /** FleetWorkers */
+        /**
+         * FleetWorkers
+         * @description `fleet_mode` is api.fleet_mode.active(): the page is about several
+         *     workers, and an instance running one may leave it out of its navigation.
+         */
         FleetWorkers: {
             /** Rows */
             rows: components["schemas"]["FleetWorker"][];
+            /** Fleet Mode */
+            fleet_mode: boolean;
         };
         /**
          * FormState
@@ -11498,7 +11508,10 @@ export interface components {
              */
             required: boolean;
         };
-        /** QueueSummary */
+        /**
+         * QueueSummary
+         * @description `fleet_mode` as on FleetWorkers.
+         */
         QueueSummary: {
             /** Hours */
             hours: number;
@@ -11510,6 +11523,8 @@ export interface components {
             throughput: components["schemas"]["ThroughputBucket"][];
             /** Workers */
             workers: components["schemas"]["WorkerHeartbeat"][];
+            /** Fleet Mode */
+            fleet_mode: boolean;
         };
         /**
          * QueuedPosting
@@ -14118,6 +14133,8 @@ export interface components {
             help: string;
             /** Choices */
             choices: string[];
+            /** Fleet */
+            fleet: boolean;
         };
         /**
          * TunableWritten
@@ -14134,7 +14151,8 @@ export interface components {
          * @description The stored values beside the registry that describes them, both keyed
          *     by the config key. `config` holds only keys app_config has a row for;
          *     `keys` holds every key the registry declares, which is what lets the page
-         *     render one it has never seen.
+         *     render one it has never seen. Outside fleet mode (`fleet_mode` false) the
+         *     keys that matter only to several workers are left out of both.
          */
         Tunables: {
             /** Config */
@@ -14145,6 +14163,8 @@ export interface components {
             keys: {
                 [key: string]: components["schemas"]["Tunable"];
             };
+            /** Fleet Mode */
+            fleet_mode: boolean;
         };
         /** TypeCount */
         TypeCount: {
