@@ -135,7 +135,7 @@ admin task models page instead.
 | `POSTHOG_TRACE_SAMPLE` | No | `1.0` | The share of traces sent, 0 to 1. |
 | `POSTHOG_LOG_LEVEL` | No | `INFO` | The lowest log level sent to PostHog. |
 | `JOBTRACKER_ENV` | No | `production` | The environment name telemetry records. |
-| `JOBTRACKER_METRICS_PORT` | No | `9091` | The port Prometheus metrics are served on inside the container. Never publish it. |
+| `JOBTRACKER_METRICS_PORT` | No | none | The port Prometheus metrics are served on inside the container. Unset, no metrics port opens. Never publish it. |
 
 ### This process
 
