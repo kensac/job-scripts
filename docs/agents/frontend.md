@@ -7,6 +7,14 @@ retired; a change to a job surface lands in both, and
 [web/SYNC.md](../../web/SYNC.md) says how to check the two agree. These are
 the standards a change to those surfaces must meet.
 
+To run `web/` against the generated corpus: start the API over it
+(`make dev-api`), then in `web/` run `npm run dev` with
+`JOBTRACKER_API_URL` pointing at it. The app reaches the API only through
+its own `/api/*` proxy, which forwards the person's `jt_session` cookie.
+Until the API issues sessions, a dev server can act as one corpus user
+through `lib/identity/dev-identity.ts` (its header names the variables); it
+is off in a production build.
+
 They are recorded here rather than there so a feature can be specified
 completely from this repository: an API change and the surface that consumes
 it are one piece of work, and whoever owns the frontend half needs to be told
