@@ -36,7 +36,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # A dispatched run on any other branch is the merge queue testing a
-      # batch (tools/merge_queue), and judges the commits the batch would add
+      # batch (kensac/merge-queue), and judges the commits the batch would add
       # to main, as the push scan of main judges a push. The action cannot be
       # given a range: on workflow_dispatch it scans every commit on every
       # branch, so one finding anywhere in history failed every batch. Same

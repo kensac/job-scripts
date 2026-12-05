@@ -1,10 +1,12 @@
-# Merge queue configuration, read by tools/merge_queue (config.py says what
+# Merge queue configuration, read by kensac/merge-queue, which
+# .github/workflows/merge-queue.yml calls (its merge_queue/config.py says what
 # each key means). A number that bounds the queue needs a `<key>_reason`
 # beside it, or the queue refuses to start.
 
 [queue]
 base = "main"
-# Also named in .github/workflows/merge-queue.yml, which filters events by them.
+# Also named in .github/workflows/merge-queue.yml, which filters events by
+# them; the action checks that it does before every run.
 label = "ready-to-merge"
 hotfix_label = "ready-to-merge:hotfix"
 batch_branch_prefix = "merge-queue/batch-"

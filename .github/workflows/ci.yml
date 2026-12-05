@@ -211,6 +211,17 @@ jobs:
         run: make migrations-check
       - name: No em dashes
         run: make prose
+      # The merge queue checks its wiring here (the workflows its configuration
+      # names, the labels merge-queue.yml filters by) before every run, and a
+      # failure there stops the queue for everything. Run the same check, at
+      # the commit merge-queue.yml pins, on the pull request that would break it.
+      - name: Merge queue wiring
+        run: |
+          pin=$(grep -oP 'kensac/merge-queue@\K[0-9a-f]{40}' .github/workflows/merge-queue.yml)
+          git clone --quiet --filter=blob:none https://github.com/kensac/merge-queue "$RUNNER_TEMP/merge-queue"
+          git -C "$RUNNER_TEMP/merge-queue" checkout --quiet "$pin"
+          GITHUB_WORKFLOW_REF="$GITHUB_REPOSITORY/.github/workflows/merge-queue.yml@ci" \
+            PYTHONPATH="$RUNNER_TEMP/merge-queue" python3 -P -m merge_queue check-setup
       - name: Collect the complete test manifest
         env:
           TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/jobtracker_ci
