@@ -235,7 +235,9 @@ async def parse[T: BaseModel](
     """Send one structured request and return the parsed answer, or None when
     the model returned nothing usable, with the call's token counts.
 
-    Raises AIPaused while AI is switched off, PaidParseError when a paid
+    Raises AIPaused while AI is switched off, core.pricing.UnpricedModel
+    before the request when its model has no price (none is counted as
+    free), PaidParseError when a paid
     response cannot be parsed, and the provider's own error otherwise; a
     server-key error that says the account is out of credit also marks that
     provider exhausted for the fleet (api.model_fallback)."""
@@ -244,8 +246,10 @@ async def parse[T: BaseModel](
     from api import ai_pause, metrics
     from core import pricing
 
-    # Every live paid request passes here (api.ai_pause).
+    # Every live paid request passes here (api.ai_pause), so this is also
+    # where a call whose spend could not be counted is refused.
     ai_pause.check()
+    pricing.require_price(cfg.model)
     start = _time.monotonic()
     try:
         result = await _parse(cfg, instructions, input_text, response_model, timeout)

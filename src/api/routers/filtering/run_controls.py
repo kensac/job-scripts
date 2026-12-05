@@ -72,6 +72,11 @@ def _enqueue_on_change(user: AuthedUser, filter_id: int) -> tuple[int | None, _B
 def _blocked_message(user: AuthedUser, blocked: _BLOCKED) -> str:
     if blocked == "DEFERRED":
         return DEFERRED_MESSAGE
+    # The refusal itself, when it still stands, carries what the reason
+    # alone cannot: the model a NO_PRICE refusal is about.
+    failure = budget.access_failure(user)
+    if failure is not None and failure.reason == blocked:
+        return failure.message
     return budget.access_message(blocked, budget.get_entitlement(user))
 
 
