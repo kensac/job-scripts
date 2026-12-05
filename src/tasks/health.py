@@ -14,7 +14,8 @@ logger = logging.getLogger(__name__)
 
 
 async def handle_data_health(task_id: int, payload: dict[str, Any]) -> None:
-    """Persist findings independently of digest and incident notification policy."""
+    """Persist findings independently of digest and incident notification
+    policy, and mail what is due when health_alert_email_enabled is on."""
     from api import health
 
     run = health.detect()
@@ -35,6 +36,8 @@ async def handle_data_health(task_id: int, payload: dict[str, Any]) -> None:
 def _notify_pending() -> None:
     from api.health.notifications import due_alerts
 
+    if not db.get_config("health_alert_email_enabled"):
+        return
     # One sender across workers; failed delivery leaves the original evidence
     # unacknowledged and eligible for the next health run.
     with db.transaction():
