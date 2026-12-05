@@ -59,6 +59,17 @@ the health task. Never the inference keys above.
 | `OPENAI_BILLING_PROJECT_IDS` | No | none (the whole organization) | Comma-separated OpenAI project ids the cost report is limited to. |
 | `ANTHROPIC_ADMIN_KEY` | No | none | An Anthropic admin key, read for costs. |
 
+### Embeddings
+
+For you and the tech scope rank postings by their embeddings. The endpoint
+and model are the `embedding_endpoint` setting on the admin config page;
+until a model is set, both are off.
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `JOBTRACKER_EMBEDDING_API_KEY` | No | none | The key the embedding endpoint takes, sent as a bearer token, for an endpoint that wants one (OpenAI's does, a local server does not). Read by the worker that embeds. |
+| `JOBTRACKER_EMBEDDING_URLS` | No | none | A comma list of llama.cpp `llama-server --embedding` roots this worker embeds through while the endpoint has no url. They must serve the endpoint's model. A worker with neither an endpoint url nor this does not embed. |
+
 ### Payload storage
 
 Page text, request snapshots and uploaded files. A bucket when
@@ -113,18 +124,6 @@ mint invites.
 | `CENTRIFUGO_API_URL` | No | none | A Centrifugo server's API URL, for pushing task and board changes to open pages. Unset, pages refresh on their own. |
 | `CENTRIFUGO_API_KEY` | No | none | Its API key. |
 
-### Models
-
-The models some system tasks run on. Most task models are chosen on the
-admin task models page instead.
-
-| Name | Required | Default | Description |
-|---|---|---|---|
-| `JOBTRACKER_REQUIREMENTS_MODEL` | No | `gpt-5.6-luna` | Extracts a posting's requirements. |
-| `JOBTRACKER_IMPROVE_MODEL` | No | `gpt-6-luna` | Suggests improvements to a person's filter prompt. |
-| `JOBTRACKER_MAIL_BACKFILL_MODEL` | No | `gpt-6-luna` | Classifies mail during an import or backfill. |
-| `JOBTRACKER_MAIL_ONGOING_MODEL` | No | `gpt-6-luna` | Classifies newly arrived mail. |
-
 ### Telemetry and logging
 
 | Name | Required | Default | Description |
@@ -145,8 +144,10 @@ admin task models page instead.
 | `JOBTRACKER_HOST_NAME` | No | the worker name, then the host name | The machine a process runs on, in telemetry. Set it when one machine runs several workers. |
 | `JOBTRACKER_EGRESS_GROUP` | No | the worker name, then the host name | The network address a worker fetches from. Workers sharing an address share a value, and share its pace per job board host. |
 | `JOBTRACKER_REVISION` | No | `unknown` | The commit the process runs. The image sets it at build; do not set it yourself. |
+| `JOBTRACKER_RELEASE` | No | none | The release the image was built as, from its tag (`v1.4.0` gives `1.4.0`). `GET /v1/version` reports it. The image sets it at build; unset for a build from main or a local run, which are named by their revision only. |
 | `PORT` | No | `8000` | The port the container healthcheck asks for `/healthz`. |
 | `CONFIG_NAME` | No | none | A label recorded on the checks a process stores. |
+| `JOBTRACKER_WARM_ADMIN_PAGES` | No | off | `1` makes the api start computing the heavy admin pages (15 to 70 seconds each) when it starts, so the first visit after a restart does not wait. Unset, each computes on its first visit. |
 
 ### Worker
 
@@ -166,6 +167,24 @@ Per-host settings. Fleet-wide tunables are on the admin config page.
 | `JOBTRACKER_SCRAPE_TIMEOUT_SECONDS` | No | `180` | How long one browser fetch may take. |
 | `JOBTRACKER_BATCH_POLL_MINUTES` | No | `1` | Minutes between checks on submitted provider batches. |
 | `JOBTRACKER_BATCH_WAVE_CONCURRENCY` | No | `4` | OpenAI batches one task has queued with the provider at once. |
+
+## Renamed and removed variables
+
+`src/core/environment.py` lists every variable this program has renamed or
+removed, and the api and the worker check it when they start:
+
+- A **renamed** variable is still read under its old name for one release,
+  unless the new name is set too, and the start logs a warning naming the
+  replacement. The release after, it counts as removed.
+- A **removed** variable makes the process refuse to start, saying what to do
+  instead, until it is unset.
+
+For a secret, the `_FILE` form is renamed or refused along with the name.
+Commands run by hand (migrations, `tools/`) apply renames but skip the check.
+
+Removed so far: JOBTRACKER_REQUIREMENTS_MODEL, JOBTRACKER_MAIL_BACKFILL_MODEL
+and JOBTRACKER_MAIL_ONGOING_MODEL, whose models the admin task models page
+chooses now, and JOBTRACKER_IMPROVE_MODEL, whose model each release names.
 
 ## Development
 
