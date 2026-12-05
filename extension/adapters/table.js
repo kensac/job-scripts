@@ -57,13 +57,27 @@ const visible = (el) => !!el && (el.type === "file" || el.getClientRects().lengt
 /** @type {(selector: string, root: ParentNode, anyVisibility?: boolean) => any} */
 const selectFirst = (selector, root, anyVisibility = false) => selectAll(selector, root).find((el) => anyVisibility || visible(el)) || null;
 
-/** A table's dates take a format of month and year tokens: "MM/YYYY", "MMMM YYYY". */
-export function formatDate(format, iso) {
-  const m = /^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?/.exec(String(iso || "").trim());
-  if (!m) return null;
-  const year = m[1];
-  const month = Number(m[2] || 1);
-  const day = Number(m[3] || 1);
+/**
+ * A profile date as people write it ("August 2022", "Aug 2022", "2022-08",
+ * "2022-08-15", "08/2022", "2022"), as year, month and day, or null.
+ */
+export function parseDate(text) {
+  const t = clean(text).toLowerCase();
+  let m = /\b((?:19|20)\d{2})-(\d{1,2})(?:-(\d{1,2}))?\b/.exec(t);
+  if (m) return { year: m[1], month: Number(m[2]), day: Number(m[3] || 1) };
+  m = /\b(\d{1,2})\/(?:(\d{1,2})\/)?((?:19|20)\d{2})\b/.exec(t);
+  if (m) return { year: m[3], month: Number(m[1]), day: Number(m[2] || 1) };
+  const year = /\b((?:19|20)\d{2})\b/.exec(t)?.[1];
+  if (!year) return null;
+  const named = MONTHS.findIndex((name) => new RegExp(`\\b${name.slice(0, 3).toLowerCase()}`).test(t));
+  return { year, month: named >= 0 ? named + 1 : 1, day: 1 };
+}
+
+/** A table's dates take a format of month, day and year tokens: "MM/YYYY", "MMMM YYYY". */
+export function formatDate(format, text) {
+  const d = parseDate(text);
+  if (!d || d.month < 1 || d.month > 12) return null;
+  const { year, month, day } = d;
   const tokens = { MMMM: MONTHS[month - 1], MMM: MONTHS[month - 1].slice(0, 3), MM: String(month).padStart(2, "0"), M: String(month), DD: String(day).padStart(2, "0"), D: String(day), YYYY: year, YY: year.slice(2) };
   return format.replace(/MMMM|MMM|MM|M|DD|D|YYYY|YY/g, (t) => tokens[t]);
 }

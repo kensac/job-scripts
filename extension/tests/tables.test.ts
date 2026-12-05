@@ -39,6 +39,12 @@ test("dates take the table's format, and an ongoing entry has no end", () => {
   assert.equal(formatDate("MMMM YYYY", "2021-09-14"), "September 2021");
   assert.equal(formatDate("M/D/YY", "2021-09-04"), "9/4/21");
   assert.equal(formatDate("MM/YYYY", "soon"), null);
+  // As people write them on the profile.
+  assert.equal(formatDate("MM/YYYY", "August 2022"), "08/2022");
+  assert.equal(formatDate("MM/YYYY", "Aug 2022"), "08/2022");
+  assert.equal(formatDate("MM/YYYY", "8/2022"), "08/2022");
+  assert.equal(formatDate("MMM YYYY", "2022"), "Jan 2022");
+  assert.equal(formatDate("MM/DD/YYYY", "08/15/2022"), "08/15/2022");
   assert.equal(rowValue("end", { end: "2024-05", current: true }, { control: "x", date: "MM/YYYY" }), null);
   assert.equal(rowValue("current", { current: true }, "x"), "true");
   assert.equal(rowValue("current", { current: false }, "x"), null);
