@@ -125,7 +125,12 @@ class ListedManagedBoard(ManagedBoard):
 
 
 class ListedManagedBoards(BaseModel):
+    """`public_lists_enabled` is the instance's `public_job_lists_enabled`:
+    while it is off, a published board runs and keeps its projection, but
+    nobody outside reads it."""
+
     boards: list[ListedManagedBoard]
+    public_lists_enabled: bool
 
 
 class ManagedBoardLatestRun(BaseModel):
@@ -394,7 +399,8 @@ def list_managed_boards(user: AuthedUser = Depends(require_admin)) -> ListedMana
     return ListedManagedBoards(
         boards=[
             ListedManagedBoard(**row, latest_run=managed_boards.latest(row["id"])) for row in rows
-        ]
+        ],
+        public_lists_enabled=bool(db.get_config("public_job_lists_enabled")),
     )
 
 

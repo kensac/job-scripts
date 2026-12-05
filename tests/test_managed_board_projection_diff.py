@@ -222,7 +222,10 @@ def test_an_unchanged_board_writes_no_rows(f):
     )
 
 
-def test_a_public_reader_sees_the_old_board_until_the_rebuild_commits(f, client, monkeypatch):
+def test_a_public_reader_sees_the_old_board_until_the_rebuild_commits(
+    f, client, monkeypatch, set_config
+):
+    set_config("public_job_lists_enabled", True)
     board, _other, jobs = _fixture(f)
     _seed([(board, jobs[1], T0), (board, jobs[2], T0)])
     payload = _payload(board, jobs, "managed_filter", True)

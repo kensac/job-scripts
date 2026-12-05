@@ -136,6 +136,14 @@ board under every other condition except the field's own, so a selected pick
 never hides its siblings. Labels are the client's: country codes through
 `Intl.DisplayNames`.
 
+**A public list is served only when the instance says so.** Every
+`/public/job-lists` route, the forms included, answers 404
+`PUBLIC_LISTS_OFF` while `public_job_lists_enabled` is off, which is the
+default. Say that the instance publishes no lists, not that the list is
+missing. A board stays published and keeps running while it is off;
+`GET /admin/managed-boards` carries `public_lists_enabled` so the admin page
+can say that published boards are not being served.
+
 **A public list takes feedback without an identity.** `POST
 /public/job-lists/{slug}/feedback` stores a note about the list;
 `POST /public/job-lists/{slug}/jobs/{job_id}/report` stores a report about a
