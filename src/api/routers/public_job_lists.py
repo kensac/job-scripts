@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 
-from fastapi import APIRouter, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Response
 from pydantic import BaseModel
 
 from api import db
@@ -29,7 +29,27 @@ from core import catalog, page_fetches, verdict_reads
 from core.derivations.compensation import PayPeriodParam, canonical_compensation_period
 from core.verdict_reads import Openness
 
-router = APIRouter(prefix="/public/job-lists", tags=["public-job-lists"])
+
+def require_public_lists() -> None:
+    """Refuse every public list route while the instance serves none
+    (`public_job_lists_enabled`). The code tells a visitor's page that the
+    instance publishes nothing, which an unknown slug's NOT_FOUND does not."""
+    if not db.get_config("public_job_lists_enabled"):
+        # Not cached, like the unknown-list refusals: turning lists on must
+        # serve them at once.
+        raise refuse(
+            404,
+            "PUBLIC_LISTS_OFF",
+            "this instance does not publish job lists",
+            headers={"Cache-Control": "no-store"},
+        )
+
+
+router = APIRouter(
+    prefix="/public/job-lists",
+    tags=["public-job-lists"],
+    dependencies=[Depends(require_public_lists)],
+)
 PublicSort = Literal["posted", "added", "company", "title", "comp"]
 SortDirection = Literal["asc", "desc"]
 

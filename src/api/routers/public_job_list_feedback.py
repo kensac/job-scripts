@@ -17,14 +17,19 @@ from __future__ import annotations
 import datetime
 import re
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 
 from api import db
 from api.problem import refuse
 from api.reports import public_report_kinds
+from api.routers.public_job_lists import require_public_lists
 
-router = APIRouter(prefix="/public/job-lists", tags=["public-job-lists"])
+router = APIRouter(
+    prefix="/public/job-lists",
+    tags=["public-job-lists"],
+    dependencies=[Depends(require_public_lists)],
+)
 
 # What one hand-written note runs to with room to spare; a longer body is a
 # paste, and the request is refused rather than the text cut.

@@ -5,6 +5,12 @@ import pytest
 from api import db
 
 
+@pytest.fixture(autouse=True)
+def _lists_served(set_config):
+    """The instance serves its published lists; off is its own test."""
+    set_config("public_job_lists_enabled", True)
+
+
 def _board(slug: str = "engineering", *, published: bool = True) -> int:
     owner = db.query_one(
         "INSERT INTO users (sub, email) VALUES (%s, 'owner@example.com') RETURNING id",
