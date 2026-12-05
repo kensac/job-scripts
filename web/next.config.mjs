@@ -1,3 +1,5 @@
+import createNextIntlPlugin from 'next-intl/plugin'
+
 /**
  * WEB_BASE_PATH serves the app under a path ('/jobs') instead of the root
  * of its origin. Next compiles it into the routes and the client bundle,
@@ -28,4 +30,6 @@ const nextConfig = {
   },
 }
 
-export default nextConfig
+const withNextIntl = createNextIntlPlugin('./i18n/request.ts')
+
+export default withNextIntl(nextConfig)

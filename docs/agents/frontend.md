@@ -64,6 +64,24 @@ that thing needs a home that no viewport can hide.
 Wide content scrolls inside its own container. The page body never scrolls
 sideways.
 
+## Strings, accessibility and boundaries in web/
+
+- **Strings.** User-visible text in `web/` lives in `web/messages/en.json` and
+  is read with next-intl (`useTranslations`, `getTranslations`). Keys are
+  typed from that catalog, so a key it lacks fails the typecheck, and
+  `npm run lint` fails on a key no code uses or a catalog out of key order
+  (`npm run messages -- fix` sorts it). New code is held to this by
+  `react/jsx-no-literals`; the surfaces copied from the portfolio move over
+  in their own change, and the rule's file list grows as they do.
+- **Accessibility.** jsx-a11y's recommended rules apply to every file.
+- **Boundaries.** `web/` never imports another tree of the repository by
+  path (`extension/`, `src/`); what they share is a package under
+  `packages/`, which imports neither.
+- **The baseline.** A finding in copied code that predates one of these
+  rules is recorded in `web/eslint-suppressions.json`. It may only shrink:
+  lint fails when a suppression no longer matches, so a fix removes its
+  entry (`npx eslint . --prune-suppressions`). Never add to it for new code.
+
 ## Talking to the API
 
 **Resume PDF transfer is resumable.** Start a transfer with
