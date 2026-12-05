@@ -18,6 +18,10 @@ for (const file of readdirSync(path.join(root, "adapters/recipes")).filter(f => 
   const recipe = JSON.parse(readFileSync(path.join(root, "adapters/recipes", file), "utf8"));
   recipes.set(recipe.name.toLowerCase(), recipe);
 }
+for (const file of readdirSync(path.join(root, "adapters/tables")).filter(f => f.endsWith(".json"))) {
+  const table = JSON.parse(readFileSync(path.join(root, "adapters/tables", file), "utf8"));
+  recipes.set(table.system, { matches: table.pages, urlsExcluded: table.skip });
+}
 const { matchesPattern } = createRecipeSelectors({ sleep: async () => {}, checkpoint: async () => {} });
 
 // Chrome's match pattern: scheme, then a host that is `*`, `*.domain`

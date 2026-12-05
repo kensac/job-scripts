@@ -1,6 +1,7 @@
 import { readdir, readFile, mkdir, writeFile, unlink } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { tableProblems } from "../adapters/table-format.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const entries = path.join(root, "entrypoints");
@@ -25,6 +26,20 @@ for (const [name, matches] of Object.entries(hosts)) {
     create: "createAdapter",
   }));
 }
+// Form tables written here (adapters/tables, format in adapters/table-format.js).
+const tables = [];
+for (const file of (await readdir(path.join(root, "adapters/tables"))).filter(f => f.endsWith(".json")).sort()) {
+  const table = JSON.parse(await readFile(path.join(root, "adapters/tables", file), "utf8"));
+  const problems = tableProblems(table);
+  if (problems.length) throw new Error(`adapters/tables/${file}: ${problems.join("; ")}`);
+  if (file !== `${table.system}.json`) throw new Error(`adapters/tables/${file} names system ${table.system}`);
+  if (expected.has(`${table.system}.content.ts`)) throw new Error(`Duplicate adapter: ${table.system}`);
+  tables.push(table);
+  expected.set(`${table.system}.content.ts`, content(table.system, table.pages, {
+    imports: `import { createTableAdapter } from "../adapters/table.js";\nimport table from "../adapters/tables/${file}";`,
+    create: "context => createTableAdapter(table, context)",
+  }));
+}
 for (const file of (await readdir(path.join(root, "adapters/recipes"))).filter(f => f.endsWith(".json")).sort()) {
   const config = JSON.parse(await readFile(path.join(root, "adapters/recipes", file), "utf8"));
   const name = config.name.toLowerCase();
@@ -40,6 +55,10 @@ for (const file of (await readdir(path.join(root, "adapters/recipes"))).filter(f
 // those names.
 const detectors = [];
 const covered = Object.values(hosts).flat();
+for (const table of tables) {
+  covered.push(...table.pages);
+  if (table.marks?.length) detectors.push({ name: table.system, css: table.marks });
+}
 for (const file of (await readdir(path.join(root, "adapters/recipes"))).filter(f => f.endsWith(".json")).sort()) {
   const config = JSON.parse(await readFile(path.join(root, "adapters/recipes", file), "utf8"));
   covered.push(...config.matches);
