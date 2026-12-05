@@ -177,6 +177,20 @@ Run button still runs it at once. The board thins to acted-on rows until
 verdicts land, because visibility keys on the current hash; carrying old
 verdicts across an edit is the larger change this flag defers.
 
+**The instance decides whether the clearance check applies at all.**
+`clearance_check_enabled` (off by default) is read through
+`api.clearance_check`. Verification asks the question and stores the
+verdict either way, because it rides in the closed check's request (about a
+tenth of verification spend, 2026-12-05) and a check switched on later must
+not hide every posting until the catalog is asked again. Off, the verdict is
+absent to every reader, never a pass: `clearance_check.set_aside` sets
+aside the gate for every person's board and every managed board whatever
+their `bypass_sponsorship_filter`, `verdict_reads.verified_open` binds
+`%(clearance_check)s` so the extractors read restricted postings, a public
+list ignores `hide_restricted`, and job detail and the posting path leave
+the verdict out. `GET /user/settings` carries `clearance_check_enabled` so
+the settings page can say the person's toggle changes nothing.
+
 **A managed board decides its own clearance gate.** Board candidates pass
 the same structural gates as a person's board, closed and clearance, with
 `managed_boards.bypass_sponsorship_filter` standing where a person's

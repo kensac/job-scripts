@@ -19,7 +19,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import db
+from api import clearance_check, db
 from core import catalog, page_fetches, providers, verdict_reads
 from core.store import AI_ELIGIBLE_JOB, CONTENT_LATERAL
 
@@ -196,7 +196,7 @@ def sample(n: int, seed: str) -> list[dict[str, Any]]:
                 {CONTENT_LATERAL.format(url="j.url", columns="input_content, content_ref")}
                 WHERE j.url = ANY(%(urls)s) AND {verdict_reads.verified_open("j")}
                 """,
-                    {"urls": chunk},
+                    {"urls": chunk, "clearance_check": clearance_check.enabled()},
                 )
             )
         }

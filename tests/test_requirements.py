@@ -9,9 +9,9 @@ from core import page_fetches
 from core.derivations import skills
 from core.derivations.requirements import CLEARANCE_LEVELS, DEGREE_LEVELS, MAX_PLAUSIBLE_YOE
 from tasks.derivations.requirements import (
-    _CANDIDATES,
     REQUIREMENTS_INPUT_CHARS,
     RequirementsExtract,
+    _select,
     _store,
     _years,
 )
@@ -21,7 +21,7 @@ CONTENT = "a long job description " * 20
 
 
 def _candidates(cap: int = 100) -> list[str]:
-    return [r["url"] for r in db.query(_CANDIDATES, {"cap": cap})]
+    return [r["url"] for r in _select(cap, {})]
 
 
 class TestSkillCanonicalisation:
@@ -349,7 +349,7 @@ class TestRescrapedPages:
         from tasks import rescrape
 
         _, url = f.make_ready_job(content=CONTENT)
-        rows = page_fetches.resolve(db.query(_CANDIDATES, {"cap": 10}))
+        rows = _select(10, {})
         row = next(r for r in rows if r["url"] == url)
         _store(
             url,
@@ -359,7 +359,7 @@ class TestRescrapedPages:
         )
         # Same text arrives again under a new row id.
         f.make_fetch(url, content=CONTENT)
-        candidates = page_fetches.resolve(db.query(_CANDIDATES, {"cap": 10}))
+        candidates = _select(10, {})
         assert url in [r["url"] for r in candidates], "the newer row makes it a candidate"
         assert url not in [
             r["url"]
@@ -374,7 +374,7 @@ class TestRescrapedPages:
         from tasks import rescrape
 
         _, url = f.make_ready_job(content=CONTENT)
-        rows = page_fetches.resolve(db.query(_CANDIDATES, {"cap": 10}))
+        rows = _select(10, {})
         row = next(r for r in rows if r["url"] == url)
         _store(
             url,
@@ -384,7 +384,7 @@ class TestRescrapedPages:
         )
         f.make_fetch(url, content=CONTENT)
         rescrape.drop_unchanged(
-            page_fetches.resolve(db.query(_CANDIDATES, {"cap": 10})),
+            _select(10, {}),
             table="job_requirements",
             limit=REQUIREMENTS_INPUT_CHARS,
         )

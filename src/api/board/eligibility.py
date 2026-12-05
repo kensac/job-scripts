@@ -7,7 +7,7 @@ while visibility grants uploads and acted-on rows independently of these gates.
 
 from typing import Any
 
-from api import user_settings
+from api import clearance_check, user_settings
 from api.board import criteria
 from core import catalog, verdict_reads
 from core.store import PERSON_SOURCE
@@ -21,7 +21,7 @@ SELECT DISTINCT prompt_hash FROM user_filters WHERE user_id = %(uid)s AND enable
 """
 
 # Available, inside the criteria, and its latest closed and clearance answers
-# passed, each looked up per posting (verdict_reads.posting_status). Read per
+# passed (clearance unless set aside: clearance_check.set_aside), each looked up per posting (verdict_reads.posting_status). Read per
 # posting, the cost follows the candidates that reach the lookup, after the
 # cheap conditions. The other shape built the latest answer of every url
 # first and probed it as a set. It was faster only while the planner hashed
@@ -41,6 +41,6 @@ def settings_params(user_id: int) -> dict[str, Any]:
     settings = user_settings.criteria(user_id)
     return {
         "uid": user_id,
-        "bypass_sponsorship": settings.bypass_sponsorship_filter,
+        "bypass_sponsorship": clearance_check.set_aside(settings.bypass_sponsorship_filter),
         **criteria.params({"criteria": settings.criteria}),
     }

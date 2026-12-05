@@ -118,6 +118,20 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "when requirements_extraction_enabled is on. The fleet budget prices a cycle at "
         "this many.",
     ),
+    # Read through api.clearance_check. Off on a new instance: the check is a
+    # US work-authorisation restriction, which narrows a board only for
+    # someone it applies to.
+    "clearance_check_enabled": ConfigKey(
+        section="Catalog",
+        default=False,
+        value_type=bool,
+        help="Apply the clearance check: hide postings that require a security clearance or "
+        "citizenship, or will not sponsor a visa, from boards and lists that ask for it (a "
+        "person's own setting, a board's, a public list's restricted toggle), and show the "
+        "check on a posting. Verification asks it either way, in the same request as the "
+        "closed check, so turning this on applies to every posting already verified, with no "
+        "new model call. Boards and lists take the change in at their next refresh or run.",
+    ),
     # The newest first, so a backlog cannot starve the day's postings: on
     # 2026-09-15 214,306 active postings held no closed verdict and 3,440 of
     # them were posted within three days, so one cycle covers every fresh
