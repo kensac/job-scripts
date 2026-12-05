@@ -11,7 +11,11 @@
 // ATS's own host. Nothing else happens here: no network, no storage, no
 // message unless a page carries a mark.
 
-export type Detector = { name: string; marks: string[][] };
+// A form table's marks are CSS selectors (`css`); a converted recipe's are
+// XPath (`marks`).
+import { selectAll } from "../adapters/select.js";
+
+export type Detector = { name: string; marks?: string[][]; css?: string[][] };
 
 /** True when every path of any one group finds a node. */
 export function pageCarries(marks: string[][], doc: Document): boolean {
@@ -25,8 +29,13 @@ export function pageCarries(marks: string[][], doc: Document): boolean {
   }));
 }
 
+/** True when every selector of any one group matches, as the table reader matches it. */
+export function pageMatches(groups: string[][], doc: Document): boolean {
+  return groups.some(group => group.length > 0 && group.every(selector => selectAll(selector, doc).length > 0));
+}
+
 export function detectReader(detectors: Detector[], doc: Document): string | null {
-  return detectors.find(d => pageCarries(d.marks, doc))?.name ?? null;
+  return detectors.find(d => (d.marks ? pageCarries(d.marks, doc) : false) || (d.css ? pageMatches(d.css, doc) : false))?.name ?? null;
 }
 
 // The marks are page-level (a meta tag, the ATS's script, its form id), so
