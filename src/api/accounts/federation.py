@@ -35,12 +35,14 @@ class SignedIn:
     created: bool
 
 
-def _groups(provider: Provider, claims: Claims) -> list[str] | None:
+def _groups(provider: Provider, claims: Claims, current: list[str]) -> list[str] | None:
     """The groups to store after this sign-in, or None to leave them as an
     administrator set them. The groups claim, when the provider sends it,
-    replaces them; with an admin group mapped, the claim also decides
+    replaces them. With an admin group mapped, the claim also decides
     administration: the instance's admin group is added when the claim holds
-    the mapped one and removed when it does not."""
+    the mapped one and removed when it does not. Without a mapping the claim
+    cannot take administration away, so the first account keeps the admin
+    group the instance gave it."""
     if claims.groups is None:
         return None
     groups = set(claims.groups)
@@ -48,6 +50,8 @@ def _groups(provider: Provider, claims: Claims) -> list[str] | None:
         groups -= admin_groups.ADMIN_GROUPS
         if provider.admin_group in claims.groups:
             groups.add(admin_groups.GRANTED_ADMIN_GROUP)
+    else:
+        groups |= admin_groups.ADMIN_GROUPS.intersection(current)
     return sorted(groups)
 
 
@@ -81,7 +85,9 @@ def sign_in(
             "ON CONFLICT (kind, issuer, subject) DO UPDATE SET last_used_at = now()",
             (user_id, claims.issuer, claims.subject),
         )
-        groups = _groups(provider, claims)
+        row = db.query_one("SELECT groups FROM users WHERE id = %s FOR UPDATE", (user_id,))
+        assert row is not None
+        groups = _groups(provider, claims, row["groups"] or [])
         db.execute(
             "UPDATE users SET groups = COALESCE(%s, groups), "
             "name = COALESCE(NULLIF(name, ''), NULLIF(%s, '')), "
@@ -93,7 +99,7 @@ def sign_in(
 
 
 def _create(provider: Provider, claims: Claims, *, invited: bool) -> SignedIn:
-    groups = _groups(provider, claims) or []
+    groups = _groups(provider, claims, []) or []
     admitted = (
         invited
         or bool(db.get_config("signups_enabled"))

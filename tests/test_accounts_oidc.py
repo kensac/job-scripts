@@ -102,10 +102,18 @@ def _set(key: str, value) -> None:
 
 
 def _sign_in(browser, idp, *, return_to="/board", link=False, state=None):
-    params = {"return_to": return_to} | ({"link": "true"} if link else {})
-    started = browser.get("/v1/auth/oidc/idp/start", params=params)
-    assert started.status_code == 303, started.text
-    query = parse_qs(urlsplit(started.headers["location"]).query)
+    if link:
+        csrf = browser.get("/v1/auth/session").json()["csrf_token"]
+        started = browser.post(
+            "/v1/auth/oidc/idp/link", json={"return_to": return_to}, headers={"X-CSRF-Token": csrf}
+        )
+        assert started.status_code == 200, started.text
+        location = started.json()["authorization_url"]
+    else:
+        started = browser.get("/v1/auth/oidc/idp/start", params={"return_to": return_to})
+        assert started.status_code == 303, started.text
+        location = started.headers["location"]
+    query = parse_qs(urlsplit(location).query)
     idp.pending["nonce"] = query["nonce"][0]
     return browser.get(
         "/v1/auth/oidc/idp/callback",
@@ -311,3 +319,53 @@ def test_session_cookie_is_not_issued_when_linking(web_owner, idp):
     _sign_in(web_owner, idp, link=True)
     assert db.query_one("SELECT count(*) AS n FROM user_sessions")["n"] == before
     assert sessions.COOKIE in web_owner.cookies
+
+
+def test_linking_from_another_site_is_refused(web_owner, idp):
+    resp = web_owner.post(
+        "/v1/auth/oidc/idp/link", json={}, headers={"Origin": "https://evil.example"}
+    )
+    assert resp.status_code == 403
+
+
+def test_a_groups_claim_without_a_mapping_keeps_the_first_administrator(idp, monkeypatch):
+    _configure(monkeypatch, groups_claim="groups")
+    browser = _browser()
+    idp.claims = {"groups": ["staff"]}
+    _sign_in(browser, idp)
+    _sign_in(browser, idp)
+    me = browser.get("/v1/auth/session").json()["user"]
+    assert me["is_admin"] is True
+    assert "staff" in me["groups"]
+
+
+def test_a_token_endpoint_answering_html_fails_the_sign_in_cleanly(idp, monkeypatch):
+    def html(url, data, auth, headers, timeout):
+        def broken():
+            raise ValueError("not json")
+
+        return SimpleNamespace(status_code=200, json=broken)
+
+    monkeypatch.setattr(oidc.httpx, "post", html)
+    assert _error(_sign_in(_browser(), idp)) == "PROVIDER_UNAVAILABLE"
+
+
+def test_an_unreadable_secret_file_drops_only_that_provider(monkeypatch, tmp_path):
+    monkeypatch.setenv("JOBTRACKER_OIDC_PROVIDERS", "good,bad")
+    for pid in ("GOOD", "BAD"):
+        monkeypatch.setenv(f"JOBTRACKER_OIDC_{pid}_ISSUER", "https://idp.example.test")
+        monkeypatch.setenv(f"JOBTRACKER_OIDC_{pid}_CLIENT_ID", "c")
+    monkeypatch.setenv("JOBTRACKER_OIDC_GOOD_CLIENT_SECRET", "s")
+    monkeypatch.setenv("JOBTRACKER_OIDC_BAD_CLIENT_SECRET_FILE", str(tmp_path / "missing"))
+    assert set(oidc._load()) == {"good"}
+
+
+def test_a_provider_no_longer_configured_does_not_count_as_a_way_in(web_owner, idp, monkeypatch):
+    web_owner.follow_redirects = False
+    _sign_in(web_owner, idp, link=True)
+    monkeypatch.setattr(oidc, "PROVIDERS", {})
+    csrf = {"X-CSRF-Token": web_owner.get("/v1/auth/session").json()["csrf_token"]}
+    nodes = web_owner.get("/v1/auth/identities", params={"first": 10}).json()["nodes"]
+    password_id = next(n["id"] for n in nodes if n["kind"] == "password")
+    resp = web_owner.delete(f"/v1/auth/identities/{password_id}", headers=csrf)
+    assert resp.status_code == 409

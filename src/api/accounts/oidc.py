@@ -94,7 +94,11 @@ def _load() -> dict[str, Provider]:
     for provider_id in (listed.lower() for listed in env_list("JOBTRACKER_OIDC_PROVIDERS")):
         issuer = _env(provider_id, "ISSUER").rstrip("/")
         client_id = _env(provider_id, "CLIENT_ID")
-        client_secret = _secret(provider_id)
+        try:
+            client_secret = _secret(provider_id)
+        except OSError:
+            logger.exception("OIDC provider %s: CLIENT_SECRET_FILE unreadable", provider_id)
+            continue
         if not (issuer and client_id and client_secret):
             # Loud, not fatal: the other providers and passwords still work.
             logger.error(
@@ -245,7 +249,11 @@ def redeem(provider: Provider, flow: Flow, code: str, redirect_uri: str) -> Clai
         raise ProviderError("token endpoint unreachable") from exc
     if response.status_code >= 300:
         raise ProviderError(f"token endpoint refused the code ({response.status_code})")
-    id_token = (response.json() or {}).get("id_token")
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise ProviderError("token endpoint answered something other than JSON") from exc
+    id_token = body.get("id_token") if isinstance(body, dict) else None
     if not id_token:
         raise ProviderError("token response has no id_token")
     return verify_id_token(provider, discovered, id_token, nonce=flow.nonce)

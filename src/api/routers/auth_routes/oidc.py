@@ -1,6 +1,7 @@
 """Signing in through an OpenID Connect provider (api.accounts.oidc).
 
-`start` is a browser navigation: it seals the flow's state, nonce and PKCE
+`start` is a browser navigation (and `link`, a signed-in write, answers the
+same redirect target as JSON for the page to follow): it seals the flow's state, nonce and PKCE
 verifier into a short-lived HttpOnly cookie and redirects to the provider.
 The provider redirects back to `callback` on the instance's public URL, which
 the web app passes through to this API; the callback checks the state against
@@ -20,12 +21,14 @@ import logging
 from urllib.parse import quote
 
 from cryptography.fernet import InvalidToken
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, Field
 
 from api import auth, crypto, instance
 from api.accounts import federation, oidc, sessions
-from api.problem import refuse
+from api.auth import AuthedUser, require_user
+from api.problem import PROVIDER_REFUSALS, refuse
 from api.routers.auth_routes.shapes import address
 
 router = APIRouter()
@@ -67,36 +70,7 @@ def _failed(code: str) -> RedirectResponse:
     return response
 
 
-@router.get(
-    "/auth/oidc/{provider_id}/start",
-    response_class=RedirectResponse,
-    status_code=303,
-    responses={404: {"description": "no such provider"}},
-)
-def start(
-    provider_id: str,
-    request: Request,
-    return_to: str = Query(default="/", max_length=2000),
-    link: bool = False,
-) -> RedirectResponse:
-    """Leave for the provider. With `link=true` a signed-in person adds this
-    provider to their own account instead of signing in."""
-    provider = offered().get(provider_id)
-    if provider is None:
-        raise refuse(404, "NOT_FOUND", "no such sign-in provider")
-    link_user_id = None
-    if link:
-        found = sessions.resolve(request.cookies.get(sessions.COOKIE, ""))
-        if found is None:
-            return _failed("SIGN_IN_REQUIRED")
-        link_user_id = found.user_id
-    flow = oidc.new_flow(provider, return_to=_safe_return(return_to), link_user_id=link_user_id)
-    try:
-        target = oidc.authorization_url(provider, flow, redirect_uri(provider.id))
-    except oidc.ProviderError:
-        logger.exception("OIDC provider %s could not start a sign-in", provider.id)
-        return _failed("PROVIDER_UNAVAILABLE")
-    response = RedirectResponse(target, status_code=303)
+def _seal(response: Response, flow: oidc.Flow) -> None:
     response.set_cookie(
         FLOW_COOKIE,
         crypto.encrypt(json.dumps(dataclasses.asdict(flow))).decode("ascii"),
@@ -106,7 +80,67 @@ def start(
         secure=True,
         samesite="lax",
     )
+
+
+@router.get(
+    "/auth/oidc/{provider_id}/start",
+    response_class=RedirectResponse,
+    status_code=303,
+    responses={404: {"description": "no such provider"}},
+)
+def start(
+    provider_id: str, return_to: str = Query(default="/", max_length=2000)
+) -> RedirectResponse:
+    """Leave for the provider to sign in."""
+    provider = offered().get(provider_id)
+    if provider is None:
+        raise refuse(404, "NOT_FOUND", "no such sign-in provider")
+    flow = oidc.new_flow(provider, return_to=_safe_return(return_to), link_user_id=None)
+    try:
+        target = oidc.authorization_url(provider, flow, redirect_uri(provider.id))
+    except oidc.ProviderError:
+        logger.exception("OIDC provider %s could not start a sign-in", provider.id)
+        return _failed("PROVIDER_UNAVAILABLE")
+    response = RedirectResponse(target, status_code=303)
+    _seal(response, flow)
     return response
+
+
+class LinkBody(BaseModel):
+    return_to: str = Field(default="/", max_length=2000)
+
+
+class LinkStarted(BaseModel):
+    """Where the page sends the browser next: the provider's sign-in."""
+
+    authorization_url: str
+
+
+@router.post(
+    "/auth/oidc/{provider_id}/link",
+    responses={404: {"description": "no such provider"}, **PROVIDER_REFUSALS},
+)
+def start_link(
+    provider_id: str,
+    body: LinkBody,
+    response: Response,
+    user: AuthedUser = Depends(require_user),
+) -> LinkStarted:
+    """Add this provider to the signed-in person's account. A write, so the
+    session's same-origin check applies: another site cannot start a link
+    that would attach its own provider account to a visitor's."""
+    provider = offered().get(provider_id)
+    if provider is None:
+        raise refuse(404, "NOT_FOUND", "no such sign-in provider")
+    if user.via == "token":
+        raise refuse(403, "TOKEN_NOT_ALLOWED", "link a provider from a signed-in browser")
+    flow = oidc.new_flow(provider, return_to=_safe_return(body.return_to), link_user_id=user.id)
+    try:
+        target = oidc.authorization_url(provider, flow, redirect_uri(provider.id))
+    except oidc.ProviderError as exc:
+        raise refuse(502, "PROVIDER_UNAVAILABLE", "the sign-in provider did not answer") from exc
+    _seal(response, flow)
+    return LinkStarted(authorization_url=target)
 
 
 def _flow(request: Request, provider_id: str, state: str) -> oidc.Flow | None:
