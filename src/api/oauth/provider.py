@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import os
 
+from api import instance
 from api.config import ALL_GROUPS as ALL_GROUPS
 from api.config import group_access_allowed
-from core.env import env_list
 
 GOOGLE = "google"
 
@@ -17,12 +17,6 @@ AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"  # noqa: S105 - a URL, not a secret
 REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke"
 PROFILE_ENDPOINT = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
-# Google compares registered redirect URIs byte for byte. Preview deployment
-# hostnames therefore cannot be registered through this static list.
-REGISTERED_REDIRECT_URIS = (
-    "https://www.kanishksachdev.com/job-tracker/settings/gmail/callback",
-    "http://localhost:3000/job-tracker/settings/gmail/callback",
-)
 # Covers consent while remaining within Google's authorization-code lifetime.
 STATE_TTL_SECONDS = 600
 # The database clock decides expiry. This margin covers an entire ingest run.
@@ -82,7 +76,13 @@ def client_secret() -> str:
 
 
 def redirect_uris() -> list[str]:
-    return env_list("GMAIL_OAUTH_REDIRECT_URIS") or list(REGISTERED_REDIRECT_URIS)
+    """The one callback this instance serves, under JOBTRACKER_PUBLIC_URL.
+
+    Register exactly this URI on the Google OAuth client: Google compares it
+    byte for byte. An instance with no URL accepts no redirect, so connect
+    refuses rather than sending consent somewhere it cannot come back from."""
+    callback = instance.link(instance.GMAIL_CALLBACK)
+    return [] if callback is None else [callback]
 
 
 def connect_allowed(groups: list[str]) -> bool:

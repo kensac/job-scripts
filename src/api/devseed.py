@@ -212,7 +212,7 @@ def seed() -> dict[str, int]:
         # a club acceptance the classifier reads as a job offer
         (
             "ACM Officer Application Decision",
-            "officers@psu.edu",
+            "officers@university.test",
             "Congratulations, you have been selected as an officer.",
             None,
             "offer",
