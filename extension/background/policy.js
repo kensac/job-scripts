@@ -1,5 +1,5 @@
-// The server's say over the bundled features, read from a fixed public
-// route and validated to the byte before anything trusts it. Data only:
+// The server's say over the bundled features, read from the instance's
+// public route and validated to the byte before anything trusts it. Data only:
 // four switches and a per-adapter kill switch. No selector, script, event
 // or navigation ever arrives through the policy; those stay in the reviewed
 // package. The recipe store below is the one deliberate exception, chosen
@@ -111,7 +111,12 @@ async function validateRecipe(raw) {
 
 export class PolicyStore {
   // storage: chrome.storage.local-shaped (get/set/remove with promises);
-  // fetchFn: fetch; base: the public proxy URL; now: a clock, for tests.
+  // fetchFn: fetch; route: resolves to {url, init} for the connected
+  // instance's route, or null when there is none. The routes are public on
+  // the API, which answers them alike for everyone; they are fetched the way
+  // every request to the instance is (instance.js, requestInit), because an
+  // instance may sit behind an authenticating proxy, and a redirect to a
+  // sign-in is an unavailable answer, not a page to parse. now: a clock.
   constructor(storage, fetchFn, base, now = () => Date.now()) {
     this.storage = storage;
     // Called free, never as this.fetch(...): fetch is a method of the global
@@ -155,16 +160,20 @@ export class PolicyStore {
   }
 
   async refresh(adapter, key) {
-    const cached = await this.cached(key, adapter);
+    const route = await this.base();
+    if (!route) return { ok: false, unavailable: true, reason: "UNCONNECTED" };
+    const base = route.url;
+    const init = { ...route.init, cache: "no-store", redirect: "manual" };
+    const cached = await this.cached(key, adapter, base);
     let fresh = null;
     let raw = null;
     let reason = "UNAVAILABLE";
     try {
-      const url = `${this.base}?schema_version=${this.schema}&adapter=${encodeURIComponent(adapter)}`;
-      const res = await this.fetch(url, { credentials: "omit", cache: "no-store" });
+      const url = `${base}?schema_version=${this.schema}&adapter=${encodeURIComponent(adapter)}`;
+      const res = await this.fetch(url, init);
       if (res.status === 200) {
         raw = await res.json();
-        fresh = await this.validate(raw, adapter);
+        fresh = await this.validate(raw, adapter, base, init);
         if (!fresh) reason = "INVALID_RESPONSE";
       } else if (res.status === 404) reason = "NOT_PUBLISHED";
       else if (res.status === 409) reason = "UNSUPPORTED_SCHEMA";
@@ -176,7 +185,7 @@ export class PolicyStore {
     if (fresh) {
       // max_age 0 permits this fill only: nothing is kept for offline reuse.
       // The response is cached as received and validated again on read.
-      if (fresh.max_age_seconds > 0) await this.storage.set({ [key]: { fetchedAt: this.now(), config: raw } });
+      if (fresh.max_age_seconds > 0) await this.storage.set({ [key]: { fetchedAt: this.now(), base, config: raw } });
       else await this.storage.remove(key);
       return { ok: true, config: fresh, cached: false };
     }
@@ -185,12 +194,14 @@ export class PolicyStore {
   }
 
   // The stored response while it is still inside the server's max_age. A
-  // stamp in the future, a moved clock or a corrupt entry cannot extend it.
-  async cached(key, adapter) {
+  // stamp in the future, a moved clock or a corrupt entry cannot extend it,
+  // and an answer from another instance is not this one's.
+  async cached(key, adapter, base) {
     const got = await this.storage.get(key);
     const entry = got && got[key];
     if (!entry || typeof entry !== "object" || typeof entry.fetchedAt !== "number") return null;
-    const config = await this.validate(entry.config, adapter);
+    if (entry.base !== base) return null;
+    const config = await this.validate(entry.config, adapter, base);
     if (!config || config.max_age_seconds <= 0) return null;
     const now = this.now();
     if (entry.fetchedAt > now) return null;
@@ -206,13 +217,13 @@ export class RecipeStore extends PolicyStore {
 
   get schema() { return 2; }
 
-  async validate(raw, adapter) {
+  async validate(raw, adapter, base, init) {
     if (!validManifest(raw, adapter)) return null;
     if (sortedKeys(raw) === MANIFEST_KEYS) {
       const chunks = [];
       for (let index = 0; index < raw.chunk_count; index++) {
-        const url = `${this.base}?schema_version=2&adapter=${encodeURIComponent(adapter)}&revision=${encodeURIComponent(raw.revision)}&chunk_index=${index}`;
-        const response = await this.fetch(url, { credentials: "omit", cache: "no-store" });
+        const url = `${base}?schema_version=2&adapter=${encodeURIComponent(adapter)}&revision=${encodeURIComponent(raw.revision)}&chunk_index=${index}`;
+        const response = await this.fetch(url, init);
         if (response.status !== 200) return null;
         const part = await response.json();
         if (!part || sortedKeys(part) !== "adapter,index,payload,revision,schema_version" ||

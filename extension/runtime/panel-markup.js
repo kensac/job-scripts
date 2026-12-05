@@ -14,3 +14,7 @@ export const TRY_AGAIN_BUTTON = `<button id="jt-autofill" class="primary">Try ag
 
 /** The footer's resting state; the report panel puts it back on Cancel. */
 export const REPORT_BUTTON = `<button id="jt-report-btn">Report an issue</button>`;
+// What the panel says before the extension is connected to a Job Tracker.
+export const UNCONNECTED_COPY = "Choose Pair on your Job Tracker's Set up the extension page, or open the Job Tracker Apply toolbar popup and pair by hand.";
+// What it says when the instance refused the extension's access token.
+export const reconnectCopy = (setup) => `<strong>Job Tracker no longer accepts this extension's access token.</strong> It was revoked or has expired. <a href="${escapeHtml(setup)}" target="_blank" rel="noopener noreferrer">Reconnect on the Set up the extension page</a>, then try again.`;
