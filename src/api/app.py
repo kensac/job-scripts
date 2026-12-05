@@ -141,6 +141,8 @@ app = FastAPI(
 app.add_middleware(
     GZipMiddleware, exclude_content_types=(*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/pdf")
 )
+# Every response from a deprecated route says so (api.versioning.deprecated).
+app.add_middleware(versioning.DeprecationHeaders)
 
 
 @app.exception_handler(ai_pause.AIPaused)

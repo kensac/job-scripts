@@ -42,6 +42,11 @@ merely a stale one.
 
 ## Checking whether a route is live, without access
 
+`GET /v1/version` answers without sign-in and names the commit the API is
+running (`revision`) and, for an image built from a release tag, the release
+(`JOBTRACKER_RELEASE`, set by the image build from the tag). Compare
+`revision` with the merge commit before probing routes.
+
 An **unauthenticated** request to the production API distinguishes a deployed
 route from an absent one: an existing route returns 401 from its auth
 dependency, an absent one returns 404. Include a known-fake path as a control.

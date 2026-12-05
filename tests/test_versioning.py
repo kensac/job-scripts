@@ -8,7 +8,8 @@ import json
 import pathlib
 
 import pytest
-from fastapi import Depends, FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
 from api import db, versioning
@@ -68,49 +69,95 @@ SINCE = datetime.date(2027, 1, 4)
 SUNSET = SINCE + versioning.MINIMUM_NOTICE
 
 
-def _app_with_a_deprecated_route() -> tuple[FastAPI, list[str]]:
+def _app_with_deprecated_routes() -> FastAPI:
     app = FastAPI()
-    seen: list[str] = []
+    app.add_middleware(versioning.DeprecationHeaders)
+    router = APIRouter()
+    marks = versioning.deprecated(since=SINCE, sunset=SUNSET, replacement="/v1/new")
 
-    def own(request: Request) -> None:
-        seen.append(request.url.path)
+    def signed_in(request: Request) -> None:
+        if request.headers.get("Authorization") != "yes":
+            raise HTTPException(401, "sign in")
 
-    @app.get(
-        "/v1/old",
-        **versioning.deprecated(
-            since=SINCE, sunset=SUNSET, replacement="/v1/new", dependencies=[Depends(own)]
-        ),
-    )
+    @router.get("/old", **marks)
     def old() -> dict[str, int]:
         return {"n": 1}
 
-    return app, seen
+    @router.get("/old-guarded", dependencies=[Depends(signed_in)], **marks)
+    def old_guarded(n: int) -> dict[str, int]:
+        return {"n": n}
+
+    @router.get("/old-built", **marks)
+    def old_built() -> JSONResponse:
+        return JSONResponse({"n": 2})
+
+    @router.get("/new")
+    def new() -> dict[str, int]:
+        return {"n": 3}
+
+    # Included as every router here is, so the route sits behind FastAPI's
+    # included-router wrapper rather than on the app itself.
+    app.include_router(router, prefix="/v1")
+    return app
 
 
-def test_a_deprecated_route_answers_with_deprecation_and_sunset_headers():
-    app, seen = _app_with_a_deprecated_route()
+# RFC 9745: a structured Date, Unix seconds, 2027-01-04T00:00:00Z. RFC 8594:
+# an HTTP-date, 180 days later.
+HEADERS = {"deprecation": "@1799020800", "sunset": "Sat, 03 Jul 2027 00:00:00 GMT"}
 
-    resp = TestClient(app).get("/v1/old")
+
+@pytest.mark.parametrize(
+    ("path", "headers", "status"),
+    [
+        ("/v1/old", {}, 200),
+        # A Response the handler built itself.
+        ("/v1/old-built", {}, 200),
+        # Refused by a dependency, before the handler runs.
+        ("/v1/old-guarded?n=1", {}, 401),
+        # Refused by validation.
+        ("/v1/old-guarded?n=x", {"Authorization": "yes"}, 422),
+    ],
+)
+def test_every_response_from_a_deprecated_route_says_so(path, headers, status):
+    resp = TestClient(_app_with_deprecated_routes()).get(path, headers=headers)
+
+    assert resp.status_code == status
+    assert {k: resp.headers.get(k) for k in HEADERS} == HEADERS
+
+
+def test_a_route_that_is_not_deprecated_says_nothing():
+    resp = TestClient(_app_with_deprecated_routes()).get("/v1/new")
 
     assert resp.status_code == 200
-    assert resp.json() == {"n": 1}
-    # RFC 9745: a structured Date, Unix seconds. 2027-01-04T00:00:00Z.
-    assert resp.headers["Deprecation"] == "@1799020800"
-    # RFC 8594: an HTTP-date. 180 days later.
-    assert resp.headers["Sunset"] == "Sat, 03 Jul 2027 00:00:00 GMT"
-    # The route's own dependency still runs.
-    assert seen == ["/v1/old"]
+    assert "deprecation" not in resp.headers
+    assert "sunset" not in resp.headers
 
 
 def test_a_deprecated_route_is_marked_in_the_schema():
-    app, _ = _app_with_a_deprecated_route()
-
-    operation = app.openapi()["paths"]["/v1/old"]["get"]
+    operation = _app_with_deprecated_routes().openapi()["paths"]["/v1/old"]["get"]
 
     assert operation["deprecated"] is True
+    assert operation["x-deprecated-since"] == "2027-01-04"
     # oasdiff reads x-sunset: removing the route before it is a breaking change.
     assert operation["x-sunset"] == "2027-07-03"
     assert operation["x-replaced-by"] == "/v1/new"
+
+
+def test_every_replacement_the_schema_names_exists():
+    """A replacement is a path in the same contract, prefix included, or a
+    client migrates to a 404."""
+    from api.app import app
+
+    paths = app.openapi()["paths"]
+    missing = [
+        f"{path} names {operation['x-replaced-by']}"
+        for path, operations in paths.items()
+        for operation in operations.values()
+        if isinstance(operation, dict)
+        and "x-replaced-by" in operation
+        and operation["x-replaced-by"] not in paths
+    ]
+    assert not missing
 
 
 def test_a_route_cannot_be_given_less_notice_than_the_policy():
