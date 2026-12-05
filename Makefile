@@ -8,8 +8,8 @@ sync:           ## install exactly the lockfile into .venv (then activate it)
 # The same gates as .github/workflows/ci.yml. Where a gate is more than one
 # command it is a target here that CI calls, so the two cannot drift apart.
 check:          ## the static gates CI runs: lint, format, types, compile, prose, extension (database gates run in CI only)
-	ruff check src tests
-	ruff format --check src tests
+	$(MAKE) lint
+	$(MAKE) fmt ARGS=--check
 	pyright
 	PYTHONPATH=src lint-imports
 	python -m compileall -q src
@@ -34,11 +34,15 @@ migrations-check: ## migrations apply and the models match them
 	  echo 'The ORM models and the migrations disagree. Write the migration:'; \
 	  echo '  make migration m="what changed"'; exit 1; }
 
-lint:           ## report lint findings (add ARGS=--fix to apply)
-	ruff check src tests $(ARGS)
+# Every Python tree in the repository, so a maintainer tool is held to the
+# same rules as the code it reads.
+PY_TREES := src tests tools scripts
 
-fmt:            ## format the codebase
-	ruff format src tests
+lint:           ## report lint findings (add ARGS=--fix to apply)
+	ruff check $(PY_TREES) $(ARGS)
+
+fmt:            ## format the codebase (ARGS=--check only reports)
+	ruff format $(PY_TREES) $(ARGS)
 
 types:          ## type-check the live code (src/api, src/core, src/tasks)
 	pyright
