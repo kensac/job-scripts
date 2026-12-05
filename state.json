@@ -2,19 +2,17 @@
   "batches": [
     {
       "base": "af3a15c891c85b8d050a8cdbc236cbf00319b218",
-      "branch": "merge-queue/batch-91",
+      "branch": "merge-queue/batch-92",
       "commits": {
-        "1853": "492ffe219bdfb1068fa6550e5487cf6fac142694",
-        "1858": "295fdf797821eb9d84eff7920f79200b18cdd604",
-        "1868": "d6fed56aac97ea5db09fedbaa3d78f681c17cae9"
+        "1853": "f63652dba1ced3a4aec1d1bcbaaa1e301956dd92",
+        "1858": "6ffda8c7e97f5ed17721c31465eb5d19aa2080c5"
       },
-      "created_at": "2026-12-05T20:21:55+00:00",
-      "head": "d6fed56aac97ea5db09fedbaa3d78f681c17cae9",
-      "id": 91,
+      "created_at": "2026-12-05T20:23:17+00:00",
+      "head": "6ffda8c7e97f5ed17721c31465eb5d19aa2080c5",
+      "id": 92,
       "prs": [
         1853,
-        1858,
-        1868
+        1858
       ]
     }
   ],
@@ -47,13 +45,13 @@
       "status_digest": "b169666bd9196c7c"
     },
     "1853": {
-      "batch_limit": 3,
+      "batch_limit": 2,
       "comment_id": 7444268688,
       "enqueued_at": "2026-12-05T19:46:51+00:00",
       "head": "ad5019ded8aa1de704127746484ea4384ae942aa",
       "pr": 1853,
       "priority": 0,
-      "status_digest": "fa1eeee8b34c2259"
+      "status_digest": "f68fbc916438da17"
     },
     "1854": {
       "batch_limit": null,
@@ -65,13 +63,13 @@
       "status_digest": "a58cca7393d327ce"
     },
     "1858": {
-      "batch_limit": 3,
+      "batch_limit": 2,
       "comment_id": 7444269044,
       "enqueued_at": "2026-12-05T19:46:51+00:00",
       "head": "c6ffc464c457f68c2c793b1d89a57054296bb8ac",
       "pr": 1858,
       "priority": 0,
-      "status_digest": "fa1eeee8b34c2259"
+      "status_digest": "f68fbc916438da17"
     },
     "1862": {
       "batch_limit": null,
@@ -92,13 +90,13 @@
       "status_digest": "9c4fc45a49a557bb"
     },
     "1868": {
-      "batch_limit": 5,
+      "batch_limit": 2,
       "comment_id": 7444269774,
       "enqueued_at": "2026-12-05T19:46:51+00:00",
       "head": "1d577c53676016337926f9c1ad9c48fdc13a785b",
       "pr": 1868,
       "priority": 0,
-      "status_digest": "fa1eeee8b34c2259"
+      "status_digest": "933a51924a5cca51"
     },
     "1875": {
       "batch_limit": null,
@@ -116,7 +114,7 @@
       "head": "2127cf7470ada156ad9b589d7534d807c62154a2",
       "pr": 1876,
       "priority": 0,
-      "status_digest": "51abe2a6088e1642"
+      "status_digest": "0db7dd240207a24a"
     },
     "1880": {
       "batch_limit": null,
@@ -182,6 +180,6 @@
       "status_digest": "fde68b4b6586c7dc"
     }
   },
-  "next_batch": 92,
+  "next_batch": 93,
   "version": 1
 }
