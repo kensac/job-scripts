@@ -65,7 +65,8 @@ logger = logging.getLogger(__name__)
 # NOTIFY is a statement and works through one, so only the listener needs a
 # direct URL. Read here, not in core.pool, because nothing else uses it.
 LISTEN_URL_VARIABLE = "JOBTRACKER_LISTEN_DATABASE_URL"
-LISTEN_DATABASE_URL = os.environ.get(LISTEN_URL_VARIABLE, "") or pool.DATABASE_URL
+_LISTEN_URL_SET = os.environ.get("JOBTRACKER_LISTEN_DATABASE_URL", "")
+LISTEN_DATABASE_URL = _LISTEN_URL_SET or pool.DATABASE_URL
 
 # An idle stream sends a comment this often. Idle cuts in front of an API are
 # commonly 60 s (nginx's proxy_read_timeout) or 100 s (Cloudflare); a quarter
@@ -592,7 +593,7 @@ def _end_streams_on_exit(loop: asyncio.AbstractEventLoop) -> None:
 async def start() -> None:
     """Start this process's listener. Called once from the API's lifespan."""
     global _listener_task
-    source = LISTEN_URL_VARIABLE if os.environ.get(LISTEN_URL_VARIABLE) else "DATABASE_URL"
+    source = LISTEN_URL_VARIABLE if _LISTEN_URL_SET else "DATABASE_URL"
     logger.info(
         "live events: LISTEN on %s (from %s). LISTEN needs a session connection; "
         "if DATABASE_URL goes through a transaction pooler, set %s to a direct URL.",
