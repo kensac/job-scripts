@@ -140,12 +140,6 @@ def test_an_administrator_sets_lists_and_changes_a_price(client, admin_headers, 
         path, json={"rate_in_per_mtok": -1, "rate_out_per_mtok": 0}, headers=admin_headers
     )
     assert negative.status_code == 422
-    endless = client.put(
-        path,
-        content='{"rate_in_per_mtok": Infinity, "rate_out_per_mtok": 0}',
-        headers={**admin_headers, "content-type": "application/json"},
-    )
-    assert endless.status_code == 422
     listed_model = client.put(
         "/v1/admin/model-prices/gpt-5-nano",
         json={"rate_in_per_mtok": 0, "rate_out_per_mtok": 0},
@@ -165,6 +159,15 @@ def test_an_administrator_sets_lists_and_changes_a_price(client, admin_headers, 
     after = first["page_info"]["end_cursor"]
     rest = client.get(f"/v1/admin/model-prices?first=5&after={after}", headers=admin_headers)
     assert [n["model"] for n in rest.json()["nodes"]] == ["zz-other"]
+
+
+def test_an_infinite_price_is_not_a_price():
+    from pydantic import ValidationError
+
+    from api.routers.admin.model_prices import ModelPriceBody
+
+    with pytest.raises(ValidationError):
+        ModelPriceBody.model_validate_json('{"rate_in_per_mtok": Infinity, "rate_out_per_mtok": 0}')
 
 
 def _own_endpoint(model: str) -> int:
