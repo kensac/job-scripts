@@ -26,8 +26,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         default="UTC",
         value_type=Annotated[str, AfterValidator(_iana_zone)],
         help="The instance's time zone, as an IANA name (UTC, America/Chicago, Europe/Berlin). "
-        "Boards pulled once a day are pulled at daily_ingest_hour in it, an application "
-        "dated automatically gets today's date in it, and listing sites that format dates "
-        "by the reader's zone are read in it.",
+        "Boards pulled once a day are pulled at daily_ingest_hour in it; today, for an "
+        "application dated automatically, a date the extension fills and a drafted answer, "
+        "is today in it; and listing sites that format dates by the reader's zone are read "
+        "in it.",
     ),
 }

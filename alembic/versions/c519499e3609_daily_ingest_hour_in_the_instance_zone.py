@@ -48,11 +48,16 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # The hour goes back only while it still means New York time; otherwise
+    # the older code's default stands rather than an hour in another zone.
     op.execute(
         """
         INSERT INTO app_config (key, value)
-        SELECT 'daily_ingest_hour_eastern', value FROM app_config
-        WHERE key = 'daily_ingest_hour'
+        SELECT 'daily_ingest_hour_eastern', hour.value
+        FROM app_config hour
+        LEFT JOIN app_config zone ON zone.key = 'time_zone'
+        WHERE hour.key = 'daily_ingest_hour'
+          AND COALESCE(zone.value, '"America/New_York"'::jsonb) = '"America/New_York"'::jsonb
         ON CONFLICT (key) DO NOTHING
         """
     )

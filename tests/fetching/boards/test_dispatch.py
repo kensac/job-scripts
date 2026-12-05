@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime
+
 import pytest
 
 from core.fetching import boards, client
@@ -519,6 +521,18 @@ def test_an_airtable_share_is_read_in_the_zone_it_is_given(monkeypatch):
     with pytest.raises(RuntimeError):
         listings.fetch_job_postings("https://airtable.com/appX/shrY", "America/Chicago")
     assert sent[0]["x-time-zone"] == "America/Chicago"
+
+
+def test_an_airtable_date_without_an_offset_is_in_the_requested_zone():
+    from core.fetching import listings
+
+    midnight_new_york = datetime.datetime(2026, 12, 5, 5, tzinfo=datetime.UTC)
+    assert listings._parse_airtable_date("2026-12-05", "America/New_York") == int(
+        midnight_new_york.timestamp()
+    )
+    assert listings._parse_airtable_date("2026-12-05T00:00:00.000Z", "America/New_York") == int(
+        datetime.datetime(2026, 12, 5, tzinfo=datetime.UTC).timestamp()
+    )
 
 
 def test_a_nul_byte_in_a_posting_is_dropped_before_it_reaches_jsonb():

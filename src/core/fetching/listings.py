@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime
 import logging
 import re
+import zoneinfo
 from typing import Any
 from urllib.parse import unquote, urlparse
 
@@ -27,13 +28,18 @@ AIRTABLE_HEADERS = {
 }
 
 
-def _parse_airtable_date(value: Any) -> int:
+def _parse_airtable_date(value: Any, time_zone: str) -> int:
+    """A date the share states without an offset is in the zone the request
+    named, never the host's."""
     if not value:
         return 0
     try:
-        return int(datetime.datetime.fromisoformat(str(value).strip()).timestamp())
+        moment = datetime.datetime.fromisoformat(str(value).strip())
     except ValueError:
         return 0
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=zoneinfo.ZoneInfo(time_zone))
+    return int(moment.timestamp())
 
 
 def fetch_airtable_postings(url: str, time_zone: str = "UTC") -> list[JobPosting]:
@@ -84,7 +90,7 @@ def fetch_airtable_postings(url: str, time_zone: str = "UTC") -> list[JobPosting
                 url=normalize_url(raw_url),
                 terms=[],
                 active=True,
-                date_posted=_parse_airtable_date(values.get("Date")),
+                date_posted=_parse_airtable_date(values.get("Date"), time_zone),
                 raw_url=raw_url,
             )
         )

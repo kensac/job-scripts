@@ -61,11 +61,13 @@ def test_the_autofilled_date_is_today_in_the_instance_time_zone(client, user_hea
     )
     write_config("time_zone", zone)
     jid = insert_job("src-af", "https://x.test/af-zone")
+    before = datetime.datetime.now(zoneinfo.ZoneInfo(zone)).date()
     resp = client.patch(
         f"/v1/user/jobs/{jid}", json={"status": "Application Submitted"}, headers=user_headers
     )
-    local_today = datetime.datetime.now(zoneinfo.ZoneInfo(zone)).date()
-    assert resp.json()["autofilled"] == {"date_applied": local_today.isoformat()}
+    after = datetime.datetime.now(zoneinfo.ZoneInfo(zone)).date()
+    # Either side of a midnight the request may have crossed there.
+    assert resp.json()["autofilled"]["date_applied"] in {before.isoformat(), after.isoformat()}
 
 
 def test_patch_withdrawn_status_gets_no_applied_day(client, user_headers):

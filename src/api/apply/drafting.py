@@ -15,7 +15,6 @@ cached prefix.
 
 from __future__ import annotations
 
-import datetime
 import html
 import re
 from collections.abc import Mapping, Sequence
@@ -24,7 +23,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import db, user_settings
+from api import db, time_zone, user_settings
 from api.apply import background
 from api.apply.profile import Profile, load_profile
 from api.apply.writes import PURPOSE as PURPOSE
@@ -222,7 +221,7 @@ def candidate_section(c: Candidate) -> str:
     # the fall (an extension answer said so, 2026-11-29).
     parts = [
         "<candidate>",
-        f"<today>{datetime.datetime.now(datetime.UTC).date().isoformat()}</today>",
+        f"<today>{time_zone.today().isoformat()}</today>",
     ]
     profile = _profile_section(c.profile)
     if profile:

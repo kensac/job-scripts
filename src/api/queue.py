@@ -153,7 +153,9 @@ def daily_pull_anchor(now: datetime.datetime) -> datetime.datetime:
     anchor = local.replace(
         hour=int(db.get_config("daily_ingest_hour")), minute=0, second=0, microsecond=0
     )
-    if anchor > local:
+    # Compared as instants: two times in one zone compare by their wall
+    # clocks, which is wrong for an hour that a DST change skips or repeats.
+    if anchor.astimezone(datetime.UTC) > now:
         # Aware arithmetic in one zone keeps the wall-clock hour across DST.
         anchor -= datetime.timedelta(days=1)
     return anchor
