@@ -14514,6 +14514,8 @@ export interface components {
             };
             /** Bypass Sponsorship Filter */
             bypass_sponsorship_filter: boolean;
+            /** Clearance Check Enabled */
+            clearance_check_enabled: boolean;
             criteria: components["schemas"]["Criteria"];
             /** Email Digest */
             email_digest: boolean;
@@ -14564,6 +14566,8 @@ export interface components {
             };
             /** Bypass Sponsorship Filter */
             bypass_sponsorship_filter: boolean;
+            /** Clearance Check Enabled */
+            clearance_check_enabled: boolean;
             criteria: components["schemas"]["Criteria"];
             /** Email Digest */
             email_digest: boolean;
