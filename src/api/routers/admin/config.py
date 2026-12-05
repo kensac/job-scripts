@@ -53,7 +53,11 @@ def get_config(user: AuthedUser = Depends(require_admin)) -> Tunables:
     rows = db.query("SELECT key, value FROM app_config ORDER BY key")
     return Tunables(
         fleet_mode=fleet,
-        config={r["key"]: r["value"] for r in rows if r["key"] in shown},
+        config={
+            r["key"]: r["value"]
+            for r in rows
+            if fleet or not (r["key"] in CONFIG_KEYS and CONFIG_KEYS[r["key"]].fleet)
+        },
         # The whole registry entry travels: the page picks its control
         # from kind and type, files the key under section, and marks a
         # value that differs from default as changed, none of which it

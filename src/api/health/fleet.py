@@ -1,10 +1,15 @@
 """The fleet itself: who is running what, judged worker by worker and
 address by address.
 
-Every check here compares one worker or one address with the others, so on
-an instance with a single worker each is either silent or wrong. They run
-only in fleet mode (api.fleet_mode); outside it the section reports nothing,
-and alerts it opened resolve after the grace period like any other.
+Every check here judges one worker or one address apart from the rest: its
+release against theirs, its idle time beside work it could claim, its fetch
+failures against its own week, a host refusing it while others carry the
+boards. They run only in fleet mode (api.fleet_mode). On one worker a release cannot
+be mixed and an address cannot be told apart from another; a worker that
+stops claiming leaves pulls pending, which ingest_backlog reports, and a
+refused address leaves its boards failing, which the board detectors report.
+A single worker idle beside pending work of another kind goes unreported. Outside it the section reports nothing, and alerts it
+opened resolve after the grace period like any other.
 """
 
 from __future__ import annotations

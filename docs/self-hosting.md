@@ -223,7 +223,7 @@ facts about its host.
 | `JOBTRACKER_EGRESS_GROUP` | The network address the worker's requests leave from. Workers behind the same address share a value; a worker with its own address (its own machine, or its own VPN exit) gets its own. Defaults to the worker name. |
 | `JOBTRACKER_WORKER_KINDS` | Claim only these task kinds (comma separated). For a host deliberately given one job. |
 | `JOBTRACKER_WORKER_EXCLUDE_KINDS` | Claim every task kind except these. For a host that cannot do some work, such as a small machine that should not start a browser. |
-| `JOBTRACKER_TASK_SLOTS` | How many tasks the worker may run at once, at most. A fact about the host's memory; unset means one at a time. |
+| `JOBTRACKER_TASK_SLOTS` | How many tasks the worker may run at once, at most. A fact about the host's memory. In fleet mode a `worker_task_slots` entry for the worker can lower it, or set it when this is unset; with neither the worker runs one task at a time. |
 | `JOBTRACKER_INGEST_SCHEDULER` | `0` stops this worker from scheduling. Every worker schedules by default and duplicates are impossible, so this is only for a host you want to keep out of it. |
 
 **Kind lists.** Both lists can be set; the allowlist narrows and the

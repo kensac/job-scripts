@@ -1,11 +1,13 @@
 """Fleet mode: an instance runs a fleet once two workers have run side by
-side in the last week, or when fleet_mode says so. Outside it the settings
+side in the last week (each worker's heartbeat stamps peer_seen_at), or when fleet_mode says so. Outside it the settings
 that only matter for several workers leave the config page and the fleet
 detectors report nothing."""
 
 from __future__ import annotations
 
-from api import db, fleet_mode, health
+import datetime
+
+from api import db, fleet_mode, health, worker
 from api.config import CONFIG_KEYS
 from tests.config_support import write_config
 
@@ -19,7 +21,7 @@ FLEET_KEYS = {
 }
 
 
-def _worker(name: str, started: str, seen: str) -> None:
+def _peer(name: str, started: str, seen: str) -> None:
     db.execute(
         "INSERT INTO worker_status (name, started_at, last_seen) "
         f"VALUES (%s, now() - interval '{started}', now() - interval '{seen}')",
@@ -27,39 +29,69 @@ def _worker(name: str, started: str, seen: str) -> None:
     )
 
 
-def test_one_worker_is_not_a_fleet():
-    _worker("solo", "3 days", "10 seconds")
+def _beat(monkeypatch, started_ago: datetime.timedelta) -> None:
+    """This process's heartbeat, as api.worker sends it, from a run that
+    started `started_ago`. The first report inserts the row; the stamp is
+    judged on the ones after it."""
+    started = datetime.datetime.now(datetime.UTC) - started_ago
+    monkeypatch.setattr(worker, "_PROCESS_STARTED_AT", started)
+    worker._report_worker_status()
+    worker._report_worker_status()
+
+
+def _fleet_stamped(name: str) -> None:
+    db.execute(
+        "INSERT INTO worker_status (name, last_seen, peer_seen_at) VALUES (%s, now(), now())",
+        (name,),
+    )
+
+
+def test_one_worker_is_not_a_fleet(monkeypatch):
+    _beat(monkeypatch, datetime.timedelta(days=3))
     assert fleet_mode.derived() is False
 
 
-def test_two_workers_running_together_are_a_fleet():
-    _worker("a", "3 days", "10 seconds")
-    _worker("b", "1 day", "30 seconds")
+def test_a_worker_running_beside_another_stamps_the_fleet(monkeypatch):
+    _peer("other", "3 days", "10 seconds")
+    _beat(monkeypatch, datetime.timedelta(hours=1))
     assert fleet_mode.derived() is True
 
 
-def test_a_worker_replaced_under_a_new_name_is_not_a_fleet():
+def test_a_worker_replaced_under_a_new_name_is_not_a_fleet(monkeypatch):
     """A container named by its hostname comes back under a new name; the old
     row stopped beating before the new one started."""
-    _worker("container-old", "3 days", "1 hour")
-    _worker("container-new", "59 minutes", "10 seconds")
+    _peer("container-old", "3 days", "1 hour")
+    _beat(monkeypatch, datetime.timedelta(minutes=59))
     assert fleet_mode.derived() is False
 
 
+def test_a_restart_while_the_other_host_is_down_keeps_the_fleet(monkeypatch):
+    """Restarting overwrites started_at, and a roll restarts every worker; the
+    stamp is what remembers that two ran together."""
+    _peer("other", "3 days", "10 seconds")
+    _beat(monkeypatch, datetime.timedelta(hours=1))
+    db.execute("UPDATE worker_status SET last_seen = now() - interval '1 day' WHERE name = 'other'")
+    _beat(monkeypatch, datetime.timedelta(seconds=1))
+    assert fleet_mode.derived() is True
+
+
 def test_a_fleet_that_ended_more_than_a_week_ago_is_not_one_now():
-    _worker("a", "30 days", "10 seconds")
-    _worker("b", "30 days", "8 days")
+    db.execute(
+        "INSERT INTO worker_status (name, last_seen, peer_seen_at) "
+        "VALUES ('a', now(), now() - interval '8 days')"
+    )
     assert fleet_mode.derived() is False
 
 
 def test_the_setting_overrides_the_derived_fact():
-    _worker("solo", "3 days", "10 seconds")
     assert fleet_mode.active() is False
     write_config("fleet_mode", "on")
     assert fleet_mode.active() is True
-    _worker("other", "3 days", "10 seconds")
+    _fleet_stamped("a")
     write_config("fleet_mode", "off")
     assert fleet_mode.active() is False
+    write_config("fleet_mode", "auto")
+    assert fleet_mode.active() is True
 
 
 def test_the_fleet_keys_are_the_ones_marked():
@@ -96,14 +128,13 @@ def test_a_hidden_key_is_refused_and_a_shown_one_is_written(client, admin_header
 
 
 def test_the_fleet_pages_report_fleet_mode(client, admin_headers):
-    _worker("solo", "3 days", "10 seconds")
     for path, read in (
         ("/v1/admin/workers", lambda b: b["fleet_mode"]),
         ("/v1/admin/queue", lambda b: b["fleet_mode"]),
         ("/v1/admin/overview", lambda b: b["fleet"]["fleet_mode"]),
     ):
         assert read(client.get(path, headers=admin_headers).json()) is False, path
-    _worker("other", "3 days", "10 seconds")
+    _fleet_stamped("a")
     for path, read in (
         ("/v1/admin/workers", lambda b: b["fleet_mode"]),
         ("/v1/admin/queue", lambda b: b["fleet_mode"]),
