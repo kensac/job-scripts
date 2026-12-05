@@ -175,11 +175,18 @@ def _oldest_pending_age() -> float:
     return float(row["age"]) if row else 0.0
 
 
-def serve() -> None:
-    """Expose the default registry on an internal-only port (not via traefik)."""
+def serve() -> bool:
+    """Expose the default registry on JOBTRACKER_METRICS_PORT, an internal
+    port never routed to the public. Unset, nothing listens: an instance
+    without a Prometheus to read it opens no port it did not ask for. True
+    when the server started."""
+    port = os.environ.get("JOBTRACKER_METRICS_PORT", "").strip()
+    if not port:
+        return False
     TASK_QUEUE_DEPTH.set_function(_queue_depth)
     OLDEST_PENDING_AGE.set_function(_oldest_pending_age)
-    start_http_server(int(os.environ.get("JOBTRACKER_METRICS_PORT", "9091")))
+    start_http_server(int(port))
+    return True
 
 
 def instrument(app: FastAPI) -> None:
