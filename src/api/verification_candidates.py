@@ -15,6 +15,11 @@ _TITLE_SQL = (
     + screening.skips_sql("%(title_screens)s::jsonb ->> target.prompt_hash")
 )
 
+# Who reads a posting, so verification buys only what someone will see: a
+# person's enabled filter (when they can pay for it to run), a person with no
+# filter, whose board is every subscribed posting inside their criteria
+# (api.board.visibility.FULL), and a published managed board. Verification is
+# the fleet's spend, so a person without a filter needs no key of their own.
 TARGETS = f"""
 verification_targets AS (
     SELECT us.source, COALESCE(settings.criteria, '{{}}'::jsonb) AS criteria,
@@ -25,6 +30,13 @@ verification_targets AS (
     {user_settings.join("settings", "u.id")}
     WHERE {user_settings.has_own_key_sql("u.id")}
        OR u.groups && ARRAY(SELECT group_name FROM group_budgets)::text[]
+    UNION
+    SELECT us.source, COALESCE(settings.criteria, '{{}}'::jsonb), NULL::jsonb, NULL::text
+    FROM users u
+    JOIN user_source_set us ON us.user_id = u.id
+    {user_settings.join("settings", "u.id")}
+    WHERE NOT EXISTS (
+        SELECT 1 FROM user_filters filter WHERE filter.user_id = u.id AND filter.enabled)
     UNION
     SELECT source.source, board.criteria, board.title_gate, board.prompt_hash
     FROM managed_boards board
@@ -53,10 +65,12 @@ TITLE_KEY = "lower(regexp_replace(j.title, '\\s+', ' ', 'g'))"
 # that boards and filters do not keep, or whose source and title have been
 # judged often with no keep (bar a fixed sample of urls for both), or whose
 # title the occupation_words_v1 screen skips. core.volume_gate.VolumeGate says
-# why.
+# why. A target with no prompt (a person without a filter) is in no scope; the
+# IS NOT NULL keeps its NULL comparison from refusing every posting.
 _VOLUME_SKIP = (
     """
-        AND NOT (target.prompt_hash = ANY(%(volume_gate_scopes)s::text[]) AND (
+        AND NOT (target.prompt_hash IS NOT NULL
+            AND target.prompt_hash = ANY(%(volume_gate_scopes)s::text[]) AND (
             ((j.source = ANY(%(volume_gate_sources)s::text[])
               OR j.source || E'\\x1f' || """
     + TITLE_KEY

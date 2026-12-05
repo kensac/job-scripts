@@ -9,14 +9,47 @@ from tests import factories as f
 from tests.config_support import write_config
 
 
-def test_disabled_gate_preserves_subscribed_jobs_without_an_active_filter():
+def _disable() -> None:
+    db.execute(
+        "UPDATE app_config SET value = 'false' WHERE key = 'verification_reachability_gate_enabled'"
+    )
+
+
+def test_a_person_without_a_filter_reads_their_subscriptions_within_their_criteria():
+    """Their board is every subscribed posting inside their criteria
+    (api.board.visibility.FULL), and the board shows only verified postings,
+    so a gate that left them out would leave the board empty for good."""
+    _enable()
+    source, unread = f.make_source(), f.make_source()
+    user = f.make_user()
+    f.subscribe(user, source)
+    db.execute(
+        "INSERT INTO user_settings (user_id, criteria) VALUES (%s, %s)",
+        (user, db.jsonb({"max_age_days": 7})),
+    )
+    recent = f.make_job(source=source)
+    old = f.make_job(source=source)
+    db.execute("UPDATE jobs SET date_posted = current_date - 8 WHERE id = %s", (old,))
+    nobody = f.make_job(source=unread)
+    assert _reachable() == {recent}
+
+    # A person with an enabled filter reads through it, and without a key or a
+    # budget group the filter never runs, so nothing is bought for them.
+    f.make_filter(user)
+    assert _reachable() == set()
+
+    _disable()
+    assert _reachable() == {recent, old, nobody}
+
+
+def test_a_person_without_a_filter_is_in_no_volume_gate_scope():
+    _enable()
     source = f.make_source()
     user = f.make_user()
     f.subscribe(user, source)
-    job = f.make_job(source=source)
-    assert _reachable() == {job}
-    _enable()
-    assert _reachable() == set()
+    nurse = f.make_job(source=source, title="Registered Nurse")
+    _gate(["some-prompt"], occupation_titles=True)
+    assert _reachable() == {nurse}
 
 
 def test_another_personal_target_can_admit_a_job_outside_one_users_window():

@@ -356,9 +356,10 @@ fresh copy:
 
 ## Compensation source provenance
 
-`compensation_demand_gate_enabled` narrows new compensation work to current
-enabled personal-filter passes within their criteria, published managed-board
-members, and personally tracked or uploaded postings. The selector lives in
+`compensation_demand_gate_enabled` (on by default) narrows new compensation
+work to current enabled personal-filter passes within their criteria, the
+computed board of a person without a filter, published managed-board members,
+and personally tracked or uploaded postings. The selector lives in
 `api/compensation_candidates.py`; an empty machine-created `user_jobs` row is
 not personal demand. Verification and content-generation guards still apply.
 The hourly sweep discovers newly selected jobs without a backfill. Already

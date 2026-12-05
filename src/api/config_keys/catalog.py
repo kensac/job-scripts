@@ -15,12 +15,16 @@ from core.shapes import (
 )
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
+    # On by default: pay is read only for a posting someone will see. Off, every
+    # verified-open posting in the catalog is extracted, which on one person's
+    # instance is mostly postings no board shows.
     "compensation_demand_gate_enabled": ConfigKey(
         section="Catalog",
-        default=False,
+        default=True,
         value_type=bool,
         help="Extract compensation only after a posting passes an enabled personal filter, "
-        "appears on a published managed board, or is personally tracked or uploaded. "
+        "is on the board of a person without a filter, appears on a published managed "
+        "board, or is personally tracked or uploaded. "
         "Existing verification and content freshness checks still apply. "
         "Already submitted batches finish normally.",
     ),
@@ -55,13 +59,16 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "New fetches are written to object storage either way; switched off, a running move "
         "stops after its current step and inline text stays where it is.",
     ),
+    # On by default: verification is bought only for a posting some board or
+    # filter can show. Off, every eligible posting in the catalog is verified.
     "verification_reachability_gate_enabled": ConfigKey(
         section="Catalog",
-        default=False,
+        default=True,
         value_type=bool,
         help="Restrict new posting verification to jobs that can reach an entitled personal "
-        "filter or a published managed board after free date, location and enforced title gates. "
-        "Tracked and directly imported jobs remain eligible.",
+        "filter, the board of a person without a filter, or a published managed board after "
+        "free date, location and enforced title gates. Tracked and directly imported jobs "
+        "remain eligible.",
     ),
     "classify_locations_max_output_tokens": ConfigKey(
         section="Catalog",

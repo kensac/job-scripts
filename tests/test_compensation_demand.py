@@ -91,3 +91,32 @@ async def test_comp_admits_a_published_managed_board_without_personal_subscripti
     db.execute("UPDATE tasks SET status = 'done' WHERE status <> 'done'")
     await comp.PAY.handle(f.make_task("extract_comp"), {})
     assert asked == []
+
+
+@pytest.mark.asyncio
+async def test_comp_reads_the_board_of_a_person_without_a_filter(f, monkeypatch):
+    """Their board is every subscribed posting inside their criteria; pay
+    shows on it, so it is demand. A posting off the board is not."""
+    db.execute("UPDATE app_config SET value='true' WHERE key='compensation_demand_gate_enabled'")
+    user = f.make_user()
+    source = f.make_source()
+    f.subscribe(user, source)
+    shown_id, shown = f.make_ready_job(source=source)
+    _, hidden = f.make_ready_job(source=source)
+    db.execute("INSERT INTO board_visible (user_id, job_id) VALUES (%s, %s)", (user, shown_id))
+    asked = []
+
+    async def collect(task_id, shape, specs):
+        asked.extend(s.custom_id for s in specs)
+        return [], SimpleNamespace()
+
+    monkeypatch.setattr("tasks.derivations.sweep.run_batched", collect)
+    await comp.PAY.handle(f.make_task("extract_comp"), {})
+    assert asked == [shown]
+
+    # With a filter, the board is the filter's passes, read from the verdicts.
+    f.make_filter(user)
+    asked.clear()
+    db.execute("UPDATE tasks SET status = 'done' WHERE status <> 'done'")
+    await comp.PAY.handle(f.make_task("extract_comp"), {})
+    assert asked == []

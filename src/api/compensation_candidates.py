@@ -31,6 +31,12 @@ compensation_demand AS MATERIALIZED (
     WHERE verdict.status = 'passed'
     {criteria.json_sql("settings.criteria")}
     UNION
+    -- A person without a filter sees every subscribed posting inside their
+    -- criteria, which is their computed board.
+    SELECT visible.job_id FROM board_visible visible
+    WHERE NOT EXISTS (
+        SELECT 1 FROM user_filters f WHERE f.user_id = visible.user_id AND f.enabled)
+    UNION
     SELECT membership.job_id FROM managed_board_jobs membership
     JOIN managed_boards board ON board.id = membership.managed_board_id
     WHERE board.published
