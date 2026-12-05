@@ -1,4 +1,4 @@
-"""Verified object storage for parts of an uploaded file."""
+"""Verified payload storage for parts of an uploaded file."""
 
 from __future__ import annotations
 
@@ -6,8 +6,9 @@ import hashlib
 import re
 import uuid
 from dataclasses import dataclass
-from typing import Any, BinaryIO
+from typing import BinaryIO
 
+from core.payloads.backends import Objects
 from core.payloads.objects import PayloadStore, PayloadUnavailable
 
 # Bounds memory for one request or read. An upload may have any number of parts.
@@ -29,27 +30,19 @@ class BlobPart:
 class BlobPartStore:
     """Stores each received part independently and verifies every read."""
 
-    def __init__(self, client: Any, bucket: str):
-        self.client = client
-        self.bucket = bucket
+    def __init__(self, objects: Objects):
+        self.objects = objects
 
     @classmethod
     def from_env(cls) -> BlobPartStore:
-        store = PayloadStore.from_env()
-        return cls(store.client, store.bucket)
+        return cls(PayloadStore.from_env().objects)
 
     def put(self, upload_id: uuid.UUID, index: int, data: bytes) -> BlobPart:
         if index < 0 or not data or len(data) > PART_BYTES:
             raise ValueError("a part needs a nonnegative index and 1 to 1048576 bytes")
         part = BlobPart(upload_id, index, hashlib.sha256(data).hexdigest(), len(data))
         try:
-            self.client.put_object(
-                Bucket=self.bucket,
-                Key=part.key,
-                Body=data,
-                ContentType="application/octet-stream",
-                Metadata={"sha256": part.sha256},
-            )
+            self.objects.put(part.key, data, "application/octet-stream")
         except Exception as exc:
             raise PayloadUnavailable("File part upload failed") from exc
         if self.read(part) != data:
@@ -66,12 +59,7 @@ class BlobPartStore:
         ):
             raise PayloadUnavailable("Invalid file part reference")
         try:
-            response = self.client.get_object(Bucket=self.bucket, Key=part.key)
-            body = response["Body"]
-            try:
-                raw = body.read(part.size + 1)
-            finally:
-                body.close()
+            raw = self.objects.read(part.key, part.size + 1)
         except Exception as exc:
             raise PayloadUnavailable("File part unavailable") from exc
         if len(raw) != part.size or hashlib.sha256(raw).hexdigest() != part.sha256:

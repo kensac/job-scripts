@@ -15,23 +15,13 @@ from core.payloads.blob_parts import PART_BYTES, BlobPartStore
 from tasks import resume_uploads
 from tests.config_support import write_config
 from tests.factories import user_id_for_subject
+from tests.payload_store_support import MemoryObjects
 from tests.resume_support import seed_text_resume
 
 
 @pytest.fixture(autouse=True)
 def enable_verified_pdf_storage():
     write_config("resume_pdf_uploads_enabled", True)
-
-
-class FakeClient:
-    def __init__(self) -> None:
-        self.objects: dict[str, bytes] = {}
-
-    def put_object(self, **kwargs: object) -> None:
-        self.objects[str(kwargs["Key"])] = bytes(kwargs["Body"])
-
-    def get_object(self, **kwargs: object) -> dict[str, io.BytesIO]:
-        return {"Body": io.BytesIO(self.objects[str(kwargs["Key"])])}
 
 
 @pytest.mark.asyncio
@@ -46,8 +36,8 @@ async def test_large_transfer_retries_and_streams_download(
     )
     assert paused.status_code == 503
     db.execute("UPDATE app_config SET value = 'true' WHERE key = 'resume_pdf_uploads_enabled'")
-    objects = FakeClient()
-    store = BlobPartStore(objects, "test")
+    objects = MemoryObjects()
+    store = BlobPartStore(objects)
     monkeypatch.setattr(BlobPartStore, "from_env", classmethod(lambda cls: store))
     monkeypatch.setattr(
         resume_uploads,
@@ -128,8 +118,8 @@ async def test_large_transfer_retries_and_streams_download(
 async def test_failed_extraction_keeps_file_and_can_be_retried(
     client, user_headers, monkeypatch
 ) -> None:
-    objects = FakeClient()
-    store = BlobPartStore(objects, "test")
+    objects = MemoryObjects()
+    store = BlobPartStore(objects)
     monkeypatch.setattr(BlobPartStore, "from_env", classmethod(lambda cls: store))
     pdf = io.BytesIO()
     writer = PdfWriter()

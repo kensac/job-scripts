@@ -14,6 +14,7 @@ from tasks.board import in_flight_urls, submission_exclusions
 from tasks.filtering import personal_runs as filters
 from tasks.runtime import payload_recovery
 from tests.factories import make_task
+from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
 CHUNKS = task_jobs.FILTER_CHUNKS
@@ -170,9 +171,9 @@ def test_an_unreadable_chunk_list_is_held_for_payload_recovery(objects):
         '\'{"payload_recovery":{"reason":"payload_unavailable"}}\' WHERE id = %s',
         (task,),
     )
-    objects.client.fail_get = True
+    memory(objects).fail_get = True
     assert payload_recovery.retry(task, objects) == "unavailable"
-    objects.client.fail_get = False
+    memory(objects).fail_get = False
     assert payload_recovery.retry(task, objects) == "pending"
 
 
@@ -257,7 +258,7 @@ async def test_a_title_the_review_gate_screens_is_never_chunked(
 async def test_a_storage_outage_at_split_enqueues_no_chunk(set_config, f, monkeypatch, objects):
     set_config("filter_batch_chunk_size", 2)
     uid, flt, _jobs, parent = _split(f, monkeypatch, 3)
-    objects.client.fail_put = True
+    memory(objects).fail_put = True
 
     with pytest.raises(PayloadUnavailable):
         await filters._run_filters(parent, uid, [flt], batched=True)

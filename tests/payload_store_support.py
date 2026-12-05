@@ -1,6 +1,6 @@
-"""An in-memory object store for tests of what is written to payload storage.
+"""An in-memory payload store for tests of what is written to payload storage.
 
-conftest already gives every test an empty in-memory bucket behind the real
+conftest already gives every test an empty directory store behind the real
 configuration path. A test that inspects the objects, or makes the store fail,
 imports the `objects` fixture from here to hold the store the code under test
 uses.
@@ -8,39 +8,56 @@ uses.
 
 from __future__ import annotations
 
-import io
-
 import pytest
 
+from core.payloads.backends import Kind
 from core.payloads.objects import PayloadStore
 
 
-class ObjectClient:
-    """The two S3 calls the payload store makes, kept in a dict. Set fail_put
-    or fail_get to simulate an outage, or after_put to act between an upload
-    and what the caller does next."""
+class MemoryObjects:
+    """The calls a payload store makes, kept in a dict keyed by object key.
+    Set fail_put or fail_get to simulate an outage, or after_put to act
+    between an upload and what the caller does next. `gets` lists every key
+    read, in order."""
 
-    def __init__(self):
-        self.objects = {}
+    kind: Kind = "s3"
+
+    def __init__(self, bucket: str = "test-payloads"):
+        self.bucket = bucket
+        self.stored: dict[str, bytes] = {}
+        self.gets: list[str] = []
         self.fail_put = False
         self.fail_get = False
         self.after_put = lambda: None
 
-    def put_object(self, *, Bucket, Key, Body, **kwargs):
+    def put(self, key: str, raw: bytes, content_type: str) -> None:
         if self.fail_put:
             raise OSError("upload failed")
-        self.objects[Bucket, Key] = Body
+        self.stored[key] = raw
         self.after_put()
 
-    def get_object(self, *, Bucket, Key):
+    def read(self, key: str, limit: int) -> bytes:
+        self.gets.append(key)
         if self.fail_get:
             raise OSError("read failed")
-        return {"Body": io.BytesIO(self.objects[Bucket, Key])}
+        return self.stored[key][:limit]
+
+    def inventory(self) -> list[tuple[str, int]]:
+        return [(key, len(raw)) for key, raw in self.stored.items()]
+
+    def describe(self) -> str:
+        return f"memory {self.bucket}"
 
 
 @pytest.fixture
 def objects(monkeypatch) -> PayloadStore:
     """The store every PayloadStore.from_env call returns during this test."""
-    store = PayloadStore(ObjectClient(), "test-payloads")
+    store = PayloadStore(MemoryObjects())
     monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: store)
     return store
+
+
+def memory(store: PayloadStore) -> MemoryObjects:
+    """The fake behind a store this module built."""
+    assert isinstance(store.objects, MemoryObjects)
+    return store.objects

@@ -20,15 +20,8 @@ READS = re.compile(
 # Set by the code for its own children, or the operating system's, not config.
 NOT_CONFIG = {"PGOPTIONS", "USER"}
 # Read where the scan does not look: the Makefile and conftest read the local
-# databases, and payload storage builds its names from a prefix.
-READ_ELSEWHERE = {
-    "TEST_DATABASE_URL",
-    "JOBTRACKER_DEV_DATABASE_URL",
-    *(
-        f"JOBTRACKER_S3_{n}"
-        for n in ("ENDPOINT", "REGION", "BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY")
-    ),
-}
+# databases.
+READ_ELSEWHERE = {"TEST_DATABASE_URL", "JOBTRACKER_DEV_DATABASE_URL"}
 
 
 # Code that never runs with the application's environment. The merge queue

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import threading
 from collections.abc import Callable, Iterable, Mapping
@@ -12,15 +11,13 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from typing import Any
 
-lazy import boto3
-lazy from botocore.config import Config
+from core.payloads import backends
 
+# Re-exported: callers bound their upload concurrency by it.
+from core.payloads.backends import MAX_CONNECTIONS as MAX_CONNECTIONS
+from core.payloads.backends import Objects
 from core.pool import in_transaction
 
-# botocore's default connection pool size, named so callers can bound their
-# concurrency by it: a thread beyond the pool waits for a connection, and the
-# pool discards the extra connection it opens.
-MAX_CONNECTIONS = 10
 # A bundle is read whole to resolve one member, so it stays the size of the
 # largest objects this store already serves: managed-board candidate lists of
 # 7.9 to 8.6 MB per run (observability.md).
@@ -149,9 +146,15 @@ BundleCache = dict[tuple[str, int], dict[str, Any]]
 
 
 class PayloadStore:
-    def __init__(self, client: Any, bucket: str):
-        self.client = client
-        self.bucket = bucket
+    """Verified payloads over a bucket or a directory (core.payloads.backends
+    says which a process uses, and why a fleet needs the bucket)."""
+
+    def __init__(self, objects: Objects):
+        self.objects = objects
+
+    @property
+    def bucket(self) -> str:
+        return self.objects.bucket
 
     @classmethod
     def from_env(
@@ -159,39 +162,14 @@ class PayloadStore:
     ) -> PayloadStore:
         """`timeout` bounds each connect and socket read and disables retries,
         for a caller with a time budget of its own to keep."""
-        # Explicit credentials prevent an accidental fallback to another
-        # account through the SDK credential discovery chain.
-        prefix = "JOBTRACKER_S3_"
         try:
-            required = ("ENDPOINT", "REGION", "BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY")
-            if any(not os.environ[prefix + name].strip() for name in required):
-                raise ValueError("empty storage configuration")
-            client = boto3.client(
-                "s3",
-                endpoint_url=os.environ[prefix + "ENDPOINT"],
-                region_name=os.environ[prefix + "REGION"],
-                aws_access_key_id=os.environ[prefix + "ACCESS_KEY_ID"],
-                aws_secret_access_key=os.environ[prefix + "SECRET_ACCESS_KEY"],
-                config=Config(
-                    s3={"addressing_style": "path"},
-                    max_pool_connections=max_connections,
-                    connect_timeout=5 if timeout is None else timeout,
-                    read_timeout=30 if timeout is None else timeout,
-                    retries={
-                        "mode": "standard",
-                        "total_max_attempts": 3 if timeout is None else 1,
-                    },
-                ),
-            )
-            return cls(client, os.environ[prefix + "BUCKET"])
+            return cls(backends.from_env(max_connections, timeout))
         except Exception as exc:
-            raise PayloadUnavailable("Object storage configuration unavailable") from exc
+            raise PayloadUnavailable("Payload storage configuration unavailable") from exc
 
     def _put(self, raw: bytes, key: str) -> None:
         try:
-            self.client.put_object(
-                Bucket=self.bucket, Key=key, Body=raw, ContentType="application/json"
-            )
+            self.objects.put(key, raw, "application/json")
         except Exception as exc:
             raise PayloadUnavailable("Payload upload failed") from exc
 
@@ -241,12 +219,7 @@ class PayloadStore:
         if bucket != self.bucket:
             raise PayloadUnavailable("Payload reference belongs to a different bucket")
         try:
-            response = self.client.get_object(Bucket=bucket, Key=key)
-            body = response["Body"]
-            try:
-                raw = body.read(size + 1)
-            finally:
-                body.close()
+            raw = self.objects.read(key, size + 1)
             if len(raw) != size or hashlib.sha256(raw).hexdigest() != sha256:
                 raise PayloadUnavailable("Payload integrity check failed")
             return json.loads(raw)

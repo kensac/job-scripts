@@ -13,6 +13,8 @@ from core.payloads.objects import BundleMemberRef, PayloadRef, PayloadStore
 from tasks import runtime
 from tasks.derivations import embeddings
 from tests.factories import change_receipt_responses, receipt_response
+from tests.payload_store_support import memory
+from tests.payload_store_support import objects as objects
 
 
 def _spec():
@@ -290,7 +292,9 @@ def test_new_embedding_receipt_holds_only_a_verified_reference(f):
 
 
 @pytest.mark.asyncio
-async def test_storage_outage_writes_no_receipt_and_the_batch_is_collected_again(f, monkeypatch):
+async def test_storage_outage_writes_no_receipt_and_the_batch_is_collected_again(
+    f, objects, monkeypatch
+):
     from tasks.runtime.payload_recovery import retry
 
     task_id, originals = _receipt(f)
@@ -321,8 +325,7 @@ async def test_storage_outage_writes_no_receipt_and_the_batch_is_collected_again
         ], []
 
     monkeypatch.setattr(batch, "collect_finished_batches", collect)
-    client = PayloadStore.from_env().client
-    client.fail_put = True
+    memory(objects).fail_put = True
     await worker.run_once()
     task = db.query_one("SELECT status,payload FROM tasks WHERE id=%s", (task_id,))
     assert task["status"] == "failed"
@@ -332,7 +335,7 @@ async def test_storage_outage_writes_no_receipt_and_the_batch_is_collected_again
     assert db.query("SELECT 1 FROM batch_result_receipts") == []
     assert db.query("SELECT 1 FROM job_embeddings") == []
 
-    client.fail_put = False
+    memory(objects).fail_put = False
     assert retry(task_id) == "pending"
     await worker.run_once()
     assert collections == [["packed"], ["packed"]]

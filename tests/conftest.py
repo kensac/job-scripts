@@ -191,22 +191,19 @@ def _no_network_static_fetch(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _in_memory_object_storage(monkeypatch):
-    """Every paid request is frozen in object storage before submission, so any
-    test that submits needs a bucket. Each test gets an empty in-memory one
-    behind the real configuration path, and never a configured real bucket.
-    A test of storage itself passes its own store or replaces this one."""
-    import types
+def _payload_storage(monkeypatch, tmp_path):
+    """Every paid request is frozen in payload storage before submission, so
+    any test that submits needs a store. Each test gets an empty directory
+    store behind the real configuration path, and never a configured real
+    bucket. A test of storage itself passes its own store or replaces this
+    one (tests.payload_store_support)."""
+    import os
 
     import core.payloads.objects
-    from tests.payload_store_support import ObjectClient
 
-    client = ObjectClient()
-    for name in ("ENDPOINT", "REGION", "BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"):
-        monkeypatch.setenv("JOBTRACKER_S3_" + name, "test-payloads")
-    monkeypatch.setattr(
-        core.payloads.objects, "boto3", types.SimpleNamespace(client=lambda *a, **kw: client)
-    )
+    for name in [n for n in os.environ if n.startswith("JOBTRACKER_S3_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("JOBTRACKER_DATA_DIR", str(tmp_path / "payloads"))
     core.payloads.objects.forget_shared_stores()
     yield
     core.payloads.objects.forget_shared_stores()

@@ -25335,6 +25335,136 @@
         }
       }
     },
+    "/v1/admin/storage": {
+      "get": {
+        "summary": "Payload Storage",
+        "operationId": "payload_storage_v1_admin_storage_get",
+        "parameters": [
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayloadStorage"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/sources": {
       "get": {
         "summary": "Admin List Sources",
@@ -49982,6 +50112,74 @@
         ],
         "title": "Pay"
       },
+      "PayloadStorage": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "s3",
+              "filesystem",
+              "none"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "shared": {
+            "type": "boolean",
+            "title": "Shared"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "recorded": {
+            "items": {
+              "$ref": "#/components/schemas/RecordedStore"
+            },
+            "type": "array",
+            "title": "Recorded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "location",
+          "shared",
+          "problem",
+          "recorded"
+        ],
+        "title": "PayloadStorage",
+        "description": "`kind` is what this api process opened from its environment (each\nworker opens its own, and core.payloads.stores refuses one that\ndisagrees). `shared` says whether workers on other hosts can use it:\na bucket can be, a directory cannot, so an instance on a directory runs\nevery process on one machine. `problem` is why the store could not be\nopened, when it is configured and could not be; null otherwise."
+      },
       "PendingKind": {
         "properties": {
           "kind": {
@@ -55301,6 +55499,45 @@
           "training"
         ],
         "title": "Recommendations"
+      },
+      "RecordedStore": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "s3",
+              "filesystem"
+            ],
+            "title": "Kind"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "moved_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "location",
+          "moved_to"
+        ],
+        "title": "RecordedStore"
       },
       "RefineBody": {
         "properties": {

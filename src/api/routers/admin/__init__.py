@@ -32,6 +32,7 @@ from api.routers.admin import (
     queries,
     review_gates,
     sources,
+    storage,
 )
 from api.routers.admin.shared import require_admin
 
@@ -51,5 +52,6 @@ router.include_router(review_gates.router)
 router.include_router(data_flow.router)
 router.include_router(job_list_feedback.router)
 router.include_router(overview.router)
+router.include_router(storage.router)
 
 __all__ = ["require_admin", "router"]

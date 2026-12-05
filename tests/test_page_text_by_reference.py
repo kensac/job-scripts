@@ -12,6 +12,7 @@ from core import page_fetches, store
 from core.filters import build_custom_input
 from core.payloads.objects import PayloadUnavailable
 from tasks.derivations import compensation
+from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
 TEXT = "Senior engineer. Build the data platform. " * 20
@@ -40,7 +41,7 @@ def test_a_held_fetch_reads_as_its_text_through_every_helper(f, objects):
 
 def test_a_link_that_cannot_be_read_fails_instead_of_reading_empty(f, objects):
     f.make_fetch(URL, content=TEXT)
-    objects.client.objects.clear()
+    memory(objects).stored.clear()
     with pytest.raises(PayloadUnavailable):
         store.get_content(URL)
 

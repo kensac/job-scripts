@@ -11,6 +11,7 @@ from api import db
 from core.payloads.listings import COLUMNS, resolve
 from core.payloads.objects import PayloadStore, PayloadUnavailable, payload_digest
 from tests.listings_support import LISTED, LONG_RAW, LONG_TEXT, ingest_listed, row_versions
+from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
 POSTING = dataclasses.replace(LISTED[0], description=LONG_TEXT, raw=LONG_RAW)
@@ -64,7 +65,7 @@ def test_a_reference_that_reads_something_else_fails_closed(monkeypatch, f, obje
     with pytest.raises(PayloadUnavailable):
         resolve([_row(POSTING.url)])
 
-    objects.client.objects.clear()
+    memory(objects).stored.clear()
     with pytest.raises(PayloadUnavailable):
         resolve([_row(POSTING.url)])
 
@@ -116,7 +117,7 @@ def _listing_objects(objects) -> dict:
             "WHERE content_object IS NOT NULL"
         )
     }
-    return {key: raw for key, raw in objects.client.objects.items() if key[1] not in pages}
+    return {key: raw for key, raw in memory(objects).stored.items() if key not in pages}
 
 
 def _referenced(url: str) -> tuple[bool, bool]:
@@ -153,14 +154,14 @@ def test_a_repull_of_identical_content_uploads_and_writes_nothing(monkeypatch, f
     f.make_source("acme")
     _pull(monkeypatch, f, [POSTING, LISTED[1]])
     before = row_versions()
-    stored = dict(objects.client.objects)
+    stored = dict(memory(objects).stored)
     assert len(_listing_objects(objects)) == 1
 
     _pull(monkeypatch, f, [POSTING, LISTED[1]])
     _pull(monkeypatch, f, [dataclasses.replace(POSTING, description=""), LISTED[1]])
 
     assert row_versions() == before
-    assert objects.client.objects == stored
+    assert memory(objects).stored == stored
 
 
 def test_a_changed_raw_record_uploads_only_itself(monkeypatch, f, objects):
@@ -185,7 +186,7 @@ def test_a_storage_outage_keeps_the_pull_inline_and_the_next_pull_moves_it(monke
     pull says how many, and nothing is left half moved: the next pull that
     lists the row moves it, and the backfill reaches any it never lists."""
     f.make_source("acme")
-    objects.client.fail_put = True
+    memory(objects).fail_put = True
 
     progress = _pull(monkeypatch, f, [POSTING, LISTED[1]])
 
@@ -196,7 +197,7 @@ def test_a_storage_outage_keeps_the_pull_inline_and_the_next_pull_moves_it(monke
     assert (row["description"], row["raw"]) == (LONG_TEXT, LONG_RAW)
     assert db.query_one("SELECT count(*) AS n FROM jobs WHERE source = 'acme'")["n"] == 2
 
-    objects.client.fail_put = False
+    memory(objects).fail_put = False
     progress = _pull(monkeypatch, f, [POSTING, LISTED[1]])
 
     assert progress["listings_inline"] == 0
@@ -209,9 +210,9 @@ def test_a_pull_without_text_leaves_an_inline_description_for_the_backfill(monke
     """Nothing in hand to compare it with, so the stored text stays where it
     is; the raw record beside it moves."""
     f.make_source("acme")
-    objects.client.fail_put = True
+    memory(objects).fail_put = True
     _pull(monkeypatch, f, [POSTING])
-    objects.client.fail_put = False
+    memory(objects).fail_put = False
 
     _pull(monkeypatch, f, [dataclasses.replace(POSTING, description="")])
 
