@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Job Tracker Apply connection preview</title><link rel="stylesheet" href="../../extension/public/panel.css"><style>html{background:#d9d6d2}body{margin:24px}#frame{display:inline-block;width:480px;box-shadow:0 8px 30px #0003}</style></head><body><div id="frame"><div id="root"></div></div><script type="module">
+// The extension's connection page with every extension call replaced.
+// ?pairing=<id> as a setup page opens it, with ?host=<instance URL> the pending
+// request; ?current=<instance URL> the existing connection (?paired=1 by token);
+// ?deny=1 refuses the host permission; ?refuse=1 has the instance refuse the token.
+import { mountOptions } from '../../extension/.output/options-preview.js';
+const q = new URLSearchParams(location.search);
+const log = (entry) => { const all = JSON.parse(document.body.dataset.calls || '[]'); all.push(entry); document.body.dataset.calls = JSON.stringify(all); };
+let current = q.get('current');
+let paired = q.has('paired');
+const bridge = {
+  params: { pairing: q.get('pairing') },
+  async send(msg) {
+    log(msg);
+    if (msg.action === 'get') return { ok: true, url: current, paired, headers: {}, preset: null };
+    if (msg.action === 'pending') return q.get('host') ? { ok: true, url: q.get('host') } : { ok: false, error: 'This request has expired. Choose Pair again on the setup page.' };
+    if (msg.action === 'confirm' || msg.action === 'connect') {
+      if (q.has('refuse')) return { ok: false, error: 'tracker.example refused this access token. Create a new one on its Set up the extension page.' };
+      current = msg.url || q.get('host'); paired = true; return { ok: true, url: current };
+    }
+    if (msg.action === 'forget') { current = null; paired = false; return { ok: true }; }
+    return { ok: true };
+  },
+  requestPermission: async (pattern) => { log({ permission: pattern }); return !q.has('deny'); },
+  openTab: (url) => { document.body.dataset.openedTab = url; },
+  close: () => { document.body.dataset.closed = 'true'; },
+  theme: async () => null,
+};
+mountOptions(document.getElementById('root'), bridge);
+</script></body></html>

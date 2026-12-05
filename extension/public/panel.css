@@ -385,3 +385,15 @@
 @media (prefers-reduced-motion: no-preference) {
   #jt-apply:not(.dragging) { transition: transform 160ms ease, opacity 160ms ease; }
 }
+
+/* The connection page (options.html) is the popup's frame at a page's width. */
+#jt-apply.connect-page { width: auto; min-height: 100vh; }
+#jt-apply .connect-page .body > * + *, #jt-apply :is(.connect-form, .connect-confirm, .connect-done) > * + * { margin-top: 10px; }
+#jt-apply .connect-form input { display: block; width: 100%; margin-top: 4px; padding: 9px 10px; border: 1px solid var(--x-smoke); border-radius: 7px; color: var(--x-ink); background: var(--x-card); font: inherit; font-size: 13px; }
+#jt-apply .connect-form > button, #jt-apply .connect-actions > button { width: 100%; }
+#jt-apply .connect-actions { display: grid; gap: 8px; margin-top: 14px; }
+#jt-apply .connect-url code { overflow-wrap: anywhere; font-size: 12px; }
+#jt-apply .header-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 8px; }
+#jt-apply .header-row input { margin: 0; }
+#jt-apply .connect-headers > button { width: 100%; margin-top: 8px; }
+#jt-apply .connect-headers input, #jt-apply .connect-form input { display: block; width: 100%; padding: 9px 10px; border: 1px solid var(--x-smoke); border-radius: 7px; color: var(--x-ink); background: var(--x-card); font: inherit; font-size: 13px; }
