@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, JsonValue
 
-from api import db, scoping
+from api import db, fleet_mode, scoping
 from api.auth import AuthedUser
 from api.config import CONFIG_KEYS
 from api.problem import refuse
@@ -30,23 +30,34 @@ class Tunable(BaseModel):
     default: JsonValue
     help: str
     choices: list[str]
+    # Shown only in fleet mode; the page may file these apart.
+    fleet: bool
 
 
 class Tunables(BaseModel):
     """The stored values beside the registry that describes them, both keyed
     by the config key. `config` holds only keys app_config has a row for;
     `keys` holds every key the registry declares, which is what lets the page
-    render one it has never seen."""
+    render one it has never seen. Outside fleet mode (`fleet_mode` false) the
+    keys that matter only to several workers are left out of both."""
 
     config: dict[str, JsonValue]
     keys: dict[str, Tunable]
+    fleet_mode: bool
 
 
 @router.get("/config")
 def get_config(user: AuthedUser = Depends(require_admin)) -> Tunables:
+    fleet = fleet_mode.active()
+    shown = {key: spec for key, spec in CONFIG_KEYS.items() if fleet or not spec.fleet}
     rows = db.query("SELECT key, value FROM app_config ORDER BY key")
     return Tunables(
-        config={r["key"]: r["value"] for r in rows},
+        fleet_mode=fleet,
+        config={
+            r["key"]: r["value"]
+            for r in rows
+            if fleet or not (r["key"] in CONFIG_KEYS and CONFIG_KEYS[r["key"]].fleet)
+        },
         # The whole registry entry travels: the page picks its control
         # from kind and type, files the key under section, and marks a
         # value that differs from default as changed, none of which it
@@ -59,8 +70,9 @@ def get_config(user: AuthedUser = Depends(require_admin)) -> Tunables:
                 default=spec.default,
                 help=spec.help,
                 choices=list(spec.choices),
+                fleet=spec.fleet,
             )
-            for key, spec in CONFIG_KEYS.items()
+            for key, spec in shown.items()
         },
     )
 
@@ -160,6 +172,12 @@ def put_config(
     spec = CONFIG_KEYS.get(key)
     if spec is None:
         raise refuse(400, "UNKNOWN_KEY", f"key must be one of {sorted(CONFIG_KEYS)}")
+    if spec.fleet and not fleet_mode.active():
+        raise refuse(
+            409,
+            "FLEET_ONLY",
+            f"{key} applies only to a fleet of workers; set fleet_mode to on to change it",
+        )
     try:
         value = spec.validate(body.value)
     except ValueError as exc:

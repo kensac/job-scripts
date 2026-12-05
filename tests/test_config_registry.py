@@ -9,7 +9,9 @@ from api import db
 from api.config import CONFIG_KEYS
 
 
-def test_every_key_is_served_with_its_type_help_and_choices(client, admin_headers):
+def test_every_key_is_served_with_its_type_help_and_choices(client, admin_headers, set_config):
+    # Fleet mode serves every key; tests/test_fleet_mode.py covers the rest.
+    set_config("fleet_mode", "on")
     body = client.get("/v1/admin/config", headers=admin_headers).json()
     assert set(body["keys"]) == set(CONFIG_KEYS)
     for key, spec in body["keys"].items():
@@ -30,6 +32,7 @@ def test_every_key_is_served_with_its_type_help_and_choices(client, admin_header
         "default": 4,
         "help": CONFIG_KEYS["batch_straggler_hours"].help,
         "choices": [],
+        "fleet": False,
     }
 
 
