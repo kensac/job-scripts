@@ -10,15 +10,24 @@ from __future__ import annotations
 import datetime
 
 from core.answers import VERIFICATION_REQUEST
-from core.batch import BATCH_TOKEN_BUDGET, BATCH_WAVE_CONCURRENCY
 from core.providers.spec import StructuredOutput
 from core.routing import Evidence, TaskShape
 
+# The default per-cycle size of every hourly sweep that pays per item, sized for
+# one person on one machine. Measured on production over the 28 days to
+# 2026-12-05, on the 45 boards of the starter catalog that production also
+# pulls: 257 new postings a day (p90 438, at most 470), at most 277 in one hour,
+# and 16,287 listed at once, which is what a first pull brings. 500
+# covers the largest hour with room and clears a first pull, newest first, in
+# about 33 cycles; the cost gates send each sweep a fraction of that. A larger
+# catalog raises the row (production ran 1,100 to 10,000 at 18,658 new postings
+# a day across 6,507 boards).
+ONE_PERSON_PER_CYCLE = 500
+
 # --- compensation extraction ---
 
-# Default for comp_extract_per_cycle: ~6.5k tokens/spec against 1.8M/wave (~276/wave)
-# across BATCH_WAVE_CONCURRENCY concurrent waves.
-EXTRACT_COMP_PER_CYCLE = 1100
+# Default for comp_extract_per_cycle.
+EXTRACT_COMP_PER_CYCLE = ONE_PERSON_PER_CYCLE
 
 
 COMP_TASK = TaskShape(
@@ -51,9 +60,8 @@ _REQUIREMENTS_EFFORT_PREFERENCE = ("none", "minimal", "low")
 # 2000 leaves headroom so responses do not truncate mid-JSON and re-queue.
 REQUIREMENTS_MAX_OUTPUT_TOKENS = 2000
 
-# Default for requirements_extract_per_cycle: ~3,304 estimated tokens/spec
-# against 1.8M BATCH_TOKEN_BUDGET (~545/wave) x 4 waves = 2,179.
-EXTRACT_REQUIREMENTS_PER_CYCLE = 2179
+# Default for requirements_extract_per_cycle.
+EXTRACT_REQUIREMENTS_PER_CYCLE = ONE_PERSON_PER_CYCLE
 
 
 REQUIREMENTS_TASK = TaskShape(
@@ -132,9 +140,10 @@ REQUIREMENTS_TASK = TaskShape(
 
 # --- location classification ---
 
-# Default for classify_locations_per_cycle. Strings are short, so the whole backlog
-# (8,735 distinct strings on 2026-09-04) fits one cycle.
-CLASSIFY_LOCATIONS_PER_CYCLE = 10000
+# Default for classify_locations_per_cycle, in distinct strings. The starter
+# catalog's postings name 1,835 distinct locations at once and about 8 new ones
+# a day (at most 18; 2026-12-05), so a first pull clears in four cycles.
+CLASSIFY_LOCATIONS_PER_CYCLE = ONE_PERSON_PER_CYCLE
 
 LOCATIONS_TASK = TaskShape(
     purpose="locations",
@@ -191,10 +200,10 @@ _CLASSIFY_EFFORT_PREFERENCE = ("none", "minimal", "low")
 # The schema's few short fields with no reasoning; a smaller cap truncates the JSON.
 CLASSIFY_MAX_TOKENS = 400
 
-# Default for mail_classify_per_cycle, sized to fill BATCH_WAVE_CONCURRENCY waves.
-# Measured from ai_batches.est_tokens (270 batches, 89,413 requests, 2026-09-02 to 09-13).
-CLASSIFY_SPEC_EST_TOKENS = 2162
-CLASSIFY_PER_CYCLE = BATCH_WAVE_CONCURRENCY * BATCH_TOKEN_BUDGET // CLASSIFY_SPEC_EST_TOKENS
+# Default for mail_classify_per_cycle. The owner's mailbox received 75 messages a
+# day over the 28 days to 2026-12-05 (at most 325), so one cycle holds the
+# busiest day, and an imported mailbox of 70,338 messages clears in six days.
+CLASSIFY_PER_CYCLE = ONE_PERSON_PER_CYCLE
 
 
 def _classify_task(model: str, purpose: str, label: str) -> TaskShape:

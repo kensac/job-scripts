@@ -19,6 +19,14 @@ seen running together in the last week, or the `fleet_mode` key), GET
 applies. The health detectors that compare one worker or address with the
 others live in `api.health.fleet` under the same switch.
 
+Every key has a tier. A basic key is what a person running one instance
+turns: a switch, a schedule, an access policy, the spend controls. An
+advanced key (`tier="advanced"`) tunes how much work a cycle does or how
+spend is routed, so its default must already be right for one person on one
+machine: every per-cycle size and batch chunk size is advanced. GET
+`/admin/config` serves the tier with each key so the page can file the
+advanced ones apart; reads and writes are the same in both tiers.
+
 Read the persisted value at the point of use. A host-specific deployment fact
 that the admin UI does not turn belongs in the host environment instead. Which
 task kinds a host claims is one: `JOBTRACKER_WORKER_KINDS` (allowlist) or

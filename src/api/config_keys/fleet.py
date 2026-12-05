@@ -89,6 +89,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # more chunks; the size bounds how much work one lost worker takes with it.
     "filter_chunk_size": ConfigKey(
         section="Fleet",
+        tier="advanced",
         default=100,
         value_type=PositiveInt,
         help="Checks per chunk when a live filter run or a re-verification sweep is split "
@@ -96,6 +97,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     "filter_batch_chunk_size": ConfigKey(
         section="Fleet",
+        tier="advanced",
         default=500,
         value_type=PositiveInt,
         help="Postings per chunk when a scheduled filter run is split across the fleet. "

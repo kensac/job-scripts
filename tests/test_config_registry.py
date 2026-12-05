@@ -33,7 +33,29 @@ def test_every_key_is_served_with_its_type_help_and_choices(client, admin_header
         "help": CONFIG_KEYS["batch_straggler_hours"].help,
         "choices": [],
         "fleet": False,
+        "tier": "basic",
     }
+    assert body["keys"]["verify_new_per_cycle"]["tier"] == "advanced"
+
+
+def test_every_per_cycle_size_is_advanced_and_sized_for_one_machine():
+    """A size tunes how much work a cycle does; its default must already be
+    right for one person on one machine, so the basic page never shows it.
+    A fleet-sized default (production ran 1,100 to 10,000) would spend a
+    fresh instance's first hours draining what nobody asked for."""
+    sizes = {key: spec for key, spec in CONFIG_KEYS.items() if key.endswith("_per_cycle")}
+    assert {"verify_new_per_cycle", "comp_extract_per_cycle"} <= set(sizes)
+    assert {key for key, spec in sizes.items() if spec.tier != "advanced"} == set()
+    paid = (
+        "verify_new_per_cycle",
+        "classify_locations_per_cycle",
+        "comp_extract_per_cycle",
+        "requirements_extract_per_cycle",
+        "mail_classify_per_cycle",
+        "application_drafts_per_cycle",
+    )
+    defaults = {key: CONFIG_KEYS[key].default for key in paid}
+    assert {k: v for k, v in defaults.items() if not isinstance(v, int) or v > 500} == {}
 
 
 def test_every_key_is_filed_under_a_named_section():

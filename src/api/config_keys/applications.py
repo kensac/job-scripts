@@ -15,13 +15,16 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "for lifecycle expiry and enough capacity. Existing resumes remain readable while off.",
     ),
     # The hourly application sweep, per person: how many unread forms it
-    # reads (one request each to the ATS, under the host budget; 1,307
-    # readable postings were on the board on 2026-09-06, so the first pass
-    # takes a working day at this rate and the ATSs see a trickle) and how
-    # many missing drafts it batches (about $0.0005 each on luna).
+    # reads (one request each to the ATS, under the host budget) and how many
+    # missing drafts it batches. Sized on the owner's board over the 28 days
+    # to 2026-12-05: about 37 forms read a day (at most 116) and 197 answers
+    # drafted in all, so 50 of each holds the busiest day within three cycles
+    # and the ATSs see a trickle. A first pass over a large board (1,307
+    # readable postings on 2026-09-06) takes about a day.
     "application_form_reads_per_cycle": ConfigKey(
         section="Applications",
-        default=150,
+        tier="advanced",
+        default=50,
         value_type=PositiveInt,
         help="Application forms the hourly sweep reads per person per cycle, newest postings "
         "first, one request each to the ATS under the host budget.",
@@ -63,7 +66,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     "application_drafts_per_cycle": ConfigKey(
         section="Applications",
-        default=500,
+        tier="advanced",
+        default=50,
         value_type=PositiveInt,
         help="Missing application answers the hourly sweep drafts per person per cycle, in one "
         "half-price batch; about $0.0005 each on the sanctioned model.",

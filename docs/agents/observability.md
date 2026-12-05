@@ -341,10 +341,13 @@ per-sweep cost both read it through `configured_shape`, so a change reaches
 both on the next cycle. A handler that caps from anything else makes the page
 price a sweep that is not running. The shape's declared `per_cycle` is the row's seeded default,
 and its derivation stays beside it in `core.shapes`.
-A cap sized to fill the batch waves is computed from `core.batch`'s
-`BATCH_TOKEN_BUDGET` and `BATCH_WAVE_CONCURRENCY` over a spec size measured
-from `ai_batches.est_tokens / requests`, which is the estimate that chunks
-the waves, not the billed input.
+**A default is sized for one person on one machine**
+(`core.shapes.ONE_PERSON_PER_CYCLE`, measured on the starter catalog's boards),
+and every per-cycle size is an advanced setting. A larger catalog raises the
+row; the most a cycle can usefully send is what fills the concurrent batch
+waves (`core.batch`'s `BATCH_TOKEN_BUDGET` times `BATCH_WAVE_CONCURRENCY`
+over the spec's estimate from `ai_batches.est_tokens / requests`), since more
+only waits in the provider's queue.
 
 Batched work parks rather than holding a worker. Scheduled filter and draft
 work can still run live when its key/provider path does not use batches.
@@ -687,10 +690,11 @@ per cycle (`application_form_reads_per_cycle`), skipping a host whose slot
 is closed rather than waiting on it; opens a row for every paragraph
 question; and drafts every row without a draft in one half-price batch
 (`application_drafts_per_cycle`). It never re-drafts: the button does that.
-Sized 2026-09-06 against Kanishk's board: 2,614 visible postings, 1,307 on
-readable hosts, about one form in three with a real question, about 13 new
-postings a day; the first pass is under a dollar and the steady state is
-cents.
+Sized against the owner's board: 2,614 visible postings, 1,307 on readable
+hosts and about 13 new postings a day on 2026-09-06; about 37 forms read a
+day (at most 116) over the 28 days to 2026-12-05. Fifty of each a cycle holds
+the busiest day within three cycles; the first pass is under a dollar and the
+steady state is cents.
 
 ## Assisted apply
 
