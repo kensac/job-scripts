@@ -229,6 +229,8 @@ export function TrackerShell({
         nav={nav}
         brand="Job Tracker"
         rootHref="/"
+        // An administrator's way across to the admin; nobody else has one.
+        exit={isAdmin ? { href: '/admin', label: 'Admin' } : undefined}
         storageKey="job-tracker:rail"
         defaultEyebrow="Tracker"
         banner={

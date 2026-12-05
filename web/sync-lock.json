@@ -8,6 +8,10 @@
       "from": "app/(jobs)/job-tracker/(app)/preferences/page.tsx",
       "sha256": "504ae4d37dda7b1c0f457c02fcbe8ddebb11f94188cab58000249d85b929382f"
     },
+    "app/(tracker)/components/shell.tsx": {
+      "from": "app/(jobs)/job-tracker/components/shell.tsx",
+      "sha256": "c17c743541c501e3576bc709450c1590588e72cacca3b376711929901463d1e4"
+    },
     "app/(tracker)/unsubscribe/page.tsx": {
       "from": "app/(jobs)/job-tracker/unsubscribe/page.tsx",
       "sha256": "021bb942a91f2555a130ea22c0947c664bd3eee837491fcb05f60ea37479adc5"
