@@ -147,10 +147,12 @@ def test_a_call_with_no_tokens_is_not_a_row(f):
 
 
 def test_model_calls_has_one_writer():
-    src = pathlib.Path(__file__).resolve().parents[1] / "src"
+    root = pathlib.Path(__file__).resolve().parents[1]
+    trees = (root / "src", root / "tools" / "evaluation")
     writers = [
-        p.relative_to(src).as_posix()
-        for p in src.rglob("*.py")
+        p.relative_to(root).as_posix()
+        for tree in trees
+        for p in tree.rglob("*.py")
         if "INSERT INTO model_calls" in p.read_text()
     ]
-    assert writers == ["api/model_calls.py"]
+    assert writers == ["src/api/model_calls.py"]
