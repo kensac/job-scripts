@@ -265,13 +265,15 @@ To run your own instance, see [docs/self-hosting.md](docs/self-hosting.md):
 one machine with `docker compose up -d`.
 
 Images build for amd64 and arm64 via GitHub Actions to
-`ghcr.io/kensac/job-scripts`. A release is a tag `vX.Y.Z` on main, and
-its image is tagged `vX.Y.Z`, `vX.Y` and `vX` (from v1); every main commit is tagged
-`sha-<short>` and `main`. Each release also carries the browser extension
-built from its commit as `job-tracker-apply.zip`
+`ghcr.io/kensac/job-scripts`. A release is a tag `vX.Y.Z` on main
+([docs/releasing.md](docs/releasing.md)); its image is tagged `vX.Y.Z`, and
+`vX` while it is the newest release of that major (from v1). Every main
+commit is tagged `sha-<short>` and `edge`. Each release also carries the
+browser extension built from its commit as `job-tracker-apply.zip`
 (`.github/workflows/release-extension.yml`); the newest is at
-`releases/latest/download/job-tracker-apply.zip` under the repository. Pin a release tag, or a digest, rather than a
-rolling tag. Which build `latest` names is set in
+`releases/latest/download/job-tracker-apply.zip` under the repository. Pin
+a release, or a digest, rather than a rolling tag. Which build `latest`
+names is set in
 `.github/workflows/build-push-ghcr.yml`: today the newest main build, and
 the newest release once the repository variable `LATEST_FOLLOWS_RELEASES` is
 `true`. `deploy/Dockerfile` bundles Chromium for
