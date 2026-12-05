@@ -852,15 +852,13 @@ Lever's /apply, Greenhouse's two hosts and its embed url.
 **A board row change is an event too.** Every write to a board row, from
 the board's own patch or the extension's submit, ends in `_write_board_row`
 and publishes `{"type": "board_row", job_id, status, date_applied,
-hidden}` on the person's channel. A status written at submit time is not a
+hidden}` on the person's feed. A status written at submit time is not a
 task, so the task events never carried it and the board waited for a
 reload to move the row; a view holding the board moves or drops the row on
 this event and refreshes its counts. A bulk patch publishes once for the
 whole selection, `{"type": "board_rows", job_ids, status, date_applied,
-hidden}`: the publish is a synchronous post on the request path, and the
-bulk endpoint exists so a 6,000-row selection is one request, not 6,000
-posts (measured 2026-09-08: about 5 ms each when Centrifugo is healthy, 2
-seconds each when it is not).
+hidden}`, so a 6,000-row selection stays one request and one event rather
+than 6,000.
 
 ## Observability
 
@@ -905,9 +903,12 @@ paths, bearer-authenticated with the same project key.
 
 **A view that is the product of a task reloads on the task's event, matched
 by subject, and reads in-flight work from the server.** Every change to a
-task's state is published to `jobtracker:tasks` and, for a task with a
-`user_id`, to `jobtracker:user.<id>`, carrying the kind, the status and the
-subject (`job_id`, `filter_id`, `source`). A page matches "a task of this
+task's state is published to the admin feed (`GET /v1/admin/events`) and,
+for a task with a `user_id`, to that person's feed (`GET /v1/events`),
+carrying the kind, the status and the subject (`job_id`, `filter_id`,
+`source`). The feeds are server-sent events driven by Postgres
+notifications; `api.live_events` states what a client reads and when it
+must re-read. A page matches "a task of this
 kind about my subject reached a terminal state" from the event alone; it
 does not match on a task id it remembered from its own request, because
 that memory is gone on reload and never existed in another tab. For the

@@ -75,6 +75,16 @@ OLDEST_PENDING_AGE = Gauge(
     "jobtracker_oldest_pending_task_age_seconds",
     "Age of the oldest pending task (SLO signal: growing = fleet behind)",
 )
+# The live feeds of this API process (api.live_events): streams open now, and
+# streams ended because their reader stopped reading while events queued.
+LIVE_STREAMS = Gauge(
+    "jobtracker_live_streams",
+    "Live event streams open in this process",
+)
+LIVE_STREAMS_CUT = Counter(
+    "jobtracker_live_streams_cut_total",
+    "Live event streams ended because the reader fell too far behind",
+)
 TASK_DURATION = Histogram(
     "jobtracker_task_duration_seconds",
     "Task wall time by kind",

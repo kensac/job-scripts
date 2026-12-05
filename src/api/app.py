@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
-from api import ai_pause, db, metrics, telemetry
+from api import ai_pause, db, live_events, metrics, telemetry
 from api.ai import access as ai_access
 from api.auth import require_user
 from api.board import visibility
@@ -31,6 +31,7 @@ from api.routers import (
     filters,
     gmail,
     jobs,
+    live,
     mail,
     public_job_list_feedback,
     public_job_lists,
@@ -67,7 +68,9 @@ async def _lifespan(app: FastAPI):
     metrics.serve()
     telemetry.init("jobtracker-api")
     _warm_admin_pages()
+    await live_events.start()
     yield
+    await live_events.stop()
     telemetry.shutdown()
 
 
@@ -198,6 +201,7 @@ app.include_router(mail.router, prefix="/v1", responses=REFUSALS)
 app.include_router(resolve.router, prefix="/v1", responses=REFUSALS)
 app.include_router(filter_insights.router, prefix="/v1", responses=REFUSALS)
 app.include_router(gmail.router, prefix="/v1", responses=REFUSALS)
+app.include_router(live.router, prefix="/v1", responses=REFUSALS)
 metrics.instrument(app)
 # At import, before the middleware stack is built: the instrumentation takes a
 # lazy tracer that starts producing spans once telemetry.init() sets the
