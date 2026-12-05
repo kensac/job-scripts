@@ -269,7 +269,8 @@ the newest release once the repository variable `LATEST_FOLLOWS_RELEASES` is
 pages that need a browser. The api container runs `uvicorn api.app:app` and
 each worker runs `python -m api.worker`. Healthcheck:
 `python -m api.healthcheck`. See
-[docs/agents/deployment.md](docs/agents/deployment.md).
+[docs/agents/deployment.md](docs/agents/deployment.md). Running workers on more than
+one host is in [docs/self-hosting.md](docs/self-hosting.md), "Running a fleet".
 
 ## License
 

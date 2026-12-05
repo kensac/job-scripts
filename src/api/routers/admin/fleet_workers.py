@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db, health
+from api import db, fleet_mode, health
 from api.auth import AuthedUser
 from api.fetching import REPORTED_BROWSER
 from api.problem import refuse
@@ -50,7 +50,11 @@ class FleetWorker(BaseModel):
 
 
 class FleetWorkers(BaseModel):
+    """`fleet_mode` is api.fleet_mode.active(): the page is about several
+    workers, and an instance running one may leave it out of its navigation."""
+
     rows: list[FleetWorker]
+    fleet_mode: bool
 
 
 @router.get("/workers")
@@ -84,7 +88,7 @@ def list_workers(user: AuthedUser = Depends(require_admin)) -> FleetWorkers:
         """,
         {"fresh": health.WORKER_FRESH},
     )
-    return FleetWorkers(rows=rows)
+    return FleetWorkers(rows=rows, fleet_mode=fleet_mode.active())
 
 
 class WorkerForgotten(BaseModel):
@@ -159,11 +163,14 @@ class WorkerHeartbeat(BaseModel):
 
 
 class QueueSummary(BaseModel):
+    """`fleet_mode` as on FleetWorkers."""
+
     hours: int
     pending: list[PendingKind]
     in_flight: list[RunningTask]
     throughput: list[ThroughputBucket]
     workers: list[WorkerHeartbeat]
+    fleet_mode: bool
 
 
 @router.get("/queue")
@@ -174,6 +181,7 @@ def queue_summary(hours: int = 6, user: AuthedUser = Depends(require_admin)) -> 
     hours = max(1, min(hours, SUMMARY_MAX_HOURS))
     return QueueSummary(
         hours=hours,
+        fleet_mode=fleet_mode.active(),
         pending=db.query_as(
             PendingKind,
             """

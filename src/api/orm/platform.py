@@ -307,6 +307,11 @@ class WorkerStatus(Base):
     # (api.fetching.browser_available).
     browser: Mapped[bool | None] = mapped_column(Boolean)
     browser_release: Mapped[str | None] = mapped_column(Text)
+    # The last beat at which another worker had been running beside this one
+    # for a while (api.worker), the evidence api.fleet_mode reads. Kept across
+    # restarts, which overwrite started_at, so a roll or one host going down
+    # does not erase that the instance runs a fleet.
+    peer_seen_at: Mapped[datetime.datetime | None] = mapped_column()
 
 
 class PayloadStoreRecord(Base):

@@ -1,7 +1,8 @@
 """Data-health detectors, their shared vocabulary, and alert recording.
 
 `detect` runs the source, board, queue, fleet, silent-task, mail, and provider
-money detectors separately. A failure in one detector becomes its own finding and does not
+money detectors separately. The fleet section reports only in fleet mode
+(api.fleet_mode). A failure in one detector becomes its own finding and does not
 stop the others. This package re-exports the health API used by callers.
 """
 
@@ -106,9 +107,9 @@ _OWNERS = {
     "source_feed_empty": "_detect_boards",
     "source_pattern_admits_all": "_detect_boards",
     "source_pattern_excludes_all": "_detect_boards",
-    "worker_fetches_failing": "_detect_boards",
+    "worker_fetches_failing": "_detect_fleet",
     "resolver_bypassed": "_detect_sources",
-    "queue_stalled": "_detect_queue",
+    "queue_stalled": "_detect_fleet",
     "ingest_backlog": "_detect_queue",
     "fleet_mixed_release": "_detect_fleet",
     "sweep_did_nothing": "_detect_silent",
@@ -116,7 +117,7 @@ _OWNERS = {
     "task_progress_stalled": "_detect_silent",
     "task_kind_failing": "_detect_silent",
     "task_requeued_forever": "_detect_silent",
-    "address_blocked_by_host": "_detect_silent",
+    "address_blocked_by_host": "_detect_fleet",
     "alerts_unnotified": "_detect_silent",
     "mail_pointer_stale": "_detect_mail",
     "openai_balance_low": "_detect_openai_money",
