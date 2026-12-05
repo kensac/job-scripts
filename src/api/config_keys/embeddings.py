@@ -23,8 +23,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "are off until a model is set. Changing the model embeds every posting again, and "
         "nothing is compared across models. document_prefix is put before every text, for a "
         'model trained with one (nomic-embed-text\'s "search_document: "); chunk_chars is the '
-        "longest piece of a posting sent at once, within the model's window. A url may be "
-        "left blank when workers name their own llama-servers (JOBTRACKER_EMBEDDING_URLS). "
+        "longest piece of a posting sent at once, within the model's window. With no url, "
+        "only workers that name their own llama-servers (JOBTRACKER_EMBEDDING_URLS) embed, "
+        "and those servers must serve this model. "
         "Calls are priced as model calls: a model no provider datasheet lists is priced "
         "under model prices.",
     ),

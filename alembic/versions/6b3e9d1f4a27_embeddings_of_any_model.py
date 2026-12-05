@@ -15,7 +15,9 @@ EXCLUSIVE lock. Neither column has an index.
 embedding_models records each model's width and document prefix from its
 first vectors (tasks.derivations.posting_embeddings.storage.register), so a
 model that answers another width, or a prefix changed under the same name,
-is refused rather than mixed with what is stored.
+is refused rather than mixed with what is stored. The model the fleet has
+embedded with until now is recorded here, and named as the endpoint, when
+its vectors are held.
 
 The paid sweep's and the fleet sweep's settings go: embed_postings_per_cycle
 (the sweep is removed) and local_embedding_enabled (an endpoint with no model
@@ -57,6 +59,27 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.CheckConstraint("dimensions > 0", name="ck_embedding_models_dimensions"),
+    )
+    # What the fleet's sweep has embedded with until now: nomic-embed-text-v1.5,
+    # 768 wide, every text after its "search_document: " prefix (the removed
+    # core.derivations.local_embeddings). Recorded, and set as the endpoint
+    # when there is none yet, so an instance holding those vectors keeps
+    # embedding and reading them as before, through the llama-servers its
+    # workers name (an endpoint with no url), and a setting that disagrees
+    # with them is refused rather than mixed in.
+    op.execute(
+        "INSERT INTO embedding_models (model, dimensions, document_prefix) "
+        "SELECT 'nomic-embed-text-v1.5', 768, 'search_document: ' "
+        "WHERE EXISTS (SELECT 1 FROM posting_embeddings "
+        "WHERE model = 'nomic-embed-text-v1.5')"
+    )
+    op.execute(
+        "INSERT INTO app_config (key, value) "
+        "SELECT 'embedding_endpoint', jsonb_build_object('url', '', "
+        "'model', 'nomic-embed-text-v1.5', 'document_prefix', 'search_document: ', "
+        "'chunk_chars', 6000) "
+        "WHERE EXISTS (SELECT 1 FROM embedding_models) "
+        "ON CONFLICT (key) DO NOTHING"
     )
     op.execute(
         "INSERT INTO app_config (key, value) "

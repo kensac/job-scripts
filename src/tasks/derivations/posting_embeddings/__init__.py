@@ -114,13 +114,16 @@ def _walk_start(model: str) -> int:
 
 
 def _servers(endpoint: Endpoint) -> tuple[dict[str, servers.Server], list[str]]:
-    """What this host embeds through, asked afresh: the llama-servers it
-    names that answer (and those that do not), or else the endpoint."""
+    """What this host embeds through, asked afresh: the endpoint when it has
+    a url, or else the llama-servers this host names that answer (and those
+    that do not). An endpoint url always wins, so a host's llama-servers,
+    which serve whatever model they were started with, never embed under the
+    name of a model set for an endpoint."""
+    if endpoint.base:
+        return {endpoint.base: servers.endpoint_server(endpoint)}, []
     urls = server_urls()
     if urls:
         return servers.answering(urls, endpoint.document_prefix)
-    if endpoint.base:
-        return {endpoint.base: servers.endpoint_server(endpoint)}, []
     raise EmbeddingUnavailable(
         "no embedding endpoint: set its url, or JOBTRACKER_EMBEDDING_URLS on this host"
     )

@@ -304,19 +304,22 @@ def _schedule_applications(cycle: str, day: str, ai_on: bool) -> None:
 
 def _schedule_embeddings_and_ranking(cycle: str, day: str, ai_on: bool) -> None:
     """Postings embedded, the tech scope, and each person's For you ranking.
-    None of it while postings cannot be embedded (no endpoint model, or no
-    worker that can embed with it: api.embedding_settings.unavailable), and
-    no kind no live worker claims, so nothing waits on a worker that will
-    never come."""
+    None of it while there are no embeddings to read (no endpoint model, or
+    one never embedded with that no worker can embed with:
+    api.embedding_settings.unavailable), and no kind no live worker claims,
+    so nothing waits on a worker that will never come."""
     if embedding_settings.unavailable() is not None:
         return
     claimed = embedding_settings.claimable(
         [EMBED, "train_tech_scope", "score_tech_scope", "train_taste", "rank_for_you"]
     )
     # Postings embedded with the instance's model (tasks.derivations.
-    # posting_embeddings), which a paid endpoint charges for, so not while AI
-    # is paused. Two runs would select the same postings.
-    if ai_on and EMBED in claimed and not _task_in_flight(EMBED):
+    # posting_embeddings). Through an endpoint, which may charge, not while
+    # AI is paused; through the fleet's own llama-servers (no endpoint url)
+    # it costs nothing, so the pause leaves it running. Two runs would
+    # select the same postings.
+    paid = bool(embedding_settings.endpoint().base)
+    if (ai_on or not paid) and EMBED in claimed and not _task_in_flight(EMBED):
         enqueue(EMBED, {"cycle": cycle}, dedupe_key=f"embed-postings:{cycle}")
     # The tech scope (tasks.tech_scope): its model refitted once a day on the
     # day's recent postings, and the postings new or changed since scoped

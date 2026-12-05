@@ -2,8 +2,10 @@
 
 For you and the tech scope rank postings by what their text reads like, which
 is their embeddings (core.derivations.embeddings). Until an endpoint's model is
-set and a worker can embed with it, both are off, nothing that would wait on
-embeddings is scheduled, and the pages that show them say why (`unavailable`).
+set, and has vectors or a worker that can make them, both are off, nothing
+that would wait on embeddings is scheduled, and the pages that show them say
+why (`unavailable`). Each kind is scheduled only while a live worker claims
+it (`claimable`).
 
 A worker embeds through the endpoint's url, or through the llama-servers its
 host names (JOBTRACKER_EMBEDDING_URLS, core.derivations.llama_servers): the
@@ -76,9 +78,15 @@ def claimable(kinds: list[str]) -> set[str]:
 
 
 def unavailable() -> str | None:
-    """Why postings cannot be embedded now, or None when they can."""
-    if not endpoint().model:
+    """Why there are no embeddings to read, or None when there are or will
+    be: no model is set, or the model has never been embedded with
+    (embedding_models) and no live worker can embed with it. A model that
+    has vectors stays available while its workers restart or roll."""
+    model = endpoint().model
+    if not model:
         return UNSET
+    if db.query_one("SELECT 1 FROM embedding_models WHERE model = %s", (model,)):
+        return None
     if not claimable([KIND]):
         return NO_WORKER
     return None

@@ -68,12 +68,14 @@ def register(endpoint: Endpoint, widths: set[int]) -> None:
 
 
 def store(endpoint: Endpoint, rows: list[dict[str, Any]], calls: list[model_calls.Call]) -> int:
-    """Records the requests that made `rows`, then upserts the vectors, never
+    """Records the requests that made `rows`, then (refused when the model
+    disagrees with its record, `register`) upserts the vectors, never
     over one of the same model computed from a newer page. A vector of
     another model is replaced whatever its page: the endpoint's model is the
     one every reader compares."""
-    register(endpoint, {row["width"] for row in rows})
+    # The requests were made whatever becomes of their vectors.
     model_calls.record(calls)
+    register(endpoint, {row["width"] for row in rows})
     return db.execute_count(
         """
         INSERT INTO posting_embeddings

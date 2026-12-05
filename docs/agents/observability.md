@@ -1056,18 +1056,24 @@ with its key in `JOBTRACKER_EMBEDDING_API_KEY`. Similar postings, the tech
 scope and For you read it.
 
 **Nothing waits on embeddings that cannot be made.** Until the endpoint names
-a model and a live worker can embed with it (`embedding_settings.unavailable`),
-For you and the similar-postings routes answer with the reason (`unavailable`,
-409 `EMBEDDINGS_OFF`), and the schedule enqueues none of the embedding, scope
-or taste kinds. Each kind is also enqueued only while a live worker claims it
-(`embedding_settings.claimable`, read from `worker_status`).
+a model that has vectors (`embedding_models`) or that a live worker can embed
+with (`embedding_settings.unavailable`), For you and the similar-postings
+routes answer with the reason (`unavailable`, 409 `EMBEDDINGS_OFF`), and the
+schedule enqueues none of the embedding, scope or taste kinds. A model with
+vectors stays readable while its workers restart. Each kind is also enqueued
+only while a live worker claims it (`embedding_settings.claimable`, read from
+`worker_status`).
 
-**A host embeds through what it can reach** (`claims.excluded_kinds`). A host
-naming llama-servers in `JOBTRACKER_EMBEDDING_URLS` embeds through them
+**A host embeds through what it can reach** (`claims.excluded_kinds`). With
+an endpoint url, every host embeds through it. With none, a host naming
+llama-servers in `JOBTRACKER_EMBEDDING_URLS` embeds through them
 (`core.derivations.llama_servers`, whose docstring carries the judged
-comparison that chose the live model); a host lends its GPU and CPU as two
-servers. Other hosts embed through the endpoint's url. A host with neither
-excludes the kind and reports so, so no denylist has to name it. Requests in
+comparison that chose the live model), which must serve the endpoint's
+model; a host lends its GPU and CPU as two servers. A host with neither
+excludes the kind and reports so, so no denylist has to name it. A paused
+instance (`ai_paused`) stops embedding through an endpoint, which may
+charge, and not through the fleet's own servers. A server answering 503 or
+429 hands its postings back for the next batch. Requests in
 flight per llama-server are the slots it reports (`/props`, `-np`); an
 endpoint takes `ENDPOINT_SLOTS`.
 

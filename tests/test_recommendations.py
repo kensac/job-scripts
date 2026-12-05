@@ -87,6 +87,12 @@ def test_with_a_model_no_worker_can_embed_with_the_page_says_why(client, admin_h
     )
     body = client.get("/v1/user/recommendations", headers=admin_headers).json()
     assert body["unavailable"] == embedding_settings.NO_WORKER
+    # A model with vectors stays readable while its workers are away.
+    db.execute(
+        "INSERT INTO embedding_models (model, dimensions, document_prefix) VALUES ('m', 2, '')"
+    )
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert body["unavailable"] is None
 
 
 def test_another_models_vectors_are_not_ranked_or_compared(client, admin_headers, f):

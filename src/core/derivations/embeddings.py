@@ -116,8 +116,15 @@ def call(
     being there (ServerUnreachable) and everything else."""
     try:
         response = session.request(method, url, timeout=(CONNECT_SECONDS, read_seconds), **kwargs)
-        if response.status_code == HTTPStatus.SERVICE_UNAVAILABLE:
-            raise ServerUnreachable(f"embedding server {url} is not ready")
+        # Not ready, or a rate limit: the server pushing back says nothing
+        # about the posting, which goes back to wait for the next batch.
+        if response.status_code in (
+            HTTPStatus.SERVICE_UNAVAILABLE,
+            HTTPStatus.TOO_MANY_REQUESTS,
+        ):
+            raise ServerUnreachable(
+                f"embedding server {url} is not taking requests ({response.status_code})"
+            )
         response.raise_for_status()
         return response.json()
     except (requests.ConnectionError, requests.exceptions.ChunkedEncodingError) as exc:

@@ -133,8 +133,15 @@ class TestSchedule:
         assert "train_tech_scope" not in kinds
         assert {"embed_postings", "score_tech_scope"} <= kinds
 
-    def test_a_pause_stops_embedding_and_not_the_ranking(self, set_config, embeddings_on):
+    def test_a_pause_stops_embedding_through_an_endpoint_and_not_the_ranking(
+        self, set_config, embeddings_on
+    ):
         set_config("ai_paused", True)
         kinds = _scheduled()
         assert "embed_postings" not in kinds
         assert {"train_tech_scope", "score_tech_scope"} <= kinds
+
+    def test_a_pause_leaves_the_fleets_own_servers_embedding(self, set_config, embeddings_on):
+        set_config("ai_paused", True)
+        set_config("embedding_endpoint", {"url": "", "model": "m"})
+        assert "embed_postings" in _scheduled()

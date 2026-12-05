@@ -1,10 +1,10 @@
 """Posting embeddings from llama.cpp servers a fleet runs itself.
 
-A worker that names servers in JOBTRACKER_EMBEDDING_URLS (llama.cpp's
-`llama-server --embedding`, a comma list of server roots) embeds through them
-instead of the instance's endpoint: its own GPU and CPU, and servers on other
-machines on a private network, such as a laptop that serves only while its
-owner is not using it. They serve the instance endpoint's model
+While the instance's endpoint has no url, a worker that names servers in
+JOBTRACKER_EMBEDDING_URLS (llama.cpp's `llama-server --embedding`, a comma
+list of server roots) embeds through them: its own GPU and CPU, and servers
+on other machines on a private network, such as a laptop that serves only
+while its owner is not using it. They must serve the endpoint's model
 (core.derivations.embeddings.Endpoint), which names every vector they make.
 A server that cannot be reached is ServerUnreachable, which the sweep treats
 as absent rather than as a failed posting.

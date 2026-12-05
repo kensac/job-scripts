@@ -1046,4 +1046,38 @@ def test_a_model_that_changes_width_or_prefix_under_its_name_is_refused(f, monke
     with pytest.raises(shared.EmbeddingUnavailable, match="name the model differently"):
         _endpoint_run(monkeypatch, FakeEndpoint(width=8))
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (second,)) is None
-    assert db.query_one("SELECT count(*) AS n FROM model_calls")["n"] == 1
+    # The refused requests were still made, and are in the ledger.
+    assert db.query_one("SELECT count(*) AS n FROM model_calls")["n"] == 3
+
+
+def test_an_endpoint_url_wins_over_a_hosts_llama_servers(f, monkeypatch, set_config):
+    """llama-servers serve whatever they were started with, so they never
+    embed under the name of a model set for an endpoint."""
+    _, url = f.make_ready_job(content=CONTENT)
+    _endpoint(set_config)
+    monkeypatch.setenv(URLS_ENV, "http://emb-a")
+    server = FakeEndpoint()
+    monkeypatch.setattr(posting_embeddings.servers, "_session", lambda: server)
+    asyncio.run(
+        posting_embeddings.handle_embed_postings(
+            make_task(posting_embeddings.KIND, status="running"), {}
+        )
+    )
+    assert len(server.bodies) == 1
+    assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (url,))
+
+
+def test_a_rate_limited_endpoint_hands_its_postings_back(f, monkeypatch, set_config):
+    _, url = f.make_ready_job(content=CONTENT)
+    _endpoint(set_config)
+
+    class Limited(FakeEndpoint):
+        def request(self, method, url, timeout, json=None, headers=None, **kwargs):
+            return _Response({}, status_code=429)
+
+    monkeypatch.delenv(URLS_ENV, raising=False)
+    monkeypatch.setattr(posting_embeddings.servers, "_session", Limited)
+    counts = _direct(set_config, 2000)
+    assert counts["failed"] == 0 and counts["written"] == 0
+    assert counts["unreachable"] == ["http://emb.test/v1"]
+    assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (url,)) is None
