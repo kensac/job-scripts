@@ -104,12 +104,6 @@ const REQUESTS = [
   ['/api/job-lists', '/api/v1/public/job-lists'],
 ]
 
-/** Links out of the job apps into the portfolio site, which this app does
- *  not have: its home is the tracker. Applied before PAGES, so the
- *  portfolio's own /admin (an app picker) is not mistaken for this app's
- *  admin surface. */
-const SITE = [['href="/admin"', 'href="/"']]
-
 const ALIASES = [
   ['app/(jobs)/job-tracker/', 'app/(tracker)/'],
   ['app/(jobs)/job-scripts/', 'app/admin/'],
@@ -124,8 +118,6 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
 export function transform(text) {
   let out = text
   for (const [from, to] of ALIASES) out = out.split(from).join(to)
-
-  for (const [from, to] of SITE) out = out.split(from).join(to)
 
   let usesBase = false
   for (const [from, to] of REQUESTS) {
@@ -153,14 +145,40 @@ export function transform(text) {
   }
 
   // An absolute URL built from the page's own origin, and a cookie's
-  // path, are outside what Next prefixes: they gain the base path too.
+  // path, are outside what Next prefixes: they gain the base path too. A
+  // quoted cookie string becomes a template literal so the base path is
+  // interpolated rather than written out as text.
+  const surfaces = PAGES.map(([from]) => escapeRe(from)).join('|')
+  for (const q of ["'", '"']) {
+    const re = new RegExp(
+      `${q}([^${q}\\n\`]*path=)(${surfaces})([^${q}\\n\`]*)${q}`,
+      'g',
+    )
+    out = out.replace(re, (_, head, path, tail) => {
+      usesBase = true
+      return (
+        '`' + head.replace(/\$\{/g, '\\${') + '${BASE_PATH}' + path + tail + '`'
+      )
+    })
+  }
+  const prefixes = [...REQUESTS, ...PAGES].map(([from]) => from)
   for (const lead of ['${window.location.origin}', 'path=']) {
-    for (const [from] of PAGES) {
+    for (const from of prefixes) {
       if (out.includes(lead + from)) {
         out = out.split(lead + from).join(lead + '${BASE_PATH}' + from)
         usesBase = true
       }
     }
+  }
+
+  // A request path after an interpolation or a host is still a request:
+  // it moves like one, and only its prefix changes here.
+  for (const [from, to] of REQUESTS) {
+    const re = new RegExp(
+      `(\\}|https?://[^/'"\`\\s]+)${escapeRe(from)}(?=[/?#'"\`$])`,
+      'g',
+    )
+    out = out.replace(re, (_, lead) => lead + to)
   }
 
   for (const [from, to] of PAGES) {
@@ -295,6 +313,7 @@ async function check(portfolio) {
   for (const [src, dst] of files) {
     accounted.add(dst)
     const text = await mirrored(portfolio, src, dst)
+    if (lock.own.includes(dst)) continue
     const adapted = lock.adapted[dst]
     if (adapted) {
       if (adapted.from !== src) continue

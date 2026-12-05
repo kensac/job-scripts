@@ -1,6 +1,9 @@
-import 'server-only'
 import { PostHog } from 'posthog-node'
-import { POSTHOG_KEY, posthogServerHost, RELEASE } from './telemetry/config'
+import {
+  posthogServerHost,
+  posthogServerKey,
+  RELEASE,
+} from './telemetry/config'
 
 /**
  * Server-side error capture, present only when PostHog is configured
@@ -11,10 +14,11 @@ import { POSTHOG_KEY, posthogServerHost, RELEASE } from './telemetry/config'
 let client: PostHog | null = null
 
 export function getPostHogServer(): PostHog | null {
-  if (!POSTHOG_KEY) return null
+  const key = posthogServerKey()
+  if (!key) return null
   if (!client) {
     const host = posthogServerHost()
-    client = new PostHog(POSTHOG_KEY, {
+    client = new PostHog(key, {
       ...(host ? { host } : {}),
       // A long-running server, so batching would be safe; flushing each
       // event keeps an error from waiting on a batch that a restart loses.

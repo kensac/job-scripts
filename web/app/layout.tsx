@@ -9,12 +9,16 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 }
 
-const PUBLIC_URL = process.env.JOBTRACKER_PUBLIC_URL
-
-export const metadata: Metadata = {
-  ...(PUBLIC_URL ? { metadataBase: new URL(PUBLIC_URL) } : {}),
-  title: 'Job Tracker',
-  robots: { index: false, follow: false },
+/** Read when a page renders, not when the module loads, so a container
+ *  takes the instance URL from its environment. A page prerendered at
+ *  build carries the build's value until it next revalidates. */
+export function generateMetadata(): Metadata {
+  const publicUrl = process.env.JOBTRACKER_PUBLIC_URL
+  return {
+    ...(publicUrl ? { metadataBase: new URL(publicUrl) } : {}),
+    title: 'Job Tracker',
+    robots: { index: false, follow: false },
+  }
 }
 
 /**

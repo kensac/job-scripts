@@ -93,8 +93,24 @@ describe('transform', () => {
       transform('/** served at `/api/job-lists/*` */\nconst a = 1\n'),
     ).not.toContain(IMPORT)
   })
+})
 
-  it("sends the portfolio's own app picker to this app's home", () => {
-    expect(transform('<Btn href="/admin">')).toBe('<Btn href="/">')
+describe('transform, paths after a lead', () => {
+  it('moves a request after the page origin as a request, with the base path', () => {
+    expect(
+      transform('const u = `${window.location.origin}/job-tracker/api/user/x`'),
+    ).toContain('`${window.location.origin}${BASE_PATH}/api/v1/user/x`')
+  })
+
+  it('moves a request after an absolute host as a request', () => {
+    expect(transform("'http://localhost/job-scripts/api/jobs?first=1'")).toBe(
+      "'http://localhost/admin/api/jobs?first=1'",
+    )
+  })
+
+  it('makes a quoted cookie path a template, so the base path is read', () => {
+    const out = transform("document.cookie = 'rail=1; path=/job-scripts'")
+    expect(out).toContain('document.cookie = `rail=1; path=${BASE_PATH}/admin`')
+    expect(out).toContain("import { BASE_PATH } from '@/lib/base-path'")
   })
 })

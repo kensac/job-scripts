@@ -40,7 +40,6 @@ import {
   Workflow,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Btn } from './controls'
 
 const RAIL: RailItem[] = [
   // Each entry names its section. The rail draws a divider where the
@@ -327,6 +326,7 @@ export function RailShell({
   storageKey,
   defaultEyebrow,
   banner,
+  exit,
   children,
 }: {
   nav: RailItem[]
@@ -340,6 +340,9 @@ export function RailShell({
   defaultEyebrow: string
   /** Full-width notice rendered above the page content. */
   banner?: ReactNode
+  /** The way out of this app to the other one, at the rail's foot and the
+   *  strip's start. Absent, the app has nowhere else to go and draws none. */
+  exit?: RailExit
   children: ReactNode
 }) {
   const pathname = usePathname()
@@ -376,6 +379,7 @@ export function RailShell({
         isActive={isActive}
         themeMeta={themeMeta}
         cycleTheme={cycleTheme}
+        exit={exit}
       />
       <PhoneStrip
         nav={nav}
@@ -384,6 +388,7 @@ export function RailShell({
         isActive={isActive}
         themeMeta={themeMeta}
         cycleTheme={cycleTheme}
+        exit={exit}
       />
 
       <main className="x-main transition-[padding] duration-200">
@@ -454,12 +459,15 @@ function SectionNav({
   )
 }
 
+export type RailExit = { href: string; label: string }
+
 type RailNavProps = {
   nav: RailItem[]
   brand: string
   isActive: (href: string) => boolean
   themeMeta: (typeof THEME_META)[ThemePref]
   cycleTheme: () => void
+  exit?: RailExit
 }
 
 /** The desktop rail: brand, nav entries in sections, and the theme,
@@ -473,6 +481,7 @@ function DesktopRail({
   isActive,
   themeMeta,
   cycleTheme,
+  exit,
 }: RailNavProps & {
   brandNote?: ReactNode
   expanded: boolean
@@ -573,10 +582,19 @@ function DesktopRail({
             <PanelLeftOpen className="h-[17px] w-[17px]" strokeWidth={1.5} />
           )}
         </button>
-        <Link href="/" title="Back to Apps" className={railControl}>
-          <ArrowLeft className="h-[17px] w-[17px] shrink-0" strokeWidth={1.5} />
-          {expanded && <span>Apps</span>}
-        </Link>
+        {exit && (
+          <Link
+            href={exit.href}
+            title={`Back to ${exit.label}`}
+            className={railControl}
+          >
+            <ArrowLeft
+              className="h-[17px] w-[17px] shrink-0"
+              strokeWidth={1.5}
+            />
+            {expanded && <span>{exit.label}</span>}
+          </Link>
+        )}
       </div>
     </nav>
   )
@@ -604,6 +622,7 @@ function PhoneStrip({
   isActive,
   themeMeta,
   cycleTheme,
+  exit,
 }: RailNavProps & { activeHref: string | null }) {
   // The phone strip is wider than the phone (the admin's is 793px at
   // 390), so on every page past the eighth icon the current page was
@@ -622,19 +641,23 @@ function PhoneStrip({
       aria-label={brand}
       className="sticky top-0 z-30 flex gap-1 overflow-x-auto border-b border-[var(--x-hair)] bg-[var(--x-rail)] px-3 py-2 md:hidden"
     >
-      <Link
-        href="/"
-        title="Back to Apps"
-        aria-label="Back to Apps"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-[var(--x-slate)]"
-      >
-        <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={1.5} />
-      </Link>
-      {/* Leaving is not navigating within, so the two do not sit flush. */}
-      <span
-        aria-hidden
-        className="mx-1 my-1 w-px shrink-0 self-stretch bg-[var(--x-smoke)]"
-      />
+      {exit && (
+        <>
+          <Link
+            href={exit.href}
+            title={`Back to ${exit.label}`}
+            aria-label={`Back to ${exit.label}`}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-[var(--x-slate)]"
+          >
+            <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={1.5} />
+          </Link>
+          {/* Leaving is not navigating within, so the two do not sit flush. */}
+          <span
+            aria-hidden
+            className="mx-1 my-1 w-px shrink-0 self-stretch bg-[var(--x-smoke)]"
+          />
+        </>
+      )}
       {nav.map(({ href, label, icon: Icon }) => (
         <Link
           key={href}
@@ -664,50 +687,13 @@ function PhoneStrip({
   )
 }
 
-/**
- * The screen a signed-in visitor gets when their groups do not admit them
- * to this app.
- *
- * It shipped twice, as one bare sentence each, in two different design
- * systems (the admin's used the site's zinc tokens and no `.rampx`, so
- * it painted the site's ground behind an app that had already resolved
- * its own theme). More to the point it was a dead end: the sentence said
- * to sign out and back in, and the page offered neither, on a route the
- * visitor cannot leave by any in-app control because the shell that
- * carries them never renders. An error message that names the remedy has
- * to also hand it over.
- */
-export function AccessDenied({ app }: { app: string }) {
-  return (
-    <div className="rampx flex min-h-screen items-center justify-center bg-[var(--x-canvas)] p-8">
-      <div className="max-w-md text-center">
-        <h1 className="text-[22px] leading-tight font-light tracking-[-0.02em] text-[var(--x-ink)]">
-          You do not have access to {app}
-        </h1>
-        <p className="mt-3 text-sm text-[var(--x-slate)]">
-          Your account is signed in, but it is not in a group this app admits.
-          If you were given access just now, sign out and back in so the new
-          permissions reach your session.
-        </p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-          <Btn href="/" variant="primary">
-            Go to your apps
-          </Btn>
-          <Btn href="/" variant="outline">
-            Back to the site
-          </Btn>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <RailShell
       nav={RAIL}
       brand="Job AI Audit"
       rootHref="/admin"
+      exit={{ href: '/', label: 'Tracker' }}
       storageKey="job-scripts:rail"
       defaultEyebrow="Monitor"
     >

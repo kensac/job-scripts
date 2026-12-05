@@ -12,6 +12,11 @@ work, until the portfolio copy is retired.** A change made in one copy only
 is half-built: the other copy keeps the old behaviour while looking current,
 and nothing but this rule catches it.
 
+This is a deliberate, temporary exception to deleting duplication: the
+owner keeps the portfolio copy running while this one takes over its
+deployment (#1836). It ends when that deployment serves this app and the
+portfolio copy is deleted; this file and `scripts/sync.mjs` go with it.
+
 ## What may differ
 
 Every file here that came from the portfolio is one of:
@@ -29,7 +34,10 @@ Every file here that came from the portfolio is one of:
 - **Own.** No portfolio counterpart (the API proxy, the identity modules,
   telemetry, the scaffold).
 
-`sync-lock.json` lists the adapted and own files.
+`sync-lock.json` lists the adapted files, and the own files that sit inside
+a directory the portfolio also has (`app/admin/`, `app/(tracker)/`,
+`app/lists/`, `lib/jobs/`, `lib/centrifugo/`). A file outside those
+directories is this app's own by where it is.
 
 ## Checking drift
 
@@ -42,7 +50,8 @@ npm run sync -- check ../../personal-portfolio
 
 It reports a mirrored file that differs, a portfolio file with no copy here,
 an adapted file whose portfolio source changed since it was adapted, and a
-file here that is none of the three. It exits non-zero on any of them.
+file in a shared directory that is none of the three. It exits non-zero on
+any of them.
 
 To bring a portfolio change across:
 
