@@ -80,6 +80,33 @@ export default defineContentScript({
   },
 });
 `);
+// The bridge to a Job Tracker's setup page (runtime/instance-bridge.ts): every
+// https page and the person's own machine, where an instance can be before
+// the extension is connected to it. It does nothing on a page without the
+// setup page's meta tag. A plain-http instance elsewhere gets it registered
+// at connect time (background/connection.js), from this same file.
+expected.set("instance-bridge.content.ts", `// Built by scripts/entrypoints.mjs.
+import { defineContentScript } from "wxt/utils/define-content-script";
+import { bridgeSetupPage } from "../runtime/instance-bridge";
+import { toWorker } from "../runtime/worker";
+export default defineContentScript({
+  matches: ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  runAt: "document_idle",
+  main() {
+    bridgeSetupPage({
+      send: message => toWorker(message),
+      onChanged(callback) {
+        const listener = (message: { kind?: string; outcome?: "paired" | "declined"; error?: string }) => {
+          if (message?.kind === "instance-changed") callback();
+          else if (message?.kind === "instance-paired" && message.outcome) callback({ outcome: message.outcome, ...(message.error ? { error: message.error } : {}) });
+        };
+        chrome.runtime.onMessage.addListener(listener);
+        return () => chrome.runtime.onMessage.removeListener(listener);
+      },
+    });
+  },
+});
+`);
 for (const file of await readdir(entries)) {
   if (file.endsWith(".content.ts") && !expected.has(file)) await unlink(path.join(entries, file));
 }

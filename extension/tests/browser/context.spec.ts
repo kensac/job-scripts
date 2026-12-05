@@ -23,7 +23,21 @@ test("an ended session is said when the panel opens, with a sign-in link", async
   await page.goto(preview + "&context=signin");
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("Your Job Tracker session has ended.");
-  await expect(alert.getByRole("link", { name: "Sign in to Job Tracker" })).toHaveAttribute("href", "https://www.kanishksachdev.com/job-tracker");
+  await expect(alert.getByRole("link", { name: "Sign in to Job Tracker" })).toHaveAttribute("href", "https://tracker.example");
+  await expect(page.getByText(/Could not read your profile/)).toHaveCount(0);
+});
+
+test("a refused access token says to reconnect when the panel opens, linking the setup page", async ({ page }) => {
+  await page.goto(preview + "&context=reconnect");
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("no longer accepts this extension's access token");
+  await expect(alert.getByRole("link", { name: "Reconnect on the Set up the extension page" })).toHaveAttribute("href", "https://tracker.example/extension");
+  await expect(page.getByText(/Could not read your profile/)).toHaveCount(0);
+});
+
+test("an extension paired with nothing says how to pair when the panel opens", async ({ page }) => {
+  await page.goto(preview + "&context=unconnected");
+  await expect(page.getByRole("alert")).toContainText("Not connected to a Job Tracker.");
   await expect(page.getByText(/Could not read your profile/)).toHaveCount(0);
 });
 

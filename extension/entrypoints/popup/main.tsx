@@ -6,6 +6,7 @@ const bridge: PopupBridge = {
   activeTab: async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0] ?? null,
   shortcuts: async () => (await chrome.commands.getAll()).map((c) => ({ name: c.name || "", shortcut: c.shortcut || "" })),
   openTab: (url) => { void chrome.tabs.create({ url }); window.close(); },
+  openOptions: () => { void chrome.runtime.openOptionsPage(); window.close(); },
   close: () => window.close(),
   theme: async () => {
     const { theme } = await chrome.storage.local.get("theme");

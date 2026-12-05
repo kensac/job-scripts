@@ -1,4 +1,4 @@
-import { escapeHtml } from "./panel-markup.js";
+import { escapeHtml, UNCONNECTED_COPY, reconnectCopy } from "./panel-markup.js";
 import { formatAge, formatPay, formatPlaces } from "../ui/posting-facts";
 
 export function createApplicationContext(api, lifecycle, onLoaded, openedFrom = () => null) {
@@ -24,8 +24,8 @@ export function createApplicationContext(api, lifecycle, onLoaded, openedFrom = 
     const res = await api(`user/apply/context?url=${encodeURIComponent(url)}${opener ? `&opened_from=${encodeURIComponent(opener)}` : ""}`);
     if (url !== location.href || generation !== contextGeneration || lifecycle.isInvalid) return;
     context = res.ok ? res.json : null;
-    signin = res.ok ? null : res.signin || null;
-    contextState = res.ok ? "ready" : signin ? "signin" : "error";
+    signin = res.ok ? null : res.reconnect || res.signin || null;
+    contextState = res.ok ? "ready" : res.reconnect ? "reconnect" : signin ? "signin" : res.unconnected ? "unconnected" : "error";
     // Only if the offer is still what the person is looking at. They can
     // click Autofill while this is in flight, and a repaint then would throw
     // away the flow that click started.
@@ -52,6 +52,12 @@ export function createApplicationContext(api, lifecycle, onLoaded, openedFrom = 
     // nothing and writes nothing, and the person learns it only at the end.
     if (contextState === "signin") {
       return `<div class="notice" role="alert"><p><strong>Your Job Tracker session has ended.</strong> Autofill cannot read your profile, answers or drafts until you sign in.</p><p><a href="${escapeHtml(signin)}" target="_blank" rel="noopener noreferrer">Sign in to Job Tracker</a>, then choose Autofill.</p></div>`;
+    }
+    if (contextState === "reconnect") {
+      return `<div class="notice" role="alert"><p>${reconnectCopy(signin)}</p></div>`;
+    }
+    if (contextState === "unconnected") {
+      return `<div class="notice" role="alert"><p><strong>Not connected to a Job Tracker.</strong> ${UNCONNECTED_COPY}</p></div>`;
     }
     if (contextState === "error" || !context) {
       return `<p class="muted">Could not read your profile, answers and drafts. Autofill still works; it reads them again as it fills.</p>`;

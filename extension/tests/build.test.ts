@@ -17,7 +17,14 @@ test("every adapter has one isolated build entry and no old runtime is packaged"
     const table = json(`adapters/tables/${file}`);
     expected.set(table.system, table.pages);
   }
-  assert.equal(manifest.content_scripts.length, expected.size + 2);
+  assert.equal(manifest.content_scripts.length,   assert.equal(manifest.content_scripts.length, expected.size + 3);
+  // The setup page bridge: top frame only, everywhere an instance can be before pairing.
+  const bridge = manifest.content_scripts.find((entry: {js: string[]}) => entry.js.includes("content-scripts/instance-bridge.js"));
+  assert.ok(bridge);
+  assert.deepEqual([...bridge.matches].sort(), ["http://127.0.0.1/*", "http://localhost/*", "https://*/*"]);
+  assert.notEqual(bridge.all_frames, true);
+  assert.deepEqual(manifest.optional_host_permissions, ["http://*/*"]);
+  assert.ok(manifest.options_ui?.page, "the connection page is the options page");
   // The page detector runs everywhere a reader's own patterns do not.
   const detector = manifest.content_scripts.find((entry: {js: string[]}) => entry.js.includes("content-scripts/reader-detector.js"));
   assert.ok(detector);
