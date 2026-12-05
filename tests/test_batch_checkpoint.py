@@ -135,7 +135,7 @@ async def test_empty_terminal_collection_survives_crash_without_resubmitting(f, 
     monkeypatch.setattr("core.batch.collect_finished_batches", empty_terminal)
     assert await runtime.collect_pending(tid, None) == []
     assert runtime.pending_batch_ids(tid) == []
-    monkeypatch.setattr(batching, "resolve", no_new_submission)
+    monkeypatch.setattr(batching.model_fallback, "route", no_new_submission)
     assert runtime.has_batch_work(tid)
     results, _ = await runtime.run_batched(tid, APPLICATION_TASK, [])
     assert results == []
