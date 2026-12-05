@@ -115,7 +115,7 @@ def test_batched_equals_sync_for_a_model_with_no_batch_lane(monkeypatch):
         batch_rate=None,
         source=Source(url="", read_on=None, vendor=False),
     )
-    monkeypatch.setattr(pricing, "rates_for", lambda model: no_lane)
+    monkeypatch.setattr(pricing, "rates_for", lambda model, at=None: no_lane)
     batched = pricing.estimate_cost_usd("anything", 1_000_000, 1_000_000, batched=True)
     sync = pricing.estimate_cost_usd("anything", 1_000_000, 1_000_000)
     assert batched == sync
@@ -129,7 +129,7 @@ def test_an_unpublished_cached_rate_bills_at_the_full_input_rate(monkeypatch):
         batch_rate=None,
         source=Source(url="", read_on=None, vendor=False),
     )
-    monkeypatch.setattr(pricing, "rates_for", lambda model: unpublished)
+    monkeypatch.setattr(pricing, "rates_for", lambda model, at=None: unpublished)
     cached = pricing.estimate_cost_usd("anything", 1_000_000, 0, cached_tokens=1_000_000)
     uncached = pricing.estimate_cost_usd("anything", 1_000_000, 0)
     assert cached == uncached == Decimal(10)
@@ -147,7 +147,7 @@ def test_tier_is_selected_by_prompt_length(monkeypatch):
         batch_rate=None,
         source=Source(url="", read_on=None, vendor=False),
     )
-    monkeypatch.setattr(pricing, "rates_for", lambda model: tiered)
+    monkeypatch.setattr(pricing, "rates_for", lambda model, at=None: tiered)
     # At the boundary the cheaper tier still applies; one token past it, the
     # whole request - output included - moves up.
     assert pricing.estimate_cost_usd("m", 1_000, 1_000) == (

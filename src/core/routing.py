@@ -1,7 +1,10 @@
 """Resolve a task's model from declared capability, quality, and price.
 
 Callers declare candidate models and hard requirements in a TaskShape; this
-module filters eligible candidates and picks the cheapest. Provider key
+module filters eligible candidates and picks the cheapest. Only a model a
+provider datasheet declares can be routed: one an administrator priced
+(core.pricing.owner_rates) is refused with the reason, since its price says
+nothing about what it can do. Provider key
 availability is checked at spend sites via `server_key`, not during resolution.
 
 A failed call switches models only when its provider reported the account cannot
@@ -18,7 +21,7 @@ from decimal import Decimal
 from enum import StrEnum
 
 from core import batch_capabilities, providers
-from core.pricing import estimate_cost_usd, is_off_peak
+from core.pricing import estimate_cost_usd, is_off_peak, owner_rates
 from core.providers.spec import Model, StructuredOutput
 
 # Weakest to strongest; a task declares the minimum mode it requires.
@@ -124,6 +127,15 @@ class Choice:
 def _rejection(shape: TaskShape, name: str, declared: Model | None, provider: str | None) -> str:
     """Return why `name` cannot run `shape`, or "" when eligible."""
     if declared is None or provider is None:
+        if owner_rates(name) is not None:
+            # A price is money, not capability: whether it enforces a schema,
+            # has a batch lane, takes an effort or caps output is a reviewed
+            # fact of a datasheet, and the fleet holds no server key for an
+            # endpoint a person brought. So no task shape is routed to it.
+            return (
+                "priced by an administrator, but no provider datasheet declares its "
+                "structured output, batch lane or output cap, so no task can rely on it"
+            )
         return "not declared in any provider datasheet"
     if _MODE_RANK[declared.structured_output.mode] < _MODE_RANK[shape.structured]:
         return (
