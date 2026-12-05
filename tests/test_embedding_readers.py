@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from api import db, embedding_settings
+from api import auth, db, embedding_settings, user_settings
+from core.tech_scope import SOFTWARE_DATA_ML
 from tasks import rescrape
 from tests.factories import user_id_for_subject
 
@@ -96,9 +97,23 @@ def _scheduled() -> set[str]:
     return {r["kind"] for r in db.query("SELECT DISTINCT kind FROM tasks")}
 
 
+def _ranks_for_you(user_id: int) -> None:
+    """An administrator whose For you ranks the scope, which is what keeps the
+    scope and taste work scheduled (user_settings.for_you_user_ids)."""
+    db.execute("UPDATE users SET groups = %s WHERE id = %s", (sorted(auth.ADMIN_GROUPS), user_id))
+    user_settings.save(
+        user_id, user_settings.Update(for_you_scope=SOFTWARE_DATA_ML, for_you_scope_set=True)
+    )
+
+
 class TestSchedule:
+    @pytest.fixture(autouse=True)
+    def _someone_ranks_for_you(self, f):
+        _ranks_for_you(f.make_user())
+
     def test_nothing_that_needs_embeddings_is_scheduled_without_a_model(self, f):
         user = f.make_user()
+        _ranks_for_you(user)
         db.execute(
             "INSERT INTO worker_status (name, last_seen) VALUES ('w', now())",
         )
@@ -113,6 +128,7 @@ class TestSchedule:
 
     def test_with_a_model_and_a_worker_that_embeds_everything_is_scheduled(self, f, embeddings_on):
         user = f.make_user()
+        _ranks_for_you(user)
         db.execute(
             "INSERT INTO ranking_models (kind, user_id, embedding_model, weights, intercept, "
             "examples, evaluation) VALUES ('taste', %s, 'm', '[1,0]', 0, '{}', '{}')",
