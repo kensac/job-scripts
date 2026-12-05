@@ -19,9 +19,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Where the application and its build live. web/ does not exist yet; the scan
-# covers it from its first commit.
-SCANNED = ("src", "tools", "deploy", "alembic", "extension", "web")
+# Where the application, its build and its tests live.
+SCANNED = ("src", "tools", "deploy", "alembic", "extension", "web", "tests")
+# This file names the patterns, so it is the one place they may appear.
+THIS_FILE = Path(__file__).resolve().relative_to(ROOT).as_posix()
 
 # Each a value one deployment put in the code, and what it named.
 PATTERNS = {
@@ -68,7 +69,13 @@ def _literals(path: str) -> list[str]:
 def test_no_file_names_a_deployment():
     tracked = _tracked()
     assert "src/api/app.py" in tracked  # the scan itself works
-    found = [hit for path in tracked if path not in ALLOWED for hit in _literals(path)]
+    assert THIS_FILE in tracked
+    found = [
+        hit
+        for path in tracked
+        if path not in ALLOWED and path != THIS_FILE
+        for hit in _literals(path)
+    ]
     assert not found, (
         "a deployment's value is in the code; read it from configuration "
         "(see .env.example) instead:\n" + "\n".join(found)
