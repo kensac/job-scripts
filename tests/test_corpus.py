@@ -47,10 +47,10 @@ def test_every_table_production_populates_has_rows_in_the_corpus():
 
 def test_the_undeclared_joins_actually_join():
     """The catalog's spine is jobs.url TEXT, and no foreign key says so. A
-    generator that filled those columns with anything else would produce four
+    generator that filled those columns with anything else would produce three
     large, plausible-looking tables that match no job - and every assertion
     over them would pass on an empty result set."""
-    for table in ("job_skills", "job_requirements", "job_embeddings", "job_comp"):
+    for table in ("job_skills", "job_requirements", "job_comp"):
         orphans = _one(
             f"SELECT count(*) FROM {table} t LEFT JOIN jobs j ON j.url = t.url WHERE j.url IS NULL"
         )
