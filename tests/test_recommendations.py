@@ -3,9 +3,26 @@ postings in taste order, and the postings nearest to one."""
 
 from __future__ import annotations
 
+import pytest
+
 from api import db, for_you
-from core import recommendations
+from api.queue import enqueue
+from api.worker_lifecycle import scheduling
+from core import recommendations, tech_scope
 from core.derivations.local_embeddings import LOCAL_EMBEDDING_DIMENSIONS
+from core.tech_scope import SOFTWARE_DATA_ML
+from tasks.for_you import handle_rank_for_you
+from tasks.taste import handle_train_taste
+
+
+@pytest.fixture
+def scoped(client, admin_headers):
+    """The admin's For you ranks the software, data and ML scope."""
+    saved = client.put(
+        "/v1/user/settings", json={"for_you_scope": SOFTWARE_DATA_ML}, headers=admin_headers
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["for_you_scope"] == SOFTWARE_DATA_ML
 
 
 def _vector(weights: dict[int, float]) -> str:
@@ -60,7 +77,7 @@ def test_only_admins_see_the_page(client, user_headers):
     assert client.get("/v1/user/recommendations", headers=user_headers).status_code == 403
 
 
-def test_with_no_model_a_fit_is_asked_for(client, admin_headers):
+def test_with_no_model_a_fit_is_asked_for(client, admin_headers, scoped):
     body = client.get("/v1/user/recommendations", headers=admin_headers).json()
     assert body["nodes"] == [] and body["model"] is None and body["training"] is True
     assert db.query_one(
@@ -73,7 +90,7 @@ def _rank(user_id: int, run_id: int = 1) -> None:
     for_you.compute(user_id, run_id, 30)
 
 
-def test_a_model_without_a_ranking_asks_for_one(client, admin_headers, f):
+def test_a_model_without_a_ranking_asks_for_one(client, admin_headers, scoped, f):
     _posting(f, "a", {0: 1.0})
     model = _taste(_admin_id(), {0: 1.0})
     body = client.get("/v1/user/recommendations", headers=admin_headers).json()
@@ -84,7 +101,7 @@ def test_a_model_without_a_ranking_asks_for_one(client, admin_headers, f):
     )
 
 
-def test_postings_come_in_taste_order_with_why(client, admin_headers, f):
+def test_postings_come_in_taste_order_with_why(client, admin_headers, scoped, f):
     admin = _admin_id()
     platform = "Software Engineer, Platform"
     applied = _posting(f, "applied", {0: 1.0}, title=platform)
@@ -128,7 +145,7 @@ def test_postings_come_in_taste_order_with_why(client, admin_headers, f):
     assert first["model"]["held_out_in_top_share"] == 0.8
 
 
-def test_a_cursor_from_an_older_ranking_is_refused(client, admin_headers, f):
+def test_a_cursor_from_an_older_ranking_is_refused(client, admin_headers, scoped, f):
     admin = _admin_id()
     _posting(f, "a", {0: 1.0})
     _posting(f, "b", {1: 1.0})
@@ -142,7 +159,7 @@ def test_a_cursor_from_an_older_ranking_is_refused(client, admin_headers, f):
     assert response.status_code == 400
 
 
-def test_the_persons_filter_holds(client, admin_headers, f):
+def test_the_persons_filter_holds(client, admin_headers, scoped, f):
     admin = _admin_id()
     kept = _posting(f, "kept", {0: 1.0})
     rejected = _posting(f, "rejected", {0: 0.8, 1: 0.6})
@@ -167,7 +184,7 @@ def test_the_persons_filter_holds(client, admin_headers, f):
     assert [n["job_id"] for n in only["nodes"]] == [kept]
 
 
-def test_similar_postings_leave_out_the_fold(client, admin_headers, f):
+def test_similar_postings_leave_out_the_fold(client, admin_headers, scoped, f):
     """Another row is another job however near its text, so it is listed;
     the posting's own fold is not."""
     admin = _admin_id()
@@ -185,7 +202,9 @@ def test_similar_postings_leave_out_the_fold(client, admin_headers, f):
     assert [n["job_id"] for n in body["nodes"]] == [sibling, near, far]
 
 
-def test_similar_leaves_out_copies_of_a_posting_outside_the_ranking(client, admin_headers, f):
+def test_similar_leaves_out_copies_of_a_posting_outside_the_ranking(
+    client, admin_headers, scoped, f
+):
     """A posting the person applied to is not in their ranking, and its
     repost, which is, is no other job."""
     admin = _admin_id()
@@ -203,7 +222,7 @@ def test_similar_leaves_out_copies_of_a_posting_outside_the_ranking(client, admi
     assert [n["job_id"] for n in body["nodes"]] == [sibling]
 
 
-def test_applied_copy_reaches_past_a_nearer_sibling(client, admin_headers, f):
+def test_applied_copy_reaches_past_a_nearer_sibling(client, admin_headers, scoped, f):
     """The nearest application is another role; a farther one is this job."""
     admin = _admin_id()
     for name, weights, title in (
@@ -234,7 +253,7 @@ def test_a_copy_of_a_folded_posting_joins_its_row(f):
     assert for_you._fold(vectors, [one, one, one]) == [None, 0, 0]
 
 
-def test_a_failed_fit_says_why(client, admin_headers):
+def test_a_failed_fit_says_why(client, admin_headers, scoped):
     client.get("/v1/user/recommendations", headers=admin_headers)
     db.execute(
         "UPDATE tasks SET status = 'failed', error = 'ValueError: 0 applied' "
@@ -245,7 +264,7 @@ def test_a_failed_fit_says_why(client, admin_headers):
     assert body["fit_failed"] == "ValueError: 0 applied"
 
 
-def test_a_rebuild_fits_again_once_at_a_time(client, admin_headers):
+def test_a_rebuild_fits_again_once_at_a_time(client, admin_headers, scoped):
     """After a failed fit the page can ask again rather than wait for
     tomorrow's schedule; a second ask while one is queued is refused."""
     client.get("/v1/user/recommendations", headers=admin_headers)
@@ -269,3 +288,101 @@ def test_a_rebuild_fits_again_once_at_a_time(client, admin_headers):
 
 def test_only_admins_rebuild(client, user_headers):
     assert client.post("/v1/user/recommendations/rebuild", headers=user_headers).status_code == 403
+
+
+def test_with_no_scope_nothing_is_fitted_ranked_or_listed(client, admin_headers, f):
+    """A person whose For you ranks nothing (no settings row, or a null scope)
+    gets an empty page that says so, and nothing is asked for on their behalf."""
+    _posting(f, "a", {0: 1.0})
+    body = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert body["scope"] is None and body["nodes"] == [] and body["training"] is False
+    assert not db.query_one("SELECT 1 FROM tasks WHERE kind IN ('train_taste', 'rank_for_you')")
+    refused = client.post("/v1/user/recommendations/rebuild", headers=admin_headers)
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "FOR_YOU_OFF"
+
+
+def test_turning_the_scope_off_stops_the_page_and_the_tasks(client, admin_headers, scoped, f):
+    admin = _admin_id()
+    job = _posting(f, "a", {0: 1.0})
+    _posting(f, "b", {0: 0.9, 1: 0.1})
+    _taste(admin, {0: 1.0})
+    _rank(admin)
+    assert client.get("/v1/user/recommendations", headers=admin_headers).json()["total_count"] == 2
+
+    off = client.put("/v1/user/settings", json={"for_you_scope": None}, headers=admin_headers)
+    assert off.status_code == 200 and off.json()["for_you_scope"] is None
+    page = client.get("/v1/user/recommendations", headers=admin_headers).json()
+    assert page["scope"] is None and page["nodes"] == [] and page["total_count"] == 0
+    similar = client.get(f"/v1/user/jobs/{job}/similar", headers=admin_headers).json()
+    assert similar["nodes"] == [] and similar["total_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_a_task_queued_before_the_scope_was_turned_off_does_nothing(
+    client, admin_headers, scoped, f
+):
+    admin = _admin_id()
+    off = client.put("/v1/user/settings", json={"for_you_scope": None}, headers=admin_headers)
+    assert off.json()["for_you_scope"] is None
+    _posting(f, "a", {0: 1.0})
+    model = _taste(admin, {0: 1.0})
+    task = f.make_task("rank_for_you", status="running")
+    await handle_rank_for_you(task, {"user_id": admin, "model_id": model})
+    assert not db.query_one("SELECT 1 FROM recommendation_runs WHERE user_id = %s", (admin,))
+    key = f"train-taste:{admin}:test"
+    fit = enqueue("train_taste", {"user_id": admin, "cycle": "test"}, dedupe_key=key)
+    assert fit is not None
+    await handle_train_taste(fit, {"user_id": admin, "cycle": "test"})
+    # Its key is released, so turning the scope back on can ask again.
+    assert enqueue("train_taste", {"user_id": admin, "cycle": "test"}, dedupe_key=key)
+    assert (
+        db.query_one("SELECT count(*) AS n FROM ranking_models WHERE user_id = %s", (admin,))["n"]
+        == 1
+    )
+
+
+def _scheduled_for_you_kinds() -> set[str]:
+    scheduling._schedule_applications_and_ranking("cycle-1", "day-1", ai_on=False)
+    return {
+        r["kind"]
+        for r in db.query(
+            "SELECT kind FROM tasks WHERE kind IN "
+            "('train_tech_scope', 'score_tech_scope', 'train_taste', 'rank_for_you')"
+        )
+    }
+
+
+def test_the_scope_and_taste_are_kept_only_for_an_admin_who_ranks_one(
+    client, admin_headers, user_headers
+):
+    # A person who is not an administrator cannot open For you, so a scope
+    # they set, by a search preset or by hand, keeps nothing fitted.
+    mine = client.put(
+        "/v1/user/settings", json={"for_you_scope": SOFTWARE_DATA_ML}, headers=user_headers
+    )
+    assert mine.json()["for_you_scope"] == SOFTWARE_DATA_ML
+    client.put("/v1/user/settings", json={"for_you_scope": None}, headers=admin_headers)
+    assert _scheduled_for_you_kinds() == set()
+
+    client.put("/v1/user/settings", json={"for_you_scope": SOFTWARE_DATA_ML}, headers=admin_headers)
+    _taste(_admin_id(), {0: 1.0})
+    assert _scheduled_for_you_kinds() == {
+        "train_tech_scope",
+        "score_tech_scope",
+        "train_taste",
+        "rank_for_you",
+    }
+
+
+def test_the_scope_is_stale_until_a_model_is_fitted_within_the_day():
+    assert tech_scope.stale()
+    db.execute(
+        "INSERT INTO ranking_models (kind, embedding_model, weights, intercept, examples, "
+        "evaluation, trained_at) VALUES (%s, 'm', %s::halfvec, 0, '{}', '{}', "
+        "now() - interval '2 days')",
+        (tech_scope.KIND, _vector({})),
+    )
+    assert tech_scope.stale()
+    db.execute("UPDATE ranking_models SET trained_at = now() WHERE kind = %s", (tech_scope.KIND,))
+    assert not tech_scope.stale()

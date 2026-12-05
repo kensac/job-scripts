@@ -16,6 +16,7 @@ from api.board import visibility
 from api.models import ApiKeyPut, Criteria, Ok, SettingsPut
 from api.problem import refuse
 from core.answers import DEFAULT_STYLE
+from core.tech_scope import ForYouScope
 
 router = APIRouter()
 
@@ -56,6 +57,7 @@ class UserSettings(EffectiveModel):
     criteria: Criteria
     email_digest: bool
     writing_style: str | None
+    for_you_scope: ForYouScope | None
     has_byo_key: bool
     default_style: str
 
@@ -173,6 +175,8 @@ def put_settings(body: SettingsPut, user: AuthedUser = Depends(require_user)) ->
             email_digest=body.email_digest,
             writing_style=body.writing_style,
             writing_style_set="writing_style" in sent,
+            for_you_scope=body.for_you_scope,
+            for_you_scope_set="for_you_scope" in sent,
         ),
     )
     # The saved settings, in the shape GET serves them, so a client can read

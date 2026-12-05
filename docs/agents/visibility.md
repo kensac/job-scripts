@@ -493,6 +493,19 @@ opens its drawer: the per-posting gate (`api.board.access`) admits an
 administrator to any catalog posting but another person's private upload
 (`visibility.ADMIN_CATALOG`), and holds everyone else to `FAST`.
 
+**A person chooses what it ranks.** `user_settings.for_you_scope` is the
+software, data and ML scope (`core.tech_scope.SOFTWARE_DATA_ML`, the one
+scope there is) or NULL, which ranks nothing: the page answers `scope: null`
+with no rows, similar postings list none, a rebuild is refused with 409
+`FOR_YOU_OFF`, and no taste fit or ranking is scheduled for them. A row from
+before the column holds the scope, which was everyone's; a new row starts
+with none (`PUT /user/settings` sets it). The tech scope itself is fitted and
+scored only while an administrator's For you ranks it; another person's
+scope is kept for when the page opens to them. A whole-catalog scope is not
+offered: on 2026-12-05 the 30-day pool was 413,807 recent postings against
+53,962 in scope, and the ranking holds every pooled embedding in memory and
+folds copies pairwise.
+
 **It holds the person's board conditions, less where a posting is listed.**
 `api.for_you.GATE` applies their criteria (`criteria.SQL`) and hides a
 posting a shared check (closed, clearance unless they bypass it) or one of
