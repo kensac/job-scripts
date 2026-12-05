@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import os
-from collections.abc import Mapping
 from typing import Any
 
-from api import db, hosts, metrics, telemetry
+from api import db, embedding_settings, hosts, metrics, telemetry
 from api.queue import RETRIES_SPENT
 from core.env import env_list
 from tasks import HANDLERS
@@ -40,23 +38,18 @@ def _kinds_clause(kinds: list[str], exclude: list[str]) -> str:
     return clause
 
 
-# Kinds that need something only some hosts have, named by the environment
-# variable that says a host has it. A worker without the variable never claims
-# the kind, so neither knob above has to list it on every other host, and a
-# new host that lacks it cannot claim and fail it.
-NEEDS_ENV: dict[str, str] = {
-    # An embedding server (core.derivations.local_embeddings.URLS_ENV).
-    "embed_postings_local": "JOBTRACKER_EMBEDDING_URLS",
-}
-
-
-def unmet_needs(environ: Mapping[str, str]) -> list[str]:
-    """The kinds in NEEDS_ENV whose variable `environ` lacks."""
-    return [kind for kind, name in NEEDS_ENV.items() if not environ.get(name, "").strip()]
-
-
 WORKER_KINDS = env_list("JOBTRACKER_WORKER_KINDS")
-EXCLUDE_KINDS = env_list("JOBTRACKER_WORKER_EXCLUDE_KINDS") + unmet_needs(os.environ)
+EXCLUDE_KINDS = env_list("JOBTRACKER_WORKER_EXCLUDE_KINDS")
+
+
+def excluded_kinds() -> list[str]:
+    """The kinds this worker refuses now: its host's denylist, and the kinds
+    it has nothing to run with. Embedding needs the instance's endpoint or
+    llama-servers of the host's own (api.embedding_settings.unmet), and the
+    endpoint is a setting, so this is read at each claim and reported with
+    each beat; no denylist has to name the kind on every host that cannot
+    run it, and a new host that cannot cannot claim and fail it."""
+    return EXCLUDE_KINDS + embedding_settings.unmet()
 
 
 # The order eligible tasks are claimed in: by age, except that a scheduled
@@ -102,7 +95,7 @@ def claim_task(worker_name: str, too_heavy: list[str] | None = None) -> dict[str
 
     `too_heavy` names kinds that need more slots than a worker running several
     tasks has free; they wait for a worker, or a moment, with the room."""
-    exclude = EXCLUDE_KINDS + (too_heavy or [])
+    exclude = excluded_kinds() + (too_heavy or [])
     kinds_clause = _kinds_clause(WORKER_KINDS, exclude)
     return db.query_one(
         f"""

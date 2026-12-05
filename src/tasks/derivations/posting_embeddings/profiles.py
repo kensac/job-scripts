@@ -5,7 +5,7 @@ company_text.PROFILE_TITLES distinct titles, and records how many titles it
 counted and the rule it was built under. It is rebuilt whenever the company
 has more distinct titles than that count, or the rule has changed
 (company_text.PROFILE_RULE). Rebuilding moves its profiled_at, which makes the
-company's visible postings candidates again (embeddings._PROFILE_CHANGED).
+company's visible postings candidates again (batches.VISIBLE).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from datetime import datetime
 from api import db
 from core.derivations import company_text
 from core.derivations.text_process import TextProcess
-from tasks.derivations.local_embeddings.texts import in_text_process, readable
+from tasks.derivations.posting_embeddings.texts import in_text_process, readable
 from tasks.runtime import set_progress
 
 # Companies profiled per read: at PROFILE_TITLES texts each and the 5.5 KB a

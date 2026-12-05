@@ -28,12 +28,12 @@ def test_a_switched_off_derivation_is_registered_but_never_scheduled(set_config)
 
     for d in DERIVATIONS:
         derive.schedule(d, "c1")
-    assert _kinds() == ["classify_locations", "embed_postings_batch", "extract_comp"]
+    assert _kinds() == ["classify_locations", "extract_comp"]
 
     # A pass still in flight blocks the next cycle's.
     for d in DERIVATIONS:
         derive.schedule(d, "c2")
-    assert len(_kinds()) == 3
+    assert len(_kinds()) == 2
 
     set_config("requirements_extraction_enabled", True)
     derive.schedule(REQUIREMENTS, "c3")

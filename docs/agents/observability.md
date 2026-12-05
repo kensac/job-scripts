@@ -1046,37 +1046,45 @@ separately. Persist result acknowledgement with answer changes and usage in one
 transaction so a replay cannot append duplicate turns or charge the ledger twice.
 
 
-Scheduled embeddings use `embed_postings_batch`. The worker claims only
-registered kinds, so an older image cannot consume a kind it does not know.
-Embedding batches retain the provider request's packed inputs and indexed
-vectors in the shared request snapshots and result receipts. Each packed
-request applies its current vectors and acknowledges its receipt in one
-transaction; newer content prevents an older vector replacing it. Progress
-counts packed requests. Fleet usage is exact per provider request; per-posting
-usage remains an approximate equal share, and absent provider usage is NULL.
+## Embeddings
 
-New embedding purchases cover the union of the personal visibility read,
-including uploads and acted-on rows. The next sweep admits a posting when it
-becomes visible, so similarity can remain unavailable until that batch
-completes. Collection never rechecks the current visibility scope. Public lists
-have no similarity consumer and their membership is unaffected.
+`embed_postings` (`tasks.derivations.posting_embeddings`) embeds every
+posting with page text into `posting_embeddings`, with the instance's one
+embedding model: the `embedding_endpoint` setting (`api.embedding_settings`,
+`core.derivations.embeddings.Endpoint`), an OpenAI-compatible url and model,
+with its key in `JOBTRACKER_EMBEDDING_API_KEY`. Similar postings, the tech
+scope and For you read it.
 
-## Embeddings from the fleet's own model
+**Nothing waits on embeddings that cannot be made.** Until the endpoint names
+a model and a live worker can embed with it (`embedding_settings.unavailable`),
+For you and the similar-postings routes answer with the reason (`unavailable`,
+409 `EMBEDDINGS_OFF`), and the schedule enqueues none of the embedding, scope
+or taste kinds. Each kind is also enqueued only while a live worker claims it
+(`embedding_settings.claimable`, read from `worker_status`).
 
-`embed_postings_local` (`tasks.derivations.local_embeddings`) embeds every
-posting with page text into `posting_embeddings`, with a model served on
-fleet hardware (`core.derivations.local_embeddings`, whose docstring carries
-the judged comparison that chose it). It replaces the OpenAI sweep
-(`embed_postings_batch`, `job_embeddings`): the similarity reader moves to
-it, and the OpenAI sweep and table go.
+**A host embeds through what it can reach** (`claims.excluded_kinds`). A host
+naming llama-servers in `JOBTRACKER_EMBEDDING_URLS` embeds through them
+(`core.derivations.llama_servers`, whose docstring carries the judged
+comparison that chose the live model); a host lends its GPU and CPU as two
+servers. Other hosts embed through the endpoint's url. A host with neither
+excludes the kind and reports so, so no denylist has to name it. Requests in
+flight per llama-server are the slots it reports (`/props`, `-np`); an
+endpoint takes `ENDPOINT_SLOTS`.
 
-**A kind that needs something only some hosts have is gated by the variable
-that says a host has it** (`api.worker_lifecycle.claims.NEEDS_ENV`). A
-worker without `JOBTRACKER_EMBEDDING_URLS` excludes the kind, so no other
-host's denylist names it and a new host cannot claim and fail it. The
-variable is a comma list of `llama-server --embedding` addresses; a host may
-lend its GPU and its CPU as two servers. Requests in flight per server are
-the slots the server reports (`/props`, llama-server's `-np`).
+**The model is part of every vector's identity.** A vector is stored with its
+model's name and is as wide as the model makes it (the columns are untyped
+`halfvec`). Every reader compares only vectors of the configured model, and
+`ranking_models` rows are fitted and read per `embedding_model`. Changing the
+model embeds every posting again, replacing the old model's vectors as it
+goes; the scope and For you come back as the new vectors land.
+`embedding_models` records each model's width and document prefix from its
+first vectors, and a model that answers another width or a prefix changed
+under the same name is refused: name the model differently.
+
+**Every request is a model call.** Each posting's request is a `model_calls`
+row (purpose `embedding`, paid by the fleet), priced like any other call: a
+provider's model at its datasheet rate, a model the owner serves at the price
+the owner sets for it.
 
 **A posting is embedded without the text its company says about itself.**
 A paragraph is the company's when it repeats under at least two of its
@@ -1097,7 +1105,9 @@ nearest OpenAI neighbours were its own employer's).
 
 **A posting is embedded whole.** Its text up to `EMBEDDING_INPUT_CHARS` is
 cut into chunks of the model's window, and the chunk vectors are averaged by
-token count, then normalised. A chunk is sent as its own token ids, framed
+their length, then normalised. Through an endpoint a chunk is up to
+`chunk_chars` characters, cut at a space, sent as text after the document
+prefix. Through a llama-server it is the window in tokens, sent as its own token ids, framed
 as the server frames text (`read_frame`, read with each probe and checked
 against the server's own tokenization of the prefixed text), not turned back
 into text: two requests a posting, and what is embedded is exactly the
@@ -1108,8 +1118,8 @@ to stand for.
 
 **Every posting is embedded, the visible ones kept current.** A batch takes
 the postings someone can see that need a vector first (a new page, a rebuilt
-company profile), then never-embedded postings newest first, up to
-`local_embed_batch`. A posting outside the visible slice is embedded once;
+company profile), then never-embedded postings (or postings embedded with another model) newest
+first, up to `embedding_batch`. A posting outside the visible slice is embedded once;
 its row's `content_row_id` and `profiled_at` say what from. A run walks the
 corpus batch after batch, checkpointing its cursor in the task payload, and
 the next run resumes where the last one stopped, so a run a deploy kills,
@@ -1153,8 +1163,8 @@ good posting without a vector for good. A run stops at a batch that stores
 nothing, without moving its cursor, so failing servers end it rather than
 walk past postings they could not embed.
 
-`local_embedding_enabled` switches the sweep off, and an unchanged re-scrape
-is re-stamped (`tasks.rescrape`).
+A run stops between batches when the endpoint setting changes, so a new
+model or url takes effect at the next run.
 
 ## The tech scope
 
@@ -1358,7 +1368,6 @@ JSON byte size and SHA-256. Version 1 (gzip) is not read and none remain. Do not
 Replay reads only unconsumed receipts, so missing historical vectors cannot
 reopen acknowledged work. A required external input raises `PayloadUnavailable`
 before acknowledgement, never an empty substitute or a new paid submission.
-The personal and administrative board reads continue using `job_embeddings`.
 
 ## Request snapshot storage and recovery
 

@@ -11,7 +11,7 @@ from tests.payload_store_support import objects as objects
 
 
 def receipt(f):
-    task_id = f.make_task("embed_postings_batch", {}, status="done")
+    task_id = f.make_task("extract_comp", {}, status="done")
     batch_results.snapshot_specs(task_id, [BatchSpec("packed", endpoint="/v1/embeddings")])
     result = BatchResult(
         "packed",

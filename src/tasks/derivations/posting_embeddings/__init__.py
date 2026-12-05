@@ -1,4 +1,4 @@
-"""Embeds every posting with the model the fleet serves itself.
+"""Embeds every posting with the instance's embedding model.
 
 Two kinds of posting are selected, in this order. First, the ones some person
 can see now (api.board.visibility.across_users) whose current page has no
@@ -10,12 +10,15 @@ visible slice is embedded once: a later page or profile does not re-select
 it, and its row's content_row_id and profiled_at say what it was embedded
 from. Selection and text preparation are in `batches`.
 
-A run takes them `local_embed_batch` at a time, resuming the walk of the
-corpus where the last run left it (_walk_start), and embeds each batch on
-every server this host names that answers (`servers`,
-core.derivations.local_embeddings), as many at once on each as the server has
+A run takes them `embedding_batch` at a time, resuming the walk of the
+corpus where the last run of the same model left it (_walk_start), and
+embeds each batch on the instance's endpoint (core.derivations.embeddings),
+or on every llama-server this host names that answers
+(core.derivations.llama_servers), as many at once on each as the server has
 slots. So a backfill is one run, or a few if deploys interrupt it, picking up
-servers that come and go between batches.
+servers that come and go between batches. A vector is stored under the
+endpoint's model, and a posting whose vector is another model's is embedded
+again, so changing the model re-embeds the corpus rather than mixing two.
 
 What is embedded is the posting without the paragraphs its company repeats
 across roles, and with the company's name masked
@@ -34,16 +37,17 @@ import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any, TypedDict
 
-from api import db
-from core.derivations.local_embeddings import EmbeddingUnavailable, server_urls
+from api import db, embedding_settings
+from core.derivations.embeddings import KIND, EmbeddingUnavailable, Endpoint
+from core.derivations.llama_servers import server_urls
 from core.derivations.text_process import TextProcess
-from tasks.derivations.local_embeddings import batches, servers, storage
-from tasks.derivations.local_embeddings.batches import PostingToEmbed, PreparedBatch
+from tasks.derivations.posting_embeddings import batches, servers, storage
+from tasks.derivations.posting_embeddings.batches import PostingToEmbed, PreparedBatch
 from tasks.runtime import cancelled, checkpoint, set_progress
 
 logger = logging.getLogger(__name__)
 
-KIND = "embed_postings_local"
+__all__ = ["KIND", "handle_embed_postings", "run"]
 
 # A cursor above every job id, so a run's walk starts at the newest job.
 _NO_CURSOR = 2**63 - 1
@@ -65,7 +69,8 @@ class RunCounts(TypedDict):
 
 def _embed_prepared(
     task_id: int,
-    answering: dict[str, int],
+    endpoint: Endpoint,
+    answering: dict[str, servers.Server],
     prepared: PreparedBatch,
     carried: list[PostingToEmbed],
     skip: dict[str, int | None],
@@ -75,10 +80,10 @@ def _embed_prepared(
     adding to `counts` and to `skip` (the run's failures, with their job
     ids); returns whether the batch stored or re-stamped anything, and the
     postings it set aside."""
-    restamped = storage.restamp(prepared.unchanged) if prepared.unchanged else 0
+    restamped = storage.restamp(endpoint.model, prepared.unchanged) if prepared.unchanged else 0
     postings = [*carried, *prepared.postings]
     outcome = servers.embed_batch(
-        task_id, answering, postings, counts["batches"] + 1, counts["written"]
+        task_id, endpoint, answering, postings, counts["batches"] + 1, counts["written"]
     )
     counts["unreachable"] = sorted(set(counts["unreachable"]) | set(outcome.downed))
     failed = [(p.url, p.job_id) for p in postings if p.url in outcome.failed] + [
@@ -92,25 +97,40 @@ def _embed_prepared(
     return bool(outcome.written or restamped), outcome.set_aside
 
 
-def _walk_start() -> int:
-    """Where the walk resumes: the cursor the latest run left in its payload
-    (a requeued run's own), or the top if none did or that run's walk was
-    exhausted. So failures are retried once a pass, not at the head of every
-    run, and a run killed by a deploy loses nothing."""
+def _walk_start(model: str) -> int:
+    """Where the walk resumes: the cursor the latest run of `model` left in
+    its payload (a requeued run's own), or the top if none did or that run's
+    walk was exhausted. So failures are retried once a pass, not at the head
+    of every run, and a run killed by a deploy loses nothing; a new model's
+    walk starts at the top."""
     row = db.query_one(
         "SELECT payload->'below' AS below FROM tasks "
-        "WHERE kind = %s AND payload ? 'below' ORDER BY id DESC LIMIT 1",
-        (KIND,),
+        "WHERE kind = %s AND payload ? 'below' AND payload->>'model' = %s "
+        "ORDER BY id DESC LIMIT 1",
+        (KIND, model),
     )
     below = row and row["below"]
     return below if isinstance(below, int) else _NO_CURSOR
 
 
-def run(task_id: int) -> RunCounts:
-    """Batches of `local_embed_batch` until the walk of the corpus is
+def _servers(endpoint: Endpoint) -> tuple[dict[str, servers.Server], list[str]]:
+    """What this host embeds through, asked afresh: the llama-servers it
+    names that answer (and those that do not), or else the endpoint."""
+    urls = server_urls()
+    if urls:
+        return servers.answering(urls, endpoint.document_prefix)
+    if endpoint.base:
+        return {endpoint.base: servers.endpoint_server(endpoint)}, []
+    raise EmbeddingUnavailable(
+        "no embedding endpoint: set its url, or JOBTRACKER_EMBEDDING_URLS on this host"
+    )
+
+
+def run(task_id: int, endpoint: Endpoint) -> RunCounts:
+    """Batches of `embedding_batch` until the walk of the corpus is
     exhausted, a batch stores and re-stamps nothing (every server is
     failing, or what is left cannot be placed on one), no server answers,
-    the sweep is switched off, or the run is cancelled.
+    the endpoint changes, or the run is cancelled.
 
     The next batch is prepared (selected, its companies profiled, its text
     stripped) while the servers embed the current one, so they wait only for
@@ -121,9 +141,6 @@ def run(task_id: int) -> RunCounts:
     nothing leaves it where it was. The servers are asked again before each
     batch, so one that comes back, or goes away, counts from the next batch
     on."""
-    urls = server_urls()
-    if not urls:
-        raise EmbeddingUnavailable("no embedding server configured on this host")
     counts: RunCounts = {
         "batches": 0,
         "written": 0,
@@ -133,7 +150,7 @@ def run(task_id: int) -> RunCounts:
         "servers": [],
         "unreachable": [],
     }
-    below = _walk_start()
+    below = _walk_start(endpoint.model)
     skip: dict[str, int | None] = {}
     carried: list[PostingToEmbed] = []
     current: PreparedBatch | None = None
@@ -146,8 +163,8 @@ def run(task_id: int) -> RunCounts:
     # pickling the text to it and back, reading pages and hashing stay here.
     with TextProcess() as helper, ThreadPoolExecutor(1) as preparing:
         try:
-            while not cancelled(task_id) and db.get_config("local_embedding_enabled"):
-                answering, unreachable = servers.answering(urls)
+            while not cancelled(task_id) and embedding_settings.endpoint() == endpoint:
+                answering, unreachable = _servers(endpoint)
                 counts["servers"] = sorted(set(counts["servers"]) | set(answering))
                 counts["unreachable"] = sorted(set(counts["unreachable"]) | set(unreachable))
                 if not answering:
@@ -156,10 +173,17 @@ def run(task_id: int) -> RunCounts:
                             f"no embedding server answers: {', '.join(unreachable)}"
                         )
                     break
-                cap = int(db.get_config("local_embed_batch"))
+                cap = int(db.get_config("embedding_batch"))
                 if current is None:
                     current = batches.prepare(
-                        cap, below, skip, frozenset(), stop, task_id=task_id, helper=helper
+                        endpoint.model,
+                        cap,
+                        below,
+                        skip,
+                        frozenset(),
+                        stop,
+                        task_id=task_id,
+                        helper=helper,
                     )
                     assert current is not None
                 upcoming: Future[PreparedBatch | None] | None = None
@@ -167,6 +191,7 @@ def run(task_id: int) -> RunCounts:
                     in_flight = current.visible | {p.url for p in carried if p.job_id is None}
                     upcoming = preparing.submit(
                         batches.prepare,
+                        endpoint.model,
                         cap,
                         current.walked_to,
                         dict(skip),
@@ -175,7 +200,7 @@ def run(task_id: int) -> RunCounts:
                         helper=helper,
                     )
                 progressed, carried = _embed_prepared(
-                    task_id, answering, current, carried, skip, counts
+                    task_id, endpoint, answering, current, carried, skip, counts
                 )
                 counts["batches"] += 1
                 if progressed:
@@ -193,7 +218,7 @@ def run(task_id: int) -> RunCounts:
                     counts["written"] + counts["failed"],
                     f"batch {counts['batches']}: embedded {counts['written']} this run",
                     dict(counts),
-                    payload={"below": None if restart else below},
+                    payload={"below": None if restart else below, "model": endpoint.model},
                 )
                 if not ours or upcoming is None or not progressed:
                     break
@@ -205,11 +230,12 @@ def run(task_id: int) -> RunCounts:
     return counts
 
 
-async def handle_embed_postings_local(task_id: int, payload: dict[str, Any]) -> None:
-    if not db.get_config("local_embedding_enabled"):
-        set_progress(task_id, 0, 0, "switched off")
+async def handle_embed_postings(task_id: int, payload: dict[str, Any]) -> None:
+    endpoint = embedding_settings.endpoint()
+    if not endpoint.model:
+        set_progress(task_id, 0, 0, "no embedding endpoint is set")
         return
-    counts = await asyncio.to_thread(run, task_id)
+    counts = await asyncio.to_thread(run, task_id, endpoint)
     set_progress(
         task_id,
         counts["written"],
