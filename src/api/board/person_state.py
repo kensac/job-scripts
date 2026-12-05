@@ -37,6 +37,17 @@ def board_row(user_id: int, job_id: int) -> dict:
     )
 
 
+def board_rows(user_id: int, job_ids: list[int]) -> dict[int, dict]:
+    """board_row for many rows in one read, keyed by job id. A row that does
+    not exist is absent."""
+    rows = db.query(
+        f"SELECT uj.job_id, uj.status, {applications.applied_on('uj')} AS date_applied, "
+        "uj.hidden FROM user_jobs uj WHERE uj.user_id = %s AND uj.job_id = ANY(%s)",
+        (user_id, job_ids),
+    )
+    return {r.pop("job_id"): r for r in rows}
+
+
 def track_board_row(user_id: int, job_id: int) -> dict:
     """Record tracking intent without changing application status or dates."""
     db.execute(

@@ -337,7 +337,9 @@ def instrument_app(app: Any) -> None:
 
     FastAPIInstrumentor.instrument_app(
         app,
-        excluded_urls="healthz,metrics",
+        # A live feed is one request held open for hours: as a span it would
+        # be a trace of heartbeats, one child per write.
+        excluded_urls="healthz,metrics,/v1/(admin/)?events$",
         http_capture_headers_server_request=["X-User-Sub"],
     )
 

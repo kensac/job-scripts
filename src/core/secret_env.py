@@ -30,6 +30,7 @@ import re
 # Every secret the application reads.
 SECRETS = (
     "DATABASE_URL",
+    "JOBTRACKER_LISTEN_DATABASE_URL",
     "APP_ENCRYPTION_KEY",
     "JOBTRACKER_SERVICE_TOKEN",
     "OPENAI_API_KEY",

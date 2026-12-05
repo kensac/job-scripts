@@ -1,31 +1,34 @@
 # Generated files
 
-Some files in this repository are produced by tooling rather than written. Two
-of them are enforced in CI, and they behave differently: one is **checked**, the
-other is **rewritten and pushed back to your branch.**
+Some files in this repository are produced by tooling rather than written.
+Two of them are enforced in CI: `openapi.json` and the migrations.
 
-## `openapi.json`: regenerated and auto-committed
+## `openapi.json`: regenerated, and pushed only with `AUTOFIX_TOKEN`
 
-CI runs the schema export and compares. If the committed file is stale, CI
-**commits the regenerated file to your branch and pushes it.**
+`tests/test_openapi_current.py` compares the committed file with the live
+routes, so a stale file fails the test lanes. Regenerate it yourself whenever
+you change routes, request models, response models, or framework versions that
+generate their schemas, and commit it with the change: `make schema` does it.
 
-What that means for you:
+**An instance that sets the `AUTOFIX_TOKEN` secret** (a person's or an app's
+token with contents write) also has CI fix it. On a pull request from a branch
+in the repository, `gate` runs `make lint ARGS=--fix`, `make fmt` and the
+schema export; if anything changed, the `autofix` job pushes it to the branch
+as its own commit, and `gate` fails. What that means for you:
 
-- **Regenerate it yourself whenever you change routes**, request models,
-  response models, or framework versions that generate their schemas, and
-  commit it with the change. `make schema` does it. A PR
-  that changes an endpoint and not this file is incomplete, even though CI will
-  paper over it.
-- **After CI has run, your branch may be ahead of your local copy.** Pull before
-  you push again, or your next push is rejected and you will reach for a force
-  push you do not need.
+- **Your branch may be ahead of your local copy.** Pull before you push again,
+  or your next push is rejected and you will reach for a force push you do
+  not need.
 - **A commit you did not write will appear in your branch.** It is expected.
+- **The run that made the fix judges nothing.** It started from the commit
+  before the fix; the pushed commit's own run is the verdict. See
+  deployment.md.
 
-**A run that pushes a fix fails and judges nothing.** It started from the
-commit before the fix, so the pushed commit needs a run of its own. See
-deployment.md.
+Without the secret nothing is pushed: a lint or format failure fails `gate`
+with the command that fixes it, and a stale `openapi.json` fails the test
+lanes.
 
-**Only `gate` checks out the branch head**, because it has to push back to a
+**Only `gate` checks out the branch head**, because a fix is made against the
 real branch, and it only lints and formats. Every other job checks out the
 merge result (`github.sha` on a pull request), so anything that breaks only in
 combination with main, such as two migration heads, fails on the pull request.

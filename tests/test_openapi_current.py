@@ -99,9 +99,10 @@ def test_no_response_model_declares_a_decimal():
     )
 
 
-# The one operation that declares no model at all, and the reason. A second
-# entry is a decision, not a detail: adding one means arguing that an
-# operation's body genuinely has no shape, which has been true exactly once.
+# The operations that declare no model at all, and the reason. An entry is a
+# decision, not a detail: adding one means arguing that an operation's body
+# genuinely has no single JSON shape, which holds for a stored file and for
+# an event stream.
 #
 # `GET /v1/openapi` is NOT here. It returns the OpenAPI document, which has no
 # narrower pydantic shape worth writing, so it declares `dict[str, Any]`, and
@@ -111,6 +112,10 @@ _UNSHAPED = {
         "returns the uploaded file as application/pdf, which the route "
         "declares under `responses` where a media type belongs"
     ),
+    # The live feeds are server-sent event streams, not a body: each frame's
+    # shape is the contract `api.live_events` states.
+    ("GET", "/events"): "a text/event-stream of live events (api.live_events)",
+    ("GET", "/admin/events"): "a text/event-stream of live events (api.live_events)",
 }
 
 
