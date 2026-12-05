@@ -115,7 +115,7 @@ def set_cookie(response: Response, issued: Issued) -> None:
     response.set_cookie(
         COOKIE,
         issued.token,
-        expires=issued.expires_at,
+        expires=issued.expires_at.astimezone(datetime.UTC),
         path="/",
         httponly=True,
         secure=True,

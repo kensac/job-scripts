@@ -270,11 +270,9 @@ def test_providers_describe_what_this_instance_can_do(web):
     assert web.get("/v1/auth/providers").json()["first_run"] is False
 
 
-def test_the_environment_seeds_the_first_administrator_once(tmp_path, monkeypatch):
-    secret = tmp_path / "admin-password"
-    secret.write_text("seeded password\n")
+def test_the_environment_seeds_the_first_administrator_once(monkeypatch):
     monkeypatch.setenv("JOBTRACKER_ADMIN_EMAIL", "Seed@Example.test")
-    monkeypatch.setenv("JOBTRACKER_ADMIN_PASSWORD_FILE", str(secret))
+    monkeypatch.setenv("JOBTRACKER_ADMIN_PASSWORD", "seeded password")
     accounts.seed_admin_from_env()
     accounts.seed_admin_from_env()
     rows = db.query(

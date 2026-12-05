@@ -111,22 +111,19 @@ def create(
 
 def seed_admin_from_env() -> None:
     """An unattended install's first administrator: `JOBTRACKER_ADMIN_EMAIL`
-    with the password in the file `JOBTRACKER_ADMIN_PASSWORD_FILE` names (a
-    mounted secret, so the password is never in the environment). Only on an
-    empty instance; once anyone exists this does nothing, so the variables
+    with `JOBTRACKER_ADMIN_PASSWORD`, which like every secret may be given as
+    a file through `JOBTRACKER_ADMIN_PASSWORD_FILE` (core.secret_env). Only on
+    an empty instance; once anyone exists this does nothing, so the variables
     can stay set. A misconfiguration stops the start rather than leaving an
     instance nobody can administer."""
     email = os.environ.get("JOBTRACKER_ADMIN_EMAIL", "").strip().lower()
     if not email or not instance_is_empty():
         return
-    path = os.environ.get("JOBTRACKER_ADMIN_PASSWORD_FILE", "")
-    if not path:
-        raise RuntimeError("JOBTRACKER_ADMIN_EMAIL is set without JOBTRACKER_ADMIN_PASSWORD_FILE")
-    with open(path, encoding="utf-8") as f:
-        password = f.read().strip()
+    password = os.environ.get("JOBTRACKER_ADMIN_PASSWORD", "")
     if len(password) < passwords.MIN_LENGTH:
         raise RuntimeError(
-            f"the password in JOBTRACKER_ADMIN_PASSWORD_FILE is under {passwords.MIN_LENGTH} characters"
+            "JOBTRACKER_ADMIN_EMAIL is set, and JOBTRACKER_ADMIN_PASSWORD is unset or under "
+            f"{passwords.MIN_LENGTH} characters"
         )
     try:
         create(
