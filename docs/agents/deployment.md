@@ -70,6 +70,20 @@ it is served, so the API compresses its own responses (`GZipMiddleware` in
 invisible in the API's own spans: a route that reads 400 ms in a trace can take
 1.1 s in the browser.
 
+## The web image
+
+`web/Dockerfile` builds the web app as a standalone Next.js server, published
+beside the API image as `ghcr.io/<repository>-web` with the same tags. It holds
+no accounts and no credential. At run time it reads `JOBTRACKER_API_URL`
+(the API as this container reaches it), `JOBTRACKER_PUBLIC_URL` (the
+instance's URL, base path included), and optionally `POSTHOG_KEY`/`POSTHOG_HOST`
+for server error capture, `OTEL_EXPORTER_OTLP_ENDPOINT` for traces and
+`SECURITY_CONTACT` for security.txt. The browser's settings are compiled in, so
+they are build arguments: `WEB_BASE_PATH`, `NEXT_PUBLIC_POSTHOG_KEY` and
+`NEXT_PUBLIC_POSTHOG_HOST`. The published image is built with none of them
+(root path, no browser analytics); a deployment that needs them builds its own.
+It listens on 3000 and its health check reads `/.well-known/security.txt`.
+
 ## The pin
 
 The pin is a snapshot, not a follow. Automation proposes pin updates, but its
