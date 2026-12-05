@@ -16,10 +16,10 @@ Only the names in SECRETS are read from files. A generic rule over every
 SSL_CERT_FILE or AWS_SHARED_CREDENTIALS_FILE. tests/test_secret_env.py fails
 when the code reads a variable that looks like a secret and is not listed.
 
-`refuse_unusable` runs at process start (api.app's lifespan, api.worker's
-main) and stops a process whose required secret is missing or a
-placeholder, with the command that generates one, rather than letting it
-fail later at the first request that needs it.
+`problems` says why the secrets cannot run a process. core.environment's
+`refuse_unusable`, at process start (api.app's lifespan, api.worker's main),
+stops a process with them, with the command that generates a missing one,
+rather than letting it fail later at the first request that needs it.
 """
 
 from __future__ import annotations
@@ -136,10 +136,3 @@ def problems(environ: dict[str, str] | os._Environ[str] = os.environ) -> list[st
         if name != "APP_ENCRYPTION_KEY" and value.strip() and is_placeholder(value):
             found.append(f"{name} is a placeholder. Set its real value, or leave it unset.")
     return found
-
-
-def refuse_unusable() -> None:
-    """Stop the process when its secrets cannot run it (`problems`)."""
-    found = problems()
-    if found:
-        raise SystemExit("Refusing to start:\n" + "\n".join(f"- {p}" for p in found))
