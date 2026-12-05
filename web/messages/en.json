@@ -1,5 +1,20 @@
 {
   "Meta": {
     "title": "Job Tracker"
+  },
+  "Session": {
+    "notAdmin": {
+      "body": "Your account is signed in, and the tracker does not hold it to be an administrator of this instance.",
+      "title": "Administrators only",
+      "toBoard": "Go to your board"
+    },
+    "signedOut": {
+      "body": "This page belongs to an account, and this browser is not signed in.",
+      "title": "Sign in to continue"
+    },
+    "unavailable": {
+      "body": "The tracker could not say who is signed in just now ({message}). Nothing about your account changed; reload in a minute.",
+      "title": "Could not reach the tracker"
+    }
   }
 }
