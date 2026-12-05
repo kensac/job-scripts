@@ -30,9 +30,9 @@ pytest -q tests/test_the_one_that_failed.py
 make testdb-down
 ```
 
-Every local target refuses a database whose name does not mark it as
-disposable (`*_test`, `*_dev`), so nothing you run here can reach a real
-instance.
+The tests and every local target refuse a database whose name does not mark
+it as disposable (`*_test`, `test_*`, `*_dev`), so nothing you run here can
+empty a real instance.
 
 **The generated corpus** is a catalog built from measured distributions in
 `tests/production_profile.json` and containing no real data. The tests build
