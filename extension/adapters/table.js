@@ -107,7 +107,11 @@ export function matchOption(options, value, text) {
   return all ? all[0] : null;
 }
 
-/** @param {import("./types").AdapterContext} context */
+/**
+ * @param {any} table
+ * @param {import("./types").AdapterContext} context
+ * @returns {import("./types").Adapter | undefined}
+ */
 export function createTableAdapter(table, context) {
   const href = () => location.href;
   if (!table.pages.some((p) => globMatches(p, href()))) {
@@ -131,9 +135,14 @@ export function createTableAdapter(table, context) {
   }
   async function type(el, value) {
     if (!(el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return false;
+    // Typing starts with a key: a masked input (Workable's MM/YYYY dates,
+    // 2026-12-05) ignores a value that arrives without a keydown before it.
+    const key = { ...events, key: value.slice(-1) || "Unidentified" };
     el.dispatchEvent(new FocusEvent("focus", events));
+    el.dispatchEvent(new KeyboardEvent("keydown", key));
     setValue(el, value);
     el.dispatchEvent(new InputEvent("input", { ...events, inputType: "insertText", data: value }));
+    el.dispatchEvent(new KeyboardEvent("keyup", key));
     el.dispatchEvent(new Event("change", events));
     await commitControl(el, operation, events);
     return true;
