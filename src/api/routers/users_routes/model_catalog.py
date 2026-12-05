@@ -84,7 +84,24 @@ def _catalog(provider: str) -> list[dict]:
 
     known = core_providers.PROVIDERS.get(provider)
     if known is None:
-        return list(ai.MODEL_CATALOG.get(provider, []))
+        # An endpoint a person brings takes any model name, and the ones it
+        # can run are those an administrator priced (core.pricing): a call to
+        # any other is refused before it is made.
+        return [
+            {
+                "model": name,
+                "note": rates.source.note,
+                "rate_in_per_mtok": float(rates.tiers[0].rate_in),
+                "rate_out_per_mtok": float(rates.tiers[0].rate_out),
+                "rate_cached_in_per_mtok": float(rates.tiers[0].rate_cached_in)
+                if rates.tiers[0].rate_cached_in is not None
+                else None,
+                "pricing_verified_on": rates.source.read_on.isoformat()
+                if rates.source.read_on
+                else None,
+            }
+            for name, rates in pricing.owner_priced_models().items()
+        ]
     out = []
     for m in known.models:
         if not m.selectable:

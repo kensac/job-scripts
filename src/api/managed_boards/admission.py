@@ -160,7 +160,12 @@ def _select_for_reuse(sponsor: _Sponsor) -> _Selection:
     try:
         _entitlement, config = budget.load_config(sponsor.id, ignore_budget=True)
     except budget.AIAccessError as exc:
-        raise RunRefusal(exc.reason, "the sponsor has no resolvable personal filter model") from exc
+        detail = (
+            exc.message
+            if exc.reason == "NO_PRICE"
+            else "the sponsor has no resolvable personal filter model"
+        )
+        raise RunRefusal(exc.reason, detail) from exc
     return _Selection(model=config.model, candidates=_reuse_candidates(sponsor.id, config.model))
 
 
