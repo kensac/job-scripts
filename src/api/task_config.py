@@ -25,7 +25,6 @@ PER_CYCLE_KEYS = {
     "locations": "classify_locations_per_cycle",
     "mail_classify": "mail_classify_per_cycle",
     "mail_classify_backfill": "mail_classify_per_cycle",
-    "job_profile": "job_profiles_per_cycle",
 }
 
 

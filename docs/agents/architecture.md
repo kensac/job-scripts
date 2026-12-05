@@ -268,8 +268,8 @@ returns is exhaustion. A marker matches only text that means credit is gone:
 Gemini's are its 402 `payment_required` and "Prepay credit balance is
 depleted", never its 400 `failed_precondition`, which also covers refusals
 that are not about billing. `app_config.model_fallback_chains` lists, per purpose
-(`core.fallback.chain_purposes`: every `SHAPES` task but `job_profile`, whose
-model its stored profiles pin, the personal `filter` and `managed_board`), the
+(`core.fallback.chain_purposes`: every `SHAPES` task, the personal `filter`
+and `managed_board`), the
 models to try in order; it is empty by default, which is the old behavior
 exactly. Routing (`api.model_fallback.route`) skips an exhausted provider and
 takes the first chain entry that `resolve()` admits for the task's shape

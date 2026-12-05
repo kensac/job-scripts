@@ -494,7 +494,6 @@ def test_the_admin_view_lists_every_purpose_its_chain_and_the_exhaustion(
     assert [p["provider"] for p in body["providers"]] == ["openai"]
     purposes = {p["purpose"]: p for p in body["purposes"]}
     assert "filter" in purposes and "managed_board" in purposes
-    assert "job_profile" not in purposes
     haiku, grok = purposes["verify"]["chain"]
     assert haiku["rejection"] == "" and haiku["falls_back_for"] == ["gpt-6-luna"]
     assert "batch transport" in grok["rejection"] and grok["falls_back_for"] == []

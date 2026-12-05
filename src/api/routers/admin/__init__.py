@@ -26,7 +26,6 @@ from api.routers.admin import (
     fleet,
     health,
     job_list_feedback,
-    job_profiles,
     managed_boards,
     overview,
     people,
@@ -45,7 +44,6 @@ router.include_router(fleet.router)
 router.include_router(catalog.router)
 router.include_router(checks.router)
 router.include_router(health.router)
-router.include_router(job_profiles.router)
 router.include_router(managed_boards.router)
 router.include_router(config.router)
 router.include_router(queries.router)

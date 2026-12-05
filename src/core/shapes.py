@@ -270,24 +270,6 @@ APPLICATION_TASK = TaskShape(
 )
 
 
-JOB_PROFILE_TASK = TaskShape(
-    purpose="job_profile",
-    label="Job profile shadow classification",
-    # Default for job_profiles_per_cycle in app_config.
-    per_cycle=500,
-    notes=(
-        "A shadow-only compact taxonomy used to compare general job classifications. "
-        "It does not participate in filtering or visibility."
-    ),
-    structured=StructuredOutput.JSON_SCHEMA,
-    batched=True,
-    max_output_tokens=1000,
-    est_prompt_tokens=3200,
-    effort_preference=("none",),
-    candidates=("gpt-6-luna",),
-)
-
-
 SHAPES = {
     shape.purpose: shape
     for shape in (
@@ -298,6 +280,5 @@ SHAPES = {
         BACKFILL_TASK,
         ONGOING_TASK,
         APPLICATION_TASK,
-        JOB_PROFILE_TASK,
     )
 }

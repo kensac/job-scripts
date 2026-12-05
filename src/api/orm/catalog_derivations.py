@@ -147,7 +147,11 @@ class PostingEmbedding(Base):
 
 
 class JobProfile(Base):
-    """Versioned shadow classification of one exact content observation."""
+    """Versioned shadow classification of one exact content observation.
+
+    Nothing reads or writes it: the classifier is removed. The table stays
+    for one release so an image still on the fleet that names it keeps
+    working; the next release drops it."""
 
     __tablename__ = "job_profiles"
     __table_args__ = (

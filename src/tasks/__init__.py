@@ -18,7 +18,6 @@ from tasks.board import handle_recompute_board
 from tasks.content import handle_fetch_missing_content
 from tasks.derivations.compensation import PAY
 from tasks.derivations.embeddings import EMBEDDINGS
-from tasks.derivations.job_profiles import PROFILES
 from tasks.derivations.local_embeddings import handle_embed_postings_local
 from tasks.derivations.locations import LOCATIONS
 from tasks.derivations.requirements import REQUIREMENTS
@@ -59,7 +58,7 @@ from tasks.verify import (
 
 # Every derived fact, switched on or off. The worker schedules each one and
 # dispatches its kind to the shared sweep (tasks.derivations.sweep).
-DERIVATIONS: tuple[Derivation, ...] = (PAY, REQUIREMENTS, PROFILES, EMBEDDINGS, LOCATIONS)
+DERIVATIONS: tuple[Derivation, ...] = (PAY, REQUIREMENTS, EMBEDDINGS, LOCATIONS)
 
 HANDLERS = {
     "extract_upload": lambda task_id, payload: handle_extract_upload(payload),

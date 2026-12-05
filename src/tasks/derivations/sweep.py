@@ -62,8 +62,8 @@ class Derivation:
     returning one outcome each, in order, in as few statements as it can; a
     registration without one stores a chunk a result at a time.
 
-    `shape` uses core.routing and the person's model setting; `model` pins one.
-    Without a shape, `model` selects the request endpoint directly.
+    `shape` uses core.routing and the person's model setting. Without a
+    shape, `model` selects the request endpoint directly.
     """
 
     kind: str
@@ -81,7 +81,6 @@ class Derivation:
     context_keys: Sequence[str] = ()
     skip_unchanged: bool = False
     switch: str | None = None
-    has_work: Callable[[], bool] | None = None
     store_many: Callable[[list[Store]], list[str]] | None = None
 
     @property
@@ -108,17 +107,13 @@ def _active(kind: str, before: int | None = None) -> dict[str, Any] | None:
 
 
 def schedule(derivation: Derivation, cycle: str) -> None:
-    """Enqueue one pass when it is switched on, has work, and none is active.
+    """Enqueue one pass when it is switched on and none is active.
 
     A pass is capped and then parks on the Batch API, which can take hours,
     so the cycle's dedupe key alone would stack a pass an hour on top of one
     still waiting. The active check stops overlap across cycles.
     """
-    if (
-        _switched_off(derivation)
-        or (derivation.has_work is not None and not derivation.has_work())
-        or _active(derivation.kind)
-    ):
+    if _switched_off(derivation) or _active(derivation.kind):
         return
     enqueue(derivation.kind, {"cycle": cycle}, dedupe_key=f"{derivation.kind}:{cycle}")
 
@@ -132,16 +127,7 @@ async def _submit(
         )
         hook = batch_event_hook(task_id, derivation.purpose, derivation.model)
         return await submit_or_collect(task_id, specs, derivation.model, "", 0, hook)
-    if derivation.model is None:
-        results, _ = await run_batched(task_id, derivation.shape, specs)
-        return results
-    results, chosen = await run_batched(
-        task_id, derivation.shape, specs, allow_configured_override=False
-    )
-    if chosen.model is not None and chosen.model != derivation.model:
-        raise RuntimeError(
-            f"{derivation.kind} resolved {chosen.model}, not its pinned {derivation.model}"
-        )
+    results, _ = await run_batched(task_id, derivation.shape, specs)
     return results
 
 

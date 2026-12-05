@@ -81,7 +81,6 @@ def _warm_admin_pages() -> None:
     )
     from api.routers.admin import (
         health,
-        job_profiles,
         ledger_stats,
         posting_inspection,
         query_ledger,
@@ -101,7 +100,6 @@ def _warm_admin_pages() -> None:
     admin_catalog.open_postings.warm()
     source_analytics.TABLES.warm()
     debug_analytics._consistency.warm()
-    job_profiles._population.warm()
     presets.warm_coverage()
     admin_insights._reports.warm(
         admin_insights.DEFAULT_REPORT,

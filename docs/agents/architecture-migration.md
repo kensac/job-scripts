@@ -207,14 +207,13 @@ re-stamps rather than re-pays an unchanged page for the derived tables, and
 is there to extend the day a measurement asks for it.
 
 **Derived posting contracts live in `core.derivations`.** Compensation periods
-and conversion, embedding dimensions, job-profile and requirement
-vocabularies, and skill normalization are shared by their worker, API, and
+and conversion, embedding dimensions, requirement vocabularies, and skill normalization are shared by their worker, API, and
 ORM readers. A migration freezes its own schema values and does not import a
 live contract.
 
 **A derived fact is one registration.** `tasks.DERIVATIONS` lists every
-answer a model derives from data already held (pay, requirements, job
-profiles, embeddings, locations), each a `tasks.derivations.sweep.Derivation`
+answer a model derives from data already held (pay, requirements,
+embeddings, locations), each a `tasks.derivations.sweep.Derivation`
 naming its table, its input (page text cut to `input_chars`, or not page
 text), its model routing, its staleness rule (`select`) and its store.
 `tasks.derivations.sweep` owns the one execution path: switch, one pass in
@@ -222,8 +221,7 @@ flight, selection, the unchanged-page skip, batch submit and collect, the
 page-currency check, parse, store. The worker schedules and dispatches every
 entry from the list, so a new derivation touches neither. A switched-off
 feature stays registered; its `switch` stops scheduling and hand-started
-submits, while paid batches are still collected. A recipe version re-derives
-only where the table stores it (`job_profiles.classifier_version`). Pay is
+submits, while paid batches are still collected. Pay is
 `job_comp`, keyed by url; `jobs` holds only what listings say.
 
 `jobs.near_copy_key` is not a registration: it costs nothing, is computed

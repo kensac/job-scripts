@@ -317,13 +317,6 @@ more than a single city's answer; short answers still bill only emitted tokens.
 Paid batches keep their original requests and incomplete JSON stays rejected.
 Unclassified strings remain eligible for a later scheduled pass.
 
-`job_profile_collection_enabled` controls new shared-profile collection at
-scheduling, manual admission, and task execution. Pausing retains existing
-profiles and lets paid batches collect their receipts. A task rechecks the
-switch after selecting its inputs, immediately before handing off new work;
-work already handed to the batch runtime may finish submitting. Re-enabling
-the switch resumes normal eligibility selection, not a forced reclassification.
-
 **A task's per-cycle size has one definition, and the fleet budget prices
 the same one the handler applies.** The size is an `app_config` row named in
 `api.task_config.PER_CYCLE_KEYS`, and the sweep and `api.budget` both read
@@ -452,7 +445,7 @@ times collection through a latency proxy so a round trip per result fails it.
 per result it was about thirteen round trips, and on 2026-12-01 a daily
 sweep's 3,381 results took 80 minutes from optiplex (110 ms from the
 database), where hetzner took a minute. The derivation sweep
-(`tasks.derivations.sweep`: locations, comp, requirements, job profiles,
+(`tasks.derivations.sweep`: locations, comp, requirements,
 embeddings) collects a chunk per transaction too, with each chunk's page
 currency read in one statement (`rescrape.current_contents`); a registration
 with `store_many` stores the chunk in one statement as well, which locations
@@ -1303,7 +1296,7 @@ an `embedding_vectors_ref`) is a member of a verified bundle object, named by
 `response_object_size`; `response` is NULL. The four are set together or not
 at all (`ck_batch_result_receipts_response_whole`). Receipt identity, outcome,
 acknowledgement timestamps, `finish_reason` and `output_tokens` remain on the
-row, so outcome counts and the job profile report read no object. No object
+row, so outcome counts read no object. No object
 lifecycle expiration or garbage collection may remove referenced objects.
 
 **The checkpoint uploads before the receipt exists.** `checkpoint` bundles

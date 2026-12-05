@@ -21,10 +21,9 @@ def test_every_derivation_is_dispatched_to_the_shared_sweep():
 
 
 def test_a_switched_off_derivation_is_registered_but_never_scheduled(set_config):
-    # Stated rather than left to the seeded defaults: both features are off.
+    # Stated rather than left to the seeded default: the feature is off.
     set_config("requirements_extraction_enabled", False)
-    set_config("job_profile_collection_enabled", False)
-    assert {"extract_requirements", "classify_job_profiles"} <= {d.kind for d in DERIVATIONS}
+    assert "extract_requirements" in {d.kind for d in DERIVATIONS}
 
     for d in DERIVATIONS:
         derive.schedule(d, "c1")
