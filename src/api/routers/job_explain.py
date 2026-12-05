@@ -9,7 +9,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db
+from api import clearance_check, db
 from api.ai import access as ai_access
 from api.auth import AuthedUser, require_user
 from api.board.access import require_visible_job
@@ -66,6 +66,10 @@ def _plan_check(check: str, user_id: int) -> _CheckPlan:
     from core.filters import build_custom_instructions
 
     spec = POSTING_CHECKS.get(check)
+    if spec and spec.name == "clearance" and not clearance_check.enabled():
+        # The instance does not apply the check, so nothing would read the
+        # answer, and a disagreement would queue a re-verification for it.
+        raise refuse(400, "INVALID_CHECK", "this instance does not check clearance")
     if spec:
         return _CheckPlan(
             instructions=spec.instructions,

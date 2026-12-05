@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import budget, db, events, run_configs, task_jobs
+from api import budget, clearance_check, db, events, run_configs, task_jobs
 from api.managed_boards.selection import (
     MANAGED_FILTER_EXECUTION_VERSION,
     MANAGED_FILTER_TRANSPORT,
@@ -223,6 +223,9 @@ def _run_payload(board: _Board, selection: _Selection, candidate_count: int) -> 
         "on_ambiguous": board.on_ambiguous,
         "fail_closed": board.fail_closed,
         "bypass_sponsorship_filter": board.bypass_sponsorship_filter,
+        # What applied: with the instance's check off, the board's own
+        # setting is set aside (api.clearance_check).
+        "clearance_check_enabled": clearance_check.enabled(),
         "sources": board.sources,
         "criteria": board.criteria,
     }

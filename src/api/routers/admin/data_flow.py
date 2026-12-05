@@ -22,7 +22,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import db, user_settings
+from api import clearance_check, db, user_settings
 from api.auth import AuthedUser
 from api.board import criteria as board_criteria
 from api.board import eligibility
@@ -269,7 +269,7 @@ def _board_flow(board_id: int, hours: int) -> BoardFlow | None:
         "board_id": board_id,
         "prompt_hash": board["prompt_hash"],
         "hashes": [board["prompt_hash"]],
-        "bypass_sponsorship": board["bypass_sponsorship_filter"],
+        "bypass_sponsorship": clearance_check.set_aside(board["bypass_sponsorship_filter"]),
         "title_gate": title_gate,
         "title_screen": title_screen,
         "samples": SAMPLES_PER_STAGE,

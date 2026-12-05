@@ -6,7 +6,7 @@ import datetime
 from dataclasses import dataclass
 from typing import Any
 
-from api import db
+from api import clearance_check, db
 from api.board import criteria as board_criteria
 from api.board import eligibility
 from api.verdict_equivalence import answering_models
@@ -100,7 +100,7 @@ def _board(board_id: int, *, lock: bool = False) -> _Board | None:
 def _candidates(board: _Board) -> list[_Candidate]:
     params = {
         "sources": board.sources,
-        "bypass_sponsorship": board.bypass_sponsorship_filter,
+        "bypass_sponsorship": clearance_check.set_aside(board.bypass_sponsorship_filter),
         **board_criteria.params({"criteria": board.criteria}),
     }
     return db.query_as(

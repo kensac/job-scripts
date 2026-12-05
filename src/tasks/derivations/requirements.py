@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from api import db
+from api import clearance_check, db
 from core import page_fetches, verdict_reads
 from core.batch import BatchResult, BatchSpec, structured_response_spec
 from core.derivations import skills as skills_lib
@@ -187,7 +187,9 @@ def _store(
 
 
 def _select(cap: int, payload: dict[str, Any]) -> list[Row]:
-    return page_fetches.resolve(db.query(_CANDIDATES, {"cap": cap}))
+    return page_fetches.resolve(
+        db.query(_CANDIDATES, {"cap": cap, "clearance_check": clearance_check.enabled()})
+    )
 
 
 def _requests(rows: list[Row]) -> list[BatchSpec]:

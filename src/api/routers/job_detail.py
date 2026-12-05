@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db, signals
+from api import clearance_check, db, signals
 from api.auth import AuthedUser, require_user
 from api.board.access import require_visible_job
 from api.mail import applications
@@ -103,6 +103,8 @@ class JobDetail(BaseModel):
     history: list[StatusChange]
     content: str | None
     content_fetched_at: datetime.datetime | None
+    # The closed check, and the clearance check where the instance applies it
+    # (api.clearance_check); otherwise that verdict is absent, not a pass.
     checks: list[CheckVerdict]
     filter_verdicts: list[FilterVerdictRow]
     # The person's application to this posting (one at most: applications
@@ -145,7 +147,12 @@ def job_detail(job_id: int, user: AuthedUser = Depends(require_user)) -> JobDeta
         verdict_reads.latest_per(
             "check_type",
             "check_type, status, reason, model, created_at",
-            "url = %(url)s AND check_type IN ('closed', 'clearance')",
+            # Literals, not a bound array: the partial latest-verdict index
+            # is over these two checks, and a generic plan cannot prove a
+            # bound array lies inside it.
+            "url = %(url)s AND check_type IN ("
+            + ("'closed', 'clearance'" if clearance_check.enabled() else "'closed'")
+            + ")",
         ),
         {"url": job["url"]},
     )

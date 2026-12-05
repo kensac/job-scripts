@@ -64141,6 +64141,10 @@
             "type": "boolean",
             "title": "Bypass Sponsorship Filter"
           },
+          "clearance_check_enabled": {
+            "type": "boolean",
+            "title": "Clearance Check Enabled"
+          },
           "criteria": {
             "$ref": "#/components/schemas/Criteria"
           },
@@ -64181,6 +64185,7 @@
           "ai_model",
           "ai_params",
           "bypass_sponsorship_filter",
+          "clearance_check_enabled",
           "criteria",
           "email_digest",
           "writing_style",
@@ -64301,6 +64306,10 @@
             "type": "boolean",
             "title": "Bypass Sponsorship Filter"
           },
+          "clearance_check_enabled": {
+            "type": "boolean",
+            "title": "Clearance Check Enabled"
+          },
           "criteria": {
             "$ref": "#/components/schemas/Criteria"
           },
@@ -64346,6 +64355,7 @@
           "ai_model",
           "ai_params",
           "bypass_sponsorship_filter",
+          "clearance_check_enabled",
           "criteria",
           "email_digest",
           "writing_style",
