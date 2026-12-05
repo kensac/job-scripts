@@ -9,6 +9,7 @@ from __future__ import annotations
 from api import db
 from api.posting_path.catalog import _verification_steps
 from api.posting_path.gates import _structural_step
+from api.posting_path.verdict_provenance import _LATEST
 from core.store import add_ai_result
 from tests.factories import subscribe, user_id_for_subject
 from tests.job_board_support import board_job_ids, insert_job
@@ -76,6 +77,8 @@ def test_the_posting_path_says_the_instance_does_not_check(set_config):
     job = db.query_one("SELECT id, url FROM jobs WHERE id = %s", (job_id,))
     assert job is not None
 
+    # A path reads each verdict once, through a per-path cache.
+    _LATEST.set({})
     set_config("clearance_check_enabled", True)
     gated = _structural_step(job, bypass=False)
     assert gated.outcome == "failed"
