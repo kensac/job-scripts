@@ -76,15 +76,22 @@ label it again.
 
 One case goes around the queue. A pull request that changes
 `.github/workflows` cannot be pushed with the workflow token, so the queue
-removes it and says so: merge it directly. Any run can also be
-previewed without changing anything:
+removes it and says so: merge it directly with
+`gh pr merge --squash` once its `check` is green.
+
+The queue is its own project, [kensac/merge-queue](https://github.com/kensac/merge-queue),
+a GitHub Action that `.github/workflows/merge-queue.yml` calls, pinned by
+commit. Its design and policies are in that repository's
+`merge_queue/__init__.py` and README; this repository's configuration is
+`.github/merge-queue.toml`. A change to how the queue behaves is a pull
+request there, then a bump of the pinned commit here (a workflow change, so
+merged directly). Any run can be previewed without changing anything, from
+the root of a checkout of this repository with a clone of the queue beside
+it:
 
 ```
-python3 -m tools.merge_queue run --dry-run [--assume-labelled 1628,1635]
+PYTHONPATH=../merge-queue python3 -m merge_queue run --dry-run [--assume-labelled 1628,1635]
 ```
-
-The design, the policies and their configuration are in
-`tools/merge_queue/__init__.py` and `.github/merge-queue.toml`.
 
 ## Your own worktree
 

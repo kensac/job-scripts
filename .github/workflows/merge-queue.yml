@@ -1,4 +1,5 @@
-# The merge queue (tools/merge_queue). Every trigger runs the same reconcile:
+# The merge queue, kensac/merge-queue, configured by .github/merge-queue.toml.
+# Every trigger runs the same reconcile:
 # the events only decide when, so a missed event costs latency, never
 # correctness, and the schedule bounds that latency.
 name: Merge queue
@@ -64,10 +65,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # Main for every event but a dispatch, so the queue's code and
-          # configuration are the merged ones. A dispatch runs the code on the
-          # branch it names, which is how a change to the queue is tried
-          # against GitHub before it merges; only writers can dispatch.
+          # Main for every event but a dispatch, so the configuration is the
+          # merged one. A dispatch runs on the branch it names, which is how
+          # a change to the queue is tried before it merges: point that
+          # branch's `uses:` below at the queue's branch and dispatch it.
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.event.repository.default_branch }}
           # Batches need history to find merge bases; blobs are fetched as
           # the squash merges need them.
@@ -76,11 +77,10 @@ jobs:
           # Batches are pushed with the workflow token; MERGE_QUEUE_TOKEN
           # only opens their pull requests and cannot write contents.
           token: ${{ github.token }}
-      - name: Reconcile
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          MERGE_QUEUE_TOKEN: ${{ secrets.MERGE_QUEUE_TOKEN }}
-          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
-        # Watches an in-flight batch for up to 50 minutes, leaving 10 of the
-        # job's 60 for the last reconcile and handing over to the next run.
-        run: python3 -m tools.merge_queue event --watch-minutes 50 $DRY_RUN
+      - uses: kensac/merge-queue@3338dea66c196a05925f10e94333101bbfbaae00 # v1.0.0
+        with:
+          pull-request-token: ${{ secrets.MERGE_QUEUE_TOKEN }}
+          dry-run: ${{ inputs.dry_run || false }}
+          # Watches an in-flight batch for up to 50 minutes, leaving 10 of the
+          # job's 60 for the last reconcile and handing over to the next run.
+          watch-minutes: 50
