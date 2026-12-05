@@ -1,7 +1,8 @@
 # Generated files
 
 Some files in this repository are produced by tooling rather than written.
-Two of them are enforced in CI: `openapi.json` and the migrations.
+Three of them are enforced in CI: `openapi.json`, the API client generated
+from it, and the migrations.
 
 ## `openapi.json`: regenerated, and pushed only with `AUTOFIX_TOKEN`
 
@@ -12,8 +13,8 @@ generate their schemas, and commit it with the change: `make schema` does it.
 
 **An instance that sets the `AUTOFIX_TOKEN` secret** (a person's or an app's
 token with contents write) also has CI fix it. On a pull request from a branch
-in the repository, `gate` runs `make lint ARGS=--fix`, `make fmt` and the
-schema export; if anything changed, the `autofix` job pushes it to the branch
+in the repository, `gate` runs `make lint ARGS=--fix`, `make fmt` and
+`make schema` (which also regenerates the API client); if anything changed, the `autofix` job pushes it to the branch
 as its own commit, and `gate` fails. What that means for you:
 
 - **Your branch may be ahead of your local copy.** Pull before you push again,
@@ -29,7 +30,7 @@ with the command that fixes it, and a stale `openapi.json` fails the test
 lanes.
 
 **Only `gate` checks out the branch head**, because a fix is made against the
-real branch, and it only lints and formats. Every other job checks out the
+real branch, and it only lints, formats and regenerates. Every other job checks out the
 merge result (`github.sha` on a pull request), so anything that breaks only in
 combination with main, such as two migration heads, fails on the pull request.
 
@@ -51,9 +52,52 @@ payload:
   __future__ import annotations` a later definition raises `PydanticUserError:
   ... is not fully defined` at import.
 
-Running `npx openapi-typescript openapi.json` and reading the output is the
-check that a generated client is usable; the tests can pass on a schema that
-is self-consistent and wrong.
+The tests can pass on a schema that is self-consistent and wrong. Reading
+the generated client's types for the routes you changed is the check that
+the contract says what you meant.
+
+## `packages/api-client`: generated with `openapi.json`
+
+`packages/api-client` is the typed TypeScript client for the API: types
+generated from `openapi.json` by openapi-typescript into `src/schema.ts`, and
+openapi-fetch to call it. The generated part is types only, so a route change
+changes types and no runtime code, and the package depends on one small
+library. `make schema` writes `openapi.json` and then regenerates the client
+from it; commit both. CI's `api-client` job (`make api-client`) fails when
+`src/schema.ts` differs from what the committed `openapi.json` generates, and
+the gate's auto-fix regenerates both together.
+
+A consumer depends on it with `"@jobtracker/api-client":
+"file:../packages/api-client"`. npm links a `file:` dependency without
+installing that package's own dependencies, so the consumer's install and
+build run after `npm --prefix packages/api-client ci` (the Makefile's
+`packages/api-client/node_modules` target). The package ships TypeScript
+source, so the consumer's bundler compiles it (`transpilePackages` in Next.js).
+
+One options object says where the API is and how a request authenticates:
+
+```ts
+import { createApiClient, type Schema } from "@jobtracker/api-client";
+
+// A page served by web/, which proxies /api/* to the API: the session cookie.
+const api = createApiClient({ baseUrl: "/api" });
+
+// The extension: a personal access token and the instance's own headers,
+// both read on every request, and never the browser's cookies.
+const api = createApiClient({
+  baseUrl: `${instance.url}/api`,
+  credentials: { kind: "bearer", token: () => store.token() },
+  headers: () => store.headers(),
+});
+
+const { data, error } = await api.GET("/v1/tasks/{task_id}", {
+  params: { path: { task_id: 7 } },
+});
+```
+
+`credentials` is `cookie` (the default), `bearer` or `none`. `headers` may not
+name `Authorization`, which `credentials` owns. A cookie write from another
+origin sends the session's CSRF token as `X-CSRF-Token` through `headers`.
 
 ## The migration drift check: checked, never committed
 

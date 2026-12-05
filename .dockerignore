@@ -58,6 +58,7 @@ data/
 backups/
 .env.*
 extension/node_modules/
+packages/api-client/node_modules/
 extension/.wxt/
 extension/.output/
 

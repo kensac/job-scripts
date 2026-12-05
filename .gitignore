@@ -229,11 +229,13 @@ service_account_credentials.json
 !web/.prettierrc.json
 !web/eslint-suppressions.json
 !web/messages/*.json
+!packages/api-client/package-lock.json
 !extension/adapters/recipes/*.json
 !extension/adapters/tables/*.json
 !extension/adapters/hosts.json
 !.superset/config.json
 extension/node_modules/
+packages/api-client/node_modules/
 extension/.wxt/
 extension/.output/
 extension/test-results/

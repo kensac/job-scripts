@@ -1,13 +1,13 @@
 export PYTHONPATH := src
 
-.PHONY: sync check web prose migrations-check lint fmt types coverage test test-par dev-api dev-worker dev-headers testdb-up testdb-down testdb-url corpus profile profile-check schema migrate migration
+.PHONY: sync check web api-client prose migrations-check lint fmt types coverage test test-par dev-api dev-worker dev-headers testdb-up testdb-down testdb-url corpus profile profile-check schema migrate migration
 
 sync:           ## install exactly the lockfile into .venv (then activate it)
 	uv sync --frozen
 
 # The same gates as .github/workflows/ci.yml. Where a gate is more than one
 # command it is a target here that CI calls, so the two cannot drift apart.
-check:          ## the static gates CI runs: lint, format, types, compile, prose, extension, web (database gates run in CI only)
+check:          ## the static gates CI runs: lint, format, types, compile, prose, extension, web, API client (database gates run in CI only)
 	$(MAKE) lint ARGS=
 	$(MAKE) fmt ARGS=--check
 	pyright
@@ -19,6 +19,7 @@ check:          ## the static gates CI runs: lint, format, types, compile, prose
 	npm --prefix extension run build
 	npm --prefix extension test
 	$(MAKE) web
+	$(MAKE) api-client
 
 web:            ## the web app's gate: install, lint, types, tests, build
 	npm --prefix web ci
@@ -26,6 +27,30 @@ web:            ## the web app's gate: install, lint, types, tests, build
 	npm --prefix web run typecheck
 	npm --prefix web test
 	npm --prefix web run build
+
+API_CLIENT := packages/api-client
+# Touched only once `npm ci` succeeds. The directory itself would not do: a
+# failed install has already recreated it, newer than the lockfile, and the
+# next run would skip the install and build on what it left.
+API_CLIENT_INSTALLED := $(API_CLIENT)/node_modules/.installed
+
+# The client's own install. npm links a `file:` dependency without installing
+# what the linked package depends on, so a consumer (web/, extension/) builds
+# against this directory's node_modules, and this target is what fills it.
+$(API_CLIENT_INSTALLED): $(API_CLIENT)/package-lock.json
+	npm --prefix $(API_CLIENT) ci
+	@touch $@
+
+# The client gate: its types and tests, and its generated schema equal to
+# what the committed openapi.json generates. tests/test_openapi_current.py
+# holds openapi.json to the routes, so the two together hold the client to
+# the server.
+api-client: $(API_CLIENT_INSTALLED) ## the typed API client: types, tests, and generated from openapi.json
+	npm --prefix $(API_CLIENT) run check
+	@dir=$$(mktemp -d) || exit 1; trap 'rm -rf "$$dir"' EXIT; \
+	$(API_CLIENT)/node_modules/.bin/openapi-typescript openapi.json --output "$$dir/schema.ts" || exit 1; \
+	cmp -s "$$dir/schema.ts" $(API_CLIENT)/src/schema.ts || { \
+	  echo '$(API_CLIENT)/src/schema.ts is stale: run `make schema` and commit it.'; exit 1; }
 
 prose:          ## fail on an em dash anywhere in the repository
 	@if git grep -InF -e "—" -e "\\u2014" -- . ':!Makefile' ':!extension/adapters/recipes/*' ; then echo "em dash found: write a comma, a colon, or a new sentence"; exit 1; fi
@@ -66,8 +91,13 @@ test:           ## run the test suite
 test-par:       ## run the python suite across cores (one database per worker)
 	pytest -q -n auto tests
 
-schema:         ## regenerate openapi.json (commit it)
-	python -m api.export_schema > openapi.json
+# Written through a temporary file, so a failed export leaves the committed
+# openapi.json in place rather than an empty one. CI's auto-fix runs this.
+schema: $(API_CLIENT_INSTALLED) ## regenerate openapi.json and the API client from it (commit both)
+	@out=$$(mktemp) || exit 1; \
+	python -m api.export_schema > "$$out" || { rm -f "$$out"; exit 1; }; \
+	mv "$$out" openapi.json
+	npm --prefix $(API_CLIENT) run generate
 
 migrate:        ## apply migrations to the dev database (production migrates itself on start)
 	@$(DEV_DB_GUARD)
