@@ -55,9 +55,10 @@ def init_schema() -> None:
 
     Wait, never skip: running against a half-migrated schema is wrong.
 
-    Refuses first, before taking the lock, when the database lacks what the
-    schema needs (api.database_requirements)."""
-    database_requirements.check(DATABASE_URL)
+    Refuses before migrating when the database lacks what the schema needs
+    (api.database_requirements). The check runs under the lock: its probe of
+    an extension not yet installed, run beside a peer's migration creating
+    that extension, would wait for it and then fail on the duplicate."""
     # Poll pg_try_advisory_lock and commit every attempt so neither waiters nor
     # the lock holder keep an open snapshot that blocks CREATE INDEX CONCURRENTLY
     # (reproduced 2026-10-03). The session advisory lock outlives the commit.
@@ -70,6 +71,7 @@ def init_schema() -> None:
                 break
             time.sleep(_SCHEMA_LOCK_POLL_SECONDS)
         try:
+            database_requirements.check(DATABASE_URL)
             _migrate()
         finally:
             conn.execute("SELECT pg_advisory_unlock(%s)", (_SCHEMA_LOCK_KEY,))
