@@ -101,7 +101,7 @@ export function tableProblems(table) {
   }
   for (const q of table.questions || []) only(q, ["box", "label", "control", "choices", "choice_label", "picker", "required"], "a question");
   for (const q of table.questions || []) picker(q?.picker, "a question");
-  for (const f of table.facts || []) need(isText(f?.fact) && /^[a-z_]+$/.test(f.fact) && isText(f?.control), `fact ${JSON.stringify(f?.fact)} has a fact and a control`);
+  for (const f of table.facts || []) need(isText(f?.fact) && /^[a-z][a-z0-9_]*$/.test(f.fact) && isText(f?.control), `fact ${JSON.stringify(f?.fact)} has a fact and a control`);
   for (const e of table.entries || []) {
     need(e?.fact === "education" || e?.fact === "experience", "an entry section is education or experience");
     need(isText(e?.list) && isText(e?.add), `${e?.fact} has a list and an add control`);
