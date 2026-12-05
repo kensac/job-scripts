@@ -200,7 +200,9 @@ named like a disposable one.
 
 ## Environment
 
-`.env.example` lists every variable the code reads.
+`.env.example` lists every variable the code reads, and
+[docs/environment.md](docs/environment.md) describes each: whether it is
+required, its default, and what it does.
 
 - The API and the worker read their process environment only. Nothing loads
   `.env` into them. In production the fleet's compose files set
