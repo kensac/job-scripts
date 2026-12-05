@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import budget, clearance_check, db, events, run_configs, task_jobs
+from api import budget, clearance_check, db, events, prompt_screens, run_configs, task_jobs
 from api.managed_boards.selection import (
     MANAGED_FILTER_EXECUTION_VERSION,
     MANAGED_FILTER_TRANSPORT,
@@ -188,7 +188,7 @@ def _select_for_managed_filter(board: _Board, sponsor: _Sponsor) -> _Selection:
     # A screened posting never enters the run: it gets no verdict, and the
     # projection shows only what the run holds. Kept in the run's list, it
     # was carried, partitioned and recorded as a skip on every run.
-    recipes = board_screens(board.title_gate, board.prompt_hash, db.get_config("title_screens"))
+    recipes = board_screens(board.title_gate, board.prompt_hash, prompt_screens.title())
     candidates = [c for c in _candidates(board) if not screened(recipes, c.title, c.source)]
     reserved = _reservation(board, candidates)
     _refuse_over_budget(sponsor.id, cap, reserved)

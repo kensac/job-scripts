@@ -10,7 +10,7 @@ import asyncio
 import logging
 from typing import Any
 
-from api import db, verification_candidates
+from api import db, prompt_screens, verification_candidates
 from api.ai import verdicts
 from core import catalog, screening, verdict_reads
 from core.store import MIN_CONTENT_CHARS, SUBSCRIBED_SOURCE
@@ -64,7 +64,7 @@ def _backlog(cap: int) -> list[dict[str, Any]]:
         {
             "retry": fetch_retry_interval(),
             "cap": cap,
-            "title_screens": db.jsonb(db.get_config("title_screens")),
+            "title_screens": db.jsonb(prompt_screens.title()),
             **screening.PARAMS,
         },
     )
