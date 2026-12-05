@@ -90,6 +90,7 @@ class DetectionRun(list[dict[str, Any]]):
 _OWNERS = {
     "ats_text_collapse": "_detect_sources",
     "extraction_failing": "_detect_sources",
+    "postings_need_browser": "_detect_sources",
     "oauth_token_invalid": "_detect_sources",
     "batch_parked_too_long": "_detect_sources",
     "batch_failed_whole": "_detect_sources",

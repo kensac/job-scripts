@@ -127,7 +127,9 @@ def resolve_source_request(
 class SourceIngest(BaseModel):
     """One board over the window. The counts come from what each ingest task
     left on its progress: `fetched` is what the board listed, `kept` is what
-    the title pattern admitted, `cached` is pages we already held, `gone` is
+    the title pattern admitted, `cached` is pages we already held,
+    `needs_browser` is pages left unread because the worker that pulled ran
+    without the browser (JOBTRACKER_BROWSER_FETCH=0), `gone` is
     postings the board reports removed. `new_jobs` is catalog rows created,
     which is the only one of these that is not a task's own account of itself.
 
@@ -146,6 +148,7 @@ class SourceIngest(BaseModel):
     kept: int
     cached: int
     fetch_failed: int
+    needs_browser: int
     gone: int
     last_pull_at: datetime.datetime | None
     new_jobs: int
@@ -161,6 +164,7 @@ class IngestTotals(BaseModel):
     kept: int
     cached: int
     fetch_failed: int
+    needs_browser: int
     gone: int
     new_jobs: int
 
@@ -193,6 +197,7 @@ def ingest_summary(hours: int = 24, user: AuthedUser = Depends(require_admin)) -
                    COALESCE(SUM((progress->>'kept')::int), 0) AS kept,
                    COALESCE(SUM((progress->>'cached')::int), 0) AS cached,
                    COALESCE(SUM((progress->>'fetch_failed')::int), 0) AS fetch_failed,
+                   COALESCE(SUM((progress->>'needs_browser')::int), 0) AS needs_browser,
                    COALESCE(SUM((progress->>'gone')::int), 0) AS gone,
                    MAX(finished_at) AS last_pull_at
             FROM tasks
@@ -217,6 +222,7 @@ def ingest_summary(hours: int = 24, user: AuthedUser = Depends(require_admin)) -
                COALESCE(p.kept, 0) AS kept,
                COALESCE(p.cached, 0) AS cached,
                COALESCE(p.fetch_failed, 0) AS fetch_failed,
+               COALESCE(p.needs_browser, 0) AS needs_browser,
                COALESCE(p.gone, 0) AS gone,
                p.last_pull_at,
                COALESCE(f.new_jobs, 0) AS new_jobs

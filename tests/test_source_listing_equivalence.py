@@ -133,7 +133,14 @@ def test_user_sources_answer_as_before(client, user_headers, f):
     assert by_name["f_dup"] == ["twice"] and by_name["c_none"] == []
     assert "d_off_held" in by_name and "e_off" not in by_name
 
-    want = [Source(**r, kind=boards.kind(r["listings_url"])).model_dump(mode="json") for r in old]
+    want = [
+        Source(
+            **r,
+            kind=boards.kind(r["listings_url"]),
+            text_needs_browser=boards.kind(r["listings_url"]) in boards.TEXT_NEEDS_BROWSER,
+        ).model_dump(mode="json")
+        for r in old
+    ]
     got = client.get("/v1/sources", headers=user_headers).json()["sources"]
     assert got == want
 
@@ -172,7 +179,10 @@ def test_admin_ledger_answers_as_before(client, admin_headers, f):
     tasks = {g["name"]: g["task"] for g in got}
     want = [
         SourceLedger(
-            **r, kind=boards.kind(r["listings_url"]), task=tasks.get(r["name"])
+            **r,
+            kind=boards.kind(r["listings_url"]),
+            text_needs_browser=boards.kind(r["listings_url"]) in boards.TEXT_NEEDS_BROWSER,
+            task=tasks.get(r["name"]),
         ).model_dump(mode="json")
         for r in old
     ]

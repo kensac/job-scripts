@@ -13,6 +13,7 @@ from api.posting_path.verdict_provenance import (
     _verdict_detail,
     _verdict_origin,
 )
+from core import page_fetches
 
 # How the stored text was read (page_fetches.method), in the drawer's words.
 _FETCH_METHOD = {
@@ -105,6 +106,14 @@ def _content_step(job: dict[str, Any]) -> PathStep:
             outcome="pending",
             label="Posting page fetch is retrying",
             detail=f"{failures} failed fetches in a row",
+            basis="recorded",
+        )
+    if page_fetches.needs_browser(job["url"]):
+        return PathStep(
+            stage="content",
+            outcome="pending",
+            label="Waiting for a worker with the browser",
+            detail="Its page is read only in a browser, and the worker that tried runs without one",
             basis="recorded",
         )
     return PathStep(
