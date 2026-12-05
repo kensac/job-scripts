@@ -263,7 +263,10 @@ with one message naming each unmet requirement and its fix
 Images build for amd64 and arm64 via GitHub Actions to
 `ghcr.io/kensac/job-scripts`. A release is a tag `vX.Y.Z` on main, and
 its image is tagged `vX.Y.Z`, `vX.Y` and `vX` (from v1); every main commit is tagged
-`sha-<short>` and `main`. Pin a release tag, or a digest, rather than a
+`sha-<short>` and `main`. Each release also carries the browser extension
+built from its commit as `job-tracker-apply.zip`
+(`.github/workflows/release-extension.yml`); the newest is at
+`releases/latest/download/job-tracker-apply.zip` under the repository. Pin a release tag, or a digest, rather than a
 rolling tag. Which build `latest` names is set in
 `.github/workflows/build-push-ghcr.yml`: today the newest main build, and
 the newest release once the repository variable `LATEST_FOLLOWS_RELEASES` is
