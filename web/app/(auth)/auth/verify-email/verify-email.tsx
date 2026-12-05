@@ -1,10 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { quietLink } from '@/app/admin/ui/kit'
 import { verifyEmail } from '@/lib/identity/client'
+import { useMailedToken } from '../../mailed-token'
 import { AuthForm, Heading } from '../../form'
 import { enter } from '../../methods'
 
@@ -15,7 +15,7 @@ import { enter } from '../../methods'
  */
 export function VerifyEmail() {
   const t = useTranslations('Auth')
-  const token = useSearchParams().get('token')
+  const token = useMailedToken()
   if (!token) {
     return (
       <>

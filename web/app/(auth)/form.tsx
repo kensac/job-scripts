@@ -1,47 +1,10 @@
 'use client'
 
-import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Btn, Input, LabeledField, Notice } from '@/app/admin/ui/kit'
-import { AuthError } from '@/lib/identity/client'
+import { useRefusalText } from '@/lib/identity/words'
 
-/** The refusals this app words itself; any other is shown in the API's
- *  own sentence. The sign-in page also receives the single sign-on codes
- *  as `?error=` from the API's redirect. */
-const WORDED = [
-  'EMAIL_TAKEN',
-  'EMAIL_UNVERIFIED',
-  'IDENTITY_TAKEN',
-  'INVALID_CREDENTIALS',
-  'LINK_INVALID',
-  'MAIL_NOT_CONFIGURED',
-  'NETWORK',
-  'NOT_IN_USER_GROUP',
-  'PASSWORD_LOGIN_DISABLED',
-  'PROVIDER_REFUSED',
-  'PROVIDER_UNAVAILABLE',
-  'SIGNUPS_DISABLED',
-  'SIGN_IN_EXPIRED',
-  'TOO_MANY_ATTEMPTS',
-] as const
-type Worded = (typeof WORDED)[number]
-
-function worded(code: string): code is Worded {
-  return (WORDED as readonly string[]).includes(code)
-}
-
-/** The words for a refusal, by its code. */
-export function useRefusalText(): (e: unknown) => string {
-  const t = useTranslations('AuthErrors')
-  return (e) => {
-    if (typeof e === 'string') return worded(e) ? t(e) : t('unknown')
-    if (e instanceof AuthError) {
-      if (worded(e.code)) return t(e.code)
-      return e.message.charAt(0).toUpperCase() + e.message.slice(1)
-    }
-    return t('unknown')
-  }
-}
+export { PASSWORD_MIN, useRefusalText } from '@/lib/identity/words'
 
 export function Heading({
   title,
@@ -72,6 +35,7 @@ export function TextField({
   hint,
   required = true,
   minLength,
+  pattern,
 }: {
   id: string
   label: string
@@ -82,6 +46,7 @@ export function TextField({
   hint?: string
   required?: boolean
   minLength?: number
+  pattern?: string
 }) {
   return (
     <LabeledField label={label} htmlFor={id} hint={hint}>
@@ -92,6 +57,7 @@ export function TextField({
         autoComplete={autoComplete}
         required={required}
         minLength={minLength}
+        pattern={pattern}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-full"
@@ -99,9 +65,6 @@ export function TextField({
     </LabeledField>
   )
 }
-
-/** The API's floor for a new password (api.accounts.passwords). */
-export const PASSWORD_MIN = 8
 
 /**
  * A form whose one action is a call to the API. What the person typed

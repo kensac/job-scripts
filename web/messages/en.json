@@ -89,6 +89,8 @@
     "EMAIL_UNVERIFIED": "Follow the link mailed to this address first.",
     "IDENTITY_TAKEN": "That account is already linked to another person here.",
     "INVALID_CREDENTIALS": "The email or password is wrong.",
+    "INVALID_EMAIL": "That does not look like an email address.",
+    "INVALID_PASSWORD": "A password needs at least {min} characters.",
     "LINK_INVALID": "This link has expired or was already used.",
     "MAIL_NOT_CONFIGURED": "This tracker cannot send mail. Ask its administrator to reset your password.",
     "NETWORK": "Could not reach the tracker. Try again.",

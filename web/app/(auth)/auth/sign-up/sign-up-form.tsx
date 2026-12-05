@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { LoadState, quietLink } from '@/app/admin/ui/kit'
 import { safeNext, signUp } from '@/lib/identity/client'
+import { EMAIL_PATTERN } from '@/lib/identity/words'
 import {
   AuthForm,
   Heading,
@@ -98,6 +99,7 @@ export function SignUpForm() {
             autoComplete="email"
             value={email}
             onChange={setEmail}
+            pattern={EMAIL_PATTERN}
           />
           <TextField
             id="password"

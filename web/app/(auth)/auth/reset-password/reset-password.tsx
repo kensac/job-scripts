@@ -1,16 +1,16 @@
 'use client'
 
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { quietLink } from '@/app/admin/ui/kit'
 import { confirmPasswordReset } from '@/lib/identity/client'
+import { useMailedToken } from '../../mailed-token'
 import { AuthForm, Heading, PASSWORD_MIN, TextField } from '../../form'
 
 export function ResetPassword() {
   const t = useTranslations('Auth')
-  const token = useSearchParams().get('token')
+  const token = useMailedToken()
   const [password, setPassword] = useState('')
   const [done, setDone] = useState(false)
   if (!token) {

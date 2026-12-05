@@ -7,6 +7,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('safeNext', () => {
   it('keeps a path in this app', () => {
     expect(safeNext('/inbox?x=1')).toBe('/inbox?x=1')
+    expect(safeNext('/jobs/42#notes')).toBe('/jobs/42#notes')
   })
 
   it('sends anything else to the board', () => {
@@ -16,6 +17,9 @@ describe('safeNext', () => {
       'https://evil.example',
       '//evil.example',
       '/\\evil.example',
+      '/\t/evil.example',
+      '/\n/evil.example',
+      '/ /evil.example',
     ]) {
       expect(safeNext(raw)).toBe('/')
     }

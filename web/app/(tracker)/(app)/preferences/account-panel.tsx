@@ -20,12 +20,11 @@ import {
   session as readSession,
   signOut,
 } from '@/lib/identity/client'
-
-const PASSWORD_MIN = 8
+import { PASSWORD_MIN, useRefusalText } from '@/lib/identity/words'
 
 type Loaded =
   | { state: 'loading' }
-  | { state: 'error'; message: string }
+  | { state: 'error'; error: unknown }
   | { state: 'loaded'; session: CurrentSession }
 
 /**
@@ -34,6 +33,7 @@ type Loaded =
  */
 export function AccountPanel() {
   const t = useTranslations('Account')
+  const refusal = useRefusalText()
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' })
   const [leaving, setLeaving] = useState(false)
 
@@ -41,12 +41,7 @@ export function AccountPanel() {
     let live = true
     readSession().then(
       (s) => live && setLoaded({ state: 'loaded', session: s }),
-      (e: unknown) =>
-        live &&
-        setLoaded({
-          state: 'error',
-          message: e instanceof Error ? e.message : String(e),
-        }),
+      (error: unknown) => live && setLoaded({ state: 'error', error }),
     )
     return () => {
       live = false
@@ -69,11 +64,7 @@ export function AccountPanel() {
                 window.location.assign(`${BASE_PATH}/auth/sign-in`)
               } catch (e) {
                 setLeaving(false)
-                toast.error(
-                  t('signOutFailed', {
-                    reason: e instanceof Error ? e.message : String(e),
-                  }),
-                )
+                toast.error(t('signOutFailed', { reason: refusal(e) }))
               }
             }}
           >
@@ -86,7 +77,11 @@ export function AccountPanel() {
           <p className="text-sm text-[var(--x-slate)]">{t('loading')}</p>
         )}
         {loaded.state === 'error' && (
-          <LoadState state="error" noun={t('noun')} detail={loaded.message} />
+          <LoadState
+            state="error"
+            noun={t('noun')}
+            detail={refusal(loaded.error)}
+          />
         )}
         {loaded.state === 'loaded' && (
           <p className="text-sm text-[var(--x-ink)]">
@@ -105,6 +100,7 @@ export function AccountPanel() {
  *  API revokes their sessions and tokens), which the form says first. */
 function PasswordChange() {
   const t = useTranslations('Account')
+  const refusal = useRefusalText()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [busy, setBusy] = useState(false)
@@ -138,7 +134,7 @@ function PasswordChange() {
           ) {
             setError(t('password.wrongCurrent'))
           } else {
-            setError(err instanceof Error ? err.message : String(err))
+            setError(refusal(err))
           }
         } finally {
           setBusy(false)

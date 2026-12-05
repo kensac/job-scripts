@@ -58,6 +58,8 @@ export class AuthError extends Error {
     readonly code: string,
     message: string,
     readonly status: number,
+    /** For a validation failure (code INVALID), the field it is about. */
+    readonly field?: string,
   ) {
     super(message)
     this.name = 'AuthError'
@@ -74,6 +76,13 @@ function validationMessage(detail: unknown): string | undefined {
   return typeof field === 'string'
     ? `${field.replace(/_/g, ' ')}: ${first.msg.toLowerCase()}`
     : first.msg
+}
+
+function invalidField(detail: unknown): string | undefined {
+  if (!Array.isArray(detail) || detail.length === 0) return undefined
+  const loc = (detail[0] as { loc?: unknown[] }).loc
+  const field = loc?.[loc.length - 1]
+  return typeof field === 'string' ? field : undefined
 }
 
 async function call<T>(method: string, path: string, body?: unknown) {
@@ -108,6 +117,7 @@ async function call<T>(method: string, path: string, body?: unknown) {
         (typeof detail === 'string' ? detail : undefined) ??
         `the tracker answered ${res.status}`,
       res.status,
+      invalidField(detail),
     )
   }
   return payload as T
@@ -160,7 +170,20 @@ export function ssoStartUrl(provider: SsoProvider, next: string): string {
  * fresh session somewhere else.
  */
 export function safeNext(raw: string | null): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/'
-  if (raw.startsWith('/\\')) return '/'
-  return raw
+  // The browser's URL parser drops tabs and newlines and reads a backslash
+  // as a slash, so '/\t/evil.example' and '/\\evil.example' are other
+  // sites. Refuse anything a path would not hold, then resolve it and
+  // keep it only if it stayed on this origin.
+  if (!raw || !raw.startsWith('/') || /[\s\\\u0000-\u001f\u007f]/.test(raw)) {
+    return '/'
+  }
+  const here = 'https://app.invalid'
+  let url: URL
+  try {
+    url = new URL(raw, here)
+  } catch {
+    return '/'
+  }
+  if (url.origin !== here) return '/'
+  return `${url.pathname}${url.search}${url.hash}`
 }
