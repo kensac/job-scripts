@@ -133,7 +133,7 @@ ANY_FIELD_PRESET = SearchPreset(
 
 PRESETS: dict[str, SearchPreset] = {p.key: p for p in (SOFTWARE_DATA_ML_PRESET, ANY_FIELD_PRESET)}
 
-# Each preset's screens, by the hash of its prompt; api.screens lays the
+# Each preset's screens, by the hash of its prompt; api.prompt_screens lays the
 # instance's own title_screens and pay_screens over them.
 TITLE_SCREENS: dict[str, Recipe] = {
     p.prompt_hash: p.title_screen for p in PRESETS.values() if p.title_screen
