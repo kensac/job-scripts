@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header
+from fastapi.responses import Response
 
 from api import live_events
 from api.auth import AuthedUser, require_user
@@ -27,27 +28,25 @@ def _open(scope: str, last_event_id: str | None) -> live_events.EventStreamRespo
 
 @router.get(
     "/events",
-    response_class=live_events.EventStreamResponse,
-    status_code=200,
+    response_class=Response,
     responses=_STREAM,
 )
 async def own_events(
     user: AuthedUser = Depends(require_user),
     last_event_id: str | None = Header(default=None),
-) -> live_events.EventStreamResponse:
+) -> Response:
     """The caller's own tasks and board rows, as they change."""
     return _open(live_events.user_scope(user.id), last_event_id)
 
 
 @router.get(
     "/admin/events",
-    response_class=live_events.EventStreamResponse,
-    status_code=200,
+    response_class=Response,
     responses=_STREAM,
 )
 async def admin_events(
     _admin: AuthedUser = Depends(require_admin),
     last_event_id: str | None = Header(default=None),
-) -> live_events.EventStreamResponse:
+) -> Response:
     """Every task's state, as it changes."""
     return _open(live_events.ADMIN, last_event_id)

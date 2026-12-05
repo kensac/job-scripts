@@ -129,27 +129,23 @@ class Stream:
             return
         if self._queued + len(frame) > STREAM_QUEUE_BYTES:
             metrics.LIVE_STREAMS_CUT.inc()
-            self.end(at_once=True)
+            self.end(drop=True)
             return
         self._frames.append(frame)
         self._queued += len(frame)
         self._wake.set()
 
-    def end(self, *, at_once: bool = False) -> None:
-        """Stop the stream. A reader still reading gets what is queued and
-        then the end; one stuck in a write is cut after a heartbeat, or at
-        once when it is the reason."""
+    def end(self, *, drop: bool = False) -> None:
+        """Stop the stream: the response finishes after what is queued, or
+        at once with `drop`. A response stuck in a write to a reader that
+        stopped reading is cancelled after a heartbeat."""
         self.ended = True
-        if at_once:
+        if drop:
             self._frames.clear()
             self._queued = 0
         self._wake.set()
         task = self.task
-        if task is None or task.done():
-            return
-        if at_once:
-            task.cancel()
-        else:
+        if task is not None and not task.done():
             task.get_loop().call_later(HEARTBEAT_SECONDS, task.cancel)
 
     async def next(self, timeout: float) -> list[str] | None:
@@ -186,6 +182,9 @@ class Hub:
         self._streams: dict[str, set[Stream]] = {}
         self._left_at: dict[str, float] = {}
         self._kept: deque[_Kept] = deque()
+        # Kept beside _streams so a metrics scrape, on its own thread, reads
+        # an int rather than iterating a dict the loop is changing.
+        self._open = 0
         self.closing = False
         self._begin()
 
@@ -225,6 +224,15 @@ class Hub:
         self._skipped_through[scope] = self.seq
         self._left_at.pop(scope, None)
 
+    def lose(self, scopes: set[str]) -> None:
+        """Events for these feeds could not be served: their streams end and
+        no earlier id resumes them, so their clients re-read. Other feeds go
+        on as they were."""
+        for scope in scopes:
+            self.skip(scope)
+            for stream in list(self._streams.get(scope, ())):
+                stream.end()
+
     def deliver(self, scope: str, event: dict[str, Any]) -> None:
         if not self.wants(scope):
             self.skip(scope)
@@ -240,6 +248,12 @@ class Hub:
     def _evict(self, now: float) -> None:
         while self._kept and now - self._kept[0].at > REPLAY_SECONDS:
             self._evicted_through = self._kept.popleft().seq
+        # A departure older than the window wants nothing kept, and a skip
+        # before the eviction point refuses no id the eviction does not.
+        for scope in [s for s, at in self._left_at.items() if now - at > REPLAY_SECONDS]:
+            del self._left_at[scope]
+        for scope in [s for s, n in self._skipped_through.items() if n < self._evicted_through]:
+            del self._skipped_through[scope]
 
     def _resumes(self, scope: str, last_event_id: str | None) -> int | None:
         """The seq to replay after, or None when the gap cannot be replayed."""
@@ -269,6 +283,7 @@ class Hub:
             else []
         )
         self._streams.setdefault(scope, set()).add(stream)
+        self._open += 1
         self._left_at.pop(scope, None)
         ready = _frame(
             json.dumps({"resumed": seen is not None}),
@@ -279,15 +294,16 @@ class Hub:
 
     def close(self, stream: Stream) -> None:
         streams = self._streams.get(stream.scope)
-        if streams is None:
+        if streams is None or stream not in streams:
             return
         streams.discard(stream)
+        self._open -= 1
         if not streams:
             del self._streams[stream.scope]
             self._left_at[stream.scope] = self._clock()
 
     def open_streams(self) -> int:
-        return sum(len(s) for s in self._streams.values())
+        return self._open
 
 
 HUB = Hub()
@@ -376,28 +392,32 @@ class Listener:
     async def run(self) -> None:
         delay = RECONNECT_FIRST_SECONDS
         while True:
+            self._heard.clear()
             try:
                 await self._session()
             except asyncio.CancelledError:
                 raise
             except Exception:
+                # A session that worked starts the backoff over; one that
+                # never did (the database is down) keeps doubling it.
+                if self._heard.is_set():
+                    delay = RECONNECT_FIRST_SECONDS
                 logger.exception(
                     "live events: the listening connection failed; reconnecting in %.0f s", delay
                 )
             # Whatever was published while nobody listened is gone.
             self.hub.restart()
-            if self._heard.is_set():
-                delay = RECONNECT_FIRST_SECONDS
             await asyncio.sleep(delay)
             delay = min(delay * 2, RECONNECT_MAX_SECONDS)
 
     async def _session(self) -> None:
-        async with await psycopg.AsyncConnection.connect(self.url, autocommit=True) as conn:
+        async with await psycopg.AsyncConnection.connect(
+            self.url, autocommit=True, connect_timeout=int(HEARTBEAT_SECONDS)
+        ) as conn:
             await conn.execute(sql.SQL("LISTEN {}").format(sql.Identifier(events.CHANNEL)))
             self.hub.restart()
             inbox: asyncio.Queue[str] = asyncio.Queue()
             self._probe = secrets.token_hex(8)
-            self._heard.clear()
             async with asyncio.TaskGroup() as group:
                 group.create_task(self._read(conn, inbox))
                 group.create_task(self._process(inbox))
@@ -408,8 +428,9 @@ class Listener:
         while True:
             async for notification in conn.notifies(timeout=HEARTBEAT_SECONDS):
                 inbox.put_nowait(notification.payload)
-            # A connection that died without closing raises here.
-            await conn.execute("SELECT 1")
+            # A connection that died raises here, or times out when the peer
+            # vanished without a reset and the kernel would wait minutes.
+            await asyncio.wait_for(conn.execute("SELECT 1"), HEARTBEAT_SECONDS)
 
     async def _check_probe(self, token: str) -> None:
         await asyncio.to_thread(events.notify_probe, token)
@@ -464,8 +485,7 @@ class Listener:
             board_state = await asyncio.to_thread(_read_boards, boards) if boards else {}
         except Exception:
             logger.exception("live events: could not read the rows a batch names")
-            # The batch is lost; the clients are told to re-read.
-            self.hub.restart()
+            self.hub.lose(_scopes(notes))
             return
         self._serve(notes, task_rows, board_state)
 
@@ -540,6 +560,14 @@ def _parse(payload: str) -> dict[str, Any] | None:
     return None
 
 
+def _scopes(notes: list[dict[str, Any]]) -> set[str]:
+    return {
+        scope
+        for note in notes
+        for scope in (_task_scopes(note) if note["kind"] == "task" else [_board_scope(note)])
+    }
+
+
 def _task_scopes(note: dict[str, Any]) -> list[str]:
     user = note.get("user_id")
     return [ADMIN] if user is None else [ADMIN, user_scope(int(user))]
@@ -593,6 +621,7 @@ def _end_streams_on_exit(loop: asyncio.AbstractEventLoop) -> None:
 async def start() -> None:
     """Start this process's listener. Called once from the API's lifespan."""
     global _listener_task
+    HUB.closing = False
     source = LISTEN_URL_VARIABLE if _LISTEN_URL_SET else "DATABASE_URL"
     logger.info(
         "live events: LISTEN on %s (from %s). LISTEN needs a session connection; "

@@ -35844,16 +35844,12 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "text/event-stream": {
-                "schema": {
-                  "type": "string"
-                }
-              }
+              "text/event-stream": {}
             }
           },
           "400": {
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
                 }
@@ -35863,7 +35859,7 @@
           },
           "401": {
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
                 }
@@ -35873,7 +35869,7 @@
           },
           "403": {
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
                 }
@@ -35883,7 +35879,7 @@
           },
           "404": {
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
                 }
@@ -35893,7 +35889,7 @@
           },
           "409": {
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
                 }
@@ -35991,16 +35987,12 @@
           "200": {
             "description": "Successful Response",
             "content": {
-              "text/event-stream": {
-                "schema": {
-                  "type": "string"
-                }
-              }
+              "text/event-stream": {}
             }
           },
           "400": {
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
                 }
@@ -36010,7 +36002,7 @@
           },
           "401": {
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
                 }
@@ -36020,7 +36012,7 @@
           },
           "403": {
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
                 }
@@ -36030,7 +36022,7 @@
           },
           "404": {
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
                 }
@@ -36040,7 +36032,7 @@
           },
           "409": {
             "content": {
-              "text/event-stream": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
                 }

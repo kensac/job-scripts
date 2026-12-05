@@ -14,8 +14,10 @@ NOTIFY_LIMIT bytes or more, and a board row's status is free text of any
 length, so the listener reads the row's current state itself when it serves
 the event.
 
-Never raises: a page that misses a push still shows the truth on its next
-read, and the feeds tell a page when it may have missed one.
+A failed push never fails the caller's own work: a page that misses one
+still shows the truth on its next read, and the feeds tell a page when it
+may have missed one. Inside a transaction a failed statement has already
+aborted the caller's work, so there it raises rather than hide that.
 
 Also published to Centrifugo when CENTRIFUGO_API_URL and CENTRIFUGO_API_KEY
 are set, because the portfolio copy of the frontend still subscribes there.
@@ -34,6 +36,7 @@ from typing import Any
 import requests
 
 from api import db
+from core.pool import in_transaction
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +120,15 @@ def _encode(notification: dict[str, Any]) -> str:
     return json.dumps(notification, separators=(",", ":"), ensure_ascii=True)
 
 
+def _failed() -> None:
+    """A notify that failed on its own statement is logged and dropped. One
+    that failed inside the caller's transaction has aborted it, so it is
+    raised: swallowed, the caller's commit would silently roll back."""
+    if in_transaction():
+        raise
+    logger.exception("live event notify failed")
+
+
 def _notify(payloads: list[str]) -> None:
     """Send notifications in one statement, on the open transaction when
     there is one, so they are delivered at its commit."""
@@ -126,7 +138,7 @@ def _notify(payloads: list[str]) -> None:
             (CHANNEL, payloads),
         )
     except Exception:
-        logger.exception("live event notify failed")
+        _failed()
 
 
 def _publish(channel: str, data: dict[str, Any]) -> None:
@@ -161,7 +173,7 @@ def publish_task(task_id: int) -> None:
             {"channel": CHANNEL, "id": task_id},
         )
     except Exception:
-        logger.exception("live event notify failed")
+        _failed()
         return
     if not row or not centrifugo:
         return
