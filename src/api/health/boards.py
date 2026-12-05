@@ -29,9 +29,6 @@ INGEST_FAILURE_STREAK = 3
 FORMAT_BASELINE_DAYS = 30
 FORMAT_SURPRISE = 1e-3
 
-# Below this many page fetches a worker's failure rate is noise.
-MIN_FETCH_SAMPLES = 20
-
 
 def _streaks_reached(days: int) -> list[dict[str, Any]]:
     """Every failed pull of the last `days` that was the
@@ -396,53 +393,6 @@ def _failing_ingest_hosts() -> list[dict[str, Any]]:
     return found
 
 
-def _failing_worker_fetches() -> list[dict[str, Any]]:
-    # One worker's page fetches failing where they used to land: the
-    # egress-blocked signature, per fleet host rather than per site.
-    # Relative to the worker's own prior week, like extraction_failing.
-    found: list[dict[str, Any]] = []
-    for r in db.query(
-        f"""
-        SELECT worker,
-               COALESCE(sum(COALESCE({_int_from("progress", "cached")}, 0) + COALESCE({_int_from("progress", "fetch_failed")}, 0))
-                   FILTER (WHERE finished_at > now() - interval '24 hours'), 0) AS recent_total,
-               COALESCE(sum({_int_from("progress", "fetch_failed")})
-                   FILTER (WHERE finished_at > now() - interval '24 hours'), 0) AS recent_failed,
-               COALESCE(sum(COALESCE({_int_from("progress", "cached")}, 0) + COALESCE({_int_from("progress", "fetch_failed")}, 0))
-                   FILTER (WHERE finished_at BETWEEN now() - interval '8 days'
-                           AND now() - interval '24 hours'), 0) AS base_total,
-               COALESCE(sum({_int_from("progress", "fetch_failed")})
-                   FILTER (WHERE finished_at BETWEEN now() - interval '8 days'
-                           AND now() - interval '24 hours'), 0) AS base_failed
-        FROM tasks
-        WHERE kind = 'ingest_source' AND status = 'done' AND worker IS NOT NULL
-          AND progress ? 'fetch_failed'
-          AND created_at > now() - interval '8 days'
-        GROUP BY worker
-        """
-    ):
-        if r["recent_total"] < MIN_FETCH_SAMPLES or r["base_total"] < MIN_FETCH_SAMPLES:
-            continue
-        recent = _pct(r["recent_failed"], r["recent_total"])
-        base = _pct(r["base_failed"], r["base_total"])
-        if recent - base >= 0.25 and recent >= 0.5:
-            found.append(
-                {
-                    "kind": "worker_fetches_failing",
-                    "subject": r["worker"],
-                    "severity": "warning",
-                    "message": (
-                        f"{r['recent_failed']} of {r['recent_total']} page fetches on "
-                        f"{r['worker']} failed in 24h ({recent:.0%}, up from {base:.0%} over "
-                        "the prior week) across every board it ingested. The other workers "
-                        "are the control: if they are fine, this host's egress is being refused."
-                    ),
-                    "detail": dict(r),
-                }
-            )
-    return found
-
-
 def _unreached_sources() -> list[dict[str, Any]]:
     # A switched-on board that reaches nobody: no person holds it (picked or
     # through a bundle) and no managed board reads it. Adding a board puts it
@@ -498,6 +448,5 @@ def _detect_boards() -> list[dict[str, Any]]:
         *_never_produced_sources(),
         *_feed_and_pattern_anomalies(),
         *_failing_ingest_hosts(),
-        *_failing_worker_fetches(),
         *_unreached_sources(),
     ]

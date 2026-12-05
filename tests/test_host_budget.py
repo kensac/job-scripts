@@ -305,6 +305,7 @@ async def test_a_waf_challenge_is_a_refusal_not_a_failed_pull(monkeypatch, f):
 
 def test_an_idle_worker_beside_only_throttled_or_deferred_work_is_not_stalled(f):
     write_config("queue_stall_minutes", 1)
+    write_config("fleet_mode", "on")
     db.execute(
         "INSERT INTO worker_status (name, egress_group, last_seen, current_task_id) "
         "VALUES ('w1', 'w1', now(), NULL)"
@@ -323,9 +324,9 @@ def test_an_idle_worker_beside_only_throttled_or_deferred_work_is_not_stalled(f)
         "INSERT INTO host_budget (host, egress_group, pace_seconds, next_allowed_at) "
         "VALUES ('apply.workable.com', 'w1', 20, now() + interval '10 minutes')"
     )
-    assert not [a for a in health._detect_queue() if a["kind"] == "queue_stalled"]
+    assert not [a for a in health._detect_fleet() if a["kind"] == "queue_stalled"]
     db.execute("UPDATE host_budget SET next_allowed_at = now() - interval '1 second'")
-    assert [a["subject"] for a in health._detect_queue() if a["kind"] == "queue_stalled"] == ["w1"]
+    assert [a["subject"] for a in health._detect_fleet() if a["kind"] == "queue_stalled"] == ["w1"]
 
 
 def test_the_admin_view_carries_the_budgets_and_the_pulls_waiting_per_host(client, admin_headers):
@@ -351,13 +352,14 @@ def test_the_admin_view_carries_the_budgets_and_the_pulls_waiting_per_host(clien
 
 
 def test_an_address_refused_with_nothing_accepted_is_blocked_and_alerts():
+    write_config("fleet_mode", "on")
     assert not hosts.blocked(0, 2) and not hosts.blocked(1, 50) and hosts.blocked(0, 3)
     db.execute(
         "INSERT INTO host_budget (host, egress_group, pace_seconds, ok, refused) VALUES "
         "('apply.workable.com', 'hetzner', 160, 0, 4), ('apply.workable.com', 'oci', 20, 9, 0), "
         "('api.lever.co', 'hetzner', 30, 0, 1)"
     )
-    alerts = [a for a in health._detect_silent() if a["kind"] == "address_blocked_by_host"]
+    alerts = [a for a in health._detect_fleet() if a["kind"] == "address_blocked_by_host"]
     assert [(a["subject"], a["detail"]["addresses"]) for a in alerts] == [
         ("apply.workable.com", ["hetzner"])
     ]
