@@ -190,8 +190,8 @@ Each other host runs only the worker, with the same `.env` apart from
 
 - **The same database.** Every worker connects to the instance's Postgres with
   `DATABASE_URL`. A worker on another host needs a network path to it; keep
-  that path private (a VPN or a private network), never a database port open
-  to the internet. Each process holds a small connection pool
+  that path private (a VPN or a private network), or at least behind TLS
+  and a strong password where it crosses an untrusted network. Each process holds a small connection pool
   (`JOBTRACKER_DB_POOL_MAX`), so count the workers against the database's
   `max_connections`.
 - **The same object storage.** Page text and large payloads are stored once
