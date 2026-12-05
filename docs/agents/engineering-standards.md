@@ -266,7 +266,7 @@ second, narrower index already returns, instead of widening the large index.
 
 Prompt changes require before/after output-token and decision-quality evaluation
 on the same inputs. Schema and parsing tests establish compatibility, not outcome
-quality or savings. Keep evaluation costs explicitly bounded. `api.run_experiment`
+quality or savings. Keep evaluation costs explicitly bounded. `tools.evaluation.run_experiment`
 runs the same seed on main and on the branch and scores them together; see
 [observability.md](observability.md).
 

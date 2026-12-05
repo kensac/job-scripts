@@ -34,7 +34,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         value_type=str,
         help="The rules the model drafts application answers under. Empty means the built-in "
         "text in api.apply.drafting; a change here takes effect on the next draft, with no "
-        "roll (measure it first with api.run_answer_eval run --rules). Read by "
+        "roll (measure it first with tools.evaluation.run_answer_eval run --rules). Read by "
         "application_draft, application_sweep, the refine endpoint and the long fields of "
         "POST /user/apply/suggest. The evidence contract, the person's writing style and the "
         "candidate (profile facts, resume, background write-ups) always follow these rules.",

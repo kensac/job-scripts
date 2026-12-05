@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 
-from api import answer_eval, db, run_answer_eval
+from tools.evaluation import answer_eval, run_answer_eval
+
+from api import db
 from api.apply import drafting
 from tests.factories import make_fetch, make_job, make_user
 from tests.resume_support import seed_text_resume

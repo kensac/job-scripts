@@ -150,7 +150,15 @@ markers = [
 # The layering, enforced. `core` is the bottom: fetching, scraping, providers,
 # the catalog and the stores, none of which may reach up into the API layer.
 [tool.importlinter]
-root_packages = ["api", "core", "tasks"]
+root_packages = ["api", "core", "tasks", "tools.evaluation"]
+
+# Maintainer tooling under tools/ measures the product and is not part of
+# it, so the product never imports it.
+[[tool.importlinter.contracts]]
+name = "the product does not depend on maintainer tooling"
+type = "forbidden"
+source_modules = ["api", "core", "tasks"]
+forbidden_modules = ["tools.evaluation"]
 
 [[tool.importlinter.contracts]]
 name = "core does not depend on api"

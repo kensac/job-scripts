@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from api import answer_eval, db
+from tools.evaluation import answer_eval
+
+from api import db
 from api.apply import fill_answers
 from tests.factories import make_fetch, make_job, make_user, user_id_for_subject
 

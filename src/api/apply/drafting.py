@@ -4,7 +4,7 @@ The candidate (their profile facts, resume, and the write-ups of their work
 in api.apply.background), the person's own description of how they write,
 the instruction text and the shape the model answers in. Read by the sweep
 that batches drafts (`tasks.application`), by the two routers that draft one
-live, and by the answer evaluation (`api.run_answer_eval`), which is why it
+live, and by the answer evaluation (`tools.evaluation.run_answer_eval`), which is why it
 is here rather than inside the handler.
 
 Everything about the candidate goes in the instructions, and only the
@@ -341,7 +341,7 @@ class Writer:
     """What every draft for one person is written from: the instructions
     (rules, contract, style and the candidate) and the candidate itself.
     Built once per person and shared by the sweep, the button, the refine
-    route and the evaluation (api.run_answer_eval), so an evaluation measures
+    route and the evaluation (tools.evaluation.run_answer_eval), so an evaluation measures
     the request production sends."""
 
     instructions: str

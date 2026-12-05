@@ -246,8 +246,8 @@ with one message naming each unmet requirement and its fix
   is not caught, so configure session mode. LISTEN/NOTIFY is not used, session settings are only
   `SET LOCAL` inside transactions, and named cursors live inside one
   transaction, so session pooling is safe. The maintenance commands that set
-  `PGOPTIONS` (`api.migrate_listings`, `api.run_experiment`,
-  `api.run_answer_eval`, `tasks.retry_payload_task`) send the `options`
+  `PGOPTIONS` (`api.migrate_listings`, `tools.evaluation.run_experiment`,
+  `tools.evaluation.run_answer_eval`, `tasks.retry_payload_task`) send the `options`
   startup parameter, which PgBouncer refuses unless configured to accept it;
   run them against the server directly.
 - Connections: each process opens up to `JOBTRACKER_DB_POOL_MAX` (default
