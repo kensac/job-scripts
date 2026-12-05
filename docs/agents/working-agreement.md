@@ -79,6 +79,13 @@ One case goes around the queue. A pull request that changes
 removes it and says so: merge it directly with
 `gh pr merge --squash --delete-branch` once its `check` and `scan` are green.
 
+GitHub refuses `pull_request_target` on a public repository unless a
+repository Actions policy allows it, and the queue's label events arrive by
+that trigger. The policy allowing it names `.github/workflows/merge-queue.yml`
+by path: renaming that file means updating the policy in the repository's
+Actions settings, or label events stop starting the queue (each run ends in
+`startup_failure`, and only the schedule and other events move it).
+
 The queue is its own project, [kensac/merge-queue](https://github.com/kensac/merge-queue),
 a GitHub Action that `.github/workflows/merge-queue.yml` calls, pinned by
 commit. Its design and policies are in that repository's
