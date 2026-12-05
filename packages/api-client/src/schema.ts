@@ -463,7 +463,8 @@ export interface paths {
          *     application it is nearest to, whether it is a copy of one, what their
          *     enabled filters said, and its own copies folded in. Read from
          *     the person's computed ranking (tasks.for_you); total_count counts its
-         *     rows.
+         *     rows. With postings that cannot be embedded yet, there is nothing, and
+         *     `unavailable` says why.
          */
         get: operations["recommendations_page_v1_user_recommendations_get"];
         put?: never;
@@ -486,6 +487,7 @@ export interface paths {
          * @description The rows of the person's ranking nearest to one posting, less its
          *     copies (near text and the same job, core.recommendations.JobIdentity),
          *     nearest first. Another row however near is another job, so it is listed.
+         *     Refused with 409 EMBEDDINGS_OFF while postings cannot be embedded.
          */
         get: operations["similar_postings_v1_user_jobs__job_id__similar_get"];
         put?: never;
@@ -513,7 +515,8 @@ export interface paths {
          *     embeddings) and calls no model, so it costs nothing but worker time.
          *     When it lands, the next read ranks with the new model as usual. One fit
          *     a person at a time: a second while one is queued or running is refused
-         *     with 409 FIT_RUNNING and that task's id.
+         *     with 409 FIT_RUNNING and that task's id; none while postings cannot be
+         *     embedded (409 EMBEDDINGS_OFF).
          */
         post: operations["rebuild_recommendations_v1_user_recommendations_rebuild_post"];
         delete?: never;
@@ -1712,11 +1715,11 @@ export interface paths {
          *     per-job route, and per-job routes taking any of 49k ids is a bug this
          *     codebase has already shipped once. The neighbours are constrained to the
          *     same visible slice, so the route cannot become a way to read a posting the
-         *     user could not otherwise see.
+         *     user could not otherwise see. Refused with 409 EMBEDDINGS_OFF while
+         *     postings cannot be embedded (api.embedding_settings.unavailable).
          *
          *     No vector index backs this, deliberately. The slice is a fraction of the
-         *     corpus, which makes an exact scan single-digit milliseconds and exact
-         *     rather than approximate; the migration carries the measurements.
+         *     corpus, which makes an exact scan fast and exact rather than approximate.
          */
         get: operations["similar_v1_jobs__job_id__similar_get"];
         put?: never;
@@ -11783,6 +11786,8 @@ export interface components {
             training: boolean;
             /** Fit Failed */
             fit_failed?: string | null;
+            /** Unavailable */
+            unavailable?: string | null;
         };
         /** RecordedStore */
         RecordedStore: {
