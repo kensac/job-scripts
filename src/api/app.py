@@ -48,7 +48,7 @@ from api.routers import (
     users,
     version,
 )
-from core import secret_env
+from core import environment
 from core.payloads import stores as payload_stores
 
 # uvicorn configures its own loggers and leaves the root at WARNING, so the
@@ -63,7 +63,7 @@ telemetry.quiet_request_loggers()
 async def _lifespan(app: FastAPI):
     import core.store  # noqa: F401  (creates ai_queries on import)
 
-    secret_env.refuse_unusable()
+    environment.refuse_unusable()
     db.init_schema()
     payload_stores.claim()
     # Every person's board membership is recomputed once per process start,
