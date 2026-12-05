@@ -13,6 +13,11 @@ import { selectAll } from "./select.js";
 // editor, a save to close it. Past this the page did not do it.
 const ENTRY_WAIT_MS = 5000;
 const PICKER_WAIT_MS = 3000;
+// How long a searching list's options hold still before one is clicked.
+const SETTLE_MS = 400;
+// How often, and how far apart, an option is brought under the pointer.
+const PRESS_TRIES = 5;
+const PRESS_RETRY_MS = 150;
 const NO = /^(no|false|n|0)\b/i;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -70,7 +75,7 @@ const words = (s) => clean(s).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split("
  * value as a whole word ("Yes" takes "Yes, I am", never "Yesterday"); else
  * the shortest holding every word of the value.
  */
-export function matchOption(options, value, text) {
+export function matchOption(options, value, text, loose = true) {
   const want = clean(value).toLowerCase();
   if (!want) return null;
   const named = options.map((el) => [el, clean(text(el)).toLowerCase()]);
@@ -79,8 +84,30 @@ export function matchOption(options, value, text) {
   const shortest = (list) => list.sort((a, b) => a[1].length - b[1].length)[0]?.[0] ?? null;
   const prefixed = named.filter(([, t]) => t.startsWith(want) && !/[a-z0-9]/.test(t.charAt(want.length)));
   if (prefixed.length) return shortest(prefixed);
+  if (!loose) return null;
   const need = words(value);
   return shortest(named.filter(([, t]) => need.length > 0 && need.every((w) => words(t).includes(w))));
+}
+
+// Where a node sits in the page, as the chain of shadow hosts above it down
+// to the node itself: nodes in different shadow trees have no order of
+// their own (compareDocumentPosition calls them disconnected).
+function treePath(node) {
+  const path = [];
+  for (let n = node; n; ) {
+    path.unshift(n);
+    n = /** @type {any} */ (n.getRootNode()).host || null;
+  }
+  return path;
+}
+/** -1 when `x` comes before `y` in the page, 1 after; shadow roots read in place. */
+export function pageOrder(x, y) {
+  const a = treePath(x);
+  const b = treePath(y);
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] !== b[i]) return a[i].compareDocumentPosition(b[i]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+  }
+  return a.length - b.length;
 }
 
 /**
@@ -102,23 +129,28 @@ export function createTableAdapter(table, context) {
   const textOf = (el) => clean(el?.innerText || el?.textContent || "");
 
   // ---- controls -------------------------------------------------------------
-  const events = { bubbles: true, cancelable: true };
+  // Composed, as a person's own events are: a control inside a shadow root
+  // (SmartRecruiters' spl- components) is watched from its host.
+  const events = { bubbles: true, cancelable: true, composed: true };
   function setValue(el, value) {
     const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
     if (setter) setter.call(el, value);
     else el.value = value;
   }
-  async function type(el, value) {
-    if (!(el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return false;
-    // Typing starts with a key: a masked input (Workable's MM/YYYY dates,
-    // 2026-12-05) ignores a value that arrives without a keydown before it.
+  // Typing starts with a key: a masked input (Workable's MM/YYYY dates,
+  // 2026-12-05) ignores a value that arrives without a keydown before it.
+  function keyIn(el, value) {
     const key = { ...events, key: value.slice(-1) || "Unidentified" };
     el.dispatchEvent(new FocusEvent("focus", events));
     el.dispatchEvent(new KeyboardEvent("keydown", key));
     setValue(el, value);
     el.dispatchEvent(new InputEvent("input", { ...events, inputType: "insertText", data: value }));
     el.dispatchEvent(new KeyboardEvent("keyup", key));
+  }
+  async function type(el, value) {
+    if (!(el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return false;
+    keyIn(el, value);
     el.dispatchEvent(new Event("change", events));
     await commitControl(el, operation, events);
     return true;
@@ -129,6 +161,34 @@ export function createTableAdapter(table, context) {
     el.click();
     return true;
   }
+  // A person's click lands on the innermost element under the pointer. A
+  // web component may listen only there: SmartRecruiters' list option
+  // picks on a click inside its shadow root and ignores one on itself
+  // (its own click() method, which picks, is out of a content script's
+  // reach), 2026-12-05. What lies over the option (the panel) is looked
+  // through, as the option is what the person means.
+  const within = (node, ancestor) => {
+    for (let n = node; n; n = n.parentNode || /** @type {any} */ (n).host) if (n === ancestor) return true;
+    return false;
+  };
+  // The innermost element under the pointer at the middle of `el`, or null
+  // when something else is there, as when the page has scrolled it away.
+  function pointedAt(el) {
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const related = (n) => within(n, el) || within(el, n);
+    /** @type {any} */
+    let hit = null;
+    // Each step goes into the shadow root of what it hit, never back out
+    // to a host above it (an option slotted into a list's host).
+    for (let root = /** @type {any} */ (document), depth = 0; root && typeof root.elementsFromPoint === "function" && depth < 32; root = hit?.shadowRoot, depth++) {
+      const next = root.elementsFromPoint(x, y).find((n) => n !== hit && related(n) && (!hit || within(n, hit)));
+      if (!next) break;
+      hit = next;
+    }
+    return hit && within(hit, el) ? hit : null;
+  }
   function choose(select, value) {
     const options = [...select.options].filter((o) => o.value !== "");
     const option = alternatives(value).map((want) => matchOption(options, want, (o) => o.text)).find(Boolean);
@@ -138,11 +198,18 @@ export function createTableAdapter(table, context) {
     select.dispatchEvent(new Event("change", events));
     return true;
   }
-  // A click is what a person does, and the page's own handler sees it.
+  // A click is what a person does, and the page's own handler sees it. A
+  // choice drawn as an element of its own (role="radio") says so in
+  // aria-checked when it has no checked property.
+  const isOn = (el) => (typeof el.checked === "boolean" ? el.checked : el.getAttribute("aria-checked") === "true");
   function check(input, on = true) {
-    if (input.checked !== on) input.click();
-    return input.checked === on;
+    if (isOn(input) !== on) input.click();
+    return isOn(input) === on;
   }
+  // A drop zone may take the file and empty its input (SmartRecruiters
+  // uploads it at once and lists it beside the input, 2026-12-05), so the
+  // file given to an input is remembered as what it holds.
+  const uploaded = new WeakMap();
   function upload(input, file) {
     if (!file) return false;
     const transfer = new DataTransfer();
@@ -150,28 +217,120 @@ export function createTableAdapter(table, context) {
     input.files = transfer.files;
     input.dispatchEvent(new Event("input", events));
     input.dispatchEvent(new Event("change", events));
+    uploaded.set(input, file.name);
     return true;
   }
   const isPickerControl = (el) => el.getAttribute("role") === "combobox" || el.getAttribute("aria-haspopup") === "listbox";
   // A list that opens on click: open it, wait for its options, click the
-  // one the value names. With none named, the options on offer go back to
-  // the panel so the model can choose among them.
+  // one the value names. A list that searches as one types (`search`) is
+  // given each spelling of the value in turn and offers what matches it.
+  // With none named, the options on offer go back to the panel so the
+  // model can choose among them.
+  const optionLabel = (picker, o) => textOf((picker.label && selectFirst(picker.label, o, true)) || o);
+  // The option a picker shows as picked, when its table says how to tell.
+  // A list that marks its choice this way comes with one picked already,
+  // the page's guess (SmartRecruiters presets the phone country from where
+  // the visitor is, 2026-12-05): that is not the person's answer, so the
+  // choice counts as a value only once a fill has made it.
+  const pickedByFill = new WeakSet();
+  // A question's own options, when the table's option selector also finds
+  // other questions' lists (SmartRecruiters keeps each list in its own
+  // question's shadow tree); options elsewhere (a list drawn at the end of
+  // the page) when it has none.
+  const ownOptions = (field, options) => {
+    const own = field._box ? options.filter((o) => within(o, field._box)) : [];
+    return own.length ? own : options;
+  };
+  const chosenOption = (field) => {
+    const picker = field._picker;
+    return picker?.chosen ? ownOptions(field, selectAll(picker.option)).find((o) => selectAll(picker.chosen, o).length > 0) || null : null;
+  };
   async function pick(field, el, value) {
     const picker = field._picker;
-    click(el);
+    const label = (o) => optionLabel(picker, o);
+    const shown = () => ownOptions(field, selectAll(picker.option).filter(visible));
+    // A list that searches offers what starts with the typed text: an
+    // option that only shares its words ("Albany, NY, US" for a typed
+    // "NY") is another place.
+    const match = (options, want) => matchOption(options, want, label, !picker.search);
+    // A searching list may still show what it offered for the text before,
+    // and redraws as its search answers: an option clicked before then is
+    // gone, and the pick with it (SmartRecruiters offers the typed text at
+    // once and its suggestions after). Wait for an option the value names
+    // among options that have held still for a moment; at the deadline,
+    // take what is there.
+    const offered = async (want) => {
+      let before = "";
+      let since = Date.now();
+      await until(
+        operation,
+        () => {
+          const options = shown();
+          const now = options.map(label).join("\n");
+          if (now !== before) {
+            before = now;
+            since = Date.now();
+          }
+          return options.length > 0 && (!want || (!!match(options, want) && Date.now() - since >= SETTLE_MS));
+        },
+        PICKER_WAIT_MS,
+      );
+      return shown();
+    };
+    const wants = alternatives(value);
+    // In view, as for a person: a list opens beside its control, and only
+    // an option on the screen is under a pointer.
+    el.scrollIntoView?.({ block: "center", behavior: "instant" });
+    // Already picked: opening the list again would leave it open, as a
+    // click on the option already picked does not close it.
+    const picked = chosenOption(field);
+    if (picked && wants.some((want) => match([picked], want))) {
+      pickedByFill.add(el);
+      return true;
+    }
     let options = [];
-    await until(operation, () => (options = selectAll(picker.option).filter(visible)).length > 0, PICKER_WAIT_MS);
-    const label = (o) => textOf(selectFirst(picker.label, o, true) || o);
-    for (const want of alternatives(value)) {
-      const option = matchOption(options, want, label);
+    if (!picker.search) {
+      click(el);
+      options = await offered();
+    }
+    for (const want of wants) {
+      if (picker.search) {
+        keyIn(el, want);
+        options = await offered(want);
+      }
+      const option = match(options, want);
       if (option) {
-        click(option);
+        // The page may scroll while the list searches (SmartRecruiters
+        // brings a new entry's editor into view, smoothly): the list
+        // follows its control, so bring the control back, instantly, until
+        // the option is under the pointer. A page with no layout (a test)
+        // has nothing under any pointer: the option itself is clicked.
+        let target = null;
+        for (let tries = 0; !target && tries < PRESS_TRIES && typeof document.elementsFromPoint === "function"; tries++) {
+          el.scrollIntoView?.({ block: "center", behavior: "instant" });
+          option.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+          await sleep(PRESS_RETRY_MS);
+          target = pointedAt(option);
+        }
+        click(target || option);
         await sleep(0);
+        // The list closes on a pick it took. A blur before then reads the
+        // typed text as unpicked and clears it (SmartRecruiters, 2026-12-05).
+        const closed = await until(operation, () => !option.isConnected || !visible(option), PICKER_WAIT_MS);
+        // An option never brought under the pointer was clicked on itself,
+        // which a list that picks only on a click inside the option ignores:
+        // if the list is still open, it did not take it.
+        const laidOut = typeof document.elementsFromPoint === "function";
+        if (!closed && laidOut && !target) break;
+        pickedByFill.add(el);
         return true;
       }
     }
     field._seen = options.map(label).filter(Boolean).slice(0, 60);
     el.dispatchEvent(new KeyboardEvent("keydown", { ...events, key: "Escape" }));
+    // The last spelling typed is not an answer: left in the box, it would
+    // read as one the person gave.
+    if (picker.search) keyIn(el, "");
     return false;
   }
 
@@ -194,10 +353,21 @@ export function createTableAdapter(table, context) {
 
   function factFields(scope) {
     const out = [];
+    const keys = new Set();
     for (const spec of table.facts) {
       const el = selectFirst(spec.control, scope, spec.fact === "resume");
       if (!el) continue;
-      out.push({ key: `fact:${spec.fact}`, label: labelOf(el) || spec.fact.replace(/_/g, " "), kind: controlKind(el, spec.fact), required: required(el), options: el.tagName === "SELECT" ? [...el.options].map((o) => clean(o.text)).filter(Boolean) : [], fact: spec.fact, _el: el });
+      // A fact with two controls (an email and its confirmation) keys the
+      // second apart.
+      let key = `fact:${spec.fact}`;
+      for (let n = 2; keys.has(key); n++) key = `fact:${spec.fact}:${n}`;
+      keys.add(key);
+      const kind = spec.picker ? "select" : controlKind(el, spec.fact);
+      // The resume's control is often a drop zone named by its prompt
+      // ("Choose a file or drop it here", SmartRecruiters): the table says
+      // what it takes, so the field says so too.
+      const label = spec.fact === "resume" ? "Resume" : labelOf(el) || spec.fact.replace(/_/g, " ");
+      out.push({ key, label, kind, required: required(el), options: el.tagName === "SELECT" ? [...el.options].map((o) => clean(o.text)).filter(Boolean) : [], fact: spec.fact, _el: el, _picker: spec.picker || null, _shown: spec.shown || null });
     }
     for (const spec of table.entries || []) {
       const add = selectFirst(spec.add, scope, true);
@@ -207,6 +377,16 @@ export function createTableAdapter(table, context) {
     return out;
   }
 
+  // Whether an element is one a plain selector names (a box that marks
+  // itself required, as a SmartRecruiters consent box does).
+  const matches = (el, selector) => {
+    if (selector.includes(">>>")) return false;
+    try {
+      return el.matches(selector);
+    } catch {
+      return false;
+    }
+  };
   function questionFields(scope, taken) {
     const out = [];
     const owned = entryLists();
@@ -220,14 +400,14 @@ export function createTableAdapter(table, context) {
         const label = clean(textOf(selectFirst(spec.label, box, true)));
         if (!label) continue;
         taken.add(anchor);
-        const choiceText = (c) => clean(textOf(selectFirst(spec.choice_label, c.closest("label") || c.parentElement || c, true)) || c.value);
+        const choiceText = (c) => clean((spec.choice_label && textOf(selectFirst(spec.choice_label, c.closest("label") || c.parentElement || c, true))) || c.getAttribute("aria-label") || c.getAttribute("label") || c.value);
         let kind = el ? controlKind(el) : choices[0].type === "checkbox" && choices.length > 1 ? "multiselect" : "select";
         if (spec.picker && el) kind = "select";
         out.push({
           key: el?.name || el?.id || choices[0]?.name || `label:${label}`,
           label,
           kind,
-          required: (el ? required(el) : choices.some(required)) || (!!spec.required && !!selectFirst(spec.required, box, true)),
+          required: (el ? required(el) : choices.some(required)) || (!!spec.required && (matches(box, spec.required) || !!selectFirst(spec.required, box, true))),
           options: el?.tagName === "SELECT" ? [...el.options].filter((o) => o.value !== "").map((o) => clean(o.text)) : choices.map(choiceText),
           _el: el,
           _box: box,
@@ -239,9 +419,11 @@ export function createTableAdapter(table, context) {
     return out;
   }
 
+  // The form is on the page when a fact's control or a question is: a
+  // later page of the form may hold only questions.
   const formShown = () => {
     const scope = root();
-    return !!scope && table.facts.some((f) => selectFirst(f.control, scope));
+    return !!scope && (table.facts.some((f) => selectFirst(f.control, scope)) || (table.questions || []).some((q) => selectAll(q.box, scope).some(visible)));
   };
   async function openForm() {
     const opener = table.open ? selectFirst(table.open, document) : null;
@@ -261,8 +443,7 @@ export function createTableAdapter(table, context) {
     return fields.sort((a, b) => {
       const x = at(a);
       const y = at(b);
-      if (!x || !y || x === y) return 0;
-      return x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+      return !x || !y || x === y ? 0 : pageOrder(x, y);
     });
   }
 
@@ -286,7 +467,7 @@ export function createTableAdapter(table, context) {
       const choice = matchOption(field._choices.map((c) => c.el), want, (el) => field._choices.find((c) => c.el === el).text);
       if (!choice) continue;
       took = check(choice) || took;
-      if (choice.type === "radio") break;
+      if (choice.type === "radio" || choice.getAttribute("role") === "radio") break;
     }
     return took;
   }
@@ -324,13 +505,15 @@ export function createTableAdapter(table, context) {
         if (value === null) continue;
         const el = selectFirst(typeof control === "string" ? control : control.control, entry, true);
         if (!el || ((el.tagName === "INPUT" || el.tagName === "TEXTAREA") && el.type !== "checkbox" && el.value)) continue;
-        wrote = (await put({ kind: "text" }, el, value, null)) || wrote;
+        wrote = (await put({ kind: "text", _picker: typeof control === "string" ? null : control.picker || null }, el, value, null)) || wrote;
       }
       if (spec.save) {
         const save = selectFirst(spec.save, entry);
         if (save) {
           click(save);
-          await until(operation, () => !save.isConnected || !visible(save), ENTRY_WAIT_MS);
+          // A save the page refused (a required control it would not take)
+          // leaves its editor open: adding more would only pile up editors.
+          if (!(await until(operation, () => !save.isConnected || !visible(save), ENTRY_WAIT_MS))) break;
         }
       }
     }
@@ -356,19 +539,29 @@ export function createTableAdapter(table, context) {
       const n = selectAll(field._entry.list, root() || document).length;
       return n ? `${n} entries` : "";
     }
-    if (field._choices?.length && !field._el) return field._choices.filter((c) => c.el.checked).map((c) => c.text).join(" | ");
+    if (field._choices?.length && !field._el) return field._choices.filter((c) => isOn(c.el)).map((c) => c.text).join(" | ");
     const el = field._el;
     if (!el || !el.isConnected) return "";
-    if (el.type === "file") return el.files?.[0]?.name || "";
+    if (field._shown) {
+      const shown = textOf(selectFirst(field._shown, document));
+      if (shown) return shown;
+    }
+    if (el.type === "file") return el.files?.[0]?.name || uploaded.get(el) || "";
     if (el.tagName === "SELECT") return el.value ? clean(el.selectedOptions[0]?.text) : "";
     if (el.type === "checkbox") return el.checked ? "Yes" : "";
     if (el.getAttribute("role") === "checkbox") return el.getAttribute("aria-checked") === "true" ? "Yes" : "";
     if (el.type === "radio") return el.checked ? labelOf(el) : "";
+    if (field._picker?.chosen) {
+      const picked = pickedByFill.has(el) && chosenOption(field);
+      return picked ? optionLabel(field._picker, picked) : "";
+    }
+    // A picker opened from a button shows its choice as the button's text.
+    if (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA") return textOf(el);
     return el.value || "";
   }
 
   const button = (selector) => (selector ? selectFirst(selector, document) : null);
-  const submitted = () => table.done.some((d) => (typeof d === "string" ? selectAll(d).length > 0 : clean(document.body?.innerText || document.body?.textContent).includes(d.text)));
+  const submitted = () => (table.done || []).some((d) => (typeof d === "string" ? selectAll(d).length > 0 : clean(document.body?.innerText || document.body?.textContent).includes(d.text)));
   const errors = () => selectAll('[aria-invalid="true"]', root() || document).map((el) => labelOf(el) || el.name || el.id);
 
   return {
@@ -379,7 +572,7 @@ export function createTableAdapter(table, context) {
     current,
     submitButton: () => button(table.submit),
     nextButton: () => button(table.next),
-    applyButton: () => button(table.open),
+    applyButton: () => button(table.open) || button(table.apply),
     submitted,
     errors,
   };
