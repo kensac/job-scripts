@@ -1,25 +1,56 @@
-"""The upgrade notes that open a release's notes (.github/workflows/release.yml).
+"""A release's notes (.github/workflows/release.yml).
 
-    python tools/release_notes.py v1.3.0
+    GH_TOKEN=... GITHUB_REPOSITORY=owner/repo python tools/release_notes.py v1.3.0
 
-Compares the tag with the newest earlier release and states what an
-instance owner must know before upgrading: the database migrations the new
-release runs at start, and the settings added or removed in the two files
-that list them (.env.example for every variable the code reads, example.env
-for the compose install). The release is published as a draft, so a person
-reads these, fills in anything a script cannot know, and publishes it.
+Compares the tag with the newest earlier release. The notes open with what
+an instance owner must know before upgrading: the database migrations the
+new release runs at start, and the settings added or removed in the two
+files that list them (.env.example for every variable the code reads,
+example.env for the compose install). The changes follow, one line per
+pull request, grouped by its changelog label with breaking changes first.
+
+The changes come from history, not from GitHub's merged pull requests: the
+merge queue lands a pull request by closing it, so GitHub counts only its
+batch as merged. Every commit on main between the two tags ends with its
+pull request's "(#N)", and that pull request's one changelog:* label files
+it. A commit without a pull request, or a pull request without exactly one
+changelog label, stops the release rather than going unmentioned.
+
+The release is published as a draft, so a person reads these, fills in
+anything a script cannot know, and publishes it.
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import json
+import os
 import re
 import subprocess
+import sys
+from collections.abc import Callable
 
 _RELEASE = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 _SETTING = re.compile(r"^#?\s*([A-Z][A-Z0-9_]*)=", re.M)
 SETTING_FILES = (".env.example", "example.env")
+_PULL = re.compile(r"\(#(\d+)\)$")
+
+# Headings of the changes, in order; changelog:skip is left out.
+SECTIONS = (
+    ("changelog:breaking-change", "Breaking changes"),
+    ("changelog:feature", "Features"),
+    ("changelog:enhancement", "Enhancements"),
+    ("changelog:fix", "Fixes"),
+    ("changelog:security", "Security"),
+    ("changelog:docs", "Documentation"),
+)
+SKIP = "changelog:skip"
+LABELS = {label for label, _ in SECTIONS} | {SKIP}
+
+
+class Unfiled(Exception):
+    """Commits the notes cannot place, one line each."""
 
 
 def _git(*args: str) -> str:
@@ -64,6 +95,47 @@ def _migration_title(ref: str, path: str) -> str:
     return doc.splitlines()[0]
 
 
+def changes(subjects: list[str], labels_of: Callable[[int], list[str]]) -> str:
+    """The changes section for commit `subjects` (oldest first), each filed
+    under its pull request's changelog label; Unfiled names every commit
+    that cannot be."""
+    filed: dict[str, list[str]] = {label: [] for label, _ in SECTIONS}
+    problems: list[str] = []
+    for subject in subjects:
+        match = _PULL.search(subject)
+        if match is None:
+            problems.append(f"{subject!r} names no pull request")
+            continue
+        number = int(match.group(1))
+        mine = [name for name in labels_of(number) if name.startswith("changelog:")]
+        if len(mine) != 1 or mine[0] not in LABELS:
+            found = ", ".join(mine) or "none"
+            problems.append(f"#{number} needs exactly one changelog label (has {found})")
+            continue
+        if mine[0] != SKIP:
+            filed[mine[0]].append(f"- {subject}")
+    if problems:
+        raise Unfiled("\n".join(problems))
+    lines = ["## Changes"]
+    for label, heading in SECTIONS:
+        if filed[label]:
+            lines += ["", f"### {heading}", "", *filed[label]]
+    if len(lines) == 1:
+        lines += ["", "None to describe."]
+    return "\n".join(lines) + "\n"
+
+
+def _labels_from_github(number: int) -> list[str]:
+    repo = os.environ["GITHUB_REPOSITORY"]
+    raw = subprocess.run(  # noqa: S603
+        ["gh", "api", f"repos/{repo}/issues/{number}", "--jq", "[.labels[].name]"],  # noqa: S607
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return json.loads(raw)
+
+
 def notes(
     tag: str, previous: str | None, migrations: list[str], added: set[str], removed: set[str]
 ) -> str:
@@ -106,7 +178,17 @@ def main() -> int:
         migrations = [_migration_title(args.tag, p) for p in sorted(new) if p.endswith(".py")]
         before, after = _settings(previous), _settings(args.tag)
         added, removed = after - before, before - after
-    print(notes(args.tag, previous, migrations, added, removed), end="")
+    text = notes(args.tag, previous, migrations, added, removed)
+    if previous is not None:
+        subjects = _git(
+            "log", "--first-parent", "--reverse", "--format=%s", f"{previous}..{args.tag}"
+        ).splitlines()
+        try:
+            text += "\n" + changes(subjects, _labels_from_github)
+        except Unfiled as exc:
+            print(f"Cannot file these changes:\n{exc}", file=sys.stderr)
+            return 1
+    print(text, end="")
     return 0
 
 

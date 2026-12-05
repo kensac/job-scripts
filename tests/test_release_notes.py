@@ -48,3 +48,39 @@ def test_the_notes_name_every_migration_and_setting_change():
 def test_nothing_to_say_is_said():
     text = release_notes.notes("v1.3.0", "v1.2.0", [], set(), set())
     assert text.count(" none.") == 3
+
+
+LABELS = {
+    1: ["changelog:fix"],
+    2: ["changelog:breaking-change", "renovate"],
+    3: ["changelog:skip"],
+    4: ["changelog:feature"],
+    5: [],
+    6: ["changelog:fix", "changelog:docs"],
+}
+
+
+def test_changes_are_filed_by_label_with_breaking_changes_first():
+    text = release_notes.changes(
+        ["Fix a thing (#1)", "Rename a setting (#2)", "Bump boto3 (#3)", "Add a board (#4)"],
+        LABELS.__getitem__,
+    )
+    assert text.index("### Breaking changes") < text.index("### Features") < text.index("### Fixes")
+    assert "- Rename a setting (#2)" in text and "- Fix a thing (#1)" in text
+    assert "Bump boto3" not in text
+
+
+def test_a_commit_the_notes_cannot_file_stops_the_release():
+    with pytest.raises(release_notes.Unfiled) as raised:
+        release_notes.changes(
+            ["Pushed straight to main", "Unlabelled (#5)", "Two labels (#6)", "Fine (#1)"],
+            LABELS.__getitem__,
+        )
+    problems = str(raised.value).splitlines()
+    assert len(problems) == 3
+    assert "names no pull request" in problems[0]
+    assert "#5" in problems[1] and "#6" in problems[2]
+
+
+def test_only_skipped_changes_say_so():
+    assert "None to describe." in release_notes.changes(["Bump (#3)"], LABELS.__getitem__)

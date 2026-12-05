@@ -13,11 +13,15 @@ things:
   `docker-compose.yml` and `example.env` attached, `JOBTRACKER_VERSION`
   pinned to the tag, so an install is those two files and
   `docker compose up -d` ([self-hosting.md](self-hosting.md)).
-- The draft's notes open with upgrade notes from `tools/release_notes.py`:
-  the migrations the release runs at start, the settings added and removed
-  since the previous release, and which releases it upgrades from. The
-  generated notes follow, grouped by changelog label (`.github/release.yml`),
-  breaking changes first.
+- The draft's notes come from `tools/release_notes.py`. They open with
+  upgrade notes: the migrations the release runs at start, the settings
+  added and removed since the previous release, and which releases it
+  upgrades from. Every pull request since the previous release follows,
+  grouped by changelog label, breaking changes first. The list is read from
+  main's history (each commit ends with its pull request's `(#N)`), not
+  from GitHub's merged pull requests, because the merge queue lands a pull
+  request by closing it. A commit with no pull request, or a pull request
+  without exactly one changelog label, fails the job: label it and re-run.
 
 Before publishing the draft, read the upgrade notes against the breaking
 changes listed below them: say what an owner must do for each (a setting to
@@ -27,6 +31,7 @@ are squashed into a baseline.
 
 ## Changelog labels
 
-The generated notes group pull requests by their changelog label
-(`.github/release.yml`); `.github/workflows/labeler.yml` holds every pull
-request to exactly one, and `changelog:skip` is left out of the notes.
+Each pull request's one `changelog:*` label files it in the notes:
+`breaking-change`, `feature`, `enhancement`, `fix`, `security`, `docs`, in
+that order; `changelog:skip` leaves it out. `.github/workflows/labeler.yml`
+holds every pull request to exactly one.
