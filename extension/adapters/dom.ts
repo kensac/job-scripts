@@ -30,8 +30,8 @@ const DEADLINE_MS = 30_000;
 const POLL_MS = 50;
 
 /** Wait until the page shows what `done` checks for, or the deadline passes. */
-export async function until(operation: Operation, done: () => boolean): Promise<boolean> {
-  const deadline = Date.now() + DEADLINE_MS;
+export async function until(operation: Operation, done: () => boolean, deadlineMs = DEADLINE_MS): Promise<boolean> {
+  const deadline = Date.now() + deadlineMs;
   for (;;) {
     if (done()) return true;
     if (Date.now() >= deadline) return false;
