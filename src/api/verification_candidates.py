@@ -6,6 +6,14 @@ from core import screening
 from core.store import AI_ELIGIBLE_JOB, ON_A_BOARD
 from core.volume_gate import VolumeGate
 
+# A person the instance pays for: their own key, or a group with a budget.
+# Formatted over a `users` row.
+ENTITLED = (
+    "("
+    + user_settings.has_own_key_sql("{user}.id")
+    + " OR {user}.groups && ARRAY(SELECT group_name FROM group_budgets)::text[])"
+)
+
 # A board's title gate, and the screen title_screens names for the target's
 # prompt: a posting either skips is never judged for that target.
 _TITLE_SQL = (
@@ -15,28 +23,20 @@ _TITLE_SQL = (
     + screening.skips_sql("%(title_screens)s::jsonb ->> target.prompt_hash")
 )
 
-# Who reads a posting, so verification buys only what someone will see: a
-# person's enabled filter (when they can pay for it to run), a person with no
-# filter, whose board is every subscribed posting inside their criteria
-# (api.board.visibility.FULL), and a published managed board. Verification is
-# the fleet's spend, so a person without a filter needs no key of their own.
+# Who reads a posting, so verification buys only what someone will see: an
+# entitled person (their own key, or a group with a budget) through their
+# enabled filter, or, with no filter, through their board, which is every
+# subscribed posting inside their criteria (api.board.visibility.FULL), so
+# prompt_hash is NULL; and a published managed board.
 TARGETS = f"""
 verification_targets AS (
     SELECT us.source, COALESCE(settings.criteria, '{{}}'::jsonb) AS criteria,
            NULL::jsonb AS title_gate, filter.prompt_hash
     FROM users u
     JOIN user_source_set us ON us.user_id = u.id
-    JOIN user_filters filter ON filter.user_id = u.id AND filter.enabled
+    LEFT JOIN user_filters filter ON filter.user_id = u.id AND filter.enabled
     {user_settings.join("settings", "u.id")}
-    WHERE {user_settings.has_own_key_sql("u.id")}
-       OR u.groups && ARRAY(SELECT group_name FROM group_budgets)::text[]
-    UNION
-    SELECT us.source, COALESCE(settings.criteria, '{{}}'::jsonb), NULL::jsonb, NULL::text
-    FROM users u
-    JOIN user_source_set us ON us.user_id = u.id
-    {user_settings.join("settings", "u.id")}
-    WHERE NOT EXISTS (
-        SELECT 1 FROM user_filters filter WHERE filter.user_id = u.id AND filter.enabled)
+    WHERE {ENTITLED.format(user="u")}
     UNION
     SELECT source.source, board.criteria, board.title_gate, board.prompt_hash
     FROM managed_boards board

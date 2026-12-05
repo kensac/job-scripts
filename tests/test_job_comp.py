@@ -14,7 +14,16 @@ from tasks.derivations import compensation as comp
 
 # Multibyte text past the cut, so a hash of bytes or of the whole page would
 # differ from the hash of the characters the model read.
+
+
 CONTENT = "Salaire 120 000 € par année, équipe à Montréal. " * 500
+
+
+@pytest.fixture(autouse=True)
+def _every_posting_is_demanded(set_config):
+    """How pay is read, not who needs it: with the demand gate off every
+    verified-open posting is a candidate (api.compensation_candidates)."""
+    set_config("compensation_demand_gate_enabled", False)
 
 
 def _answering(f, asked: list):

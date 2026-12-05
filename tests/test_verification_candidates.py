@@ -21,7 +21,8 @@ def test_a_person_without_a_filter_reads_their_subscriptions_within_their_criter
     so a gate that left them out would leave the board empty for good."""
     _enable()
     source, unread = f.make_source(), f.make_source()
-    user = f.make_user()
+    user = f.make_user(groups=["budgeted"])
+    db.execute("INSERT INTO group_budgets (group_name) VALUES ('budgeted')")
     f.subscribe(user, source)
     db.execute(
         "INSERT INTO user_settings (user_id, criteria) VALUES (%s, %s)",
@@ -30,16 +31,16 @@ def test_a_person_without_a_filter_reads_their_subscriptions_within_their_criter
     recent = f.make_job(source=source)
     old = f.make_job(source=source)
     db.execute("UPDATE jobs SET date_posted = current_date - 8 WHERE id = %s", (old,))
-    nobody = f.make_job(source=unread)
+    f.make_job(source=unread)
     assert _reachable() == {recent}
 
-    # A person with an enabled filter reads through it, and without a key or a
-    # budget group the filter never runs, so nothing is bought for them.
-    f.make_filter(user)
+    # Without a key or a budgeted group the instance pays for nothing of theirs.
+    db.execute("UPDATE users SET groups = '{}' WHERE id = %s", (user,))
     assert _reachable() == set()
 
+    # Off, the gate reads every subscription, whoever follows it.
     _disable()
-    assert _reachable() == {recent, old, nobody}
+    assert _reachable() == {recent, old}
 
 
 def test_a_person_without_a_filter_is_in_no_volume_gate_scope():
@@ -47,6 +48,7 @@ def test_a_person_without_a_filter_is_in_no_volume_gate_scope():
     source = f.make_source()
     user = f.make_user()
     f.subscribe(user, source)
+    db.execute("INSERT INTO user_settings (user_id, api_key_enc) VALUES (%s, %s)", (user, b"own"))
     nurse = f.make_job(source=source, title="Registered Nurse")
     _gate(["some-prompt"], occupation_titles=True)
     assert _reachable() == {nurse}

@@ -32,7 +32,11 @@ def _jobs(f):
 
 
 @pytest.mark.asyncio
-async def test_comp_extracts_only_from_verified_open_postings(client, user_headers, f, monkeypatch):
+async def test_comp_extracts_only_from_verified_open_postings(
+    client, user_headers, f, monkeypatch, set_config
+):
+    # Every verified-open posting is a candidate with the demand gate off.
+    set_config("compensation_demand_gate_enabled", False)
     open_url, others = _jobs(f)
     asked = []
 

@@ -3,6 +3,7 @@
 from api import user_settings
 from api.board import criteria
 from api.board.person_state import PERSON_STATE
+from api.verification_candidates import ENTITLED
 from core import verdict_reads
 from core.store import AI_ELIGIBLE_JOB
 
@@ -31,10 +32,12 @@ compensation_demand AS MATERIALIZED (
     WHERE verdict.status = 'passed'
     {criteria.json_sql("settings.criteria")}
     UNION
-    -- A person without a filter sees every subscribed posting inside their
-    -- criteria, which is their computed board.
+    -- An entitled person without a filter sees every subscribed posting
+    -- inside their criteria, which is their computed board.
     SELECT visible.job_id FROM board_visible visible
-    WHERE NOT EXISTS (
+    JOIN users u ON u.id = visible.user_id
+    WHERE {ENTITLED.format(user="u")}
+      AND NOT EXISTS (
         SELECT 1 FROM user_filters f WHERE f.user_id = visible.user_id AND f.enabled)
     UNION
     SELECT membership.job_id FROM managed_board_jobs membership

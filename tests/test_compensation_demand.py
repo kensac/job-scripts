@@ -99,6 +99,7 @@ async def test_comp_reads_the_board_of_a_person_without_a_filter(f, monkeypatch)
     shows on it, so it is demand. A posting off the board is not."""
     db.execute("UPDATE app_config SET value='true' WHERE key='compensation_demand_gate_enabled'")
     user = f.make_user()
+    db.execute("INSERT INTO user_settings (user_id, api_key_enc) VALUES (%s, %s)", (user, b"own"))
     source = f.make_source()
     f.subscribe(user, source)
     shown_id, shown = f.make_ready_job(source=source)
