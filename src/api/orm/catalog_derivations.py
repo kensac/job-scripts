@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-from pgvector.sqlalchemy import HALFVEC, Vector
+from pgvector.sqlalchemy import HALFVEC
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -93,21 +93,6 @@ class JobComp(Base):
     extracted_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 
 
-class JobEmbedding(Base):
-    """The vectors the removed paid sweep bought (text-embedding-3-small,
-    1,536 wide). Nothing reads or writes it; it is dropped once no image on
-    the fleet names it."""
-
-    __tablename__ = "job_embeddings"
-
-    url: Mapped[str] = mapped_column(Text, primary_key=True)
-    embedding: Mapped[Any] = mapped_column(Vector(1536))
-    model: Mapped[str] = mapped_column(Text)
-    content_hash: Mapped[str | None] = mapped_column(Text)
-    content_row_id: Mapped[int | None] = mapped_column(BigInteger)
-    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
-
-
 class PostingEmbedding(Base):
     """One vector per posting from the instance's embedding model
     (core.derivations.embeddings), stored under that model's name.
@@ -173,7 +158,7 @@ class JobProfile(Base):
     # The page fetch the profile was read from. For 3,502 of 84,052 profiles
     # (2026-10-10) that is a 'verification' fetch: text older verification
     # kept on its answer, moved into page_fetches under the answer's id. No
-    # foreign key, like content_row_id on job_requirements and job_embeddings;
+    # foreign key, like content_row_id on job_requirements;
     # a profile whose row is not a url's newest fetch reads as superseded.
     content_row_id: Mapped[int] = mapped_column(BigInteger)
     content_hash: Mapped[str] = mapped_column(Text)
