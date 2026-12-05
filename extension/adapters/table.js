@@ -317,6 +317,11 @@ export function createTableAdapter(table, context) {
     }
     for (const want of wants) {
       if (picker.search) {
+        // Into the control first, as a person does: a list that searches
+        // may offer what was typed into a closed control but take no pick
+        // from it (Paylocity's state, 2026-12-05).
+        el.focus?.();
+        click(el);
         keyIn(el, want);
         options = await offered(want);
       }

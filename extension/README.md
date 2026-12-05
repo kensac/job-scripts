@@ -339,6 +339,11 @@ deployment does not update it.
   yes or no questions. A record Dayforce opened from the resume that it
   will not save (it may ask why a role ended) is left open for you. On the
   posting page the panel offers the Apply button.
+- Paylocity (`recruiting.paylocity.com/Recruiting/Jobs/Apply/<id>`): the
+  resume, including the upload some employers ask for before the form,
+  the personal details, the country and state lists, the work history and
+  education rows, one profile row per row, and the first page's lists and
+  choices. On the posting page the panel offers the Apply button.
 
 Forms embedded on an employer's own careers page in an iframe work
 too (Greenhouse's embed is one). An ATS that serves its careers site from
