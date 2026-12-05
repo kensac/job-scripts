@@ -7,7 +7,7 @@ this table is where its price is set (PUT /admin/model-prices/{model}),
 appended per change so each call is priced at the row in force when it ran.
 
 Revision ID: c3d9e5f7a812
-Revises: 3c8e5a1f7d42
+Revises: 8d2f6b0c4e19
 Create Date: 2026-12-05
 """
 
@@ -19,7 +19,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision: str = "c3d9e5f7a812"
-down_revision: str | None = "3c8e5a1f7d42"
+down_revision: str | None = "8d2f6b0c4e19"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
