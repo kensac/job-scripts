@@ -26,14 +26,14 @@ class TestDerivingTheIdentitySet:
         the busiest correspondent at 5,322 is the largest gap in the list."""
         found = derive_identities(
             [
-                AddressCount("kanishksachdev@gmail.com", 34022),
-                AddressCount("kqs6171@psu.edu", 22846),
+                AddressCount("person@example.com", 34022),
+                AddressCount("person@university.example", 22846),
                 AddressCount("notifications@github.com", 5322),
                 AddressCount("notifications@instructure.com", 4059),
             ],
             67257,
         )
-        assert found == {"kanishksachdev@gmail.com", "kqs6171@psu.edu"}
+        assert found == {"person@example.com", "person@university.example"}
 
     def test_a_single_address_mailbox_returns_one(self):
         found = derive_identities(
@@ -111,31 +111,31 @@ class TestTheGuard:
     def test_a_second_owner_address_is_caught(self, f):
         """The whole defect: 1,840 messages were sent from the address the
         guard did not know about."""
-        mid, _ = self._msg(f, from_email="kqs6171@psu.edu")
-        assert self._is_self_sent(mid, ["kanishksachdev@gmail.com", "kqs6171@psu.edu"])
-        assert not self._is_self_sent(mid, ["kanishksachdev@gmail.com"])
+        mid, _ = self._msg(f, from_email="person@university.example")
+        assert self._is_self_sent(mid, ["person@example.com", "person@university.example"])
+        assert not self._is_self_sent(mid, ["person@example.com"])
 
     def test_an_inbound_message_is_not_caught(self, f):
         mid, _ = self._msg(f, from_email="recruiter@company.com")
-        assert not self._is_self_sent(mid, ["kqs6171@psu.edu"])
+        assert not self._is_self_sent(mid, ["person@university.example"])
 
     def test_a_sent_item_with_no_sender_is_caught(self, f):
         """252 OLM messages carry no from_email. One with no sender that is not
         addressed to you is one you sent - if it had arrived, you would be on
         it."""
         mid, _ = self._msg(f, from_email=None, to_emails=["someone@else.com"])
-        assert self._is_self_sent(mid, ["kqs6171@psu.edu"])
+        assert self._is_self_sent(mid, ["person@university.example"])
 
     def test_a_message_with_no_sender_addressed_to_the_owner_is_not_caught(self, f):
         """The 11 that are addressed to him are inbound mail whose sender
         failed to parse, and guessing about them would be the model's job, not
         a rule's."""
-        mid, _ = self._msg(f, from_email=None, to_emails=["KQS6171@psu.edu"])
-        assert not self._is_self_sent(mid, ["kqs6171@psu.edu"])
+        mid, _ = self._msg(f, from_email=None, to_emails=["PERSON@university.example"])
+        assert not self._is_self_sent(mid, ["person@university.example"])
 
     def test_the_match_is_case_insensitive(self, f):
-        mid, _ = self._msg(f, from_email="Kanishk Sachdev <KQS6171@PSU.EDU>")
-        assert self._is_self_sent(mid, ["kqs6171@psu.edu"])
+        mid, _ = self._msg(f, from_email="A Person <PERSON@UNIVERSITY.EXAMPLE>")
+        assert self._is_self_sent(mid, ["person@university.example"])
 
 
 class TestHealing:
@@ -167,8 +167,8 @@ class TestHealing:
     def test_an_event_on_the_owners_own_mail_is_superseded(self, f):
         """Widening the guard stops new errors; the existing ones stand until
         something retracts them."""
-        mid = self._classified(f, "kqs6171@psu.edu", "interview_invite")
-        assert self._heal(["kqs6171@psu.edu"]) == 1
+        mid = self._classified(f, "person@university.example", "interview_invite")
+        assert self._heal(["person@university.example"]) == 1
         latest = self._latest(mid)
         assert latest is not None
         assert latest["kind"] == "not_job_related"
@@ -177,8 +177,8 @@ class TestHealing:
     def test_nothing_is_deleted(self, f):
         """Append-only: what was retracted stays readable, which is what makes
         the admin view able to say what changed and why."""
-        mid = self._classified(f, "kqs6171@psu.edu", "offer")
-        self._heal(["kqs6171@psu.edu"])
+        mid = self._classified(f, "person@university.example", "offer")
+        self._heal(["person@university.example"])
         kinds = [
             r["kind"]
             for r in db.query(
@@ -189,24 +189,24 @@ class TestHealing:
 
     def test_inbound_mail_is_left_alone(self, f):
         mid = self._classified(f, "recruiter@company.com", "interview_invite")
-        assert self._heal(["kqs6171@psu.edu"]) == 0
+        assert self._heal(["person@university.example"]) == 0
         latest = self._latest(mid)
         assert latest is not None and latest["kind"] == "interview_invite"
 
     def test_it_converges_instead_of_rewriting_every_sweep(self, f):
         """A correction that re-fires forever would grow the table without
         bound and make 'what changed' unreadable."""
-        self._classified(f, "kqs6171@psu.edu", "interview_invite")
-        assert self._heal(["kqs6171@psu.edu"]) == 1
-        assert self._heal(["kqs6171@psu.edu"]) == 0
+        self._classified(f, "person@university.example", "interview_invite")
+        assert self._heal(["person@university.example"]) == 1
+        assert self._heal(["person@university.example"]) == 0
 
     def test_a_widened_identity_set_heals_its_own_history(self, f):
         """The reason this is a sweep and not a one-off backfill: the set is
         derived, so a new address should correct its own past without anyone
         running anything."""
-        mid = self._classified(f, "kqs6171@psu.edu", "interview_scheduled")
-        assert self._heal(["kanishksachdev@gmail.com"]) == 0
-        assert self._heal(["kanishksachdev@gmail.com", "kqs6171@psu.edu"]) == 1
+        mid = self._classified(f, "person@university.example", "interview_scheduled")
+        assert self._heal(["person@example.com"]) == 0
+        assert self._heal(["person@example.com", "person@university.example"]) == 1
         latest = self._latest(mid)
         assert latest is not None and latest["kind"] == "not_job_related"
 
