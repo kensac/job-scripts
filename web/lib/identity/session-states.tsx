@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server'
 import { Btn } from '@/app/admin/ui/kit'
 
 /**
@@ -25,37 +26,36 @@ function Centered({
   )
 }
 
-export function SessionUnavailable({ message }: { message: string }) {
+export async function SessionUnavailable({ message }: { message: string }) {
+  const t = await getTranslations('Session')
   return (
-    <Centered title="Could not reach the tracker">
+    <Centered title={t('unavailable.title')}>
       <p className="mt-3 text-sm text-[var(--x-slate)]">
-        The tracker could not say who is signed in just now ({message}). Nothing
-        about your account changed; reload in a minute.
+        {t('unavailable.body', { message })}
       </p>
     </Centered>
   )
 }
 
-export function SignedOut() {
+export async function SignedOut() {
+  const t = await getTranslations('Session')
   return (
-    <Centered title="Sign in to continue">
+    <Centered title={t('signedOut.title')}>
       <p className="mt-3 text-sm text-[var(--x-slate)]">
-        This page belongs to an account, and this browser is not signed in.
+        {t('signedOut.body')}
       </p>
     </Centered>
   )
 }
 
-export function NotAnAdmin() {
+export async function NotAnAdmin() {
+  const t = await getTranslations('Session')
   return (
-    <Centered title="Administrators only">
-      <p className="mt-3 text-sm text-[var(--x-slate)]">
-        Your account is signed in, and the tracker does not hold it to be an
-        administrator of this instance.
-      </p>
+    <Centered title={t('notAdmin.title')}>
+      <p className="mt-3 text-sm text-[var(--x-slate)]">{t('notAdmin.body')}</p>
       <div className="mt-4 flex justify-center">
         <Btn href="/" variant="primary">
-          Go to your board
+          {t('notAdmin.toBoard')}
         </Btn>
       </div>
     </Centered>
