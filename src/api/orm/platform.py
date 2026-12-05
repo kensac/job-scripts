@@ -102,6 +102,11 @@ class UserSettings(Base):
     from."""
 
     __tablename__ = "user_settings"
+    __table_args__ = (
+        CheckConstraint(
+            "for_you_scope IN ('software_data_ml')", name="ck_user_settings_for_you_scope"
+        ),
+    )
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -123,6 +128,10 @@ class UserSettings(Base):
     profile: Mapped[dict] = mapped_column(server_default=text("'{}'::jsonb"))
     digest_token: Mapped[str | None] = mapped_column(Text, unique=True)
     last_digest_at: Mapped[datetime.datetime | None]
+    # Which postings For you ranks (core.tech_scope.ForYouScope); NULL ranks
+    # none and the page says so. A row from before this column holds the
+    # software, data and ML scope, which was everyone's.
+    for_you_scope: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 
 
