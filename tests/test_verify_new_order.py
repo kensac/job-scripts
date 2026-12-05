@@ -20,6 +20,13 @@ from tasks.verification import new_postings
 from tests.config_support import write_config
 
 
+@pytest.fixture(autouse=True)
+def _every_posting_is_read():
+    """The order and the in-flight rule, not who reads: with the reachability
+    gate off every subscribed posting is a candidate."""
+    write_config("verification_reachability_gate_enabled", False)
+
+
 @pytest.fixture
 def submitted(monkeypatch):
     """The candidates the sweep asks a provider about, in the order it asks."""
