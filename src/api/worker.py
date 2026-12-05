@@ -34,7 +34,7 @@ from api.worker_lifecycle import scheduling as worker_scheduling
 from api.worker_lifecycle.claims import EXCLUDE_KINDS, WORKER_KINDS
 from api.worker_lifecycle.claims import _kinds_clause as _kinds_clause
 from api.worker_lifecycle.execution import _is_transient as _is_transient
-from core import pool, secret_env
+from core import env, pool, secret_env
 from core.env import WORKER_NAME
 from core.payloads import stores as payload_stores
 from tasks import HANDLERS as HANDLERS
@@ -150,9 +150,10 @@ def _report_worker_status() -> None:
             """
             INSERT INTO worker_status
                 (name, started_at, current_task_id, current_task_ids, task_limit, last_seen,
-                 kinds, excluded_kinds, release, egress_group, data_level, data_level_release)
+                 kinds, excluded_kinds, release, egress_group, data_level, data_level_release,
+                 browser)
             VALUES (%(name)s, %(started)s, %(tid)s, %(tids)s, %(limit)s, now(), %(kinds)s,
-                    %(excluded)s, %(release)s, %(egress)s, %(level)s, %(release)s)
+                    %(excluded)s, %(release)s, %(egress)s, %(level)s, %(release)s, %(browser)s)
             ON CONFLICT (name) DO UPDATE SET
                 started_at = EXCLUDED.started_at,
                 current_task_id = EXCLUDED.current_task_id,
@@ -161,7 +162,8 @@ def _report_worker_status() -> None:
                 kinds = EXCLUDED.kinds, excluded_kinds = EXCLUDED.excluded_kinds,
                 release = EXCLUDED.release, egress_group = EXCLUDED.egress_group,
                 data_level = EXCLUDED.data_level,
-                data_level_release = EXCLUDED.data_level_release
+                data_level_release = EXCLUDED.data_level_release,
+                browser = EXCLUDED.browser
             """,
             {
                 "name": WORKER_NAME,
@@ -176,6 +178,7 @@ def _report_worker_status() -> None:
                 # environment, so nothing else can know what this worker refuses.
                 "kinds": WORKER_KINDS,
                 "excluded": EXCLUDE_KINDS,
+                "browser": env.BROWSER_FETCH,
             },
         )
     except Exception:
@@ -457,7 +460,8 @@ def main() -> None:
     logger.info(
         f"Worker started (kinds={WORKER_KINDS or 'all'}, "
         f"excluding={EXCLUDE_KINDS or 'nothing'}, "
-        f"scheduler={'on' if ingest_enabled else 'off'})"
+        f"scheduler={'on' if ingest_enabled else 'off'}, "
+        f"browser={'on' if env.BROWSER_FETCH else 'off'})"
     )
     # A restart is an event: a worker that starts every few minutes is a
     # crash loop, and the release it started on is what a regression is

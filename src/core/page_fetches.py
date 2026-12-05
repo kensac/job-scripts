@@ -67,6 +67,21 @@ class Fetch(NamedTuple):
     content: str | None = None
 
 
+# The method of a failed fetch that stopped where the browser would have
+# started, on a host that runs without one (core.env.BROWSER_FETCH). It is
+# why the posting has no text, and that a worker with the browser may read it.
+NEEDS_BROWSER = "needs browser"
+
+
+def needs_browser(url: str) -> bool:
+    """Whether the latest fetch of `url` stopped short of the browser."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT method FROM page_fetches WHERE url = %s ORDER BY id DESC LIMIT 1", (url,)
+        ).fetchone()
+    return row is not None and row["method"] == NEEDS_BROWSER
+
+
 def upload(texts: Iterable[str], store: PayloadStore | None = None) -> dict[str, Link]:
     """Each text's bundle link, keyed by the text's digest: uploaded and read
     back before this returns (PayloadStore.put_bundle). Outside transactions."""

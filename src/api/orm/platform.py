@@ -300,6 +300,10 @@ class WorkerStatus(Base):
     # the level only while the two releases agree (api.data_level.fleet_at).
     data_level: Mapped[int | None] = mapped_column(Integer)
     data_level_release: Mapped[str | None] = mapped_column(Text)
+    # Whether it runs the browser fetch tier (core.env.BROWSER_FETCH), a fact
+    # of its host's environment like the kind filters above. Null on an image
+    # older than the report, which always did (api.fleet.browser_available).
+    browser: Mapped[bool | None] = mapped_column(Boolean)
 
 
 class PayloadStoreRecord(Base):

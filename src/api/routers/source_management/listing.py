@@ -7,7 +7,7 @@ import datetime
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db
+from api import db, fetching
 from api.auth import AuthedUser
 from api.routers.admin import require_admin
 from core.fetching import boards
@@ -86,11 +86,19 @@ class SourceLedger(BaseModel):
     last_ingest_error: str | None
     last_new_posting_at: datetime.datetime | None
     kind: str
+    # Its format's postings are read only by the browser
+    # (BoardFormat.text_needs_browser): with `browser` false on the list, its
+    # postings are listed and never read.
+    text_needs_browser: bool
     task: Ingesting | None
 
 
 class SourceLedgers(BaseModel):
+    """`browser` is whether any live worker runs the browser fetch tier
+    (api.fetching.browser_available)."""
+
     sources: list[SourceLedger]
+    browser: bool
 
 
 def _list_source_names() -> SourceNames:
@@ -235,16 +243,18 @@ def _list_source_ledgers() -> SourceLedgers:
     # The format is read off the URL, never stored, so it cannot drift from
     # what ingest will actually do with the row. This is the top-level
     # category the switch endpoint selects by.
-    return SourceLedgers(
-        sources=[
+    ledgers = []
+    for source_row in source_rows:
+        source_kind = boards.kind(source_row["listings_url"])
+        ledgers.append(
             SourceLedger(
                 **source_row,
-                kind=boards.kind(source_row["listings_url"]),
+                kind=source_kind,
+                text_needs_browser=source_kind in boards.TEXT_NEEDS_BROWSER,
                 task=ingest_tasks_in_flight.get(source_row["name"]),
             )
-            for source_row in source_rows
-        ]
-    )
+        )
+    return SourceLedgers(sources=ledgers, browser=fetching.browser_available())
 
 
 @router.get("/sources")

@@ -27,7 +27,7 @@ from pydantic import BaseModel
 
 from api import ai, budget, db, hosts, metrics, telemetry
 from api.ai import AIConfig
-from core import catalog, page_fetches, pricing
+from core import catalog, env, page_fetches, pricing
 from core import providers as core_providers
 from core.fetching.hosts import hostname, pace_key
 from core.store import Page, add_ai_result, add_ai_results, ai_result_row
@@ -297,15 +297,22 @@ def host_paced(url: str) -> bool:
 # back none either: counting it is what parks a posting whose site only ever
 # serves that page, or whose text the rule rejects wrongly, instead of
 # fetching it again every window.
+# `misses` is the whole run and sets the wait; `failures` leaves out the
+# fetches that stopped short of the browser on a host without one
+# (page_fetches.NEEDS_BROWSER), and is what gives up on a posting: its page
+# was not read the one way that might work, so it is waited on, never
+# abandoned.
 # It walks each arm's url index, a few dozen rows a url at most.
-FETCH_STREAK = """
-    SELECT count(*) AS failures, max(f.created_at) AS last_failed
+FETCH_STREAK = f"""
+    SELECT count(*) FILTER (WHERE f.method IS DISTINCT FROM '{page_fetches.NEEDS_BROWSER}')
+               AS failures,
+           count(*) AS misses, max(f.created_at) AS last_failed
     FROM page_fetches f
-    WHERE f.url = {url}
+    WHERE f.url = {{url}}
       AND (f.status = 'failed'
            OR EXISTS (SELECT 1 FROM page_text_rejections r WHERE r.fetch_id = f.id))
       AND f.id > COALESCE((SELECT max(p.id) FROM page_fetches p
-                           WHERE p.url = {url} AND p.status = 'passed'
+                           WHERE p.url = {{url}} AND p.status = 'passed'
                              AND NOT EXISTS (SELECT 1 FROM page_text_rejections r
                                              WHERE r.fetch_id = p.id)), 0)
 """
@@ -316,6 +323,8 @@ def fetch_parked_sql(url: str) -> str:
     (a SQL expression): it is inside the wait after its latest empty fetch,
     which doubles with each consecutive one up to fetch_retry_max_hours, or it
     has failed fetch_give_up_after_failures times running and is unfetchable.
+    A fetch that stopped short of the browser counts toward the wait and not
+    toward giving up (FETCH_STREAK).
     A manual re-check calls refresh_content without asking, and one success
     ends the run. Thresholds are read on every call, so a change on the
     config page applies on the next cycle; they are validated positive ints,
@@ -327,7 +336,7 @@ def fetch_parked_sql(url: str) -> str:
         SELECT 1 FROM ({FETCH_STREAK.format(url=url)}) streak
         WHERE streak.failures >= {give_up}
            OR streak.last_failed > now() - interval '1 hour'
-                * LEAST({base} * power(2, streak.failures - 1), {cap}))"""
+                * LEAST({base} * power(2, streak.misses - 1), {cap}))"""
 
 
 def fetch_parked_urls(urls: list[str]) -> set[str]:
@@ -341,7 +350,8 @@ def fetch_parked_urls(urls: list[str]) -> set[str]:
 
 
 def fetch_failure_streaks(urls: list[str]) -> dict[str, int]:
-    """Consecutive empty fetches since the last success, for urls with any."""
+    """Consecutive empty fetches since the last success that count toward
+    giving up, for urls with any."""
     if not urls:
         return {}
     rows = db.query(
@@ -476,24 +486,33 @@ async def _fetch_page_itself(
     from api import fetching
     from core.fetching import ats
 
-    # The browserless tier, when the engine config asks for it: a fetch with
-    # a real Chrome fingerprint, accepted only when the page plainly came
-    # back whole (api.fetching.fetch_static). Anything short of that goes to
-    # the browser below, so the tier can save a browser fetch but never
-    # replace one with a shell. The row says 'static', so the share each
-    # engine serves is readable from the content rows.
-    # An Eightfold or Phenom page fetched without a browser is a shell that
-    # clears the gate (see ats.Eightfold, ats.Phenom), so a posting whose
-    # resolver did not answer goes straight to the browser.
-    if (
-        db.get_config("fetch_engine") == "static_first"
-        and listings_url is None
-        and not ats.EIGHTFOLD.matches(url)
+    # The browserless tier, when the engine config asks for it or this host
+    # has no browser: a fetch with a real Chrome fingerprint, accepted only
+    # when the page plainly came back whole (api.fetching.fetch_static).
+    # Anything short of that goes to the browser below, so the tier can save
+    # a browser fetch but never replace one with a shell. The row says
+    # 'static', so the share each engine serves is readable from the content
+    # rows. An Eightfold or Phenom page fetched without a browser is a shell
+    # that clears the gate (see ats.Eightfold, ats.Phenom), so a posting
+    # whose resolver did not answer goes straight to the browser.
+    shell_without_browser = listings_url is not None or ats.EIGHTFOLD.matches(url)
+    if not shell_without_browser and (
+        not env.BROWSER_FETCH or db.get_config("fetch_engine") == "static_first"
     ):
         static = await fetching.fetch_static(url, int(db.get_config("static_fetch_min_chars")))
         if static:
             fetch_id = await asyncio.to_thread(page_fetches.record, url, "passed", "static", static)
             return await _page(fetch_id, static)
+    if not env.BROWSER_FETCH:
+        # Stopped where the browser would have started, and said so: the row
+        # parks the posting like an empty fetch (fetch_parked_sql), so the
+        # cheap tiers are not asked again every cycle, but never counts
+        # toward giving up on it, because the page was not read the one way
+        # that might work. A worker with the browser, or this one once it is
+        # turned on, reads it at the next try.
+        metrics.SCRAPES.labels("needs_browser").inc()
+        await asyncio.to_thread(page_fetches.record, url, "failed", page_fetches.NEEDS_BROWSER)
+        return None
     if scrape_sem is not None:
         async with scrape_sem:
             content, redirected = await fetching.fetch_page(url)

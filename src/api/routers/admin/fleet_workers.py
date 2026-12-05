@@ -26,7 +26,9 @@ class FleetWorker(BaseModel):
     worker is idle: they come from a join on a task that is still running.
     A worker running several tasks at once (worker_task_slots) names them all
     in `current_task_ids` and its adaptive limit in `task_limit`; the task
-    fields describe the oldest.
+    fields describe the oldest. `browser` is whether it runs the browser
+    fetch tier (JOBTRACKER_BROWSER_FETCH), null for an image older than that
+    report, which always did.
     """
 
     name: str
@@ -36,6 +38,7 @@ class FleetWorker(BaseModel):
     current_task_ids: list[int]
     task_limit: int | None
     release: str | None
+    browser: bool | None
     alive: bool
     task_kind: str | None
     task_status: str | None
@@ -57,7 +60,7 @@ def list_workers(user: AuthedUser = Depends(require_admin)) -> FleetWorkers:
         FleetWorker,
         """
         SELECT w.name, w.started_at, w.last_seen, w.current_task_id, w.current_task_ids,
-               w.task_limit, w.release,
+               w.task_limit, w.release, w.browser,
                w.last_seen > now() - %(fresh)s::interval AS alive,
                t.kind AS task_kind, t.status AS task_status, t.progress AS task_progress,
                t.started_at AS task_started_at,

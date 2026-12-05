@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 from api import ai_pause, db, filter_runs, hosts, metrics, queue, telemetry, user_settings
 from api.ai import verdicts
 from api.health.evidence import WORKER_FRESH
-from core import page_fetches
+from core import env, page_fetches
 from core.fetching.hosts import pace_key
 from core.payloads.objects import encode_payload
 from tasks.board import content_ready_urls
@@ -466,7 +466,7 @@ async def _cache_pages(
     tried_recently = verdicts.fetch_parked_urls(
         [p.url for p in candidates if p.url not in have_content]
     )
-    cached = fetch_failed = gone = 0
+    cached = fetch_failed = needs_browser = gone = 0
     # The listing call already carried these postings' text, in the same
     # shape the ATS resolver would have fetched it. Storing it is an upload
     # and an insert per page bundle; fetching it again is the request that gets a
@@ -516,7 +516,13 @@ async def _cache_pages(
             gone += 1
             continue
         if not content:
-            fetch_failed += 1
+            # A page this host would have read with the browser it runs
+            # without is not a failed fetch, so a worker's failure rate
+            # (worker_fetches_failing) does not read it as a blocked address.
+            if not env.BROWSER_FETCH and await asyncio.to_thread(page_fetches.needs_browser, p.url):
+                needs_browser += 1
+            else:
+                fetch_failed += 1
             continue
         cached += 1
         metrics.INGEST_JOBS.labels(source, "cached").inc()
@@ -528,6 +534,7 @@ async def _cache_pages(
         "skipped_recent_failure": len(tried_recently),
         "cached": cached,
         "fetch_failed": fetch_failed,
+        "needs_browser": needs_browser,
         "gone": gone,
     }
 

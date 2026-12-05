@@ -18,6 +18,7 @@ from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.wait import WebDriverWait
 
+from core import env
 from core.fetching import ats
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,18 @@ logger = logging.getLogger(__name__)
 BROWSER_PAGE_LOAD_TIMEOUT: float = 15.0
 BROWSER_ELEMENT_WAIT_TIMEOUT: float = 10.0
 BROWSER_CONTENT_WAIT: float = 15.0
+
+
+class BrowserOff(RuntimeError):
+    """This host runs without the browser (JOBTRACKER_BROWSER_FETCH=0). The
+    page fetch stops at the cheaper tiers before it gets here
+    (api.ai.verdicts), so reaching it is a caller that skipped that check."""
+
+
+def require_browser() -> None:
+    """Raise BrowserOff unless this host may start a browser."""
+    if not env.BROWSER_FETCH:
+        raise BrowserOff("the browser fetch tier is off on this host (JOBTRACKER_BROWSER_FETCH=0)")
 
 
 def get_chrome_options() -> Options:
@@ -47,6 +60,7 @@ def extract_url_content_ex(url: str) -> tuple[str | None, str | None]:
     very often 302s to a board index or careers page, and the page that lands
     is perfectly healthy-looking, so without knowing we were redirected, the
     text reads as a live job to both a human and the model."""
+    require_browser()
     ats_result = ats.resolve(url)
     if ats_result.ok and ats_result.text:
         return ats_result.text, url

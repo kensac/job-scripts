@@ -43887,6 +43887,17 @@
             ],
             "title": "Release"
           },
+          "browser": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Browser"
+          },
           "alive": {
             "type": "boolean",
             "title": "Alive"
@@ -43967,6 +43978,7 @@
           "current_task_ids",
           "task_limit",
           "release",
+          "browser",
           "alive",
           "task_kind",
           "task_status",
@@ -43976,7 +43988,7 @@
           "failed_24h"
         ],
         "title": "FleetWorker",
-        "description": "One worker, as its heartbeat and its current task leave it.\n\n`alive` is the heartbeat being younger than `health.WORKER_FRESH`, the\nwindow /queue's `fresh` uses, resolved in SQL so every reader agrees on\nthe same clock. The task fields are null when the\nworker is idle: they come from a join on a task that is still running.\nA worker running several tasks at once (worker_task_slots) names them all\nin `current_task_ids` and its adaptive limit in `task_limit`; the task\nfields describe the oldest."
+        "description": "One worker, as its heartbeat and its current task leave it.\n\n`alive` is the heartbeat being younger than `health.WORKER_FRESH`, the\nwindow /queue's `fresh` uses, resolved in SQL so every reader agrees on\nthe same clock. The task fields are null when the\nworker is idle: they come from a join on a task that is still running.\nA worker running several tasks at once (worker_task_slots) names them all\nin `current_task_ids` and its adaptive limit in `task_limit`; the task\nfields describe the oldest. `browser` is whether it runs the browser\nfetch tier (JOBTRACKER_BROWSER_FETCH), null for an image older than that\nreport, which always did."
       },
       "FleetWorkers": {
         "properties": {
@@ -45058,6 +45070,10 @@
             "type": "integer",
             "title": "Fetch Failed"
           },
+          "needs_browser": {
+            "type": "integer",
+            "title": "Needs Browser"
+          },
           "gone": {
             "type": "integer",
             "title": "Gone"
@@ -45075,6 +45091,7 @@
           "kept",
           "cached",
           "fetch_failed",
+          "needs_browser",
           "gone",
           "new_jobs"
         ],
@@ -58511,6 +58528,10 @@
           "kind": {
             "type": "string",
             "title": "Kind"
+          },
+          "text_needs_browser": {
+            "type": "boolean",
+            "title": "Text Needs Browser"
           }
         },
         "type": "object",
@@ -58522,7 +58543,8 @@
           "active",
           "enabled",
           "groups",
-          "kind"
+          "kind",
+          "text_needs_browser"
         ],
         "title": "Source",
         "description": "One board on the subscribe page. `enabled` is this caller's own\nsubscription and `kind` is derived from the listings url rather than\nstored, so a board cannot say it is one fetcher while another reads it."
@@ -58837,6 +58859,10 @@
             "type": "integer",
             "title": "Fetch Failed"
           },
+          "needs_browser": {
+            "type": "integer",
+            "title": "Needs Browser"
+          },
           "gone": {
             "type": "integer",
             "title": "Gone"
@@ -58871,12 +58897,13 @@
           "kept",
           "cached",
           "fetch_failed",
+          "needs_browser",
           "gone",
           "last_pull_at",
           "new_jobs"
         ],
         "title": "SourceIngest",
-        "description": "One board over the window. The counts come from what each ingest task\nleft on its progress: `fetched` is what the board listed, `kept` is what\nthe title pattern admitted, `cached` is pages we already held, `gone` is\npostings the board reports removed. `new_jobs` is catalog rows created,\nwhich is the only one of these that is not a task's own account of itself.\n\nA source that pulls fine and delivers nothing shows pulls with no\nnew_jobs, which last_new_posting_at alone cannot show for a mirror."
+        "description": "One board over the window. The counts come from what each ingest task\nleft on its progress: `fetched` is what the board listed, `kept` is what\nthe title pattern admitted, `cached` is pages we already held,\n`needs_browser` is pages left unread because the worker that pulled ran\nwithout the browser (JOBTRACKER_BROWSER_FETCH=0), `gone` is\npostings the board reports removed. `new_jobs` is catalog rows created,\nwhich is the only one of these that is not a task's own account of itself.\n\nA source that pulls fine and delivers nothing shows pulls with no\nnew_jobs, which last_new_posting_at alone cannot show for a mirror."
       },
       "SourceLedger": {
         "properties": {
@@ -58981,6 +59008,10 @@
             "type": "string",
             "title": "Kind"
           },
+          "text_needs_browser": {
+            "type": "boolean",
+            "title": "Text Needs Browser"
+          },
           "task": {
             "anyOf": [
               {
@@ -59009,6 +59040,7 @@
           "last_ingest_error",
           "last_new_posting_at",
           "kind",
+          "text_needs_browser",
           "task"
         ],
         "title": "SourceLedger",
@@ -59022,13 +59054,19 @@
             },
             "type": "array",
             "title": "Sources"
+          },
+          "browser": {
+            "type": "boolean",
+            "title": "Browser"
           }
         },
         "type": "object",
         "required": [
-          "sources"
+          "sources",
+          "browser"
         ],
-        "title": "SourceLedgers"
+        "title": "SourceLedgers",
+        "description": "`browser` is whether any live worker runs the browser fetch tier\n(api.fetching.browser_available)."
       },
       "SourceList": {
         "properties": {
@@ -59038,13 +59076,19 @@
             },
             "type": "array",
             "title": "Sources"
+          },
+          "browser": {
+            "type": "boolean",
+            "title": "Browser"
           }
         },
         "type": "object",
         "required": [
-          "sources"
+          "sources",
+          "browser"
         ],
-        "title": "SourceList"
+        "title": "SourceList",
+        "description": "`browser` is whether this instance runs the browser fetch tier on any\nlive worker (api.fetching.browser_available)."
       },
       "SourceName": {
         "properties": {

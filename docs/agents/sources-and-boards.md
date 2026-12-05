@@ -243,12 +243,12 @@ the employer) and is authoritative (2026-11-28):
 | `gusto` | `https://jobs.gusto.com/boards/<slug>-<board uuid>` | the standard library, which its Cloudflare serves | one page; an empty board says so | static page |
 | `trinet` | `https://app.trinethire.com/companies/<company number>/jobs` | nothing | one page; an empty board says so | static page |
 | `jobscore` | `https://careers.jobscore.com/jobs/<code>/feed.json` | nothing | one unpaged feed | listing |
-| `comeet` | `https://www.comeet.com/jobs/<slug>/<company uid>` | nothing; the page embeds its positions | one page | listing |
+| `comeet` | `https://www.comeet.com/jobs/<slug>/<company uid>` | nothing; the page embeds its positions | one page | browser |
 | `careerplug` | `https://<tenant>.careerplug.com/jobs` (or `apscareerportal.com`) | nothing | every page the first page's pager names, each as full as the first | static page |
 | `clearcompany` | `https://careers-api.clearcompany.com/v1/<site id>` | nothing | `totalCount` | listing |
 | `harri` | `https://gateway.harri.com/core/api/v1/profile/slug/<slug>` | the brand id the profile names | the search's `hits`, read in one request | browser |
 | `zoho` | `https://<tenant>.zohorecruit.com/recruit/v2/public/Job_Openings?pagename=<page>` | nothing | one unpaged reply | listing, or the page where a tenant sends a teaser |
-| `recruitcrm` | `https://recruitcrm.io/jobs/<page>` | the jobs page's `Origin` header | offsets to an empty page, no row twice | listing |
+| `recruitcrm` | `https://recruitcrm.io/jobs/<page>` | the jobs page's `Origin` header | offsets to an empty page, no row twice | browser |
 | `freshteam` | `https://<tenant>.freshteam.com/hire/widgets/jobs.json` | nothing | one unpaged reply | listing |
 | `paycor` | `https://recruitingbypaycor.com/career/CareerAtomFeed.action?clientId=<client id>` | nothing | one Atom feed | listing |
 | `talentlyft` | `https://<tenant>.talentlyft.com/` | the layout and theme the site names | one card fragment | page |
@@ -271,8 +271,8 @@ calls as the page does; every board needs its company and is authoritative
 
 | Kind | Listings URL | What the call needs | Text |
 |---|---|---|---|
-| `paycom` | `https://www.paycomonline.net/v4/ats/web.php/portal/<client key>/career-page` | the session token the page carries | static page (JSON-LD) |
-| `applicantpro` | `https://<tenant>.applicantpro.com/core/jobs/<domain id>` (or `isolvedhire.com`) | nothing | static page |
+| `paycom` | `https://www.paycomonline.net/v4/ats/web.php/portal/<client key>/career-page` | the session token the page carries | browser |
+| `applicantpro` | `https://<tenant>.applicantpro.com/core/jobs/<domain id>` (or `isolvedhire.com`) | nothing | browser |
 | `dayforce` | `https://jobs.dayforcehcm.com/<culture>/<client>/<site code>` | the site's CSRF token | listing |
 | `hirebridge` | `https://hbapi.hirebridge.com/careercenter/v2/GetJobListings?cid=<cid>` | nothing | listing |
 
@@ -1378,6 +1378,36 @@ A page fetch's `method` (`ats text`, `static`, `scraped`, and `listing text`
 for text a listing carried) is how the share
 each tier serves is read, so the engine can be switched in config and judged
 from `page_fetches` rather than assumed.
+
+**A host can run without the browser, and a page it would have needed one
+for is recorded as such.** `JOBTRACKER_BROWSER_FETCH=0` in a host's
+environment (`core.env.BROWSER_FETCH`) is for a host without the memory for a
+headless Chrome: it never starts one, for the page fetch or the board
+resolver's render. It is the host's fact, like its task slots, so it is not
+an `app_config` row; each worker reports it in `worker_status.browser`, and
+`api.fetching.browser_available` reads whether any live worker runs it. Such
+a host tries the static tier whatever `fetch_engine` says, and where that
+declines it writes a failed fetch with method `needs browser`
+(`page_fetches.NEEDS_BROWSER`) instead of rendering. That row parks the
+posting like an empty fetch, so the cheap tiers are not asked every cycle,
+but never counts toward giving up on it (`FETCH_STREAK`'s `failures` against
+its `misses`), so a worker with the browser reads it at the next try. Ingest
+counts it as `needs_browser`, not `fetch_failed`, so a host with the tier off
+is not read as a blocked address; `extraction_failing` leaves it out, and
+`postings_need_browser` names the boards whose postings went unread.
+
+A format whose postings only the browser reads declares it
+(`BoardFormat.text_needs_browser`, `boards.TEXT_NEEDS_BROWSER`): its rows
+carry no text, no resolver answers it, and its posting page is a shell. Every
+text of its postings in the 60 days to 2026-12-05 came from the browser.
+Both source lists carry the flag per board and `browser` for the fleet, so a
+board that a fleet without the browser can list but never read says so.
+
+No task kind needs the browser on its own: ingest, verification, the content
+backfill and filter runs all fetch through every tier, so the kind filters
+cannot route browser work to the hosts that have one. A host without it
+records what it could not read, and the hosts with it read that at the next
+try.
 
 ## A host that blocks bursts is drip-fed, not pulled off
 
