@@ -11,12 +11,14 @@ from pathlib import Path
 from core.mail.importer.mbox import read_mbox
 from core.mail.importer.message import ImportedMessage
 from core.mail.importer.olm import read_olm
+from core.mail.importer.rfc822 import read_rfc822
 
 __all__ = [
     "ImportedMessage",
     "read_archive",
     "read_mbox",
     "read_olm",
+    "read_rfc822",
 ]
 
 

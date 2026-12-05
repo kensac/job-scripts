@@ -10,8 +10,10 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     ForeignKey,
+    ForeignKeyConstraint,
     Identity,
     Index,
+    Integer,
     Text,
     UniqueConstraint,
     text,
@@ -245,6 +247,90 @@ class UserOAuthToken(Base):
     invalid_at: Mapped[datetime.datetime | None]
     invalid_reason: Mapped[str | None] = mapped_column(Text)
     connected_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+
+
+class ImapMailbox(Base):
+    """A person's mailbox read over IMAP with an app password.
+
+    One per person, as a Gmail grant is. The password is stored the way a
+    Gmail refresh token is, under APP_ENCRYPTION_KEY. Nothing stores a
+    status: what the person sees is derived from the failures recorded here
+    and the time of the last sync that finished
+    (`api.mail.imap_accounts.status`).
+    """
+
+    __tablename__ = "imap_mailboxes"
+    __table_args__ = (
+        # Plaintext IMAP would send the password in the clear, so there is no
+        # third value.
+        CheckConstraint("security IN ('tls', 'starttls')", name="ck_imap_mailboxes_security"),
+        CheckConstraint("port BETWEEN 1 AND 65535", name="ck_imap_mailboxes_port"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    host: Mapped[str] = mapped_column(Text)
+    port: Mapped[int] = mapped_column(Integer)
+    security: Mapped[str] = mapped_column(Text)
+    username: Mapped[str] = mapped_column(Text)
+    password_enc: Mapped[bytes] = mapped_column(BYTEA)
+    # The folders read, as the server names them in LIST (modified UTF-7).
+    folders: Mapped[list[str]] = mapped_column(server_default=text("'{}'"))
+    connected_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    # The last sync that logged in and read every folder it could open.
+    synced_at: Mapped[datetime.datetime | None]
+    # The server refused the password. Syncs stop until the person connects
+    # again, because retrying a refused login every hour is how a provider
+    # locks the account.
+    auth_failed_at: Mapped[datetime.datetime | None]
+    auth_error: Mapped[str | None] = mapped_column(Text)
+    # The last time the server could not be reached or would not speak TLS.
+    # Syncs keep trying; it is current while it is later than synced_at.
+    connection_failed_at: Mapped[datetime.datetime | None]
+    connection_error: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+
+
+class ImapFolderCursor(Base):
+    """How far one folder of an IMAP mailbox has been read.
+
+    UIDs mean something only under the folder's UIDVALIDITY, so each
+    position is stored beside the UIDVALIDITY it was read under. New mail is
+    read upward from `high_uid`; the full sweep walks downward from
+    `sweep_below` and starts again from the top once it reaches the bottom.
+    A folder the server would not open has a row with no position yet.
+    """
+
+    __tablename__ = "imap_folder_cursors"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id"],
+            ["imap_mailboxes.user_id"],
+            ondelete="CASCADE",
+            name="imap_folder_cursors_user_id_fkey",
+        ),
+    )
+
+    user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    folder: Mapped[str] = mapped_column(Text, primary_key=True)
+    # Both NULL until the folder is first opened.
+    uidvalidity: Mapped[int | None] = mapped_column(BigInteger)
+    # Every message with a UID above this one is new mail.
+    high_uid: Mapped[int | None] = mapped_column(BigInteger)
+    # The sweep reads UIDs below this one next; NULL starts a new sweep.
+    sweep_below: Mapped[int | None] = mapped_column(BigInteger)
+    sweep_completed_at: Mapped[datetime.datetime | None]
+    # When the server last renumbered the folder. Until a sweep completes
+    # after it, the folder is being read again from the start.
+    uidvalidity_changed_at: Mapped[datetime.datetime | None]
+    # The last time a sync opened the folder, and the last time it could
+    # not (a folder deleted or renamed on the server). The failure is
+    # current while it is the later of the two.
+    opened_at: Mapped[datetime.datetime | None]
+    failed_at: Mapped[datetime.datetime | None]
+    error: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 
 

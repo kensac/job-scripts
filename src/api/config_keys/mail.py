@@ -33,7 +33,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         section="Mail",
         default=500,
         value_type=PositiveInt,
-        help="New messages one Gmail sync stores per mailbox. The rest wait for the next cycle.",
+        help="New messages one Gmail or IMAP sync reads per mailbox (an IMAP mailbox shares it "
+        "between its folders). The rest wait for the next cycle.",
     ),
     "mail_recent_pages_per_cycle": ConfigKey(
         section="Mail",
@@ -51,6 +52,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         section="Mail",
         default=500,
         value_type=PositiveInt,
-        help="Messages to fetch from full-mailbox pages per mailbox and sync. The remaining IDs stay saved for the next cycle.",
+        help="Messages to fetch from full-mailbox pages per mailbox and sync, and messages an "
+        "IMAP sweep checks per mailbox. The rest wait for the next cycle.",
     ),
 }

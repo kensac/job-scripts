@@ -65,6 +65,8 @@ from api.orm.mail import (
     EmailMessage,
     EventAnswer,
     GmailScanCursor,
+    ImapFolderCursor,
+    ImapMailbox,
     UserOAuthToken,
 )
 from api.orm.managed_boards import (
@@ -117,6 +119,8 @@ __all__ = [
     "GroupBudget",
     "HealthAlert",
     "HostBudget",
+    "ImapFolderCursor",
+    "ImapMailbox",
     "Job",
     "JobEmbedding",
     "JobListFeedback",

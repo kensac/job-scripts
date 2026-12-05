@@ -106,6 +106,22 @@ def store_messages(user_id: int, messages: Iterable[ImportedMessage]) -> int:
     return written
 
 
+def stored_ids(user_id: int, provider_message_ids: Iterable[str]) -> set[str]:
+    """Which of these Message-IDs the person already has, from any source:
+    a message read from Gmail, an archive or IMAP is one row."""
+    ids = list(provider_message_ids)
+    if not ids:
+        return set()
+    return {
+        row["provider_message_id"]
+        for row in db.query(
+            "SELECT provider_message_id FROM email_messages "
+            "WHERE user_id = %s AND provider_message_id = ANY(%s)",
+            (user_id, ids),
+        )
+    }
+
+
 def counts(user_id: int) -> dict[str, int]:
     row = db.query_one(
         """
