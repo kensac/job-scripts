@@ -4,6 +4,8 @@ import { cache } from 'react'
 import { devIdentityActive } from './dev-identity'
 import { apiBase, identityHeaders } from './upstream'
 
+const SESSION_TIMEOUT_MS = 10_000
+
 /** The signed-in person, as the API states it. */
 export type SessionUser = {
   id: number
@@ -57,6 +59,9 @@ export const currentSession = cache(async (): Promise<SessionResult> => {
     res = await fetch(`${base}/v1/auth/session`, {
       headers,
       cache: 'no-store',
+      // Every gated page waits on this; a hung API shows as unavailable in
+      // seconds rather than holding the page for undici's five minutes.
+      signal: AbortSignal.timeout(SESSION_TIMEOUT_MS),
     })
     if (res.status === 404 && devIdentityActive()) {
       res = await devSession(base, headers)

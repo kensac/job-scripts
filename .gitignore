@@ -299,3 +299,7 @@ Takeout/
 # `git add -A` otherwise stages it as an embedded repository.
 .worktrees/
 .claude/worktrees/
+
+# A route directory named after the file it serves, which *.txt above
+# would otherwise hide.
+!web/app/.well-known/security.txt/
