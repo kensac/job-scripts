@@ -46,6 +46,13 @@ def enqueue(kind: str, payload: dict[str, Any], dedupe_key: str | None = None) -
     return row["id"] if row else None
 
 
+def release_dedupe_key(task_id: int) -> None:
+    """Let a task's dedupe key be taken again. For a task that found nothing
+    to do when it ran, so the same work asked for later the same cycle or
+    day is queued instead of answered by a task that did none of it."""
+    db.execute("UPDATE tasks SET dedupe_key = NULL WHERE id = %s", (task_id,))
+
+
 def merge_payload(task_id: int, data: dict[str, Any], drop: Sequence[str] = ()) -> None:
     """Sets top-level payload keys on a task, removing `drop` first.
 

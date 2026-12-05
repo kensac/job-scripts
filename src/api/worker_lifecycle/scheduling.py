@@ -12,7 +12,7 @@ import datetime
 import logging
 import os
 
-from api import ai_pause, db, managed_boards, queue, telemetry
+from api import ai_pause, db, managed_boards, queue, telemetry, user_settings
 from api.board import visibility
 from api.mail import match as mail_match
 from api.queue import enqueue
@@ -308,14 +308,20 @@ def _schedule_applications_and_ranking(cycle: str, day: str, ai_on: bool) -> Non
     # The tech scope (tasks.tech_scope): its model refitted once a day on the
     # day's recent postings, and the postings new or changed since scoped
     # every cycle. A cycle's scoring before the day's first fit uses the
-    # previous model, and none is scored before a model exists.
-    enqueue("train_tech_scope", {"cycle": day}, dedupe_key=f"train-tech-scope:{day}")
-    enqueue("score_tech_scope", {"cycle": cycle}, dedupe_key=f"score-tech-scope:{cycle}")
+    # previous model, and none is scored before a model exists. Only while
+    # someone's For you ranks it (user_settings.for_you_user_ids).
+    for_you_users = user_settings.for_you_user_ids()
+    if for_you_users:
+        enqueue("train_tech_scope", {"cycle": day}, dedupe_key=f"train-tech-scope:{day}")
+        enqueue("score_tech_scope", {"cycle": cycle}, dedupe_key=f"score-tech-scope:{cycle}")
     # Each taste model refitted once a day (tasks.taste): everyone who has
-    # one asked for it by opening the For you page. And each person's For
-    # you ranking (tasks.for_you) recomputed every cycle, taking in what was
-    # scoped or judged since.
-    for row in db.query("SELECT DISTINCT user_id FROM ranking_models WHERE kind = 'taste'"):
+    # one asked for it by opening the For you page, while their For you
+    # ranks a scope. And each person's For you ranking (tasks.for_you)
+    # recomputed every cycle, taking in what was scoped or judged since.
+    for row in db.query(
+        "SELECT DISTINCT user_id FROM ranking_models WHERE kind = 'taste' AND user_id = ANY(%s)",
+        (for_you_users,),
+    ):
         enqueue(
             "train_taste",
             {"cycle": day, "user_id": row["user_id"]},

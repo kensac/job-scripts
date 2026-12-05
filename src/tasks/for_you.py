@@ -12,12 +12,19 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from api import db, for_you
+from api import db, for_you, user_settings
+from api.queue import release_dedupe_key
 from tasks.runtime import set_progress
 
 
 async def handle_rank_for_you(task_id: int, payload: dict[str, Any]) -> None:
     user_id = int(payload["user_id"])
+    if user_settings.for_you_scope(user_id) is None:
+        # Asked for before the person chose to rank nothing. The key is
+        # released, so turning the scope back on the same day can ask again.
+        release_dedupe_key(task_id)
+        set_progress(task_id, 0, 0, f"user {user_id}'s For you ranks nothing")
+        return
     window = int(db.get_config("recommendation_window_days"))
     stored = await asyncio.to_thread(for_you.compute, user_id, task_id, window)
     set_progress(

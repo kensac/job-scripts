@@ -1,13 +1,13 @@
 """The one owner of `user_settings`.
 
-The row holds six kinds of a person's data, each 1:1 with the person:
+The row holds seven kinds of a person's data, each 1:1 with the person:
 the board layout and page preferences (`column_layout`, `prefs`), their own
 AI credentials (`api_key_enc`, `ai_provider`, `ai_base_url`, `ai_model`,
 `ai_params`), their posting criteria (`criteria`,
 `bypass_sponsorship_filter`), the digest state (`email_digest`,
-`digest_token`, `last_digest_at`), the apply profile (`profile`) and their
-writing style (`writing_style`). Every read and write of the table is here,
-typed per kind; a query that needs a person's settings beside other tables
+`digest_token`, `last_digest_at`), the apply profile (`profile`), their
+writing style (`writing_style`) and what For you ranks (`for_you_scope`).
+Every read and write of the table is here, typed per kind; a query that needs a person's settings beside other tables
 takes its SQL piece from here. `tests/test_user_settings_owner.py` fails on
 a mention of the table anywhere else.
 
@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from api import db
+from core.tech_scope import ForYouScope
 
 # A person with no row reads these. GET /user/settings and every reader below
 # agree on them because they all come from here.
@@ -67,7 +68,7 @@ class DigestRecipient:
 # The columns GET /user/settings serves, in the shape the route returns.
 _SERVED = (
     "column_layout, prefs, ai_provider, ai_base_url, ai_model, ai_params, "
-    "bypass_sponsorship_filter, criteria, email_digest, writing_style, "
+    "bypass_sponsorship_filter, criteria, email_digest, writing_style, for_you_scope, "
     "api_key_enc IS NOT NULL AS has_byo_key"
 )
 SERVED_DEFAULTS: dict[str, Any] = {
@@ -81,6 +82,7 @@ SERVED_DEFAULTS: dict[str, Any] = {
     "criteria": {},
     "email_digest": False,
     "writing_style": None,
+    "for_you_scope": None,
     "has_byo_key": False,
 }
 
@@ -123,6 +125,28 @@ CRITERIA_LOCATIONS_SQL = """
 def served(user_id: int) -> dict[str, Any]:
     """The settings GET /user/settings serves, defaults for a person with no row."""
     return {**(_one(_SERVED, user_id) or SERVED_DEFAULTS)}
+
+
+def for_you_scope(user_id: int) -> ForYouScope | None:
+    """What the person's For you ranks; None, also for a person with no row,
+    ranks nothing."""
+    return (_one("for_you_scope", user_id) or {}).get("for_you_scope")
+
+
+def for_you_user_ids() -> list[int]:
+    """The people whose For you ranks something and who can open it: For
+    you is an administrator's page (api.routers.recommendations), so another
+    person's scope, set by a search preset, keeps no model fitted."""
+    from api import auth
+
+    return [
+        r["user_id"]
+        for r in db.query(
+            "SELECT s.user_id FROM user_settings s JOIN users u ON u.id = s.user_id "
+            "WHERE s.for_you_scope IS NOT NULL AND u.groups && %s ORDER BY s.user_id",
+            (sorted(auth.ADMIN_GROUPS),),
+        )
+    ]
 
 
 def prefs(user_id: int) -> dict[str, Any]:
@@ -193,7 +217,8 @@ def ensure(user_id: int) -> None:
 class Update:
     """The fields PUT /user/settings may change. A field that is None is
     left alone, except where its `*_set` flag says the caller sent it: then
-    None is an explicit reset (column_layout, ai_model, writing_style)."""
+    None is an explicit reset (column_layout, ai_model, writing_style,
+    for_you_scope)."""
 
     column_layout: Any = None
     column_layout_set: bool = False
@@ -206,6 +231,8 @@ class Update:
     email_digest: bool | None = None
     writing_style: str | None = None
     writing_style_set: bool = False
+    for_you_scope: ForYouScope | None = None
+    for_you_scope_set: bool = False
 
 
 def save(user_id: int, u: Update) -> None:
@@ -213,11 +240,11 @@ def save(user_id: int, u: Update) -> None:
         """
         INSERT INTO user_settings (user_id, column_layout, prefs, ai_model, ai_params,
                                    bypass_sponsorship_filter, criteria,
-                                   email_digest, writing_style, updated_at)
+                                   email_digest, writing_style, for_you_scope, updated_at)
         VALUES (%(uid)s, %(layout)s, COALESCE(%(prefs)s, '{}'::jsonb),
                 %(model)s, COALESCE(%(params)s, '{}'::jsonb),
                 COALESCE(%(bypass)s, TRUE), COALESCE(%(criteria)s, '{}'::jsonb),
-                COALESCE(%(digest)s, FALSE), NULLIF(%(style)s, ''), now())
+                COALESCE(%(digest)s, FALSE), NULLIF(%(style)s, ''), %(scope)s, now())
         ON CONFLICT (user_id) DO UPDATE SET
             -- Presence distinguishes an explicit reset from an omitted field.
             column_layout = CASE WHEN %(layout_set)s THEN EXCLUDED.column_layout
@@ -232,6 +259,8 @@ def save(user_id: int, u: Update) -> None:
             -- Null and an empty string both clear the saved override.
             writing_style = CASE WHEN %(style_set)s THEN EXCLUDED.writing_style
                                  ELSE user_settings.writing_style END,
+            for_you_scope = CASE WHEN %(scope_set)s THEN EXCLUDED.for_you_scope
+                                 ELSE user_settings.for_you_scope END,
             updated_at = now()
         """,
         {
@@ -247,6 +276,8 @@ def save(user_id: int, u: Update) -> None:
             "digest": u.email_digest,
             "style": u.writing_style.strip() if u.writing_style is not None else None,
             "style_set": u.writing_style_set,
+            "scope": u.for_you_scope,
+            "scope_set": u.for_you_scope_set,
         },
     )
     if u.email_digest:
