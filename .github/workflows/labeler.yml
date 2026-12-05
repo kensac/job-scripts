@@ -5,11 +5,14 @@ name: Labels
 # checks out the pull request's code, so the write token never meets it.
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, labeled, unlabeled]
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
 
 jobs:
   paths:
-    if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
+    # On edited only when the base branch moved, which changes the diff.
+    if: >-
+      contains(fromJSON('["opened", "reopened", "synchronize"]'), github.event.action)
+      || (github.event.action == 'edited' && github.event.changes.base != null)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -19,7 +22,8 @@ jobs:
         with:
           sync-labels: true
 
-  # The release notes are built from these labels (CONTRIBUTING.md). A
+  # The release notes are built from these labels (CONTRIBUTING.md). A pull
+  # request from a fork cannot label itself, so a maintainer adds its label. A
   # Renovate update or a merge queue batch is never a release note, so either
   # gets changelog:skip here, by the branch prefix each one pushes from.
   changelog:

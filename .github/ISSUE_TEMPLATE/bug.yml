@@ -24,7 +24,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: The image tag you run (for example `v0.4.1`), or the commit if you build from source.
+      description: The release tag (for example `v0.4.1`) or `sha-` tag of the image you run, not `latest`; `docker inspect --format '{{index .RepoDigests 0}}' <container>` gives the digest. The commit if you build from source.
     validations:
       required: true
   - type: dropdown
