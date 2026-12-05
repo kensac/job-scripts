@@ -14,7 +14,7 @@ from api import params as params_
 from api.auth import AuthedUser
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.problem import refuse
-from api.routers.admin.shared import SUMMARY_MAX_HOURS, count_of, require_admin
+from api.routers.admin.shared import DIAGNOSTICS, SUMMARY_MAX_HOURS, count_of, require_admin
 
 router = APIRouter()
 
@@ -366,7 +366,7 @@ class HostBudgets(BaseModel):
     deferred: list[DeferredPulls]
 
 
-@router.get("/host-budgets")
+@router.get("/host-budgets", tags=[DIAGNOSTICS])
 def host_budgets(user: AuthedUser = Depends(require_admin)) -> HostBudgets:
     """The pace each egress address keeps against each board host, as the
     fleet has learned it: a host that keeps refusing shows a growing gap and

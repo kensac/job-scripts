@@ -10,6 +10,7 @@ from api import db, rates
 from api.auth import AuthedUser
 from api.mail.current import current_event, current_match
 from api.routers.admin import require_admin
+from api.routers.admin.shared import DIAGNOSTICS
 from api.routers.mail.debug_models import (
     ClassificationCell,
     ClassificationConsistency,
@@ -87,7 +88,7 @@ _consistency: Stale[tuple[list[dict[str, Any]], int]] = Stale(
 )
 
 
-@router.get("/admin/mail/consistency")
+@router.get("/admin/mail/consistency", tags=[DIAGNOSTICS])
 def classification_consistency(
     limit: int = Query(default=25, ge=1, le=200),
     user: AuthedUser = Depends(require_admin),

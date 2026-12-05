@@ -11,10 +11,10 @@ from pydantic import BaseModel
 from api import db, grouped, ledger_rollup
 from api.auth import AuthedUser
 from api.routers.admin.query_ledger import distinct_query_values
-from api.routers.admin.shared import require_admin
+from api.routers.admin.shared import DIAGNOSTICS, require_admin
 from api.stale_cache import Stale
 
-router = APIRouter()
+router = APIRouter(tags=[DIAGNOSTICS])
 
 
 class QueryVocabulary(BaseModel):
