@@ -28,7 +28,7 @@
       "head": "a16f74953efcf8ba5145477724d136edc4db409d",
       "pr": 1841,
       "priority": 0,
-      "status_digest": "cecfdc1ecdbb1178"
+      "status_digest": "6319bd7320f9a8d7"
     },
     "1854": {
       "batch_limit": null,
@@ -64,7 +64,7 @@
       "head": "ffe1e7a491ef4742503c9d8dc2ceb95f51232c66",
       "pr": 1866,
       "priority": 0,
-      "status_digest": "cecfdc1ecdbb1178"
+      "status_digest": "6319bd7320f9a8d7"
     },
     "1875": {
       "batch_limit": 4,
@@ -73,7 +73,7 @@
       "head": "57f8a7d46f8befe0e02074f5f275d2a65610cf25",
       "pr": 1875,
       "priority": 0,
-      "status_digest": "cecfdc1ecdbb1178"
+      "status_digest": "6319bd7320f9a8d7"
     },
     "1876": {
       "batch_limit": 4,
@@ -100,7 +100,7 @@
       "head": "fc3686fd347f3e2f8e78b289ee2c70aa271c1673",
       "pr": 1888,
       "priority": 0,
-      "status_digest": "cecfdc1ecdbb1178"
+      "status_digest": "6319bd7320f9a8d7"
     }
   },
   "next_batch": 107,
