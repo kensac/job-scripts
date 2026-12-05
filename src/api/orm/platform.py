@@ -26,7 +26,8 @@ from api.orm.base import Base, _now
 
 class User(Base):
     """A person with an account. `sub` is their stable public id: the subject
-    the trusted proxy forwarded for an account it created. How a person proves who they are is in
+    the trusted proxy forwarded for an account it created, and a random id
+    for one created through /v1/auth. How a person proves who they are is in
     user_identities. groups are the groups that decide their access and
     budget: the proxy's on every proxied request, otherwise as stored."""
 

@@ -146,7 +146,7 @@ def refuse_cross_site(request: Request) -> None:
     cross-site write, and without a public URL there is nothing to compare."""
     origin = (request.headers.get("origin") or "").lower()
     expected = instance.public_origin()
-    if origin and expected is not None and not hmac.compare_digest(origin, expected):
+    if origin and expected is not None and not equal(origin, expected):
         raise refuse(403, "CSRF_REFUSED", "sign-in must come from this instance")
 
 
