@@ -178,15 +178,18 @@ def mean(vectors: Sequence[Sequence[float]], weights: Sequence[int]) -> list[flo
 
 
 def chunks(text: str, size: int) -> list[str]:
-    """`text` in pieces of at most `size` characters, each cut after the last
-    space in its second half when there is one, so a word is rarely split; at
-    least one piece."""
+    """`text` in pieces of at most `size` characters, each cut at the last
+    space in its second half when there is one (the space dropped), so a
+    word is rarely split; at least one piece."""
     pieces: list[str] = []
     while len(text) > size:
-        space = text.rfind(" ", size // 2, size)
-        cut = space + 1 if space >= 0 else size
-        pieces.append(text[:cut])
-        text = text[cut:]
+        space = text.rfind(" ", size // 2, size + 1)
+        if space >= 0:
+            pieces.append(text[:space])
+            text = text[space + 1 :]
+        else:
+            pieces.append(text[:size])
+            text = text[size:]
     return [*pieces, text]
 
 

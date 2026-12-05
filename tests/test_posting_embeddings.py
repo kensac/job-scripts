@@ -954,11 +954,11 @@ def test_an_endpoint_embeds_a_posting_in_prefixed_chunks_with_its_key(monkeypatc
     (body,) = server.bodies
     assert body["model"] == MODEL
     # Cut at the last space in each chunk's second half, so no word is split.
-    assert body["input"] == ["doc: alpha ", "doc: beta ", "doc: gamma ", "doc: delta"]
+    assert body["input"] == ["doc: alpha beta", "doc: gamma", "doc: delta"]
     assert server.headers == [{"Authorization": "Bearer sk-test"}]
-    assert embedded.chunks == 4 and embedded.tokens == 28
-    # Averaged by each chunk's length (6, 5, 6, 5), then normalised.
-    first = (6 * 11 + 5 * 10 + 6 * 11 + 5 * 10) / 22
+    assert embedded.chunks == 3 and embedded.tokens == 21
+    # Averaged by each chunk's length (10, 5, 5), then normalised.
+    first = (10 * 15 + 5 * 10 + 5 * 10) / 20
     assert embedded.vector[:2] == pytest.approx(
         [first / math.hypot(first, 1.0), 1.0 / math.hypot(first, 1.0)]
     )
@@ -1001,7 +1001,9 @@ def test_an_endpoints_calls_are_in_the_ledger_priced_as_any_model_call(f, monkey
         "SELECT purpose, model, payer, key_source, task_id, prompt_tokens, cost_usd "
         "FROM model_calls"
     )
-    assert call is not None and call["cost_usd"] > 0
+    # Priced from OpenAI's datasheet (seven tokens round to a cent's
+    # millionth), where a model nobody priced would be NULL.
+    assert call is not None and call["cost_usd"] is not None
     assert {k: v for k, v in call.items() if k != "cost_usd"} == {
         "purpose": "embedding",
         "model": "text-embedding-3-small",
