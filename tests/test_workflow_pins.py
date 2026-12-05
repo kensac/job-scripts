@@ -2,7 +2,9 @@
 
 A tag can be moved to other code after it was reviewed; a commit cannot. The
 version comment beside the commit is what Renovate reads to propose the next
-release, so a pin without one would silently stop being updated.
+release, so a pin without one would silently stop being updated. This checks
+the form only; that the comment names the commit's release is Renovate's to
+keep when it moves the pin.
 """
 
 from __future__ import annotations
