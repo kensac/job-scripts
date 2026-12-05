@@ -27,11 +27,15 @@ COPY . .
 
 # The commit this image was built from, so every event and traceback the
 # service records names its release. The build workflow passes it; a local
-# build without it reads "unknown" rather than lying.
+# build without it reads "unknown" rather than lying. RELEASE is the tag an
+# image is built from (v1.4.0), empty for a build from main, and is what
+# GET /v1/version answers as the server's release (api.versioning).
 ARG GIT_SHA=unknown
+ARG RELEASE=
 ENV PATH="/app/.venv/bin:/usr/lib/chromium:${PATH}" \
     PYTHONPATH="/app/src" \
-    JOBTRACKER_REVISION=${GIT_SHA}
+    JOBTRACKER_REVISION=${GIT_SHA} \
+    JOBTRACKER_RELEASE=${RELEASE}
 
 # tini is PID 1 so exited processes are reaped. Python as PID 1 never reaped
 # the browser's: on 2026-11-20 each hetzner worker held about 14,000 zombie

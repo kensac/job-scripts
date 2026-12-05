@@ -4459,6 +4459,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Server Version */
+        get: operations["server_version_v1_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -12750,6 +12767,25 @@ export interface components {
             review_suggested: boolean;
             /** Why */
             why: string;
+        };
+        /**
+         * ServerVersion
+         * @description `release` is the version an image was built as (`1.4.0` from the tag
+         *     v1.4.0) and null for a build from main or a local run, which `revision`,
+         *     its commit, names instead. `api_version` is the major version of the
+         *     contract, the `v1` in every path. A client older than
+         *     `min_extension_version` (an extension's manifest version) calls something
+         *     this server no longer answers, and should ask its person to update.
+         */
+        ServerVersion: {
+            /** Release */
+            release: string | null;
+            /** Revision */
+            revision: string | null;
+            /** Api Version */
+            api_version: number;
+            /** Min Extension Version */
+            min_extension_version: string;
         };
         /**
          * SettingsPut
@@ -35264,6 +35300,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    server_version_v1_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerVersion"];
                 };
             };
         };

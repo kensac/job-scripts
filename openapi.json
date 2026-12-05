@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "jobtracker-api",
-    "version": "0.1.0"
+    "version": "1"
   },
   "paths": {
     "/v1/users/bootstrap": {
@@ -36742,6 +36742,24 @@
         }
       }
     },
+    "/v1/version": {
+      "get": {
+        "summary": "Server Version",
+        "operationId": "server_version_v1_version_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerVersion"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "summary": "Healthz",
@@ -59357,6 +59375,49 @@
         ],
         "title": "SenderSignal",
         "description": "What an application's first sender says about whether this is an\nemployer relationship at all.\n\nA possibility, never a verdict: nothing filters or hides on this.\n`sender_company_count` is the evidence and `review_suggested` is only a\nreading of it, so both travel and the reader can disagree."
+      },
+      "ServerVersion": {
+        "properties": {
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "api_version": {
+            "type": "integer",
+            "title": "Api Version"
+          },
+          "min_extension_version": {
+            "type": "string",
+            "title": "Min Extension Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "release",
+          "revision",
+          "api_version",
+          "min_extension_version"
+        ],
+        "title": "ServerVersion",
+        "description": "`release` is the version an image was built as (`1.4.0` from the tag\nv1.4.0) and null for a build from main or a local run, which `revision`,\nits commit, names instead. `api_version` is the major version of the\ncontract, the `v1` in every path. A client older than\n`min_extension_version` (an extension's manifest version) calls something\nthis server no longer answers, and should ask its person to update."
       },
       "SettingsPut": {
         "properties": {
