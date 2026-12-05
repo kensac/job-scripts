@@ -4,6 +4,7 @@ submission on the filled fill."""
 from __future__ import annotations
 
 from api import db
+from api.mail import applications
 from tests.factories import user_id_for_subject
 
 URL = "https://job-boards.greenhouse.io/embed/job_app?for=acme&token=1"
@@ -63,3 +64,33 @@ def test_an_empty_fill_submits_onto_the_filled_one(client, user_headers):
         headers=user_headers,
     ).json()["fill_id"]
     assert again not in (filled, empty)
+
+
+def _submitted(uid: int, url: str, fields: list) -> None:
+    app = applications.from_form(uid, "acme", db.query_one("SELECT now() AS t")["t"])
+    db.execute(
+        "INSERT INTO application_fills (user_id, url, host, fields, submitted_at, application_id) "
+        "VALUES (%s, %s, 'job-boards.greenhouse.io', %s, now(), %s)",
+        (uid, url, db.jsonb(fields), app),
+    )
+
+
+def test_the_report_counts_fields_without_finals_as_unknown(client, user_headers):
+    """Fills submitted before #1268 hold their fields without finals, beside a
+    zero-field submission that had no filled fill to move to. The report
+    counts each submission once and the finals it never read as neither
+    changed nor unchanged."""
+    uid = user_id_for_subject("test-user")
+    resolved = [
+        {**FIELDS[0], "rung": "profile", "value": "Remote"},
+        {**FIELDS[1], "rung": "", "value": None},
+    ]
+    _submitted(uid, URL, resolved)
+    other = "https://job-boards.greenhouse.io/embed/job_app?for=acme&token=2"
+    _submitted(uid, other, [{**f, "final": f["value"], "changed": False} for f in resolved])
+    _submitted(uid, other, [])
+
+    report = client.get("/v1/user/apply/report", headers=user_headers).json()
+    assert report["forms_submitted"] == 3 and report["fields"] == 4
+    assert report["filled_unchanged"] == 1
+    assert report["by_rung"] == {"profile": 2, "blank": 2}

@@ -58,9 +58,11 @@ refuses the pull too, so a row that reached the table another way fails on
 the failure path and ends on the `sources_switched_off` list. Before that
 check, 884 Lever and Ashby sources inserted by hand on 2026-09-12 pulled
 "successfully" for seven weeks and stored 71,070 postings with no company,
-which leaves a posting with no company link to open it by. They were named
-from the catalog's other postings on the same board; on 2026-12-05 one
-posting in the catalog had no company, an upload.
+which leaves a posting with no company link to open it by. A posting stored
+with an empty company takes the company of the next pull that lists it
+(`catalog.upsert_postings` replaces only an empty company or title, or an
+upload's), so a board fixed to name its company names its postings on its
+next pull.
 
 `source_title_patterns_enabled` is the fleet-wide admission switch. When true,
 only titles matching a source's pattern enter `jobs`. When false, every fetched
