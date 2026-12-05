@@ -212,8 +212,8 @@ named like a disposable one.
 - Sources, source groups, filters and fleet-wide tunables (cycle cadence,
   per-cycle sizes, retry limits) are database rows, changed through the admin
   API, not files or environment variables.
-- Prometheus metrics are served on an internal port
-  (`JOBTRACKER_METRICS_PORT`, default 9091). Never expose it publicly.
+- Prometheus metrics are served only when `JOBTRACKER_METRICS_PORT` names a
+  port; unset, no metrics port is opened. Never expose it publicly.
 
 ## Database requirements
 
