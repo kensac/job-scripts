@@ -11,7 +11,6 @@ from core.shapes import (
     CLASSIFY_LOCATIONS_PER_CYCLE,
     EXTRACT_COMP_PER_CYCLE,
     EXTRACT_REQUIREMENTS_PER_CYCLE,
-    JOB_PROFILE_TASK,
     LOCATIONS_TASK,
 )
 
@@ -81,14 +80,6 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         value_type=PositiveInt,
         help="Distinct location strings the hourly classification cycle sends to the model.",
     ),
-    "job_profile_collection_enabled": ConfigKey(
-        section="Catalog",
-        default=True,
-        value_type=bool,
-        help="Collect new shared job profiles. Turning this off pauses scheduled, manual, "
-        "and queued work before submission. Existing profiles stay available and submitted "
-        "batches still finish. Turning it back on resumes collection of eligible postings.",
-    ),
     # Whether the hourly requirements extraction runs. Off since 2026-09-07:
     # its one consumer is the market table, and the deployed arm was measured
     # at a third of the reference's skills with seniority mostly blank. Turn
@@ -119,13 +110,6 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         help="Postings the hourly requirements extraction sends to the model per cycle, "
         "when requirements_extraction_enabled is on. The fleet budget prices a cycle at "
         "this many.",
-    ),
-    "job_profiles_per_cycle": ConfigKey(
-        section="Catalog",
-        default=JOB_PROFILE_TASK.per_cycle,
-        value_type=PositiveInt,
-        help="Postings the shadow job-profile classification sends to the model per cycle. "
-        "The fleet budget prices a cycle at this many.",
     ),
     # The newest first, so a backlog cannot starve the day's postings: on
     # 2026-09-15 214,306 active postings held no closed verdict and 3,440 of

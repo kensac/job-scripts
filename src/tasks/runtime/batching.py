@@ -26,7 +26,7 @@ from core.batch import BatchEventCounts, BatchEventHook, BatchResult
 from core.fallback import ProviderExhausted, exhaustion_reason
 from core.payloads.objects import BundleCache
 from core.pricing import estimate_cost_usd
-from core.routing import Choice, TaskShape, resolve
+from core.routing import Choice, TaskShape
 from tasks.runtime.lifecycle import claim_guard
 
 logger = logging.getLogger(__name__)
@@ -211,7 +211,6 @@ async def run_batched(
     specs: list,
     *,
     payer: Payer = FLEET,
-    allow_configured_override: bool = True,
 ) -> tuple[list[BatchResult], Choice | BatchProvenance]:
     """Submit using current routing, or collect using persisted batch provenance.
 
@@ -230,12 +229,7 @@ async def run_batched(
         return results, provenance
     specs = snapshot_specs(task_id, specs)
     shape = configured_shape(shape)
-    # A model pinned by its stored data takes neither an override nor a fallback.
-    chosen = (
-        model_fallback.route(shape, override=configured_model(purpose))
-        if allow_configured_override
-        else resolve(shape)
-    )
+    chosen = model_fallback.route(shape, override=configured_model(purpose))
     if payer == FLEET:
         # Only when about to SUBMIT. A resuming task is collecting work the
         # provider has already been paid for, and refusing that would discard
@@ -263,7 +257,7 @@ async def run_batched(
         str(chosen.params.get("reasoning_effort") or shape.resolved_effort() or ""),
         shape.max_output_tokens,
         hook,
-        fallback=shape if allow_configured_override else None,
+        fallback=shape,
         purpose=purpose,
         payer=payer,
         routed=chosen.fallback_from,

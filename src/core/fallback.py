@@ -98,9 +98,7 @@ def chain_purposes() -> list[str]:
     """Every purpose a chain may name, in display order."""
     from core.shapes import SHAPES
 
-    # job_profile's model is fixed by the profiles it stores
-    # (core.derivations.job_profile), so it never falls back.
-    return [*sorted(SHAPES.keys() - {"job_profile"}), FILTER_PURPOSE, MANAGED_BOARD_PURPOSE]
+    return [*sorted(SHAPES), FILTER_PURPOSE, MANAGED_BOARD_PURPOSE]
 
 
 class FallbackChains(RootModel[dict[str, list[str]]]):

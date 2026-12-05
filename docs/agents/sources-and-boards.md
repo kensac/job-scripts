@@ -889,7 +889,7 @@ still reads it, for the closed check's sake.
 **What was derived from a rejected text is redone.** The sweep removes a
 newly rejected fetch's local embedding in the same transaction, so
 `embed_postings_local` embeds the posting again from its own text, or leaves
-it unembedded when it has none. Pay, requirements, job profiles and the
+it unembedded when it has none. Pay, requirements and the
 OpenAI embeddings compare their stored `content_row_id` with the posting's
 current text (`CONTENT_LATERAL`) and re-derive when it moved; a posting with
 no text of its own left keeps what they derived until a fetch brings one,
