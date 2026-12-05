@@ -10,7 +10,7 @@ rewrites release and leaves browser as the last newer image set it, so the
 report holds only while the two agree, as data_level_release does.
 
 Revision ID: b7e2c4a91f30
-Revises: d4aacf84d28d
+Revises: a9c3e5f70b12
 Create Date: 2026-12-05
 """
 
@@ -21,7 +21,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b7e2c4a91f30"
-down_revision: str | None = "d4aacf84d28d"
+down_revision: str | None = "a9c3e5f70b12"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
