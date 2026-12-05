@@ -69,7 +69,13 @@ def test_the_fleet_counts_live_and_busy_workers_and_their_releases(client, admin
 
     # The stopped worker is counted but neither alive nor busy, and its
     # release is not the fleet's.
-    assert fleet == {"workers": 3, "alive": 2, "busy": 1, "releases": ["r1", "r2"]}
+    assert fleet == {
+        "workers": 3,
+        "alive": 2,
+        "busy": 1,
+        "releases": ["r1", "r2"],
+        "fleet_mode": False,
+    }
 
 
 def test_each_kind_shows_its_backlog_beside_its_last_day(client, admin_headers, f):

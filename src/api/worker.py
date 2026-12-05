@@ -23,6 +23,7 @@ from typing import Any
 from api import (
     data_level,
     db,
+    fleet_mode,
     hosts,
     metrics,
     telemetry,
@@ -165,7 +166,14 @@ def _report_worker_status() -> None:
                 data_level = EXCLUDED.data_level,
                 data_level_release = EXCLUDED.data_level_release,
                 browser = EXCLUDED.browser,
-                browser_release = EXCLUDED.browser_release
+                browser_release = EXCLUDED.browser_release,
+                peer_seen_at = CASE WHEN EXISTS (
+                    SELECT 1 FROM worker_status peer
+                    WHERE peer.name <> EXCLUDED.name
+                      AND least(now(), peer.last_seen)
+                          - greatest(EXCLUDED.started_at, peer.started_at)
+                          >= %(overlap)s::interval
+                ) THEN now() ELSE worker_status.peer_seen_at END
             """,
             {
                 "name": WORKER_NAME,
@@ -181,6 +189,7 @@ def _report_worker_status() -> None:
                 "kinds": WORKER_KINDS,
                 "excluded": EXCLUDE_KINDS,
                 "browser": env.BROWSER_FETCH,
+                "overlap": fleet_mode.OVERLAP_AT_LEAST,
             },
         )
     except Exception:
