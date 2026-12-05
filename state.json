@@ -1,22 +1,31 @@
 {
   "batches": [
     {
-      "base": "8c946189b642087a3bf982af97e17edfa2ccec64",
-      "branch": "merge-queue/batch-123",
+      "base": "a5ca99ed15517dc66b3453a0fc8c89e6bd1da887",
+      "branch": "merge-queue/batch-124",
       "commits": {
-        "1861": "a5ca99ed15517dc66b3453a0fc8c89e6bd1da887",
-        "1880": "d3256bfbf5550a4f6a8d2f79104cfa36ab027b14"
+        "1854": "113b085f22587bfcd6417e866f59ab81580d4517",
+        "1858": "471cbe1a15c98d40def2c203703a5d084fce113e"
       },
-      "created_at": "2026-12-05T21:35:54+00:00",
-      "head": "a5ca99ed15517dc66b3453a0fc8c89e6bd1da887",
-      "id": 123,
+      "created_at": "2026-12-05T21:38:19+00:00",
+      "head": "113b085f22587bfcd6417e866f59ab81580d4517",
+      "id": 124,
       "prs": [
-        1880,
-        1861
+        1858,
+        1854
       ]
     }
   ],
   "entries": {
+    "1854": {
+      "batch_limit": null,
+      "comment_id": 7444424882,
+      "enqueued_at": "2026-12-05T21:38:19+00:00",
+      "head": "34a8ba0cd25ca76a792f0289ce18fb0a7cc578c9",
+      "pr": 1854,
+      "priority": 0,
+      "status_digest": "9361ce20a132a095"
+    },
     "1858": {
       "batch_limit": null,
       "comment_id": 7444269044,
@@ -24,27 +33,9 @@
       "head": "a5a03d4a139b2a3dfaa66e794410e153a95eb7cd",
       "pr": 1858,
       "priority": 0,
-      "status_digest": "b8131f93a0ef5d99"
-    },
-    "1861": {
-      "batch_limit": 2,
-      "comment_id": 7444269411,
-      "enqueued_at": "2026-12-05T21:27:28+00:00",
-      "head": "308595df4957e75d2405ac9dd9b7295e09bbcf4d",
-      "pr": 1861,
-      "priority": 0,
-      "status_digest": "c35eb1ed8ee93f89"
-    },
-    "1880": {
-      "batch_limit": 2,
-      "comment_id": 7444270162,
-      "enqueued_at": "2026-12-05T21:18:23+00:00",
-      "head": "5184d9344d70612a843d753491011c54b017fd43",
-      "pr": 1880,
-      "priority": 0,
-      "status_digest": "c35eb1ed8ee93f89"
+      "status_digest": "9361ce20a132a095"
     }
   },
-  "next_batch": 124,
+  "next_batch": 125,
   "version": 1
 }
