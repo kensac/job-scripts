@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from api import db, mail
+from api import db, instance, mail
 from tasks import digests
 
 
 @pytest.mark.asyncio
 async def test_digest_announces_new_board_members_not_new_working_set_rows(f, monkeypatch):
     sent: list[tuple[str, list[dict]]] = []
-    monkeypatch.setattr(mail, "configured", lambda: True)
+    monkeypatch.setattr(mail, "missing", list)
+    monkeypatch.setattr(instance, "PUBLIC_URL", "https://jobs.example.test")
     monkeypatch.setattr(mail, "send_digest", lambda to, rows, token: sent.append((to, rows)))
 
     uid = f.make_user(email="digest@example.test")
@@ -43,3 +44,27 @@ async def test_digest_announces_new_board_members_not_new_working_set_rows(f, mo
         (uid,),
     )
     assert stamped == {"fresh": True}
+
+
+@pytest.mark.asyncio
+async def test_an_instance_without_a_url_sends_no_digest_and_says_why(f, monkeypatch):
+    """A digest is its board and unsubscribe links; with nowhere to point them
+    the task sends nothing and names the variable to set."""
+    sent: list[str] = []
+    monkeypatch.setattr(mail, "missing", list)
+    monkeypatch.setattr(instance, "PUBLIC_URL", None)
+    monkeypatch.setattr(mail, "send_digest", lambda to, rows, token: sent.append(to))
+    uid = f.make_user(email="digest@example.test")
+    db.execute("INSERT INTO user_settings (user_id, email_digest) VALUES (%s, true)", (uid,))
+    db.execute(
+        "INSERT INTO board_visible (user_id, job_id, computed_at) VALUES (%s, %s, now())",
+        (uid, f.make_job(title="Would be announced")),
+    )
+
+    task_id = f.make_task("send_digests", {}, status="running")
+    await digests.handle_send_digests(task_id, {})
+
+    assert sent == []
+    progress = db.query_one("SELECT progress FROM tasks WHERE id = %s", (task_id,))
+    assert progress is not None
+    assert "JOBTRACKER_PUBLIC_URL" in progress["progress"]["label"]

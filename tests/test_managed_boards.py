@@ -263,17 +263,17 @@ def test_bootstrap_creates_three_draft_boards_and_is_idempotent(client, admin_he
     assert [board["slug"] for board in boards] == [
         "software-engineering-internships",
         "software-engineering-new-grad",
-        "kanishks-job-list",
+        "sponsor-job-list",
     ]
     assert [board["name"] for board in boards] == [
         "Tech Internships",
         "Tech New Grad",
-        "Kanishk's Job List",
+        "Sponsor's Job List",
     ]
     assert [board["description"] for board in boards] == [
         "Internships in software engineering, product management, data, infrastructure, machine learning, and adjacent roles at tech and tech-adjacent companies.",
         "Entry-level and new-graduate roles in software engineering, product management, data, infrastructure, machine learning, and adjacent fields at tech and tech-adjacent companies.",
-        "Jobs selected by Kanishk's enabled personal machine filters, without personal activity or fields.",
+        "Jobs selected by the sponsor's enabled personal machine filters, without personal activity or fields.",
     ]
     for board in boards[:2]:
         assert board["requested_model"] == "gpt-6-luna"

@@ -1,8 +1,11 @@
 """Mail this application sends: invites, health alerts and job digests.
 
-Each message goes out over the SMTP relay named by the `SMTP_*` environment;
-`configured()` says whether one is set. The `api.mail` submodules are the
-other direction: reading and matching a person's own job mail.
+Each message goes out over the SMTP relay named by the `SMTP_*` environment,
+from the address JOBTRACKER_MAIL_FROM names. Neither has a default: an
+instance that names no relay or sender sends nothing, and `missing()` gives
+each caller the variables to name when it says why. The links a message
+carries come from `api.instance`. The `api.mail` submodules are the other
+direction: reading and matching a person's own job mail.
 """
 
 from __future__ import annotations
@@ -14,21 +17,33 @@ import smtplib
 from email.message import EmailMessage
 from typing import Any
 
+from api import instance
+
 logger = logging.getLogger(__name__)
 
 SMTP_HOST = os.environ.get("SMTP_HOST", "")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER = os.environ.get("SMTP_USER", "")
 SMTP_PASS = os.environ.get("SMTP_PASS", "")
-MAIL_FROM = os.environ.get("JOBTRACKER_MAIL_FROM", "jobtracker@kanishksachdev.com")
-APP_URL = os.environ.get("JOBTRACKER_APP_URL", "https://www.kanishksachdev.com/job-tracker")
+MAIL_FROM = os.environ.get("JOBTRACKER_MAIL_FROM", "")
 
 # The most jobs a digest lists by name; any beyond it are counted in one line.
 DIGEST_LISTED_JOBS = 50
 
 
+def missing() -> list[str]:
+    """The variables this process lacks to send any mail, empty when it can."""
+    settings = {
+        "SMTP_HOST": SMTP_HOST,
+        "SMTP_USER": SMTP_USER,
+        "SMTP_PASS": SMTP_PASS,
+        "JOBTRACKER_MAIL_FROM": MAIL_FROM,
+    }
+    return [name for name, value in settings.items() if not value]
+
+
 def configured() -> bool:
-    return bool(SMTP_HOST and SMTP_USER and SMTP_PASS)
+    return not missing()
 
 
 def _plural(count: int) -> str:
@@ -78,7 +93,9 @@ def send_health_alert(to: str, alerts: list[dict[str, Any]]) -> None:
             f"<li><strong>{html.escape(alert['severity'].upper())}</strong>: "
             f"{html.escape(alert['message'])}</li>"
         )
-    lines += ["", f"Admin: {APP_URL.replace('/job-tracker', '/job-scripts')}/dashboard"]
+    admin_url = instance.link(instance.ADMIN)
+    if admin_url is not None:
+        lines += ["", f"Admin: {admin_url}"]
     msg = _new_message(f"Job tracker: {len(alerts)} data-health alert{_plural(len(alerts))}", to)
     msg.set_content("\n".join(lines))
     msg.add_alternative(
@@ -95,7 +112,14 @@ auto-resolve when it stops.</p>
 
 
 def send_digest(to: str, jobs: list[dict[str, Any]], unsubscribe_token: str) -> None:
-    unsubscribe_url = f"{APP_URL}/unsubscribe?token={unsubscribe_token}"
+    """A digest is its links: without the instance's URL there is no board to
+    open and no way to unsubscribe, so the caller checks `instance.PUBLIC_URL`
+    before it gets here."""
+    board_url = instance.link(instance.BOARD)
+    unsubscribe_base = instance.link(instance.UNSUBSCRIBE)
+    if board_url is None or unsubscribe_base is None:
+        raise RuntimeError("a digest needs JOBTRACKER_PUBLIC_URL for its links")
+    unsubscribe_url = f"{unsubscribe_base}?token={unsubscribe_token}"
     count = len(jobs)
     lines = [
         f"{count} new job{_plural(count)} landed on your board.",
@@ -122,7 +146,7 @@ def send_digest(to: str, jobs: list[dict[str, Any]], unsubscribe_token: str) -> 
         html_rows.append(
             f"<tr><td colspan='4' style='padding:6px 0;color:#64748d'>…and {unlisted} more.</td></tr>"
         )
-    lines += ["", f"Open your board: {APP_URL}", "", f"Unsubscribe: {unsubscribe_url}"]
+    lines += ["", f"Open your board: {board_url}", "", f"Unsubscribe: {unsubscribe_url}"]
 
     msg = _new_message(f"{count} new job{_plural(count)} on your board", to)
     msg["List-Unsubscribe"] = f"<{unsubscribe_url}>"
@@ -132,7 +156,7 @@ def send_digest(to: str, jobs: list[dict[str, Any]], unsubscribe_token: str) -> 
         f"""<div style="font-family:Inter,system-ui,sans-serif;color:#0c0a08;max-width:640px">
 <p>{count} new job{_plural(count)} landed on your board.</p>
 <table style="border-collapse:collapse;font-size:14px">{"".join(html_rows)}</table>
-<p style="margin-top:16px"><a href="{APP_URL}" style="color:#533afd">Open your board</a></p>
+<p style="margin-top:16px"><a href="{board_url}" style="color:#533afd">Open your board</a></p>
 <p style="color:#64748d;font-size:12px">You get this because email digests are on in your tracker preferences.
 <a href="{unsubscribe_url}" style="color:#64748d">Unsubscribe</a></p>
 </div>""",
