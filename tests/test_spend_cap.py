@@ -332,4 +332,4 @@ async def test_a_refused_live_check_records_no_verdict(set_config):
             booking=budget.Booking(Payer(), "owner", "filter"),
             page_fetch_id=None,
         )
-    assert db.query("SELECT 1 FROM ai_verdicts") == []
+    assert db.query("SELECT 1 FROM ai_queries") == []
