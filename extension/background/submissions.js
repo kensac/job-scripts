@@ -1,9 +1,14 @@
 // A per-tab, per-frame receipt survives a full-page redirect and a worker
-// restart. Session storage keeps application answers out of disk storage.
+// restart. Session storage keeps application answers out of disk storage. An
+// attempt is recorded with the Job Tracker it was armed under (its URL; never
+// the token, since this state goes back to the page's content script), so
+// pairing with another one in between does not send it there.
+// request(message, url); current() resolves the current instance's URL.
 export class SubmissionStore {
-  constructor(storage, request) {
+  constructor(storage, request, current) {
     this.storage = storage;
     this.request = request;
+    this.current = current;
     this.queues = new Map();
   }
 
@@ -29,7 +34,7 @@ export class SubmissionStore {
     if (message.action === "arm") {
       if (new URL(message.url).origin !== origin) return { ok: false, error: "Application origin changed" };
       if (state && message.fillId && state.fillId === message.fillId && state.status === "recorded") return { ok: true, state };
-      state = { url: message.url, title: message.title, fillId: message.fillId, fields: message.fields || [], status: "watching", startedAt: Date.now() };
+      state = { url: message.url, title: message.title, fillId: message.fillId, fields: message.fields || [], status: "watching", startedAt: Date.now(), instance: await this.current() };
       await save();
       return { ok: true, state };
     }
@@ -42,7 +47,7 @@ export class SubmissionStore {
     let response;
     try {
       if (!state.fillId) {
-        const resolved = await this.request({ path: "user/apply/resolve", method: "POST", body: { url: state.url, fields: [] } });
+        const resolved = await this.request({ path: "user/apply/resolve", method: "POST", body: { url: state.url, fields: [] } }, state.instance);
         if (!resolved.ok) {
           state.result = resolved;
           await save();
@@ -51,7 +56,7 @@ export class SubmissionStore {
         state.fillId = resolved.json.fill_id;
         await save();
       }
-      response = await this.request({ path: `user/apply/fills/${state.fillId}/submitted`, method: "POST", body: { fields: state.fields } });
+      response = await this.request({ path: `user/apply/fills/${state.fillId}/submitted`, method: "POST", body: { fields: state.fields } }, state.instance);
     } catch (error) {
       response = { ok: false, error: String(error) };
     }
