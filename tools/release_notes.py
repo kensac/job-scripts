@@ -1,6 +1,6 @@
 """A release's notes (.github/workflows/release.yml).
 
-    GH_TOKEN=... GITHUB_REPOSITORY=owner/repo python tools/release_notes.py v1.3.0
+    GH_TOKEN=... python tools/release_notes.py owner/repo v1.3.0
 
 Compares the tag with the newest earlier release. The notes open with what
 an instance owner must know before upgrading: the database migrations the
@@ -25,7 +25,6 @@ from __future__ import annotations
 import argparse
 import ast
 import json
-import os
 import re
 import subprocess
 import sys
@@ -125,15 +124,17 @@ def changes(subjects: list[str], labels_of: Callable[[int], list[str]]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _labels_from_github(number: int) -> list[str]:
-    repo = os.environ["GITHUB_REPOSITORY"]
-    raw = subprocess.run(  # noqa: S603
-        ["gh", "api", f"repos/{repo}/issues/{number}", "--jq", "[.labels[].name]"],  # noqa: S607
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    return json.loads(raw)
+def _labels_from_github(repo: str) -> Callable[[int], list[str]]:
+    def labels_of(number: int) -> list[str]:
+        raw = subprocess.run(  # noqa: S603
+            ["gh", "api", f"repos/{repo}/issues/{number}", "--jq", "[.labels[].name]"],  # noqa: S607
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        return json.loads(raw)
+
+    return labels_of
 
 
 def notes(
@@ -165,6 +166,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
+    parser.add_argument("repo", help="owner/name, for reading pull request labels")
     parser.add_argument("tag")
     args = parser.parse_args()
     previous = previous_release(args.tag, _git("tag", "--list", "v*").split())
@@ -184,7 +186,7 @@ def main() -> int:
             "log", "--first-parent", "--reverse", "--format=%s", f"{previous}..{args.tag}"
         ).splitlines()
         try:
-            text += "\n" + changes(subjects, _labels_from_github)
+            text += "\n" + changes(subjects, _labels_from_github(args.repo))
         except Unfiled as exc:
             print(f"Cannot file these changes:\n{exc}", file=sys.stderr)
             return 1

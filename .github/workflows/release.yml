@@ -38,7 +38,7 @@ jobs:
       - name: Release notes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/release_notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+        run: python3 tools/release_notes.py "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
 
       - name: Draft the release
         env:
