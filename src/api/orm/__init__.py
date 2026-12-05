@@ -43,7 +43,6 @@ from api.orm.board import (
     UserJobWorkingSet,
 )
 from api.orm.catalog_derivations import (
-    JobEmbedding,
     JobProfile,
     JobRequirements,
     JobSkill,
@@ -122,7 +121,6 @@ __all__ = [
     "ImapFolderCursor",
     "ImapMailbox",
     "Job",
-    "JobEmbedding",
     "JobListFeedback",
     "JobListingEvent",
     "JobProfile",

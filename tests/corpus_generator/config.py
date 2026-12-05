@@ -43,10 +43,8 @@ LINKS = {
     ("page_fetches", "url"): ("jobs", "url"),
     ("job_skills", "url"): ("jobs", "url"),
     ("job_requirements", "url"): ("jobs", "url"),
-    ("job_embeddings", "url"): ("jobs", "url"),
     ("job_comp", "url"): ("jobs", "url"),
     ("job_requirements", "content_row_id"): ("page_fetches", "id"),
-    ("job_embeddings", "content_row_id"): ("page_fetches", "id"),
     ("job_comp", "content_row_id"): ("page_fetches", "id"),
     # Verdicts are keyed to a filter by the HASH of its prompt, not by its id.
     # Drawn from anywhere else, no custom verdict would ever match an enabled
