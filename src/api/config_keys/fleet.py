@@ -10,6 +10,19 @@ from api.config_types import ConfigKey
 from core.fallback import FallbackChains
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
+    # api.fleet_mode. auto follows worker_status: on once two workers have
+    # run side by side in the last week.
+    "fleet_mode": ConfigKey(
+        section="Fleet",
+        default="auto",
+        value_type=str,
+        choices=("auto", "on", "off"),
+        help="Whether this instance runs a fleet of workers. auto turns it on once two workers "
+        "have run at the same time in the last week. While it is off, the settings that only "
+        "matter for several workers are left off this page (a stored value still applies) and "
+        "the fleet health checks (mixed releases, per-worker stalls and failing fetches, "
+        "addresses a host refuses) do not run.",
+    ),
     # The site-wide AI switch (api.ai_pause), for a stretch nobody uses the
     # application: ingest and page fetches keep the catalog current, and no
     # model is paid.
@@ -118,6 +131,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # limit finds its own level from throughput and free memory.
     "worker_task_slots": ConfigKey(
         section="Fleet",
+        fleet=True,
         default={},
         value_type=dict[str, PositiveInt],
         kind="hosts",
@@ -132,6 +146,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # where an ingest holds at most one. A kind not listed costs one slot.
     "worker_task_weights": ConfigKey(
         section="Fleet",
+        fleet=True,
         default={
             kind: 2
             for kind in (
@@ -157,6 +172,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # and one already running several halves its limit.
     "worker_memory_reserve_mb": ConfigKey(
         section="Fleet",
+        fleet=True,
         default=512,
         value_type=PositiveInt,
         help="Free memory, in MB, a worker running several tasks keeps in hand. It claims "
