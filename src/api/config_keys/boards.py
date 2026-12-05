@@ -80,23 +80,23 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     "title_screens": ConfigKey(
         section="Boards",
         default={},
-        value_type=dict[str, Recipe],
+        value_type=dict[str, Recipe | None],
         help="Exact board or filter prompt hash to the title screen (core/screening.py) "
         "its candidates leave out. A posting the screen skips is never chunked, read or "
         "judged for that prompt, and writes nothing; removing a hash returns its postings "
         "on the next run. A prose edit changes the hash and so drops the screen. Search "
         "presets carry their own screens (core/search_presets.py); an entry here for the "
-        "same hash wins.",
+        "same hash wins, and null turns the preset's screen off.",
     ),
     "pay_screens": ConfigKey(
         section="Boards",
         default={},
-        value_type=dict[str, PayRecipe],
+        value_type=dict[str, PayRecipe | None],
         help="Exact filter prompt hash to the pay screen (core/pay_screen.py) that answers "
         "its pay bar from the posting's stated figures. A posting the screen settles is "
         "rejected for that prompt without a model call. A prose edit changes the hash and "
         "so drops the screen. Search presets carry their own (core/search_presets.py); an "
-        "entry here for the same hash wins.",
+        "entry here for the same hash wins, and null turns the preset's screen off.",
     ),
     # Groups whose filter saves re-judge the board at once. Seeded closed:
     # three edits on one new account cost 10.27 dollars in a day

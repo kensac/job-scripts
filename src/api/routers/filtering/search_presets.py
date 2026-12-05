@@ -37,7 +37,8 @@ Answer = Literal[search_presets.PresetKey, "none"]
 
 class SearchPreset(BaseModel):
     """What applying the preset writes: a filter named `filter_name` holding
-    `prompt`, and `for_you_scope`. `title_screen` and `pay_screen` screen
+    `prompt`, and `for_you_scope` when it names one (null leaves the
+    person's as it is). `title_screen` and `pay_screen` screen
     that filter while its prompt is unedited (they are keyed by
     `prompt_hash`); editing the prompt drops them."""
 
@@ -145,10 +146,14 @@ def apply_search_preset(
                 ),
             )
             assert row is not None
-            user_settings.save(
-                user.id,
-                user_settings.Update(for_you_scope=preset.for_you_scope, for_you_scope_set=True),
-            )
+            # A preset that ranks nothing leaves what For you ranks as it is.
+            if preset.for_you_scope is not None:
+                user_settings.save(
+                    user.id,
+                    user_settings.Update(
+                        for_you_scope=preset.for_you_scope, for_you_scope_set=True
+                    ),
+                )
         user_settings.record_search_preset(user.id, body.preset)
     choice = _choice(user.id)
     assert choice is not None

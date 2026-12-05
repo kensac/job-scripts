@@ -59737,7 +59737,7 @@
           "for_you_scope"
         ],
         "title": "SearchPreset",
-        "description": "What applying the preset writes: a filter named `filter_name` holding\n`prompt`, and `for_you_scope`. `title_screen` and `pay_screen` screen\nthat filter while its prompt is unedited (they are keyed by\n`prompt_hash`); editing the prompt drops them."
+        "description": "What applying the preset writes: a filter named `filter_name` holding\n`prompt`, and `for_you_scope` when it names one (null leaves the\nperson's as it is). `title_screen` and `pay_screen` screen\nthat filter while its prompt is unedited (they are keyed by\n`prompt_hash`); editing the prompt drops them."
       },
       "SearchPresetApplied": {
         "properties": {

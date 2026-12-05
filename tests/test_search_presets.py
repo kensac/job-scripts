@@ -24,6 +24,8 @@ def test_a_presets_screens_follow_its_prompt_and_the_instance_overrides_them(set
     assert search_presets.ANY_FIELD_PRESET.prompt_hash not in prompt_screens.pay()
     set_config("title_screens", {software.prompt_hash: "nontechnical_occupations_v1"})
     assert prompt_screens.title()[software.prompt_hash] == "nontechnical_occupations_v1"
+    set_config("pay_screens", {software.prompt_hash: None})
+    assert software.prompt_hash not in prompt_screens.pay()
 
 
 def test_a_presets_title_screen_skips_only_what_its_prompt_rejects():
@@ -93,7 +95,7 @@ def test_applying_writes_a_filter_and_the_for_you_scope_the_person_owns(client, 
     assert cleared.json()["for_you_scope"] is None
 
 
-def test_any_field_sets_no_for_you_scope(client, user_headers):
+def test_any_field_leaves_the_for_you_scope_as_it_is(client, user_headers):
     client.put(
         "/v1/user/settings", json={"for_you_scope": "software_data_ml"}, headers=user_headers
     )
@@ -101,7 +103,7 @@ def test_any_field_sets_no_for_you_scope(client, user_headers):
         "/v1/user/search-preset", json={"preset": "any_field"}, headers=user_headers
     )
     assert applied.status_code == 200, applied.text
-    assert applied.json()["for_you_scope"] is None
+    assert applied.json()["for_you_scope"] == "software_data_ml"
     assert applied.json()["filter"]["prompt_hash"] == PINNED["any_field"]
 
 

@@ -108,7 +108,7 @@ ANY_FIELD_PRESET = SearchPreset(
     description=(
         "Entry to mid-level professional roles in any field. Leaves out internships, "
         "senior-only roles, and clinical care, retail, customer service, driving and "
-        "hospitality work. Sets no pay bar, and For you ranks nothing until you choose."
+        "hospitality work. Sets no pay bar, and leaves what For you ranks as it is."
     ),
     filter_name="Any field",
     prompt=(
