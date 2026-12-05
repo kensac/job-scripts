@@ -1,13 +1,13 @@
 export PYTHONPATH := src
 
-.PHONY: sync check prose migrations-check lint fmt types coverage test test-par dev-api dev-worker dev-headers testdb-up testdb-down testdb-url corpus profile profile-check schema migrate migration
+.PHONY: sync check web prose migrations-check lint fmt types coverage test test-par dev-api dev-worker dev-headers testdb-up testdb-down testdb-url corpus profile profile-check schema migrate migration
 
 sync:           ## install exactly the lockfile into .venv (then activate it)
 	uv sync --frozen
 
 # The same gates as .github/workflows/ci.yml. Where a gate is more than one
 # command it is a target here that CI calls, so the two cannot drift apart.
-check:          ## the static gates CI runs: lint, format, types, compile, prose, extension (database gates run in CI only)
+check:          ## the static gates CI runs: lint, format, types, compile, prose, extension, web (database gates run in CI only)
 	$(MAKE) lint ARGS=
 	$(MAKE) fmt ARGS=--check
 	pyright
@@ -18,6 +18,14 @@ check:          ## the static gates CI runs: lint, format, types, compile, prose
 	npm --prefix extension run typecheck
 	npm --prefix extension run build
 	npm --prefix extension test
+	$(MAKE) web
+
+web:            ## the web app's gate: install, lint, types, tests, build
+	npm --prefix web ci
+	npm --prefix web run lint
+	npm --prefix web run typecheck
+	npm --prefix web test
+	npm --prefix web run build
 
 prose:          ## fail on an em dash anywhere in the repository
 	@if git grep -InF -e "—" -e "\\u2014" -- . ':!Makefile' ':!extension/adapters/recipes/*' ; then echo "em dash found: write a comma, a colon, or a new sentence"; exit 1; fi

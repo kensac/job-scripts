@@ -1,0 +1,511 @@
+/*
+ * The admin app's own presentation layer, isolated from the site's theme
+ * system: every component in app/admin/ui/kit/ draws exclusively
+ * from these tokens. Modeled on Ramp's real product UI (icon rail, display
+ * headers, ledger tables) with the agreed semantics: indigo = you can act,
+ * green = success/healthy/live, crimson = wrong.
+ *
+ * Theming is a pure token swap. Light is the base palette below; the dark
+ * palette redefines the same custom properties under
+ * html[data-x-theme='dark'] and NOWHERE else - pages and the kit never
+ * branch on theme (no Tailwind `dark:` utilities in either job app). The
+ * attribute is resolved ('light' | 'dark') before first paint by an inline
+ * script in each app's layout, from localStorage 'rampx-theme'
+ * ('light' | 'dark' | 'system', absent = system) plus prefers-color-scheme;
+ * the RailShell toggle keeps it current afterwards, including live OS
+ * changes while in system mode.
+ */
+/* This class does three jobs, and only the first is safe everywhere:
+   - it CARRIES TOKENS, which any element can hold;
+   - it PAINTS NO GROUND, for the same reason. It used to, and a modal
+     container wearing it repainted the screen opaque and then dimmed its own
+     paint, so a 30% backdrop had nothing behind it to show through. The four
+     shells that want a ground now say `bg-[var(--x-canvas)]` themselves,
+     which is four explicit places instead of one invisible trap;
+   - it must ASSERT NO LAYOUT, which is why there is no min-height below. It
+     had one, and on the bounded dialog panel a 100dvh min-height beat the
+     panel's own max-h-[85dvh], because min-height wins that conflict. The
+     modal filled the viewport with one line of content in it.
+   Containers declare their own height. Two bugs at a distance came from
+   this conflation; the comment lives here because that is where someone is
+   standing when they add the third. */
+.rampx {
+  --x-canvas: #f4f2f0;
+  --x-rail: #eceae7;
+  --x-rail-active: #dfddd9;
+  --x-card: #ffffff;
+  /* The structural hairline (panel edge, row divider). It measured
+     1.13:1 on canvas, which is under the point where a line is a line:
+     on an 1,760px ledger row the eye had nothing to track across. Still
+     a hairline, just one the display can actually resolve. Controls do
+     NOT use this - see --x-rule. */
+  --x-hair: #e0ddd9;
+  --x-wash: #f7f6f4;
+  --x-ink: #1f1e1c;
+  --x-slate: #5d5b58;
+  /* Ash renders 10px uppercase labels on card, rail, and the beige band:
+     it must clear 4.5:1 on ALL of those grounds, so it is darker than the
+     original #8a8886 (which measured 3.2:1 on canvas, an AA failure). */
+  --x-ash: #6a6865;
+  --x-smoke: #d6d4d1;
+  /* The line that IDENTIFIES a quiet affordance (quietLink's dotted
+     underline, Hint's). Smoke is a DIVIDER colour and measures 1.3-1.5:1
+     on these grounds: as an underline it is not quiet, it is invisible,
+     and WCAG 1.4.11 asks 3:1 of anything that identifies a control.
+     This clears 3:1 on every ground in the palette while staying two
+     steps lighter than ash, so the affordance still reads as quiet. */
+  --x-rule: #87847f;
+  --x-obsidian: #1a1919;
+  --x-strong-hover: #33312f;
+  --x-accent: #533afd;
+  --x-accent-hover: #7389ff;
+  /* Text on a solid accent or danger fill (primary buttons, armed
+     confirms). White in light; near-black in dark, where white on the
+     brightened fills fails AA. */
+  --x-on-accent: #ffffff;
+  /* Palette recalibration: indigo = actions, green = success/healthy/live,
+     crimson = failed. Chartreuse is retired. */
+  --x-good: #1c7250;
+  --x-live: #1c7250;
+  --x-danger: #b42318;
+  /* Health warnings only: a muted editorial amber, never for actions. */
+  --x-warn: #8a6100;
+  /* Beige metric band (Band component). */
+  --x-band: #edeae6;
+
+  /* Categorical chart ramp: series IDENTITY only, never outcome polarity
+     (--x-good / --x-danger stay reserved for that; a failure series may
+     use danger because there the color's claim is true). Hues sit away
+     from the semantic tokens - steel blue, ochre, plum, teal - and all
+     measure >= 4.5:1 on --x-card in both themes. */
+  --x-series-1: #33628f;
+  --x-series-2: #8b5c18;
+  --x-series-3: #8a4b86;
+  --x-series-4: #2c6b74;
+
+  /* Tints, not fills - derived per theme. A 5% wash reads on bone but is
+     invisible on a dark ground, so the mix strengths are tokens too. */
+  --x-line-mix: 25%;
+  --x-wash-mix: 5%;
+  --x-live-mix: 10%;
+  --x-good-line: color-mix(
+    in oklab,
+    var(--x-good) var(--x-line-mix),
+    transparent
+  );
+  --x-good-wash: color-mix(
+    in oklab,
+    var(--x-good) var(--x-wash-mix),
+    transparent
+  );
+  --x-live-wash: color-mix(
+    in oklab,
+    var(--x-good) var(--x-live-mix),
+    transparent
+  );
+  --x-danger-line: color-mix(
+    in oklab,
+    var(--x-danger) var(--x-line-mix),
+    transparent
+  );
+  --x-danger-wash: color-mix(
+    in oklab,
+    var(--x-danger) var(--x-wash-mix),
+    transparent
+  );
+  --x-warn-line: color-mix(
+    in oklab,
+    var(--x-warn) var(--x-line-mix),
+    transparent
+  );
+  --x-warn-wash: color-mix(
+    in oklab,
+    var(--x-warn) var(--x-wash-mix),
+    transparent
+  );
+  --x-accent-line: color-mix(
+    in oklab,
+    var(--x-accent) var(--x-line-mix),
+    transparent
+  );
+  --x-accent-wash: color-mix(
+    in oklab,
+    var(--x-accent) var(--x-wash-mix),
+    transparent
+  );
+
+  /* Long unbroken tokens (URLs, batch_6a97..., 32-hex ids) must never
+     blow out a flex container or force page-level scroll: allow a break
+     ANYWHERE when overflow would otherwise happen. This also gives flex
+     children a small min-content size, which fixes the silent flex
+     blowout class wholesale. Cells that must not wrap keep
+     whitespace-nowrap, which this does not override. */
+  overflow-wrap: anywhere;
+
+  color-scheme: light;
+  color: var(--x-ink);
+  font-weight: 400;
+  font-feature-settings: 'ss01', 'tnum';
+  /* No min-height here. This class carries tokens, and a token carrier that
+     also asserts a layout breaks anything BOUNDED that needs the tokens: on
+     the dialog panel a 100dvh min-height beat its own max-h-[85dvh], because
+     min-height wins that conflict, and the modal filled the viewport with one
+     line of content. Every shell that wants full height already says so in
+     its own classes (min-h-screen, h-full), so nothing here needed it. */
+}
+
+/* The dark palette: same warmth as bone, same semantics, hues re-picked
+   for a dark ground (the light hexes vibrate or go muddy there). All
+   text/canvas pairs measured >= 4.5:1 (WCAG AA), matching light. */
+html[data-x-theme='dark'] .rampx {
+  --x-canvas: #171512;
+  --x-rail: #1d1b18;
+  --x-rail-active: #2e2b26;
+  --x-card: #201e1a;
+  --x-hair: #3a3731;
+  --x-wash: #282520;
+  --x-ink: #ebe7e0;
+  --x-slate: #b6afa4;
+  --x-ash: #a09a8f;
+  --x-smoke: #55504a;
+  --x-rule: #7a736a;
+  --x-obsidian: #3a3733;
+  --x-strong-hover: #454139;
+  --x-accent: #9c8cff;
+  --x-accent-hover: #b3a6ff;
+  --x-on-accent: #171512;
+  --x-good: #3fbf7d;
+  --x-live: #3fbf7d;
+  --x-danger: #f08075;
+  --x-warn: #d9a83f;
+  --x-band: #24211c;
+  --x-series-1: #7fb0e8;
+  --x-series-2: #d9a55a;
+  --x-series-3: #d795cf;
+  --x-series-4: #6cc3cf;
+  --x-line-mix: 45%;
+  --x-wash-mix: 15%;
+  --x-live-mix: 22%;
+
+  color-scheme: dark;
+}
+
+/* The document itself must paint the theme's canvas while a job app is
+   mounted: the site's own body otherwise shows through at scroll
+   boundaries (rubber band, short pages) as a wrong-colored strip. Same
+   for the root scrollbar. */
+html:has(.rampx) {
+  background-color: #f4f2f0;
+  color-scheme: light;
+  overscroll-behavior: none;
+  scrollbar-color: #d6d4d1 transparent;
+  /* A short skeleton page has no scrollbar and the loaded page does; with
+     classic scrollbars that gutter appearing shifted the whole page. */
+  scrollbar-gutter: stable;
+}
+
+/* Rail width and content offset follow html[data-x-rail], which the
+   pre-paint script sets (ui/theme-init.ts), so an expanded rail paints
+   expanded on the first frame instead of sliding the page after mount. */
+.x-rail {
+  width: 3.5rem;
+}
+html[data-x-rail='1'] .x-rail {
+  width: 13rem;
+}
+@media (min-width: 768px) {
+  .x-main {
+    padding-left: 3.5rem;
+  }
+  html[data-x-rail='1'] .x-main {
+    padding-left: 13rem;
+  }
+}
+html:has(.rampx) body {
+  background-color: #f4f2f0;
+}
+html[data-x-theme='dark']:has(.rampx) {
+  background-color: #171512;
+  color-scheme: dark;
+  scrollbar-color: #55504a transparent;
+}
+html[data-x-theme='dark']:has(.rampx) body {
+  background-color: #171512;
+}
+
+/* Table cells opt back OUT of anywhere-breaking: with it, a squeezed
+   table compresses a cell to one-character min-content and renders text
+   VERTICALLY (the stats status column shipped that way). Cells wrap at
+   word boundaries; a table wider than its container scrolls inside its
+   overflow-x-auto wrapper, which is the correct behaviour for ledgers. */
+.rampx :is(th, td) {
+  overflow-wrap: normal;
+}
+
+/* In-scope scrollbars: thin, smoke on transparent, following the theme. */
+.rampx,
+.rampx * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--x-smoke) transparent;
+}
+.rampx ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.rampx ::-webkit-scrollbar-thumb {
+  background-color: var(--x-smoke);
+  border-radius: 4px;
+}
+.rampx ::-webkit-scrollbar-thumb:hover {
+  background-color: var(--x-ash);
+}
+.rampx ::-webkit-scrollbar-track {
+  background-color: transparent;
+}
+
+/* Native inputs that stay native draw from the tokens, so they follow the
+   theme with everything else. */
+.rampx input[type='checkbox'] {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  border: 1px solid var(--x-rule);
+  border-radius: 4px;
+  background-color: var(--x-card);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease-out,
+    border-color 0.2s ease-out;
+}
+.rampx input[type='checkbox']:hover {
+  border-color: var(--x-ash);
+}
+.rampx input[type='checkbox']:checked {
+  background-color: var(--x-accent);
+  border-color: var(--x-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-size: 12px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.rampx svg {
+  stroke-width: 1.5;
+}
+
+/* Keyboard focus is always visible: one consistent ring for every
+   interactive element in the scope. Pointer clicks stay quiet
+   (focus-visible, not focus). */
+.rampx
+  :is(
+    a,
+    button,
+    select,
+    input,
+    textarea,
+    tr,
+    summary,
+    [role='switch'],
+    [tabindex]
+  ):focus-visible {
+  outline: 2px solid var(--x-accent);
+  outline-offset: 1px;
+}
+
+.rampx ::placeholder {
+  color: var(--x-ash);
+}
+
+/* iOS zooms the page when a focused input's font-size is under 16px; the
+   kit's inputs are 14px on desktop for density. On small screens they get
+   16px so focusing a search box never zooms the layout sideways. */
+@media (max-width: 767px) {
+  .rampx :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
+
+.rampx :is(.rounded-full):not([role='switch']):not([role='switch'] > *) {
+  border-radius: 6px;
+}
+
+/* ------------------------------------------------------------------
+   The weight scale. Three weights, and the reason there are three.
+
+   This scope used to run on ONE weight: 400 for everything, with 300
+   sprinkled on small text, and .font-bold/.font-semibold forcibly
+   flattened to 400 so nothing could ever get heavier. "Hierarchy comes
+   from size and tone, never from bold" is a good instinct against the
+   bold-everything admin look, but taken literally it switched off two
+   of the four tools a reader uses to rank a page (size, weight, colour,
+   spacing) and left the other two doing all the work on a three-step
+   colour ramp. The measured result: 71 of the 80 section headings in
+   the two apps rendered at exactly the size, weight and colour of the
+   body text underneath them, so nothing on a panel announced itself as
+   its heading.
+
+   So: 300 is display-only, 400 is body, 500 is emphasis - and 600/700
+   still collapse, now to 500, so a stray `font-bold` from muscle memory
+   lands on the scale instead of shouting. */
+.rampx :is(.font-bold, .font-semibold) {
+  font-weight: 500;
+}
+
+/* Weight 300 is for DISPLAY SIZES ONLY (>= 18px: h1, the Metric
+   numeral, a hero figure). Inter Tight at 300 has genuinely thin
+   stems, and at 11-13px on a warm grey ground those stems break up:
+   the pair measures 4.6-6:1, but WCAG's ratios assume a normal stroke,
+   so the number flatters what the eye actually gets. 129 places in
+   these two apps set 300 on 11px and 12px text and it was the single
+   biggest reason the apps read as hard to read. The rule below is the
+   floor, not the policy - the call sites were fixed rather than
+   papered over - but it keeps the next `text-xs font-light` honest. */
+.rampx
+  :is(
+    .text-xs,
+    .text-sm,
+    .text-\[11px\],
+    .text-\[12px\],
+    .text-\[13px\]
+  ).font-light {
+  font-weight: 400;
+}
+
+.rampx h1 {
+  font-size: 26px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+/* A heading is 500, always - the one place weight is load-bearing.
+   Panel titles sit at 14px on top of 14px body text, and at the same
+   weight the only thing separating them was position. */
+.rampx :is(h2, h3) {
+  font-weight: 500;
+}
+
+/* Running text needs more leading than a table row does. Tailwind's
+   text-xs ships 1.33 and text-sm 1.43, which is right inside an h-11
+   ledger cell and too tight for the two-and-three-line descriptions
+   that sit under every panel heading - so the leading is opened only
+   where the element is actually a paragraph, never on cells. */
+.rampx
+  :is(p, li):is(.text-xs, .text-\[11px\], .text-\[12px\]):not(
+    [class*='leading-']
+  ) {
+  line-height: 1.5;
+}
+.rampx :is(p, li).text-sm:not([class*='leading-']) {
+  line-height: 1.55;
+}
+
+/* ------------------------------------------------------------------
+   AG Grid (tracker board): the ledger look on top of the theme params.
+   Tracked-uppercase headers, tabular numerals, and the row flag action
+   revealed on hover. */
+.rampx .ag-header-cell-text {
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.rampx .ag-cell {
+  font-variant-numeric: tabular-nums;
+}
+.rampx .row-flag {
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+.rampx .ag-row-hover .row-flag,
+.rampx .ag-row-focus .row-flag,
+.rampx .row-flag:focus-visible {
+  opacity: 1;
+}
+/* No hover, no reveal: on touch devices a hover-only affordance is an
+   affordance that does not exist. The flag stays visible. */
+@media (hover: none) {
+  .rampx .row-flag {
+    opacity: 0.55;
+  }
+}
+
+/* The pinned actions column should read as part of the table, not a
+   separate blank rail: drop its divider and let the flag sit flush. */
+.rampx .ag-pinned-right-cols-container,
+.rampx .ag-pinned-right-header {
+  border-left: none !important;
+}
+.rampx .ag-header-cell[col-id='row_actions'] .ag-header-cell-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rampx .ag-cell[col-id='row_actions'] {
+  padding-left: 0;
+  /* Wide enough that macOS overlay scrollbars never cover the flag. */
+  padding-right: 18px;
+  text-align: right;
+}
+/* Reserve the scrollbar's band inside the scrolling viewport too. */
+.rampx .ag-body-viewport {
+  scrollbar-gutter: stable;
+}
+
+/* Drawer entrance: decoration only. The base state is fully on screen, so
+   a throttled or suspended animation can never strand the drawer offscreen. */
+@keyframes rampx-drawer-in {
+  from {
+    transform: translateX(48px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes rampx-pop-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes rampx-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.rampx-drawer-in {
+  animation: rampx-drawer-in 0.22s ease-out;
+}
+.rampx-fade-in {
+  animation: rampx-fade-in 0.22s ease-out;
+}
+.rampx-pop-in {
+  animation: rampx-pop-in 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rampx-drawer-in,
+  .rampx-fade-in,
+  .rampx-pop-in {
+    animation: none;
+  }
+  /* Skeletons pulse through Tailwind's own animate-pulse, which sits
+     outside this file's keyframes and so was never covered: every async
+     surface in both apps kept pulsing for someone who asked the whole
+     system to stop moving things. The placeholder still reads as a
+     placeholder without the animation. */
+  .rampx .animate-pulse {
+    animation: none;
+  }
+}

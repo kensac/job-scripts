@@ -12,7 +12,8 @@ commit's own run. A push with the workflow token could not, by design,
 because a workflow that could trigger itself would not stop, which is why
 there is no auto-fix without the secret.
 
-`check` requires every job: `gate`, `static`, `extension` and all test lanes.
+`check` requires every job: `gate`, `static`, `extension`, `web` and all test
+lanes.
 A job missing from its `needs` is a job whose failure merges. Read which SHA
 a check belongs to before trusting it, the same way an image digest is read
 rather than a tag.

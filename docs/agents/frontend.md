@@ -1,8 +1,11 @@
 # User-visible surfaces
 
-The frontend lives in the `personal-portfolio` repository, under
-`app/job-tracker/` and `app/job-scripts/`. These are the standards a change to
-those surfaces must meet.
+The frontend is `web/` in this repository: the tracker at `/`, the
+administration at `/admin` and the public lists at `/lists`. A second copy
+runs in the `personal-portfolio` repository, under `app/(jobs)/`, until it is
+retired; a change to a job surface lands in both, and
+[web/SYNC.md](../../web/SYNC.md) says how to check the two agree. These are
+the standards a change to those surfaces must meet.
 
 They are recorded here rather than there so a feature can be specified
 completely from this repository: an API change and the surface that consumes
@@ -60,6 +63,24 @@ that thing needs a home that no viewport can hide.
 
 Wide content scrolls inside its own container. The page body never scrolls
 sideways.
+
+## Strings, accessibility and boundaries in web/
+
+- **Strings.** User-visible text in `web/` lives in `web/messages/en.json` and
+  is read with next-intl (`useTranslations`, `getTranslations`). Keys are
+  typed from that catalog, so a key it lacks fails the typecheck, and
+  `npm run lint` fails on a key no code uses or a catalog out of key order
+  (`npm run messages -- fix` sorts it). New code is held to this by
+  `react/jsx-no-literals`; the surfaces copied from the portfolio move over
+  in their own change, and the rule's file list grows as they do.
+- **Accessibility.** jsx-a11y's recommended rules apply to every file.
+- **Boundaries.** `web/` never imports another tree of the repository by
+  path (`extension/`, `src/`); what they share is a package under
+  `packages/`, which imports neither.
+- **The baseline.** A finding in copied code that predates one of these
+  rules is recorded in `web/eslint-suppressions.json`. It may only shrink:
+  lint fails when a suppression no longer matches, so a fix removes its
+  entry (`npx eslint . --prune-suppressions`). Never add to it for new code.
 
 ## Talking to the API
 

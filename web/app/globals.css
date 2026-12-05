@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@plugin '@tailwindcss/typography';
+
+/*
+  Tailwind 4 draws an unstyled border in currentColor. Every surface here
+  sits inside the kit's token layer (app/admin/ui/admin.css), so an
+  unstyled border takes the kit's hairline instead.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--x-line, currentColor);
+  }
+}
+
+/*
+  An installed app reserves the notch and home indicator itself
+  (viewport-fit=cover in app/layout.tsx); a browser tab's own chrome
+  already does, so this applies only in the installed display modes.
+*/
+@media (display-mode: standalone), (display-mode: minimal-ui) {
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  html {
+    overscroll-behavior-y: none;
+  }
+}
