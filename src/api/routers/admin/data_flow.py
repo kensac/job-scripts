@@ -22,7 +22,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import clearance_check, db, user_settings
+from api import clearance_check, db, prompt_screens, user_settings
 from api.auth import AuthedUser
 from api.board import criteria as board_criteria
 from api.board import eligibility
@@ -260,7 +260,7 @@ def _board_flow(board_id: int, hours: int) -> BoardFlow | None:
     if board is None:
         return None
     title_gate = (board["title_gate"] or {}).get("recipe")
-    title_screen = db.get_config("title_screens").get(board["prompt_hash"])
+    title_screen = prompt_screens.title().get(board["prompt_hash"])
     params = {
         **screening.PARAMS,
         **board_criteria.params({"criteria": board["criteria"]}),
@@ -300,8 +300,8 @@ def _person_flow(user_id: int, hours: int) -> BoardFlow:
             (user_id,),
         )
     ]
-    title_screens = db.get_config("title_screens")
-    screens = sorted({title_screens[h] for h in hashes if title_screens.get(h)})
+    title_screens = prompt_screens.title()
+    screens: list[Recipe] = sorted({title_screens[h] for h in hashes if h in title_screens})
     params = {
         **screening.PARAMS,
         **eligibility.settings_params(user_id),
@@ -434,5 +434,5 @@ def data_flow(
         raise refuse(404, "NOT_FOUND", "unknown user")
     # Keyed on today's screens too: a changed screen must not be answered
     # with the old flow.
-    screens = repr(sorted(db.get_config("title_screens").items()))
+    screens = repr(sorted(prompt_screens.title().items()))
     return _flows.get((hours, board_id, user_id, screens), lambda: _flow(hours, board_id, user_id))

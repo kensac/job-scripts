@@ -1,6 +1,6 @@
 """Shared, cheap admission boundary for new-posting verification."""
 
-from api import ai_pause, db, user_settings
+from api import ai_pause, db, prompt_screens, user_settings
 from api.board import criteria
 from core import screening
 from core.store import AI_ELIGIBLE_JOB, ON_A_BOARD
@@ -210,7 +210,7 @@ def params() -> dict[str, object]:
         "volume_gate_title_keys": unproductive_titles(gate),
         "volume_gate_audit_percent": gate.audit_percent,
         "volume_gate_titles": gate.occupation_titles,
-        "title_screens": db.jsonb(db.get_config("title_screens")),
+        "title_screens": db.jsonb(prompt_screens.title()),
         **screening.PARAMS,
         **ai_pause.params(),
     }

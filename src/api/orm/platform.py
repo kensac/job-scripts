@@ -132,6 +132,11 @@ class UserSettings(Base):
     # none and the page says so. A row from before this column holds the
     # software, data and ML scope, which was everyone's.
     for_you_scope: Mapped[str | None] = mapped_column(Text)
+    # The person's answer to which search preset they start from
+    # (core.search_presets key, or 'none'); NULL is never asked. Provenance:
+    # applying a preset writes the settings it stands for.
+    search_preset: Mapped[str | None] = mapped_column(Text)
+    search_preset_chosen_at: Mapped[datetime.datetime | None]
     updated_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 
 
