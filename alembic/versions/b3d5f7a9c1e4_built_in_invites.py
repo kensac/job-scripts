@@ -34,6 +34,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("expires_at", postgresql.TIMESTAMP(timezone=True), nullable=False),
+        sa.Column("mailed_at", postgresql.TIMESTAMP(timezone=True), nullable=True),
         sa.Column("used_at", postgresql.TIMESTAMP(timezone=True), nullable=True),
         sa.Column("used_by", sa.BigInteger(), nullable=True),
         sa.Column("revoked_at", postgresql.TIMESTAMP(timezone=True), nullable=True),

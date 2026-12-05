@@ -131,6 +131,9 @@ class Invite(Base):
     )
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
     expires_at: Mapped[datetime.datetime] = mapped_column()
+    # Set once the invitation reached the mail relay. Only a mailed invite
+    # vouches for its address: a link passed on by hand does not.
+    mailed_at: Mapped[datetime.datetime | None] = mapped_column()
     used_at: Mapped[datetime.datetime | None] = mapped_column()
     used_by: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="SET NULL")

@@ -131,8 +131,14 @@ def test_without_a_public_url_or_authentik_no_invite_can_be_made(admin, monkeypa
 
 
 def test_authentik_is_used_only_when_fully_configured(admin, sent, monkeypatch):
+    settings = {
+        "AUTHENTIK_URL": "https://auth.example.test",
+        "AUTHENTIK_INVITE_TOKEN": "t",
+        "AUTHENTIK_INVITE_FLOW": "",
+        "AUTHENTIK_INVITE_FLOW_PK": "",
+    }
+    monkeypatch.setattr(people_invites, "_AUTHENTIK_SETTINGS", settings)
     monkeypatch.setattr(people_invites, "AUTHENTIK_URL", "https://auth.example.test")
-    monkeypatch.setattr(people_invites, "AUTHENTIK_INVITE_TOKEN", "t")
     # No flow named: built-in invites, not a guessed default flow.
     assert _invite(admin, "new@example.test")["invite_url"].startswith(PUBLIC)
 
@@ -149,9 +155,60 @@ def test_authentik_is_used_only_when_fully_configured(admin, sent, monkeypatch):
             calls.append(json)
             return type("R", (), {"status_code": 201, "json": lambda self: {"pk": "abc"}})()
 
+    settings |= {"AUTHENTIK_INVITE_FLOW": "enroll", "AUTHENTIK_INVITE_FLOW_PK": "flow-uuid"}
     monkeypatch.setattr(people_invites, "AUTHENTIK_INVITE_FLOW", "enroll")
     monkeypatch.setattr(people_invites, "AUTHENTIK_INVITE_FLOW_PK", "flow-uuid")
     monkeypatch.setattr(people_invites, "_authentik", FakeAuthentik)
     created = _invite(admin, "other@example.test")
     assert created["invite_url"] == "https://auth.example.test/if/flow/enroll/?itoken=abc"
     assert calls[0]["flow"] == "flow-uuid"
+
+
+def test_an_invite_passed_on_by_hand_does_not_verify_the_address(admin, sent, monkeypatch):
+    def undeliverable(to, link):
+        raise OSError("relay down")
+
+    monkeypatch.setattr(mail, "send_invite", undeliverable)
+    verifications: list[str] = []
+    monkeypatch.setattr(mail, "send_email_verification", lambda to, link: verifications.append(to))
+    created = _invite(admin, "new@example.test")
+    assert created["emailed"] is False
+    resp = _browser().post(
+        "/v1/auth/signup",
+        json={"email": "new@example.test", "password": PASSWORD, "invite": _token(created)},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "verify_email"
+    assert verifications == ["new@example.test"]
+
+
+def test_revoking_what_is_not_outstanding_is_404(admin, sent):
+    created = _invite(admin, "new@example.test")
+    assert admin.delete(f"/v1/admin/invites/{created['pk']}").status_code == 200
+    assert admin.delete(f"/v1/admin/invites/{created['pk']}").status_code == 404
+    # An Authentik id while the adapter is off revokes nothing, and says so.
+    assert admin.delete("/v1/admin/invites/ecb38a8d-0000").status_code == 404
+
+
+def test_built_in_invites_stay_listed_and_revocable_under_authentik(admin, sent, monkeypatch):
+    built_in = _invite(admin, "new@example.test")
+    monkeypatch.setattr(
+        people_invites,
+        "_AUTHENTIK_SETTINGS",
+        {name: "set" for name in people_invites._AUTHENTIK_SETTINGS},
+    )
+
+    class Listing:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def get(self, path, params):
+            return type("R", (), {"status_code": 200, "json": lambda self: {"results": []}})()
+
+    monkeypatch.setattr(people_invites, "_authentik", Listing)
+    listed = admin.get("/v1/admin/invites").json()
+    assert [r["pk"] for r in listed["rows"]] == [built_in["pk"]]
+    assert admin.delete(f"/v1/admin/invites/{built_in['pk']}").status_code == 200

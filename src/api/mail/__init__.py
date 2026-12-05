@@ -69,14 +69,12 @@ def send_invite(to: str, invite_url: str) -> None:
     msg = _new_message("You're invited to Job Tracker", to)
     msg.set_content(
         "You've been invited to Job Tracker, an AI-filtered job application tracker.\n\n"
-        f"Create your account here (link valid for 7 days):\n{invite_url}\n\n"
-        "This email address will be your sign-in."
+        f"Create your account here (link valid for 7 days):\n{invite_url}\n"
     )
     msg.add_alternative(
         f"""<div style="font-family:Inter,system-ui,sans-serif;color:#0c0a08;max-width:560px">
 <p>You've been invited to <strong>Job Tracker</strong>, an AI-filtered job application tracker.</p>
 <p><a href="{invite_url}" style="color:#533afd">Create your account</a> (link valid for 7 days).</p>
-<p style="color:#64748d;font-size:12px">This email address will be your sign-in.</p>
 </div>""",
         subtype="html",
     )

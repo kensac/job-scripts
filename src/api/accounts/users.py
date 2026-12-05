@@ -73,8 +73,8 @@ def create(
     """A new person with one identity. `admitted` says whether they may join
     when the instance is not empty (signups open, or a group that always gets
     in); otherwise `invite`, a built-in invitation's token, lets them in and
-    is consumed with the creation. A password account's invite must be for
-    its own address, which the invite then verifies. `sub` is the person's
+    is consumed with the creation. The invite must be for `email`, and
+    verifies it when it was mailed there. `sub` is the person's
     public id, random unless the caller has a subject the trusted proxy also
     forwards."""
     with db.transaction():
@@ -82,14 +82,12 @@ def create(
         first = instance_is_empty()
         claimed = None
         if invite and not first and not admitted:
-            claimed = invites.claim(
-                invite, email=identity.subject if identity.kind == "password" else None
-            )
+            claimed = invites.claim(invite, email=email)
             if claimed is None:
                 raise InviteInvalid
         if not first and not admitted and claimed is None:
             raise SignupsClosed
-        email_verified = identity.email_verified or (claimed is not None and claimed.email == email)
+        email_verified = identity.email_verified or (claimed is not None and claimed.verifies_email)
         taken = db.query_one(
             "SELECT 1 AS taken FROM user_identities "
             "WHERE kind = %s AND issuer = %s AND subject = %s",

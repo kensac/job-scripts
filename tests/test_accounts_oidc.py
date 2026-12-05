@@ -380,7 +380,9 @@ def test_an_invite_admits_a_new_person_through_a_provider(web_owner, idp, monkey
         "/v1/admin/invites", json={"email": "invited@example.test"}, headers=csrf
     ).json()
     token = created["invite_url"].split("invite=", 1)[1]
-    idp.claims = {"sub": "invited", "email": "invited@example.test"}
+    idp.claims = {"sub": "stranger", "email": "stranger@example.test"}
+    assert _error(_sign_in(_browser(), idp, invite=token)) == "INVITE_INVALID"
+    idp.claims = {"sub": "invited", "email": "Invited@Example.test"}
     assert _error(_sign_in(_browser(), idp)) == "SIGNUPS_DISABLED"
     done = _sign_in(_browser(), idp, invite=token)
     assert done.headers["location"] == f"{PUBLIC}/board"

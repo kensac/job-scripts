@@ -19914,6 +19914,7 @@
     "/v1/admin/invites/{pk}": {
       "delete": {
         "summary": "Revoke Invite",
+        "description": "A built-in invite's pk is its numeric id; Authentik's are UUIDs.",
         "operationId": "revoke_invite_v1_admin_invites__pk__delete",
         "parameters": [
           {
@@ -20018,14 +20019,7 @@
             "description": "Forbidden"
           },
           "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemResponse"
-                }
-              }
-            },
-            "description": "Not Found"
+            "description": "no such invitation"
           },
           "409": {
             "content": {

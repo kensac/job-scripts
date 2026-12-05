@@ -7,7 +7,9 @@ for the link) and `AUTHENTIK_INVITE_FLOW_PK` (its UUID: the invite service
 account cannot read flows, so the flow is addressed by id, not resolved by
 slug) are set. Otherwise invites are built in, which needs
 `JOBTRACKER_PUBLIC_URL` for the link. Both answer the same shapes; `pk` is
-Authentik's id or the built-in invite's.
+Authentik's id or the built-in invite's. Built-in invites made before the
+adapter was set are listed and revocable either way, since they still admit
+whoever holds them until they expire.
 """
 
 from __future__ import annotations
@@ -38,14 +40,23 @@ AUTHENTIK_INVITE_FLOW_PK = os.environ.get("AUTHENTIK_INVITE_FLOW_PK", "")
 
 _AUTHENTIK_TIMEOUT_SECONDS = 15
 
+_AUTHENTIK_SETTINGS = {
+    "AUTHENTIK_URL": AUTHENTIK_URL,
+    "AUTHENTIK_INVITE_TOKEN": AUTHENTIK_INVITE_TOKEN,
+    "AUTHENTIK_INVITE_FLOW": AUTHENTIK_INVITE_FLOW,
+    "AUTHENTIK_INVITE_FLOW_PK": AUTHENTIK_INVITE_FLOW_PK,
+}
+if any(_AUTHENTIK_SETTINGS.values()) and not all(_AUTHENTIK_SETTINGS.values()):
+    # Loud: an instance that meant to invite through Authentik would
+    # otherwise send built-in links without a word.
+    logger.error(
+        "Authentik invites are off: %s unset, so invitations are built in",
+        ", ".join(name for name, value in _AUTHENTIK_SETTINGS.items() if not value),
+    )
+
 
 def _through_authentik() -> bool:
-    return bool(
-        AUTHENTIK_URL
-        and AUTHENTIK_INVITE_TOKEN
-        and AUTHENTIK_INVITE_FLOW
-        and AUTHENTIK_INVITE_FLOW_PK
-    )
+    return all(_AUTHENTIK_SETTINGS.values())
 
 
 def _authentik():
@@ -60,7 +71,8 @@ def _not_configured() -> Exception:
     return refuse(
         503,
         "INVITES_NOT_CONFIGURED",
-        "set JOBTRACKER_PUBLIC_URL so an invitation has a link to send",
+        "set JOBTRACKER_PUBLIC_URL for built-in invitations, or the four AUTHENTIK_* "
+        "invite variables to invite through Authentik",
     )
 
 
@@ -128,6 +140,8 @@ def create_invite(body: InviteBody, user: AuthedUser = Depends(require_admin)) -
             # The invite itself succeeded; only delivery failed. Report it
             # rather than leaving emailed=False unexplained.
             logger.exception(f"invite created but email to {email} failed")
+    if emailed and not _through_authentik():
+        invites.mailed(int(pk))
     return InviteCreated(ok=True, invite_url=invite_url, expires=expires, emailed=emailed, pk=pk)
 
 
@@ -151,6 +165,12 @@ class InviteList(BaseModel):
 
 @router.get("/invites", responses=PROVIDER_REFUSALS)
 def list_invites(user: AuthedUser = Depends(require_admin)) -> InviteList:
+    rows = [
+        Invite(
+            pk=str(r["id"]), email=r["email"], expires=r["expires_at"].isoformat(), single_use=True
+        )
+        for r in invites.outstanding()
+    ]
     if _through_authentik():
         with _authentik() as client:
             response = client.get(
@@ -159,7 +179,7 @@ def list_invites(user: AuthedUser = Depends(require_admin)) -> InviteList:
             if response.status_code >= 300:
                 raise refuse(502, "AUTHENTIK_ERROR", "invitation list failed")
             data = response.json()
-        rows = [
+        rows += [
             Invite(
                 pk=r["pk"],
                 email=(r.get("fixed_data") or {}).get("email", ""),
@@ -168,24 +188,24 @@ def list_invites(user: AuthedUser = Depends(require_admin)) -> InviteList:
             )
             for r in data.get("results", [])
         ]
-        return InviteList(rows=rows, configured=True)
-    rows = [
-        Invite(
-            pk=str(r["id"]), email=r["email"], expires=r["expires_at"].isoformat(), single_use=True
-        )
-        for r in invites.outstanding()
-    ]
-    return InviteList(rows=rows, configured=invites.available())
+    return InviteList(rows=rows, configured=_through_authentik() or invites.available())
 
 
-@router.delete("/invites/{pk}", responses=PROVIDER_REFUSALS)
+@router.delete(
+    "/invites/{pk}", responses={404: {"description": "no such invitation"}, **PROVIDER_REFUSALS}
+)
 def revoke_invite(pk: str, user: AuthedUser = Depends(require_admin)) -> Ok:
-    if _through_authentik():
-        with _authentik() as client:
-            response = client.delete(f"/stages/invitation/invitations/{pk}/")
-            if response.status_code >= 300 and response.status_code != 404:
-                raise refuse(502, "AUTHENTIK_ERROR", "invitation revoke failed")
-        return Ok()
+    """A built-in invite's pk is its numeric id; Authentik's are UUIDs."""
     if pk.isdigit():
-        invites.revoke(int(pk))
+        if not invites.revoke(int(pk)):
+            raise refuse(404, "NOT_FOUND", "no outstanding invitation by that id")
+        return Ok()
+    if not _through_authentik():
+        raise refuse(404, "NOT_FOUND", "no outstanding invitation by that id")
+    with _authentik() as client:
+        response = client.delete(f"/stages/invitation/invitations/{pk}/")
+    if response.status_code == 404:
+        raise refuse(404, "NOT_FOUND", "no outstanding invitation by that id")
+    if response.status_code >= 300:
+        raise refuse(502, "AUTHENTIK_ERROR", "invitation revoke failed")
     return Ok()
