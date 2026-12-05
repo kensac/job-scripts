@@ -369,8 +369,8 @@ calls is `SUM(requests)`: a backfilled batch that kept no per-request record
 is one row standing for its requests. A batch's token totals and cost are a sum
 over its calls (`model_calls.BATCH_TOTALS`), not columns of `ai_batches`.
 There is no other usage ledger: `api_usage`, the totals on `ai_batches` and
-the cost shares on `job_embeddings` were dropped once the ledger held their
-history.
+the cost shares on the retired `job_embeddings` were dropped once the ledger
+held their history.
 `idx_model_calls_user_created` INCLUDEs the columns the per-person reads take
 (`model_calls.user_spend_by_day`, `user_spend_by_purpose`,
 `budget.spent_this_week`), so they are index-only. A column a new per-person
