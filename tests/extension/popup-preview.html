@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Job Tracker Apply popup preview</title><link rel="stylesheet" href="../../extension/public/panel.css"><style>html{background:#d9d6d2}body{margin:24px}#frame{display:inline-block;box-shadow:0 8px 30px #0003}</style></head><body><div id="frame"><div id="root"></div></div><script type="module">
 // The toolbar popup with fictional data and every extension call replaced.
-// ?queue=signin|error|empty|loading|long, ?tab=none|absent|posting|form|filled|busy|recorded, ?theme=dark
+// ?queue=reconnect|signin|error|empty|loading|long, ?tab=none|absent|posting|form|filled|busy|recorded, ?theme=dark, ?instance=none
 import { mountPopup } from '../../extension/.output/popup-preview.js';
 const q = new URLSearchParams(location.search);
 const log = (entry) => { const all = JSON.parse(document.body.dataset.calls || '[]'); all.push(entry); document.body.dataset.calls = JSON.stringify(all); };
@@ -37,6 +37,7 @@ const tabName = q.get('tab') || 'form';
 const bridge = {
   async send(msg) {
     log(msg);
+    if (msg.kind === 'instance') return { ok: true, url: q.get('instance') === 'none' ? null : 'https://tracker.example/app', connected: null, preset: null };
     if (msg.kind === 'tab') {
       const s = tabStates[tabName];
       if (msg.action === 'autofill') return { ...s, started: !!(s.form && !s.busy && !s.submission) };
@@ -44,7 +45,8 @@ const bridge = {
     }
     const mode = q.get('queue');
     if (mode === 'loading') return new Promise(() => {});
-    if (mode === 'signin') return { ok: false, status: 401, signin: 'https://www.kanishksachdev.com/job-tracker' };
+    if (mode === 'reconnect') return { ok: false, status: 401, reconnect: 'https://tracker.example/app/extension' };
+    if (mode === 'signin') return { ok: false, status: 401, signin: 'https://tracker.example' };
     if (mode === 'error') return { ok: false, status: 503 };
     if (msg.action === 'opened') return { ok: true, json: [...opened] };
     if (msg.action === 'page') return { ok: true, json: mode === 'empty' ? { nodes: [], page_info: { end_cursor: null, has_next_page: false }, total_count: 0 } : page(msg.after) };
@@ -61,6 +63,7 @@ const bridge = {
   activeTab: async () => tabName === 'none' ? { id: 7, url: 'chrome://newtab/', title: 'New Tab' } : { id: 7, url: 'https://jobs.example.com/greenhouse/31/application', title: 'Apply · Example Labs' },
   shortcuts: async () => q.has('no-keys') ? [] : [{ name: '_execute_action', shortcut: 'Alt+Shift+J' }, { name: 'open-next-job', shortcut: 'Alt+Shift+N' }, { name: 'autofill-page', shortcut: 'Alt+Shift+F' }],
   openTab: (url) => { document.body.dataset.openedTab = url; },
+  openOptions: () => { document.body.dataset.openedOptions = 'true'; },
   close: () => { document.body.dataset.closed = 'true'; },
   theme: async () => q.get('theme') === 'dark' ? 'dark' : q.get('theme') === 'light' ? 'light' : null,
 };

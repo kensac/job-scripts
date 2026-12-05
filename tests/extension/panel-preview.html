@@ -18,7 +18,9 @@ const request=async msg=>{
  if(msg.kind==='recipe')return {ok:false,unavailable:true,reason:'NOT_PUBLISHED'};
  if(msg.path&&msg.path.startsWith('user/apply/context')){
   if(new URLSearchParams(location.search).get('context')==='error')return {ok:false,status:503};
-  if(new URLSearchParams(location.search).get('context')==='signin')return {ok:false,status:401,signin:'https://www.kanishksachdev.com/job-tracker'};
+  if(new URLSearchParams(location.search).get('context')==='signin')return {ok:false,status:401,signin:'https://tracker.example'};
+  if(new URLSearchParams(location.search).get('context')==='reconnect')return {ok:false,status:401,reconnect:'https://tracker.example/extension'};
+  if(new URLSearchParams(location.search).get('context')==='unconnected')return {ok:false,status:0,unconnected:true,error:'not connected to a Job Tracker'};
   return {ok:true,json:{
    job:mode==='empty'?null:{id:20,company:'Example Company',title:'Software Engineer',locations:['New York, NY','Remote (US)'],date_posted:new Date(Date.now()-3*86400000).toISOString(),comp_min:140000,comp_max:175000,comp_currency:'USD',comp_period:'yearly',closed_verdict:new URLSearchParams(location.search).has('closed')?'closed':'open',...(new URLSearchParams(location.search).has('applied')?{status:'Application Submitted',date_applied:'2026-09-01',submitted_at:'2026-09-01T12:00:00Z'}:{})},
    profile:{first_name:'Alex',last_name:'Morgan',email:'alex@example.com',phone:'+1 555 0100',city:'Jersey City',state:'NJ',linkedin:'https://linkedin.com/in/example',education:[{school:'Example University'},{school:'Another School'}]},
@@ -65,7 +67,7 @@ const request=async msg=>{
  }
  return {ok:true,json:{id:1}};
 };
-const store=new SubmissionStore(memory,request);
+const store=new SubmissionStore(memory,request,async()=>'https://tracker.example');
 // The panel's per-site position lives in chrome.storage.local; here it is the
 // origin's localStorage, so a second tab of the preview sees what the first saved.
 const site=k=>typeof k==='string'&&k.startsWith('jt-pos:');
