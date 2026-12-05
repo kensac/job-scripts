@@ -315,10 +315,25 @@ test("a search picker types the value and clicks the option it offers", async ()
   assert.equal(await adapter.fill(location, "New York, NY", null), true);
   assert.equal(input.value, "New York, NY, US");
   assert.equal(adapter.current(location), "New York, NY, US");
-  // Nothing offered matches: what was offered goes back to the panel.
+  // Nothing offered matches: what was offered goes back to the panel, and
+  // the last spelling typed is not left in the box as an answer.
   assert.equal(await adapter.fill(location, "Atlantis", null), false);
   assert.ok((location as FormField & { _seen?: string[] })._seen!.some(s => s.startsWith("Cannot find your city")));
+  assert.equal(input.value, "");
   page.operation.finish();
+  page.close();
+});
+
+test("a search picker takes no other place that only shares a word with the typed text", async () => {
+  const page = jsdomPage(ONECLICK, '<!doctype html><html><body><div data-test="personal-info-location"><spl-autocomplete></spl-autocomplete></div></body></html>');
+  // The page offers the state's cities for a bare state.
+  const input = autocomplete(page.document, page.document.querySelector("spl-autocomplete")!, typed => (typed === "NY" ? ["Albany, NY, US", "Troy, NY, US"] : []));
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  const location = (await adapter.read()).find(f => f.fact === "location")!;
+  page.operation.start();
+  assert.equal(await adapter.fill(location, "Ithaca, NY, United States | Ithaca | NY", null), false);
+  page.operation.finish();
+  assert.equal(input.value, "");
   page.close();
 });
 
@@ -337,7 +352,16 @@ test("SmartRecruiters' screening page is a form of questions alone", async () =>
       for (const r of shadow.querySelectorAll("spl-radio")) r.setAttribute("aria-checked", String(r === radio));
     });
   }
-  autocomplete(page.document, shadow.querySelector("spl-autocomplete")!, () => ["Immediate joiner", "Less than 30 days"]);
+  const notice = autocomplete(page.document, shadow.querySelector("spl-autocomplete")!, () => ["Immediate joiner", "Less than 30 days"]);
+  // A list left drawn by another control in the same form is not this
+  // question's.
+  const other = page.document.createElement("spl-autocomplete");
+  shadow.firstElementChild!.prepend(other);
+  other.attachShadow({ mode: "open" }).innerHTML = "<div><spl-select-option>Immediate joiner</spl-select-option></div>";
+  // Its list opens on a click, as the live one does.
+  notice.addEventListener("click", () => notice.dispatchEvent(new page.window.Event("input")));
+  let strayClicks = 0;
+  other.shadowRoot!.querySelector("spl-select-option")!.addEventListener("click", () => strayClicks++);
   const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
   assert.equal(adapter.ready(), true);
   const fields = await adapter.read();
@@ -345,8 +369,58 @@ test("SmartRecruiters' screening page is a form of questions alone", async () =>
   assert.deepEqual(fields[0]!.options, ["Yes", "No"]);
   page.operation.start();
   assert.equal(await adapter.fill(fields[0]!, "No", null), true);
+  assert.equal(await adapter.fill(fields[1]!, "Immediate joiner", null), true);
   page.operation.finish();
   assert.equal(adapter.current(fields[0]!), "No");
+  assert.equal(notice.value, "Immediate joiner");
+  assert.equal(strayClicks, 0);
+  page.close();
+});
+
+// The consent section as oneclick-ui's public bundle drew it on
+// 2026-12-05: one spl-checkbox per consent, each marking itself required,
+// its label slotted in, its input in its shadow root.
+test("each SmartRecruiters consent is its own yes or no, required as it says", async () => {
+  const page = jsdomPage(ONECLICK.replace("?", "/screening?"), "<!doctype html><html><body><oc-consent-decisions><div>" +
+    '<spl-checkbox data-test="consent-box" required=""><span slot="label-content">I agree to the privacy policy</span></spl-checkbox>' +
+    '<spl-checkbox data-test="consent-box"><span slot="label-content">Keep me in the talent pool</span></spl-checkbox>' +
+    "</div></oc-consent-decisions></body></html>");
+  for (const box of page.document.querySelectorAll("spl-checkbox")) box.attachShadow({ mode: "open" }).innerHTML = '<div><input type="checkbox"></div>';
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  const fields = await adapter.read();
+  assert.deepEqual(fields.map(f => [f.label, f.kind, f.required]), [["I agree to the privacy policy", "yesno", true], ["Keep me in the talent pool", "yesno", false]]);
+  page.operation.start();
+  for (const f of fields) assert.equal(await adapter.fill(f, "Yes", null), true);
+  page.operation.finish();
+  assert.deepEqual(fields.map(f => adapter.current(f)), ["Yes", "Yes"]);
+  page.close();
+});
+
+test("a choice drawn as role=radio takes the first alternative it offers, not every one", async () => {
+  const page = jsdomPage(ONECLICK.replace("?", "/screening?"), "<!doctype html><html><body><sr-screening-questions-form></sr-screening-questions-form></body></html>");
+  const shadow = page.document.querySelector("sr-screening-questions-form")!.attachShadow({ mode: "open" });
+  shadow.innerHTML = '<div><div data-test="question-container"><spl-radio-group><span slot="label-content">Consent</span><spl-radio role="radio" label="Yes" aria-checked="false"></spl-radio><spl-radio role="radio" label="I agree" aria-checked="false"></spl-radio></spl-radio-group></div></div>';
+  for (const radio of shadow.querySelectorAll("spl-radio")) {
+    radio.addEventListener("click", () => {
+      for (const r of shadow.querySelectorAll("spl-radio")) r.setAttribute("aria-checked", String(r === radio));
+    });
+  }
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  const [consent] = await adapter.read();
+  page.operation.start();
+  assert.equal(await adapter.fill(consent!, "Yes | I agree", null), true);
+  page.operation.finish();
+  assert.equal(adapter.current(consent!), "Yes");
+  page.close();
+});
+
+// The drop zone on 2026-12-05 lists the file it took and empties its input.
+test("a resume the drop zone already lists is read as there, so it is kept", async () => {
+  const page = jsdomPage(ONECLICK, '<!doctype html><html><body><spl-dropzone data-test="resume-upload"></spl-dropzone></body></html>');
+  page.document.querySelector("spl-dropzone")!.attachShadow({ mode: "open" }).innerHTML = '<div><input type="file"><ul><li><span class="c-spl-file-list-item-name">tailored.pdf</span></li></ul></div>';
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  const resume = (await adapter.read()).find(f => f.fact === "resume")!;
+  assert.equal(adapter.current(resume), "tailored.pdf");
   page.close();
 });
 

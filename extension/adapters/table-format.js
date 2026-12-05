@@ -21,9 +21,11 @@
 //              Submit, and never a link to another url, which ends the fill
 //   apply      the posting page's button to the form, which may be a link
 //              to another url: offered to the person, never pressed by a fill
-//   facts      [{fact, control, picker}]: the control that takes a profile
-//              fact; a fact may take more than one control (an email and its
-//              confirmation)
+//   facts      [{fact, control, picker, shown}]: the control that takes a
+//              profile fact; a fact may take more than one control (an email
+//              and its confirmation); `shown` is where the page shows the
+//              value when the control does not (a drop zone that lists the
+//              file it took and empties its input)
 //   entries    [{fact, list, add, save, fields}]: a repeated section filled
 //              one profile row (education, experience) per entry. `list`
 //              matches one element per entry; `add` makes a new one; `save`
@@ -36,8 +38,8 @@
 //              label, its control or its radio and checkbox inputs, and the
 //              label of one choice (relative to the choice input; without
 //              one, the choice's own aria-label or label attribute);
-//              `required` is a selector inside the box that is there when
-//              the page asks for an answer
+//              `required` is a selector, inside the box or naming the box
+//              itself, that is there when the page asks for an answer
 //   picker     {option, label, search, chosen}: a control whose value is
 //              picked from a list that opens on it. `option` is an option
 //              of the open list, anywhere on the page; `label` its text,
@@ -86,7 +88,8 @@ export function tableProblems(table) {
     need(isText(p?.option) && (p.label === undefined || isText(p.label)) && (p.chosen === undefined || isText(p.chosen)) && (p.search === undefined || typeof p.search === "boolean"), `${what} picker names its option`);
   };
   need(Array.isArray(table.facts), "facts is a list");
-  for (const f of table.facts || []) only(f, ["fact", "control", "picker"], `fact ${f?.fact}`);
+  for (const f of table.facts || []) only(f, ["fact", "control", "picker", "shown"], `fact ${f?.fact}`);
+  for (const f of table.facts || []) need(f?.shown === undefined || isText(f.shown), `fact ${f?.fact} shown is a selector`);
   for (const f of table.facts || []) picker(f?.picker, `fact ${f?.fact}`);
   for (const e of table.entries || []) only(e, ["fact", "list", "add", "save", "fields"], `entries ${e?.fact}`);
   for (const e of table.entries || []) {

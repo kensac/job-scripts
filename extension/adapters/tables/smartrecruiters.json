@@ -22,7 +22,11 @@
     { "fact": "linkedin", "control": "spl-input#linkedin-input >>> input" },
     { "fact": "twitter", "control": "spl-input#twitter-input >>> input" },
     { "fact": "website", "control": "spl-input#website-input >>> input" },
-    { "fact": "resume", "control": "spl-dropzone[data-test=\"resume-upload\"] >>> input[type=\"file\"]" }
+    {
+      "fact": "resume",
+      "control": "spl-dropzone[data-test=\"resume-upload\"] >>> input[type=\"file\"]",
+      "shown": "spl-dropzone[data-test=\"resume-upload\"] >>> .c-spl-file-list-item-name"
+    }
   ],
   "entries": [
     {
@@ -106,12 +110,13 @@
       "required": "[required]"
     },
     {
-      "box": "oc-consent-decisions",
-      "label": "spl-checkbox[data-test=\"consent-box\"] > [slot=\"label-content\"]",
-      "control": "spl-checkbox[data-test=\"consent-box\"] >>> input[type=\"checkbox\"]",
-      "required": "spl-checkbox[data-test=\"consent-box\"][required]"
+      "box": "oc-consent-decisions spl-checkbox, oc-no-policy-decision spl-checkbox",
+      "label": "[slot=\"label-content\"]",
+      "control": ">>> input[type=\"checkbox\"]",
+      "required": "[required]"
     }
   ],
   "next": "oc-button[data-test=\"footer-next\"] spl-button >>> button",
-  "submit": "oc-button[data-test=\"footer-submit\"] spl-button >>> button"
+  "submit": "oc-button[data-test=\"footer-submit\"] spl-button >>> button",
+  "done": ["oc-success-page-content [data-test=\"success-page-confirmation\"]"]
 }
