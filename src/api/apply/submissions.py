@@ -11,7 +11,6 @@ A zero-field fill whose submission moved names the fill it moved to in
 `superseded_by` and keeps no `submitted_at` or `application_id` of its own.
 Every reader counts submitted fills by `submitted_at`, so each counts the
 submission once, on the fill that has the fields. The row itself stays.
-`repair` moves the submissions recorded the other way before #1268.
 """
 
 from __future__ import annotations
@@ -51,39 +50,6 @@ def target(user_id: int, fill: dict[str, Any]) -> int:
         "UPDATE application_fills SET superseded_by = %s WHERE id = %s", (sibling, fill["id"])
     )
     return sibling
-
-
-def repair() -> list[tuple[int, int]]:
-    """Move each zero-field submission recorded before #1268 onto its filled
-    sibling, as `target` does at submit time. Returns (empty, filled) pairs.
-
-    The empty fill's submit read no fields, so it holds no finals: the
-    filled fill's fields get none, which readers take as unknown rather
-    than unchanged. A zero-field submission with no open filled sibling is
-    left as it is. Idempotent: a moved fill has no submitted_at, so a
-    second run selects nothing."""
-    moved: list[tuple[int, int]] = []
-    with db.transaction():
-        empties = db.query(
-            "SELECT id, user_id, url, submitted_at, application_id FROM application_fills "
-            "WHERE submitted_at IS NOT NULL AND superseded_by IS NULL "
-            "AND jsonb_array_length(fields) = 0 ORDER BY id FOR UPDATE"
-        )
-        for empty in empties:
-            sibling = _filled_sibling(empty["user_id"], empty["url"], empty["id"])
-            if sibling is None:
-                continue
-            db.execute(
-                "UPDATE application_fills SET submitted_at = %s, application_id = %s WHERE id = %s",
-                (empty["submitted_at"], empty["application_id"], sibling),
-            )
-            db.execute(
-                "UPDATE application_fills SET submitted_at = NULL, application_id = NULL, "
-                "superseded_by = %s WHERE id = %s",
-                (sibling, empty["id"]),
-            )
-            moved.append((empty["id"], sibling))
-    return moved
 
 
 def _resume_id(entry: dict[str, Any]) -> int | None:

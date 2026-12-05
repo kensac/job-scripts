@@ -1,12 +1,9 @@
 """A zero-field fill submitted beside the filled one (#1268) records its
-submission on the filled fill, at submit time and by the repair."""
+submission on the filled fill."""
 
 from __future__ import annotations
 
-from tools import repair_empty_fills
-
 from api import db
-from api.apply import submissions
 from api.mail import applications
 from tests.factories import user_id_for_subject
 
@@ -15,22 +12,6 @@ FIELDS = [
     {"key": "q", "label": "Office preference", "kind": "text"},
     {"key": "r", "label": "Pronouns", "kind": "text"},
 ]
-
-
-def _fill(uid: int, url: str, fields: list, submitted: bool = False) -> int:
-    row = db.query_one(
-        "INSERT INTO application_fills (user_id, url, host, fields) "
-        "VALUES (%s, %s, 'job-boards.greenhouse.io', %s) RETURNING id",
-        (uid, url, db.jsonb(fields)),
-    )
-    assert row is not None
-    if submitted:
-        app = applications.from_form(uid, "acme", db.query_one("SELECT now() AS t")["t"])
-        db.execute(
-            "UPDATE application_fills SET submitted_at = now(), application_id = %s WHERE id = %s",
-            (app, row["id"]),
-        )
-    return row["id"]
 
 
 def _row(fill_id: int) -> dict:
@@ -85,44 +66,31 @@ def test_an_empty_fill_submits_onto_the_filled_one(client, user_headers):
     assert again not in (filled, empty)
 
 
-def test_the_repair_moves_recorded_empty_submissions_once(client, user_headers):
+def _submitted(uid: int, url: str, fields: list) -> None:
+    app = applications.from_form(uid, "acme", db.query_one("SELECT now() AS t")["t"])
+    db.execute(
+        "INSERT INTO application_fills (user_id, url, host, fields, submitted_at, application_id) "
+        "VALUES (%s, %s, 'job-boards.greenhouse.io', %s, now(), %s)",
+        (uid, url, db.jsonb(fields), app),
+    )
+
+
+def test_the_report_counts_fields_without_finals_as_unknown(client, user_headers):
+    """Fills submitted before #1268 hold their fields without finals, beside a
+    zero-field submission that had no filled fill to move to. The report
+    counts each submission once and the finals it never read as neither
+    changed nor unchanged."""
     uid = user_id_for_subject("test-user")
     resolved = [
         {**FIELDS[0], "rung": "profile", "value": "Remote"},
         {**FIELDS[1], "rung": "", "value": None},
     ]
-    real = _fill(uid, URL, resolved)
-    empty = _fill(uid, URL, [], submitted=True)
-    # Fill 79's shape: the filled fill beside it was submitted on its own,
-    # so there is no open fill to move it to.
+    _submitted(uid, URL, resolved)
     other = "https://job-boards.greenhouse.io/embed/job_app?for=acme&token=2"
-    finals = [{**f, "final": f["value"], "changed": False} for f in resolved]
-    kept = _fill(uid, other, finals, submitted=True)
-    lone = _fill(uid, other, [], submitted=True)
-    app = _row(empty)["application_id"]
-    before = client.get("/v1/user/apply/report", headers=user_headers).json()
-    assert before["forms_submitted"] == 3 and before["fields"] == 2
-    assert before["filled_unchanged"] == 1
+    _submitted(uid, other, [{**f, "final": f["value"], "changed": False} for f in resolved])
+    _submitted(uid, other, [])
 
-    # A dry run rolls back.
-    assert repair_empty_fills.main(["--dry-run"]) == 0
-    assert _row(empty)["superseded_by"] is None
-
-    assert submissions.repair() == [(empty, real)]
-    assert _row(real)["application_id"] == app and _row(real)["submitted_at"] is not None
-    assert _row(empty)["superseded_by"] == real and _row(empty)["submitted_at"] is None
-    assert _row(lone)["superseded_by"] is None and _row(kept)["submitted_at"] is not None
-    after = client.get("/v1/user/apply/report", headers=user_headers).json()
-    assert after["forms_submitted"] == 3 and after["fields"] == 4
-    # The empty submit read no finals, so the moved fields are not counted
-    # as left unchanged.
-    assert after["filled_unchanged"] == 1
-    assert after["by_rung"] == {"profile": 2, "blank": 2}
-
-    snapshot = db.query("SELECT * FROM application_fills WHERE user_id = %s ORDER BY id", (uid,))
-    assert submissions.repair() == []
-    assert repair_empty_fills.main([]) == 0
-    assert (
-        db.query("SELECT * FROM application_fills WHERE user_id = %s ORDER BY id", (uid,))
-        == snapshot
-    )
+    report = client.get("/v1/user/apply/report", headers=user_headers).json()
+    assert report["forms_submitted"] == 3 and report["fields"] == 4
+    assert report["filled_unchanged"] == 1
+    assert report["by_rung"] == {"profile": 2, "blank": 2}

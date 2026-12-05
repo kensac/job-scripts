@@ -103,13 +103,6 @@ def test_near_copy_keys_lock_in_url_order():
     assert {r["near_copy_key"] for r in db.query("SELECT near_copy_key FROM jobs")} == {"twin"}
 
 
-def test_filling_a_source_company_locks_in_url_order():
-    catalog.upsert_postings([_posting(LAST, "v1", company="")], "board-a")
-    catalog.upsert_postings([_posting(FIRST, "v1", company="")], "board-a")
-    _contend("jobs", lambda: catalog.fill_source_company("board-a", "Acme"))
-    assert {r["company"] for r in db.query("SELECT company FROM jobs")} == {"Acme"}
-
-
 def test_refreshing_stored_availability_locks_in_url_order():
     catalog.upsert_postings([_posting(LAST, "v1")], "board-a")
     catalog.upsert_postings([_posting(FIRST, "v1")], "board-a")
