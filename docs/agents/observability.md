@@ -1172,7 +1172,15 @@ posting's embedding decides it, fitted on the two clear groups. Its weights
 are a `ranking_models` row, so the score is one inner product in SQL
 (`<#>`), and the decision is the classifier's own: score at least 0.
 
-**Fitted daily, scored every cycle.** `train_tech_scope` fits a model a day on
+**Fitted daily, scored every cycle, while someone ranks it.** Both are
+scheduled only while an administrator, who alone can open For you, has a
+`for_you_scope` naming it (`user_settings.for_you_user_ids`). A taste fit
+scores the scope first, and refits it when no model is from the last 30
+hours (`tech_scope.stale`), so a scope turned back on is never ranked
+against scopes left from before the pause. A taste fit or ranking that runs
+after its person turned the scope off does nothing and releases its dedupe
+key, so turning it back on the same day can ask again.
+`train_tech_scope` fits a model a day on
 `EXAMPLES_PER_GROUP` of each clear group, choosing the regularisation by
 held-out ROC AUC and storing that AUC in `evaluation`. `score_tech_scope`
 scopes the postings with no scope, an embedding newer than their scope, or

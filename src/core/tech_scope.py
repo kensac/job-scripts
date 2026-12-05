@@ -23,7 +23,7 @@ decision is score >= 0: the classifier's own 0.5 probability.
 from __future__ import annotations
 
 import logging
-from typing import Any, LiteralString, cast
+from typing import Any, Literal, LiteralString, cast
 
 from core import screening
 from core.catalog.observations import IS_AVAILABLE
@@ -32,6 +32,10 @@ from core.pool import connection
 logger = logging.getLogger(__name__)
 
 KIND = "tech_scope"
+# What a person's For you ranks (user_settings.for_you_scope): this scope, or
+# nothing. It is the one scope there is.
+ForYouScope = Literal["software_data_ml"]
+SOFTWARE_DATA_ML: ForYouScope = "software_data_ml"
 SOFTWARE = "software_title_v1"
 TECHNICAL = "technical_title_v1"
 
@@ -74,6 +78,20 @@ _LATEST_MODEL = (
     "SELECT id, weights, intercept FROM ranking_models "
     f"WHERE kind = '{KIND}' AND user_id IS NULL ORDER BY id DESC LIMIT 1"
 )
+
+
+def stale() -> bool:
+    """No scope model, or none fitted in the last 30 hours: the scope has
+    not been kept since (api.worker_lifecycle.scheduling fits it daily while
+    someone's For you ranks it). The six hours past a day are margin, so the
+    daily fit, a few minutes past a day old when the next one is queued, is
+    not fitted twice."""
+    with connection() as conn:
+        row = conn.execute(
+            f"SELECT 1 FROM ranking_models WHERE kind = '{KIND}' AND user_id IS NULL "
+            "AND trained_at > now() - interval '30 hours' LIMIT 1"
+        ).fetchone()
+    return row is None
 
 
 def score_sql() -> LiteralString:
