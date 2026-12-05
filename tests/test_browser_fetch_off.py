@@ -137,13 +137,41 @@ def test_needing_the_browser_waits_like_a_failure_and_never_gives_up():
     assert verdicts.fetch_failure_streaks([waiting, long_ago, failed]) == {failed: 3}
 
 
-def test_needing_the_browser_counts_toward_the_wait():
+def test_needing_the_browser_holds_off_only_the_hosts_without_it(monkeypatch):
     _config(fetch_retry_after_hours=24, fetch_retry_max_hours=1000, fetch_give_up_after_failures=50)
     url = "https://b.test/needs-browser-run"
-    # Three in the run: a 96 h wait, so 50 h ago is still waiting. Counted
-    # as failures for the wait alone, a run of one would be due after 24 h.
+    # Three in the run: a 96 h wait, so 50 h ago is still waiting for a host
+    # without the browser. A host with it reads the page now.
     _fetches(url, page_fetches.NEEDS_BROWSER, 50, 200, 300)
+    monkeypatch.setattr(env, "BROWSER_FETCH", False)
     assert verdicts.fetch_parked_urls([url]) == {url}
+    monkeypatch.setattr(env, "BROWSER_FETCH", True)
+    assert verdicts.fetch_parked_urls([url]) == set()
+    # A real failure among them still parks every host, on its own run.
+    _fetches(url, "fetch returned nothing", 2)
+    assert verdicts.fetch_parked_urls([url]) == {url}
+
+
+def test_needing_the_browser_spends_none_of_the_hosts_allowance():
+    db.execute(
+        "UPDATE app_config SET value = %s WHERE key = 'fetch_host_limits'",
+        (db.jsonb({"paced.test": 2}),),
+    )
+    _fetches("https://paced.test/a", page_fetches.NEEDS_BROWSER, 0)
+    _fetches("https://paced.test/b", page_fetches.NEEDS_BROWSER, 0)
+    assert not verdicts.host_paced("https://paced.test/c")
+    _fetches("https://paced.test/d", "fetch returned nothing", 0)
+    _fetches("https://paced.test/e", "fetch returned nothing", 0)
+    assert verdicts.host_paced("https://paced.test/c")
+
+
+def test_the_posting_path_says_it_waits_for_the_browser(f):
+    from api.posting_path.catalog import _content_step
+
+    url = "https://b.test/path-needs-browser"
+    _fetches(url, page_fetches.NEEDS_BROWSER, 1)
+    step = _content_step({"url": url})
+    assert step.outcome == "pending" and "browser" in step.label
 
 
 def test_ingest_counts_a_page_left_for_the_browser_apart_from_a_failure(
@@ -186,17 +214,26 @@ def test_health_names_the_boards_left_unread_and_not_as_a_blocked_host(f):
         "FROM generate_series(1, 25) i"
     )
 
+    # A host with the browser has since read one of them.
+    db.execute(
+        "INSERT INTO page_fetches (url, status, method, content) "
+        "VALUES ('https://unread.test/job/0', 'passed', 'scraped', %s)",
+        ("page text " * 40,),
+    )
+
     found = _detect_sources()
     unread = [x for x in found if x["kind"] == "postings_need_browser"]
-    assert len(unread) == 1 and unread[0]["detail"]["postings"] == {source: 25}
+    assert len(unread) == 1 and unread[0]["detail"]["postings"] == {source: 24}
     assert not [x for x in found if x["kind"] == "extraction_failing"]
 
 
-def _worker(name: str, browser: bool | None, fresh: bool = True) -> None:
+def _worker(
+    name: str, browser: bool | None, fresh: bool = True, said_by: str = "r2", runs: str = "r2"
+) -> None:
     db.execute(
-        "INSERT INTO worker_status (name, last_seen, browser) "
-        "VALUES (%s, now() - %s::interval, %s)",
-        (name, "10 seconds" if fresh else "1 hour", browser),
+        "INSERT INTO worker_status (name, last_seen, browser, browser_release, release) "
+        "VALUES (%s, now() - %s::interval, %s, %s, %s)",
+        (name, "10 seconds" if fresh else "1 hour", browser, said_by, runs),
     )
 
 
@@ -204,7 +241,13 @@ def test_the_fleet_has_the_browser_while_a_live_worker_runs_it():
     _worker("small", False)
     _worker("gone", True, fresh=False)
     assert not fetching.browser_available()
-    _worker("old-image", None)
+    # Rolled back to an image that never reports, and always ran it.
+    _worker("rolled-back", False, said_by="r2", runs="r1")
+    assert fetching.browser_available()
+
+
+def test_an_older_image_runs_the_browser():
+    _worker("old-image", None, said_by=None, runs="r1")
     assert fetching.browser_available()
 
 
@@ -230,5 +273,9 @@ def test_a_worker_reports_whether_it_runs_the_browser(browser_off):
     from api import worker
 
     worker._report_worker_status()
-    row = db.query_one("SELECT browser FROM worker_status WHERE name = %s", (env.WORKER_NAME,))
+    row = db.query_one(
+        "SELECT browser, browser_release, release FROM worker_status WHERE name = %s",
+        (env.WORKER_NAME,),
+    )
     assert row is not None and row["browser"] is False
+    assert row["browser_release"] == row["release"]

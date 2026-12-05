@@ -273,10 +273,18 @@ def host_paced(url: str) -> bool:
     per_hour = limits.get(host)
     if not per_hour:
         return False
+    # A fetch that stopped short of the browser may have sent the host
+    # nothing (an Eightfold page skips the static tier), and at most one
+    # cheap request, so it is not spent from the browser's allowance.
     row = db.query_one(
         "SELECT COUNT(*) AS n FROM page_fetches WHERE created_at > now() - interval '1 hour' "
-        "AND (url LIKE %(https)s OR url LIKE %(http)s)",
-        {"https": f"https://{host}/%", "http": f"http://{host}/%"},
+        "AND (url LIKE %(https)s OR url LIKE %(http)s) "
+        "AND method IS DISTINCT FROM %(needs_browser)s",
+        {
+            "https": f"https://{host}/%",
+            "http": f"http://{host}/%",
+            "needs_browser": page_fetches.NEEDS_BROWSER,
+        },
     )
     used = row["n"] if row else 0
     if used >= per_hour:
@@ -297,16 +305,21 @@ def host_paced(url: str) -> bool:
 # back none either: counting it is what parks a posting whose site only ever
 # serves that page, or whose text the rule rejects wrongly, instead of
 # fetching it again every window.
-# `misses` is the whole run and sets the wait; `failures` leaves out the
-# fetches that stopped short of the browser on a host without one
-# (page_fetches.NEEDS_BROWSER), and is what gives up on a posting: its page
-# was not read the one way that might work, so it is waited on, never
-# abandoned.
+# A fetch that stopped short of the browser on a host without one
+# (page_fetches.NEEDS_BROWSER) is in the run but is not a failure of the page:
+# `failures` and `last_failed` leave it out, and are what a host with the
+# browser waits on and what gives up on a posting; `misses` and `last_missed`
+# keep it, and are what a host without the browser waits on, so it does not
+# ask the cheap tiers again every cycle. Either way a posting the browser was
+# never asked for is waited on, never abandoned, and a host that can read it
+# is not held off by the hosts that cannot.
 # It walks each arm's url index, a few dozen rows a url at most.
 FETCH_STREAK = f"""
     SELECT count(*) FILTER (WHERE f.method IS DISTINCT FROM '{page_fetches.NEEDS_BROWSER}')
                AS failures,
-           count(*) AS misses, max(f.created_at) AS last_failed
+           max(f.created_at) FILTER (WHERE f.method IS DISTINCT FROM
+                                     '{page_fetches.NEEDS_BROWSER}') AS last_failed,
+           count(*) AS misses, max(f.created_at) AS last_missed
     FROM page_fetches f
     WHERE f.url = {{url}}
       AND (f.status = 'failed'
@@ -319,12 +332,13 @@ FETCH_STREAK = f"""
 
 
 def fetch_parked_sql(url: str) -> str:
-    """A predicate, true when no automatic path may fetch the page at `url`
-    (a SQL expression): it is inside the wait after its latest empty fetch,
-    which doubles with each consecutive one up to fetch_retry_max_hours, or it
-    has failed fetch_give_up_after_failures times running and is unfetchable.
-    A fetch that stopped short of the browser counts toward the wait and not
-    toward giving up (FETCH_STREAK).
+    """A predicate, true when no automatic path on this host may fetch the
+    page at `url` (a SQL expression): it is inside the wait after its latest
+    empty fetch, which doubles with each consecutive one up to
+    fetch_retry_max_hours, or it has failed fetch_give_up_after_failures
+    times running and is unfetchable. A fetch that stopped short of the
+    browser never counts toward giving up, and counts toward the wait only on
+    a host without the browser (FETCH_STREAK).
     A manual re-check calls refresh_content without asking, and one success
     ends the run. Thresholds are read on every call, so a change on the
     config page applies on the next cycle; they are validated positive ints,
@@ -332,11 +346,12 @@ def fetch_parked_sql(url: str) -> str:
     base = int(db.get_config("fetch_retry_after_hours"))
     cap = int(db.get_config("fetch_retry_max_hours"))
     give_up = int(db.get_config("fetch_give_up_after_failures"))
+    run, last = ("failures", "last_failed") if env.BROWSER_FETCH else ("misses", "last_missed")
     return f"""EXISTS (
         SELECT 1 FROM ({FETCH_STREAK.format(url=url)}) streak
         WHERE streak.failures >= {give_up}
-           OR streak.last_failed > now() - interval '1 hour'
-                * LEAST({base} * power(2, streak.misses - 1), {cap}))"""
+           OR streak.{last} > now() - interval '1 hour'
+                * LEAST({base} * power(2, streak.{run} - 1), {cap}))"""
 
 
 def fetch_parked_urls(urls: list[str]) -> set[str]:

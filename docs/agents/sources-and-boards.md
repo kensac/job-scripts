@@ -1388,13 +1388,18 @@ an `app_config` row; each worker reports it in `worker_status.browser`, and
 `api.fetching.browser_available` reads whether any live worker runs it. Such
 a host tries the static tier whatever `fetch_engine` says, and where that
 declines it writes a failed fetch with method `needs browser`
-(`page_fetches.NEEDS_BROWSER`) instead of rendering. That row parks the
-posting like an empty fetch, so the cheap tiers are not asked every cycle,
-but never counts toward giving up on it (`FETCH_STREAK`'s `failures` against
-its `misses`), so a worker with the browser reads it at the next try. Ingest
+(`page_fetches.NEEDS_BROWSER`) instead of rendering. That row never counts
+toward giving up on the posting, and parks it only on hosts without the
+browser (`FETCH_STREAK`'s `misses` against its `failures`), so they do not ask
+the cheap tiers every cycle while a host with the browser reads it at its
+next pass. It spends none of the host's `fetch_host_limits` allowance. Ingest
 counts it as `needs_browser`, not `fetch_failed`, so a host with the tier off
-is not read as a blocked address; `extraction_failing` leaves it out, and
-`postings_need_browser` names the boards whose postings went unread.
+is not read as a blocked address; `extraction_failing` and `/admin/failures`
+leave it out; `postings_need_browser` names the boards whose postings are
+still unread; and the posting's path says it waits for the browser. The
+report in `worker_status` holds only while `browser_release` is the worker's
+`release`, so a host rolled back to an image that always ran the browser
+counts as running it.
 
 A format whose postings only the browser reads declares it
 (`BoardFormat.text_needs_browser`, `boards.TEXT_NEEDS_BROWSER`): its rows

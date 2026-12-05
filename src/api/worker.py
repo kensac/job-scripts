@@ -151,9 +151,10 @@ def _report_worker_status() -> None:
             INSERT INTO worker_status
                 (name, started_at, current_task_id, current_task_ids, task_limit, last_seen,
                  kinds, excluded_kinds, release, egress_group, data_level, data_level_release,
-                 browser)
+                 browser, browser_release)
             VALUES (%(name)s, %(started)s, %(tid)s, %(tids)s, %(limit)s, now(), %(kinds)s,
-                    %(excluded)s, %(release)s, %(egress)s, %(level)s, %(release)s, %(browser)s)
+                    %(excluded)s, %(release)s, %(egress)s, %(level)s, %(release)s, %(browser)s,
+                    %(release)s)
             ON CONFLICT (name) DO UPDATE SET
                 started_at = EXCLUDED.started_at,
                 current_task_id = EXCLUDED.current_task_id,
@@ -163,7 +164,8 @@ def _report_worker_status() -> None:
                 release = EXCLUDED.release, egress_group = EXCLUDED.egress_group,
                 data_level = EXCLUDED.data_level,
                 data_level_release = EXCLUDED.data_level_release,
-                browser = EXCLUDED.browser
+                browser = EXCLUDED.browser,
+                browser_release = EXCLUDED.browser_release
             """,
             {
                 "name": WORKER_NAME,

@@ -321,14 +321,19 @@ def _unread_without_browser() -> list[dict[str, Any]]:
     # as boards whose postings never get checked, so it is said rather than
     # left to look like silence. One alert for the set, since it is one
     # decision about the fleet, not one per board.
+    # Only a posting no fetch has read since: in a fleet where other hosts
+    # run the browser, those read most of what a small host left.
     rows = db.query(
         """
         SELECT j.source, count(DISTINCT f.url) AS postings
         FROM page_fetches f JOIN jobs j ON j.url = f.url
-        WHERE f.created_at > now() - interval '24 hours' AND f.method = %s
+        WHERE f.created_at > now() - interval '24 hours' AND f.method = %(needs_browser)s
+          AND NOT EXISTS (SELECT 1 FROM page_fetches later
+                          WHERE later.url = f.url AND later.id > f.id
+                            AND later.status = 'passed')
         GROUP BY 1 ORDER BY 2 DESC, 1
         """,
-        (page_fetches.NEEDS_BROWSER,),
+        {"needs_browser": page_fetches.NEEDS_BROWSER},
     )
     if not rows:
         return []
@@ -340,8 +345,8 @@ def _unread_without_browser() -> list[dict[str, Any]]:
             "subject": "boards",
             "severity": "warning",
             "message": (
-                f"{total} postings from {len(rows)} boards were left unread in 24h because "
-                f"the worker that fetched them runs without the browser: {named}"
+                f"{total} postings from {len(rows)} boards are unread: the worker that "
+                f"fetched them in the last 24h runs without the browser: {named}"
                 f"{', ...' if len(rows) > 10 else ''}. Their pages are read only in a "
                 "browser, so nothing is checked against their text until a worker with "
                 "the memory for one runs it (JOBTRACKER_BROWSER_FETCH)."

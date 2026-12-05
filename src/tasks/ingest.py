@@ -499,6 +499,11 @@ async def _cache_pages(
             listed.append(page_fetches.Fetch(p.url, "passed", "listing text", p.description))
             listed_bytes += size
             continue
+        # Without the browser, the fetch's own row says whether it stopped
+        # where the browser would have started; an older row must not.
+        before = (
+            None if env.BROWSER_FETCH else await asyncio.to_thread(page_fetches.latest_id, p.url)
+        )
         try:
             content, closure = await verdicts.refresh_content(
                 p.url, company=p.company, job_title=p.title, context="ingest"
@@ -519,7 +524,9 @@ async def _cache_pages(
             # A page this host would have read with the browser it runs
             # without is not a failed fetch, so a worker's failure rate
             # (worker_fetches_failing) does not read it as a blocked address.
-            if not env.BROWSER_FETCH and await asyncio.to_thread(page_fetches.needs_browser, p.url):
+            if before is not None and await asyncio.to_thread(
+                page_fetches.needs_browser, p.url, before
+            ):
                 needs_browser += 1
             else:
                 fetch_failed += 1

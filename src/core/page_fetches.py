@@ -73,11 +73,23 @@ class Fetch(NamedTuple):
 NEEDS_BROWSER = "needs browser"
 
 
-def needs_browser(url: str) -> bool:
-    """Whether the latest fetch of `url` stopped short of the browser."""
+def latest_id(url: str) -> int:
+    """The id of the latest fetch of `url`, 0 when there is none."""
     with connection() as conn:
         row = conn.execute(
-            "SELECT method FROM page_fetches WHERE url = %s ORDER BY id DESC LIMIT 1", (url,)
+            "SELECT max(id) AS id FROM page_fetches WHERE url = %s", (url,)
+        ).fetchone()
+    return (row["id"] if row else None) or 0
+
+
+def needs_browser(url: str, after_id: int = 0) -> bool:
+    """Whether the latest fetch of `url`, if it came after `after_id`,
+    stopped short of the browser. With `after_id` from latest_id before a
+    fetch, this says what that fetch did, not what an older one did."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT method FROM page_fetches WHERE url = %s AND id > %s ORDER BY id DESC LIMIT 1",
+            (url, after_id),
         ).fetchone()
     return row is not None and row["method"] == NEEDS_BROWSER
 

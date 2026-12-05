@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from api import db, health
 from api.auth import AuthedUser
+from api.fetching import REPORTED_BROWSER
 from api.problem import refuse
 from api.routers.admin.shared import SUMMARY_MAX_HOURS, require_admin
 from api.task_admission import TaskProgress
@@ -58,9 +59,9 @@ def list_workers(user: AuthedUser = Depends(require_admin)) -> FleetWorkers:
     and its last-24h throughput."""
     rows = db.query_as(
         FleetWorker,
-        """
+        f"""
         SELECT w.name, w.started_at, w.last_seen, w.current_task_id, w.current_task_ids,
-               w.task_limit, w.release, w.browser,
+               w.task_limit, w.release, {REPORTED_BROWSER} AS browser,
                w.last_seen > now() - %(fresh)s::interval AS alive,
                t.kind AS task_kind, t.status AS task_status, t.progress AS task_progress,
                t.started_at AS task_started_at,
