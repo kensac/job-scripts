@@ -1,0 +1,49 @@
+name: Labels
+
+# pull_request_target so that pull requests from forks can be labelled. It
+# runs the workflow and .github/labeler.yml as they are on main and never
+# checks out the pull request's code, so the write token never meets it.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+jobs:
+  paths:
+    if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          sync-labels: true
+
+  # The release notes are built from these labels (CONTRIBUTING.md). A
+  # Renovate update or a merge queue batch is never a release note, so either
+  # gets changelog:skip here, by the branch prefix each one pushes from.
+  changelog:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Exactly one changelog label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          FROM_HERE: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          found=$(jq -r '.[] | select(startswith("changelog:"))' <<<"$LABELS")
+          if [ -z "$found" ] && [ "$FROM_HERE" = true ] && [[ "$HEAD" == renovate/* || "$HEAD" == merge-queue/batch-* ]]; then
+            gh api -X POST "repos/$REPO/issues/$NUMBER/labels" -f 'labels[]=changelog:skip' >/dev/null
+            found=changelog:skip
+          fi
+          count=$(grep -c . <<<"$found" || true)
+          if [ "$count" -ne 1 ]; then
+            echo "::error::Add exactly one changelog label (found ${count}: ${found//$'\n'/, }). See CONTRIBUTING.md."
+            exit 1
+          fi
+          echo "$found"

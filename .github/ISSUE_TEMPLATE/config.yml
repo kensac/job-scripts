@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature idea
+    url: https://github.com/kensac/job-scripts/discussions/new?category=ideas
+    about: Propose and discuss a feature in Discussions before it becomes an issue.
+  - name: Question or help running an instance
+    url: https://github.com/kensac/job-scripts/discussions/new?category=q-a
+    about: Ask in Discussions.
+  - name: Security vulnerability
+    url: https://github.com/kensac/job-scripts/security/advisories/new
+    about: Report it privately, never in a public issue.
