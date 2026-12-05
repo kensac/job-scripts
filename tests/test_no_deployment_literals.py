@@ -38,15 +38,6 @@ PATTERNS = {
 ALLOWED = {
     # Accounts stream: built-in invites replace the Authentik ones.
     "src/api/routers/admin/people_invites.py",
-    # Extension stream: one build connects to any instance at runtime.
-    "extension/README.md",
-    "extension/background/index.js",
-    "extension/tests/background-call.test.ts",
-    "extension/tests/browser/context.spec.ts",
-    "extension/tests/browser/popup.spec.ts",
-    "extension/tests/queue.test.ts",
-    "extension/ui/popup.tsx",
-    "extension/wxt.config.ts",
 }
 
 

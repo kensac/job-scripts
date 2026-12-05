@@ -40,13 +40,9 @@ def parse_public_url(raw: str) -> str | None:
 
 
 def read_public_url(environ: Mapping[str, str]) -> str | None:
-    """JOBTRACKER_APP_URL is the name hosts were configured with before this
-    one existed, and it held the same URL. It is read only when
-    JOBTRACKER_PUBLIC_URL is unset, so a host keeps its links across the
-    rename; delete it once no host sets it."""
-    return parse_public_url(
-        environ.get("JOBTRACKER_PUBLIC_URL") or environ.get("JOBTRACKER_APP_URL") or ""
-    )
+    """Its old name, JOBTRACKER_APP_URL, reaches it through
+    core.environment.RENAMED."""
+    return parse_public_url(environ.get("JOBTRACKER_PUBLIC_URL") or "")
 
 
 PUBLIC_URL = read_public_url(os.environ)

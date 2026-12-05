@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from api import instance
+from core import environment
 
 
 def test_the_url_is_kept_without_a_trailing_slash():
@@ -27,11 +28,14 @@ def test_a_url_links_cannot_be_built_from_is_refused(raw):
         instance.parse_public_url(raw)
 
 
-def test_the_old_name_is_read_only_when_the_new_one_is_unset():
-    old = {"JOBTRACKER_APP_URL": "https://old.example.test/app"}
-    assert instance.read_public_url(old) == "https://old.example.test/app"
-    both = {**old, "JOBTRACKER_PUBLIC_URL": "https://new.example.test"}
-    assert instance.read_public_url(both) == "https://new.example.test"
+def test_a_host_still_setting_the_old_name_keeps_its_url_and_starts():
+    """Every fleet host set JOBTRACKER_APP_URL when it was renamed: the value
+    carries over, and the start warns rather than refuses."""
+    environ = {"JOBTRACKER_APP_URL": "https://old.example.test/app"}
+    said = environment.apply_renames(environ)
+    assert instance.read_public_url(environ) == "https://old.example.test/app"
+    assert any("JOBTRACKER_PUBLIC_URL" in line for line in said)
+    assert environment.problems(environ) == []
 
 
 def test_links_are_paths_under_the_url(monkeypatch):
