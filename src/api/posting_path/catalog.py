@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from api import db
+from api import clearance_check, db
 from api.ai import verdicts
 from api.posting_path.models import PathStep
 from api.posting_path.verdict_provenance import (
@@ -125,16 +125,20 @@ def _content_step(job: dict[str, Any]) -> PathStep:
 
 
 def _verification_steps(job: dict[str, Any]) -> list[PathStep]:
+    """The closed verdict, and the clearance verdict where the instance
+    applies that check: otherwise it is stored but absent here."""
     steps = []
     twin = None
-    for check, flagged, clear in (
-        ("closed", "Closed", "Open"),
-        (
-            "clearance",
-            "Needs a clearance, citizenship or has no sponsorship",
-            "No clearance or citizenship requirement",
-        ),
-    ):
+    checks = [("closed", "Closed", "Open")]
+    if clearance_check.enabled():
+        checks.append(
+            (
+                "clearance",
+                "Needs a clearance, citizenship or has no sponsorship",
+                "No clearance or citizenship requirement",
+            )
+        )
+    for check, flagged, clear in checks:
         verdict = _latest_verdict(job["url"], check)
         if verdict is None:
             continue

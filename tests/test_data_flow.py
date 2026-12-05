@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import pytest
+
 from api import db
 from api.routers.admin import data_flow
 
 
-def test_a_board_counts_each_posting_at_the_first_gate_it_stops_at(f):
+@pytest.mark.parametrize("clearance_applied", [True, False])
+def test_a_board_counts_each_posting_at_the_first_gate_it_stops_at(
+    f, set_config, clearance_applied
+):
+    """Off, the clearance verdict is absent: the restricted posting goes on
+    to wait for the board's question instead of stopping."""
+    set_config("clearance_check_enabled", clearance_applied)
     uid = f.make_user()
     source = f.make_source()
     board = db.query_one(
@@ -54,7 +62,7 @@ def test_a_board_counts_each_posting_at_the_first_gate_it_stops_at(f):
         # is never verified or judged for the board.
         "title_gate": 1,
         "awaiting_open_check": 1,
-        "restricted": 1,
+        **({"restricted": 1} if clearance_applied else {"not_judged": 1}),
         "rejected": 1,
         "kept_not_listed": 1,
         "listed": 1,
@@ -64,7 +72,8 @@ def test_a_board_counts_each_posting_at_the_first_gate_it_stops_at(f):
     ]
     why = {s.stage: s.samples[0].why for s in flow.stages}
     assert why["title_gate"] == "no_internship_title_signal"
-    assert why["restricted"] == "clearance said rejected"
+    if clearance_applied:
+        assert why["restricted"] == "clearance said rejected"
     assert why["rejected"] == "custom said rejected"
     assert flow.entered == 7
 

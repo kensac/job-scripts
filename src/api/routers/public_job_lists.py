@@ -19,7 +19,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Header, Query, Response
 from pydantic import BaseModel
 
-from api import db
+from api import clearance_check, db
 from api.board import column_filters as column_filters_
 from api.board.ats import ATS_SQL, AtsName
 from api.params import csv
@@ -393,9 +393,10 @@ def _viewer_filters(request: _ListRequest) -> tuple[list[str], dict[str, object]
             comp_currency=request.comp_currency,
             comp_period=canonical_compensation_period(request.comp_period),
         )
-    if request.hide_restricted:
+    if request.hide_restricted and clearance_check.enabled():
         # A board may admit postings the clearance gate rejected (citizenship,
         # clearance, ITAR); a viewer can drop them. No verdict yet is not a rejection.
+        # An instance that does not apply the check has no restriction to drop.
         filters.append(
             f"AND {verdict_reads.posting_status('j', 'clearance')} IS DISTINCT FROM 'rejected'"
         )

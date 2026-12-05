@@ -138,6 +138,30 @@ def test_coverage_counts_only_postings_that_clear_both_gates(client, user_header
     assert cov["would_show_now"] == 1
 
 
+def test_coverage_holds_postings_to_the_clearance_gate_only_where_it_applies(
+    client, user_headers, f, set_config
+):
+    """Off, a restricted posting is shown on boards, so it is eligible too."""
+    from core.filters import build_custom_instructions, compute_prompt_hash
+
+    preset_id = _preset("restricted", "restricted roles")
+    phash = compute_prompt_hash(build_custom_instructions("restricted roles", "keep"))
+    _, live = f.make_ready_job(source="s")
+    _, restricted = f.make_ready_job(source="s", clearance="rejected")
+    for url in (live, restricted):
+        f.make_verdict(url, "custom", "passed", prompt_hash=phash)
+
+    def coverage() -> tuple[int, int]:
+        body = client.get("/v1/filter-presets", headers=user_headers).json()
+        cov = next(p for p in body["presets"] if p["id"] == preset_id)["coverage"]
+        return body["eligible_postings"], cov["would_show_now"]
+
+    set_config("clearance_check_enabled", True)
+    assert coverage() == (1, 1)
+    set_config("clearance_check_enabled", False)
+    assert coverage() == (2, 2)
+
+
 def test_coverage_reads_the_latest_custom_verdict(client, user_headers, f):
     from core.filters import build_custom_instructions, compute_prompt_hash
 

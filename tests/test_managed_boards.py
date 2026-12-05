@@ -329,13 +329,15 @@ def test_bootstrap_drift_refuses_and_rolls_back_both_boards(client, admin_header
 
 
 def test_a_board_that_bypasses_the_clearance_gate_admits_restricted_postings(
-    client, admin_headers, f
+    client, admin_headers, f, set_config
 ):
     """Aerospace postings are mostly citizenship, clearance or ITAR bound: 94 of
     117 decided in a week of production. A board for that field opts out of
-    the clearance gate the way a person does, and the closed gate still holds."""
+    the clearance gate the way a person does, and the closed gate still holds.
+    An instance that does not apply the check admits them for every board."""
     from api import managed_boards
 
+    set_config("clearance_check_enabled", True)
     _source("source-a")
     _source("source-b")
     _, open_url = f.make_ready_job(source="source-a")
@@ -349,6 +351,9 @@ def test_a_board_that_bypasses_the_clearance_gate_admits_restricted_postings(
         return {c.url for c in managed_boards._candidates(loaded)}
 
     assert candidate_urls() == {open_url}
+    set_config("clearance_check_enabled", False)
+    assert candidate_urls() == {open_url, restricted_url}
+    set_config("clearance_check_enabled", True)
     response = client.patch(
         f"/v1/admin/managed-boards/{board['id']}",
         json={"expected_revision": board["revision"], "bypass_sponsorship_filter": True},

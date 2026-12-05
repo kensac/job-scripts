@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import ai, budget, crypto, db, user_settings
+from api import ai, budget, clearance_check, crypto, db, user_settings
 from api.auth import AuthedUser, is_admin, require_service, require_user
 from api.board import visibility
 from api.models import ApiKeyPut, Criteria, Ok, SettingsPut
@@ -53,6 +53,10 @@ class UserSettings(EffectiveModel):
     ai_model: str | None
     ai_params: dict[str, Any]
     bypass_sponsorship_filter: bool
+    # Read-only: whether the instance applies the clearance check at all
+    # (api.clearance_check). False, bypass_sponsorship_filter changes nothing
+    # and every restricted posting is shown.
+    clearance_check_enabled: bool
     criteria: Criteria
     email_digest: bool
     writing_style: str | None
@@ -121,7 +125,10 @@ def get_settings(user: AuthedUser = Depends(require_user)) -> UserSettings:
     # page is where a person writes their style, so it shows the default
     # there without reading a job's application view to find it.
     return UserSettings(
-        **settings, default_style=DEFAULT_STYLE, **_effective_model(user).model_dump()
+        **settings,
+        clearance_check_enabled=clearance_check.enabled(),
+        default_style=DEFAULT_STYLE,
+        **_effective_model(user).model_dump(),
     )
 
 
