@@ -19,9 +19,11 @@ function shadowOf(el) {
  * @returns {Element[]}
  */
 export function selectAll(selector, root = document) {
+  // A selector that starts with `>>> ` steps into the root's own shadow root.
+  const own = selector.startsWith(">>> ");
   /** @type {any[]} */
-  let scopes = [root];
-  for (const [i, part] of selector.split(" >>> ").entries()) {
+  let scopes = own ? [shadowOf(root)].filter(Boolean) : [root];
+  for (const [i, part] of (own ? selector.slice(4) : selector).split(" >>> ").entries()) {
     const found = [];
     for (const scope of scopes) {
       const within = i === 0 ? scope : shadowOf(scope);
