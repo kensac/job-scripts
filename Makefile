@@ -8,7 +8,7 @@ sync:           ## install exactly the lockfile into .venv (then activate it)
 # The same gates as .github/workflows/ci.yml. Where a gate is more than one
 # command it is a target here that CI calls, so the two cannot drift apart.
 check:          ## the static gates CI runs: lint, format, types, compile, prose, extension (database gates run in CI only)
-	$(MAKE) lint
+	$(MAKE) lint ARGS=
 	$(MAKE) fmt ARGS=--check
 	pyright
 	PYTHONPATH=src lint-imports

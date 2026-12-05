@@ -3,14 +3,14 @@
 ## Verify, never infer
 
 **A green `check` means the commit it sits on was judged, and nothing more.**
-When CI's auto-fix step pushes a commit, the run that pushed it fails in
-`gate` and judges nothing: it started from the commit before the fix, and a
-verdict there would describe a tree the branch no longer holds. The pushed
-commit needs a run of its own. Without the repository secret `AUTOFIX_TOKEN`
-that run starts on the author's next push (an empty commit will do); the
-workflow token cannot start it, by design, because a workflow that could
-trigger itself would not stop. With `AUTOFIX_TOKEN` set to a token belonging
-to a person or a GitHub App, the push starts the run itself.
+CI pushes an auto-fix only when the repository secret `AUTOFIX_TOKEN` holds a
+token belonging to a person or a GitHub App ([generated-files.md](generated-files.md)).
+The run that made the fix fails in `gate` and judges nothing: it started from
+the commit before the fix, and a verdict there would describe a tree the
+branch no longer holds. The push, made with that token, starts the pushed
+commit's own run. A push with the workflow token could not, by design,
+because a workflow that could trigger itself would not stop, which is why
+there is no auto-fix without the secret.
 
 `check` requires every job: `gate`, `static`, `extension` and all test lanes.
 A job missing from its `needs` is a job whose failure merges. Read which SHA
