@@ -27,9 +27,6 @@ are squashed into a baseline.
 
 ## Changelog labels
 
-Every pull request carries exactly one of `changelog:breaking-change`,
-`changelog:feature`, `changelog:enhancement`, `changelog:fix`,
-`changelog:security`, `changelog:docs` or `changelog:skip`; the
-`Changelog label` workflow fails without one. The merge queue's batch pull
-requests and Renovate's get `changelog:skip` from that workflow (and
-Renovate's from `renovate.json`), so neither waits on a person.
+The generated notes group pull requests by their changelog label
+(`.github/release.yml`); `.github/workflows/labeler.yml` holds every pull
+request to exactly one, and `changelog:skip` is left out of the notes.
