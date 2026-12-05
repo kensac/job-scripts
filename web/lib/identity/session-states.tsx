@@ -1,5 +1,7 @@
 import { getTranslations } from 'next-intl/server'
+import { Suspense } from 'react'
 import { Btn } from '@/app/admin/ui/kit'
+import { ToSignIn } from './to-sign-in'
 
 /**
  * What a gated layout shows when it has no signed-in person to show the
@@ -44,6 +46,9 @@ export async function SignedOut() {
       <p className="mt-3 text-sm text-[var(--x-slate)]">
         {t('signedOut.body')}
       </p>
+      <Suspense>
+        <ToSignIn />
+      </Suspense>
     </Centered>
   )
 }

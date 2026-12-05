@@ -57,5 +57,7 @@
       "sha256": "b5f2f646b8adb38aac578631e8be90d14d6e8439fc32851a499e006e622dc1cd"
     }
   },
-  "own": []
+  "own": [
+    "app/(tracker)/(app)/preferences/account-panel.tsx"
+  ]
 }
