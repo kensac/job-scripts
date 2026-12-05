@@ -58,11 +58,10 @@ refuses the pull too, so a row that reached the table another way fails on
 the failure path and ends on the `sources_switched_off` list. Before that
 check, 884 Lever and Ashby sources inserted by hand on 2026-09-12 pulled
 "successfully" for seven weeks and stored 71,070 postings with no company,
-which leaves a posting with no company link to open it by. A posting stored
-with an empty company takes the company of the next pull that lists it
-(`catalog.upsert_postings` replaces only an empty company or title, or an
-upload's), so a board fixed to name its company names its postings on its
-next pull.
+which leaves a posting with no company link to open it by.
+`tools/fill_board_companies.py` named them from the catalog's other postings
+on the same board and filled their postings through
+`catalog.fill_source_company`, which writes only empty values.
 
 `source_title_patterns_enabled` is the fleet-wide admission switch. When true,
 only titles matching a source's pattern enter `jobs`. When false, every fetched
@@ -115,8 +114,8 @@ one row (`GET /admin/sources/{name}`) carries it. At 1,732 sources the pattern
 was more than half of a 1.8 MB body, and only the edit form reads it.
 
 `api.routers.source_admin` assembles the routes in
-`api.routers.source_management` in this order: listing, the starter catalog,
-catalog writes, bulk switches and title screening. `listing.py` owns the names, counts and full
+`api.routers.source_management` in this order: listing, catalog writes, bulk
+switches and title screening. `listing.py` owns the names, counts and full
 ledger shapes. `catalog.py` owns single-source validation and writes, including
 the dependency check and managed-board revision when deleting.
 `bulk_switch.py` selects rows by format, bundle and explicit name, then writes
@@ -124,19 +123,6 @@ the source rows themselves. `title_screening.py` previews a candidate against
 current catalog and screened listings and reads screened rows. Keep source format derived from the
 listings URL, not stored as another source field. Keep the title pattern out
 of the full ledger, and include it on the single-source edit read.
-
-**A new instance starts from the starter catalog, not from a migration.**
-`source_management/starter_catalog.toml` lists public boards of well-known
-employers (name, company, listings URL), each already in the URL its format
-reduces its own pages to and each pulled by its reader before it was listed.
-`POST /admin/sources/starter-catalog` adds the boards no source reads yet
-through `catalog.insert_source`, the single create's own path, and puts every
-board the catalog reaches in the `Starter catalog` bundle; a board some
-source already reads, in any case, is left as it is, so the call is
-idempotent. `GET` on the same path says which boards are present. Before
-adding a row to the file, pull it with `boards.fetch_listings` and keep it
-only if it lists postings; `tests/test_starter_catalog.py` checks the file's
-shape and formats, not the boards, because tests make no network request.
 
 **A paged listing stops on the count its first page states.** Workday sends
 `total` on the first page only and 0 on every later one; a fetcher that re-reads
@@ -673,6 +659,10 @@ with the same keys and bytes either way. A directory serves one machine only;
 `core.payloads.stores` records the store each process opens in
 `payload_stores` and refuses to start a process whose store disagrees with
 the instance's, so a second host cannot write payloads the first cannot read.
+`python -m api.payload_moves to-s3|to-directory` copies every object between
+the two, resumably, and its `--finish` pass records the move
+(`payload_stores.moved_to`): a reference naming the old store is then read
+from the new one (`stores.moved_into`), so no row is rewritten.
 Tests run on a directory store (conftest); a test that inspects or breaks the
 store uses `tests.payload_store_support`.
 `core.payloads.listings` owns listing fields stored inline or by reference.

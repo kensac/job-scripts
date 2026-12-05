@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from core.payloads import backends
+from core.payloads import backends, stores
 
 # Re-exported: callers bound their upload concurrency by it.
 from core.payloads.backends import MAX_CONNECTIONS as MAX_CONNECTIONS
@@ -217,7 +217,12 @@ class PayloadStore:
 
     def _read(self, bucket: str, key: str, size: int, sha256: str) -> Any:
         if bucket != self.bucket:
-            raise PayloadUnavailable("Payload reference belongs to a different bucket")
+            try:
+                moved_here = bucket in stores.moved_into(self.bucket)
+            except Exception as exc:
+                raise PayloadUnavailable("Payload store moves unavailable") from exc
+            if not moved_here:
+                raise PayloadUnavailable("Payload reference belongs to a different bucket")
         try:
             raw = self.objects.read(key, size + 1)
             if len(raw) != size or hashlib.sha256(raw).hexdigest() != sha256:
