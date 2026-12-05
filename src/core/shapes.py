@@ -115,7 +115,8 @@ REQUIREMENTS_TASK = TaskShape(
         "This task did NOT move to gpt-6-luna with the rest of the tasks on "
         "2026-09-22: the model here was chosen on a failure rate measured "
         "over 60,000 batched requests, and the newer model has no such "
-        "record. The task models page moves it once one exists."
+        "record. These notes are about the declared default; an override on "
+        "the task models page is the live choice."
     ),
     structured=StructuredOutput.JSON_SCHEMA,
     batched=True,
@@ -179,7 +180,7 @@ VERIFY_TASK = TaskShape(
 
 # One model for both: the backfill ran on luna, and an ongoing feed on another model
 # would read the same mail by different standards, shifting the funnel unexplained.
-# Two purposes, so the task models page can move backfill and ongoing apart.
+# They are two purposes on the task models page; an override belongs on both.
 BACKFILL_MODEL = "gpt-6-luna"
 ONGOING_MODEL = "gpt-6-luna"
 
