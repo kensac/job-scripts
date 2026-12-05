@@ -44,6 +44,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # Read by api.model_fallback. Empty: a provider out of credit fails the
     # work, as it did on 2026-10-31, and nothing moves to another model.
     "model_fallback_chains": ConfigKey(
+        tier="advanced",
         section="Fleet",
         default=FallbackChains().model_dump(mode="json"),
         value_type=FallbackChains,

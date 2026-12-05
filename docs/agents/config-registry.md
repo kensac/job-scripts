@@ -23,7 +23,11 @@ Every key has a tier. A basic key is what a person running one instance
 turns: a switch, a schedule, an access policy, the spend controls. An
 advanced key (`tier="advanced"`) tunes how much work a cycle does or how
 spend is routed, so its default must already be right for one person on one
-machine: every per-cycle size and batch chunk size is advanced. GET
+machine: every per-cycle size and batch chunk size is advanced, and so are
+fallback chains, verdict equivalence, the verification volume gate, the
+board cache and reuse switches, and provider billing (which reads nothing
+until an admin key is set). The spend controls a person sees are the weekly
+dollar cap and the AI pause. GET
 `/admin/config` serves the tier with each key so the page can file the
 advanced ones apart; reads and writes are the same in both tiers.
 

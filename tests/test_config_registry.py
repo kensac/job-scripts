@@ -65,6 +65,25 @@ def test_every_size_is_advanced_and_the_paid_ones_are_sized_for_one_machine():
     )
 
 
+def test_spend_routing_and_provider_billing_are_advanced():
+    """The spend controls a person sees are the weekly dollar cap and the AI
+    pause; how spend is routed and what the provider's billing says sit
+    behind them."""
+    advanced = {
+        "model_fallback_chains",
+        "verdict_model_equivalence",
+        "verification_volume_gate",
+        "managed_board_cache_writes_enabled",
+        "verify_near_copy_reuse",
+        "verify_answers_board_questions",
+        "provider_prepaid_credits",
+        "provider_balance_alert_usd",
+        "provider_runway_alert_days",
+    }
+    assert {key for key in advanced if CONFIG_KEYS[key].tier != "advanced"} == set()
+    assert CONFIG_KEYS["ai_paused"].tier == "basic"
+
+
 def test_every_key_is_filed_under_a_named_section():
     """A new key with no section would otherwise appear in General, which is
     a heading that says nothing about what the value does."""

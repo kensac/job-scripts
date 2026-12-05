@@ -107,6 +107,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # only ever derived from a grant an admin enters here, minus what the
     # provider reports spent since. Empty means no balance is claimed.
     "provider_prepaid_credits": ConfigKey(
+        tier="advanced",
         section="Health",
         default={},
         value_type=dict[Literal["openai", "anthropic"], PrepaidCredit],
@@ -121,6 +122,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # under OpenAI's hard spend limit) falls to this many dollars is alerted.
     # 0 alerts only once it is exhausted.
     "provider_balance_alert_usd": ConfigKey(
+        tier="advanced",
         section="Health",
         default=5,
         value_type=NonNegativeInt,
@@ -131,6 +133,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # filtering for four hours with none. A week leaves a weekly look at the
     # admin pages time to act before the money runs out.
     "provider_runway_alert_days": ConfigKey(
+        tier="advanced",
         section="Health",
         default=7,
         value_type=PositiveInt,
