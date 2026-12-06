@@ -41,6 +41,21 @@ browser tests (`npm run test:e2e` in `extension`; CI does not run them, and
 it). The browser suite exercises the popup, startup, form filling, review,
 manual edits, and submission tracking, which static checks do not establish.
 
+## A worker from another build
+
+Chrome can keep running the service worker an older build registered after
+the extension's files change: a browser restart reads new content scripts
+from disk and leaves the registered worker alone until the extension is
+reloaded. Every bundle of a build carries one `BUILD` id
+(`runtime/worker-build.ts`, defined in `wxt.config.ts`), and the worker
+answers `{kind: "build"}` with it. A reader at startup, and the detector when
+its injection is refused, compare; on a mismatch they load
+`worker-check.html` in a hidden frame, which reloads the extension at most
+once per build, and the new worker puts the detector back in the page that
+asked. The worker answers a message it does not route with an error, never
+as an API call: only `{path}` without a `kind` reaches the instance. Cover a
+change here with `tests/worker-build.test.ts`.
+
 ## The instance connection
 
 No build names a site. Every request to the Job Tracker is built in

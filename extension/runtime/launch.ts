@@ -4,6 +4,7 @@ import { Operation } from "./operation";
 import { startApplication } from "./application.js";
 import { releaseAutomationFocus } from "./focus";
 import { toWorker } from "./worker";
+import { checkWorker } from "./worker-build";
 
 export async function launch(
   lifecycle: ContentScriptContext,
@@ -28,6 +29,9 @@ export async function launch(
   lifecycle.onInvalidated(() => {
     if (Reflect.get(window, ownerKey) === owner) Reflect.deleteProperty(window, ownerKey);
   });
+  // A worker left over from an older build does not know this reader's
+  // messages; the check reloads the extension once (runtime/worker-build.ts).
+  if (adapter) void checkWorker(toWorker);
   if (adapter) {
     const read = adapter.read.bind(adapter);
     const fill = adapter.fill.bind(adapter);

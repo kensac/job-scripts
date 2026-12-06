@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { defineConfig } from "wxt";
 import { versionName } from "./build-version";
 import { instanceUrl } from "./background/instance.js";
@@ -13,12 +14,18 @@ const presetInput = process.env.JT_INSTANCE_URL?.trim() || "";
 const preset = presetInput ? instanceUrl(presetInput) : "";
 if (preset === null) throw new Error(`JT_INSTANCE_URL is not an http(s) URL without query or fragment: ${presetInput}`);
 
+// What every bundle of this build carries, so a content script can tell a
+// background worker left over from another build (runtime/worker-build.ts).
+// The version name alone repeats across builds of one commit.
+const name = versionName(version, import.meta.dirname);
+const build = `${name} · ${randomUUID()}`;
+
 export default defineConfig({
   imports: false,
-  vite: () => ({ define: { __JT_INSTANCE_URL__: JSON.stringify(preset) } }),
+  vite: () => ({ define: { __JT_INSTANCE_URL__: JSON.stringify(preset), __JT_BUILD__: JSON.stringify(build) } }),
   manifest: {
     name: "Job Tracker Apply",
-    version_name: versionName(version, import.meta.dirname),
+    version_name: name,
     description: "Fill application forms from your Job Tracker profile and saved answers.",
     permissions: ["storage", "scripting", "alarms", "unlimitedStorage"],
     // The queue enumerates keys without loading every saved report.
@@ -37,6 +44,8 @@ export default defineConfig({
       "open-next-job": { suggested_key: { default: "Alt+Shift+N" }, description: "Open the next job in your apply queue" },
       "autofill-page": { suggested_key: { default: "Alt+Shift+F" }, description: "Autofill the application on this page" },
     },
-    web_accessible_resources: [{ resources: ["panel.css"], matches: ["https://*/*"], use_dynamic_url: true }],
+    // worker-check.html is loaded in a hidden frame when the worker is not
+    // this build's, to reload the extension (runtime/worker-build.ts).
+    web_accessible_resources: [{ resources: ["panel.css", "worker-check.html"], matches: ["https://*/*"], use_dynamic_url: true }],
   },
 });

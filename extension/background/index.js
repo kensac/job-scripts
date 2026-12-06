@@ -4,9 +4,10 @@ import { ReportUploadQueue } from "./report-uploads.js";
 import { ApplyQueue } from "./queue.js";
 import { createReaderInjector } from "./readers.js";
 import { InstanceStore } from "./instance.js";
-import { UNCONNECTED, call, callRecorded, fetchPdf, publicRoute } from "./api.js";
+import { UNCONNECTED, call, callRecorded, fetchPdf, isApiCall, publicRoute } from "./api.js";
 import { createConnection } from "./connection.js";
 import detectors from "../adapters/detectors.generated.json";
+import { BUILD, resumeAfterReload } from "../runtime/worker-build";
 
 // preset: the instance URL this build was made for, or "" (JT_INSTANCE_URL).
 export function startBackground(adapterNames, preset) {
@@ -56,6 +57,15 @@ const policy = new PolicyStore(chrome.storage.local, fetch, routeOf("config"));
 // against its digest; 404 means the bundled table applies. See policy.js.
 const recipes = new RecipeStore(chrome.storage.local, fetch, routeOf("recipe"));
 const injectReader = createReaderInjector(detectors.map((d) => d.name), chrome.scripting);
+// A page whose content script found this worker out of date reloaded the
+// extension (runtime/worker-build.ts). Its detector went with the reload;
+// put it back so the page finds its reader without being reloaded.
+void resumeAfterReload({
+  storage: chrome.storage.local,
+  // Every tab, compared exactly: a url is not a match pattern.
+  findTabs: async (url) => (await chrome.tabs.query({})).filter((tab) => tab.url === url && tab.id !== undefined).map((tab) => tab.id),
+  inject: (tabId) => chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ["content-scripts/reader-detector.js"] }),
+}).catch(() => undefined);
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   const all = await chrome.storage.session.get(null);
   const keys = Object.keys(all).filter((key) => key.startsWith(`submission:${tabId}:`) || key === `panel:${tabId}`);
@@ -116,7 +126,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     : msg.kind === "instance" ? connection.handle(msg, sender)
     : msg.kind === "pdf" ? pdf(msg)
     : msg.kind === "get" ? get(msg)
-    : current().then((conn) => call(msg, conn)))
+    : msg.kind === "build" ? Promise.resolve({ ok: true, build: BUILD })
+    : isApiCall(msg) ? current().then((conn) => call(msg, conn))
+    : Promise.resolve({ ok: false, status: 0, error: `unknown message: ${String(msg.kind)}` }))
     .then(reply)
     .catch((e) => reply({ ok: false, status: 0, error: String(e) }));
   return true;
