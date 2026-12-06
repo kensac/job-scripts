@@ -345,6 +345,18 @@ class Task(Base):
             "finished_at",
             postgresql_where=text("kind = 'ingest_source' AND status IN ('done', 'failed')"),
         ),
+        # The pulls waiting on a host. A posting read asks, per read, whether
+        # one is due there (api.hosts.take_read), and the overdue-pulls alert
+        # and the scheduler read the pending pulls too. Without this each
+        # walks every pending task through idx_tasks_status and its heap
+        # rows: 4.2 ms and 517 buffers per read with 750 pending, against
+        # 0.03 ms and 1 buffer with it (production copy, 2026-12-06). Only
+        # pending pulls are in it, so it stays the size of the queue.
+        Index(
+            "idx_tasks_pending_ingest_host",
+            text("(payload->>'host')"),
+            postgresql_where=text("kind = 'ingest_source' AND status = 'pending'"),
+        ),
         # A board's latest run and its active-run check. Without this both
         # walk tasks backwards decompressing every payload to read the board
         # id: 150,847 rows and 7.5 s for board 4 on 2026-10-03 (EXPLAIN
