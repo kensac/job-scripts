@@ -3547,6 +3547,43 @@
             }
           },
           {
+            "name": "sponsorship",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "offered",
+                  "unstated",
+                  "not_offered"
+                ],
+                "type": "string"
+              },
+              "default": [],
+              "title": "Sponsorship"
+            }
+          },
+          {
+            "name": "clearance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "none",
+                  "unstated",
+                  "citizenship",
+                  "required"
+                ],
+                "type": "string"
+              },
+              "default": [],
+              "title": "Clearance"
+            }
+          },
+          {
             "name": "with_facets",
             "in": "query",
             "required": false,
@@ -58650,16 +58687,32 @@
             },
             "type": "array",
             "title": "Terms"
+          },
+          "sponsorship": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "type": "array",
+            "title": "Sponsorship"
+          },
+          "clearance": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "type": "array",
+            "title": "Clearance"
           }
         },
         "type": "object",
         "required": [
           "place",
           "company",
-          "terms"
+          "terms",
+          "sponsorship",
+          "clearance"
         ],
         "title": "PublicFacets",
-        "description": "Counts on the list under every other filter the viewer has on, so a\npick never hides its siblings. A place value is a pick `place` takes."
+        "description": "Counts on the list under every other filter the viewer has on, so a\npick never hides its siblings. A place value is a pick `place` takes.\n`sponsorship` and `clearance` carry every value, at 0 when none match, in\nthe order a menu shows them."
       },
       "PublicJobCard": {
         "properties": {

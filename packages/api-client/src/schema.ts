@@ -11899,6 +11899,8 @@ export interface components {
          * PublicFacets
          * @description Counts on the list under every other filter the viewer has on, so a
          *     pick never hides its siblings. A place value is a pick `place` takes.
+         *     `sponsorship` and `clearance` carry every value, at 0 when none match, in
+         *     the order a menu shows them.
          */
         PublicFacets: {
             /** Place */
@@ -11907,6 +11909,10 @@ export interface components {
             company: components["schemas"]["FacetValue"][];
             /** Terms */
             terms: components["schemas"]["FacetValue"][];
+            /** Sponsorship */
+            sponsorship: components["schemas"]["FacetValue"][];
+            /** Clearance */
+            clearance: components["schemas"]["FacetValue"][];
         };
         /**
          * PublicJobCard
@@ -18289,6 +18295,8 @@ export interface operations {
                 not_place?: string[];
                 company?: string[];
                 not_company?: string[];
+                sponsorship?: ("offered" | "unstated" | "not_offered")[];
+                clearance?: ("none" | "unstated" | "citizenship" | "required")[];
                 with_facets?: boolean;
             };
             header?: {
