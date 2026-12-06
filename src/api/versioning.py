@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import datetime
 import email.utils
-import os
 from collections.abc import Iterator
 from typing import Any
 
 from fastapi.routing import APIRoute
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from core import build
 
 # The major version of the HTTP contract, the `v1` in every path. It changes
 # only in a major release, and only when that release removes or reshapes
@@ -34,20 +35,11 @@ API_VERSION = 1
 MIN_EXTENSION_VERSION = "0.5.0"
 
 
-# The release this image was built as: `1.4.0` for an image built from the
-# tag v1.4.0, unset for a build from main or a local run, which have no
-# release and are named by their commit (`JOBTRACKER_REVISION`) instead. The
-# image build passes the tag (deploy/Dockerfile).
-def release_of(tag: str) -> str | None:
-    """`1.4.0` for the tag v1.4.0, None for no tag."""
-    return tag.strip().removeprefix("v") or None
-
-
-RELEASE = release_of(os.environ.get("JOBTRACKER_RELEASE", ""))
-# deploy/Dockerfile writes "unknown" for a build given no commit; that is
-# no revision, and a client should not read it as one.
-_revision = os.environ.get("JOBTRACKER_REVISION", "")
-REVISION = _revision if _revision not in ("", "unknown") else None
+# The build's release and commit live in core.build, which a worker reads
+# without loading the web framework; re-exported for GET /v1/version.
+RELEASE = build.RELEASE
+REVISION = build.REVISION
+release_of = build.release_of
 
 # How long a deprecated route keeps answering, at least, between the release
 # that marks it and the one that removes it. Removing a route is a breaking

@@ -5,7 +5,7 @@ Off by default. When on, the health task asks GitHub's API for the newest
 published release, at most every `_CHECK_EVERY`, and sends nothing but that
 request. A draft or a prerelease is never newest (GitHub's `releases/latest`
 leaves both out), and an image built from main has no release
-(`api.versioning.RELEASE` is None), so it is never flagged.
+(`core.build.RELEASE` is None), so it is never flagged.
 """
 
 from __future__ import annotations
@@ -17,7 +17,8 @@ from typing import Any
 
 import httpx
 
-from api import db, versioning
+from api import db
+from core import build
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +64,7 @@ def _fetch_newest() -> str | None:
     if response.status_code == 404:
         return None  # nothing published yet
     response.raise_for_status()
-    return versioning.release_of(str(response.json().get("tag_name") or ""))
+    return build.release_of(str(response.json().get("tag_name") or ""))
 
 
 def newest_release() -> str | None:
@@ -84,7 +85,7 @@ def newest_release() -> str | None:
 
 
 def _detect_release() -> list[dict[str, Any]]:
-    running = versioning.RELEASE
+    running = build.RELEASE
     if not db.get_config("update_check") or running is None:
         return []
     newest = newest_release()

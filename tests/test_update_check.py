@@ -11,8 +11,9 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from api import db, health, versioning
+from api import db, health
 from api.health import releases
+from core import build
 
 
 def _turn(on: bool) -> None:
@@ -38,7 +39,7 @@ def github(monkeypatch):
 
     monkeypatch.setattr(releases.httpx, "get", get)
     monkeypatch.setattr(releases, "_last", None)
-    monkeypatch.setattr(versioning, "RELEASE", "1.4.0")
+    monkeypatch.setattr(build, "RELEASE", "1.4.0")
     return answer, asked
 
 
@@ -69,7 +70,7 @@ def test_the_same_or_an_older_release_is_quiet(github):
 def test_a_build_of_main_is_never_flagged(github, monkeypatch):
     _, asked = github
     _turn(True)
-    monkeypatch.setattr(versioning, "RELEASE", None)
+    monkeypatch.setattr(build, "RELEASE", None)
     assert releases._detect_release() == []
     assert asked == []
 
