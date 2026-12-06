@@ -162,6 +162,59 @@ test("an editor is a row's only by its own company box, and a second role there 
   page.close();
 });
 
+test("a search list takes a pick only once its control was opened, and the value's short form is tried", async () => {
+  const demo = {
+    system: "demo", label: "Demo", pages: ["https://demo.example/*"],
+    facts: [{ fact: "state", control: "#state", picker: { option: "#list > div", search: true }, shown: "#shown" }],
+  };
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><input id="state"><div id="list"></div><div id="shown"></div></body></html>');
+  const doc = page.document;
+  const input = doc.getElementById("state") as HTMLInputElement;
+  const list = doc.getElementById("list")!;
+  // Paylocity's state list: it offers what is typed, by its code, but an
+  // option picks only when the control was opened first.
+  let open = false;
+  input.addEventListener("mousedown", () => { open = true; });
+  input.addEventListener("input", () => {
+    list.innerHTML = "";
+    for (const code of ["NJ", "NM", "NY"].filter(c => c.startsWith(input.value.toUpperCase()))) {
+      const option = doc.createElement("div");
+      option.textContent = code;
+      option.addEventListener("click", () => {
+        if (open) doc.getElementById("shown")!.textContent = code;
+        list.innerHTML = "";
+        open = false;
+      });
+      list.append(option);
+    }
+  });
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [state] = await adapter.read();
+  page.operation.start();
+  assert.equal(await adapter.fill(state!, "NJ | New Jersey", null), true);
+  page.operation.finish();
+  assert.equal(doc.getElementById("shown")!.textContent, "NJ");
+  page.close();
+});
+
+test("a list that shows only a dash holds no answer, and is filled", async () => {
+  const demo = { system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [], questions: [{ box: ".q", label: "label", control: "[role=combobox]", picker: { option: "#opts > li" } }] };
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><div class="q"><label>Text you?</label><div role="combobox"><div class="in">--</div></div></div><ul id="opts" hidden><li>Yes</li><li>No</li></ul></body></html>');
+  const doc = page.document;
+  const box = doc.querySelector("[role=combobox]")!;
+  const opts = doc.getElementById("opts")!;
+  box.addEventListener("click", () => { opts.hidden = false; });
+  for (const li of opts.querySelectorAll("li")) li.addEventListener("click", () => { box.querySelector(".in")!.textContent = li.textContent; opts.hidden = true; });
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [field] = await adapter.read();
+  assert.equal(adapter.current(field!), "");
+  page.operation.start();
+  assert.equal(await adapter.fill(field!, "Yes", null), true);
+  page.operation.finish();
+  assert.equal(adapter.current(field!), "Yes");
+  page.close();
+});
+
 test("a single box is a yes or no, a select takes any alternative, and an entry already listed is left alone", async () => {
   const demo = {
     system: "demo", label: "Demo", pages: ["https://demo.example/*"], done: ["#ok"],

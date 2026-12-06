@@ -112,15 +112,16 @@ def _preferred_name(profile: Profile) -> str:
 
 
 def _state_value(profile: Profile) -> str:
-    # A state box may list abbreviations or full names; offer both.
-    if not profile.state:
+    # A state box may list abbreviations or full names; offer both, whichever
+    # the profile holds (Paylocity's state list holds only the codes).
+    state = profile.state.strip()
+    if not state:
         return ""
-    full = US_STATES.get(profile.state.upper())
-    return (
-        f"{profile.state} | {full}"
-        if full and full.lower() != profile.state.lower()
-        else profile.state
-    )
+    full = US_STATES.get(state.upper())
+    if full and full.lower() != state.lower():
+        return f"{state} | {full}"
+    code = next((code for code, name in US_STATES.items() if name.lower() == state.lower()), "")
+    return f"{state} | {code}" if code else state
 
 
 def _month_index(text: str | None) -> int:
