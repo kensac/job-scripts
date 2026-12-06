@@ -1,3 +1,4 @@
+import { createApiClient, type ApiClient } from '@jobtracker/api-client'
 import { NextResponse } from 'next/server'
 import { apiBase, identityHeaders } from '@/lib/identity/upstream'
 import {
@@ -73,6 +74,54 @@ export function adminErrorResponse(e: unknown): NextResponse {
   throw e
 }
 
+/**
+ * The typed client for the admin's calls, generated from the API's
+ * contract (packages/api-client): the API's own origin, the caller's
+ * session from the incoming request, the upstream timeout. Built per call
+ * because the API's address is read per call.
+ */
+export function adminApi(): ApiClient {
+  const base = apiBase()
+  if (!base) {
+    throw new AdminApiError(
+      'API_UNCONFIGURED',
+      'JOBTRACKER_API_URL is not configured',
+      503,
+    )
+  }
+  return createApiClient({
+    baseUrl: base,
+    credentials: { kind: 'none' },
+    headers: identityHeaders,
+    fetch: (input, init) => {
+      const request = new Request(input, init)
+      const url = new URL(request.url)
+      return send(
+        request.method,
+        url.pathname.slice('/v1'.length) + url.search,
+        () =>
+          fetch(
+            new Request(request, {
+              cache: 'no-store',
+              signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+            }),
+          ),
+      )
+    },
+  })
+}
+
+/**
+ * A typed call's body. `send` has already thrown an AdminApiError for any
+ * failure, so the body is the operation's declared response.
+ */
+export async function data<T>(
+  call: Promise<{ data?: T; response: Response }>,
+): Promise<T> {
+  return (await call).data as T
+}
+
+/** An untyped call, for the modules not yet on the generated client. */
 export async function adminFetch<T>(
   method: string,
   path: string,
@@ -87,15 +136,27 @@ export async function adminFetch<T>(
     )
   }
   const identity = await identityHeaders()
-  let res: Response
-  try {
-    res = await fetch(`${base}/v1${path}`, {
+  const res = await send(method, path, () =>
+    fetch(`${base}/v1${path}`, {
       method,
       headers: { 'content-type': 'application/json', ...identity },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: 'no-store',
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-    })
+    }),
+  )
+  return res.json() as Promise<T>
+}
+
+/** One call to the API, read the same way whichever client made it. */
+async function send(
+  method: string,
+  path: string,
+  run: () => Promise<Response>,
+): Promise<Response> {
+  let res: Response
+  try {
+    res = await run()
   } catch (e) {
     const timedOut = e instanceof Error && e.name === 'TimeoutError'
     captureUpstreamFailure({
@@ -155,7 +216,7 @@ export async function adminFetch<T>(
       payload,
     )
   }
-  return res.json() as Promise<T>
+  return res
 }
 /** Absent stays absent: a missing count must not arrive as a zero, which
  *  would render as a measurement nobody made. */
