@@ -334,6 +334,15 @@ deployment does not update it.
   experience and education editors, and the screening page's lists, yes or
   no choices, numbers, text and consents, all inside web components' shadow
   roots. On the posting page the panel offers the link to the form.
+- Dayforce (`jobs.dayforcehcm.com/<locale>/<company>/<portal>/jobs/<id>/apply/...`,
+  applying without an account): the resume, which Dayforce reads into the
+  form (the fill waits for it, keeps what it read and fills the rest), the
+  personal details, the country, state, dialing code and source lists, the
+  other personal questions (the preferred contact method, the source's
+  details), the education and employment records, one profile row per
+  record, and the questionnaire's choices, lists and text. A record Dayforce opened from the resume that it
+  will not save (it may ask why a role ended) is left open for you. On the
+  posting page the panel offers the Apply button.
 
 Forms embedded on an employer's own careers page in an iframe work
 too (Greenhouse's embed is one). An ATS that serves its careers site from

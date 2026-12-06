@@ -204,6 +204,124 @@ test("each profile row fills the entry its add created, wherever the page puts i
   page.close();
 });
 
+// Dayforce on 2026-12-05 reads an uploaded resume and opens an editor per
+// role it found, each already filled and unsaved.
+test("an open editor that already names a row is that row's; one holding another row is left alone", async () => {
+  const entries = {
+    system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [],
+    entries: [{ fact: "experience", list: "#jobs > li", add: "#add", save: "button.save", fields: { company: "input.company", title: "input.title" } }],
+  };
+  const editor = (title: string, company: string) => `<li><input class="title" value="${title}"><input class="company" value="${company}"><button class="save">Update</button></li>`;
+  const page = jsdomPage("https://demo.example/apply", `<!doctype html><html><body><button id="add">Add</button><ul id="jobs">${editor("Intern", "Initech")}${editor("", "Globex")}</ul></body></html>`);
+  const list = page.document.getElementById("jobs")!;
+  const save = (li: Element) => li.querySelector("button")!.addEventListener("click", () => {
+    li.textContent = `${(li.querySelector(".title") as HTMLInputElement).value} at ${(li.querySelector(".company") as HTMLInputElement).value}`;
+  });
+  for (const li of list.children) save(li);
+  page.document.getElementById("add")!.addEventListener("click", () => {
+    const li = page.document.createElement("li");
+    li.innerHTML = '<input class="title"><input class="company"><button class="save">Update</button>';
+    save(li);
+    list.append(li);
+  });
+  page.context.profile = { experience: [{ company: "Acme", title: "Engineer" }, { company: "Globex", title: "Analyst" }] };
+  const adapter = createTableAdapter(entries, page.context)!;
+  const [field] = await adapter.read();
+  page.operation.start();
+  await adapter.fill(field!, "2 entries", null);
+  page.operation.finish();
+  // Initech is not a row: its editor stays open for the person.
+  assert.deepEqual([...list.children].map(li => (li.querySelector("input") ? "editor" : li.textContent)), ["editor", "Analyst at Globex", "Engineer at Acme"]);
+  page.close();
+});
+
+test("a control the page draws again after it was read is found again", async () => {
+  const demo = { system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [{ fact: "city", control: "#city" }] };
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><div id="box"><input id="city"></div></body></html>');
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [city] = await adapter.read();
+  // Dayforce redraws its state list when the country is picked.
+  page.document.getElementById("box")!.innerHTML = '<input id="city">';
+  page.operation.start();
+  assert.equal(await adapter.fill(city!, "Jersey City", null), true);
+  page.operation.finish();
+  assert.equal((page.document.getElementById("city") as HTMLInputElement).value, "Jersey City");
+  assert.equal(adapter.current(city!), "Jersey City");
+  page.close();
+});
+
+test("an editor the page opened and would not save does not stop the other rows", async () => {
+  const entries = {
+    system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [],
+    entries: [{ fact: "experience", list: "#jobs > li", add: "#add", save: "button.save", fields: { company: "input.company", title: "input.title" } }],
+  };
+  // Each editor saves only with a reason the profile does not hold.
+  const editor = (company: string) => `<li><input class="title"><input class="company" value="${company}"><input class="reason"><button class="save">Update</button></li>`;
+  const page = jsdomPage("https://demo.example/apply", `<!doctype html><html><body><button id="add">Add</button><ul id="jobs">${editor("Acme")}${editor("Globex")}</ul></body></html>`);
+  for (const li of page.document.querySelectorAll("#jobs > li")) {
+    li.querySelector("button")!.addEventListener("click", () => {
+      if ((li.querySelector(".reason") as HTMLInputElement).value) li.textContent = "saved";
+    });
+  }
+  page.context.profile = { experience: [{ company: "Acme", title: "Engineer" }, { company: "Globex", title: "Analyst" }] };
+  const adapter = createTableAdapter(entries, page.context)!;
+  const [field] = await adapter.read();
+  page.operation.start();
+  await adapter.fill(field!, "2 entries", null);
+  page.operation.finish();
+  assert.deepEqual([...page.document.querySelectorAll(".title")].map(i => (i as HTMLInputElement).value), ["Engineer", "Analyst"]);
+  // Open editors that name their company are the person's entries, waiting on a reason.
+  assert.equal(adapter.current(field!), "2 entries");
+  page.close();
+});
+
+test("a search picker takes an option every word of a longer name is in", async () => {
+  const page = jsdomPage(ONECLICK, '<!doctype html><html><body><div data-test="personal-info-location"><spl-autocomplete></spl-autocomplete></div></body></html>');
+  const input = autocomplete(page.document, page.document.querySelector("spl-autocomplete")!, () => ["+1 United States Minor Outlying Islands", "+1 United States of America"]);
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  const location = (await adapter.read()).find(f => f.fact === "location")!;
+  page.operation.start();
+  assert.equal(await adapter.fill(location, "United States", null), true);
+  page.operation.finish();
+  assert.equal(input.value, "+1 United States of America");
+  page.close();
+});
+
+test("an editor is a row's only by its own company box, and a second role there by its title", async () => {
+  const demo = {
+    system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [],
+    entries: [{ fact: "experience", list: "#jobs > li", add: "#add", fields: { company: "input.company", title: "input.title", description: "textarea" } }],
+  };
+  const editor = (company: string, title: string, about: string) => `<li><input class="company" value="${company}"><input class="title" value="${title}"><textarea>${about}</textarea></li>`;
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><ul id="jobs">' +
+    editor("Acme", "Engineer", "Moved services to Google Cloud") + editor("Vitro", "Intern", "") + editor("Vitro", "Developer", "") +
+    '</ul><button id="add">Add</button></body></html>');
+  const doc = page.document;
+  doc.getElementById("add")!.addEventListener("click", () => { doc.getElementById("jobs")!.insertAdjacentHTML("beforeend", editor("", "", "")); });
+  page.context.profile = { experience: [{ company: "Google", title: "SRE", description: "Kept it up" }, { company: "Vitro", title: "Developer", description: "Built it" }] };
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [field] = await adapter.read();
+  page.operation.start();
+  await adapter.fill(field!, "2 entries", null);
+  page.operation.finish();
+  const rows = [...doc.querySelectorAll("#jobs > li")].map(li => [(li.querySelector(".company") as HTMLInputElement).value, (li.querySelector("textarea") as HTMLTextAreaElement).value]);
+  // Google is not Acme's editor for naming Google in its text: it gets one of its own.
+  assert.deepEqual(rows, [["Acme", "Moved services to Google Cloud"], ["Vitro", ""], ["Vitro", "Built it"], ["Google", "Kept it up"]]);
+  page.close();
+});
+
+test("a search picker does not take a place that only holds the value's words after others", async () => {
+  const page = jsdomPage(ONECLICK, '<!doctype html><html><body><div data-test="personal-info-location"><spl-autocomplete></spl-autocomplete></div></body></html>');
+  const input = autocomplete(page.document, page.document.querySelector("spl-autocomplete")!, () => ["South Portland, Maine, US"]);
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  const location = (await adapter.read()).find(f => f.fact === "location")!;
+  page.operation.start();
+  assert.equal(await adapter.fill(location, "Portland, Maine", null), false);
+  page.operation.finish();
+  assert.equal(input.value, "");
+  page.close();
+});
+
 test("a single box is a yes or no, a select takes any alternative, and an entry already listed is left alone", async () => {
   const demo = {
     system: "demo", label: "Demo", pages: ["https://demo.example/*"], done: ["#ok"],
@@ -569,6 +687,22 @@ test("a control a form names only by its words is found by them", async () => {
   page.close();
 });
 
+test("Dayforce's personal rows no fact names are read as questions, and a fact's row is not", async () => {
+  const row = (id: string, label: string, control: string) =>
+    `<div class="ant-row ant-form-item-row" test-id="personal-info-${id}-form-item"><div class="ant-form-item-label"><label class="ant-form-item-required">${label}</label></div><div>${control}</div></div>`;
+  const page = jsdomPage("https://jobs.dayforcehcm.com/en-US/barrett/CANDIDATEPORTAL/jobs/8060/apply/manualApplication", '<!doctype html><html><body><form id="personalInfo">' +
+    row("email", "Email Address", '<input id="jobPostingApplication_personalInfo_email" class="ant-input">') +
+    row("preferredcontactmethod", "Preferred Contact Method", '<div class="ant-select"><input role="combobox" id="jobPostingApplication_personalInfo_preferredContactMethod"></div>') +
+    row("home-phone", "Home Phone Number", '<div class="ant-select"><input role="combobox"></div><input class="ant-input" id="jobPostingApplication_personalInfo_homePhone">') +
+    row("candidatesourcedescription", "Additional Details", '<input class="ant-input" id="jobPostingApplication_personalInfo_candidateSourceDescription">') +
+    "</form></body></html>");
+  const adapter = createTableAdapter(table("dayforcehcm"), page.context)!;
+  const fields = await adapter.read();
+  assert.deepEqual(fields.map(f => f.fact ?? `${f.label}: ${f.kind}`), ["email", "Preferred Contact Method: select", "Additional Details: text"]);
+  assert.ok(fields.slice(1).every(f => f.required));
+  page.close();
+});
+
 // A table the API published for this system replaces the bundled one for
 // the reads that follow; another system's, or one the format check refuses,
 // leaves the bundled one in use.
@@ -584,5 +718,65 @@ test("a published table for the same system takes over from the bundled one", as
   assert.equal(await controlOf(), "old");
   assert.equal(adapter.useTable!({ ...bundled, facts: [{ fact: "email", control: "#new" }] }), true);
   assert.equal(await controlOf(), "new");
+  page.close();
+});
+
+test("a dialing code list takes a one-word country after its code", async () => {
+  const page = jsdomPage(ONECLICK, '<!doctype html><html><body><div data-test="personal-info-location"><spl-autocomplete></spl-autocomplete></div></body></html>');
+  const input = autocomplete(page.document, page.document.querySelector("spl-autocomplete")!, () => ["+1 Indiana", "+91 India"]);
+  const adapter = createTableAdapter(table("smartrecruiters"), page.context)!;
+  const location = (await adapter.read()).find(f => f.fact === "location")!;
+  page.operation.start();
+  assert.equal(await adapter.fill(location, "India", null), true);
+  assert.equal(input.value, "+91 India");
+  page.operation.finish();
+  page.close();
+});
+
+test("a resume's reading of a name is the row's editor, and an editor with only a preset date is a blank one", async () => {
+  const demo = {
+    system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [],
+    entries: [{ fact: "experience", list: "#jobs > li", add: "#add", fields: { company: "input.company", title: "input.title", start: "input.start" } }],
+  };
+  const editor = (company: string, title: string, start: string) => `<li><input class="company" value="${company}"><input class="title" value="${title}"><input class="start" value="${start}"></li>`;
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><ul id="jobs">' + editor("Google LLC", "", "") + editor("", "", "2026-01") + '</ul><button id="add">Add</button></body></html>');
+  const doc = page.document;
+  let added = 0;
+  doc.getElementById("add")!.addEventListener("click", () => { added++; doc.getElementById("jobs")!.insertAdjacentHTML("beforeend", editor("", "", "")); });
+  page.context.profile = { experience: [{ company: "Google", title: "SRE" }, { company: "Acme", title: "Engineer" }] };
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [field] = await adapter.read();
+  page.operation.start();
+  await adapter.fill(field!, "2 entries", null);
+  page.operation.finish();
+  const rows = [...doc.querySelectorAll("#jobs > li")].map(li => [(li.querySelector(".company") as HTMLInputElement).value, (li.querySelector(".title") as HTMLInputElement).value]);
+  assert.deepEqual(rows, [["Google LLC", "SRE"], ["Acme", "Engineer"]]);
+  assert.equal(added, 0);
+  page.close();
+});
+
+test("an upload waits out what the table says the page shows while it reads the file", async () => {
+  const demo = { system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [{ fact: "resume", control: "#file", busy: "#reading" }] };
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><input type="file" id="file"></body></html>');
+  const doc = page.document;
+  // The page shows nothing new while its server reads the file, then drops its dialog.
+  doc.getElementById("file")!.addEventListener("change", () => {
+    doc.body.insertAdjacentHTML("beforeend", '<div id="reading">Analyzing applicant information...</div>');
+    setTimeout(() => doc.getElementById("reading")!.remove(), 2500);
+  });
+  // jsdom has no DataTransfer, and a file input takes only a FileList.
+  const g = globalThis as unknown as { DataTransfer?: unknown };
+  const had = g.DataTransfer;
+  g.DataTransfer = class { list: File[] = []; items = { add: (f: File) => this.list.push(f) }; get files() { return this.list; } };
+  Object.defineProperty(doc.getElementById("file")!, "files", { writable: true, value: [] });
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [resume] = await adapter.read();
+  page.operation.start();
+  const started = Date.now();
+  assert.equal(await adapter.fill(resume!, null, new page.window.File(["x"], "resume.pdf")), true);
+  page.operation.finish();
+  assert.ok(Date.now() - started >= 2500, "the fill went on while the page was still reading");
+  assert.equal(doc.getElementById("reading"), null);
+  g.DataTransfer = had;
   page.close();
 });
