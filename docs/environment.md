@@ -127,11 +127,16 @@ logs which are missing.
 
 ### Live updates
 
+Open pages update as tasks and board rows change, over server-sent events
+the api serves itself (`/v1/events`, `/v1/admin/events`), fanned out
+between processes through Postgres. Nothing else needs to run;
+[reverse-proxy.md](reverse-proxy.md) says how a proxy must pass them.
+
 | Name | Required | Default | Description |
 |---|---|---|---|
 | `JOBTRACKER_LISTEN_DATABASE_URL` | No | `DATABASE_URL` | A direct database URL for the api's one connection that listens for live events, needed only when `DATABASE_URL` goes through a transaction-mode pooler (listening needs a session). |
-| `CENTRIFUGO_API_URL` | No | none | A Centrifugo server's API URL, for pushing task and board changes to open pages. Unset, pages refresh on their own. |
-| `CENTRIFUGO_API_KEY` | No | none | Its API key. |
+| `CENTRIFUGO_API_URL` | No | none | Deprecated. A Centrifugo server's API URL, for a frontend that still subscribes there; the web app reads the api's own feeds and needs no Centrifugo. Set, the api also publishes every task and board change to it. |
+| `CENTRIFUGO_API_KEY` | No | none | Deprecated, with `CENTRIFUGO_API_URL`: its API key. |
 
 ### Telemetry and logging
 
