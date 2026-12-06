@@ -156,7 +156,7 @@ export default function PresetsPage() {
       />
 
       {/* A filter and what it did are one subject; they were two pages and
-          Kanishk read that separation as arbitrary, which it was. The tab is
+          that separation read as arbitrary, which it was. The tab is
           subordinate to the filters it describes rather than a peer surface,
           which is why it belongs inside this page rather than beside it. */}
       <div className="mb-4">
@@ -298,7 +298,7 @@ export default function PresetsPage() {
                       </span>
                     </Td>
                     {/* Sentences wrap; they were a truncated half line
-                        over a truncated mono line (Kanishk: unreadable).
+                        over a truncated mono line (unreadable).
                         The prompt is prose a user reads, not an id, so it
                         is set as text and clamped, with the full text in
                         the editor the row opens. */}

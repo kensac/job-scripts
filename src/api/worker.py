@@ -235,7 +235,7 @@ async def run_task(task: dict[str, Any]) -> bool:
 #
 # A thread, not a coroutine on the shared loop: handlers call the database
 # synchronously, so on a shared loop every statement of one task stalls all
-# the others (on oci, 103 ms a round trip, an ingest averaged 38 s and was
+# the others (on a worker 103 ms a round trip away, an ingest averaged 38 s and was
 # mostly that), and match_mail and a mail backfill never await at all. A loop
 # of its own is also why a kind must be audited before it is listed: a module
 # global bound to the loop that made it (core.batch._batch_client, an
@@ -289,7 +289,7 @@ class _MainLoop:
     bound to it, which is why those kinds are not threaded. It is off the
     main thread because a main-loop task there blocked claiming: a worker in
     run_all_filters or fetch_missing_content started no pull until it ended,
-    and on 2026-11-22 optiplex ran 3 of its 10 slots for whole filter runs
+    and on 2026-11-22 one worker ran 3 of its 10 slots for whole filter runs
     while 2,300 pulls waited."""
 
     def __init__(self) -> None:
@@ -316,7 +316,7 @@ class _Slots:
     worker_memory_reserve_mb. Growth does not judge throughput: the queue
     mixes five-second pulls with half-hour ones and with main-loop kinds, so a
     window's completion rate measured which tasks it drew, and the limit
-    walked down to one (hetzner and oci at 1 of 4 with 4,000 pulls waiting,
+    walked down to one (two workers at 1 of 4 with 4,000 pulls waiting,
     2026-11-22). A task's weight (worker_task_weights) is the
     slots it takes. Nothing is claimed beyond the limit, nothing but the first
     task is claimed without the reserve free, and a worker holding nothing

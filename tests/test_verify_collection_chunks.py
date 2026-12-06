@@ -1,7 +1,7 @@
 """verify_new writes collected results a chunk at a time.
 
 Per result it cost about thirteen round trips, and 3,381 results took 80
-minutes from optiplex on 2026-12-01. The chunked form must write exactly what
+minutes from a remote worker on 2026-12-01. The chunked form must write exactly what
 the per-result form writes; the per-result form stays as the fallback for a
 chunk that fails, and serves as the oracle here.
 """

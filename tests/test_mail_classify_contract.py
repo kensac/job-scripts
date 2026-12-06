@@ -35,7 +35,7 @@ def test_handler_is_registered():
 
 
 def test_both_mail_paths_read_the_mail_the_same_way():
-    """One model for the archive and the trickle, on Kanishk's call, and the
+    """One model for the archive and the trickle, on the maintainer's call, and the
     reason is consistency rather than the $4.55 difference. 67k messages were
     classified on luna; an ongoing feed on another model reads the same mail by
     different standards, so a rejection recognised in the archive might not be

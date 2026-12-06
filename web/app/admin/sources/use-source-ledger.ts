@@ -622,7 +622,7 @@ export function useSourceLedger(tab: string) {
    * The catalog as a tree: one collapsible section per board format, the
    * format's verbs and cadence on its row, the sources beneath. A flat
    * 751-row ledger under a separate formats panel was two views of one
-   * structure (Kanishk: "think like the output of tree"). Sections start
+   * structure (think of it like the output of tree). Sections start
    * collapsed; a search or filter opens the sections it hits.
    */
   const [openKinds, setOpenKinds] = useState<Set<string>>(new Set())

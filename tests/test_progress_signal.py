@@ -19,7 +19,7 @@ from tasks.runtime import set_progress
 def _task(kind: str = "match_mail") -> int:
     row = db.query_one(
         "INSERT INTO tasks (kind, payload, status, started_at, worker, attempts) "
-        "VALUES (%s, '{}'::jsonb, 'running', now(), 'oci', 1) RETURNING id",
+        "VALUES (%s, '{}'::jsonb, 'running', now(), 'host-b', 1) RETURNING id",
         (kind,),
     )
     assert row is not None
@@ -92,7 +92,7 @@ class TestProgressAtTracksMovementNotWrites:
         from tasks.runtime.lifecycle import _current_claim
 
         task_id = _task()
-        token = _current_claim.set(TaskClaim(task_id=task_id, worker="oci", attempts=1))
+        token = _current_claim.set(TaskClaim(task_id=task_id, worker="host-b", attempts=1))
         try:
             set_progress(task_id, 1, 10, "working")
             first = _row(task_id)["progress_at"]

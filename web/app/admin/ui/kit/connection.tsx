@@ -436,7 +436,7 @@ export function useConnection<T, B extends Connection<T> = Connection<T>>({
  * A window over a list the client already holds: the first `step` rows,
  * and `step` more each time the end of the list nears the viewport. The
  * alternative was a hard cap with "narrow the search to reach the rest",
- * which Kanishk read as a list he could not scroll; the window keeps first
+ * which read as a list nobody could scroll; the window keeps first
  * paint bounded and lets the scroll reach every row. Resets when the list
  * changes identity (a new filter or sort).
  */

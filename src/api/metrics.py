@@ -33,7 +33,7 @@ HTTP_DURATION = Histogram(
     ["method", "path"],
 )
 # A telemetry layer that never raises must count how often it silently
-# failed, or "no events from oci" cannot be told apart from "oci is fine".
+# failed, or "no events from a worker" cannot be told apart from "it is fine".
 TELEMETRY_FAILURES = Counter(
     "jobtracker_telemetry_failures_total",
     "Telemetry records that could not be sent",
@@ -41,11 +41,11 @@ TELEMETRY_FAILURES = Counter(
 )
 # A labelled counter exports nothing until its first increment, so "zero
 # failures" and "the failure path was never reached" read the same on
-# /metrics. Homelab found exactly that on the first roll. Both children exist
+# /metrics. The first roll found exactly that. Both children exist
 # from process start, at zero, which is the number a health check can read.
 for _kind in ("event", "exception"):
     TELEMETRY_FAILURES.labels(_kind)
-# Zero failures cannot be told from zero attempts, and homelab read socket
+# Zero failures cannot be told from zero attempts, and an operator read socket
 # tables in three network namespaces to answer "is it shipping" for want of
 # this. Every OTLP export attempt, by records in the batch.
 TELEMETRY_EXPORTS = Counter(

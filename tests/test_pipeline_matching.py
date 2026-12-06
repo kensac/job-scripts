@@ -146,7 +146,7 @@ def test_a_match_carries_what_it_was_decided_from(client, user_headers):
             datetime.datetime(2025, 6, 1, tzinfo=datetime.UTC),
             # Long enough that excerpting genuinely saves something; a short
             # message comes back whole and would not exercise the centring.
-            "Dear Kanishk,\n\n" + ("filler " * 200) + "We have decided not to move forward "
+            "Dear Ada,\n\n" + ("filler " * 200) + "We have decided not to move forward "
             "with your application to Tesla for the Frontend role. " + ("more " * 200),
         ),
     )["id"]
@@ -166,7 +166,7 @@ def test_a_match_carries_what_it_was_decided_from(client, user_headers):
     # The WHOLE message, and where the company is mentioned in it. An excerpt
     # meant reading a fragment, clicking, and reading the same message again
     # from the top with no marker on the part that mattered.
-    assert ev["mention"]["text"].startswith("Dear Kanishk")
+    assert ev["mention"]["text"].startswith("Dear Ada")
     assert "not to move forward" in ev["mention"]["text"]
     assert ev["mention"]["term"] == "Tesla"
     assert ev["mention"]["text"][ev["mention"]["start"] : ev["mention"]["end"]] == "Tesla"
