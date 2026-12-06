@@ -37,6 +37,21 @@ from api import metrics
 logger = logging.getLogger(__name__)
 
 SERVICE = "service"
+
+
+def person(user_id: int) -> str:
+    """The distinct id a person's events carry: the API's numeric user id.
+
+    Every surface keys a person by it: the web frontend identifies with it,
+    and the API's own events (the extension's assisted-apply funnel, an
+    unhandled request error) carry it. It exists for every kind of account,
+    a built-in one with no identity provider included, never changes, and
+    says nothing about the person. An identity provider's subject is none of
+    those: it is absent for a built-in account and names the person to
+    whoever runs the provider."""
+    return str(user_id)
+
+
 _client: Any = None
 _tracer: Any = None
 _logger_provider: Any = None

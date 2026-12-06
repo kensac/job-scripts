@@ -98,11 +98,17 @@ def require_user(
     service token, through a personal access token when it carries
     `Authorization: Bearer`, otherwise through their session cookie."""
     if x_service_token:
-        return _proxied(x_service_token, x_user_sub, x_user_email, x_user_name, x_user_groups)
-    scheme, _, credential = (request.headers.get("authorization") or "").partition(" ")
-    if scheme.lower() == "bearer":
-        return _bearer(request, credential.strip())
-    return _session(request)
+        user = _proxied(x_service_token, x_user_sub, x_user_email, x_user_name, x_user_groups)
+    else:
+        scheme, _, credential = (request.headers.get("authorization") or "").partition(" ")
+        user = (
+            _bearer(request, credential.strip())
+            if scheme.lower() == "bearer"
+            else _session(request)
+        )
+    # Who an unhandled error in this request happened to (app._capture_unhandled).
+    request.state.user_id = user.id
+    return user
 
 
 def _bearer(request: Request, token: str) -> AuthedUser:
@@ -112,7 +118,6 @@ def _bearer(request: Request, token: str) -> AuthedUser:
     found = access_tokens.resolve(token)
     if found is None:
         raise refuse(401, "UNAUTHORIZED", "the access token is not valid or was revoked")
-    request.state.user_sub = found.sub
     return AuthedUser(
         id=found.user_id,
         sub=found.sub,
@@ -135,7 +140,6 @@ def _session(request: Request) -> AuthedUser:
     if found is None:
         raise refuse(401, "UNAUTHORIZED", "sign in required")
     request.state.session = found
-    request.state.user_sub = found.sub
     return AuthedUser(
         id=found.user_id,
         sub=found.sub,

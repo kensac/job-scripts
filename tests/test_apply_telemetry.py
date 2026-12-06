@@ -1,9 +1,11 @@
 """What the extension does reaches PostHog, keyed to the same person as the web.
 
-Two things are asserted here rather than assumed. The distinct id is the IdP
-subject, because auth.js mints a fresh token.sub at every sign-in and surfaces
-idp_sub to PostHog instead - anything else puts the extension's funnel on a
-different person from that person's own web session. And the properties carry
+Two things are asserted here rather than assumed. The distinct id is the API's
+user id, the one the web frontend identifies with: anything else puts the
+extension's funnel on a different person from that person's own web session.
+It is never the identity provider's subject, which a built-in account does
+not have and which names the person to whoever runs the provider. And the
+properties carry
 counts and a host, never a question or an answer: the content of an application
 is the person's, the shape of it is what says whether a reader works.
 """
@@ -12,7 +14,7 @@ from __future__ import annotations
 
 import pytest
 
-from api import telemetry
+from api import db, telemetry
 
 
 @pytest.fixture
@@ -27,8 +29,11 @@ def captured(monkeypatch):
     return seen
 
 
-def _sub(headers: dict) -> str:
-    return headers["X-User-Sub"]
+def _person(headers: dict) -> str:
+    """The distinct id the web frontend identifies this caller with."""
+    row = db.query_one("SELECT id FROM users WHERE sub = %s", (headers["X-User-Sub"],))
+    assert row is not None
+    return str(row["id"])
 
 
 def _resolve(client, headers, url="https://boards.greenhouse.io/acme/jobs/1"):
@@ -45,7 +50,7 @@ def _resolve(client, headers, url="https://boards.greenhouse.io/acme/jobs/1"):
     )
 
 
-def test_resolving_a_form_is_one_event_on_the_idp_subject(client, user_headers, captured):
+def test_resolving_a_form_is_one_event_on_the_users_id(client, user_headers, captured):
     resp = _resolve(client, user_headers)
     assert resp.status_code == 200, resp.text
 
@@ -53,9 +58,10 @@ def test_resolving_a_form_is_one_event_on_the_idp_subject(client, user_headers, 
     assert len(events) == 1, captured
     _event, distinct_id, props = events[0]
 
-    assert distinct_id == _sub(user_headers), (
+    assert distinct_id == _person(user_headers), (
         "the extension's events must land on the same person as the web session"
     )
+    assert distinct_id != user_headers["X-User-Sub"], "the subject is not the person's key"
     assert props["host"] == "boards.greenhouse.io"
     assert props["fields"] == 2
     assert props["matched_job"] is False
@@ -86,7 +92,7 @@ def test_a_reported_page_names_its_host_and_not_the_note(client, user_headers, c
     assert resp.status_code == 201, resp.text
 
     (_e, distinct_id, props) = next(e for e in captured if e[0] == "apply_page_reported")
-    assert distinct_id == _sub(user_headers)
+    assert distinct_id == _person(user_headers)
     assert props["host"] == "jobs.lever.co"
     assert props["has_note"] is True
     assert "salary box" not in repr(props), props

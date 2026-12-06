@@ -198,11 +198,10 @@ async def _capture_unhandled(request: Request, call_next):
     try:
         return await call_next(request)
     except Exception as exc:
+        user_id = getattr(request.state, "user_id", None)
         telemetry.capture_exception(
             exc,
-            distinct_id=getattr(request.state, "user_sub", None)
-            or request.headers.get("X-User-Sub")
-            or telemetry.SERVICE,
+            distinct_id=telemetry.SERVICE if user_id is None else telemetry.person(user_id),
             properties={"path": request.url.path, "method": request.method},
         )
         raise
