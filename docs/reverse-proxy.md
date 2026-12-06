@@ -154,32 +154,16 @@ off itself.
 
 ## The api's port
 
-The compose file publishes the api on `API_PORT` (8000) on every interface,
-which is how it is reached before the web app is set up. Behind a proxy
-nothing outside the machine needs it. Bind it to the loopback interface in
-`.env`:
-
-```
-API_PORT=127.0.0.1:8000
-```
+The compose file publishes the api on `API_PORT` (8000) on the machine's
+loopback interface only: people and the extension reach it through the web
+app's `/api`, and nothing outside the machine needs it.
 
 **The caller's address.** The api reads a caller's address from
-`X-Forwarded-For` only when the request comes from an address uvicorn
-trusts (`FORWARDED_ALLOW_IPS`, by default `127.0.0.1`). Requests reach it
-from the web container, so out of the box every caller has the web
-container's address, and the per-address sign-in limits are shared by
-everyone. With the api's port closed to everything but the web container,
-trust the compose network in a `compose.override.yml`:
-
-```yaml
-services:
-  api:
-    environment:
-      FORWARDED_ALLOW_IPS: "*"
-```
-
-Do this only once the api's port is not reachable from outside: with `*`,
-anyone who can reach the api directly can claim any address.
+`X-Forwarded-For` when the request comes from a private address
+(`FORWARDED_ALLOW_IPS` on the api service: the web container on the compose
+network), so the per-address sign-in limits count each person, not the web
+container. The web app passes on the header the proxy set, which is why the
+proxy must set it rather than append to the client's (above).
 
 ## Checking it
 

@@ -52,6 +52,8 @@ workers are options for later.
    (`docker compose logs api`). The api and the worker apply the database
    migrations on start, one at a time, then report healthy. `curl http://localhost:8000/healthz` answers
    once the api is up. `docker compose ps` shows each service's health.
+5. Open http://localhost:3000 (`WEB_PORT`) and create an account: the first
+   account on a new instance is its administrator.
 
 ## First run
 
@@ -380,8 +382,12 @@ admin workers page can forget it.
 
 ## The web app
 
-The compose file has a marked slot for the web app; until it is filled the
-api is the interface.
+The `web` service serves the site on `WEB_PORT` and the api under `/api` on
+the same origin, which is where the browser extension connects too. The api's
+own port is published on the machine's loopback only.
 
-To serve it on your own domain over HTTPS, see
-[reverse-proxy.md](reverse-proxy.md).
+`JOBTRACKER_PUBLIC_URL` defaults to `http://localhost:WEB_PORT`, which works
+only from a browser on the same machine: a signed-in write from any other
+address is refused. To serve it to others on your own domain over HTTPS,
+put a reverse proxy in front of `web` and set `JOBTRACKER_PUBLIC_URL` to the
+address people open: see [reverse-proxy.md](reverse-proxy.md).

@@ -1,5 +1,6 @@
-# Job Scripts on one machine: the api, one worker, Postgres with pgvector and
-# a nightly database backup, with payloads in a directory on the data volume.
+# Job Scripts on one machine: the web app, the api, one worker, Postgres with
+# pgvector and a nightly database backup, with payloads in a directory on the
+# data volume. The site is http://localhost:3000 (WEB_PORT in .env).
 #
 #   1. Put this file and example.env in a directory, and copy example.env to .env.
 #   2. Fill in the required values in .env (it says how to generate each).
@@ -54,7 +55,8 @@ x-app: &app
     # Passed from .env as they are, and left unset when .env does not set
     # them: an empty SMTP_PORT would stop the processes, and each of these
     # has its own meaning for unset (example.env).
-    JOBTRACKER_PUBLIC_URL:
+    # The web app's address (the web service).
+    JOBTRACKER_PUBLIC_URL: ${JOBTRACKER_PUBLIC_URL:-http://localhost:${WEB_PORT:-3000}}
     SMTP_HOST:
     SMTP_PORT:
     SMTP_USER:
@@ -63,6 +65,8 @@ x-app: &app
     GOOGLE_OAUTH_CLIENT_ID:
     GOOGLE_OAUTH_CLIENT_SECRET:
     JOBTRACKER_LOG_LEVEL:
+    # 0 runs no Chromium (example.env, "Browser"). Unset, the browser runs.
+    JOBTRACKER_BROWSER_FETCH:
     # Metrics stay inside the container; the worker's healthcheck reads them.
     JOBTRACKER_METRICS_PORT: "9091"
 
@@ -71,11 +75,20 @@ services:
     <<: *app
     # Migrations run here and in the worker at start, one process at a time.
     command: ["uvicorn", "api.app:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+    # On this machine's loopback only: people and the extension reach the
+    # api through the web app's /api, and this port is for scripts and
+    # `curl` on the host.
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
     environment:
       <<: *app-env
       JOBTRACKER_WORKER_NAME: api
+      # Take the caller's address from X-Forwarded-For when the request
+      # comes from a private address: the web app on this network, which
+      # passes on what the reverse proxy in front of it says. Without this
+      # every caller is the web container, and one person's failed sign-ins
+      # lock out everyone (the per-address limits, api.routers.auth_routes).
+      FORWARDED_ALLOW_IPS: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
     healthcheck:
       # /healthz answers once migrations are done and the database answers.
       test: ["CMD", "python", "-m", "api.healthcheck"]
@@ -101,12 +114,21 @@ services:
       retries: 5
       start_period: 5m
 
-  # --- web ----------------------------------------------------------------
-  # Slot for the web app (web/ in this repository, its own image). It serves
-  # the site and proxies /api/* to http://api:8000 on this network.
-  # web:
-  #   image: ...
-  # ------------------------------------------------------------------------
+  # The site people use, and the API's front door: it serves the app and
+  # proxies /api/* to the api on this network, so the browser, the
+  # extension and the site share one origin and one session cookie. Its
+  # healthcheck is the image's own (web/Dockerfile).
+  web:
+    image: ${JOBTRACKER_WEB_IMAGE:-ghcr.io/kensac/job-scripts-web}:${JOBTRACKER_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    environment:
+      JOBTRACKER_API_URL: http://api:8000
+      JOBTRACKER_PUBLIC_URL: ${JOBTRACKER_PUBLIC_URL:-http://localhost:${WEB_PORT:-3000}}
 
   db:
     profiles: [db]
