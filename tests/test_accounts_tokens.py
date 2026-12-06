@@ -6,7 +6,7 @@ from __future__ import annotations
 import hashlib
 
 from api import db
-from api.accounts import passwords, sessions
+from api.accounts import access_tokens, passwords, sessions
 from tests.auth_support import auth_headers
 
 
@@ -22,6 +22,11 @@ def _mint(client, csrf, name="Laptop extension") -> dict:
     resp = client.post("/v1/auth/tokens", json={"name": name}, headers=csrf)
     assert resp.status_code == 201, resp.text
     return resp.json()
+
+
+def _revoked(token_id: int) -> bool:
+    row = db.query_one("SELECT revoked_at FROM access_tokens WHERE id = %s", (token_id,))
+    return row["revoked_at"] is not None
 
 
 def test_a_minted_token_authenticates_its_person_without_csrf(client, f):
@@ -85,6 +90,42 @@ def test_a_person_cannot_revoke_someone_elses_token(client, f):
     other = auth_headers("other-person", "o@example.test", ["internal-testers"])
     assert client.delete(f"/v1/auth/tokens/{minted['id']}", headers=other).status_code == 404
     assert db.query_one("SELECT revoked_at FROM access_tokens")["revoked_at"] is None
+
+
+def test_a_token_revokes_itself_but_not_a_sibling(client, f):
+    csrf = _browser(client, f, [])
+    laptop = _mint(client, csrf, "laptop")
+    phone = _mint(client, csrf, "phone")
+    client.cookies.clear()
+    bearer = {"Authorization": f"Bearer {laptop['token']}"}
+    sibling = client.delete(f"/v1/auth/tokens/{phone['id']}", headers=bearer)
+    assert sibling.status_code == 403
+    assert sibling.json()["detail"]["code"] == "TOKEN_NOT_ALLOWED"
+    assert not _revoked(phone["id"])
+    assert client.delete(f"/v1/auth/tokens/{laptop['id']}", headers=bearer).status_code == 200
+    assert client.get("/v1/auth/session", headers=bearer).status_code == 401
+    phone_bearer = {"Authorization": f"Bearer {phone['token']}"}
+    assert client.get("/v1/auth/session", headers=phone_bearer).status_code == 200
+
+
+def test_a_signed_in_browser_revokes_any_of_its_persons_tokens(client, f):
+    csrf = _browser(client, f, [])
+    minted = [_mint(client, csrf, name) for name in ("one", "two")]
+    for token in minted:
+        assert client.delete(f"/v1/auth/tokens/{token['id']}", headers=csrf).status_code == 200
+    live = db.query_one("SELECT count(*) AS n FROM access_tokens WHERE revoked_at IS NULL")
+    assert live["n"] == 0
+
+
+def test_a_token_cannot_revoke_someone_elses_token(client, f):
+    csrf = _browser(client, f, [])
+    theirs = _mint(client, csrf)
+    client.cookies.clear()
+    other_id = f.make_user(sub="other-person", email="o@example.test")
+    _, other_token = access_tokens.mint(other_id, "other device")
+    other = {"Authorization": f"Bearer {other_token}"}
+    assert client.delete(f"/v1/auth/tokens/{theirs['id']}", headers=other).status_code == 403
+    assert not _revoked(theirs["id"])
 
 
 def test_an_unknown_bearer_token_is_refused(client):
