@@ -189,6 +189,17 @@ def jsonb(value: Any) -> Jsonb:
     return Jsonb(value, dumps=lambda v: json.dumps(v, default=_json_default))
 
 
+def contains_pattern(text: str) -> str:
+    """A LIKE/ILIKE pattern matching any value that contains `text` literally.
+
+    `%`, `_` and the backslash are escaped, so a search for `100%` or
+    `c_level` matches those characters and nothing else. Postgres's default
+    LIKE escape character is the backslash, so the SQL needs no ESCAPE clause.
+    """
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
 def executemany(sql: str, params: Any) -> None:
     """Run one statement for each parameter set, on one connection."""
     with _connection() as conn:

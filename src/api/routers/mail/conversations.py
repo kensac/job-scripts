@@ -183,7 +183,7 @@ def list_threads(
     params: dict[str, Any] = {"user": user.id}
     if q:
         where.append("(m.subject ILIKE %(q)s OR m.from_email ILIKE %(q)s)")
-        params["q"] = f"%{q}%"
+        params["q"] = db.contains_pattern(q)
     predicate = " AND ".join(where)
     having = "TRUE"
     if needs_attention is True:

@@ -305,7 +305,7 @@ def list_jobs(
         ledger_filters.append(
             "(url LIKE %(q)s OR company LIKE %(q)s OR job_title LIKE %(q)s OR reason LIKE %(q)s)"
         )
-        params["q"] = f"%{q}%"
+        params["q"] = db.contains_pattern(q)
     if config:
         ledger_filters.append("config_name = %(config)s")
         params["config"] = config
@@ -466,7 +466,7 @@ def list_catalog_jobs(
     position = decode_cursor(after, query) if after else None
     if q:
         extra.append("AND (j.company ILIKE %(q)s OR j.title ILIKE %(q)s OR j.url ILIKE %(q)s)")
-        params["q"] = f"%{q}%"
+        params["q"] = db.contains_pattern(q)
     if wanted_sources:
         extra.append("AND j.source = ANY(%(sources)s)")
         params["sources"] = wanted_sources

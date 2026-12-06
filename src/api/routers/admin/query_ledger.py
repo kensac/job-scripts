@@ -104,7 +104,7 @@ def _query_filter_clause(
         clauses.append(
             "(reason ILIKE %(q)s OR url ILIKE %(q)s OR company ILIKE %(q)s OR job_title ILIKE %(q)s)"
         )
-        params["q"] = f"%{q}%"
+        params["q"] = db.contains_pattern(q)
     # The filter-insights aggregate classifies reasons in Python; this
     # drill-through has to reproduce that selection in SQL. If the two ever
     # disagreed, a count would link to a different set of rows than it counted,
