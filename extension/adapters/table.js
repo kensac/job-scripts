@@ -288,6 +288,8 @@ export function createTableAdapter(bundled, context) {
   // the visitor is, 2026-12-05): that is not the person's answer, so the
   // choice counts as a value only once a fill has made it.
   const pickedByFill = new WeakSet();
+  // A picker button's text as the page first drew it.
+  const drawn = new WeakMap();
   // A question's own options, when the table's option selector also finds
   // other questions' lists (SmartRecruiters keeps each list in its own
   // question's shadow tree); options elsewhere (a list drawn at the end of
@@ -360,10 +362,10 @@ export function createTableAdapter(bundled, context) {
     let options = [];
     if (!picker.search) {
       click(el);
-      // A list that opens only from the keyboard (BambooHR's, whose button
-      // takes no click but a person's, 2026-12-05) opens on Enter, as for
-      // a person who tabbed to it.
-      if (isPickerControl(el) && !(await until(operation, () => shown().length > 0, SETTLE_MS))) {
+      // A list the table says opens only from the keyboard (BambooHR's,
+      // whose button takes no click but a person's, 2026-12-05) opens on
+      // Enter, as for a person who tabbed to it.
+      if (picker.keyboard && !(await until(operation, () => shown().length > 0, SETTLE_MS))) {
         el.focus?.();
         el.dispatchEvent(new KeyboardEvent("keydown", { ...events, key: "Enter", code: "Enter", keyCode: 13, which: 13 }));
       }
@@ -457,6 +459,12 @@ export function createTableAdapter(bundled, context) {
         continue;
       }
       const el = selectFirst(spec.control, scope, spec.fact === "resume");
+      // A file the page took and lists in place of its input (BambooHR) is
+      // still the fact's, read from where the page lists it.
+      if (!el && spec.shown && textOf(selectFirst(spec.shown, document))) {
+        out.push({ key: keyFor(), label: spec.fact === "resume" ? "Resume" : spec.fact.replace(/_/g, " "), kind: "file", required: false, options: [], fact: spec.fact, _el: null, _picker: null, _shown: spec.shown });
+        continue;
+      }
       if (!el) continue;
       const key = keyFor();
       const kind = spec.picker ? "select" : controlKind(el, spec.fact);
@@ -464,6 +472,7 @@ export function createTableAdapter(bundled, context) {
       // ("Choose a file or drop it here", SmartRecruiters): the table says
       // what it takes, so the field says so too.
       const label = spec.fact === "resume" ? "Resume" : labelOf(el) || spec.fact.replace(/_/g, " ");
+      if (spec.picker?.empty && !drawn.has(el)) drawn.set(el, textOf(el));
       out.push({ key, label, kind, required: required(el), options: el.tagName === "SELECT" ? [...el.options].map((o) => clean(o.text)).filter(Boolean) : [], fact: spec.fact, _el: el, _control: spec.control, _picker: spec.picker || null, _shown: spec.shown || null, _busy: spec.busy || null });
     }
     for (const spec of table.entries || []) {
@@ -505,6 +514,7 @@ export function createTableAdapter(bundled, context) {
         taken.add(anchor);
         let kind = el ? controlKind(el) : choices[0].type === "checkbox" && choices.length > 1 ? "multiselect" : "select";
         if (spec.picker && el) kind = "select";
+        if (spec.picker?.empty && el && !drawn.has(el)) drawn.set(el, textOf(el));
         out.push({
           key: el?.name || el?.id || choices[0]?.name || `label:${label}`,
           label,
@@ -703,6 +713,9 @@ export function createTableAdapter(bundled, context) {
     // A picker opened from a button shows its choice as the button's text,
     // or its placeholder while nothing is picked.
     if (field._picker?.empty && selectFirst(field._picker.empty, el, true)) return "";
+    // A choice the page drew the button with (BambooHR presets Country) is
+    // the page's, not the person's, until a fill or the person changes it.
+    if (field._picker?.empty && !pickedByFill.has(el) && textOf(el) === drawn.get(el)) return "";
     if (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA") return textOf(el);
     return el.value || "";
   }

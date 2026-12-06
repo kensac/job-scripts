@@ -908,21 +908,24 @@ test("BambooHR's form is read as its facts, its custom questions and its own lis
     "Under what employability status are you legally entitled to work?: select *",
     "There's no need to include a Cover Letter, but feel free to share below any information about yourself that may be helpful for us to know!: long",
   ]);
-  // A list still on its placeholder is unanswered; one the page set shows its choice.
+  // A list still on its placeholder is unanswered, and so is one still on the page's preset.
   assert.equal(adapter.current(fields.find(f => f.fact === "state")!), "");
-  assert.equal(adapter.current(fields.find(f => f.fact === "country")!), "Canada");
+  assert.equal(adapter.current(fields.find(f => f.fact === "country")!), "");
   assert.deepEqual(byLabel(fields, "Under what employability").options, ["Canadian Citizen", "Permanent Resident", "Foreign Work Permit", "Student Work Permit"]);
   page.close();
 });
 
 test("a BambooHR list that opens only from the keyboard takes its pick", async () => {
   const page = jsdomPage(BAMBOO, fixture("bamboohr-application.html"));
-  bambooMenus(page.document, { "state.value": ["New Brunswick", "New York", "Nova Scotia"], genderId: ["Female", "Male", "Decline to Answer"] });
+  bambooMenus(page.document, { "state.value": ["New Brunswick", "New York", "Nova Scotia"], "countryId.value": ["Canada", "United States"], genderId: ["Female", "Male", "Decline to Answer"] });
   const adapter = createTableAdapter(table("bamboohr"), page.context)!;
   const fields = await adapter.read();
   const state = fields.find(f => f.fact === "state")!;
   page.operation.start();
   assert.equal(await adapter.fill(state, "NY | New York", null), true);
+  const country = fields.find(f => f.fact === "country")!;
+  assert.equal(await adapter.fill(country, "United States", null), true);
+  assert.equal(adapter.current(country), "United States");
   assert.equal(await adapter.fill(fields.find(f => f.fact === "veteran")!, "Not a Veteran", null), true);
   page.operation.finish();
   assert.equal(adapter.current(state), "New York");
@@ -937,5 +940,26 @@ test("BambooHR's resume reads as the file it lists once its input is gone", asyn
   const upload = page.document.querySelector('input[name="resumeFileId"]')!.closest('[data-fabric-component="FileUpload"]')!;
   upload.querySelector('[data-fabric-component="FileUploadInput"]')!.outerHTML = '<div data-fabric-component="FileUploadList"><div><span>resume.pdf</span><button type="button" aria-label="remove file"></button></div></div>';
   assert.equal(adapter.current(resume), "resume.pdf");
+  // Read again, the resume is still there, from where the page lists it.
+  const again = (await adapter.read()).find(f => f.fact === "resume")!;
+  assert.equal(adapter.current(again), "resume.pdf");
+  page.close();
+});
+
+test("a list that opens on a click is never sent Enter unless its table says so", async () => {
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><form id="f"><button id="b" aria-haspopup="listbox" type="button">Pick</button></form></body></html>');
+  const doc = page.document;
+  let enters = 0;
+  const button = doc.getElementById("b")!;
+  button.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") enters++; });
+  // Its options come late, after the reader's short wait.
+  button.addEventListener("click", () => setTimeout(() => doc.body.insertAdjacentHTML("beforeend", '<div role="listbox"><div role="option">Yes</div></div>'), 600));
+  const demo = { system: "demo", label: "Demo", pages: ["https://demo.example/*"], form: "#f", facts: [{ fact: "willing_to_relocate", control: "#b", picker: { option: '[role="option"]' } }] };
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [field] = await adapter.read();
+  page.operation.start();
+  await adapter.fill(field!, "Yes", null);
+  page.operation.finish();
+  assert.equal(enters, 0);
   page.close();
 });

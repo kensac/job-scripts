@@ -62,7 +62,10 @@
 //              option, when that option is the one picked, for a control
 //              that does not show its value as text; `empty` is there,
 //              relative to the control, while nothing is picked (a
-//              button showing its "-Select-" placeholder). A selector relative to
+//              button showing its "-Select-" placeholder), and then the
+//              text the page first drew the button with is its preset, not
+//              an answer; `keyboard` opens a list a script's click does
+//              not open with Enter. A selector relative to
 //              an element may begin with `>>> `, its own shadow root
 //   next       the button that goes on to the form's next page
 //   submit     the form's own submit button
@@ -103,8 +106,8 @@ export function tableProblems(table) {
   };
   const picker = (p, what) => {
     if (p === undefined) return;
-    only(p, ["option", "label", "search", "chosen", "empty"], `${what} picker`);
-    need(isText(p?.option) && (p.label === undefined || isText(p.label)) && (p.chosen === undefined || isText(p.chosen)) && (p.empty === undefined || isText(p.empty)) && (p.search === undefined || typeof p.search === "boolean"), `${what} picker names its option`);
+    only(p, ["option", "label", "search", "chosen", "empty", "keyboard"], `${what} picker`);
+    need(isText(p?.option) && (p.label === undefined || isText(p.label)) && (p.chosen === undefined || isText(p.chosen)) && (p.empty === undefined || isText(p.empty)) && (p.keyboard === undefined || typeof p.keyboard === "boolean") && (p.search === undefined || typeof p.search === "boolean"), `${what} picker names its option`);
   };
   need(Array.isArray(table.facts), "facts is a list");
   for (const f of table.facts || []) only(f, ["fact", "control", "choices", "choice_label", "picker", "shown", "busy"], `fact ${f?.fact}`);
