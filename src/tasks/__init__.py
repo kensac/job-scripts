@@ -38,7 +38,6 @@ from tasks.mail.imap_sync import handle_sync_imap
 from tasks.mail.matching.handler import handle_match_mail
 from tasks.mail.pointers import handle_backfill_mail_pointers
 from tasks.mail.sync import (
-    handle_import_archive,
     handle_probe_credentials,
     handle_sync_gmail,
 )
@@ -67,7 +66,6 @@ HANDLERS = {
     "match_mail": handle_match_mail,
     "sync_gmail": handle_sync_gmail,
     "sync_imap": handle_sync_imap,
-    "import_archive": handle_import_archive,
     "probe_credentials": handle_probe_credentials,
     "run_filter": handle_run_filter,
     "run_all_filters": handle_run_all_filters,
