@@ -15,7 +15,7 @@ import { enter } from '../../methods'
  */
 export function VerifyEmail() {
   const t = useTranslations('Auth')
-  const token = useMailedToken()
+  const token = useMailedToken('token')
   if (!token) {
     return (
       <>

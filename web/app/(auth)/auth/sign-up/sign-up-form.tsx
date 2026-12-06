@@ -14,6 +14,7 @@ import {
   TextField,
   useRefusalText,
 } from '../../form'
+import { useMailedToken } from '../../mailed-token'
 import { enter, useSignInMethods } from '../../methods'
 import { SsoButtons } from '../../sso'
 
@@ -22,6 +23,9 @@ export function SignUpForm() {
   const refusal = useRefusalText()
   const params = useSearchParams()
   const next = safeNext(params.get('next'))
+  // An invitation (`?invite=`, the link an administrator's invite mails)
+  // admits this address while signups are closed, by either way in.
+  const invite = useMailedToken('invite')
   const methods = useSignInMethods()
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
@@ -45,7 +49,7 @@ export function SignUpForm() {
   }
   const { first_run, password: pw, providers } = methods.methods
   const passwords = first_run || pw.enabled !== false
-  if (!first_run && !pw.signup_open) {
+  if (!first_run && !pw.signup_open && !invite) {
     return (
       <>
         <Heading title={t('signUp.closedTitle')}>
@@ -68,17 +72,31 @@ export function SignUpForm() {
   return (
     <>
       <Heading title={first_run ? t('setUp.title') : t('signUp.title')}>
-        {first_run ? t('signUp.firstRun') : undefined}
+        {first_run
+          ? t('signUp.firstRun')
+          : invite
+            ? t('signUp.invited')
+            : undefined}
       </Heading>
       {!first_run && (
-        <SsoButtons providers={providers} next={next} divided={passwords} />
+        <SsoButtons
+          providers={providers}
+          next={next}
+          invite={invite}
+          divided={passwords}
+        />
       )}
       {passwords && (
         <AuthForm
           label={t('signUp.action')}
           busyLabel={t('signUp.busy')}
           submit={async () => {
-            const result = await signUp({ email, password, name })
+            const result = await signUp({
+              email,
+              password,
+              name,
+              ...(invite ? { invite } : {}),
+            })
             // The instance's first account administers it, and a new
             // instance has setting up to do before anything else.
             if (result.status === 'signed_in')

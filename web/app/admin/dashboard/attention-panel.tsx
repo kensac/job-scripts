@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import {
   Btn,
@@ -119,19 +119,50 @@ function DripFeedAction({ host }: { host: string }) {
  */
 const WARNINGS_STEP = 15
 
-/** One open alert: the detector's message verbatim, then what and since when. */
-function AlertRow({ alert }: { alert: HealthAlert }) {
+/** How far back the API lists resolved alerts, and how many at most
+ *  (`recently_resolved` in src/api/routers/admin/health.py). */
+const RESOLVED_WINDOW = '7 days'
+const RESOLVED_LIMIT = 20
+
+/** Whether the resolved list is open, kept for the browser session. */
+const RESOLVED_OPEN_KEY = 'admin.attention.resolved-open'
+
+/** One alert: the detector's message verbatim, then what and since when.
+ *  A resolved one is muted and says when it cleared; its message is cut
+ *  to two lines, with the whole of it in the tooltip. */
+function AlertRow({
+  alert,
+  resolved = false,
+}: {
+  alert: HealthAlert
+  resolved?: boolean
+}) {
   const href = alert.subject
     ? subjectHref(alert.subject_kind, alert.subject)
     : null
   return (
     <li className="flex items-start gap-2.5 border-b border-[var(--x-hair)] px-4 py-2.5 last:border-0">
-      <Tag tone={alert.severity === 'critical' ? 'danger' : 'warn'}>
-        {alert.severity}
-      </Tag>
-      <span className="min-w-0 flex-1 text-sm text-[var(--x-ink)]">
-        {alert.message}
-        <span className="block text-xs text-[var(--x-ash)]">
+      {resolved ? (
+        <Tag tone="good">resolved</Tag>
+      ) : (
+        <Tag tone={alert.severity === 'critical' ? 'danger' : 'warn'}>
+          {alert.severity}
+        </Tag>
+      )}
+      <span
+        className={cn(
+          'min-w-0 flex-1 text-sm',
+          resolved ? 'text-[var(--x-slate)]' : 'text-[var(--x-ink)]',
+        )}
+      >
+        {resolved ? (
+          <span className="line-clamp-2 break-words" title={alert.message}>
+            {alert.message}
+          </span>
+        ) : (
+          alert.message
+        )}
+        <span className="block text-xs break-words text-[var(--x-ash)]">
           {humanize(alert.kind)}
           {/* Linked only where a page can select what the subject IS
               (`subject_kind` says which): a source opens on Sources, a
@@ -150,9 +181,21 @@ function AlertRow({ alert }: { alert: HealthAlert }) {
               )}
             </>
           )}
-          {alert.first_seen && ` · first seen ${fmtAgo(alert.first_seen)}`}
+          {resolved
+            ? alert.resolved_at && (
+                <>
+                  {' · resolved '}
+                  <time
+                    dateTime={alert.resolved_at}
+                    title={fmtDateTime(alert.resolved_at)}
+                  >
+                    {fmtAgo(alert.resolved_at)}
+                  </time>
+                </>
+              )
+            : alert.first_seen && ` · first seen ${fmtAgo(alert.first_seen)}`}
         </span>
-        {alert.kind === 'extraction_failing' && alert.subject && (
+        {!resolved && alert.kind === 'extraction_failing' && alert.subject && (
           <span className="mt-2 block">
             <DripFeedAction host={alert.subject} />
           </span>
@@ -163,34 +206,50 @@ function AlertRow({ alert }: { alert: HealthAlert }) {
 }
 
 /**
- * Warnings of one kind, folded to a single row. Detectors run per source, so
+ * Alerts of one kind, folded to a single row: open warnings, or the
+ * alerts of one kind that resolved. Detectors run per source, so
  * one upstream change opens dozens of alerts of the same kind (81
  * source_switched_off on production, 2026-11-29); listed flat they buried the
  * two critical ones. The row says what and how many; opening it lists them.
  */
-function WarningGroup({
+function AlertGroup({
   kind,
   alerts,
+  resolved = false,
 }: {
   kind: string
   alerts: HealthAlert[]
+  /** Resolved alerts of one kind, folded the same way. */
+  resolved?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  const listId = useId()
   const shown = useListWindow(alerts, WARNINGS_STEP)
-  const newest = alerts.reduce<string | null>(
-    (m, a) => (a.last_seen && (!m || a.last_seen > m) ? a.last_seen : m),
-    null,
-  )
+  const stamp = (a: HealthAlert) => (resolved ? a.resolved_at : a.last_seen)
+  const newest = alerts.reduce<string | null>((m, a) => {
+    const t = stamp(a)
+    return t && (!m || t > m) ? t : m
+  }, null)
   return (
     <li className="border-b border-[var(--x-hair)] last:border-0">
       <button
         type="button"
         aria-expanded={open}
+        aria-controls={listId}
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left hover:bg-[var(--x-wash)]"
       >
-        <Tag tone="warn">warning</Tag>
-        <span className="min-w-0 flex-1 text-sm text-[var(--x-ink)]">
+        {resolved ? (
+          <Tag tone="good">resolved</Tag>
+        ) : (
+          <Tag tone="warn">warning</Tag>
+        )}
+        <span
+          className={cn(
+            'min-w-0 flex-1 text-sm',
+            resolved ? 'text-[var(--x-slate)]' : 'text-[var(--x-ink)]',
+          )}
+        >
           {humanize(kind)}
           <span className="ml-2 text-[var(--x-slate)] tabular-nums">
             {fmtInt(alerts.length)}
@@ -203,7 +262,7 @@ function WarningGroup({
         </span>
         {newest && (
           <span className="hidden text-xs text-[var(--x-ash)] sm:inline">
-            last seen {fmtAgo(newest)}
+            {resolved ? 'last resolved' : 'last seen'} {fmtAgo(newest)}
           </span>
         )}
         <ChevronRight
@@ -215,16 +274,23 @@ function WarningGroup({
         />
       </button>
       {open && (
-        <div className="border-t border-[var(--x-hair)] bg-[var(--x-wash)]">
+        <div
+          id={listId}
+          className="border-t border-[var(--x-hair)] bg-[var(--x-wash)]"
+        >
           <ul>
             {shown.rows.map((a) => (
-              <AlertRow key={a.id ?? `${a.kind}-${a.subject}`} alert={a} />
+              <AlertRow
+                key={a.id ?? `${a.kind}-${a.subject}`}
+                alert={a}
+                resolved={resolved}
+              />
             ))}
           </ul>
           <ConnectionFooter
             list={shown}
             noun={`${humanize(kind).toLowerCase()} alerts`}
-            empty="None open."
+            empty={resolved ? 'None resolved.' : 'None open.'}
           />
         </div>
       )}
@@ -283,6 +349,21 @@ export function AttentionPanel({
   const [checking, setChecking] = useState(false)
   const [checkNote, setCheckNote] = useState<string | null>(null)
   const [resolvedOpen, setResolvedOpen] = useState(false)
+  const resolvedId = useId()
+  // Read after mount: the server render has no session to read.
+  useEffect(() => {
+    try {
+      setResolvedOpen(sessionStorage.getItem(RESOLVED_OPEN_KEY) === '1')
+    } catch {}
+  }, [])
+  const toggleResolved = useCallback(() => {
+    setResolvedOpen((was) => {
+      try {
+        sessionStorage.setItem(RESOLVED_OPEN_KEY, was ? '0' : '1')
+      } catch {}
+      return !was
+    })
+  }, [])
 
   const load = useCallback(() => {
     fetch(`${BASE_PATH}/admin/api/health`, { cache: 'no-store' })
@@ -329,6 +410,22 @@ export function AttentionPanel({
     return [...groups.entries()].sort(
       (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
     )
+  }, [health])
+
+  // Resolved alerts read like the open ones: a kind that cleared more than
+  // once folds to one row, newest first; one that cleared once is its row.
+  const resolvedRows = useMemo(() => {
+    const groups = new Map<string, HealthAlert[]>()
+    for (const a of health?.recently_resolved ?? []) {
+      groups.set(a.kind, [...(groups.get(a.kind) ?? []), a])
+    }
+    return [...groups.entries()]
+      .map(([kind, alerts]) => ({
+        kind,
+        alerts,
+        newest: alerts[0].resolved_at ?? '',
+      }))
+      .sort((a, b) => b.newest.localeCompare(a.newest))
   }, [health])
 
   type Inbox = { count: number; noun: [string, string]; href: string }
@@ -407,7 +504,7 @@ export function AttentionPanel({
                 <AlertRow key={a.id ?? `${a.kind}-${a.subject}`} alert={a} />
               ))}
               {warningGroups.map(([kind, alerts]) => (
-                <WarningGroup key={kind} kind={kind} alerts={alerts} />
+                <AlertGroup key={kind} kind={kind} alerts={alerts} />
               ))}
               {inbox.map((i) => (
                 <InboxRow key={i.href} {...i} />
@@ -422,25 +519,43 @@ export function AttentionPanel({
           <button
             type="button"
             aria-expanded={resolvedOpen}
-            className="w-full px-4 py-2 text-left text-xs text-[var(--x-ash)] hover:text-[var(--x-ink)]"
-            onClick={() => setResolvedOpen((v) => !v)}
+            aria-controls={resolvedId}
+            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[var(--x-slate)] hover:bg-[var(--x-wash)] hover:text-[var(--x-ink)]"
+            onClick={toggleResolved}
           >
-            {resolvedOpen ? 'Hide' : 'Show'} recently resolved
+            <ChevronRight
+              aria-hidden="true"
+              className={cn(
+                'h-4 w-4 shrink-0 text-[var(--x-ash)] transition-transform',
+                resolvedOpen && 'rotate-90',
+              )}
+              strokeWidth={1.5}
+            />
+            <span className="min-w-0 flex-1">
+              Resolved in the last {RESOLVED_WINDOW}
+              <span className="ml-2 text-[var(--x-ash)] tabular-nums">
+                {health.recently_resolved.length >= RESOLVED_LIMIT
+                  ? `latest ${fmtInt(RESOLVED_LIMIT)}`
+                  : fmtInt(health.recently_resolved.length)}
+              </span>
+            </span>
           </button>
           {resolvedOpen && (
-            <ul className="px-4 pb-2">
-              {health.recently_resolved.map((a) => (
-                <li
-                  key={a.id ?? `${a.kind}-${a.subject}`}
-                  className="py-1 text-xs text-[var(--x-slate)]"
-                >
-                  {a.message}
-                  <span className="text-[var(--x-ash)]">
-                    {' '}
-                    · resolved {fmtDateTime(a.resolved_at)}
-                  </span>
-                </li>
-              ))}
+            <ul
+              id={resolvedId}
+              className="border-t border-[var(--x-hair)] bg-[var(--x-wash)]"
+            >
+              {resolvedRows.map(({ kind, alerts }) =>
+                alerts.length === 1 ? (
+                  <AlertRow
+                    key={alerts[0].id ?? `${kind}-${alerts[0].subject}`}
+                    alert={alerts[0]}
+                    resolved
+                  />
+                ) : (
+                  <AlertGroup key={kind} kind={kind} alerts={alerts} resolved />
+                ),
+              )}
             </ul>
           )}
         </div>

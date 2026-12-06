@@ -8,10 +8,13 @@ import { type SsoProvider, ssoStartUrl } from '@/lib/identity/client'
 export function SsoButtons({
   providers,
   next,
+  invite,
   divided,
 }: {
   providers: SsoProvider[] | undefined
   next: string
+  /** The invitation the person followed here, if any. */
+  invite: string | null
   /** A rule under the buttons, when a password form follows. */
   divided: boolean
 }) {
@@ -28,7 +31,7 @@ export function SsoButtons({
       {providers.map((p) => (
         <a
           key={p.id}
-          href={ssoStartUrl(p, next)}
+          href={ssoStartUrl(p, next, invite)}
           className="inline-flex h-8 items-center justify-center rounded border border-[var(--x-line)] px-3 text-sm text-[var(--x-ink)] hover:bg-[var(--x-rail)] [@media(hover:none)]:h-9"
         >
           {t('continueWith', { provider: p.name })}

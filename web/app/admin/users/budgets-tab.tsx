@@ -69,18 +69,23 @@ export function BudgetsTab() {
 
   useEffect(load, [load])
 
+  /** Resolves whether the write was saved. */
   const save = useCallback(
-    (name: string, raw: string, allowedModels: string[] | null | undefined) => {
+    (
+      name: string,
+      raw: string,
+      allowedModels: string[] | null | undefined,
+    ): Promise<boolean> => {
       const trimmed = raw.trim()
       const budget = trimmed === '' ? null : Number(trimmed)
       if (budget !== null && (!Number.isInteger(budget) || budget < 0)) {
         toast(
           'Budget must be a whole number of tokens, or blank for unlimited.',
         )
-        return
+        return Promise.resolve(false)
       }
       setBusy(name)
-      fetch(`${BASE_PATH}/admin/api/group-budgets`, {
+      return fetch(`${BASE_PATH}/admin/api/group-budgets`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -107,8 +112,12 @@ export function BudgetsTab() {
             return next
           })
           load()
+          return true
         })
-        .catch((e: Error) => toast.error(e.message || 'could not save'))
+        .catch((e: Error) => {
+          toast.error(e.message || 'could not save')
+          return false
+        })
         .finally(() => setBusy(null))
     },
     [load],
@@ -122,14 +131,16 @@ export function BudgetsTab() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ group_name: name }),
       })
-        .then((r) =>
-          r.ok ? r.json() : Promise.reject(new Error(String(r.status))),
-        )
+        .then(async (r) => {
+          if (r.ok) return r.json()
+          const payload = (await r.json().catch(() => null)) as unknown
+          throw new Error(errorMessage(payload) ?? String(r.status))
+        })
         .then(() => {
           toast.success(`${name} no longer has owner-key access.`)
           load()
         })
-        .catch(() => toast.error('could not remove'))
+        .catch((e: Error) => toast.error(`could not remove: ${e.message}`))
         .finally(() => setBusy(null))
     },
     [load],
@@ -326,10 +337,20 @@ export function BudgetsTab() {
         />
         <Btn
           variant="outline"
-          disabled={!newName.trim() || busy !== null}
+          // Until the list is read, which names exist is unknown, and
+          // granting one that does would reset it (below).
+          disabled={!newName.trim() || busy !== null || groups === null}
           onClick={() => {
-            save(newName.trim(), '', null)
-            setNewName('')
+            const name = newName.trim()
+            // The write is an upsert: granting a group that has access
+            // would put it back to unlimited on the default models.
+            if (groups?.some((g) => g.group_name === name)) {
+              toast.error(`${name} already has access; change it in its row.`)
+              return
+            }
+            void save(name, '', null).then((ok) => {
+              if (ok) setNewName('')
+            })
           }}
         >
           <Plus className="h-3.5 w-3.5" strokeWidth={1.5} /> Grant access

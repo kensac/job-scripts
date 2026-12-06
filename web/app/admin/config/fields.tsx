@@ -167,7 +167,8 @@ export function InlineControl({
   control: Control
   value: unknown
   busy: boolean
-  onSave: (value: unknown) => void
+  /** Resolves whether the write was saved. */
+  onSave: (value: unknown) => Promise<boolean>
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [adding, setAdding] = useState('')
@@ -240,8 +241,10 @@ export function InlineControl({
             if (e.key !== 'Enter') return
             const v = adding.trim()
             if (!v || items.includes(v)) return
-            onSave([...items, v])
-            setAdding('')
+            // Cleared once saved, so a refusal leaves it to fix.
+            void onSave([...items, v]).then((ok) => {
+              if (ok) setAdding('')
+            })
           }}
         />
       </span>
@@ -276,15 +279,20 @@ export function InlineControl({
               disabled={busy}
               onClick={() => {
                 const trimmed = (draft ?? '').trim()
-                const parsed = Number(trimmed)
-                onSave(
-                  control === 'number' &&
-                    trimmed !== '' &&
-                    Number.isFinite(parsed)
-                    ? parsed
-                    : trimmed,
-                )
-                setDraft(null)
+                let next: unknown = trimmed
+                if (control === 'number') {
+                  const parsed = wholeNumber(trimmed)
+                  if (parsed === null) {
+                    toast.error(`${humanize(k)} takes a whole number`)
+                    return
+                  }
+                  next = parsed
+                }
+                // The draft stays until the write is confirmed, so a
+                // refusal leaves the typed value to fix and retry.
+                void onSave(next).then((ok) => {
+                  if (ok) setDraft(null)
+                })
               }}
             >
               <Save className="h-3.5 w-3.5" strokeWidth={1.5} /> Save
@@ -307,6 +315,13 @@ export function InlineControl({
   )
 }
 
+/** A typed whole number, or null for anything else ("", "1.5", "abc"). */
+function wholeNumber(raw: string): number | null {
+  if (!/^-?\d+$/.test(raw)) return null
+  const n = Number(raw)
+  return Number.isSafeInteger(n) ? n : null
+}
+
 /* --------------------------------------------------------- the editor */
 
 /** The expanded editor for the four tall controls, rendered under the row
@@ -314,12 +329,14 @@ export function InlineControl({
  *  layout and a rate table need. */
 export function ExpandedEditor({
   k,
+  def,
   control,
   value,
   busy,
   onSave,
 }: {
   k: string
+  def: ConfigKeyDef
   control: Control
   value: unknown
   busy: boolean
@@ -331,7 +348,15 @@ export function ExpandedEditor({
   }
   if (control === 'table') {
     const entries = isRecord(value) ? Object.entries(value) : []
-    return <TableEditor k={k} entries={entries} busy={busy} onSave={onSave} />
+    return (
+      <TableEditor
+        k={k}
+        hosts={(def.kind ?? 'hosts') === 'hosts'}
+        entries={entries}
+        busy={busy}
+        onSave={onSave}
+      />
+    )
   }
   return (
     <TextEditor
@@ -426,34 +451,43 @@ function TextEditor({
   )
 }
 
-/** String keys to whole numbers (host rates, host paces), written whole. */
+/** String keys to values, written whole: host rates and paces, or a
+ *  prompt hash's screen. */
 function TableEditor({
   k,
+  hosts,
   entries,
   busy,
   onSave,
 }: {
   k: string
+  /** A host table, whose every value is a positive whole number. */
+  hosts: boolean
   entries: Array<[string, unknown]>
   busy: boolean
-  onSave: (value: unknown) => void
+  onSave: (value: unknown) => Promise<boolean>
 }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [newKey, setNewKey] = useState('')
   const [newVal, setNewVal] = useState('')
-  const build = (over: Array<[string, unknown]>): Record<string, unknown> => {
-    const out: Record<string, unknown> = {}
-    for (const [key, v] of over) {
-      const draft = drafts[key]
-      if (draft === undefined) {
-        out[key] = v
-        continue
-      }
-      const parsed = Number(draft.trim())
-      out[key] =
-        draft.trim() !== '' && Number.isFinite(parsed) ? parsed : draft.trim()
+  // A host table's value is the API's PositiveInt, checked strictly, so
+  // "12" as text is refused; any other table's is the text typed.
+  const parse = (key: string, raw: string): unknown => {
+    if (!hosts) return raw.trim()
+    const n = wholeNumber(raw.trim())
+    if (n === null || n < 1) {
+      toast.error(`${key} takes a whole number above zero`)
+      return undefined
     }
-    return out
+    return n
+  }
+  const stored = (over: Array<[string, unknown]>) => Object.fromEntries(over)
+  // Remove and Add write the stored values with their one change; a value
+  // typed into another row is not saved by them, it waits for its own Save.
+  const write = (value: Record<string, unknown>, after: () => void) => {
+    void onSave(value).then((ok) => {
+      if (ok) after()
+    })
   }
   return (
     <div>
@@ -466,7 +500,7 @@ function TableEditor({
             <Input
               aria-label={`Value for ${key}`}
               className="w-20 text-right tabular-nums"
-              inputMode="numeric"
+              inputMode={hosts ? 'numeric' : undefined}
               value={drafts[key] ?? String(v)}
               onChange={(e) =>
                 setDrafts((prev) => ({ ...prev, [key]: e.target.value }))
@@ -478,7 +512,13 @@ function TableEditor({
               confirm="Remove?"
               disabled={busy}
               onConfirm={() =>
-                onSave(build(entries.filter(([x]) => x !== key)))
+                write(stored(entries.filter(([x]) => x !== key)), () =>
+                  setDrafts((prev) =>
+                    Object.fromEntries(
+                      Object.entries(prev).filter(([x]) => x !== key),
+                    ),
+                  ),
+                )
               }
             >
               Remove
@@ -500,17 +540,21 @@ function TableEditor({
         <Input
           aria-label={`Value for the new ${humanize(k)} key`}
           className="w-20 text-right tabular-nums"
-          inputMode="numeric"
-          placeholder="12"
+          inputMode={hosts ? 'numeric' : undefined}
+          placeholder={hosts ? '12' : undefined}
           value={newVal}
           onChange={(e) => setNewVal(e.target.value)}
         />
         <Btn
           disabled={busy || !newKey.trim() || !newVal.trim()}
           onClick={() => {
-            onSave(build([...entries, [newKey.trim().toLowerCase(), newVal]]))
-            setNewKey('')
-            setNewVal('')
+            const key = newKey.trim().toLowerCase()
+            const parsed = parse(key, newVal)
+            if (parsed === undefined) return
+            write(stored([...entries, [key, parsed]]), () => {
+              setNewKey('')
+              setNewVal('')
+            })
           }}
         >
           Add
@@ -519,7 +563,15 @@ function TableEditor({
           <Btn
             variant="primary"
             disabled={busy || Object.keys(drafts).length === 0}
-            onClick={() => onSave(build(entries))}
+            onClick={() => {
+              const out = stored(entries)
+              for (const [key, raw] of Object.entries(drafts)) {
+                const parsed = parse(key, raw)
+                if (parsed === undefined) return
+                out[key] = parsed
+              }
+              write(out, () => setDrafts({}))
+            }}
           >
             <Save className="h-3.5 w-3.5" strokeWidth={1.5} /> Save values
           </Btn>

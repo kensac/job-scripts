@@ -262,8 +262,15 @@ function FlowChart({
     return (
       <g
         onClick={() => onSelect(props.index)}
-        className="cursor-pointer"
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return
+          e.preventDefault()
+          onSelect(props.index)
+        }}
+        tabIndex={0}
+        className="cursor-pointer outline-none focus-visible:[&>rect]:stroke-[var(--x-ink)]"
         role="button"
+        aria-pressed={active}
         aria-label={`${n.name}: ${fmtInt(n.count)}`}
       >
         <rect
@@ -474,9 +481,9 @@ export default function DataFlowPage() {
   // for people, the public boards come second.
   const userId = boardParam?.startsWith('u:') ? boardParam.slice(2) : null
   const target = userId
-    ? `&user_id=${userId}`
+    ? `&user_id=${encodeURIComponent(userId)}`
     : boardParam && boardParam !== 'all'
-      ? `&board_id=${boardParam}`
+      ? `&board_id=${encodeURIComponent(boardParam)}`
       : ''
   const url = `${BASE_PATH}/admin/api/data-flow?hours=${hours}${target}`
   const parse = useCallback((payload: unknown) => payload as DataFlow, [])
@@ -579,7 +586,11 @@ export default function DataFlowPage() {
             </LedgerHead>
             <tbody>
               {data.boards.map((b) => (
-                <Tr key={b.id} onClick={() => set('board', String(b.id))}>
+                <Tr
+                  key={b.id}
+                  onOpen={() => set('board', String(b.id))}
+                  label={`Show ${b.name}'s gates`}
+                >
                   <Td className="text-[var(--x-ink)]">
                     {b.name}{' '}
                     {!b.published && <Tag tone="quiet">unpublished</Tag>}

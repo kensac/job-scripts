@@ -30,7 +30,7 @@ export function SignInForm() {
       ? loaded.providers?.find((p) => p.id === loaded.auto_redirect)
       : undefined
   useEffect(() => {
-    if (autoTo) window.location.replace(ssoStartUrl(autoTo, next))
+    if (autoTo) window.location.replace(ssoStartUrl(autoTo, next, null))
   }, [autoTo, next])
 
   if (loaded?.first_run) {
@@ -61,6 +61,7 @@ export function SignInForm() {
       <SsoButtons
         providers={loaded?.providers}
         next={next}
+        invite={null}
         divided={passwords}
       />
       {passwords && (

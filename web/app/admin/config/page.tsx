@@ -348,6 +348,7 @@ export default function ConfigPage() {
                         <div className="mt-3">
                           <ExpandedEditor
                             k={row.k}
+                            def={row.def}
                             control={row.control}
                             value={row.value}
                             busy={busyKey === row.k}
