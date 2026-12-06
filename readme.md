@@ -81,9 +81,10 @@ Import, classify, match, derive
 pipeline").
 
 - **Import**: `sync_gmail` reads each connected Gmail mailbox over OAuth
-  ([src/api/oauth/](src/api/oauth/)), and `import_archive` streams a Gmail
-  mbox or Outlook .olm export ([src/core/mail/importer/](src/core/mail/importer/)).
-  Both go through [src/tasks/mail/sync.py](src/tasks/mail/sync.py).
+  ([src/api/oauth/](src/api/oauth/), [src/tasks/mail/sync.py](src/tasks/mail/sync.py)).
+  `python -m api.mail.archive_import` streams a Gmail mbox or Outlook .olm
+  export from the command line ([src/api/mail/archive_import.py](src/api/mail/archive_import.py),
+  [src/core/mail/importer/](src/core/mail/importer/)).
   `sync_imap` reads any other mailbox over IMAP with an app password
   ([src/api/mail/imap.py](src/api/mail/imap.py),
   [src/tasks/mail/imap_sync.py](src/tasks/mail/imap_sync.py)). Every source
