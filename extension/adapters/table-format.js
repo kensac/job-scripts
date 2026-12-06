@@ -46,9 +46,11 @@
 //              closes an entry editor; `fields` maps a row key (school,
 //              degree, field, gpa, company, title, location, description,
 //              start, end, current) to a selector, or to {control, date,
-//              picker} where date is a format such as "MM/YYYY", or to a
-//              list of these when the value takes more than one control (a
-//              month list and a year box)
+//              picker, shown} where date is a format such as "MM/YYYY" and
+//              `shown` is where the entry shows the value when the control
+//              does not (a list that empties its box once it takes a pick),
+//              or to a list of these when the value takes more than one
+//              control (a month list and a year box)
 //   questions  [{box, label, control, choices, choice_label, picker,
 //              required}]: one element per custom question (`box`), its
 //              label, its control or its radio and checkbox inputs, and the
@@ -123,7 +125,8 @@ export function tableProblems(table) {
   for (const e of table.entries || []) {
     for (const spec of Object.values(e?.fields || {}).flat()) {
       if (typeof spec !== "object") continue;
-      only(spec, ["control", "date", "picker"], `${e?.fact} field`);
+      only(spec, ["control", "date", "picker", "shown"], `${e?.fact} field`);
+      need(spec?.shown === undefined || isText(spec.shown), `${e?.fact} field shown is a selector`);
       picker(spec?.picker, `${e?.fact} field`);
     }
   }
