@@ -1,0 +1,81 @@
+{
+  "system": "breezyhr",
+  "label": "Breezy HR",
+  "pages": ["https://*.breezy.hr/p/*"],
+  "marks": [["form[name=\"form\"] input#main-attachment[name=\"cResume\"]"]],
+  "form": "form[name=\"form\"]:has(input#main-attachment)",
+  "apply": "a.apply[href$=\"/apply\"]",
+  "facts": [
+    { "fact": "resume", "control": "input#main-attachment[name=\"cResume\"]", "busy": "[ng-if=\"uploadingResume\"]" },
+    { "fact": "full_name", "control": "input[name=\"cName\"]" },
+    { "fact": "email", "control": "input[name=\"cEmail\"]" },
+    { "fact": "phone", "control": "input[name=\"cPhoneNumber\"]" },
+    { "fact": "consent", "control": "input[type=\"checkbox\"][name=\"smsConsent\"]" },
+    { "fact": "address", "control": "input#fullAddress[name=\"cAddress\"]" },
+    { "fact": "desired_salary", "control": "input[name=\"cSalary\"]" },
+    { "fact": "ethnicity", "choices": "input[type=\"radio\"][name=\"race_ethnicity\"]", "choice_label": "label" },
+    { "fact": "gender", "choices": "input[type=\"radio\"][name=\"gender\"]", "choice_label": "label" },
+    { "fact": "veteran", "choices": "input[type=\"radio\"][name=\"eeoc.veteran_status\"]", "choice_label": "label" },
+    { "fact": "consent", "control": "input[type=\"checkbox\"][name=\"gdprAgreement\"]" },
+    { "fact": "consent", "control": "input[type=\"checkbox\"][name=\"ccpaAgreement\"]" }
+  ],
+  "entries": [
+    {
+      "fact": "experience",
+      "list": "li.experience[ng-repeat^=\"candidatePosition \"]",
+      "add": "a[ng-click*=\"addPosition()\"]",
+      "fields": {
+        "company": "input[ng-model=\"candidatePosition.company_name\"]",
+        "title": "input[ng-model=\"candidatePosition.title\"]",
+        "description": "textarea[ng-model=\"candidatePosition.summary\"]",
+        "start": { "control": "input[type=\"date\"][ng-model=\"candidatePosition.date_start\"]", "date": "YYYY-MM-DD" },
+        "end": { "control": "input[type=\"date\"][ng-model=\"candidatePosition.date_end\"]", "date": "YYYY-MM-DD" }
+      }
+    },
+    {
+      "fact": "education",
+      "list": "li.experience[ng-repeat^=\"candidateSchool \"]",
+      "add": "a[ng-click*=\"addEducation()\"]",
+      "fields": {
+        "school": "input[ng-model=\"candidateSchool.school_name\"]",
+        "field": "input[ng-model=\"candidateSchool.field_of_study\"]",
+        "start": { "control": "input[type=\"date\"][ng-model=\"candidateSchool.date_start\"]", "date": "YYYY-MM-DD" },
+        "end": { "control": "input[type=\"date\"][ng-model=\"candidateSchool.date_end\"]", "date": "YYYY-MM-DD" }
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": ".preferred-location",
+      "label": "h3",
+      "control": "select[name=\"cLocation\"]"
+    },
+    {
+      "box": "div.section:has(> textarea[name=\"cSummary\"])",
+      "label": ".section-header:has(+ textarea[name=\"cSummary\"]) h3",
+      "control": "textarea[name=\"cSummary\"]"
+    },
+    {
+      "box": "div.section:has(> textarea[name=\"cCoverLetter\"])",
+      "label": ".section-header h3",
+      "control": "textarea[name=\"cCoverLetter\"]"
+    },
+    {
+      "box": "li.question:not(:has(.referencecheck, .video-response))",
+      "label": "h3",
+      "control": "select, textarea, input[type=\"text\"], input[type=\"date\"], input[type=\"number\"], input[type=\"email\"], input[type=\"tel\"], input[type=\"file\"]",
+      "required": "h3 > .required:not(.ng-hide)"
+    },
+    {
+      "box": "li.question:not(:has(.referencecheck, .video-response))",
+      "label": "h3",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]",
+      "choice_label": "label, span",
+      "required": "h3 > .required:not(.ng-hide)"
+    }
+  ],
+  "next": "button[ng-click=\"nextSection()\"]",
+  "submit": "button[ng-click=\"apply()\"], form[ng-submit=\"apply()\"] button[type=\"submit\"]",
+  "done": [".confirmation-container[ng-show=\"applied\"]:not(.ng-hide)"],
+  "blank": "option[value^=\"? \"]"
+}
