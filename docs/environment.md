@@ -31,7 +31,8 @@ Required.
 | Name | Required | Default | Description |
 |---|---|---|---|
 | `JOBTRACKER_SERVICE_TOKEN` | No | none | The token an identity proxy in front of the api sends as `X-Service-Token` with the `X-User-*` headers of the person signed in. Unset, every request that identifies a person by those headers is refused. `openssl rand -hex 32` makes one. |
-| `JOBTRACKER_ADMIN_GROUPS` | No | a built-in group name | Comma-separated identity groups whose members are administrators. Set it to your own administrators' group. |
+| `JOBTRACKER_ADMIN_GROUPS` | No | `jobtracker-admins` | Comma-separated identity groups whose members are administrators. Set it to the group your identity provider sends for them. |
+| `JOBTRACKER_INTERNAL_GROUPS` | No | none | Comma-separated identity groups that get in while signups are closed and are seeded a weekly token budget on the instance's own keys. |
 | `JOBTRACKER_OWNER_KEY_MODELS` | No | `gpt-5-nano,gpt-5-mini,gpt-6-luna` | Comma-separated models a person on a budgeted tier may run on the instance's own keys. |
 
 ### Model providers
@@ -97,7 +98,7 @@ can). A directory serves one machine; a fleet of several hosts needs a bucket.
 | `SMTP_USER` | No | none | Its user name. |
 | `SMTP_PASS` | No | none | Its password. |
 | `JOBTRACKER_MAIL_FROM` | No | none | The From address of outgoing mail, an address your SMTP server may send as. Unset, the instance sends no mail. |
-| `JOBTRACKER_PUBLIC_URL` | No | none | The URL the web app is served from: an origin, plus its base path if any, such as `https://jobs.example.com`. Mail links and the Gmail OAuth callback (`<url>/settings/gmail/callback`, which you register on the Google client) are paths under it. Unset, no digests are sent and Gmail cannot be connected. A value that is not an absolute http(s) URL stops the process at start. |
+| `JOBTRACKER_PUBLIC_URL` | No | none | The URL the web app is served from: an origin, plus its base path if any, such as `https://jobs.example.com`. Mail links and the Gmail OAuth callback (`<url>/settings/gmail/callback`, which you register on the Google client) are paths under it, and a signed-in write must come from its origin or carry the session's CSRF token. Unset, no digests are sent and Gmail cannot be connected. A value that is not an absolute http(s) URL stops the process at start. |
 | `GOOGLE_OAUTH_CLIENT_ID` | No | none | The Google OAuth client a person connects Gmail through. Unset, connecting Gmail is refused. |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | No | none | Its secret. |
 | `JOBTRACKER_MAIL_IMPORT_FLUSH` | No | `500` | Messages a mail archive import reads before writing them, which bounds its memory. |
