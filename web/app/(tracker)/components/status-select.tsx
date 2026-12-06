@@ -2,7 +2,7 @@
 
 import { ChevronDown } from 'lucide-react'
 import { jobStatusTone } from '@/lib/jobs/tracker/status-tones'
-import { JOB_STATUSES, type JobStatus } from '@/lib/jobs/tracker/types'
+import { JOB_STATUSES } from '@/lib/jobs/tracker/types'
 
 // The predicate reads the served status registry (lib/jobs/tracker/
 // status-meta); re-exported here because every board surface imports it
@@ -24,7 +24,7 @@ export function StatusSelect({
   value: string | null
   /** Options beyond the canon (server adds anything already in use). */
   statuses?: string[]
-  onChange: (next: JobStatus | null) => void
+  onChange: (next: string | null) => void
   className?: string
 }) {
   const opts = statuses ?? [...JOB_STATUSES]
@@ -44,7 +44,7 @@ export function StatusSelect({
         // before React's bubbled events, so a bubble-phase stop was too
         // late and opening the menu also selected the row.
         onClickCapture={(e) => e.stopPropagation()}
-        onChange={(e) => onChange((e.target.value || null) as JobStatus | null)}
+        onChange={(e) => onChange(e.target.value || null)}
         className={`max-w-full cursor-pointer appearance-none truncate rounded px-1.5 py-px text-xs outline-none ${jobStatusTone(value)} ${className ?? ''}`}
         style={{ width: `calc(${(value ?? 'Not Applied').length}ch + 1.6em)` }}
       >

@@ -31,17 +31,6 @@ export function PostingFacts({ job }: { job: JobDetail['job'] }) {
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--x-slate)]">
         <span className="font-mono">{job.source}</span>
-        {/* Named systems only: the API folds every bare employer host
-          into "other", and a chip saying so beside the source name
-          adds nothing. The ATS column and filter still carry it. */}
-        {job.ats && job.ats !== 'other' && (
-          <span
-            className="rounded border border-[var(--x-hair)] px-1.5 py-px font-mono text-[11px]"
-            title="The applicant tracking system behind the posting"
-          >
-            {job.ats}
-          </span>
-        )}
         {job.locations.length > 0 && <span>{job.locations.join('; ')}</span>}
         {job.date_posted && (
           <span className="tabular-nums">

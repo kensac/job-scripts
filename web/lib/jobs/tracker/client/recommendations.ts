@@ -1,11 +1,7 @@
 'use client'
 
-import type {
-  Recommendation,
-  RecommendationsPage,
-  SimilarPostingsPage,
-} from '../types'
-import { call, toArray } from './request'
+import type { RecommendationsPage, SimilarPostingsPage } from '../types'
+import { api, data } from './request'
 
 /**
  * A connection page request: the cursor to read after, null for the first
@@ -16,52 +12,42 @@ export interface PageRequest {
   first?: number
 }
 
-function query({ after }: PageRequest): string {
-  return after ? `?${new URLSearchParams({ after })}` : ''
-}
-
 /**
  * The person's recent postings they have not touched, best match first
  * (admin-only). A 400 INVALID_CURSOR means the ranking was recomputed since
  * the cursor was minted, or it was read under the other `keptOnly`: the
  * caller restarts from the first page.
  */
-export async function listRecommendations(
+export function listRecommendations(
   page: PageRequest,
-  /** Only postings every enabled filter kept. A cursor belongs to the
-   *  setting it was read under; the other setting refuses it. */
   keptOnly: boolean,
 ): Promise<RecommendationsPage> {
-  const q = new URLSearchParams()
-  if (page.after) q.set('after', page.after)
-  if (page.first) q.set('first', String(page.first))
-  if (keptOnly) q.set('kept_only', 'true')
-  const qs = q.toString()
-  const r = await call<RecommendationsPage>(
-    'GET',
-    `/user/recommendations${qs ? `?${qs}` : ''}`,
+  return data(
+    api.GET('/v1/user/recommendations', {
+      params: {
+        query: {
+          after: page.after ?? undefined,
+          first: page.first || undefined,
+          kept_only: keptOnly || undefined,
+        },
+      },
+    }),
   )
-  // copies is never missing on a row: an API from before it was folded
-  // server-side sends none, and the row then lists no copies.
-  return {
-    ...r,
-    nodes: toArray<Recommendation>(r.nodes).map((n) => ({
-      ...n,
-      copies: toArray(n.copies),
-    })),
-  }
 }
 
 /** The person's recent postings nearest to one posting (admin-only). */
-export async function listSimilarPostings(
+export function listSimilarPostings(
   jobId: number,
   page: PageRequest,
 ): Promise<SimilarPostingsPage> {
-  const r = await call<SimilarPostingsPage>(
-    'GET',
-    `/user/jobs/${jobId}/similar${query(page)}`,
+  return data(
+    api.GET('/v1/user/jobs/{job_id}/similar', {
+      params: {
+        path: { job_id: jobId },
+        query: { after: page.after ?? undefined },
+      },
+    }),
   )
-  return { ...r, nodes: toArray(r.nodes) }
 }
 
 /**
@@ -74,5 +60,5 @@ export function rebuildRecommendations(): Promise<{
   task_id: number
   training: boolean
 }> {
-  return call('POST', '/user/recommendations/rebuild')
+  return data(api.POST('/v1/user/recommendations/rebuild'))
 }

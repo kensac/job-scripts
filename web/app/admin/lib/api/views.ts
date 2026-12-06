@@ -1,20 +1,14 @@
-import { adminFetch, toArray } from './client'
+import type { Schema } from '@jobtracker/api-client'
+import { adminApi, data } from './client'
 
 // ---- Saved views (per admin user, the tracker's /user/views rows) ------
 
-export interface AdminViewRow {
-  id: string | number
-  page: string
-  name: string
-  state: unknown
-  is_default: boolean
-  position?: number
-}
+export type AdminViewRow = Schema<'View'>
+
 export function listAdminViews(page: string): Promise<AdminViewRow[]> {
-  return adminFetch<{ views?: unknown }>(
-    'GET',
-    `/user/views?page=${encodeURIComponent(page)}`,
-  ).then((r) => toArray<AdminViewRow>(r?.views))
+  return data(
+    adminApi().GET('/v1/user/views', { params: { query: { page } } }),
+  ).then((r) => r.views)
 }
 export function createAdminView(body: {
   page: string
@@ -22,14 +16,37 @@ export function createAdminView(body: {
   state: unknown
   is_default?: boolean
 }): Promise<AdminViewRow> {
-  return adminFetch('POST', '/user/views', body)
+  return data(
+    adminApi().POST('/v1/user/views', {
+      body: {
+        page: body.page,
+        name: body.name,
+        state: body.state as Record<string, unknown>,
+        is_default: body.is_default ?? false,
+      },
+    }),
+  )
 }
 export function updateAdminView(
   id: string,
-  patch: Record<string, unknown>,
-): Promise<unknown> {
-  return adminFetch('PATCH', `/user/views/${encodeURIComponent(id)}`, patch)
+  patch: Partial<{
+    name: string
+    state: unknown
+    is_default: boolean
+    position: number
+  }>,
+): Promise<AdminViewRow> {
+  return data(
+    adminApi().PATCH('/v1/user/views/{view_id}', {
+      params: { path: { view_id: Number(id) } },
+      body: { ...patch, state: patch.state as Record<string, unknown> },
+    }),
+  )
 }
-export function deleteAdminView(id: string): Promise<unknown> {
-  return adminFetch('DELETE', `/user/views/${encodeURIComponent(id)}`)
+export function deleteAdminView(id: string): Promise<Schema<'ViewDeleted'>> {
+  return data(
+    adminApi().DELETE('/v1/user/views/{view_id}', {
+      params: { path: { view_id: Number(id) } },
+    }),
+  )
 }

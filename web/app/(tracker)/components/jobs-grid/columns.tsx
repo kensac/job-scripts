@@ -6,7 +6,7 @@ import { ExtLink, labelType, quietLink } from '@/app/admin/ui/kit'
 import { fmtCompYearly, fmtDate } from '@/app/admin/lib/format'
 import { formatDate } from '@/lib/date'
 import { postingState } from '@/lib/jobs/tracker/posting-state'
-import type { JobPatch, JobRow, JobStatus } from '@/lib/jobs/tracker/types'
+import type { JobPatch, JobRow } from '@/lib/jobs/tracker/types'
 import { cn } from '@/lib/utils'
 import { StatusSelect } from '../status-select'
 
@@ -76,7 +76,7 @@ function StatusCell(
   },
 ) {
   if (!props.data) return SKELETON
-  const value = (props.value ?? null) as JobStatus | null
+  const value = props.value ?? null
   return (
     <StatusSelect
       value={value}

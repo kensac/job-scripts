@@ -144,7 +144,9 @@ async function send(
  * the contract fails to compile.
  */
 export const api: ApiClient = createApiClient({
-  baseUrl: `${BASE_PATH}/api`,
+  // Absolute, from the page's own origin: a Request takes no relative URL
+  // outside a document. Only a browser calls this client ('use client').
+  baseUrl: `${typeof window === 'undefined' ? '' : window.location.origin}${BASE_PATH}/api`,
   credentials: { kind: 'cookie' },
   fetch: trackerFetch,
 })

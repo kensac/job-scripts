@@ -34,7 +34,11 @@ export function SourceRequestPanel({
     }
     createSourceRequest(url, requestNote.trim() || undefined)
       .then((r) => {
-        setRequests((prev) => [r, ...prev])
+        setRequests((prev) => [
+          // Just filed: nothing has resolved it yet.
+          { ...r, resolution_note: null, resolved_at: null },
+          ...prev,
+        ])
         setRequestUrl('')
         setRequestNote('')
         toast.success('Request sent. You will see the outcome here.')

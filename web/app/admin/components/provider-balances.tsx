@@ -39,7 +39,7 @@ const UNKNOWN: Record<string, string> = {
 
 type Headroom = ProviderBalance['headrooms'][number]
 
-function day(iso: string | null): string {
+function day(iso: string | null | undefined): string {
   return iso ? fmtDayLocal(iso) : '?'
 }
 
@@ -59,7 +59,7 @@ function HeadroomMetric({ h }: { h: Headroom }) {
     )
   }
   const runway =
-    h.runway_days === null
+    h.runway_days == null
       ? 'no spend in the last 7 days'
       : `${h.runway_days.toFixed(1)} days at the last 7 days' rate`
   const ends = h.ends_on

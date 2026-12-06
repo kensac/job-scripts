@@ -1,38 +1,45 @@
-import { adminFetch, filterableEcho, num, optNum, toArray } from './client'
+import type { Schema } from '@jobtracker/api-client'
+import {
+  adminApi,
+  adminFetch,
+  data,
+  filterableEcho,
+  num,
+  optNum,
+  toArray,
+} from './client'
 
-export interface AdminFilterPreset {
-  id: string
-  name: string
-  description: string
-  prompt: string
-  on_ambiguous: string
-  fail_closed: boolean
-  active: boolean
-}
+export type AdminFilterPreset = Schema<'FilterPreset'>
+type PresetFields = Omit<AdminFilterPreset, 'id' | 'created_at' | 'updated_at'>
 
-export async function listFilterPresetsAdmin(): Promise<AdminFilterPreset[]> {
-  const r = await adminFetch<{ presets: AdminFilterPreset[] }>(
-    'GET',
-    '/admin/filter-presets',
-  )
-  return toArray(r?.presets)
+export function listFilterPresetsAdmin(): Promise<AdminFilterPreset[]> {
+  return data(adminApi().GET('/v1/admin/filter-presets')).then((r) => r.presets)
 }
 
 export function createFilterPreset(
-  preset: Omit<AdminFilterPreset, 'id'>,
+  preset: PresetFields,
 ): Promise<AdminFilterPreset> {
-  return adminFetch('POST', '/admin/filter-presets', preset)
+  return data(adminApi().POST('/v1/admin/filter-presets', { body: preset }))
 }
 
 export function updateFilterPreset(
-  id: string,
-  patch: Partial<Omit<AdminFilterPreset, 'id'>>,
+  id: string | number,
+  patch: Partial<PresetFields>,
 ): Promise<AdminFilterPreset> {
-  return adminFetch('PATCH', `/admin/filter-presets/${id}`, patch)
+  return data(
+    adminApi().PATCH('/v1/admin/filter-presets/{preset_id}', {
+      params: { path: { preset_id: Number(id) } },
+      body: patch,
+    }),
+  )
 }
 
-export function deleteFilterPreset(id: string): Promise<void> {
-  return adminFetch('DELETE', `/admin/filter-presets/${id}`)
+export async function deleteFilterPreset(id: string | number): Promise<void> {
+  await data(
+    adminApi().DELETE('/v1/admin/filter-presets/{preset_id}', {
+      params: { path: { preset_id: Number(id) } },
+    }),
+  )
 }
 
 /* ------------------------------------------------- filter insight */

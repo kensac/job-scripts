@@ -38,7 +38,6 @@ import { TrackerApiError } from '@/lib/jobs/tracker/types'
 import type {
   ConnectionPageInfo,
   JobPatch,
-  JobStatus,
   Recommendation,
   RecommendationCopy,
   RecommendationsPage,
@@ -567,7 +566,7 @@ export default function ForYouPage() {
       try {
         // Served, not chosen: the board's own status writes cast the same way.
         const res = await patchJob(String(rec.job_id), {
-          status: status as JobStatus,
+          status: status,
         })
         const dated =
           status === applied ? res.autofilled?.date_applied : undefined

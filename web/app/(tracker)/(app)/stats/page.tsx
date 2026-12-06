@@ -110,14 +110,14 @@ function boardHref(statuses: string[]): string {
 function WeeklyChart({
   data,
 }: {
-  data: Array<{ week: string; count: number }>
+  data: Array<{ week: string; applied: number }>
 }) {
   const [hover, setHover] = useState<number | null>(null)
   const filled = useMemo(() => {
     const byTime = new Map<number, number>()
     for (const d of data) {
       const t = Date.parse(`${d.week.slice(0, 10)}T00:00:00Z`)
-      if (!Number.isNaN(t)) byTime.set(t, (byTime.get(t) ?? 0) + d.count)
+      if (!Number.isNaN(t)) byTime.set(t, (byTime.get(t) ?? 0) + d.applied)
     }
     if (byTime.size === 0) return []
     const times = [...byTime.keys()].sort((a, b) => a - b)
@@ -329,8 +329,8 @@ export default function StatsPage() {
     if (!stats) return null
     const weekStart = currentWeekStart()
     const findWeek = (week: string) =>
-      stats.applied_by_week.find((w) => w.week.slice(0, 10) === week)?.count ??
-      0
+      stats.applied_by_week.find((w) => w.week.slice(0, 10) === week)
+        ?.applied ?? 0
     const lastWeekStart = new Date(
       Date.parse(`${weekStart}T00:00:00Z`) - WEEK_MS,
     )

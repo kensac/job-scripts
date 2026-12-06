@@ -197,6 +197,12 @@ function TaskDetail({
   const [picked, setPicked] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
+  // The server's word that the pick costs well over the current model: its
+  // figures, and the model they are about, until the person confirms.
+  const [costly, setCostly] = useState<{
+    model: string
+    message: string
+  } | null>(null)
   const [history, setHistory] = useState<TaskModelChange[] | null>(null)
   const [historyFailed, setHistoryFailed] = useState(false)
 
@@ -217,22 +223,27 @@ function TaskDetail({
       .catch(() => setHistoryFailed(true))
   }, [task.purpose])
 
-  const commit = async (model: string | null) => {
+  const commit = async (model: string | null, acknowledgeCost = false) => {
     setBusy(true)
     setFailed(null)
+    setCostly(null)
     try {
       const r = await fetch(
         `${BASE_PATH}/admin/api/task-models/${encodeURIComponent(task.purpose)}`,
         {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ model }),
+          body: JSON.stringify({ model, acknowledge_cost: acknowledgeCost }),
         },
       )
       if (!r.ok) {
         const d = (await r.json().catch(() => null)) as {
-          error?: { message?: string }
+          error?: { code?: string; message?: string }
         } | null
+        if (d?.error?.code === 'COST_ACKNOWLEDGEMENT_REQUIRED' && model) {
+          setCostly({ model, message: d.error.message ?? '' })
+          return
+        }
         throw new Error(d?.error?.message ?? `request failed (${r.status})`)
       }
       setPicked(null)
@@ -322,14 +333,25 @@ function TaskDetail({
           {/* A failed write is a fact, not an inference; it wears the
               danger tone, not the hedged-possibility primitive. */}
           {failed && <p className="text-sm text-[var(--x-danger)]">{failed}</p>}
+          {costly?.model === chosen.model && <Signal>{costly.message}</Signal>}
           <div className="flex gap-2">
-            <Btn
-              variant="primary"
-              disabled={busy || !chosen.eligible}
-              onClick={() => void commit(chosen.model)}
-            >
-              {busy ? 'Setting…' : `Use ${chosen.model}`}
-            </Btn>
+            {costly?.model === chosen.model ? (
+              <Btn
+                variant="primary"
+                disabled={busy}
+                onClick={() => void commit(chosen.model, true)}
+              >
+                {busy ? 'Setting…' : `Use ${chosen.model} at that cost`}
+              </Btn>
+            ) : (
+              <Btn
+                variant="primary"
+                disabled={busy || !chosen.eligible}
+                onClick={() => void commit(chosen.model)}
+              >
+                {busy ? 'Setting…' : `Use ${chosen.model}`}
+              </Btn>
+            )}
             <Btn onClick={() => setPicked(null)} disabled={busy}>
               Cancel
             </Btn>

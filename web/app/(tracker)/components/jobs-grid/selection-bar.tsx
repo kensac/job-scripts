@@ -15,7 +15,6 @@ import {
   TrackerApiError,
   type JobPatch,
   type JobRow,
-  type JobStatus,
 } from '@/lib/jobs/tracker/types'
 
 /**
@@ -206,7 +205,7 @@ export function SelectionBar({
         value={null}
         onChange={(v) => {
           if (v === '__not_applied__') bulkPatch({ status: null })
-          else if (v) bulkPatch({ status: v as JobStatus })
+          else if (v) bulkPatch({ status: v })
         }}
         placeholder="Set status…"
         label="Set status for selected rows"

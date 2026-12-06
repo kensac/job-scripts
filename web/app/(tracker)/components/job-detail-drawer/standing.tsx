@@ -8,15 +8,13 @@ import type { JobDetail } from '@/lib/jobs/tracker/types'
  * Where this posting stands in the search, and the next step from here:
  * not applied yet, so Apply (the posting, where the extension fills the
  * form and tracks it); or applied, at the stage its mail puts it, with the
- * way into the pipeline and the mail behind it. Renders nothing on an API
- * that does not say, rather than guessing "not applied".
+ * way into the pipeline and the mail behind it.
  */
 export function ApplicationStanding({
   detail,
 }: {
   detail: Pick<JobDetail, 'application' | 'job'>
 }) {
-  if (detail.application === undefined) return null
   const app = detail.application
   if (app === null) {
     return (

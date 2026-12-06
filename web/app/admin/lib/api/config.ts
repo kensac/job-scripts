@@ -1,4 +1,5 @@
-import { adminFetch, toArray } from './client'
+import type { Schema } from '@jobtracker/api-client'
+import { adminApi, adminFetch, data } from './client'
 
 export interface AdminConfig {
   signups_enabled: boolean
@@ -78,120 +79,40 @@ export function putAdminConfig(
  * A null cost means the model is ineligible and gets NO cost rendered. Not a
  * zero, which reads as free.
  */
-export interface TaskModelEvidence {
-  /** Whether this finding argues for the model or against it. */
-  verdict: 'excluded' | 'chosen'
-  finding: string
-  sample_size: number
-  measured_on: string
+export type TaskModelCandidate = Schema<'ModelCandidate'>
+export type TaskModelEvidence = TaskModelCandidate['evidence'][number]
+export type TaskModelRow = Schema<'TaskModel'>
+export type TaskModelChange = Schema<'TaskModelChange'>
+
+export function listTaskModels(): Promise<Schema<'TaskModelList'>> {
+  return data(adminApi().GET('/v1/admin/task-models'))
 }
 
-export interface TaskModelCandidate {
-  model: string
-  /** Server-computed; `rejection` is empty exactly when this is true. */
-  eligible: boolean
-  /** The requirement that excluded it, in the resolver's own words. */
-  rejection: string
-  sanctioned: boolean
-  est_cost_usd: string | null
-  est_cycle_cost_usd: string | null
-  /** Against what runs today; signed, and "0.00000000" for the current pick. */
-  est_cycle_cost_delta_usd: string | null
-  /** Findings about THIS model on THIS task; empty where nothing was measured. */
-  evidence: TaskModelEvidence[]
-}
-
-export interface TaskModelRow {
-  purpose: string
-  /** Human name for the task; falls back to the purpose key server-side. */
-  label: string
-  /**
-   * The override itself, independent of whether the task can currently run.
-   * `resolved` goes null when a configured model loses the capability to do
-   * the work, and that is exactly when an override most needs clearing, so
-   * the clear affordance keys on this rather than on resolved.overridden.
-   */
-  override: string | null
-  /**
-   * The EFFECTIVE model: the override when there is one, the call site's own
-   * pick when there is not. Never derive it from `sanctioned`, which is the
-   * sanctioned SET rather than the router's answer. Null is a real state, not
-   * an edge: a configured model that can no longer do the work (a datasheet
-   * changed, a provider dropped a capability), and then `error` carries the
-   * sentence and the task cannot run at all.
-   */
-  resolved: {
-    model: string
-    provider: string
-    reason: string
-    overridden: boolean
-    /** Null when the model carries no per-call price. */
-    est_cost_usd: string | null
-    params: Record<string, string>
-  } | null
-  error?: string | null
-  /** The set the call site sanctioned, not the effective choice. */
-  sanctioned: string[]
-  override_is_outside_sanctioned: boolean
-  /**
-   * What happens to work already done. 'mixes': completed rows keep the
-   * previous model's answer and the catalog holds both. 'reruns': the task
-   * re-does them. A per-task enum rather than copy, so it stays right if a
-   * handler changes.
-   */
-  on_model_change: 'mixes' | 'reruns'
-  /** Task-wide prose rationale with no sample size; '' when there is none. */
-  notes: string
-  /** Inputs behind the cycle figures, for the caption under one. */
-  cost_basis: {
-    per_cycle: number
-    est_prompt_tokens: number
-    max_output_tokens: number
-    batched: boolean
-  } | null
-  candidates: TaskModelCandidate[]
-}
-
-export interface TaskModelChange {
-  id: number
-  /** null means the override was CLEARED at that moment. */
-  model: string | null
-  overrode_sanctioned: boolean
-  reason: string | null
-  created_at: string
-  changed_by_email: string | null
-}
-
-export async function listTaskModels(): Promise<{ tasks: TaskModelRow[] }> {
-  const r = await adminFetch<{ tasks: TaskModelRow[] }>(
-    'GET',
-    '/admin/task-models',
-  )
-  return { tasks: toArray<TaskModelRow>(r?.tasks) }
-}
-
-export async function getTaskModelHistory(
+export function getTaskModelHistory(
   purpose: string,
 ): Promise<TaskModelChange[]> {
-  // The envelope is {purpose, changes}. Reading `rows` here returned an
-  // empty list for every task and rendered "never been changed", which is a
-  // silent wrong answer rather than a visible failure.
-  const r = await adminFetch<{ changes?: TaskModelChange[] }>(
-    'GET',
-    `/admin/task-models/${encodeURIComponent(purpose)}/history`,
-  )
-  return toArray<TaskModelChange>(r?.changes)
+  return data(
+    adminApi().GET('/v1/admin/task-models/{purpose}/history', {
+      params: { path: { purpose } },
+    }),
+  ).then((r) => r.changes)
 }
 
-/** `model: null` clears the override and returns the task to its call site. */
-export async function setTaskModel(
+/**
+ * Repoint a task. A model that costs well over the current one is refused
+ * 409 COST_ACKNOWLEDGEMENT_REQUIRED, with the server's figures in its
+ * message, until it is sent again with `acknowledgeCost`.
+ */
+export function setTaskModel(
   purpose: string,
   model: string | null,
-  reason?: string,
-): Promise<unknown> {
-  return adminFetch(
-    'PUT',
-    `/admin/task-models/${encodeURIComponent(purpose)}`,
-    reason ? { model, reason } : { model },
+  reason: string | undefined,
+  acknowledgeCost: boolean,
+): Promise<TaskModelRow> {
+  return data(
+    adminApi().PUT('/v1/admin/task-models/{purpose}', {
+      params: { path: { purpose } },
+      body: { model, reason, acknowledge_cost: acknowledgeCost },
+    }),
   )
 }

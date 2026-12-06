@@ -132,6 +132,7 @@ function rec(job_id: number, extra: Partial<Recommendation> = {}) {
     match: 0.99,
     like: null,
     applied_copy: false,
+    filter: null,
     copies: [],
     ...extra,
   } satisfies Recommendation
@@ -145,6 +146,7 @@ function page(
     nodes,
     page_info: { end_cursor: null, has_next_page: false },
     total_count: nodes.length,
+    scope: null,
     model: MODEL,
     training: false,
     ...extra,
@@ -161,6 +163,9 @@ function withOptions() {
     ],
     not_applied_sentinel: 'Not Applied',
     sources: [],
+    status_meta: [],
+    ats: [],
+    report_kinds: [],
   })
 }
 
@@ -524,6 +529,9 @@ it('offers no Not for me button when the board does not serve the status', async
     statuses: ['Application Submitted'],
     not_applied_sentinel: 'Not Applied',
     sources: [],
+    status_meta: [],
+    ats: [],
+    report_kinds: [],
   })
   vi.mocked(listRecommendations).mockResolvedValue(page([rec(1)]))
   await dom.render(<ForYouPage />)

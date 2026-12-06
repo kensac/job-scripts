@@ -41,6 +41,9 @@ const detail = (id: number): JobDetail =>
     history: [],
     content: null,
     content_fetched_at: null,
+    checks: [],
+    filter_verdicts: [],
+    application: null,
   }) as unknown as JobDetail
 
 const path = (id: number): PostingPath => ({

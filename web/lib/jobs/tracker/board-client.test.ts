@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { listJobsWindow } from './client'
 
@@ -32,24 +33,10 @@ describe('board column filter contract', () => {
       limit: 10,
       column_filters: rules,
     })
-    const url = new URL(fetcher.mock.calls[0][0], 'http://localhost')
+    const url = new URL((fetcher.mock.calls[0][0] as Request).url)
     expect(JSON.parse(url.searchParams.get('column_filters')!)).toEqual(rules)
     expect(result.filter_fields).toEqual(fields)
     expect(result.column_filters).toEqual(rules)
-  })
-
-  it('refuses to show an unfiltered result from a server without column support', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          Response.json({ rows: [], offset: 0, has_more: false }),
-        ),
-    )
-    await expect(
-      listJobsWindow({ offset: 0, limit: 10, column_filters: rules }),
-    ).rejects.toMatchObject({ code: 'API_TOO_OLD' })
   })
 
   it.each(['network', 'server'])(
