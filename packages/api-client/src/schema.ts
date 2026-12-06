@@ -15269,7 +15269,9 @@ export interface components {
          *     invited the reading that an uncapped owner was over budget.
          *
          *     `owner_key` is whether they spend on the shared key at all; somebody on
-         *     their own key has no cap to be under.
+         *     their own key has no cap to be under. `by_default` says the cap is the
+         *     instance's `default_weekly_token_budget`, since no group of theirs has a
+         *     budget; `granted_by` is then empty.
          */
         UserBudget: {
             /** Owner Key */
@@ -15280,6 +15282,8 @@ export interface components {
             spent_this_week: number;
             /** Granted By */
             granted_by: components["schemas"]["GroupGrant"][];
+            /** By Default */
+            by_default: boolean;
         };
         /**
          * UserDetail

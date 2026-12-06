@@ -166,6 +166,15 @@ still recorded in `model_calls`. No route sets the flag. Raising
 `group_budgets.weekly_token_budget` for a run and putting it back is not the
 tool for this.
 
+**Everyone reaches the shared key unless the default says otherwise.** A
+person whose groups hold no `group_budgets` row runs on the instance's keys
+under `default_weekly_token_budget` (app_config, seeded 1,000,000 tokens a
+week, the capped model policy), so a new built-in account works without an
+administrator first assigning a group. Any group budget of theirs replaces
+the default; zero turns the default off, leaving such people on their own
+key. `api.budget._grants` is the one place that decides, and the admin user
+detail says which applied (`budget.by_default`).
+
 **A filter save does not re-judge the board unless the person's group is in
 `filter_rejudge_on_change_groups`** (app_config, seeded `[]`, `"*"` for
 everyone). Three edits on one new account cost 10.27 dollars in a day

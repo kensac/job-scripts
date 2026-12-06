@@ -29,9 +29,9 @@ from core.pool import DATABASE_URL, pool, statement, transaction
 from core.pool import connection as _connection
 
 # Weekly owner-key token budgets by group. Seeded once with ON CONFLICT DO
-# NOTHING so runtime edits via /v1/admin/group-budgets stick; groups absent
-# from the table are BYO-only. The admin groups (JOBTRACKER_ADMIN_GROUPS) have
-# no cap. The internal groups (JOBTRACKER_INTERNAL_GROUPS) start at five
+# NOTHING so runtime edits via /v1/admin/group-budgets stick; a person in no
+# group here gets the `default_weekly_token_budget` cap (api.budget). The
+# admin groups (JOBTRACKER_ADMIN_GROUPS) have no cap. The internal groups (JOBTRACKER_INTERNAL_GROUPS) start at five
 # million tokens a week, a judgment carried over from the first deployment's
 # internal tier; an administrator changes it per group.
 _GROUP_BUDGET_SEED = [

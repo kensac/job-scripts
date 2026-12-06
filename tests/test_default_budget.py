@@ -1,0 +1,80 @@
+"""A person in no budgeted group uses the instance's keys under the default
+weekly cap, until an administrator sets that default to zero."""
+
+from __future__ import annotations
+
+import pytest
+
+from api import ai, budget
+from tests.auth_support import auth_headers
+from tests.config_support import write_config
+from tests.factories import user_id_for_subject
+
+DEFAULT = budget.DEFAULT_BUDGET_KEY
+
+
+@pytest.fixture(autouse=True)
+def _server_key(monkeypatch):
+    """Shared access needs a key on the instance to have any model to offer."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-owner-test")
+
+
+@pytest.fixture
+def ungrouped_headers(client) -> dict:
+    """A person in no group, who gets in through open signups."""
+    write_config("signups_enabled", True)
+    headers = auth_headers("no-group", "nogroup@example.com", [])
+    assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
+    return headers
+
+
+def test_no_group_reaches_the_shared_key_under_the_default_cap():
+    assert budget.owner_budget([]) == (True, 1_000_000)
+    assert budget.by_default([])
+
+
+def test_a_group_without_a_budget_falls_to_the_default():
+    write_config(DEFAULT, 250_000)
+    assert budget.owner_budget(["no-such-budget-group"]) == (True, 250_000)
+    assert budget.by_default(["no-such-budget-group"])
+
+
+def test_a_group_budget_replaces_the_default():
+    owner, cap = budget.owner_budget(["internal-testers"])
+    assert owner and cap == 5_000_000
+    assert not budget.by_default(["internal-testers"])
+
+
+def test_the_default_runs_the_capped_model_policy():
+    allowed = budget.owner_allowed_models([])
+    assert allowed
+    assert set(allowed) <= set(ai.owner_models(False))
+
+
+def test_zero_gives_no_shared_access():
+    write_config(DEFAULT, 0)
+    assert budget.owner_budget([]) == (False, None)
+    assert budget.owner_allowed_models([]) == []
+    assert not budget.by_default([])
+
+
+def test_a_new_account_can_run_ai_without_any_group(client, ungrouped_headers):
+    settings = client.get("/v1/user/settings", headers=ungrouped_headers).json()
+    assert settings["unavailable_code"] is None
+    write_config(DEFAULT, 0)
+    settings = client.get("/v1/user/settings", headers=ungrouped_headers).json()
+    assert settings["unavailable_code"] == "NO_API_KEY"
+
+
+def test_the_admin_detail_says_the_cap_is_the_default(client, admin_headers, ungrouped_headers):
+    uid = user_id_for_subject("no-group")
+    detail = client.get(f"/v1/admin/users/{uid}", headers=admin_headers).json()
+    assert detail["budget"]["owner_key"] is True
+    assert detail["budget"]["weekly_token_budget"] == 1_000_000
+    assert detail["budget"]["by_default"] is True
+    assert detail["budget"]["granted_by"] == []
+
+
+def test_a_negative_default_is_refused(client, admin_headers):
+    response = client.put(f"/v1/admin/config/{DEFAULT}", json={"value": -1}, headers=admin_headers)
+    assert response.status_code in (400, 422)
