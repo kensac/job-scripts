@@ -3,7 +3,7 @@
 #
 #   1. Put this file and example.env in a directory, and copy example.env to .env.
 #   2. Fill in the required values in .env (it says how to generate each).
-#   3. docker compose up -d
+#   3. docker compose pull && docker compose up -d
 #
 # docs/self-hosting.md is the guide: settings, backups and restore, bringing
 # your own database or S3-compatible storage, and growing into a fleet.
@@ -51,6 +51,18 @@ x-app: &app
     GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
     XAI_API_KEY: ${XAI_API_KEY:-}
+    # Passed from .env as they are, and left unset when .env does not set
+    # them: an empty SMTP_PORT would stop the processes, and each of these
+    # has its own meaning for unset (example.env).
+    JOBTRACKER_PUBLIC_URL:
+    SMTP_HOST:
+    SMTP_PORT:
+    SMTP_USER:
+    SMTP_PASS:
+    JOBTRACKER_MAIL_FROM:
+    GOOGLE_OAUTH_CLIENT_ID:
+    GOOGLE_OAUTH_CLIENT_SECRET:
+    JOBTRACKER_LOG_LEVEL:
     # Metrics stay inside the container; the worker's healthcheck reads them.
     JOBTRACKER_METRICS_PORT: "9091"
 

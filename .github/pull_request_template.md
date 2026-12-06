@@ -19,7 +19,7 @@ None.
 ## This pull request
 
 - [ ] Adds or changes a migration (additive, or this says why not)
-- [ ] Adds, renames or removes an environment variable (`.env.example` updated)
+- [ ] Adds, renames or removes an environment variable (`example.env` updated)
 - [ ] Changes the API (`openapi.json` regenerated with `make schema`)
 - [ ] Changes something a person sees, and was checked in a browser
 

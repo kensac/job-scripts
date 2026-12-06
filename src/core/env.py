@@ -27,7 +27,7 @@ WORKER_NAME = os.environ.get("JOBTRACKER_WORKER_NAME") or socket.gethostname()
 # knows. Workers report it (worker_status.browser) so the API can say
 # whether any of them reads the pages only a browser can.
 # Only an explicit 0 turns it off: unset or empty (the line uncommented from
-# .env.example as it stands) keeps the default.
+# example.env as it stands) keeps the default.
 BROWSER_FETCH = os.environ.get("JOBTRACKER_BROWSER_FETCH", "").strip() != "0"
 
 

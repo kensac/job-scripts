@@ -11,14 +11,18 @@ workers are options for later.
 
 - Docker with Compose 2.24 or newer (`docker compose version`).
 - About 2 GB of memory for the worker's browser, plus the database.
-- At least one model provider key (OpenAI, Anthropic, Gemini, DeepSeek or
-  xAI). The instance pays for its own background work with it.
+- A model provider key. The instance pays for its own background work with
+  it. The checks that put postings on boards run on an OpenAI model by
+  default, so start with an OpenAI key, or see "Running without some
+  services" for another provider's.
 
 ## Install
 
 1. Download `docker-compose.yml` and `example.env` from the latest release
    (or from the repository, to run the newest main build) into an empty
-   directory, and copy `example.env` to `.env`.
+   directory, and copy `example.env` to `.env`. `example.env` lists every
+   setting, says what each is for, and marks the ones this compose file
+   does not pass.
 2. Generate the two required secrets into `.env`:
 
    ```
@@ -29,14 +33,23 @@ workers are options for later.
    Keep `.env` with your backups. `APP_ENCRYPTION_KEY` encrypts the provider
    keys people save: a database restored without it cannot read them.
 3. Add a model provider key to `.env` (`OPENAI_API_KEY=...` or another).
-4. Start it:
+4. Pull the images, then start it:
 
    ```
+   docker compose pull
    docker compose up -d
    ```
 
-   The api and the worker apply the database migrations on start, one at a
-   time, then report healthy. `curl http://localhost:8000/healthz` answers
+   `up -d` alone runs whatever image Docker already holds under the tag in
+   `JOBTRACKER_VERSION`, and pulls only one it has none of. A release's
+   `example.env` pins that release (`JOBTRACKER_VERSION=vX.Y.Z`). One taken
+   from the repository says `latest`, which moves with every build of main,
+   so pull before each start, or set a release there to stay on it.
+
+   If `APP_ENCRYPTION_KEY` is empty or still a placeholder, the api and the
+   worker each print `Refusing to start:` with what to set, and exit
+   (`docker compose logs api`). The api and the worker apply the database
+   migrations on start, one at a time, then report healthy. `curl http://localhost:8000/healthz` answers
    once the api is up. `docker compose ps` shows each service's health.
 
 ## First run
@@ -46,6 +59,51 @@ public boards of well-known employers with
 `POST /v1/admin/sources/starter-catalog` (`GET` lists them first); calling it
 again adds only what is missing. People then follow the "Starter catalog"
 bundle.
+
+## Mail and Gmail
+
+Both are optional, and both are settings in `.env` (example.env describes
+each):
+
+- **Sending mail** (daily digests, invites, health alerts) needs an SMTP
+  relay that takes STARTTLS and a login: `SMTP_HOST`, `SMTP_USER`,
+  `SMTP_PASS` and the sender `JOBTRACKER_MAIL_FROM`, with `SMTP_PORT` if it
+  is not 587. Digests also need `JOBTRACKER_PUBLIC_URL`, the web app's
+  address, for their links.
+- **Reading job mail from Gmail** needs a Google OAuth client
+  (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`) with
+  `JOBTRACKER_PUBLIC_URL` followed by `/settings/gmail/callback` registered
+  as its redirect URI. A mailbox can be read over IMAP with neither.
+
+## Running without some services
+
+Only the database, `APP_ENCRYPTION_KEY` and a model provider key are needed
+for a working board. Without the others, this is what is missing:
+
+- **No model provider key.** The instance starts and pulls job boards, but
+  every board stays empty. A posting reaches a board only once a model has
+  checked that it is still open and, unless the person sets the clearance
+  check aside, that it needs no security clearance
+  (`src/api/board/eligibility.py`, `STRUCTURAL`). Those checks run on the
+  instance's own key, so with none they never run, and the board does not
+  say why. A person's settings (`GET /v1/user/settings`) report `NO_API_KEY`
+  only for their own filters' model. A key a person saves for themselves
+  runs their filters, not these checks. Add a key to `.env` and run
+  `docker compose up -d`; the boards fill as the checks catch up.
+- **A key for a provider other than OpenAI only.** The same empty boards:
+  the checks run on an OpenAI model unless an administrator chooses another
+  for the "Closed and clearance verification" task on the task models page,
+  and they do not move to another provider just because OpenAI has no key.
+- **No SMTP relay.** Nothing is mailed. The daily digest task finishes with
+  `not sent: SMTP_HOST, ... unset`, the worker logs each health alert it did
+  not mail, and an invite is created with `emailed: false`: the response
+  carries `invite_url` to send yourself. Everything else works.
+- **No Gmail OAuth client or no `JOBTRACKER_PUBLIC_URL`.** Gmail connect is
+  refused, saying which is missing. Mail import over IMAP still works.
+- **No S3-compatible store.** Nothing is missing on one machine. Payloads
+  are files under `/data/payloads` on the `data` volume, which the api and
+  the worker share. Only workers on other hosts need a bucket ("Payload
+  storage" below).
 
 ## Secrets
 
