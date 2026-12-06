@@ -23,6 +23,7 @@ from api.managed_boards.selection import (
     BoardQuestion,
     _board,
     _candidates,
+    starter_model,
     verification_questions,
 )
 
@@ -45,5 +46,6 @@ __all__ = [
     "record_tokens",
     "replace_projection",
     "run_jobs",
+    "starter_model",
     "verification_questions",
 ]

@@ -19,6 +19,7 @@ from api.updates import NonNullUpdate
 from core import providers
 from core.filters import ON_AMBIGUOUS_VALUES, compute_filter_hash
 from core.screening import TitleGateConfig
+from core.search_presets import ANY_FIELD_PRESET, SOFTWARE_DATA_ML_PRESET, SearchPreset
 
 router = APIRouter()
 
@@ -29,36 +30,43 @@ class _BootstrapBoard(NamedTuple):
     name: str
     description: str
     prompt: str
+    on_ambiguous: str
 
 
-_BOOTSTRAP_MODEL = "gpt-6-luna"
-_BOOTSTRAP_CRITERIA = Criteria(
-    max_age_days=7,
-    included_locations=["United States", "Canada", "Remote"],
-)
+# A board already at one of these slugs is never changed by bootstrap, so a
+# new version takes new slugs: an instance that ran an earlier version keeps
+# those boards as they are and gains these beside them.
+_BOOTSTRAP_VERSION = 3
+_BOOTSTRAP_CRITERIA = Criteria(max_age_days=7)
+
+
+def _preset_board(slug: str, preset: SearchPreset, description: str) -> _BootstrapBoard:
+    """A filter board on a search preset's prompt, unedited, so the title
+    screen written for that prompt (found by its hash) screens the board."""
+    return _BootstrapBoard(
+        slug, "managed_filter", preset.name, description, preset.prompt, preset.on_ambiguous
+    )
+
+
 _BOOTSTRAP_BOARDS = (
-    _BootstrapBoard(
-        "software-engineering-internships",
-        "managed_filter",
-        "Tech Internships",
-        "Internships in software engineering, product management, data, infrastructure, machine learning, and adjacent roles at tech and tech-adjacent companies.",
-        """Managed board bootstrap prompt v2.
-Include only internship opportunities in software engineering, product management, data, infrastructure, machine learning, or closely adjacent technical or product roles at technology or technology-adjacent companies. Exclude PhD or doctoral opportunities, full-time, new-grad, entry-level, apprenticeship, clearly unrelated functions, and opportunities whose career stage or role family is unclear.""",
+    _preset_board(
+        "software-data-ml",
+        SOFTWARE_DATA_ML_PRESET,
+        "Entry to mid-level software engineering, data and machine learning roles.",
+    ),
+    _preset_board(
+        "any-field",
+        ANY_FIELD_PRESET,
+        "Entry to mid-level professional roles in any field.",
     ),
     _BootstrapBoard(
-        "software-engineering-new-grad",
-        "managed_filter",
-        "Tech New Grad",
-        "Entry-level and new-graduate roles in software engineering, product management, data, infrastructure, machine learning, and adjacent fields at tech and tech-adjacent companies.",
-        """Managed board bootstrap prompt v2.
-Include only full-time entry-level or new-graduate opportunities in software engineering, product management, data, infrastructure, machine learning, or closely adjacent technical or product roles at technology or technology-adjacent companies. Exclude internships, apprenticeships, experienced roles, clearly unrelated functions, and opportunities whose career stage or role family is unclear.""",
-    ),
-    _BootstrapBoard(
-        "sponsor-job-list",
+        "sponsor-picks",
         "sponsor_filter_reuse",
-        "Sponsor's Job List",
-        "Jobs selected by the sponsor's enabled personal machine filters, without personal activity or fields.",
+        "Sponsor's Picks",
+        "Postings the sponsor's enabled personal filters keep, without their personal "
+        "activity or fields.",
         "This board reuses the sponsor's enabled personal machine-filter outcomes.",
+        "filter",
     ),
 )
 
@@ -258,6 +266,7 @@ def _matches_bootstrap_definition(
     definition: _BootstrapBoard,
     *,
     sponsor_user_id: int,
+    model: str,
     criteria_json: dict,
     sources: list[str],
 ) -> bool:
@@ -268,10 +277,10 @@ def _matches_bootstrap_definition(
         and board.description == definition.description
         and board.sponsor_user_id == sponsor_user_id
         and board.prompt == definition.prompt
-        and board.prompt_hash == compute_filter_hash(definition.prompt, "filter")
-        and board.requested_model == _BOOTSTRAP_MODEL
+        and board.prompt_hash == compute_filter_hash(definition.prompt, definition.on_ambiguous)
+        and board.requested_model == model
         and board.execution_mode == definition.execution_mode
-        and board.on_ambiguous == "filter"
+        and board.on_ambiguous == definition.on_ambiguous
         and board.fail_closed is True
         and board.criteria.model_dump(mode="json") == criteria_json
         and board.title_gate is None
@@ -282,7 +291,12 @@ def _matches_bootstrap_definition(
 
 
 def _insert_bootstrap_board(
-    definition: _BootstrapBoard, *, sponsor_user_id: int, criteria_json: dict, sources: list[str]
+    definition: _BootstrapBoard,
+    *,
+    sponsor_user_id: int,
+    model: str,
+    criteria_json: dict,
+    sources: list[str],
 ) -> ManagedBoard:
     """Create one bootstrap board as an unpublished draft over `sources`."""
     row = db.query_one_as(
@@ -290,16 +304,17 @@ def _insert_bootstrap_board(
         "INSERT INTO managed_boards "
         "(slug, name, description, sponsor_user_id, prompt, prompt_hash, requested_model, execution_mode, "
         "on_ambiguous, fail_closed, criteria) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'filter', true, %s) RETURNING id",
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, true, %s) RETURNING id",
         (
             definition.slug,
             definition.name,
             definition.description,
             sponsor_user_id,
             definition.prompt,
-            compute_filter_hash(definition.prompt, "filter"),
-            _BOOTSTRAP_MODEL,
+            compute_filter_hash(definition.prompt, definition.on_ambiguous),
+            model,
             definition.execution_mode,
+            definition.on_ambiguous,
             db.jsonb(criteria_json),
         ),
     )
@@ -408,9 +423,15 @@ def list_managed_boards(user: AuthedUser = Depends(require_admin)) -> ListedMana
 def bootstrap_managed_boards(
     user: AuthedUser = Depends(require_admin),
 ) -> ManagedBoards:
-    """Create the versioned starter boards as drafts for this sponsor."""
+    """Create the versioned starter boards as drafts for this sponsor. A board
+    is found by its slug: one that exists is returned as it is when it is still
+    the untouched draft, and refused as drift otherwise, never rewritten."""
+    model = managed_boards.starter_model()
     with db.transaction():
-        db.execute("SELECT pg_advisory_xact_lock(hashtext('managed-boards-bootstrap-v2'))")
+        db.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+            (f"managed-boards-bootstrap-v{_BOOTSTRAP_VERSION}",),
+        )
         sources = [
             row.name
             for row in db.query_as(_Name, "SELECT name FROM sources WHERE active ORDER BY name")
@@ -427,6 +448,7 @@ def bootstrap_managed_boards(
                 board = _insert_bootstrap_board(
                     definition,
                     sponsor_user_id=user.id,
+                    model=model,
                     criteria_json=criteria_json,
                     sources=sources,
                 )
@@ -434,10 +456,15 @@ def bootstrap_managed_boards(
                 board,
                 definition,
                 sponsor_user_id=user.id,
+                model=model,
                 criteria_json=criteria_json,
                 sources=sources,
             ):
-                raise refuse(409, "BOOTSTRAP_DRIFT", f"{definition.slug} differs from bootstrap v2")
+                raise refuse(
+                    409,
+                    "BOOTSTRAP_DRIFT",
+                    f"{definition.slug} differs from bootstrap v{_BOOTSTRAP_VERSION}",
+                )
             boards.append(board)
     return ManagedBoards(boards=boards)
 

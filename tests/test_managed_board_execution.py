@@ -42,7 +42,9 @@ def test_run_admission_snapshots_board_candidates_and_refuses_overlap(
     assert payload["execution_version"] == 2
     assert payload["inference_transport"] == "batch"
     assert payload["reasoning_effort"] == "low"
-    assert payload["title_screens"] == []
+    # The starter board holds the preset's prompt unedited, so the title
+    # screen written for that prompt screens its run.
+    assert payload["title_screens"] == ["levels_roles_occupations_v1"]
     # The board's settings are stored once, not copied into the run.
     assert not {"prompt", "prompt_hash", "on_ambiguous", "sources", "criteria"} & set(payload)
     assert run_configs.with_board_settings(payload)["sources"] == ["managed-source"]
@@ -99,7 +101,7 @@ def test_sponsor_budget_reserves_across_managed_boards(client, admin_headers, f,
         budget, "owner_budget", lambda groups: (True, first.json()["reserved_tokens"])
     )
     listed = client.get("/v1/admin/managed-boards", headers=admin_headers).json()["boards"]
-    (second_board,) = [b for b in listed if b["slug"] == "software-engineering-new-grad"]
+    (second_board,) = [b for b in listed if b["slug"] == "any-field"]
     refused = client.post(
         f"/v1/admin/managed-boards/{second_board['id']}/run", headers=admin_headers
     )
