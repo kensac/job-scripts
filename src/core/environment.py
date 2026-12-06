@@ -14,6 +14,13 @@ its owner believes is in force and is not, which is worse than any refusal.
 - **Removed**: the process refuses to start, with what to do instead, until
   the variable is unset.
 
+A variable goes in REMOVED when its owner has something to do instead: a
+setting moved elsewhere, or one whose absence changes what the instance does
+for them. A variable that only configured an integration the program dropped
+entirely, with nothing taking its place, is left out: like any variable no
+code reads, it is ignored, so an env file written for an older release still
+starts.
+
 A secret (core.secret_env.SECRETS) may be given as NAME_FILE, so for a
 secret the _FILE form is renamed and refused with it. For anything else
 NAME_FILE is a different variable, which may well mean a path.

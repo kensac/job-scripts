@@ -35,8 +35,8 @@ class FakeGoogle:
     """Stands in for the module-level `requests` inside api.oauth.
 
     Replacing the name in oauth's own namespace rather than patching the
-    requests package keeps the fake from leaking into events.py, which posts to
-    Centrifugo through the same library.
+    requests package keeps the fake from leaking into every other module that
+    uses the same library.
     """
 
     RequestException = requests.RequestException

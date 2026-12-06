@@ -143,5 +143,5 @@ def write_board_row(user_id: int, job_id: int, patch: dict, *, publish: bool = T
     # Every path that writes a board row ends here, so this is the one place
     # an open board learns of the change without a reload.
     if publish:
-        events.publish_board_row(user_id, job_id, board_row(user_id, job_id))
+        events.publish_board_row(user_id, job_id)
     return autofilled

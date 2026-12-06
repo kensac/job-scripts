@@ -19,4 +19,4 @@ def save_posting(user_id: int, url: str, raw_url: str) -> dict:
 
 
 def publish_saved(user_id: int, saved: dict) -> None:
-    events.publish_board_row(user_id, saved["job_id"], saved["state"])
+    events.publish_board_row(user_id, saved["job_id"])

@@ -234,7 +234,7 @@ async def test_a_board_row_is_served_as_it_stands_whatever_its_size(listening):
     make_board_row(user, job, status=status)
     feed, _ = hub.open(user_scope(user), None)
 
-    await asyncio.to_thread(events.publish_board_row, user, job, {"status": status})
+    await asyncio.to_thread(events.publish_board_row, user, job)
     (event,) = await _until(feed, 1)
     assert event == {
         "id": event["id"],

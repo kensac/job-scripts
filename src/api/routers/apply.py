@@ -18,7 +18,7 @@ from api import (
 )
 from api.apply import fill_answers, submissions
 from api.auth import AuthedUser, require_user
-from api.board.person_state import board_row, touchable_job_ids, write_board_row
+from api.board.person_state import touchable_job_ids, write_board_row
 from api.mail import applications
 from api.problem import refuse
 from api.routers.apply_routes import (
@@ -312,7 +312,7 @@ def fill_submitted(
         assert submitted is not None
         job_id = _link_submitted_application(user.id, fill_id, fill, submitted["submitted_at"])
     if job_id is not None:
-        events.publish_board_row(user.id, job_id, board_row(user.id, job_id))
+        events.publish_board_row(user.id, job_id)
     record_apply_event(
         "apply_form_submitted",
         user,

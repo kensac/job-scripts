@@ -150,11 +150,18 @@ def test_status_changes_append_history(client, user_headers):
 def test_a_bulk_patch_publishes_one_event_not_one_per_row(client, user_headers, monkeypatch):
     """The bulk endpoint exists so a large selection is one request; the
     per-row publish is a synchronous post on the request path, so it must
-    not become one post per row either. One event carries the ids."""
+    not become one notification per row either. One carries the ids."""
+    import json
+
     from api import events
 
     published: list[dict] = []
-    monkeypatch.setattr(events, "_publish", lambda channel, data: published.append(data))
+    notify = events._notify
+    monkeypatch.setattr(
+        events,
+        "_notify",
+        lambda payloads: (published.extend(map(json.loads, payloads)), notify(payloads)),
+    )
     uid = user_id_for_subject("test-user")
     ids = [insert_job("src-bulk", f"https://x.test/bulk{i}") for i in range(3)]
     subscribe(uid, "src-bulk")
@@ -166,7 +173,7 @@ def test_a_bulk_patch_publishes_one_event_not_one_per_row(client, user_headers, 
         headers=user_headers,
     )
     assert res.status_code == 200 and res.json()["updated"] == 3
-    kinds = [d["type"] for d in published]
+    kinds = [d["kind"] for d in published]
     assert kinds.count("board_rows") == 1 and kinds.count("board_row") == 0
-    event = next(d for d in published if d["type"] == "board_rows")
-    assert sorted(event["job_ids"]) == sorted(ids) and event["status"] == "No Longer Interested"
+    note = next(d for d in published if d["kind"] == "board_rows")
+    assert sorted(note["job_ids"]) == sorted(ids) and note["fields"] == ["status"]

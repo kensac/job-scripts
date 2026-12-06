@@ -18,22 +18,13 @@ A failed push never fails the caller's own work: a page that misses one
 still shows the truth on its next read, and the feeds tell a page when it
 may have missed one. Inside a transaction a failed statement has already
 aborted the caller's work, so there it raises rather than hide that.
-
-Also published to Centrifugo when CENTRIFUGO_API_URL and CENTRIFUGO_API_KEY
-are set, because a frontend outside this repository may still subscribe there.
-That path is deprecated in favour of the feeds above: remove `_publish`, the
-two variables and every Centrifugo branch here once no deployed frontend
-subscribes to Centrifugo.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import os
 from typing import Any
-
-import requests
 
 from api import db
 from core.pool import in_transaction
@@ -49,13 +40,7 @@ NOTIFY_LIMIT = 8000
 # The board fields a board event reports, in the order the events name them.
 BOARD_FIELDS = ("status", "date_applied", "hidden")
 
-CENTRIFUGO_API_URL = os.environ.get("CENTRIFUGO_API_URL", "").rstrip("/")
-CENTRIFUGO_API_KEY = os.environ.get("CENTRIFUGO_API_KEY", "")
-
-TASKS_CHANNEL = "jobtracker:tasks"
-
-# The columns a task event is built from (task_event), read once by the
-# publisher when it also posts to Centrifugo and by the listener otherwise.
+# The columns a task event is built from (task_event), read by the listener.
 # Payload fields are read one by one: the payload itself can be large.
 TASK_EVENT_COLUMNS = """
     id, kind, status, attempts, progress, error,
@@ -141,32 +126,14 @@ def _notify(payloads: list[str]) -> None:
         _failed()
 
 
-def _publish(channel: str, data: dict[str, Any]) -> None:
-    """Fire-and-forget Centrifugo publish; the app must never depend on it."""
-    if not CENTRIFUGO_API_URL or not CENTRIFUGO_API_KEY:
-        return
-    try:
-        requests.post(
-            f"{CENTRIFUGO_API_URL}/publish",
-            json={"channel": channel, "data": data},
-            headers={"X-API-Key": CENTRIFUGO_API_KEY},
-            timeout=2,
-        )
-    except Exception:
-        logger.debug("centrifugo publish failed", exc_info=True)
-
-
 def publish_task(task_id: int) -> None:
     """Push a task's current state to the admin feed and, when the task
-    belongs to a user, to that user's feed. One statement either way: the
-    notification is sent by the same read that builds the Centrifugo event."""
-    centrifugo = bool(CENTRIFUGO_API_URL and CENTRIFUGO_API_KEY)
-    columns = TASK_EVENT_COLUMNS if centrifugo else "id"
+    belongs to a user, to that user's feed. One statement: the notification
+    names the task and its owner, read from the row itself."""
     try:
-        row = db.query_one(
-            f"""
-            SELECT {columns},
-                   pg_notify(%(channel)s, json_build_object(
+        db.execute(
+            """
+            SELECT pg_notify(%(channel)s, json_build_object(
                        'kind', 'task', 'id', id, 'user_id', payload->'user_id')::text)
             FROM tasks WHERE id = %(id)s
             """,
@@ -174,23 +141,15 @@ def publish_task(task_id: int) -> None:
         )
     except Exception:
         _failed()
-        return
-    if not row or not centrifugo:
-        return
-    event = task_event(row)
-    _publish(TASKS_CHANNEL, event)
-    if row["user_id"] is not None:
-        _publish(f"jobtracker:user.{row['user_id']}", event)
 
 
-def publish_board_row(user_id: int, job_id: int, row: dict[str, Any]) -> None:
+def publish_board_row(user_id: int, job_id: int) -> None:
     """One board row changed for one person. Pushed to the person's feed so
     an open board moves the row at once rather than on the next reload; a
     status written from the extension at submit time is not a task, so the
-    task events never carried it. `row` is the state the caller wrote, for
-    Centrifugo; the feed reads the row when it serves the event."""
+    task events never carried it. The feed reads the row when it serves the
+    event, so only the ids travel."""
     _notify([_encode({"kind": "board_row", "user_id": user_id, "job_id": job_id})])
-    _publish(f"jobtracker:user.{user_id}", board_row_event(job_id, row))
 
 
 def publish_board_rows(user_id: int, job_ids: list[int], patch: dict[str, Any]) -> None:
@@ -203,7 +162,6 @@ def publish_board_rows(user_id: int, job_ids: list[int], patch: dict[str, Any]) 
         return
     fields = [f for f in BOARD_FIELDS if patch.get(f) is not None]
     _notify(_board_rows_notifications(user_id, job_ids, fields))
-    _publish(f"jobtracker:user.{user_id}", board_rows_event(job_ids, patch))
 
 
 def _board_rows_notifications(user_id: int, job_ids: list[int], fields: list[str]) -> list[str]:

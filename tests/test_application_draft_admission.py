@@ -50,16 +50,9 @@ class TestOneDraftAtATime:
             == 202
         )
         # The event a page matches on names the job, not only the task.
-        sent = []
-        monkeypatch_publish = lambda channel, data: sent.append((channel, data))
-        original = events._publish
-        events._publish = monkeypatch_publish
-        events.CENTRIFUGO_API_URL, events.CENTRIFUGO_API_KEY = "http://c", "k"
-        try:
-            events.publish_task(task_id)
-        finally:
-            events._publish = original
-            events.CENTRIFUGO_API_URL = events.CENTRIFUGO_API_KEY = ""
-        channels = {c for c, _ in sent}
-        assert channels == {"jobtracker:tasks", f"jobtracker:user.{uid}"}
-        assert all(d["task"]["job_id"] == job_id and d["task"]["status"] == "done" for _, d in sent)
+        row = db.query_one(
+            f"SELECT {events.TASK_EVENT_COLUMNS} FROM tasks WHERE id = %s", (task_id,)
+        )
+        assert row is not None
+        event = events.task_event(row)["task"]
+        assert event["job_id"] == job_id and event["user_id"] == uid and event["status"] == "done"
