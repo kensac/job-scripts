@@ -4,7 +4,7 @@ area:migrations:
       - any-glob-to-any-file: alembic/versions/**
 area:environment:
   - changed-files:
-      - any-glob-to-any-file: .env.example
+      - any-glob-to-any-file: example.env
 area:extension:
   - changed-files:
       - any-glob-to-any-file: extension/**

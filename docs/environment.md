@@ -1,8 +1,9 @@
 # Environment reference
 
-Every environment variable the api and the worker read, grouped by area. The
-processes read their own environment and nothing else; with the compose file,
-`example.env` sets the common ones and [self-hosting.md](self-hosting.md)
+Every environment variable the api and the worker read, grouped by area,
+then the ones the compose file reads itself. The processes read their own
+environment and nothing else; with the compose file, `.env` (a copy of
+`example.env`) sets them and [self-hosting.md](self-hosting.md)
 says how to run an instance. Settings an administrator changes while the
 instance runs (cycle cadence, per-cycle sizes, retry limits, budgets) are not
 here: they are on the admin config page.
@@ -169,6 +170,25 @@ Per-host settings. Fleet-wide tunables are on the admin config page.
 | `JOBTRACKER_SCRAPE_TIMEOUT_SECONDS` | No | `180` | How long one browser fetch may take. |
 | `JOBTRACKER_BATCH_POLL_MINUTES` | No | `1` | Minutes between checks on submitted provider batches. |
 | `JOBTRACKER_BATCH_WAVE_CONCURRENCY` | No | `4` | OpenAI batches one task has queued with the provider at once. |
+
+## The compose file
+
+Read by `docker compose` from `.env`, not by the api or the worker:
+`docker-compose.yml` uses them to run the image and the bundled services.
+`example.env` marks which of the variables above the compose file passes to
+the api and the worker; set any other in a `compose.override.yml`.
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `POSTGRES_PASSWORD` | With the bundled database | none | The bundled database's password, which the compose file also puts in the api's and the worker's `DATABASE_URL`. Generate it once with `openssl rand -hex 24`. |
+| `COMPOSE_PROFILES` | No | none (`db` in `example.env`) | Which optional services run: `db` for the bundled Postgres and its backups, `s3` for the bundled S3-compatible store. |
+| `JOBTRACKER_VERSION` | No | `latest` | The image tag to run: a release `vX.Y.Z`, `vX`, `edge` or `latest`. A release's `example.env` names that release. A moving tag changes only on `docker compose pull`. |
+| `JOBTRACKER_IMAGE` | No | `ghcr.io/kensac/job-scripts` | The image repository, such as your own build. |
+| `API_PORT` | No | `8000` | The host port the api is published on. |
+| `DB_BACKUP_TIME` | No | `03:00` | When the bundled database is dumped each day, on the container clock (UTC unless `TZ` says otherwise). |
+| `DB_BACKUP_KEEP` | No | `14` | How many daily dumps are kept. |
+| `GARAGE_RPC_SECRET` | With the bundled store | none | The bundled store's cluster secret: `openssl rand -hex 32`. |
+| `GARAGE_PORT` | No | `3900` | The host port the bundled store's S3 API is published on. |
 
 ## Renamed and removed variables
 

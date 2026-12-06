@@ -19,7 +19,7 @@ command that says so:
 DATABASE_URL='postgresql:///?service=jobtracker_prod' python tools/publish_recipes.py
 ```
 
-Keep it that way: no module loads `.env` on import. `.env.example` lists
+Keep it that way: no module loads `.env` on import. `example.env` lists
 every variable the code reads.
 
 Importing `api` or `core` opens the pool, so a script that only needs the code

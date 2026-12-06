@@ -27,7 +27,7 @@ applies the renames and skips the check: its person is watching it.
 tests/test_environment.py fails when the code still reads a variable listed
 here under its old or removed name, and when a variable is listed twice. An
 entry goes in with the change that renames or removes the variable, which
-takes its old line out of .env.example.
+takes its old line out of example.env.
 """
 
 from __future__ import annotations
