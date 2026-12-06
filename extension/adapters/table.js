@@ -16,6 +16,9 @@ const ENTRY_WAIT_MS = 5000;
 const PICKER_WAIT_MS = 3000;
 // How long a searching list's options hold still before one is clicked.
 const SETTLE_MS = 400;
+// Enter presses for a list that opens only from the keyboard: BambooHR's
+// takes two on a freshly drawn page (2026-12-06).
+const KEYBOARD_PRESSES = 2;
 // How often, and how far apart, an option is brought under the pointer.
 const PRESS_TRIES = 5;
 const PRESS_RETRY_MS = 150;
@@ -364,8 +367,10 @@ export function createTableAdapter(bundled, context) {
       click(el);
       // A list the table says opens only from the keyboard (BambooHR's,
       // whose button takes no click but a person's, 2026-12-05) opens on
-      // Enter, as for a person who tabbed to it.
-      if (picker.keyboard && !(await until(operation, () => shown().length > 0, SETTLE_MS))) {
+      // Enter, as for a person who tabbed to it. On a freshly drawn page
+      // BambooHR's first Enter only readies the list and the second opens
+      // it (measured 2026-12-06), so it is pressed again while nothing shows.
+      for (let presses = 0; picker.keyboard && presses < KEYBOARD_PRESSES && !(await until(operation, () => shown().length > 0, SETTLE_MS)); presses++) {
         el.focus?.();
         el.dispatchEvent(new KeyboardEvent("keydown", { ...events, key: "Enter", code: "Enter", keyCode: 13, which: 13 }));
       }
