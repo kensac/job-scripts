@@ -32,13 +32,7 @@ export function GmailConnection() {
 
   const connect = () => {
     setBusy(true)
-    // Binary choice between the two REGISTERED redirect URIs; anything
-    // else is refused server-side, so never derive it from the location.
-    const redirect =
-      window.location.origin === 'http://localhost:3000'
-        ? 'http://localhost:3000/settings/gmail/callback'
-        : undefined
-    authorizeGmail(redirect)
+    authorizeGmail()
       .then(({ authorization_url }) => {
         window.location.assign(authorization_url)
       })

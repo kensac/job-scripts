@@ -89,6 +89,12 @@ export interface RecommendationsPage {
    * on an API older than job-scripts #1560, read as null.
    */
   fit_failed?: string | null
+  /**
+   * Why nothing is ranked at all: the instance cannot embed postings (no
+   * embedding model, or none a worker can run). The list is empty and
+   * `model` null then; null when ranking is possible.
+   */
+  unavailable?: string | null
 }
 
 export interface SimilarPosting {

@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
 import { domTest } from '@/tests/dom'
-import { getGmailStatus, getSettings } from '@/lib/jobs/tracker/client'
+import {
+  authorizeGmail,
+  getGmailStatus,
+  getSettings,
+} from '@/lib/jobs/tracker/client'
 import type { GmailStatus, TrackerSettings } from '@/lib/jobs/tracker/types'
 import PreferencesPage from './page'
 
@@ -56,4 +60,20 @@ it('offers a reset only when a layout is saved', async () => {
     b.textContent?.includes('Reset to default'),
   )
   expect(reset?.disabled).toBe(true)
+})
+
+it('connects Gmail through the callback the server names, whatever the origin', async () => {
+  vi.mocked(getSettings).mockResolvedValue(settings)
+  vi.mocked(getGmailStatus).mockResolvedValue({
+    available: true,
+    connected: false,
+  } as GmailStatus)
+  // Never answers, so the page does not try to leave for Google.
+  vi.mocked(authorizeGmail).mockReturnValue(new Promise(() => {}))
+
+  await dom.render(<PreferencesPage />)
+  await dom.click('Connect Gmail')
+  // No redirect of the page's choosing: the server sends consent back to
+  // the one callback under JOBTRACKER_PUBLIC_URL.
+  expect(authorizeGmail).toHaveBeenCalledWith()
 })
