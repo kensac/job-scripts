@@ -1,0 +1,35 @@
+{
+  "system": "mechanize",
+  "label": "Mechanize",
+  "pages": ["https://www.mechanize.work/apply/*"],
+  "skip": ["https://www.mechanize.work/apply/", "https://www.mechanize.work/apply/?*"],
+  "form": "form#apply-form",
+  "facts": [
+    { "fact": "full_name", "control": "input#name" },
+    { "fact": "email", "control": "input#email" },
+    { "fact": "resume", "control": "input#resume[type=\"file\"]" },
+    { "fact": "work_authorized", "choices": "input[type=\"radio\"][name=\"work_auth\"]" }
+  ],
+  "questions": [
+    {
+      "box": "div.field",
+      "label": "label.field-label",
+      "choices": "input[type=\"checkbox\"][name=\"roles\"]",
+      "choice_label": ".role-title",
+      "required": ".required-marker"
+    },
+    {
+      "box": "div.field",
+      "label": "legend",
+      "choices": "input[type=\"radio\"]",
+      "required": ".required-marker"
+    },
+    {
+      "box": "div.field",
+      "label": "label.field-label",
+      "control": "input[type=\"text\"], textarea"
+    }
+  ],
+  "submit": "button#apply-submit",
+  "done": ["div.confirmation"]
+}
