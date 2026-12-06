@@ -1,0 +1,144 @@
+<form class="form" id="loadResume" autocomplete="off" enctype="multipart/form-data" action="/apply_flow/resume_import" accept-charset="UTF-8" method="post"><input type="hidden" name="utf8" value="✓" autocomplete="off"><input type="hidden" name="authenticity_token" value="x" autocomplete="off">
+  <input type="hidden" name="job_id" id="job_id" value="c70mCs9Xfa35dJ1shHKyMm" class="js-application-id" autocomplete="off">
+  <input type="hidden" name="from" id="from" value="unregistered_apply" autocomplete="off">
+  <input type="hidden" name="paste_uploaded_resume" id="paste_uploaded_resume" autocomplete="off">
+  <!-- Section: Resume Import -->
+  <div class="js-section-resume-import">
+    <div class="js-area-container">
+      <div class="js-area-heading">
+        Resume
+      </div>
+      <div class="js-area-content" data-context="resume-import-area-content">
+        <section class="dropzone-resume dropzone fade well with-overlay">
+  <div class="js-indented-group">
+    <!-- Attach Resume Option Radio -->
+    <div class="js-radio">
+      <label for="doc_radio_button" data-context="upload-resume-label">
+        <input type="radio" name="upload_type" id="doc_radio_button" value="document" class="resume_radio_button" checked="checked">
+        Attach Resume <span class="js-help-text">(.doc, .docx, .odt, .rtf, .pdf, .txt, .html files only)</span>
+      </label>
+      <!-- Attach Resume Option Content -->
+      <div class="js-indented-group-content">
+        <div data-context="upload-resume-area">
+          <!-- Upload Area -->
+          <div class="select-resume-area">
+            <div class="resume_data" id="resume_doc">
+              <!-- Uploaded Files List -->
+              <div class="js-row">
+                <div class="js-col-xs-12">
+                    <div class="files-list"></div>
+                </div>
+              </div>
+              <!-- Upload File Buttons -->
+              <div class="js-row" data-context="upload-file-buttons">
+                <!-- Dropzone Button -->
+                <div class="js-col-xs-12 js-col-sm-5 js-col-md-4 js-dropzone-btn-container" data-context-invalidate="document">
+                  <!-- Input File Button Hidden -->
+                  <!-- Select File Button --><div id="resume_document-input-button" class="dropzone-input-button js-resume_document-input-button"><a href="#" class="js-btn js-btn-block js-btn-iconed js-icon-attachment" title="Add File">Select File from Desktop</a><input id="resume_document" class="fileupload ui-form-field js-dropzone-hidden-file-input" type="file" name="file" aria-label="Resume document input" data-context="resume-document-input"></div>
+                </div>
+                <!-- Or Divider -->
+                <div class="js-col-xs-12 js-col-sm-3 js-col-md-2 js-dropzone-or-container">
+                  <div class="selec-resume-or">OR SELECT FROM</div>
+                </div>
+                <!-- Uploadcare Button -->
+                <div class="js-col-xs-12 js-col-sm-4 js-col-md-4">
+                  <div class="uploadcare" data-context-invalidate="document">
+                    <a class="js-uploadcare js-btn" title="Upload" href="#">
+                      <i class="js-icon-dropbox"></i>
+                      <i class="js-icon-google-drive"></i>
+                      <i class="js-icon-onedrive"></i>
+                      <i class="js-icon-evernote"></i>
+                      <i class="js-icon-box"></i>
+</a>                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- UploadCare Feedback Area -->
+          <div class="js-uploadcare-file-area" data-context="uploadcare-file-area">
+            <div class="js-row">
+              <div class="js-col-xs-12">
+                <div class="js-text-center">
+                  <div data-context="uploadcare-progress-container">
+                    <div class="throbber-loader">
+                      Loading...
+                    </div>
+                    <p class="js-loader-caption">
+                      If you see this for more than 30 seconds, please disable your ad blocker and reload the page
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="js-col-xs-12">
+                <div class="js-uploadcare-data" data-context="uploadcare-filename-container">
+                  <span class="js-upload-name" data-context="uploadcare-uploaded-filename"></span>
+                  <a href="#" class="delete button-icon js-destroy-external-upload">
+                    <i class="js-icon-close"></i>
+                  </a>
+                  <input type="hidden" name="resume[name]" id="resume_name" data-context="upload-care-resume-name-input" autocomplete="off">
+                  <input type="hidden" name="resume[url]" id="resume_url" data-context="upload-care-resume-url-input" autocomplete="off">
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="js-alert js-alert-warning js-paste-resume-area"><div class="js-alert-icon"><i class="js-icon-warning-fill-2"></i><i class="js-icon-warning-border-2"></i></div>
+            <div class="js-alert-message">
+              <div class="js-no-parsed-content">
+                <h4>No selectable text found on resume</h4>
+                <p>This means the text of your resume will not be indexed, making it harder for employers to find you. Please paste the plain, unformatted text of your resume below. Don't worry, employers will only see the formatted resume you added, not the text you paste below.</p>
+              </div>
+              <div class="js-big-file">
+                <h4>Woah. That's a big resume!</h4>
+                <p>JobScore can't read and process resumes larger than 5 Megabytes. This means the text of your resume will not be indexed, making it harder for employers to find you. Please paste the plain, unformatted text of your resume below. Don't worry, employers will only see the formatted resume you added, not the text you paste below.</p>
+              </div>
+              <textarea name="imported_resume_text" id="imported_resume_text" rows="10" placeholder="Paste the text of your resume here." class="js-pasted-resume-area"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<div class="js-row">
+  <div class="js-col-xs-12">
+    <div class="js-indented-group">
+      <!-- Type Resume Option Radio -->
+      <div class="js-radio">
+        <label for="text_radio_button" data-context="type-resume-label">
+          <input type="radio" name="upload_type" id="text_radio_button" value="wysiwyg" class="resume_radio_button">
+          Type or Paste Resume
+        </label>
+        <!-- Type Resume Option Content -->
+        <div class="js-indented-group-content">
+          <div class="resume_data" id="resume_text" data-context="type-resume-area" data-context-invalidate="file_content">
+            <div class="fr-box fr-basic fr-top" role="application"><textarea name="file_content" id="file_content" data-context="type-resume-input" j-component="ApplyFlowRichEditor" prop-applicableid="c70mCs9Xfa35dJ1shHKyMm" prop-placeholder="Type or paste your resume" prop-onsavedcontentrestored:globalfun="onSavedContentRestored"></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+        <div class="js-throbber-overlay">
+          <div class="throbber-loader throbber-medium">
+            Loading..."
+          </div>
+          <p class="js-loader-caption">
+            If you see this for more than 30 seconds, please disable your ad blocker and reload the page
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Section: Footer -->
+  <div class="js-section-footer js-section-footer-buttoned">
+    <div class="js-row js-cols-xs-invert-vertical">
+      <div class="js-col-sm-3 js-col-md-2 js-col-sm-offset-6 js-col-md-offset-8">
+        <a name="previous" class="js-btn js-btn-block js-btn-large" href="/apply_flow/standard_applications/apply?job_id=c70mCs9Xfa35dJ1shHKyMm"><i aria-hidden="true" class="js-icon-arrow-left js-icon-small"></i> Back</a>
+      </div>
+      <div class="js-col-sm-3 js-col-md-2" data-context="next-button-container">
+        <button type="submit" id="next" class="js-btn js-btn-block js-btn-large">Continue</button>
+      </div>
+      <div class="throbber-loader throbber-medium"></div>
+    </div>
+  </div>
+</form>

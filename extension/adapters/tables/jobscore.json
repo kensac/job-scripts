@@ -1,0 +1,46 @@
+{
+  "system": "jobscore",
+  "label": "JobScore",
+  "pages": ["https://careers.jobscore.com/apply_flow/*", "https://careers.jobscore.com/careers/*/jobs/*"],
+  "skip": ["https://careers.jobscore.com/apply_flow/application_agreements/*"],
+  "apply": "a.js-btn-apply[href*=\"/apply_flow/applications/go?job_id=\"]",
+  "facts": [
+    { "fact": "resume", "control": "input[type=\"file\"]#resume_document", "shown": "#resume_doc .files-list" },
+    { "fact": "first_name", "control": "input#candidate_card_first_name" },
+    { "fact": "middle_name", "control": "input#candidate_card_middle_name" },
+    { "fact": "last_name", "control": "input#candidate_card_last_name" },
+    { "fact": "email", "control": "input#candidate_card_home_email" },
+    { "fact": "phone", "control": "input#candidate_card_home_phone" },
+    { "fact": "address", "control": "input#candidate_card_home_street1" },
+    { "fact": "address_2", "control": "input#candidate_card_home_street2" },
+    { "fact": "city", "control": "input#candidate_card_home_city" },
+    { "fact": "state", "control": "select#candidate_card_home_state_us" },
+    { "fact": "state", "control": "input#candidate_card_home_region_international" },
+    { "fact": "postal_code", "control": "input#candidate_card_home_postal_code" },
+    { "fact": "country", "control": "select#candidate_card_home_country" },
+    { "fact": "website", "control": "input[id^=\"contact_online_profile_links_portfolio_\"]" },
+    { "fact": "linkedin", "control": "input[id^=\"contact_online_profile_links_linked_in_\"]" }
+  ],
+  "questions": [
+    {
+      "box": "#source, .referral-source .js-form-group, [id^=\"canned_question_\"] > .js-form-group, [data-context=\"visa_type_container\"] > .js-form-group, [data-context=\"visa_type_other_container\"] > .js-form-group",
+      "label": "label.js-control-label",
+      "control": "select, input.js-form-field, input[type=\"checkbox\"]",
+      "required": "label.js-required"
+    },
+    {
+      "box": "[data-context=\"custom-question-col\"]:has(> [data-candidate-question-type=\"checkbox\"])",
+      "label": ":scope > label",
+      "choices": "input[type=\"checkbox\"]",
+      "required": ":scope > label.js-required"
+    },
+    {
+      "box": "[data-context=\"custom-question\"]:not([data-candidate-question-type=\"checkbox\"])",
+      "label": ":scope > label",
+      "control": ":scope > input.js-form-field, :scope > textarea, [data-context=\"custom-question-mc-select\"] select",
+      "required": ":scope > label.js-required"
+    }
+  ],
+  "next": "button#next",
+  "submit": "button#apply-button"
+}
