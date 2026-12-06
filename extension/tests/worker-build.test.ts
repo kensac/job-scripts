@@ -5,7 +5,7 @@ import { CHECK_PAGE, RELOAD_KEY, checkWorker, recoverWorker, resumeAfterReload, 
 
 const BUILD = "0.5.0 · abc12345 · built 2026-12-05 · 1";
 // What a worker from before the build route answers: it took the message for
-// an API call without a path (the OptiPlex Chrome, 2026-12-05).
+// an API call without a path (2026-12-05).
 const OLD_WORKER = { ok: false, status: 404, json: { detail: "Not Found" } };
 
 function memoryStorage(initial: Record<string, unknown> = {}) {
