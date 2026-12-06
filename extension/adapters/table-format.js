@@ -67,6 +67,10 @@
 //   done       what a submitted application shows: selectors, or {text};
 //              without it the panel reads the page for the thank-you words
 //              every tracking system uses
+//   blank      the options of a list that mean no answer, its placeholder
+//              ("-- No answer --"): never read as the person's answer,
+//              never offered, and chosen only when nothing else names the
+//              value (a fill that declines)
 
 /** The entry row keys a table may map, as ProfileRow names them. */
 export const ROW_KEYS = new Set(["school", "degree", "field", "gpa", "company", "title", "location", "description", "start", "end", "current"]);
@@ -83,14 +87,14 @@ export function tableProblems(table) {
     if (!ok) out.push(what);
   };
   if (!table || typeof table !== "object" || Array.isArray(table)) return ["a table is an object"];
-  const known = new Set(["system", "label", "pages", "skip", "marks", "form", "open", "apply", "facts", "entries", "questions", "next", "submit", "done"]);
+  const known = new Set(["system", "label", "pages", "skip", "marks", "form", "open", "apply", "facts", "entries", "questions", "next", "submit", "done", "blank"]);
   for (const key of Object.keys(table)) need(known.has(key), `unknown key ${key}`);
   need(typeof table.system === "string" && /^[a-z0-9]+$/.test(table.system), "system is a lowercase id");
   need(isText(table.label), "label is text");
   need(isTexts(table.pages) && table.pages.every((p) => p.startsWith("https://")), "pages are https:// globs");
   need(table.skip === undefined || isTexts(table.skip), "skip is a list of globs");
   need(table.marks === undefined || (Array.isArray(table.marks) && table.marks.every(isTexts)), "marks are groups of selectors");
-  for (const key of ["form", "open", "apply", "next", "submit"]) need(table[key] === undefined || isText(table[key]), `${key} is a selector`);
+  for (const key of ["form", "open", "apply", "next", "submit", "blank"]) need(table[key] === undefined || isText(table[key]), `${key} is a selector`);
   need(table.done === undefined || (Array.isArray(table.done) && table.done.length > 0 && table.done.every((d) => isText(d) || isText(d?.text))), "done names what a submitted application shows");
   const only = (object, keys, what) => {
     for (const key of Object.keys(object && typeof object === "object" ? object : {})) need(keys.includes(key), `unknown key ${key} in ${what}`);

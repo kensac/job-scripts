@@ -211,17 +211,21 @@ export function createTableAdapter(bundled, context) {
     }
     return hit && within(hit, el) ? hit : null;
   }
-  // A list's first option, still as the page drew it, is the page's own
-  // placeholder, not the person's answer, until a fill picks it: JazzHR
-  // opens every list on "No answer" or "Decline to answer" with a value
-  // of its own ("0"), 2026-12-05.
-  const choseByFill = new WeakSet();
-  const placeholder = (select) => select.selectedIndex <= 0 && !choseByFill.has(select);
+  // The options the table says mean no answer (JazzHR's "-- No answer --"
+  // and the "No answer" or "Decline to answer" a list opens on, each with
+  // a value of its own, 2026-12-05). One is never an answer the page holds,
+  // and is chosen only when no other option names the value: a fill asked
+  // to decline picks "Decline to answer", one asked for "No" never picks
+  // "No answer". What a fill chose itself it reads back.
+  const blank = (option) => !!table.blank && !!option?.matches(table.blank);
+  const choseBlank = new WeakSet();
+  const answers = (select) => [...select.options].filter((o) => o.value !== "" && !blank(o));
   function choose(select, value) {
-    const options = [...select.options].filter((o) => o.value !== "");
-    const option = alternatives(value).map((want) => matchOption(options, want, (o) => o.text)).find(Boolean);
+    const pick = (options) => alternatives(value).map((want) => matchOption(options, want, (o) => o.text)).find(Boolean);
+    const option = pick(answers(select)) || pick([...select.options].filter(blank));
     if (!option) return false;
-    choseByFill.add(select);
+    if (blank(option)) choseBlank.add(select);
+    else choseBlank.delete(select);
     select.value = option.value;
     select.dispatchEvent(new Event("input", events));
     select.dispatchEvent(new Event("change", events));
@@ -493,7 +497,7 @@ export function createTableAdapter(bundled, context) {
           label,
           kind,
           required: (el ? required(el) : choices.some(required)) || (!!spec.required && (matches(box, spec.required) || !!selectFirst(spec.required, box, true))),
-          options: el?.tagName === "SELECT" ? [...el.options].filter((o) => o.value !== "").map((o) => clean(o.text)) : choices.map((c) => choiceText(c, spec.choice_label)),
+          options: el?.tagName === "SELECT" ? answers(el).map((o) => clean(o.text)) : choices.map((c) => choiceText(c, spec.choice_label)),
           _el: el,
           _box: box,
           _choices: choices.map((c) => ({ el: c, text: choiceText(c, spec.choice_label) })),
@@ -670,7 +674,10 @@ export function createTableAdapter(bundled, context) {
       if (shown) return shown;
     }
     if (el.type === "file") return el.files?.[0]?.name || uploaded.get(el) || "";
-    if (el.tagName === "SELECT") return el.value && !placeholder(el) ? clean(el.selectedOptions[0]?.text) : "";
+    if (el.tagName === "SELECT") {
+      const option = el.selectedOptions[0];
+      return el.value && (!blank(option) || choseBlank.has(el)) ? clean(option?.text) : "";
+    }
     if (el.type === "checkbox") return el.checked ? "Yes" : "";
     if (el.getAttribute("role") === "checkbox") return el.getAttribute("aria-checked") === "true" ? "Yes" : "";
     if (el.type === "radio") return el.checked ? labelOf(el) : "";

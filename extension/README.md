@@ -349,7 +349,9 @@ deployment does not update it.
   profile answers (salary, start date, relocation), the employer's
   questions (lists, text and checkbox answers), and the self-identification
   lists, veteran and disability choices with the disability form's name and
-  date. A list still on JazzHR's own "No answer" counts as unanswered.
+  date. The table's `blank` names JazzHR's "No answer" options: a list
+  still on one counts as unanswered, they are never offered as answers,
+  and "Decline to answer" is picked only when the fill declines.
 
 Forms embedded on an employer's own careers page in an iframe work
 too (Greenhouse's embed is one). An ATS that serves its careers site from

@@ -684,6 +684,9 @@ test("a control a form names only by its words is found by them", async () => {
   assert.equal(await adapter.fill(fields.find(f => f.fact === "experience")!, "", null), true);
   page.operation.finish();
   assert.equal((page.document.querySelector("#jobs input") as HTMLInputElement).value, "Acme");
+  page.close();
+});
+
 const ANALYTICA = "https://analyticallc.applytojob.com/apply/OWr5WSDl4b/Sr-Capture-Manager-DHS-DOJ-State";
 const AMSIVE = "https://amsive.applytojob.com/apply/6KhPQix3OI/Manager-Measurement-CRO";
 
@@ -717,10 +720,16 @@ test("JazzHR's standard questions are the profile's facts where it has them", as
   const fields = await adapter.read();
   for (const fact of ["desired_salary", "start_date", "willing_to_relocate", "consent"]) assert.ok(fields.some(f => f.fact === fact), fact);
   const relocate = fields.find(f => f.fact === "willing_to_relocate")!;
-  // Every list opens on JazzHR's own "No answer" or "Decline to answer": not an answer yet.
+  // Every list opens on JazzHR's own "No answer" or "Decline to answer": not an answer yet, and never offered.
+  const gender = fields.find(f => f.fact === "gender")!;
   assert.equal(adapter.current(relocate), "");
-  assert.equal(adapter.current(fields.find(f => f.fact === "gender")!), "");
+  assert.equal(adapter.current(gender), "");
+  const question = fields.find(f => !f.fact && f.kind === "select")!;
+  assert.ok(!question.options.some(o => /no answer/i.test(o)), question.options.join(" | "));
   page.operation.start();
+  // Declining picks "Decline to answer" and reads back as answered.
+  assert.equal(await adapter.fill(gender, "Decline to answer | I don't wish to answer", null), true);
+  assert.equal(adapter.current(gender), "Decline to answer");
   assert.equal(await adapter.fill(relocate, "Yes", null), true);
   assert.equal(await adapter.fill(byLabel(fields, "Are you 18 years of age or older?"), "Yes", null), true);
   page.operation.finish();
@@ -829,5 +838,27 @@ test("an upload waits out what the table says the page shows while it reads the 
   assert.ok(Date.now() - started >= 2500, "the fill went on while the page was still reading");
   assert.equal(doc.getElementById("reading"), null);
   g.DataTransfer = had;
+  page.close();
+});
+
+test("a list's no-answer option is never what a fill takes for No", async () => {
+  const page = jsdomPage(AMSIVE, '<!doctype html><html><body><form id="f"><div class="q"><label>Authorized?</label><select><option value="0">No answer</option><option value="1">Yes, I am authorized</option><option value="2">No, I am not authorized</option></select></div></form></body></html>');
+  const demo = { system: "demo", label: "Demo", pages: ["https://*/*"], form: "#f", facts: [], blank: 'option[value="0"]:first-child', questions: [{ box: ".q", label: "label", control: "select" }] };
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [field] = await adapter.read();
+  assert.deepEqual(field!.options, ["Yes, I am authorized", "No, I am not authorized"]);
+  page.operation.start();
+  assert.equal(await adapter.fill(field!, "No", null), true);
+  page.operation.finish();
+  assert.equal(adapter.current(field!), "No, I am not authorized");
+  page.close();
+});
+
+test("a list with no blank options reads its first option as the answer it holds", async () => {
+  const page = jsdomPage(AMSIVE, '<!doctype html><html><body><form id="f"><div class="q"><label>Shift</label><select><option value="day">Day</option><option value="night">Night</option></select></div></form></body></html>');
+  const demo = { system: "demo", label: "Demo", pages: ["https://*/*"], form: "#f", facts: [], questions: [{ box: ".q", label: "label", control: "select" }] };
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [field] = await adapter.read();
+  assert.equal(adapter.current(field!), "Day");
   page.close();
 });

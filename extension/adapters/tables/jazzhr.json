@@ -15,6 +15,7 @@
     { "fact": "postal_code", "control": "#resumator-postal-value" },
     { "fact": "resume", "control": "#resumator-resume-value" },
     { "fact": "linkedin", "control": "#resumator-linkedin-value" },
+    { "fact": "website", "control": "#resumator-website-value" },
     { "fact": "desired_salary", "control": "#resumator-salary-value" },
     { "fact": "start_date", "control": "#resumator-start-value" },
     { "fact": "willing_to_relocate", "control": "#resumator-relocate-value" },
@@ -48,5 +49,6 @@
       "choices": "#disability-input-area input[type=\"radio\"]"
     }
   ],
-  "submit": "#resumator-submit-resume"
+  "submit": "#resumator-submit-resume",
+  "blank": "option[value=\"resumator_no_selection\"], option[value=\"0\"]:first-child"
 }
