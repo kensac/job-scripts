@@ -9,10 +9,12 @@ from api.config_keys import (
     applications,
     boards,
     catalog,
+    embeddings,
     extension,
     fetching,
     fleet,
     health,
+    instance,
     mail,
 )
 from api.config_types import ConfigKey as ConfigKey
@@ -21,6 +23,7 @@ logger = logging.getLogger(__name__)
 ALL_GROUPS = "*"
 
 _CONFIG_KEYS_BY_SECTION: dict[str, dict[str, ConfigKey]] = {
+    "Instance": instance.CONFIG_KEYS,
     "Boards": boards.CONFIG_KEYS,
     "Extension": extension.CONFIG_KEYS,
     "Access": access.CONFIG_KEYS,
@@ -29,6 +32,7 @@ _CONFIG_KEYS_BY_SECTION: dict[str, dict[str, ConfigKey]] = {
     "Catalog": catalog.CONFIG_KEYS,
     "Applications": applications.CONFIG_KEYS,
     "Mail": mail.CONFIG_KEYS,
+    "Embeddings": embeddings.CONFIG_KEYS,
     "Fleet": fleet.CONFIG_KEYS,
 }
 

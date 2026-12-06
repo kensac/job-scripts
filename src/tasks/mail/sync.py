@@ -258,12 +258,10 @@ def _since(user_id: int) -> str | None:
     if newest is None:
         return None
     # Normalised to UTC before the date is taken. psycopg returns a timestamptz
-    # in the SESSION's timezone, and these containers run TZ=America/New_York
-    # against a UTC database - so formatting it directly yields the previous
-    # day for anything before 04:00Z, and the window silently starts a day
-    # early. Harmless here because the window only ever over-reads, but the
-    # same mistake elsewhere shifted every time window in this product by four
-    # hours.
+    # in the session's time zone, which follows the host's TZ, so formatting it
+    # directly would give a date that depends on which host ran the sync. The
+    # window over-reads by SYNC_OVERLAP_DAYS, so any fixed zone is correct;
+    # UTC is the one that needs no setting.
     newest = newest.astimezone(datetime.UTC)
     return (newest - datetime.timedelta(days=SYNC_OVERLAP_DAYS)).strftime("%Y/%m/%d")
 

@@ -23,6 +23,7 @@ from typing import Any
 from api import (
     data_level,
     db,
+    fleet_mode,
     hosts,
     metrics,
     telemetry,
@@ -31,10 +32,10 @@ from api.queue import enqueue as enqueue
 from api.worker_lifecycle import claims as worker_claims
 from api.worker_lifecycle import execution as worker_execution
 from api.worker_lifecycle import scheduling as worker_scheduling
-from api.worker_lifecycle.claims import EXCLUDE_KINDS, WORKER_KINDS
+from api.worker_lifecycle.claims import WORKER_KINDS, excluded_kinds
 from api.worker_lifecycle.claims import _kinds_clause as _kinds_clause
 from api.worker_lifecycle.execution import _is_transient as _is_transient
-from core import env, pool, secret_env
+from core import env, environment, pool
 from core.env import WORKER_NAME
 from core.payloads import stores as payload_stores
 from tasks import HANDLERS as HANDLERS
@@ -165,7 +166,14 @@ def _report_worker_status() -> None:
                 data_level = EXCLUDED.data_level,
                 data_level_release = EXCLUDED.data_level_release,
                 browser = EXCLUDED.browser,
-                browser_release = EXCLUDED.browser_release
+                browser_release = EXCLUDED.browser_release,
+                peer_seen_at = CASE WHEN EXISTS (
+                    SELECT 1 FROM worker_status peer
+                    WHERE peer.name <> EXCLUDED.name
+                      AND least(now(), peer.last_seen)
+                          - greatest(EXCLUDED.started_at, peer.started_at)
+                          >= %(overlap)s::interval
+                ) THEN now() ELSE worker_status.peer_seen_at END
             """,
             {
                 "name": WORKER_NAME,
@@ -179,8 +187,9 @@ def _report_worker_status() -> None:
                 # Reported rather than inferred: the filters live in this host's
                 # environment, so nothing else can know what this worker refuses.
                 "kinds": WORKER_KINDS,
-                "excluded": EXCLUDE_KINDS,
+                "excluded": excluded_kinds(),
                 "browser": env.BROWSER_FETCH,
+                "overlap": fleet_mode.OVERLAP_AT_LEAST,
             },
         )
     except Exception:
@@ -241,7 +250,7 @@ async def run_task(task: dict[str, Any]) -> bool:
 # pending, p50 1 s and p90 17 s but 219 runs over 5 minutes holding the
 # worker for 41,000 s between them, most of it waiting on boards.
 #
-# embed_postings_local, audited 2026-11-26: no model client or loop-bound
+# embed_postings, audited 2026-11-26: no model client or loop-bound
 # global (its server calls are requests, one Session per thread, in threads
 # of its own), its writes go through the thread-safe pool, and one run holds
 # the worker until its backlog is drained (days, for a corpus backfill), which
@@ -252,7 +261,7 @@ async def run_task(task: dict[str, Any]) -> bool:
 # rank_for_you, audited 2026-11-27: no model client or loop-bound global.
 # Each handler is its work in one to_thread: judging reads page_fetches and
 # shared texts through the thread-safe pool and the shared payload store (as
-# embed_postings_local does from its threads); the two fits read embeddings
+# embed_postings does from its threads); the two fits read embeddings
 # and fit scikit-learn models; scoring is one statement; ranking reads the
 # scored pool and folds copies with numpy. On the main loop the fit a
 # person's For you page asks for waited behind a whole verify_new run on
@@ -260,7 +269,7 @@ async def run_task(task: dict[str, Any]) -> bool:
 THREADED_KINDS = frozenset(
     {
         "ingest_source",
-        "embed_postings_local",
+        "embed_postings",
         "judge_page_texts",
         "train_tech_scope",
         "score_tech_scope",
@@ -447,7 +456,7 @@ def main() -> None:
     telemetry.quiet_request_loggers()
     signal.signal(signal.SIGTERM, _graceful_exit)
     signal.signal(signal.SIGINT, _graceful_exit)
-    secret_env.refuse_unusable()
+    environment.refuse_unusable()
     db.init_schema()
     payload_stores.claim()
     db.execute(
@@ -461,7 +470,7 @@ def main() -> None:
     ingest_enabled = os.environ.get("JOBTRACKER_INGEST_SCHEDULER", "1") == "1"
     logger.info(
         f"Worker started (kinds={WORKER_KINDS or 'all'}, "
-        f"excluding={EXCLUDE_KINDS or 'nothing'}, "
+        f"excluding={excluded_kinds() or 'nothing'}, "
         f"scheduler={'on' if ingest_enabled else 'off'}, "
         f"browser={'on' if env.BROWSER_FETCH else 'off'})"
     )
@@ -473,7 +482,7 @@ def main() -> None:
         properties={
             "worker": WORKER_NAME,
             "kinds": WORKER_KINDS,
-            "excluded_kinds": EXCLUDE_KINDS,
+            "excluded_kinds": excluded_kinds(),
             "scheduler": ingest_enabled,
         },
     )

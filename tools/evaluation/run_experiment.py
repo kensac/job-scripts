@@ -39,6 +39,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--sample", type=int, default=100)
     run.add_argument("--seed", required=True, help="the same seed draws the same postings")
     run.add_argument("--filter-id", type=int, help="the filter step's user_filters id")
+    run.add_argument(
+        "--preset", help="the filter step's search preset key (core.search_presets), not a filter"
+    )
     run.add_argument("--reference", help="arm every other arm is scored against")
     run.add_argument("--label", help="names this checkout, e.g. main or the branch")
     run.add_argument("--out", type=Path, required=True)
@@ -171,6 +174,7 @@ async def _run(args: argparse.Namespace) -> int:
         "seed": args.seed,
         "arms": [{"model": model, "effort": effort, "label": args.label} for model, effort in arms],
         "filter_id": args.filter_id,
+        "preset": args.preset,
         "reference": args.reference,
         "skipped": skipped,
     }

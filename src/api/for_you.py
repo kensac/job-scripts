@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from api import db
+from api import db, embedding_settings
 from api.board import criteria, eligibility
 from core import catalog, recommendations, verdict_reads
 
@@ -45,7 +45,11 @@ _BLOCK = 1024
 
 
 def params(user_id: int) -> dict[str, Any]:
-    return {**eligibility.settings_params(user_id), "user_id": user_id}
+    return {
+        **eligibility.settings_params(user_id),
+        "user_id": user_id,
+        "embedding_model": embedding_settings.endpoint().model,
+    }
 
 
 def has_filter(user_id: int) -> bool:
@@ -160,10 +164,10 @@ WHERE rp.user_id = %(user_id)s AND rp.copy_of IS NULL AND {_STILL}
 NEAR_ROWS = f"""
 SELECT j.id, j.company, j.title, j.locations
 FROM jobs t
-JOIN posting_embeddings tp ON tp.url = t.url
+JOIN posting_embeddings tp ON tp.url = t.url AND tp.model = %(embedding_model)s
 JOIN recommended_postings rp ON rp.user_id = %(user_id)s AND rp.copy_of IS NULL
 JOIN jobs j ON j.id = rp.job_id
-JOIN posting_embeddings pe ON pe.url = j.url
+JOIN posting_embeddings pe ON pe.url = j.url AND pe.model = %(embedding_model)s
 WHERE t.id = %(job_id)s AND j.id <> t.id AND {_STILL}
   AND 1 - (pe.embedding <=> tp.embedding) >= %(near_copy)s
 """
@@ -180,14 +184,15 @@ ORDER BY rp.rank
 # itself and %(copies)s, after (%(after_distance)s, %(after_id)s).
 SIMILAR = f"""
 WITH target AS (
-    SELECT pe.embedding FROM jobs t JOIN posting_embeddings pe ON pe.url = t.url
+    SELECT pe.embedding FROM jobs t
+    JOIN posting_embeddings pe ON pe.url = t.url AND pe.model = %(embedding_model)s
     WHERE t.id = %(job_id)s
 ),
 near AS (
     SELECT {_POSTING}, pe.embedding <=> target.embedding AS distance
     FROM recommended_postings rp
     JOIN jobs j ON j.id = rp.job_id
-    JOIN posting_embeddings pe ON pe.url = j.url
+    JOIN posting_embeddings pe ON pe.url = j.url AND pe.model = %(embedding_model)s
     LEFT JOIN job_comp c ON c.url = j.url
     CROSS JOIN target
     WHERE rp.user_id = %(user_id)s AND rp.copy_of IS NULL AND {_STILL}

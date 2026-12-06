@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import datetime
 import re
 from collections.abc import Callable
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from api import user_settings
+from api import time_zone, user_settings
 
 DECLINE = "Decline to self-identify"
 
@@ -176,7 +175,9 @@ _DERIVED_FACTS: dict[str, Callable[[Profile], str]] = {
     "preferred_name": _preferred_name,
     # The phone's country picker: the person's country.
     "phone_country": lambda p: p.country,
-    "today": lambda _p: datetime.datetime.now(datetime.UTC).date().isoformat(),
+    # The instance's day (api.time_zone), the one the board dates the
+    # application with.
+    "today": lambda _p: time_zone.today().isoformat(),
     "phone_digits": lambda p: re.sub(r"\D", "", p.phone),
     "full_name": lambda p: p.full_name,
     "location": lambda p: p.location,

@@ -2,7 +2,7 @@
 
 Stripping a batch's text and building company profiles are pure Python over
 text. In a worker that also runs many request threads, they hold the
-interpreter lock those threads need (tasks.derivations.local_embeddings
+interpreter lock those threads need (tasks.derivations.posting_embeddings
 measured it). A child process does them instead. It is started as
 `python -m core.derivations.text_process`, so it imports this module and
 company_text and nothing else: multiprocessing's spawn would re-import the

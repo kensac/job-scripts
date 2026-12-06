@@ -43,10 +43,8 @@ LINKS = {
     ("page_fetches", "url"): ("jobs", "url"),
     ("job_skills", "url"): ("jobs", "url"),
     ("job_requirements", "url"): ("jobs", "url"),
-    ("job_embeddings", "url"): ("jobs", "url"),
     ("job_comp", "url"): ("jobs", "url"),
     ("job_requirements", "content_row_id"): ("page_fetches", "id"),
-    ("job_embeddings", "content_row_id"): ("page_fetches", "id"),
     ("job_comp", "content_row_id"): ("page_fetches", "id"),
     # Verdicts are keyed to a filter by the HASH of its prompt, not by its id.
     # Drawn from anywhere else, no custom verdict would ever match an enabled
@@ -77,6 +75,12 @@ HOT_SHARE = 0.5
 # to come from configs.toml, which was never in the repository, so the seed
 # wrote nothing on CI even before it was removed.
 SEEDED = {"app_config", "group_budgets"}
+
+# Seeded columns whose values are an instance's configuration rather than a
+# shape: the group names come from JOBTRACKER_ADMIN_GROUPS and
+# JOBTRACKER_INTERNAL_GROUPS, so the names production measures are its own and
+# the corpus holds the ones the suite configures.
+CONFIGURED_VALUES = {"group_budgets.group_name"}
 
 # Never generated. alembic_version says which migration built the schema.
 SKIP = {"alembic_version"}

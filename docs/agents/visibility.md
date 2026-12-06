@@ -144,7 +144,7 @@ under AI & keys, which has no cap and is billed to them; the frontend's
 onboarding checklist carries that as its fifth step.
 
 **"Is this person an admin" has one answer: `api.auth.is_admin(groups)`.**
-It reads `JOBTRACKER_ADMIN_GROUPS` (default `infra-admins`) through
+It reads `JOBTRACKER_ADMIN_GROUPS` (default `jobtracker-admins`) through
 `api.admin_groups`, and `require_admin` is that test as a route dependency.
 Code never names the group: the seeds that need it (the uncapped group
 budget, the default `gmail_connect_groups`) read `api.admin_groups` too.
@@ -176,6 +176,20 @@ ingest sweep judges the board under the new hash at batch price; the person's
 Run button still runs it at once. The board thins to acted-on rows until
 verdicts land, because visibility keys on the current hash; carrying old
 verdicts across an edit is the larger change this flag defers.
+
+**The instance decides whether the clearance check applies at all.**
+`clearance_check_enabled` (off by default) is read through
+`api.clearance_check`. Verification asks the question and stores the
+verdict either way, because it rides in the closed check's request (about a
+tenth of verification spend, 2026-12-05) and a check switched on later must
+not hide every posting until the catalog is asked again. Off, the verdict is
+absent to every reader, never a pass: `clearance_check.set_aside` sets
+aside the gate for every person's board and every managed board whatever
+their `bypass_sponsorship_filter`, `verdict_reads.verified_open` binds
+`%(clearance_check)s` so the extractors read restricted postings, a public
+list ignores `hide_restricted`, and job detail and the posting path leave
+the verdict out. `GET /user/settings` carries `clearance_check_enabled` so
+the settings page can say the person's toggle changes nothing.
 
 **A managed board decides its own clearance gate.** Board candidates pass
 the same structural gates as a person's board, closed and clearance, with
@@ -243,6 +257,10 @@ which the request itself rejected 5 of 5 times on re-asking).
 **A backfill names its postings and passes the screens.** A screened posting
 has no verdict, so its path records nothing. To buy one, name the postings:
 `verify_new` with a `urls` payload verifies them past the reachability gate
+(`verification_reachability_gate_enabled`, on by default; its readers are
+`verification_candidates.TARGETS`: an entitled person's enabled filter, a
+person without a filter, whose board is their subscriptions inside their
+criteria, and a published managed board)
 and the per-cycle cap (`tasks.verification.selection.listed_sql`). A `run_filter_batch_chunk`
 built from an explicit job list never meets the filter's title screen. Every
 other condition still applies: available, a verdict missing, not in flight,
@@ -493,6 +511,19 @@ opens its drawer: the per-posting gate (`api.board.access`) admits an
 administrator to any catalog posting but another person's private upload
 (`visibility.ADMIN_CATALOG`), and holds everyone else to `FAST`.
 
+**A person chooses what it ranks.** `user_settings.for_you_scope` is the
+software, data and ML scope (`core.tech_scope.SOFTWARE_DATA_ML`, the one
+scope there is) or NULL, which ranks nothing: the page answers `scope: null`
+with no rows, similar postings list none, a rebuild is refused with 409
+`FOR_YOU_OFF`, and no taste fit or ranking is scheduled for them. A row from
+before the column holds the scope, which was everyone's; a new row starts
+with none (`PUT /user/settings` sets it). The tech scope itself is fitted and
+scored only while an administrator's For you ranks it; another person's
+scope is kept for when the page opens to them. A whole-catalog scope is not
+offered: on 2026-12-05 the 30-day pool was 413,807 recent postings against
+53,962 in scope, and the ranking holds every pooled embedding in memory and
+folds copies pairwise.
+
 **It holds the person's board conditions, less where a posting is listed.**
 `api.for_you.GATE` applies their criteria (`criteria.SQL`) and hides a
 posting a shared check (closed, clearance unless they bypass it) or one of
@@ -701,6 +732,20 @@ shared presets and prompt assistance in that order, from
 `api.routers.filtering`. `saved_filters` owns the person-scoped filter rows
 and writes. `run_controls` owns manual run permission, budget admission and
 in-flight task lookup. `presets` owns current coverage and adoption. A preset
-is adopted through the same filter write rules as a hand-written filter. Keep
+is adopted through the same filter write rules as a hand-written filter.
+`search_presets` owns the search presets (`core.search_presets`), the
+starting point a first-run picker offers: `GET /search-presets` says what
+each sets, and `PUT /user/search-preset` applies one or records `none`.
+Applying writes ordinary settings and nothing hidden: a filter holding the
+preset's prompt, under the same one-enabled and unique-name rules, and the
+person's `for_you_scope` when the preset names one. The answer is kept in `user_settings.search_preset`
+so never asked and chose none stay apart; nothing reads it to decide. A
+preset's title and pay screens are keyed by its prompt's hash, so they
+screen an unedited adopter's filter and an edit drops them, as for any
+filter. Every screen reader goes through `api.prompt_screens`, which lays
+the instance's `title_screens` and `pay_screens` over the presets' own; a
+null entry there turns a preset's screen off.
+Filter presets (`filter_presets`) are a different thing: prompts an
+administrator offers, stored as rows. Keep
 permission to start a run separate from admission right now, so a person who
 cannot start one can still see a run already in flight. Keep every filter read and write scoped to the caller's id.

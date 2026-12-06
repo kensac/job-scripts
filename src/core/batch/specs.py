@@ -4,15 +4,14 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass, field
-from typing import Literal
 
 from pydantic import BaseModel
 lazy from openai.lib._pydantic import to_strict_json_schema
 
 from core import providers
 
-BatchEndpoint = Literal["/v1/responses", "/v1/embeddings"]
-BATCH_ENDPOINT: BatchEndpoint = "/v1/responses"
+# Every batch request is a Responses call.
+BATCH_ENDPOINT = "/v1/responses"
 # https://developers.openai.com/api/reference/resources/batches
 BATCH_MAX_REQUESTS = 50_000
 BATCH_TOKEN_BUDGET = 1_800_000
@@ -38,8 +37,6 @@ class BatchSpec:
     schema_name: str = ""
     schema: dict = field(default_factory=dict)
     context: dict | None = None
-    endpoint: BatchEndpoint = BATCH_ENDPOINT
-    inputs: list[str] | None = None
 
 
 def structured_response_spec(
@@ -71,16 +68,11 @@ class BatchResult:
     model: str | None = None
     finish_reason: str | None = None
     request: BatchSpec | None = None
-    embedding_vectors: list[list[float]] | None = None
 
 
 def _estimate_tokens(spec: BatchSpec, max_output_tokens: int) -> int:
-    chars = len(spec.instructions) + (
-        sum(map(len, spec.inputs)) if spec.inputs is not None else len(spec.input)
-    )
-    return chars // BATCH_CHARS_PER_TOKEN + (
-        max_output_tokens if spec.endpoint == "/v1/responses" else 0
-    )
+    chars = len(spec.instructions) + len(spec.input)
+    return chars // BATCH_CHARS_PER_TOKEN + max_output_tokens
 
 
 def prompt_cache_key(instructions: str) -> str:
@@ -130,19 +122,6 @@ def cached_prompt(
 
 
 def _build_line(spec: BatchSpec, model: str, reasoning_effort: str, max_output_tokens: int) -> dict:
-    if spec.endpoint == "/v1/embeddings":
-        return {
-            "custom_id": wire_id(spec.custom_id),
-            "method": "POST",
-            "url": spec.endpoint,
-            "body": {
-                "model": model,
-                "input": spec.inputs if spec.inputs is not None else spec.input,
-                "encoding_format": "float",
-            },
-        }
-    if spec.endpoint != "/v1/responses":
-        raise ValueError(f"unsupported batch endpoint: {spec.endpoint}")
     prompt = cached_prompt(
         model,
         spec.instructions,
@@ -152,7 +131,7 @@ def _build_line(spec: BatchSpec, model: str, reasoning_effort: str, max_output_t
     return {
         "custom_id": wire_id(spec.custom_id),
         "method": "POST",
-        "url": spec.endpoint,
+        "url": BATCH_ENDPOINT,
         "body": {
             "model": model,
             **prompt,

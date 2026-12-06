@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import budget, db, events, run_configs, task_jobs
+from api import budget, clearance_check, db, events, prompt_screens, run_configs, task_jobs
 from api.managed_boards.selection import (
     MANAGED_FILTER_EXECUTION_VERSION,
     MANAGED_FILTER_TRANSPORT,
@@ -160,7 +160,12 @@ def _select_for_reuse(sponsor: _Sponsor) -> _Selection:
     try:
         _entitlement, config = budget.load_config(sponsor.id, ignore_budget=True)
     except budget.AIAccessError as exc:
-        raise RunRefusal(exc.reason, "the sponsor has no resolvable personal filter model") from exc
+        detail = (
+            exc.message
+            if exc.reason == "NO_PRICE"
+            else "the sponsor has no resolvable personal filter model"
+        )
+        raise RunRefusal(exc.reason, detail) from exc
     return _Selection(model=config.model, candidates=_reuse_candidates(sponsor.id, config.model))
 
 
@@ -188,7 +193,7 @@ def _select_for_managed_filter(board: _Board, sponsor: _Sponsor) -> _Selection:
     # A screened posting never enters the run: it gets no verdict, and the
     # projection shows only what the run holds. Kept in the run's list, it
     # was carried, partitioned and recorded as a skip on every run.
-    recipes = board_screens(board.title_gate, board.prompt_hash, db.get_config("title_screens"))
+    recipes = board_screens(board.title_gate, board.prompt_hash, prompt_screens.title())
     candidates = [c for c in _candidates(board) if not screened(recipes, c.title, c.source)]
     reserved = _reservation(board, candidates)
     _refuse_over_budget(sponsor.id, cap, reserved)
@@ -223,6 +228,9 @@ def _run_payload(board: _Board, selection: _Selection, candidate_count: int) -> 
         "on_ambiguous": board.on_ambiguous,
         "fail_closed": board.fail_closed,
         "bypass_sponsorship_filter": board.bypass_sponsorship_filter,
+        # What applied: with the instance's check off, the board's own
+        # setting is set aside (api.clearance_check).
+        "clearance_check_enabled": clearance_check.enabled(),
         "sources": board.sources,
         "criteria": board.criteria,
     }

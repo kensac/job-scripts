@@ -15,6 +15,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.updates import NonNullUpdate
+from core.tech_scope import ForYouScope
 
 
 class Ok(BaseModel):
@@ -97,7 +98,8 @@ class Criteria(BaseModel):
 class SettingsPut(BaseModel):
     """Partial settings update: omitted fields preserve their saved value.
 
-    Null resets column_layout, ai_model and writing_style to their defaults.
+    Null resets column_layout, ai_model and writing_style to their defaults,
+    and sets for_you_scope to no scope (For you ranks nothing).
     Other fields retain their legacy null-as-omission behavior. Supplied
     objects replace the whole object; {} clears it, subject to the age cap
     when criteria are written. False is a saved value, not an omission.
@@ -122,6 +124,9 @@ class SettingsPut(BaseModel):
     # How the person writes, in their own words, for application answers.
     # Empty string clears it back to the built-in default.
     writing_style: str | None = Field(default=None, max_length=6000)
+    # Which postings For you ranks: the software, data and ML scope
+    # (core.tech_scope), or null for none.
+    for_you_scope: ForYouScope | None = None
 
 
 class ApiKeyPut(BaseModel):

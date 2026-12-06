@@ -29,7 +29,7 @@ def specialise(table: str, rows: list[dict[str, Any]], gen: RowGenerator) -> Non
             # the query is right or wrong.
             row["groups"] = sorted(
                 {
-                    ["infra-admins", "jobtracker-users-internal"][i % 2],
+                    ["jobtracker-admins", "internal-testers"][i % 2],
                     *row.get("groups", []),
                 }
             )
@@ -112,18 +112,6 @@ def specialise(table: str, rows: list[dict[str, Any]], gen: RowGenerator) -> Non
         )
         for i, row in enumerate(rows):
             row["status"] = row.get("status") or statuses[i % len(statuses)]
-    elif table == "job_embeddings":
-        from core.derivations.embeddings import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL
-
-        for row in rows:
-            # pgvector will not take anything else, and the profile cannot
-            # describe a vector without carrying one. The axis is jittered so
-            # nearest-neighbour ordering is deterministic but not degenerate.
-            vector = [1.0] + [0.0] * (EMBEDDING_DIMENSIONS - 1)
-            vector[1] = gen.rng.random()
-            row["embedding"] = str(vector)
-            row["model"] = EMBEDDING_MODEL
-            row["content_hash"] = f"corpus-{gen.next_serial():08x}"
     elif table == "job_comp":
         for row in rows:
             lo, hi = row.get("comp_min"), row.get("comp_max")

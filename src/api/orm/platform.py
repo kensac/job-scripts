@@ -15,6 +15,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, BYTEA, JSONB
@@ -24,8 +25,11 @@ from api.orm.base import Base, _now
 
 
 class User(Base):
-    """A person who has signed in, keyed by their identity provider subject.
-    groups are the identity groups that decide their access and budget."""
+    """A person with an account. `sub` is their stable public id: the subject
+    the trusted proxy forwarded for an account it created, and a random id
+    for one created through /v1/auth. How a person proves who they are is in
+    user_identities. groups are the groups that decide their access and
+    budget: the proxy's on every proxied request, otherwise as stored."""
 
     __tablename__ = "users"
 
@@ -36,6 +40,124 @@ class User(Base):
     groups: Mapped[list[str]] = mapped_column(server_default=text("'{}'"))
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
     last_seen_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+
+
+class UserIdentity(Base):
+    """One way a person proves who they are, many per person.
+
+    kind 'proxy': the subject the trusted proxy forwards (issuer empty).
+    kind 'password': subject is the lowercased email, with its argon2id hash.
+    kind 'oidc': an OpenID Connect provider's issuer and its `sub` claim.
+    An identity belongs to exactly one person, whichever kind it is."""
+
+    __tablename__ = "user_identities"
+    __table_args__ = (
+        UniqueConstraint("kind", "issuer", "subject"),
+        CheckConstraint("kind IN ('proxy', 'password', 'oidc')", name="user_identities_kind"),
+        CheckConstraint(
+            "(kind = 'password') = (password_hash IS NOT NULL)",
+            name="user_identities_password_hash",
+        ),
+        Index("idx_user_identities_user", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(Text)
+    issuer: Mapped[str] = mapped_column(Text, server_default=text("''"), nullable=False)
+    subject: Mapped[str] = mapped_column(Text)
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    # When the person proved they receive mail at a password identity's
+    # address. Null where no mail could be sent to prove it.
+    email_verified_at: Mapped[datetime.datetime | None] = mapped_column()
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    last_used_at: Mapped[datetime.datetime | None] = mapped_column()
+
+
+class UserSession(Base):
+    """A signed-in browser: the sha256 of the opaque token its `jt_session`
+    cookie holds, never the token. A session is live until it expires or is
+    revoked; neither deletes the row."""
+
+    __tablename__ = "user_sessions"
+    __table_args__ = (Index("idx_user_sessions_user", "user_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[bytes] = mapped_column(BYTEA, unique=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    last_used_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    expires_at: Mapped[datetime.datetime] = mapped_column()
+    revoked_at: Mapped[datetime.datetime | None] = mapped_column()
+    user_agent: Mapped[str | None] = mapped_column(Text)
+    address: Mapped[str | None] = mapped_column(Text)
+
+
+class AccessToken(Base):
+    """A personal access token: a named, revocable credential a person mints
+    for one device (the extension), sent as `Authorization: Bearer`. The
+    sha256 of the token is kept; the token is shown once."""
+
+    __tablename__ = "access_tokens"
+    __table_args__ = (Index("idx_access_tokens_user", "user_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[bytes] = mapped_column(BYTEA, unique=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    last_used_at: Mapped[datetime.datetime | None] = mapped_column()
+    revoked_at: Mapped[datetime.datetime | None] = mapped_column()
+
+
+class AuthAttempt(Base):
+    """One sign-in or signup attempt through /v1/auth, which the per-account
+    and per-address limits count. `email` is as submitted, lowercased,
+    whether or not an account holds it."""
+
+    __tablename__ = "auth_attempts"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('login', 'signup', 'password_change', 'password_reset')",
+            name="auth_attempts_kind",
+        ),
+        Index("idx_auth_attempts_email", "email", "created_at"),
+        Index("idx_auth_attempts_address", "address", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    kind: Mapped[str] = mapped_column(Text)
+    email: Mapped[str] = mapped_column(Text)
+    address: Mapped[str] = mapped_column(Text)
+    succeeded: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+
+
+class AccountToken(Base):
+    """A single-use link mailed to a person: verify their address, or reset
+    their password. The sha256 of the token is kept, never the token."""
+
+    __tablename__ = "account_tokens"
+    __table_args__ = (
+        CheckConstraint("purpose IN ('verify', 'reset')", name="account_tokens_purpose"),
+        Index("idx_account_tokens_identity", "identity_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    identity_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("user_identities.id", ondelete="CASCADE"), nullable=False
+    )
+    purpose: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[bytes] = mapped_column(BYTEA, unique=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    expires_at: Mapped[datetime.datetime] = mapped_column()
+    used_at: Mapped[datetime.datetime | None] = mapped_column()
 
 
 class AppConfig(Base):
@@ -102,6 +224,11 @@ class UserSettings(Base):
     from."""
 
     __tablename__ = "user_settings"
+    __table_args__ = (
+        CheckConstraint(
+            "for_you_scope IN ('software_data_ml')", name="ck_user_settings_for_you_scope"
+        ),
+    )
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -123,6 +250,15 @@ class UserSettings(Base):
     profile: Mapped[dict] = mapped_column(server_default=text("'{}'::jsonb"))
     digest_token: Mapped[str | None] = mapped_column(Text, unique=True)
     last_digest_at: Mapped[datetime.datetime | None]
+    # Which postings For you ranks (core.tech_scope.ForYouScope); NULL ranks
+    # none and the page says so. A row from before this column holds the
+    # software, data and ML scope, which was everyone's.
+    for_you_scope: Mapped[str | None] = mapped_column(Text)
+    # The person's answer to which search preset they start from
+    # (core.search_presets key, or 'none'); NULL is never asked. Provenance:
+    # applying a preset writes the settings it stands for.
+    search_preset: Mapped[str | None] = mapped_column(Text)
+    search_preset_chosen_at: Mapped[datetime.datetime | None]
     updated_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 
 
@@ -307,6 +443,11 @@ class WorkerStatus(Base):
     # (api.fetching.browser_available).
     browser: Mapped[bool | None] = mapped_column(Boolean)
     browser_release: Mapped[str | None] = mapped_column(Text)
+    # The last beat at which another worker had been running beside this one
+    # for a while (api.worker), the evidence api.fleet_mode reads. Kept across
+    # restarts, which overwrite started_at, so a roll or one host going down
+    # does not erase that the instance runs a fleet.
+    peer_seen_at: Mapped[datetime.datetime | None] = mapped_column()
 
 
 class PayloadStoreRecord(Base):

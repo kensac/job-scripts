@@ -5,7 +5,9 @@ in-scope postings they have not touched, scored by their taste model
 The pool is the one core.tech_scope scopes, which is small (about 58,000
 postings at the 30-day window on 2026-11-27, 12,000 inside one person's
 conditions), so scoring is an exact scan in SQL with no vector index: one
-inner product a posting.
+inner product a posting. Every statement here reads only vectors of the
+instance's embedding model (%(embedding_model)s), the model the taste model
+was fitted on.
 """
 
 from __future__ import annotations
@@ -124,7 +126,7 @@ def pool_sql(gate: str, kept: str) -> LiteralString:
     in-scope postings they have not touched that pass `gate` (their own
     conditions on the posting `j`, composed by the caller as trusted SQL),
     each with its score, whether `kept` holds, and its embedding. Params:
-    user_id, window_days, and what the gate reads."""
+    user_id, window_days, embedding_model, and what the gate reads."""
     return cast(
         "LiteralString",
         f"""
@@ -133,7 +135,7 @@ def pool_sql(gate: str, kept: str) -> LiteralString:
                ({kept}) AS kept, pe.embedding::vector::real[] AS embedding
         FROM posting_scopes s
         JOIN jobs j ON j.url = s.url
-        JOIN posting_embeddings pe ON pe.url = j.url
+        JOIN posting_embeddings pe ON pe.url = j.url AND pe.model = %(embedding_model)s
         CROSS JOIN m
         WHERE s.in_scope AND {tech_scope.RECENT}
           AND j.id NOT IN ({taste.TOUCHED})
@@ -151,10 +153,10 @@ def applied_near_sql() -> LiteralString:
     return """
         SELECT n.url, aj.title, aj.company, aj.locations
         FROM unnest(%(urls)s::text[]) AS n(url)
-        JOIN posting_embeddings pe ON pe.url = n.url
+        JOIN posting_embeddings pe ON pe.url = n.url AND pe.model = %(embedding_model)s
         JOIN applications a ON a.user_id = %(user_id)s AND a.dismissed_at IS NULL
         JOIN jobs aj ON aj.id = a.job_id
-        JOIN posting_embeddings ape ON ape.url = aj.url
+        JOIN posting_embeddings ape ON ape.url = aj.url AND ape.model = %(embedding_model)s
         WHERE 1 - (pe.embedding <=> ape.embedding) >= %(near_copy)s
     """
 
@@ -166,12 +168,12 @@ def nearest_application_sql() -> LiteralString:
         SELECT n.url, near.job_id, near.title, near.company,
                1 - (pe.embedding <=> near.embedding) AS similarity
         FROM unnest(%(urls)s::text[]) AS n(url)
-        JOIN posting_embeddings pe ON pe.url = n.url
+        JOIN posting_embeddings pe ON pe.url = n.url AND pe.model = %(embedding_model)s
         CROSS JOIN LATERAL (
             SELECT aj.id AS job_id, aj.title, aj.company, ape.embedding
             FROM applications a
             JOIN jobs aj ON aj.id = a.job_id
-            JOIN posting_embeddings ape ON ape.url = aj.url
+            JOIN posting_embeddings ape ON ape.url = aj.url AND ape.model = %(embedding_model)s
             WHERE a.user_id = %(user_id)s AND a.dismissed_at IS NULL
             ORDER BY pe.embedding <=> ape.embedding
             LIMIT 1

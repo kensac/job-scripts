@@ -10,7 +10,7 @@ from __future__ import annotations
 from api import db
 from api.board import visibility
 from api.problem import refuse
-lazy from api.auth import AuthedUser, is_admin
+lazy from api.auth import AuthedUser, administers
 
 
 def _visible_job(user: AuthedUser, job_id: int, columns: str) -> dict | None:
@@ -29,7 +29,7 @@ def _visible_job(user: AuthedUser, job_id: int, columns: str) -> dict | None:
     """
     params = {"uid": user.id, "jid": job_id}
     job = db.query_one(visibility.FAST.format(columns=columns, extra="AND j.id = %(jid)s"), params)
-    if job is None and is_admin(user.groups):
+    if job is None and administers(user):
         # An administrator addresses the catalog, less other people's
         # private uploads (visibility.ADMIN_CATALOG).
         job = db.query_one(

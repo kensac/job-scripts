@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from api import db
+from api import clearance_check, db, prompt_screens
 from api.board import criteria as board_criteria
 from api.posting_path.models import PathStep
 from api.posting_path.verdict_provenance import (
@@ -155,6 +155,9 @@ def _volume_sample_step(audited: bool, why: str) -> PathStep:
 
 
 def _structural_step(job: dict[str, Any], bypass: bool) -> PathStep:
+    """The closed and clearance gate. `bypass` is the board's or person's own
+    choice; an instance that does not apply the clearance check sets it aside
+    for everyone and says so."""
     closed, clearance = (
         _latest_verdict(job["url"], "closed"),
         _latest_verdict(job["url"], "clearance"),
@@ -171,6 +174,13 @@ def _structural_step(job: dict[str, Any], bypass: bool) -> PathStep:
             stage="structural",
             outcome="failed",
             label="Closed postings are not shown",
+            basis="recorded",
+        )
+    if not clearance_check.enabled():
+        return PathStep(
+            stage="structural",
+            outcome="passed",
+            label="Open; this instance does not check clearance or sponsorship",
             basis="recorded",
         )
     if bypass:
@@ -205,7 +215,7 @@ def _structural_step(job: dict[str, Any], bypass: bool) -> PathStep:
 
 def _screen_step(job: dict[str, Any], prompt_hash: str) -> PathStep | None:
     """The title screen `title_screens` names for this prompt, if any."""
-    recipe: Recipe | None = db.get_config("title_screens").get(prompt_hash)
+    recipe: Recipe | None = prompt_screens.title().get(prompt_hash)
     if recipe is None:
         return None
     decision = screen(recipe, title=job["title"], source=job["source"])

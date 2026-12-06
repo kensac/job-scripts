@@ -51,16 +51,17 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # of its return.
     # The hour a daily board is pulled. An age check alone set it to wherever a
     # board's first pull landed and could only drift later: in the two days to
-    # 2026-10-13, 7,740 of the 3,987 daily boards' pulls were queued in the 8 pm
-    # Eastern hour, so their batched verdicts landed the next morning. Eastern rather
-    # than UTC so the pull stays at the same wall-clock hour across DST.
-    "daily_ingest_hour_eastern": ConfigKey(
+    # 2026-10-13, 7,740 of the 3,987 daily boards' pulls were queued in one
+    # evening hour, so their batched verdicts landed the next morning. In the
+    # instance's time_zone rather than UTC, so the pull stays at the same
+    # wall-clock hour across daylight saving (api.queue.daily_pull_anchor).
+    "daily_ingest_hour": ConfigKey(
         section="Fetching",
         default=17,
         value_type=Annotated[int, Field(ge=0, le=23)],
-        help="Hour of the day, US Eastern time, at which boards pulled once a day (or every "
-        "few days) are pulled. Boards pulled hourly or every few hours are unaffected. A change "
-        "applies from the next occurrence of the new hour.",
+        help="Hour of the day, in the instance's time_zone, at which boards pulled once a day "
+        "(or every few days) are pulled. Boards pulled hourly or every few hours are "
+        "unaffected. A change applies from the next occurrence of the new hour.",
     ),
     "ingest_retry_max_hours": ConfigKey(
         section="Fetching",
@@ -87,6 +88,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # pulls: one address's good pull that recent still shows the board is up.
     "ingest_other_address_days": ConfigKey(
         section="Fetching",
+        fleet=True,
         default=30,
         value_type=PositiveInt,
         help="Days back another address's good pull of a board still shows the board is up. "

@@ -98,7 +98,8 @@ def test_sponsor_budget_reserves_across_managed_boards(client, admin_headers, f,
     monkeypatch.setattr(
         budget, "owner_budget", lambda groups: (True, first.json()["reserved_tokens"])
     )
-    second_board = client.get("/v1/admin/managed-boards", headers=admin_headers).json()["boards"][2]
+    listed = client.get("/v1/admin/managed-boards", headers=admin_headers).json()["boards"]
+    (second_board,) = [b for b in listed if b["slug"] == "software-engineering-new-grad"]
     refused = client.post(
         f"/v1/admin/managed-boards/{second_board['id']}/run", headers=admin_headers
     )
@@ -112,7 +113,7 @@ async def test_handler_attributes_usage_and_atomically_replaces_projection(f, mo
     """A pre-cutover payload remains receivable through its original live path."""
 
     monkeypatch.setattr("core.routing.server_key", lambda provider: "test-server-key")
-    sponsor = f.make_user(groups=["infra-admins"])
+    sponsor = f.make_user(groups=["jobtracker-admins"])
     source = f.make_source("managed-source")
     job_id, url = f.make_ready_job(source=source)
     board = db.query_one(
@@ -181,7 +182,7 @@ async def test_handler_attributes_usage_and_atomically_replaces_projection(f, mo
 async def test_new_execution_contract_uses_batch_only_and_prices_batch(f, monkeypatch):
 
     monkeypatch.setattr("core.routing.server_key", lambda provider: "test-server-key")
-    sponsor = f.make_user(groups=["infra-admins"])
+    sponsor = f.make_user(groups=["jobtracker-admins"])
     source = f.make_source("managed-batch-source")
     job_id, url = f.make_ready_job(source=source)
     prompt_hash = compute_filter_hash("prompt", "filter")

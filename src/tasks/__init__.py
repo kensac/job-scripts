@@ -17,9 +17,8 @@ from tasks.batches import handle_poll_batches
 from tasks.board import handle_recompute_board
 from tasks.content import handle_fetch_missing_content
 from tasks.derivations.compensation import PAY
-from tasks.derivations.embeddings import EMBEDDINGS
-from tasks.derivations.local_embeddings import handle_embed_postings_local
 from tasks.derivations.locations import LOCATIONS
+from tasks.derivations.posting_embeddings import handle_embed_postings
 from tasks.derivations.requirements import REQUIREMENTS
 from tasks.derivations.sweep import Derivation
 from tasks.digests import handle_send_digests
@@ -59,7 +58,7 @@ from tasks.verify import (
 
 # Every derived fact, switched on or off. The worker schedules each one and
 # dispatches its kind to the shared sweep (tasks.derivations.sweep).
-DERIVATIONS: tuple[Derivation, ...] = (PAY, REQUIREMENTS, EMBEDDINGS, LOCATIONS)
+DERIVATIONS: tuple[Derivation, ...] = (PAY, REQUIREMENTS, LOCATIONS)
 
 HANDLERS = {
     "extract_upload": lambda task_id, payload: handle_extract_upload(payload),
@@ -83,7 +82,7 @@ HANDLERS = {
     "score_tech_scope": handle_score_tech_scope,
     "train_taste": handle_train_taste,
     "rank_for_you": handle_rank_for_you,
-    "embed_postings_local": handle_embed_postings_local,
+    "embed_postings": handle_embed_postings,
     "move_receipt_responses": handle_move_receipt_responses,
     "reverify_open": handle_reverify_open,
     "reverify_chunk": handle_reverify_chunk,

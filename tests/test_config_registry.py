@@ -9,7 +9,9 @@ from api import db
 from api.config import CONFIG_KEYS
 
 
-def test_every_key_is_served_with_its_type_help_and_choices(client, admin_headers):
+def test_every_key_is_served_with_its_type_help_and_choices(client, admin_headers, set_config):
+    # Fleet mode serves every key; tests/test_fleet_mode.py covers the rest.
+    set_config("fleet_mode", "on")
     body = client.get("/v1/admin/config", headers=admin_headers).json()
     assert set(body["keys"]) == set(CONFIG_KEYS)
     for key, spec in body["keys"].items():
@@ -30,6 +32,7 @@ def test_every_key_is_served_with_its_type_help_and_choices(client, admin_header
         "default": 4,
         "help": CONFIG_KEYS["batch_straggler_hours"].help,
         "choices": [],
+        "fleet": False,
     }
 
 
@@ -42,10 +45,12 @@ def test_every_key_is_filed_under_a_named_section():
         "Applications",
         "Boards",
         "Catalog",
+        "Embeddings",
         "Extension",
         "Fetching",
         "Fleet",
         "Health",
+        "Instance",
         "Mail",
     }
     assert not [k for k, s in CONFIG_KEYS.items() if s.section == "General"]
@@ -112,11 +117,15 @@ def test_malformed_stored_group_flags_fail_closed():
 
     for key in ("gmail_connect_groups", "filter_rejudge_on_change_groups"):
         db.execute("UPDATE app_config SET value = %s WHERE key = %s", (db.jsonb([{}]), key))
-    assert oauth.connect_allowed(["infra-admins"]) is False
+    assert oauth.connect_allowed(["jobtracker-admins"]) is False
     assert (
         run_controls._rejudge_on_change(
             AuthedUser(
-                id=1, sub="test", name="Test", email="test@example.com", groups=["infra-admins"]
+                id=1,
+                sub="test",
+                name="Test",
+                email="test@example.com",
+                groups=["jobtracker-admins"],
             )
         )
         is False
@@ -150,4 +159,4 @@ def test_group_access_refuses_a_non_policy_string_list(monkeypatch):
         ("text_fragments", db.jsonb(["*"])),
     )
     with pytest.raises(ValueError, match="not a group policy"):
-        group_access_allowed("text_fragments", ["infra-admins"])
+        group_access_allowed("text_fragments", ["jobtracker-admins"])

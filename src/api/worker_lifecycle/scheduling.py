@@ -12,10 +12,11 @@ import datetime
 import logging
 import os
 
-from api import ai_pause, db, managed_boards, queue, telemetry
+from api import ai_pause, db, embedding_settings, managed_boards, queue, telemetry, user_settings
 from api.board import visibility
 from api.mail import match as mail_match
 from api.queue import enqueue
+from core.derivations.embeddings import KIND as EMBED
 from core.fetching.hosts import pace_key
 from tasks import DERIVATIONS
 
@@ -82,10 +83,11 @@ def schedule_ingest_cycle() -> None:
     if ai_on:
         _schedule_managed_boards(cycle)
     day = now.strftime("%Y-%m-%d")
-    _schedule_applications_and_ranking(cycle, day, ai_on)
+    _schedule_applications(cycle, day, ai_on)
+    _schedule_embeddings_and_ranking(cycle, day, ai_on)
     _schedule_mail(cycle, ai_on)
-    # Every derived fact (pay, requirements, job profiles, embeddings,
-    # locations): one pass each, only when switched on and none is in flight.
+    # Every derived fact (pay, requirements, job profiles, locations): one
+    # pass each, only when switched on and none is in flight.
     for derivation in DERIVATIONS if ai_on else ():
         derivation.schedule(cycle)
     enqueue("send_digests", {"cycle": day}, dedupe_key=f"digest:{day}")
@@ -128,7 +130,7 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     successful or in-flight ingest is younger than that interval. Hourly
     sources (interval 1) are governed by the per-cycle dedupe alone, which
     is exact where an age check drifts. An interval of whole days is counted
-    back from daily_ingest_hour_eastern instead (queue.daily_pull_anchor), so
+    back from daily_ingest_hour instead (queue.daily_pull_anchor), so
     those boards are pulled at that hour, not 24 hours after a first pull that
     landed wherever it did.
 
@@ -186,13 +188,6 @@ def _schedule_storage_upkeep(cycle: str) -> None:
     # (tasks.page_text_judging). The walk has one cursor.
     if not _task_in_flight("judge_page_texts"):
         enqueue("judge_page_texts", {"cycle": cycle}, dedupe_key=f"judge-page-texts:{cycle}")
-    # Postings embedded with the fleet's own model, by a host that serves it
-    # (tasks.derivations.local_embeddings; api.worker_lifecycle.claims.NEEDS_ENV).
-    # Two runs would select the same postings.
-    if not _task_in_flight("embed_postings_local"):
-        enqueue(
-            "embed_postings_local", {"cycle": cycle}, dedupe_key=f"embed-postings-local:{cycle}"
-        )
     # Receipt responses still inline move to object storage
     # (tasks.receipt_responses). Two runs would move the same rows twice.
     if not _task_in_flight("move_receipt_responses"):
@@ -281,9 +276,9 @@ def _schedule_managed_boards(cycle: str) -> None:
         _managed_board_schedule_attempts.add(attempt)
 
 
-def _schedule_applications_and_ranking(cycle: str, day: str, ai_on: bool) -> None:
-    """Application answers, re-verification, the latest-answer projection,
-    the tech scope and each person's For you ranking."""
+def _schedule_applications(cycle: str, day: str, ai_on: bool) -> None:
+    """Application answers, re-verification and the latest-answer
+    projection."""
     # Application answers ahead of need, hourly, for each person who has put
     # a resume in: the forms of the postings on their board are read and
     # every question without a draft rides one half-price batch, so the
@@ -305,27 +300,57 @@ def _schedule_applications_and_ranking(cycle: str, day: str, ai_on: bool) -> Non
         {"cycle": day, "everything": True},
         dedupe_key=f"lpc-all:{day}",
     )
+
+
+def _schedule_embeddings_and_ranking(cycle: str, day: str, ai_on: bool) -> None:
+    """Postings embedded, the tech scope, and each person's For you ranking.
+    None of it while there are no embeddings to read (no endpoint model, or
+    one never embedded with that no worker can embed with:
+    api.embedding_settings.unavailable), and no kind no live worker claims,
+    so nothing waits on a worker that will never come."""
+    if embedding_settings.unavailable() is not None:
+        return
+    claimed = embedding_settings.claimable(
+        [EMBED, "train_tech_scope", "score_tech_scope", "train_taste", "rank_for_you"]
+    )
+    # Postings embedded with the instance's model (tasks.derivations.
+    # posting_embeddings). Through an endpoint, which may charge, not while
+    # AI is paused; through the fleet's own llama-servers (no endpoint url)
+    # it costs nothing, so the pause leaves it running. Two runs would
+    # select the same postings.
+    paid = bool(embedding_settings.endpoint().base)
+    if (ai_on or not paid) and EMBED in claimed and not _task_in_flight(EMBED):
+        enqueue(EMBED, {"cycle": cycle}, dedupe_key=f"embed-postings:{cycle}")
     # The tech scope (tasks.tech_scope): its model refitted once a day on the
     # day's recent postings, and the postings new or changed since scoped
     # every cycle. A cycle's scoring before the day's first fit uses the
-    # previous model, and none is scored before a model exists.
-    enqueue("train_tech_scope", {"cycle": day}, dedupe_key=f"train-tech-scope:{day}")
-    enqueue("score_tech_scope", {"cycle": cycle}, dedupe_key=f"score-tech-scope:{cycle}")
+    # previous model, and none is scored before a model exists. Only while
+    # someone's For you ranks it (user_settings.for_you_user_ids).
+    for_you_users = user_settings.for_you_user_ids()
+    if for_you_users and "train_tech_scope" in claimed:
+        enqueue("train_tech_scope", {"cycle": day}, dedupe_key=f"train-tech-scope:{day}")
+    if for_you_users and "score_tech_scope" in claimed:
+        enqueue("score_tech_scope", {"cycle": cycle}, dedupe_key=f"score-tech-scope:{cycle}")
     # Each taste model refitted once a day (tasks.taste): everyone who has
-    # one asked for it by opening the For you page. And each person's For
-    # you ranking (tasks.for_you) recomputed every cycle, taking in what was
-    # scoped or judged since.
-    for row in db.query("SELECT DISTINCT user_id FROM ranking_models WHERE kind = 'taste'"):
-        enqueue(
-            "train_taste",
-            {"cycle": day, "user_id": row["user_id"]},
-            dedupe_key=f"train-taste:{row['user_id']}:{day}",
-        )
-        enqueue(
-            "rank_for_you",
-            {"cycle": cycle, "user_id": row["user_id"]},
-            dedupe_key=f"rank-for-you:{row['user_id']}:{cycle}",
-        )
+    # one asked for it by opening the For you page, while their For you
+    # ranks a scope. And each person's For you ranking (tasks.for_you)
+    # recomputed every cycle, taking in what was scoped or judged since.
+    for row in db.query(
+        "SELECT DISTINCT user_id FROM ranking_models WHERE kind = 'taste' AND user_id = ANY(%s)",
+        (for_you_users,),
+    ):
+        if "train_taste" in claimed:
+            enqueue(
+                "train_taste",
+                {"cycle": day, "user_id": row["user_id"]},
+                dedupe_key=f"train-taste:{row['user_id']}:{day}",
+            )
+        if "rank_for_you" in claimed:
+            enqueue(
+                "rank_for_you",
+                {"cycle": cycle, "user_id": row["user_id"]},
+                dedupe_key=f"rank-for-you:{row['user_id']}:{cycle}",
+            )
 
 
 def _schedule_mail(cycle: str, ai_on: bool) -> None:

@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db
+from api import clearance_check, db
 from api.auth import AuthedUser, require_user
 from api.problem import refuse
 from api.routers.filtering.saved_filters import (
@@ -72,12 +72,19 @@ class PresetList(BaseModel):
 # Deduping on jobs.id rather than the url text is load-bearing for speed,
 # not tidiness: the url-keyed version of this pair of queries measured 134s
 # and 20s against production. Sorting integers keeps it in memory.
-_LATEST_GATES = verdict_reads.latest_per(
-    "j.id, v.check_type",
-    "j.id AS job_id, j.url AS url, v.check_type, v.status",
-    catalog.IS_AVAILABLE.format(job="j") + " AND v.check_type IN ('closed', 'clearance')",
-    join="JOIN jobs j ON j.url = v.url",
-)
+def _latest_gates(gates: tuple[str, ...]) -> str:
+    # The checks are literals, not a parameter, so the plan stays the one
+    # measured below for each set.
+    return verdict_reads.latest_per(
+        "j.id, v.check_type",
+        "j.id AS job_id, j.url AS url, v.check_type, v.status",
+        catalog.IS_AVAILABLE.format(job="j")
+        + " AND v.check_type IN ("
+        + ", ".join(f"'{gate}'" for gate in gates)
+        + ")",
+        join="JOIN jobs j ON j.url = v.url",
+    )
+
 
 _LATEST_JUDGED = verdict_reads.latest_per(
     "url, prompt_hash",
@@ -95,17 +102,18 @@ _LATEST_JUDGED = verdict_reads.latest_per(
 # database collation, which took 5 s of a 9.7 s run. Byte order sorts them in
 # milliseconds and equality is the same under both (EXPLAIN ANALYZE,
 # 2026-11-01: 12.1 s + 2.7 s before, 3.6 s after, identical rows).
-_PRESET_COVERAGE_SQL = f"""
+_PRESET_COVERAGE_SQL = """
 WITH latest AS (
-    {_LATEST_GATES}
+    {latest_gates}
 ), eligible AS (
-    -- Both gates passed. HAVING count(*) = 2 beats a self-join on the same
-    -- CTE, which is what made the original slow.
+    -- Every gate passed: closed, and clearance where the instance applies it
+    -- (api.clearance_check). Counting beats a self-join on the same CTE,
+    -- which is what made the original slow.
     SELECT min(url) AS url
     FROM latest WHERE status = 'passed'
-    GROUP BY job_id HAVING count(*) = 2
+    GROUP BY job_id HAVING count(*) = {gate_count}
 ), judged AS (
-    {_LATEST_JUDGED}
+    {latest_judged}
 )
 SELECT (SELECT count(*) FROM eligible) AS eligible,
        c.prompt_hash, c.judged, c.would_show
@@ -128,8 +136,8 @@ def list_presets(user: AuthedUser = Depends(require_user)) -> PresetList:
         "FROM filter_presets WHERE active ORDER BY name",
     )
     hashes = {p.id: compute_filter_hash(p.prompt, p.on_ambiguous) for p in presets}
-    key = _coverage_key(hashes.values())
-    eligible, coverage = _coverage.get(key, lambda: _preset_coverage_rows(list(key)))
+    key = _coverage_key(hashes.values(), _gates())
+    eligible, coverage = _coverage.get(key, lambda: _preset_coverage_rows(*key))
     return PresetList(
         presets=[
             PresetOffer(
@@ -142,19 +150,31 @@ def list_presets(user: AuthedUser = Depends(require_user)) -> PresetList:
     )
 
 
-def _coverage_key(hashes: Iterable[str]) -> tuple[str, ...]:
-    return tuple(sorted(set(hashes)))
+def _gates() -> tuple[str, ...]:
+    """The shared checks a posting must pass to be eligible."""
+    return ("closed", "clearance") if clearance_check.enabled() else ("closed",)
+
+
+def _coverage_key(hashes: Iterable[str], gates: tuple[str, ...]) -> tuple[tuple[str, ...], ...]:
+    return tuple(sorted(set(hashes))), gates
 
 
 def warm_coverage() -> None:
     """Start computing the active presets' coverage (api.app, at startup)."""
     rows = db.query("SELECT prompt, on_ambiguous FROM filter_presets WHERE active")
-    key = _coverage_key(compute_filter_hash(r["prompt"], r["on_ambiguous"]) for r in rows)
-    _coverage.warm(key, lambda: _preset_coverage_rows(list(key)))
+    key = _coverage_key(
+        (compute_filter_hash(r["prompt"], r["on_ambiguous"]) for r in rows), _gates()
+    )
+    _coverage.warm(key, lambda: _preset_coverage_rows(*key))
 
 
-def _preset_coverage_rows(hashes: list[str]) -> tuple[int, dict[str, dict]]:
-    rows = db.query(_PRESET_COVERAGE_SQL, {"hashes": hashes})
+def _preset_coverage_rows(
+    hashes: tuple[str, ...], gates: tuple[str, ...]
+) -> tuple[int, dict[str, dict]]:
+    sql = _PRESET_COVERAGE_SQL.format(
+        latest_gates=_latest_gates(gates), gate_count=len(gates), latest_judged=_LATEST_JUDGED
+    )
+    rows = db.query(sql, {"hashes": list(hashes)})
     coverage = {row["prompt_hash"]: row for row in rows if row["prompt_hash"] is not None}
     return int(rows[0]["eligible"]), coverage
 
@@ -163,7 +183,7 @@ def _preset_coverage_rows(hashes: list[str]) -> tuple[int, dict[str, dict]]:
 # production copy, 2026-11-26, nearly all of it the eligible count), so it is
 # served stale per set of presets, as the admin pages are
 # (docs/agents/admin-query-reads.md).
-_coverage: StaleByKey[tuple[str, ...], tuple[int, dict[str, dict]]] = StaleByKey(
+_coverage: StaleByKey[tuple[tuple[str, ...], ...], tuple[int, dict[str, dict]]] = StaleByKey(
     lambda: int(db.get_config("admin_stats_cache_seconds"))
 )
 

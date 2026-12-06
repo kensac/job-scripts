@@ -21,7 +21,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal, NamedTuple
 
-from api import ai, budget, db, metrics, run_configs, task_jobs
+from api import ai, budget, db, metrics, prompt_screens, run_configs, task_jobs
 from api.ai import verdicts
 from api.budget import Entitlement, load_config
 from api.model_calls import Payer
@@ -233,7 +233,7 @@ def _plan_chunks(
     chunks: list[Chunk] = []
     chunk_size = int(db.get_config("filter_chunk_size"))
     batch_chunk_size = int(db.get_config("filter_batch_chunk_size"))
-    recipes = db.get_config("title_screens")
+    recipes = prompt_screens.title()
     models = answering_models("custom", model)
     urls = [j["url"] for j in candidates]
     transport: Literal["batch", "live"] = "batch" if use_batch else "live"
@@ -364,7 +364,7 @@ def _settle_by_stated_pay(
     (core.pay_screen); return the rest. The answer is stored like the
     model's, as a filter-pay-screen row, so the posting is decided and not
     chunked again."""
-    recipe = db.get_config("pay_screens").get(flt["prompt_hash"])
+    recipe = prompt_screens.pay().get(flt["prompt_hash"])
     if not recipe:
         return jobs
     rows, still = [], []

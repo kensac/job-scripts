@@ -7,6 +7,7 @@ from __future__ import annotations
 import datetime
 
 from api import db, health, telemetry
+from tests.config_support import write_config
 
 # A worker started exactly fleet_roll_minutes ago sits on the boundary the
 # detector tests, and the two sides of that comparison come from different
@@ -35,6 +36,7 @@ def _worker(name: str, release: str | None, started_minutes_ago: int, fresh: boo
 
 
 def _mixed():
+    write_config("fleet_mode", "on")
     return {f["subject"]: f for f in health.detect() if f["kind"] == "fleet_mixed_release"}
 
 

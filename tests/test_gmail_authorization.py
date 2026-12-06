@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from cryptography.fernet import Fernet
 
-from api import crypto, oauth
+from api import crypto, instance, oauth
 from tests.config_support import write_config
 from tests.factories import user_id_for_subject
 from tests.gmail_support import (
@@ -51,6 +51,28 @@ def test_authorization_url_asks_for_a_refresh_token(google, admin_headers, clien
     assert CLIENT_SECRET not in resp.text
 
 
+def test_the_redirect_is_the_callback_under_the_instance_url(google, admin_headers, client):
+    resp = client.post("/v1/user/gmail/authorize", json={}, headers=admin_headers)
+    assert resp.status_code == 200, resp.text
+    query = parse_qs(urlparse(resp.json()["authorization_url"]).query)
+    assert query["redirect_uri"] == [REDIRECT_URI]
+
+
+def test_an_instance_without_a_url_offers_no_connect(google, admin_headers, client, monkeypatch):
+    """Consent sent to a guessed callback could not come back, so an instance
+    with no JOBTRACKER_PUBLIC_URL says Gmail is unavailable and refuses."""
+    assert client.get("/v1/user/gmail/status", headers=admin_headers).json()["available"] is True
+    monkeypatch.setattr(instance, "PUBLIC_URL", None)
+    assert oauth.redirect_uris() == []
+    status = client.get("/v1/user/gmail/status", headers=admin_headers)
+    assert status.status_code == 200
+    assert status.json()["available"] is False
+    resp = client.post("/v1/user/gmail/authorize", json={}, headers=admin_headers)
+    assert resp.status_code == 503
+    assert resp.json()["detail"]["code"] == "GMAIL_NOT_CONFIGURED"
+    assert "JOBTRACKER_PUBLIC_URL" in resp.json()["detail"]["message"]
+
+
 def test_unregistered_redirect_uri_is_refused(google, admin_headers, client):
     resp = client.post(
         "/v1/user/gmail/authorize",
@@ -76,7 +98,7 @@ def test_gate_opens_by_config_not_by_deploy(google, user_headers, client):
     compiled into the check: the same user is refused, then allowed, with
     nothing but an app_config row changing between the two calls."""
     assert client.post("/v1/user/gmail/authorize", json={}, headers=user_headers).status_code == 403
-    allow_gmail_connection_for_groups("jobtracker-users-internal")
+    allow_gmail_connection_for_groups("internal-testers")
     assert client.post("/v1/user/gmail/authorize", json={}, headers=user_headers).status_code == 200
     assert client.get("/v1/user/gmail/status", headers=user_headers).json()["available"] is True
 
@@ -89,11 +111,11 @@ def test_gate_wildcard_opens_it_to_everyone(google, user_headers, client):
 def test_gate_is_editable_through_the_admin_config_endpoint(google, admin_headers, client):
     resp = client.put(
         f"/v1/admin/config/{oauth.CONNECT_GROUPS_KEY}",
-        json={"value": ["infra-admins", "jobtracker-users-internal"]},
+        json={"value": ["jobtracker-admins", "internal-testers"]},
         headers=admin_headers,
     )
     assert resp.status_code == 200, resp.text
-    assert oauth.connect_allowed(["jobtracker-users-internal"]) is True
+    assert oauth.connect_allowed(["internal-testers"]) is True
 
 
 def test_admin_config_rejects_the_wrong_value_shape(admin_headers, client):
@@ -114,7 +136,7 @@ def test_admin_config_rejects_the_wrong_value_shape(admin_headers, client):
 
 
 def test_malformed_gate_config_denies_rather_than_crashes(google, user_headers, client):
-    write_config(oauth.CONNECT_GROUPS_KEY, "infra-admins")
+    write_config(oauth.CONNECT_GROUPS_KEY, "jobtracker-admins")
     assert client.get("/v1/user/gmail/status", headers=user_headers).json()["available"] is False
 
 
@@ -127,7 +149,7 @@ def test_state_is_rejected_when_replayed_by_another_user(
     """The check that stops an attacker planting their own authorization code
     in someone else's account: the state names the user it was issued to, and
     the callback is authenticated, so the two have to agree."""
-    allow_gmail_connection_for_groups("infra-admins", "jobtracker-users-internal")
+    allow_gmail_connection_for_groups("jobtracker-admins", "internal-testers")
     issued = client.post("/v1/user/gmail/authorize", json={}, headers=admin_headers)
     state = parse_qs(urlparse(issued.json()["authorization_url"]).query)["state"][0]
 
@@ -189,6 +211,6 @@ def test_expired_state_is_rejected(google, admin_headers, client):
 def test_state_carrying_a_withdrawn_redirect_uri_is_rejected(google, admin_headers, monkeypatch):
     user_id = user_id_for_subject("test-admin")
     state = oauth.issue_state(user_id, oauth.GOOGLE, REDIRECT_URI)
-    monkeypatch.setenv("GMAIL_OAUTH_REDIRECT_URIS", "https://www.kanishksachdev.com/x/callback")
+    monkeypatch.setattr(instance, "PUBLIC_URL", "https://moved.example")
     with pytest.raises(oauth.StateInvalid):
         oauth.verify_state(state, user_id=user_id)

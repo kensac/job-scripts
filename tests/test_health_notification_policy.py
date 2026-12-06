@@ -73,7 +73,7 @@ async def test_warning_waits_for_digest_without_being_marked_delivered(f, monkey
     write_config("health_alert_email_enabled", True)
     row = db.query_one("SELECT EXTRACT(HOUR FROM now() AT TIME ZONE 'UTC')::int AS hour")
     write_config("health_warning_digest_hour_utc", (row["hour"] + 1) % 24)
-    f.make_user(groups=["infra-admins"])
+    f.make_user(groups=["jobtracker-admins"])
     finding = {
         "kind": "source_feed_empty",
         "subject": "tiny-board",
@@ -82,7 +82,7 @@ async def test_warning_waits_for_digest_without_being_marked_delivered(f, monkey
         "detail": {},
     }
     monkeypatch.setattr(health, "detect", lambda: [finding])
-    monkeypatch.setattr(mail, "configured", lambda: True)
+    monkeypatch.setattr(mail, "missing", list)
     sent = []
     monkeypatch.setattr(mail, "send_health_alert", lambda *args: sent.append(args))
     await health_task.handle_data_health(f.make_task("data_health"), {})
@@ -98,7 +98,7 @@ async def test_warning_waits_for_digest_without_being_marked_delivered(f, monkey
 @pytest.mark.asyncio
 async def test_existing_critical_alert_retries_delivery(f, monkeypatch):
     write_config("health_alert_email_enabled", True)
-    f.make_user(groups=["infra-admins"])
+    f.make_user(groups=["jobtracker-admins"])
     finding = {
         "kind": "ingest_failing",
         "subject": "broken-board",
@@ -108,7 +108,7 @@ async def test_existing_critical_alert_retries_delivery(f, monkeypatch):
     }
     health.record([finding])
     monkeypatch.setattr(health, "detect", lambda: [finding])
-    monkeypatch.setattr(mail, "configured", lambda: True)
+    monkeypatch.setattr(mail, "missing", list)
     sent = []
     monkeypatch.setattr(mail, "send_health_alert", lambda *args: sent.append(args))
     await health_task.handle_data_health(f.make_task("data_health"), {})
@@ -125,7 +125,7 @@ async def test_existing_critical_alert_retries_delivery(f, monkeypatch):
 async def test_alert_email_is_off_until_the_owner_turns_it_on(f, monkeypatch):
     """A new instance records and shows alerts and mails nobody; the setting
     turns mail on, and what is due then goes out."""
-    f.make_user(groups=["infra-admins"])
+    f.make_user(groups=["jobtracker-admins"])
     finding = {
         "kind": "ingest_failing",
         "subject": "broken-board",
@@ -134,7 +134,7 @@ async def test_alert_email_is_off_until_the_owner_turns_it_on(f, monkeypatch):
         "detail": {},
     }
     monkeypatch.setattr(health, "detect", lambda: [finding])
-    monkeypatch.setattr(mail, "configured", lambda: True)
+    monkeypatch.setattr(mail, "missing", list)
     sent = []
     monkeypatch.setattr(mail, "send_health_alert", lambda *args: sent.append(args))
     await health_task.handle_data_health(f.make_task("data_health"), {})

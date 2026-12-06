@@ -19,7 +19,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import db
+from api import clearance_check, db
 from core import catalog, page_fetches, providers, verdict_reads
 from core.store import AI_ELIGIBLE_JOB, CONTENT_LATERAL
 
@@ -43,15 +43,30 @@ class ExperimentStep:
     load_deployed: Callable[[list[str], Params], Deployed]
 
 
-def _filter_instructions(params: dict[str, Any]) -> str:
-    from core.filters import build_custom_decision_instructions
+def _filter_prompt(params: Params) -> tuple[str, str] | None:
+    """The filter step's prompt and ambiguity rule: a search preset's
+    (core.search_presets), which lives in code and so is measured without a
+    filter row, or a stored filter's."""
+    from core import search_presets
 
+    if params.get("preset"):
+        preset = search_presets.PRESETS.get(params["preset"])
+        if preset is None:
+            raise LookupError(f"search presets are {sorted(search_presets.PRESETS)}")
+        return preset.prompt, preset.on_ambiguous
     row = db.query_one(
         "SELECT prompt, on_ambiguous FROM user_filters WHERE id = %s", (params.get("filter_id"),)
     )
-    if not row:
-        raise LookupError("experiment on filter needs filter_id of an existing filter")
-    return build_custom_decision_instructions(row["prompt"], row["on_ambiguous"])
+    return (row["prompt"], row["on_ambiguous"]) if row else None
+
+
+def _filter_instructions(params: dict[str, Any]) -> str:
+    from core.filters import build_custom_decision_instructions
+
+    prompt = _filter_prompt(params)
+    if prompt is None:
+        raise LookupError("experiment on filter needs --preset or the filter_id of a filter")
+    return build_custom_decision_instructions(*prompt)
 
 
 def _posting_input(posting: Posting) -> str:
@@ -196,7 +211,7 @@ def sample(n: int, seed: str) -> list[dict[str, Any]]:
                 {CONTENT_LATERAL.format(url="j.url", columns="input_content, content_ref")}
                 WHERE j.url = ANY(%(urls)s) AND {verdict_reads.verified_open("j")}
                 """,
-                    {"urls": chunk},
+                    {"urls": chunk, "clearance_check": clearance_check.enabled()},
                 )
             )
         }
@@ -228,16 +243,18 @@ def result_usage(result: Any) -> dict[str, int | None]:
 
 
 def _filter_deployed(urls: list[str], params: Params) -> Deployed:
-    row = db.query_one(
-        "SELECT prompt_hash FROM user_filters WHERE id = %s", (params.get("filter_id"),)
-    )
-    if not row:
+    """Production's verdicts for the same prompt, by its hash: a preset's are
+    those of the people who adopted it unedited."""
+    from core.filters import compute_filter_hash
+
+    prompt = _filter_prompt(params)
+    if prompt is None:
         return {}
     rows = db.query(
         verdict_reads.latest_per(
             "url", "url, status", "url = ANY(%s) AND check_type = 'custom' AND prompt_hash = %s"
         ),
-        (urls, row["prompt_hash"]),
+        (urls, compute_filter_hash(*prompt)),
     )
     return {row["url"]: {"should_filter": row["status"] == "rejected"} for row in rows}
 

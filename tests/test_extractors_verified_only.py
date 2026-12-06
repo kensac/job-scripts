@@ -1,6 +1,8 @@
 """Comp and requirements extract only from postings whose closed and
 clearance checks both passed: a closed or restricted posting reaches no
-board, and nothing reads a number extracted from it."""
+board, and nothing reads a number extracted from it. Where the instance does
+not apply the clearance check, a restricted posting reaches boards and is
+extracted."""
 
 from __future__ import annotations
 
@@ -28,12 +30,18 @@ def _jobs(f):
     # src-test has no sources row, which AI_ELIGIBLE_JOB admits; the only
     # thing separating the four is their verdicts.
     assert open_id and closed_id and restricted_id and unverified_id
-    return open_url, {closed_url, restricted_url, unverified_url}
+    return open_url, restricted_url, {closed_url, unverified_url}
 
 
 @pytest.mark.asyncio
-async def test_comp_extracts_only_from_verified_open_postings(client, user_headers, f, monkeypatch):
-    open_url, others = _jobs(f)
+@pytest.mark.parametrize("clearance_applied", [True, False])
+async def test_comp_extracts_only_from_verified_open_postings(
+    client, user_headers, f, monkeypatch, set_config, clearance_applied
+):
+    # Every verified-open posting is a candidate with the demand gate off.
+    set_config("compensation_demand_gate_enabled", False)
+    set_config("clearance_check_enabled", clearance_applied)
+    open_url, restricted_url, others = _jobs(f)
     asked = []
 
     async def fake(task_id, shape, specs):
@@ -43,16 +51,18 @@ async def test_comp_extracts_only_from_verified_open_postings(client, user_heade
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", fake)
     task = f.make_task("extract_comp", status="running")
     await comp.PAY.handle(task, {})
-    assert asked == [open_url]
+    assert sorted(asked) == sorted([open_url] + ([] if clearance_applied else [restricted_url]))
     assert not (set(asked) & others)
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("clearance_applied", [True, False])
 async def test_requirements_extracts_only_from_verified_open_postings(
-    client, user_headers, f, monkeypatch, set_config
+    client, user_headers, f, monkeypatch, set_config, clearance_applied
 ):
     set_config("requirements_extraction_enabled", True)
-    open_url, others = _jobs(f)
+    set_config("clearance_check_enabled", clearance_applied)
+    open_url, restricted_url, others = _jobs(f)
     asked = []
 
     async def fake(task_id, shape, specs):
@@ -62,5 +72,5 @@ async def test_requirements_extracts_only_from_verified_open_postings(
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", fake)
     task = f.make_task("extract_requirements", status="running")
     await requirements.REQUIREMENTS.handle(task, {})
-    assert asked == [open_url]
+    assert sorted(asked) == sorted([open_url] + ([] if clearance_applied else [restricted_url]))
     assert not (set(asked) & others)

@@ -53,3 +53,9 @@ await build({
   format: "esm",
   outfile: new URL("../.output/greenhouse-location-fixture.js", import.meta.url).pathname,
 });
+await build({
+  stdin: { contents: 'export { mountOptions } from "./ui/options.tsx";', resolveDir: root, loader: "ts" },
+  bundle: true,
+  format: "esm",
+  outfile: new URL("../.output/options-preview.js", import.meta.url).pathname,
+});

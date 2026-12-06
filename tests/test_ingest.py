@@ -37,7 +37,7 @@ def test_title_pattern_keeps_the_rest_of_the_board_out_of_the_catalog(monkeypatc
     )
     calls = []
 
-    def fetch_listings(url, company=None):
+    def fetch_listings(url, company=None, **_):
         calls.append((url, company))
         return [
             _posting("Avionics Design Engineer I"),
@@ -74,7 +74,7 @@ def test_title_pattern_bypass_admits_every_posting_but_preserves_pattern_evidenc
         _posting("Senior Avionics Design Engineer"),
         _posting("Avionics Development Intern - Electron"),
     ]
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None: postings)
+    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None, **_: postings)
 
     async def no_fetch(*a, **kw):
         return None, None
@@ -134,7 +134,9 @@ def test_a_posting_whose_fetch_failed_today_is_not_fetched_again_this_hour(monke
         fetched.append(url)
         return None, False
 
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None: [fresh, stale, new])
+    monkeypatch.setattr(
+        boards, "fetch_listings", lambda url, company=None, **_: [fresh, stale, new]
+    )
     monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
     task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
@@ -337,7 +339,7 @@ def test_a_partial_pull_admits_what_it_saw_and_retires_nothing(monkeypatch, f):
     seen, missed = _posting("Propulsion Engineer I"), _posting("Structures Engineer I")
     pulls = [[seen, missed], boards.PartialPull([seen]), [seen]]
 
-    def fetch_listings(url, company=None):
+    def fetch_listings(url, company=None, **_):
         result = pulls.pop(0)
         if isinstance(result, Exception):
             raise result

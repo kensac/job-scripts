@@ -15,6 +15,7 @@ import pytest
 
 from api import db
 from tests import corpus
+from tests.corpus_generator.config import CONFIGURED_VALUES
 
 pytestmark = pytest.mark.corpus
 
@@ -47,10 +48,10 @@ def test_every_table_production_populates_has_rows_in_the_corpus():
 
 def test_the_undeclared_joins_actually_join():
     """The catalog's spine is jobs.url TEXT, and no foreign key says so. A
-    generator that filled those columns with anything else would produce four
+    generator that filled those columns with anything else would produce three
     large, plausible-looking tables that match no job - and every assertion
     over them would pass on an empty result set."""
-    for table in ("job_skills", "job_requirements", "job_embeddings", "job_comp"):
+    for table in ("job_skills", "job_requirements", "job_comp"):
         orphans = _one(
             f"SELECT count(*) FROM {table} t LEFT JOIN jobs j ON j.url = t.url WHERE j.url IS NULL"
         )
@@ -118,6 +119,8 @@ def test_every_measured_value_appears_somewhere_in_the_corpus():
             continue
         rows = _one(f"SELECT count(*) FROM {table}")
         for column, column_shape in shape["columns"].items():
+            if f"{table}.{column}" in CONFIGURED_VALUES:
+                continue
             # Partitions too, not just plain categoricals: ai_queries.reason
             # only has a value set once conditioned on check_type.
             wanted: dict[str, set[str]] = {}

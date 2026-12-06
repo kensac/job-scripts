@@ -14,13 +14,13 @@ import json
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import db, model_calls, scoping
+from api import db, model_calls, prompt_screens, scoping
 from api.auth import AuthedUser
-from api.routers.admin.shared import require_admin
+from api.routers.admin.shared import DIAGNOSTICS, require_admin
 from api.stale_cache import StaleByKey
 from core import screening
 
-router = APIRouter()
+router = APIRouter(tags=[DIAGNOSTICS])
 
 
 class GateFunnelRow(BaseModel):
@@ -99,7 +99,7 @@ def report(
     args = (days, prompt_hash, user, managed_board_id, filter_id)
     # Keyed on today's screens too: the report is derived from them, and a
     # changed screen must not be answered with the old funnel.
-    screens = json.dumps(db.get_config("title_screens"), sort_keys=True)
+    screens = json.dumps(prompt_screens.title(), sort_keys=True)
     return _reports.get((*args, screens), lambda: _report(*args))
 
 
@@ -196,7 +196,7 @@ def _report(
           (SELECT COALESCE(sum(n), 0) FROM mean) AS reference
         """,
         {
-            "screens": db.jsonb(db.get_config("title_screens")),
+            "screens": db.jsonb(prompt_screens.title()),
             "hash": prompt_hash,
             "board": managed_board_id,
             "filter": filter_id,

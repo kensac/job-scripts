@@ -43,7 +43,6 @@ from api.orm.board import (
     UserJobWorkingSet,
 )
 from api.orm.catalog_derivations import (
-    JobEmbedding,
     JobProfile,
     JobRequirements,
     JobSkill,
@@ -76,8 +75,11 @@ from api.orm.managed_boards import (
     ManagedBoardSource,
 )
 from api.orm.platform import (
+    AccessToken,
+    AccountToken,
     AppConfig,
     AppConfigChange,
+    AuthAttempt,
     GroupBudget,
     HealthAlert,
     HostBudget,
@@ -85,11 +87,15 @@ from api.orm.platform import (
     Task,
     TaskModelOverride,
     User,
+    UserIdentity,
+    UserSession,
     UserSettings,
     WorkerStatus,
 )
 
 __all__ = [
+    "AccessToken",
+    "AccountToken",
     "AiBatch",
     "AiBatchError",
     "AiInstructionText",
@@ -104,6 +110,7 @@ __all__ = [
     "ApplicationForm",
     "ApplicationMatch",
     "ApplicationReport",
+    "AuthAttempt",
     "Base",
     "BatchRequest",
     "BatchResultReceipt",
@@ -122,7 +129,6 @@ __all__ = [
     "ImapFolderCursor",
     "ImapMailbox",
     "Job",
-    "JobEmbedding",
     "JobListFeedback",
     "JobListingEvent",
     "JobProfile",
@@ -150,11 +156,13 @@ __all__ = [
     "TaskModelOverride",
     "User",
     "UserFilter",
+    "UserIdentity",
     "UserJob",
     "UserJobHistory",
     "UserJobWorkingSet",
     "UserOAuthToken",
     "UserResume",
+    "UserSession",
     "UserSettings",
     "UserSource",
     "WorkerStatus",

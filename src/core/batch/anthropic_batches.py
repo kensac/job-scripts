@@ -70,8 +70,6 @@ def wire_ids(custom_ids: Iterable[str]) -> dict[str, str]:
 
 
 def request_params(spec: BatchSpec, model: str, effort: str, max_output_tokens: int) -> dict:
-    if spec.endpoint != "/v1/responses":
-        raise ValueError(f"{model} has no batch transport for {spec.endpoint}")
     if not spec.input:
         raise ValueError("a Messages request needs input text")
     declared = providers.model(model)

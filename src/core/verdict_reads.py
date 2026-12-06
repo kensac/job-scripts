@@ -111,10 +111,12 @@ def has_verdict(url: str, check: str) -> str:
 # wait a cycle for its comp, and the market table would cover less than the
 # filters admit. Relies on ai_queries never being pruned.
 def verified_open(job: str) -> str:
-    """True when the posting's latest closed and clearance verdicts both passed."""
+    """True when the posting's latest closed verdict passed, and its latest
+    clearance verdict too where the instance applies that check. Binds
+    %(clearance_check)s: api.clearance_check.enabled()."""
     return (
         f"{posting_status(job, 'closed')} = 'passed' "
-        f"AND {posting_status(job, 'clearance')} = 'passed'"
+        f"AND (NOT %(clearance_check)s OR {posting_status(job, 'clearance')} = 'passed')"
     )
 
 

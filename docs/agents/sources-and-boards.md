@@ -100,7 +100,7 @@ insert, update or delete against them anywhere else, and on a read of
 
 **Joining a bundle is following it.** A person's sources are their one-by-one
 picks plus every active member of every bundle they follow, so a member added
-to a bundle later reaches them (Kanishk, 2026-10-10). Read them through the
+to a bundle later reaches them (2026-10-10). Read them through the
 view `user_source_set`, or, in a predicate over postings,
 `core.store.PERSON_SOURCE` / `SUBSCRIBED_SOURCE`, which read the two parts as
 two IN lists: the union's distinct count is a planner guess of 200, and the
@@ -431,7 +431,7 @@ every Workday pull in a worker took turns at one page a second: from
 and Accenture's 50 (3), with up to 10 pulls on one worker queued behind it.
 A worker now asks Workday at most its concurrent pulls times the floor's
 rate: at production's 1-second floor (2026-11-25) and peak concurrency of 4
-pulls a worker, 10 on optiplex (2026-11-22 to 11-25), 4 to 10 a second,
+pulls a worker, 10 on the largest (2026-11-22 to 11-25), 4 to 10 a second,
 which the platform served unpaced until 2026-11-19. Eightfold and Greenhouse keep
 one slot: one WAF fronts the Eightfold tenants.
 
@@ -455,7 +455,7 @@ pull would wait for nobody, and no new pull is made while one is pending. The cl
 an address it lists. With no such address the 403 is the board's and fails
 as before, so a board that refuses everyone is still switched off. It widens
 no host gap, because one host key covers every Workday tenant. oracle_inova
-answered hetzner 403 on every pull from 2026-10-29 while oci and transmission
+answered one address 403 on every pull from 2026-10-29 while two others
 were never refused, and it reached 7 of the 8 failures that switch a board
 off (2026-11-25).
 
@@ -763,7 +763,7 @@ listings; nothing else writes text inline.
 **Page bundles are `PAGE_BUNDLE_MAX_BYTES` (256 KB) wide.** A bundle is read
 whole to resolve one member, so its width is what one page read costs. With
 the 8 MB bundles first used for page text, 2,000 random held pages took 16 s
-on hetzner and 153 s from optiplex; a 10 KB GET took 4 ms and 220 ms
+beside the store and 153 s from a remote worker; a 10 KB GET took 4 ms and 220 ms
 (2026-11-26). The constant's comment carries the measurement.
 
 **Every reader of page text selects `content_ref` beside `input_content` from
@@ -885,10 +885,10 @@ content backfill treat it as a fetch that brought nothing. Verification
 still reads it, for the closed check's sake.
 
 **What was derived from a rejected text is redone.** The sweep removes a
-newly rejected fetch's local embedding in the same transaction, so
-`embed_postings_local` embeds the posting again from its own text, or leaves
-it unembedded when it has none. Pay, requirements and the
-OpenAI embeddings compare their stored `content_row_id` with the posting's
+newly rejected fetch's embedding in the same transaction, so
+`embed_postings` embeds the posting again from its own text, or leaves
+it unembedded when it has none. Pay and requirements compare their stored
+`content_row_id` with the posting's
 current text (`CONTENT_LATERAL`) and re-derive when it moved; a posting with
 no text of its own left keeps what they derived until a fetch brings one,
 since none of them is a candidate without text.
@@ -1455,11 +1455,11 @@ source on a longer interval than the cycle waits while its last successful or
 in-flight pull is younger than the interval.
 
 **A board pulled every whole number of days is pulled at a fixed hour.** Its
-interval is counted back from the latest `daily_ingest_hour_eastern`
+interval is counted back from the latest `daily_ingest_hour`
 (`queue.daily_pull_anchor`), not from its last pull, so it is due at that hour
 once no pull has started since it. An age check alone kept each board at the
 hour its first pull happened to land and could only drift later. The hour is
-Eastern so it holds across DST. Intervals that are not whole days keep the
+in the instance's `time_zone` (`api.time_zone`), so it holds across DST. Intervals that are not whole days keep the
 age check.
 
 ## A board that keeps failing is pulled less often, then switched off
@@ -1481,8 +1481,8 @@ The run is derived from the `ingest_source` tasks, never stored
 that failed because the source was already off (`INACTIVE_SOURCE_ERROR`) never
 asked the board, so it does not count. A 429 is a deferral, not a failure, and
 so is a name lookup that failed on the worker for a board that pulled fine in
-the last two days (`ingest._worker_could_not_resolve`): oci's resolver dropped
-out in bursts, 12 boards in one minute on 2026-11-21, and each burst counted
+the last two days (`ingest._worker_could_not_resolve`): one worker's resolver
+dropped out in bursts, 12 boards in one minute on 2026-11-21, and each burst counted
 against every board in it. A board with no recent success fails as before,
 because its domain may really be gone. The
 `ingest_failing` alert reads the same run instead of a time window, because a

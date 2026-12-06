@@ -46,7 +46,7 @@ def _forbidden(monkeypatch) -> None:
     resp = requests.Response()
     resp.status_code = 403
 
-    def refuse(url, company):
+    def refuse(url, company, **_):
         raise requests.HTTPError("403 Client Error: Forbidden", response=resp)
 
     from core.fetching import boards
@@ -123,15 +123,16 @@ def test_the_claim_skips_a_pull_this_address_was_refused(f):
 
 def test_an_idle_worker_beside_a_pull_it_was_refused_is_not_stalled(f):
     write_config("queue_stall_minutes", 1)
+    write_config("fleet_mode", "on")
     _worker("w1", "w1")
     db.execute(
         "INSERT INTO tasks (kind, payload, status, created_at) VALUES "
         "('ingest_source', %s, 'pending', now() - interval '30 minutes')",
         (db.jsonb({"source": "inova", "host": "inova.test", "refused_by": ["w1"]}),),
     )
-    assert not [a for a in health._detect_queue() if a["kind"] == "queue_stalled"]
+    assert not [a for a in health._detect_fleet() if a["kind"] == "queue_stalled"]
     db.execute("UPDATE tasks SET payload = payload - 'refused_by'")
-    assert [a["subject"] for a in health._detect_queue() if a["kind"] == "queue_stalled"] == ["w1"]
+    assert [a["subject"] for a in health._detect_fleet() if a["kind"] == "queue_stalled"] == ["w1"]
 
 
 @pytest.mark.asyncio

@@ -7,7 +7,9 @@ skips it). A title left over names technical work only vaguely ("Engineer
 II", "Member of Technical Staff", "Analyst"), and the posting's text decides:
 a logistic regression on its embedding (posting_embeddings), fitted on the
 two clear groups, so a vague title reads as tech when its text reads like the
-software titles' text.
+software titles' text. Only vectors of the instance's embedding model are
+read, and a model is fitted on and applied to that model's vectors
+(%(embedding_model)s in every statement here).
 
 Measured on 272,053 active postings of 30 days (2026-11-27): 23,479 software
 titles, 20,690 vague of which the classifier kept 7,686, and the rest out:
@@ -23,7 +25,7 @@ decision is score >= 0: the classifier's own 0.5 probability.
 from __future__ import annotations
 
 import logging
-from typing import Any, LiteralString, cast
+from typing import Any, Literal, LiteralString, cast
 
 from core import screening
 from core.catalog.observations import IS_AVAILABLE
@@ -32,6 +34,10 @@ from core.pool import connection
 logger = logging.getLogger(__name__)
 
 KIND = "tech_scope"
+# What a person's For you ranks (user_settings.for_you_scope): this scope, or
+# nothing. It is the one scope there is.
+ForYouScope = Literal["software_data_ml"]
+SOFTWARE_DATA_ML: ForYouScope = "software_data_ml"
 SOFTWARE = "software_title_v1"
 TECHNICAL = "technical_title_v1"
 
@@ -72,15 +78,33 @@ RECENT = (
 
 _LATEST_MODEL = (
     "SELECT id, weights, intercept FROM ranking_models "
-    f"WHERE kind = '{KIND}' AND user_id IS NULL ORDER BY id DESC LIMIT 1"
+    f"WHERE kind = '{KIND}' AND user_id IS NULL AND embedding_model = %(embedding_model)s "
+    "ORDER BY id DESC LIMIT 1"
 )
+
+
+def stale(embedding_model: str) -> bool:
+    """No scope model for the embedding model, or none fitted in the last 30
+    hours: the scope has
+    not been kept since (api.worker_lifecycle.scheduling fits it daily while
+    someone's For you ranks it). The six hours past a day are margin, so the
+    daily fit, a few minutes past a day old when the next one is queued, is
+    not fitted twice."""
+    with connection() as conn:
+        row = conn.execute(
+            f"SELECT 1 FROM ranking_models WHERE kind = '{KIND}' AND user_id IS NULL "
+            "AND embedding_model = %(embedding_model)s "
+            "AND trained_at > now() - interval '30 hours' LIMIT 1",
+            {"embedding_model": embedding_model},
+        ).fetchone()
+    return row is None
 
 
 def score_sql() -> LiteralString:
     """Scope every recent embedded posting that has no scope, whose embedding
     is newer than its scope, or whose text-decided scope came from an older
     model, writing only rows that change. Nothing is scoped before a model
-    exists. Pass screening.PARAMS and window_days."""
+    exists. Pass screening.PARAMS, window_days and embedding_model."""
     title_in, title_out = in_by_title("t.title"), out_by_title("t.title")
     return cast(
         "LiteralString",
@@ -89,7 +113,7 @@ def score_sql() -> LiteralString:
         todo AS (
             SELECT j.url, j.title, pe.embedding
             FROM jobs j
-            JOIN posting_embeddings pe ON pe.url = j.url
+            JOIN posting_embeddings pe ON pe.url = j.url AND pe.model = %(embedding_model)s
             LEFT JOIN posting_scopes s ON s.url = j.url
             CROSS JOIN m
             WHERE {RECENT}
@@ -116,26 +140,31 @@ def score_sql() -> LiteralString:
     )
 
 
-def score(window_days: int) -> int:
+def score(window_days: int, embedding_model: str) -> int:
     """Scope what score_sql selects; the rows written."""
+    params = {**screening.PARAMS, "window_days": window_days, "embedding_model": embedding_model}
     with connection() as conn:
-        cur = conn.execute(score_sql(), {**screening.PARAMS, "window_days": window_days})
+        cur = conn.execute(score_sql(), params)
         return cur.rowcount
 
 
-def _examples(conn: Any, where: str, window_days: int) -> list[list[float]]:
+def _examples(conn: Any, where: str, window_days: int, embedding_model: str) -> list[list[float]]:
     sql = cast(
         "LiteralString",
         f"""
         SELECT pe.embedding::vector::real[] AS embedding FROM jobs j
-        JOIN posting_embeddings pe ON pe.url = j.url
+        JOIN posting_embeddings pe ON pe.url = j.url AND pe.model = %(embedding_model)s
         WHERE {RECENT} AND {where}
         ORDER BY random() LIMIT %(n)s
         """,
     )
-    rows = conn.execute(
-        sql, {**screening.PARAMS, "window_days": window_days, "n": EXAMPLES_PER_GROUP}
-    ).fetchall()
+    params = {
+        **screening.PARAMS,
+        "window_days": window_days,
+        "n": EXAMPLES_PER_GROUP,
+        "embedding_model": embedding_model,
+    }
+    rows = conn.execute(sql, params).fetchall()
     return [r["embedding"] for r in rows]
 
 
@@ -146,8 +175,8 @@ def train(window_days: int, embedding_model: str) -> dict[str, Any]:
     from sklearn.linear_model import LogisticRegressionCV
 
     with connection() as conn:
-        software = _examples(conn, in_by_title(), window_days)
-        other = _examples(conn, out_by_title(), window_days)
+        software = _examples(conn, in_by_title(), window_days, embedding_model)
+        other = _examples(conn, out_by_title(), window_days, embedding_model)
     if not software or not other:
         raise ValueError("no recent postings of one of the title groups to fit the scope on")
     x = np.array(software + other, dtype=np.float32)

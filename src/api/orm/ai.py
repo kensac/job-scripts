@@ -459,6 +459,42 @@ class ModelCall(Base):
     source_id: Mapped[int | None] = mapped_column(BigInteger)
 
 
+class ModelPrice(Base):
+    """A price an administrator set for a model no provider datasheet in
+    core.providers lists: an OpenAI-compatible endpoint a person or the
+    instance brings, or a local model, where $0 is a real price.
+
+    Appended, never updated: a new price is a new row from its
+    effective_from, so a call is priced at the row in force when it ran, as a
+    datasheet's RateChange is (core.pricing.rates_for). A model with no row is
+    unpriced and no call is made to it (core.pricing.UnpricedModel). Rates are
+    USD per million tokens; a NULL cached rate bills cache hits at the input
+    rate, as on a datasheet.
+    """
+
+    __tablename__ = "model_prices"
+    __table_args__ = (
+        CheckConstraint(
+            "rate_in >= 0 AND rate_out >= 0 AND (rate_cached_in IS NULL OR rate_cached_in >= 0)",
+            name="ck_model_prices_rates",
+        ),
+        CheckConstraint("btrim(model) <> ''", name="ck_model_prices_model"),
+        Index("idx_model_prices_model_effective", "model", "effective_from", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    model: Mapped[str] = mapped_column(Text)
+    rate_in: Mapped[Decimal] = mapped_column(Numeric)
+    rate_out: Mapped[Decimal] = mapped_column(Numeric)
+    rate_cached_in: Mapped[Decimal | None] = mapped_column(Numeric)
+    effective_from: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    # Where the number came from, in the administrator's words.
+    note: Mapped[str] = mapped_column(Text, server_default=text("''"))
+    # No cascading foreign key, as app_config_changes: deleting an account
+    # must not rewrite who set a price.
+    set_by: Mapped[int | None] = mapped_column(BigInteger)
+
+
 class AnswerUsageHourly(Base):
     """The answer ledger summed per UTC hour and dimension: what reads of a
     month or a lifetime add up instead of aggregating every answer.

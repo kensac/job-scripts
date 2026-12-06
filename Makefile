@@ -204,7 +204,7 @@ dev-headers:    ## print the identity headers a dev client must send
 	@echo '#   X-Service-Token: dev-token'
 	@echo '#   X-User-Sub: <the sub of a user in the corpus>'
 	@echo '#   X-User-Email: <their email>'
-	@echo '#   X-User-Groups: infra-admins,jobtracker-users-internal'
+	@echo '#   X-User-Groups: <a group in JOBTRACKER_ADMIN_GROUPS (default jobtracker-admins)>'
 	@echo '# Any authenticated request PROVISIONS a user row if the sub is new,'
 	@echo '# so use a sub that already exists in the corpus unless you mean to.'
 

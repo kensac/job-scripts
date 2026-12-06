@@ -369,8 +369,8 @@ calls is `SUM(requests)`: a backfilled batch that kept no per-request record
 is one row standing for its requests. A batch's token totals and cost are a sum
 over its calls (`model_calls.BATCH_TOTALS`), not columns of `ai_batches`.
 There is no other usage ledger: `api_usage`, the totals on `ai_batches` and
-the cost shares on `job_embeddings` were dropped once the ledger held their
-history.
+the cost shares on the retired `job_embeddings` were dropped once the ledger
+held their history.
 `idx_model_calls_user_created` INCLUDEs the columns the per-person reads take
 (`model_calls.user_spend_by_day`, `user_spend_by_purpose`,
 `budget.spent_this_week`), so they are index-only. A column a new per-person
@@ -583,6 +583,11 @@ DATABASE_URL="$PRODUCTION_DATABASE_URL" PYTHONPATH=src python -m tools.evaluatio
   --step verify --arm gpt-6-luna@low --arm gpt-6-luna@none \
   --sample 100 --seed s1 --label main --out ../exp/verify-main
 ```
+
+The filter step measures a stored filter (`--filter-id`) or a search preset
+(`--preset software_data_ml`), whose prompt lives in `core.search_presets`
+and so needs no filter row; a preset's run is scored against the verdicts of
+the people who adopted it unedited.
 
 Without `--submit` it sends nothing and prints the plan: requests, the
 shortest, median and longest input (read them; a 110-character input is the
@@ -1046,37 +1051,51 @@ separately. Persist result acknowledgement with answer changes and usage in one
 transaction so a replay cannot append duplicate turns or charge the ledger twice.
 
 
-Scheduled embeddings use `embed_postings_batch`. The worker claims only
-registered kinds, so an older image cannot consume a kind it does not know.
-Embedding batches retain the provider request's packed inputs and indexed
-vectors in the shared request snapshots and result receipts. Each packed
-request applies its current vectors and acknowledges its receipt in one
-transaction; newer content prevents an older vector replacing it. Progress
-counts packed requests. Fleet usage is exact per provider request; per-posting
-usage remains an approximate equal share, and absent provider usage is NULL.
+## Embeddings
 
-New embedding purchases cover the union of the personal visibility read,
-including uploads and acted-on rows. The next sweep admits a posting when it
-becomes visible, so similarity can remain unavailable until that batch
-completes. Collection never rechecks the current visibility scope. Public lists
-have no similarity consumer and their membership is unaffected.
+`embed_postings` (`tasks.derivations.posting_embeddings`) embeds every
+posting with page text into `posting_embeddings`, with the instance's one
+embedding model: the `embedding_endpoint` setting (`api.embedding_settings`,
+`core.derivations.embeddings.Endpoint`), an OpenAI-compatible url and model,
+with its key in `JOBTRACKER_EMBEDDING_API_KEY`. Similar postings, the tech
+scope and For you read it.
 
-## Embeddings from the fleet's own model
+**Nothing waits on embeddings that cannot be made.** Until the endpoint names
+a model that has vectors (`embedding_models`) or that a live worker can embed
+with (`embedding_settings.unavailable`), For you and the similar-postings
+routes answer with the reason (`unavailable`, 409 `EMBEDDINGS_OFF`), and the
+schedule enqueues none of the embedding, scope or taste kinds. A model with
+vectors stays readable while its workers restart. Each kind is also enqueued
+only while a live worker claims it (`embedding_settings.claimable`, read from
+`worker_status`).
 
-`embed_postings_local` (`tasks.derivations.local_embeddings`) embeds every
-posting with page text into `posting_embeddings`, with a model served on
-fleet hardware (`core.derivations.local_embeddings`, whose docstring carries
-the judged comparison that chose it). It replaces the OpenAI sweep
-(`embed_postings_batch`, `job_embeddings`): the similarity reader moves to
-it, and the OpenAI sweep and table go.
+**A host embeds through what it can reach** (`claims.excluded_kinds`). With
+an endpoint url, every host embeds through it. With none, a host naming
+llama-servers in `JOBTRACKER_EMBEDDING_URLS` embeds through them
+(`core.derivations.llama_servers`, whose docstring carries the judged
+comparison that chose the live model), which must serve the endpoint's
+model; a host lends its GPU and CPU as two servers. A host with neither
+excludes the kind and reports so, so no denylist has to name it. A paused
+instance (`ai_paused`) stops embedding through an endpoint, which may
+charge, and not through the fleet's own servers. A server answering 503 or
+429 hands its postings back for the next batch. Requests in
+flight per llama-server are the slots it reports (`/props`, `-np`); an
+endpoint takes `ENDPOINT_SLOTS`.
 
-**A kind that needs something only some hosts have is gated by the variable
-that says a host has it** (`api.worker_lifecycle.claims.NEEDS_ENV`). A
-worker without `JOBTRACKER_EMBEDDING_URLS` excludes the kind, so no other
-host's denylist names it and a new host cannot claim and fail it. The
-variable is a comma list of `llama-server --embedding` addresses; a host may
-lend its GPU and its CPU as two servers. Requests in flight per server are
-the slots the server reports (`/props`, llama-server's `-np`).
+**The model is part of every vector's identity.** A vector is stored with its
+model's name and is as wide as the model makes it (the columns are untyped
+`halfvec`). Every reader compares only vectors of the configured model, and
+`ranking_models` rows are fitted and read per `embedding_model`. Changing the
+model embeds every posting again, replacing the old model's vectors as it
+goes; the scope and For you come back as the new vectors land.
+`embedding_models` records each model's width and document prefix from its
+first vectors, and a model that answers another width or a prefix changed
+under the same name is refused: name the model differently.
+
+**Every request is a model call.** Each posting's request is a `model_calls`
+row (purpose `embedding`, paid by the fleet), priced like any other call: a
+provider's model at its datasheet rate, a model the owner serves at the price
+the owner sets for it.
 
 **A posting is embedded without the text its company says about itself.**
 A paragraph is the company's when it repeats under at least two of its
@@ -1097,7 +1116,9 @@ nearest OpenAI neighbours were its own employer's).
 
 **A posting is embedded whole.** Its text up to `EMBEDDING_INPUT_CHARS` is
 cut into chunks of the model's window, and the chunk vectors are averaged by
-token count, then normalised. A chunk is sent as its own token ids, framed
+their length, then normalised. Through an endpoint a chunk is up to
+`chunk_chars` characters, cut at a space, sent as text after the document
+prefix. Through a llama-server it is the window in tokens, sent as its own token ids, framed
 as the server frames text (`read_frame`, read with each probe and checked
 against the server's own tokenization of the prefixed text), not turned back
 into text: two requests a posting, and what is embedded is exactly the
@@ -1108,8 +1129,8 @@ to stand for.
 
 **Every posting is embedded, the visible ones kept current.** A batch takes
 the postings someone can see that need a vector first (a new page, a rebuilt
-company profile), then never-embedded postings newest first, up to
-`local_embed_batch`. A posting outside the visible slice is embedded once;
+company profile), then never-embedded postings (or postings embedded with another model) newest
+first, up to `embedding_batch`. A posting outside the visible slice is embedded once;
 its row's `content_row_id` and `profiled_at` say what from. A run walks the
 corpus batch after batch, checkpointing its cursor in the task payload, and
 the next run resumes where the last one stopped, so a run a deploy kills,
@@ -1153,8 +1174,8 @@ good posting without a vector for good. A run stops at a batch that stores
 nothing, without moving its cursor, so failing servers end it rather than
 walk past postings they could not embed.
 
-`local_embedding_enabled` switches the sweep off, and an unchanged re-scrape
-is re-stamped (`tasks.rescrape`).
+A run stops between batches when the endpoint setting changes, so a new
+model or url takes effect at the next run.
 
 ## The tech scope
 
@@ -1172,7 +1193,15 @@ posting's embedding decides it, fitted on the two clear groups. Its weights
 are a `ranking_models` row, so the score is one inner product in SQL
 (`<#>`), and the decision is the classifier's own: score at least 0.
 
-**Fitted daily, scored every cycle.** `train_tech_scope` fits a model a day on
+**Fitted daily, scored every cycle, while someone ranks it.** Both are
+scheduled only while an administrator, who alone can open For you, has a
+`for_you_scope` naming it (`user_settings.for_you_user_ids`). A taste fit
+scores the scope first, and refits it when no model is from the last 30
+hours (`tech_scope.stale`), so a scope turned back on is never ranked
+against scopes left from before the pause. A taste fit or ranking that runs
+after its person turned the scope off does nothing and releases its dedupe
+key, so turning it back on the same day can ask again.
+`train_tech_scope` fits a model a day on
 `EXAMPLES_PER_GROUP` of each clear group, choosing the regularisation by
 held-out ROC AUC and storing that AUC in `evaluation`. `score_tech_scope`
 scopes the postings with no scope, an embedding newer than their scope, or
@@ -1293,10 +1322,9 @@ reader.
 
 ## Receipt responses are held by reference
 
-A receipt's response (text, usage, error, finish reason and, for embeddings,
-an `embedding_vectors_ref`) is a member of a verified bundle object, named by
-`response_sha256` with the bundle in `response_object` and
-`response_object_size`; `response` is NULL. The four are set together or not
+A receipt's response (text, usage, error and finish reason) is a member of
+a verified bundle object, named by `response_sha256` with the bundle in
+`response_object` and `response_object_size`; `response` is NULL. The four are set together or not
 at all (`ck_batch_result_receipts_response_whole`). Receipt identity, outcome,
 acknowledgement timestamps, `finish_reason` and `output_tokens` remain on the
 row, so outcome counts read no object. No object
@@ -1304,16 +1332,16 @@ lifecycle expiration or garbage collection may remove referenced objects.
 
 **The checkpoint uploads before the receipt exists.** `checkpoint` bundles
 the responses it is given with `put_values` and reads them back before its
-transaction, as it does an embedding's vectors (`put_verified`); a storage
-failure raises `PayloadUnavailable` before any receipt is written or any
-batch ID removed, so the batch is collected again. While a worker below
+transaction; a storage failure raises `PayloadUnavailable` before any receipt
+is written or any batch ID removed, so the batch is collected again. While a worker below
 `api.data_level` 3 runs, the response is written inline instead, because that
 image reads the column itself.
 
 **Readers resolve.** `unconsumed` and payload recovery pass receipt rows
 through `batch_results.resolve_responses`, which reads each bundle once,
-concurrently, outside any transaction. Consumed responses are never read
-back by the replay path.
+concurrently, outside any transaction, and refuse a response holding a field
+a response does not (`response_fields`) as a required input that cannot be
+read. Consumed responses are never read back by the replay path.
 
 **Inline responses are moved, oldest first.** `move_receipt_responses`
 (`tasks.receipt_responses`) moves every receipt still inline, found through
@@ -1321,10 +1349,6 @@ back by the replay path.
 level 3, and stops between steps when `receipt_response_move_enabled` is off.
 A step reads rows through a cursor until they hold a bundle per upload
 connection. A moved row keeps its key, outcome and consumption.
-
-The vectors themselves are an object of their own: `embedding_vectors_ref`
-holds the bucket, content-addressed key, SHA-256, uncompressed byte size and
-format version.
 
 **Resume PDF parts remain available while any resume or revision references
 them.** Do not expire or delete `uploads/v1/` objects or their receipts.
@@ -1338,27 +1362,9 @@ for expiry rules and available capacity. The admin config page exposes its
 switch. The API and worker check it before completing an upload. Text resume
 parts and existing PDF downloads remain available while uploads are paused.
 
-**A new receipt's vectors are written to object storage before the receipt
-exists, and the receipt holds only `embedding_vectors_ref`.** There is no
-inline shape. `batch_results.checkpoint` uploads every
-result's vectors with `PayloadStore.put_verified` outside any transaction,
-concurrently up to `core.payloads.objects.MAX_CONNECTIONS`, then writes the receipts
-and clears the collected batch IDs in one transaction. Storage that is
-unconfigured or failing raises `PayloadUnavailable` before any receipt is
-written, with the provider batch IDs still pending, so the task takes the
-payload recovery path below and its next run collects the same finished
-provider batch again; nothing is resubmitted or paid twice. An upload whose
-receipt was never written stays unreferenced and is reused by the retry, since
-objects are content-addressed. Every reader of receipt vectors goes through
-`batch_results.response_payload` (`unconsumed`, `payload_recovery.retry`).
-
-Objects are version 2 uncompressed JSON, and the reader verifies the canonical
-JSON byte size and SHA-256. Version 1 (gzip) is not read and none remain. Do not write another format beside it without a reader for it first.
-
-Replay reads only unconsumed receipts, so missing historical vectors cannot
+Replay reads only unconsumed receipts, so a missing historical response cannot
 reopen acknowledged work. A required external input raises `PayloadUnavailable`
 before acknowledgement, never an empty substitute or a new paid submission.
-The personal and administrative board reads continue using `job_embeddings`.
 
 ## Request snapshot storage and recovery
 
@@ -1509,6 +1515,10 @@ unconfigured or failing is the refusal `STORAGE_UNAVAILABLE` (503 from the
 run route): no task is queued and nothing is paid, and the scheduler tries
 again next cycle. Objects are content-addressed and never deleted; candidate
 lists rarely repeat across runs, so each run adds its list to the bucket.
+A verified object (`PayloadStore.put_verified`) is version 2 uncompressed
+JSON, and the reader verifies the canonical JSON byte size and SHA-256.
+Version 1 (gzip) is not read and none remain. Do not write another format
+beside it without a reader for it first.
 
 **A filter run writes each batch chunk's list the same way.** `_run_filters`
 uploads every batch unit's list with `put_verified` outside any transaction,

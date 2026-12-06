@@ -10,12 +10,13 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import ai, budget, crypto, db, user_settings
-from api.auth import AuthedUser, is_admin, require_service, require_user
+from api import ai, budget, clearance_check, crypto, db, user_settings
+from api.auth import AuthedUser, administers, require_service, require_user
 from api.board import visibility
 from api.models import ApiKeyPut, Criteria, Ok, SettingsPut
 from api.problem import refuse
 from core.answers import DEFAULT_STYLE
+from core.tech_scope import ForYouScope
 
 router = APIRouter()
 
@@ -53,9 +54,14 @@ class UserSettings(EffectiveModel):
     ai_model: str | None
     ai_params: dict[str, Any]
     bypass_sponsorship_filter: bool
+    # Read-only: whether the instance applies the clearance check at all
+    # (api.clearance_check). False, bypass_sponsorship_filter changes nothing
+    # and every restricted posting is shown.
+    clearance_check_enabled: bool
     criteria: Criteria
     email_digest: bool
     writing_style: str | None
+    for_you_scope: ForYouScope | None
     has_byo_key: bool
     default_style: str
 
@@ -121,7 +127,10 @@ def get_settings(user: AuthedUser = Depends(require_user)) -> UserSettings:
     # page is where a person writes their style, so it shows the default
     # there without reading a job's application view to find it.
     return UserSettings(
-        **settings, default_style=DEFAULT_STYLE, **_effective_model(user).model_dump()
+        **settings,
+        clearance_check_enabled=clearance_check.enabled(),
+        default_style=DEFAULT_STYLE,
+        **_effective_model(user).model_dump(),
     )
 
 
@@ -133,7 +142,7 @@ MAX_AGE_CAP_DAYS = 30
 
 @router.put("/user/settings")
 def put_settings(body: SettingsPut, user: AuthedUser = Depends(require_user)) -> UserSettingsSaved:
-    if body.criteria is not None and not is_admin(user.groups):
+    if body.criteria is not None and not administers(user):
         if (body.criteria.max_age_days or 0) > MAX_AGE_CAP_DAYS:
             raise refuse(
                 400,
@@ -173,6 +182,8 @@ def put_settings(body: SettingsPut, user: AuthedUser = Depends(require_user)) ->
             email_digest=body.email_digest,
             writing_style=body.writing_style,
             writing_style_set="writing_style" in sent,
+            for_you_scope=body.for_you_scope,
+            for_you_scope_set="for_you_scope" in sent,
         ),
     )
     # The saved settings, in the shape GET serves them, so a client can read

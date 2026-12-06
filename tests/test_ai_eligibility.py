@@ -84,7 +84,7 @@ def test_requirements_sweep_skips_unreachable_postings(population, f):
     Both postings have cached content, both are verified open, and neither
     has a stored answer, so the only thing that can separate them is the gate.
     """
-    from tasks.derivations.requirements import _CANDIDATES
+    from tasks.derivations.requirements import _select
 
     urls = {}
     for key in ("subscribed", "unsubscribed"):
@@ -95,7 +95,7 @@ def test_requirements_sweep_skips_unreachable_postings(population, f):
         f.make_verdict(row["url"], "closed", "passed")
         f.make_verdict(row["url"], "clearance", "passed")
 
-    got = {r["url"] for r in db.query(_CANDIDATES, {"cap": 100})}
+    got = {r["url"] for r in _select(100, {})}
     assert urls["subscribed"] in got
     assert urls["unsubscribed"] not in got
 

@@ -113,7 +113,7 @@ def test_a_recheck_runs_on_the_chosen_model_and_that_choice_becomes_the_default(
     jid = db.query_one("SELECT id FROM jobs WHERE url = 'https://rc.test/1'")["id"]
     db.execute(
         "INSERT INTO group_budgets (group_name, weekly_token_budget, allowed_models) "
-        "VALUES ('infra-admins', NULL, ARRAY['gpt-5-nano', 'gpt-5.6-luna']) "
+        "VALUES ('jobtracker-admins', NULL, ARRAY['gpt-5-nano', 'gpt-5.6-luna']) "
         "ON CONFLICT (group_name) DO UPDATE SET allowed_models = EXCLUDED.allowed_models"
     )
     monkeypatch.setattr("core.routing.server_key", lambda provider: "sk-test")

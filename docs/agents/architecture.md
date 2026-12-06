@@ -223,6 +223,22 @@ with its own dated source, and `core.pricing.tiers_in_force` picks the set for
 the call's time. A caller that does not pass the time prices at the set in
 force on the wall clock, which is when the call is recorded.
 
+**A model no datasheet lists is priced by an administrator, and a model
+priced by neither is never called.** An OpenAI-compatible endpoint a person
+or the instance brings, or a local model, has no datasheet. Its price is a
+`model_prices` row an administrator sets (`PUT /admin/model-prices/{model}`,
+USD per million tokens, $0 allowed), appended per change so a call is priced
+at the row in force when it ran. `core.pricing.rates_for` reads it after the
+datasheets, through `OWNER_PRICE_SQL`, the statement an SQL caller joins to
+bind the same row into `cost_sql`. A model with neither price is refused
+before any request: `api.ai.parse` raises `UnpricedModel`, and
+`budget.resolve_ai_config` refuses with `NO_PRICE`, naming the model and where
+its price is set, so a person's settings and every route gate say so. Prices
+are keyed by model name, the only key the ledger carries, so one name is one
+price whichever endpoint serves it. A price is money, not capability: routing
+refuses an owner-priced model for every task shape, since no datasheet
+declares its structured output, batch lane or output cap.
+
 **Cost is priced once, at call time, in one place.** Prices change, so deriving
 cost on read rewrites history. There is one spend ledger, grouped by purpose.
 
@@ -342,7 +358,8 @@ fresh copy:
 - **Job visibility**: `api/board/visibility.py` (`FULL` and `FAST`). See
   [visibility.md](visibility.md).
 - **AI pricing**: `core/pricing.py`, rendered as both Python and SQL from one
-  source with a parity test.
+  source with a parity test, over the datasheets and the owner's
+  `model_prices`.
 - **Provider facts**: one datasheet per provider under `core/providers/`.
 - **Task handlers**: `src/tasks/`, one module per family. The task runtime
   imports nothing from the worker. The worker imports the handler table, the
@@ -371,9 +388,10 @@ fresh copy:
 
 ## Compensation source provenance
 
-`compensation_demand_gate_enabled` narrows new compensation work to current
-enabled personal-filter passes within their criteria, published managed-board
-members, and personally tracked or uploaded postings. The selector lives in
+`compensation_demand_gate_enabled` (on by default) narrows new compensation
+work to current enabled personal-filter passes within their criteria, the
+computed board of a person without a filter, published managed-board members,
+and personally tracked or uploaded postings. The selector lives in
 `api/compensation_candidates.py`; an empty machine-created `user_jobs` row is
 not personal demand. Verification and content-generation guards still apply.
 The hourly sweep discovers newly selected jobs without a backfill. Already

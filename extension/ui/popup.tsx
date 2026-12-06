@@ -35,6 +35,10 @@ interface Reply<T = unknown> {
   status?: number;
   json?: T;
   signin?: string;
+  reconnect?: string;
+  unconnected?: boolean;
+  /** The connected instance, from {kind: "instance", action: "get"}. */
+  url?: string | null;
   empty?: boolean;
   exhausted?: boolean;
   stale?: boolean;
@@ -62,11 +66,11 @@ export interface PopupBridge {
   activeTab(): Promise<ActiveTab | null>;
   shortcuts(): Promise<{ name: string; shortcut: string }[]>;
   openTab(url: string): void;
+  /** The extension's connection page (options.html). */
+  openOptions(): void;
   close(): void;
   theme(): Promise<"light" | "dark" | null>;
 }
-
-export const SITE = "https://www.kanishksachdev.com/job-tracker";
 
 type Load<T> = { state: "loading" } | { state: "error"; reply: Reply } | { state: "ready"; value: T };
 
@@ -187,7 +191,7 @@ function Queue({ bridge, tab, labels, shortcut }: { bridge: PopupBridge; tab: Ac
   };
   const hide = async (job: QueuedPosting) => {
     const res = await bridge.send({ kind: "queue", action: "hide", jobId: job.job_id });
-    if (!res.ok) { setNote(`Could not hide ${job.title || "that posting"}. ${res.signin ? "Sign in to Job Tracker first." : "Try again."}`); return; }
+    if (!res.ok) { setNote(`Could not hide ${job.title || "that posting"}. ${res.reconnect ? "Reconnect the extension to Job Tracker first." : res.signin ? "Sign in to Job Tracker first." : "Try again."}`); return; }
     if (page.state === "ready") {
       setPage({ state: "ready", value: { ...page.value, total_count: Math.max(0, page.value.total_count - 1), nodes: page.value.nodes.filter((n) => n.job_id !== job.job_id) } });
     }
@@ -199,8 +203,10 @@ function Queue({ bridge, tab, labels, shortcut }: { bridge: PopupBridge; tab: Ac
   if (page.state === "loading") {
     body = <p role="status" className="muted">Reading your apply queue…</p>;
   } else if (page.state === "error") {
-    body = page.reply.signin
-      ? <div className="notice" role="alert"><p>Your Job Tracker session has ended. Sign in, then reopen this popup.</p><button id="jt-popup-signin" onClick={() => bridge.openTab(SITE)}>Sign in to Job Tracker</button></div>
+    body = page.reply.reconnect
+      ? <div className="notice" role="alert"><p>Your Job Tracker no longer accepts this extension's access token. It was revoked or has expired.</p><button id="jt-popup-reconnect" onClick={() => bridge.openTab(page.reply.reconnect!)}>Reconnect</button></div>
+      : page.reply.signin
+      ? <div className="notice" role="alert"><p>Your Job Tracker session has ended. Sign in, then reopen this popup.</p><button id="jt-popup-signin" onClick={() => bridge.openTab(page.reply.signin!)}>Sign in to Job Tracker</button></div>
       : <div className="notice" role="alert"><p>Could not read your apply queue{page.reply.status ? ` (${page.reply.status})` : ""}. Your board is unchanged.</p><button onClick={load}>Try again</button></div>;
   } else if (!page.value.nodes.length) {
     body = <p className="review-empty">Nothing to apply to right now: every open posting on your board that Job Tracker can fill has an application, or is hidden.</p>;
@@ -230,14 +236,30 @@ function Queue({ bridge, tab, labels, shortcut }: { bridge: PopupBridge; tab: Ac
   </section>;
 }
 
+// Before the extension is connected to a Job Tracker there is nothing to
+// read: the popup says how to connect instead of failing every read.
+function ConnectCard({ bridge }: { bridge: PopupBridge }) {
+  return <section className="application-context" aria-label="Connect">
+    <span className="eyebrow">Not connected</span>
+    <h4>Connect to your Job Tracker</h4>
+    <p>Open your Job Tracker's <strong>Set up the extension</strong> page and choose Pair, or pair by hand with its address and an access token.</p>
+    <button id="jt-popup-connect" className="primary" onClick={() => bridge.openOptions()}>Connect to Job Tracker</button>
+  </section>;
+}
+
 export function Popup({ bridge, labels }: { bridge: PopupBridge; labels: Record<string, string> }) {
+  const [instance, setInstance] = useState<Load<string | null>>({ state: "loading" });
   const [tab, setTab] = useState<ActiveTab | null>(null);
   const [status, setStatus] = useState<Load<TabStatus>>({ state: "loading" });
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [theme, setTheme] = useState<"light" | "dark" | null>(null);
   useEffect(() => {
     void (async () => {
-      setTheme(await bridge.theme());
+      const [savedTheme, connection] = await Promise.all([bridge.theme(), bridge.send({ kind: "instance", action: "get" })]);
+      setTheme(savedTheme);
+      const url = connection.ok && typeof connection.url === "string" ? connection.url : null;
+      setInstance({ state: "ready", value: url });
+      if (!url) return;
       const shortcuts = await bridge.shortcuts();
       setKeys(Object.fromEntries(shortcuts.filter((s) => s.shortcut).map((s) => [s.name, s.shortcut])));
       const active = await bridge.activeTab();
@@ -247,18 +269,27 @@ export function Popup({ bridge, labels }: { bridge: PopupBridge; labels: Record<
       setStatus({ state: "ready", value: res });
     })();
   }, [bridge]);
+  const url = instance.state === "ready" ? instance.value : null;
   return <div id="jt-apply" className="popup" data-jt-theme={theme || undefined}>
     <div className="head">
       <div className="brand"><span className="brand-mark" aria-hidden="true">↗</span><div><h3>Job Tracker</h3><span className="eyebrow">Apply assistant</span></div></div>
-      <a className="head-link" href={`${SITE}`} onClick={(e) => { e.preventDefault(); bridge.openTab(SITE); }}>Open board</a>
+      {url && <a className="head-link" href={url} onClick={(e) => { e.preventDefault(); bridge.openTab(url); }}>Open board</a>}
     </div>
     <div className="body">
-      <TabCard tab={tab} status={status} bridge={bridge} shortcut={keys["autofill-page"]} />
-      <Queue bridge={bridge} tab={tab} labels={labels} shortcut={keys["open-next-job"]} />
-      <div className="panel-footer">
-        <span className="muted">{keys._execute_action ? <>Open this popup with <kbd>{keys._execute_action}</kbd></> : "Set keyboard shortcuts for the queue and Autofill"}</span>
-        <button className="quiet" onClick={() => bridge.openTab("chrome://extensions/shortcuts")}>Shortcuts</button>
-      </div>
+      {instance.state === "loading" ? <p role="status" className="muted">Reading your connection…</p>
+        : !url ? <ConnectCard bridge={bridge} />
+        : <>
+          <TabCard tab={tab} status={status} bridge={bridge} shortcut={keys["autofill-page"]} />
+          <Queue bridge={bridge} tab={tab} labels={labels} shortcut={keys["open-next-job"]} />
+          <div className="panel-footer">
+            <span className="muted">{keys._execute_action ? <>Open this popup with <kbd>{keys._execute_action}</kbd></> : "Set keyboard shortcuts for the queue and Autofill"}</span>
+            <button className="quiet" onClick={() => bridge.openTab("chrome://extensions/shortcuts")}>Shortcuts</button>
+          </div>
+          <div className="panel-footer">
+            <span className="muted" id="jt-popup-instance">Connected to {new URL(url).host}</span>
+            <button className="quiet" onClick={() => bridge.openOptions()} aria-describedby="jt-popup-instance">Change</button>
+          </div>
+        </>}
     </div>
   </div>;
 }

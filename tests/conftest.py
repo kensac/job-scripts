@@ -27,6 +27,9 @@ if str(SRC) not in sys.path:
 # Must be set before api.auth / api.crypto are imported anywhere.
 os.environ.setdefault("JOBTRACKER_SERVICE_TOKEN", "test-service-token")
 os.environ.setdefault("APP_ENCRYPTION_KEY", Fernet.generate_key().decode())
+# The admin group is the default one (api.admin_groups); the suite's internal
+# tier is named here, because an instance has none by default.
+os.environ.setdefault("JOBTRACKER_INTERNAL_GROUPS", "internal-testers")
 
 from core.disposable_db import require_disposable_dsn  # noqa: E402
 from tests import database_bootstrap  # noqa: E402
@@ -296,7 +299,7 @@ def _signed_in(client, sub: str, email: str, groups: list[str]) -> dict[str, str
 
 @pytest.fixture
 def user_headers(client) -> dict:
-    return _signed_in(client, "test-user", "user@example.com", ["jobtracker-users-internal"])
+    return _signed_in(client, "test-user", "user@example.com", ["internal-testers"])
 
 
 @pytest.fixture
@@ -304,12 +307,12 @@ def other_user_headers(client) -> dict:
     """A second, unrelated signed-in user. Every object-level authorization
     test needs one, and the suite had none - which is why four cross-user
     holes sat open behind fully-correct route-level gating."""
-    return _signed_in(client, "test-user-2", "user2@example.com", ["jobtracker-users-internal"])
+    return _signed_in(client, "test-user-2", "user2@example.com", ["internal-testers"])
 
 
 @pytest.fixture
 def admin_headers(client) -> dict:
-    return _signed_in(client, "test-admin", "admin@example.com", ["infra-admins"])
+    return _signed_in(client, "test-admin", "admin@example.com", ["jobtracker-admins"])
 
 
 @pytest.fixture
@@ -339,3 +342,15 @@ def set_config():
     """Write one app_config row for this test. The per-test reset reseeds the
     defaults, so nothing needs putting back."""
     return write_config
+
+
+@pytest.fixture
+def embeddings_on(monkeypatch):
+    """Postings can be embedded: the endpoint's model is `m`, served at a url,
+    and a live worker claims every kind. Returns the model's name."""
+    from api import db, embedding_settings
+
+    write_config("embedding_endpoint", {"url": "http://emb.test/v1", "model": "m"})
+    monkeypatch.setattr(embedding_settings, "_url_read", None)
+    db.execute("INSERT INTO worker_status (name, last_seen) VALUES ('embedder', now())")
+    return "m"

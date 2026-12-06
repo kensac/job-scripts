@@ -68,7 +68,7 @@ test("an ended session asks for sign-in instead of showing an empty queue", asyn
   await page.goto(popup + "?queue=signin");
   await expect(queue(page).getByRole("alert")).toContainText("Your Job Tracker session has ended");
   await queue(page).getByRole("button", { name: "Sign in to Job Tracker" }).click();
-  await expect(page.locator("body")).toHaveAttribute("data-opened-tab", "https://www.kanishksachdev.com/job-tracker");
+  await expect(page.locator("body")).toHaveAttribute("data-opened-tab", "https://tracker.example");
 });
 
 test("a failed read is an error with a retry, never an empty queue", async ({ page }) => {
@@ -129,4 +129,30 @@ test("dark theme follows the saved panel theme", async ({ page }) => {
   const ink = await page.locator("#jt-apply").evaluate((n) => getComputedStyle(n).backgroundColor);
   expect(ink).toBe("rgb(32, 30, 26)");
   await page.locator("#frame").screenshot({ path: shoot("popup-dark") });
+});
+
+test("before connecting, the popup offers to connect instead of reading anything", async ({ page }) => {
+  await page.goto(popup + "?instance=none");
+  await expect(page.getByRole("region", { name: "Connect" })).toContainText("Connect to your Job Tracker");
+  await expect(queue(page)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open board" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Connect to Job Tracker" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-opened-options", "true");
+  expect((await calls(page)).filter((c) => c.kind !== "instance")).toEqual([]);
+});
+
+test("a connected popup names its instance and links its board there", async ({ page }) => {
+  await page.goto(popup);
+  await expect(page.getByText("Connected to tracker.example")).toBeVisible();
+  await page.getByRole("link", { name: "Open board" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-opened-tab", "https://tracker.example/app");
+  await page.getByRole("button", { name: "Change" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-opened-options", "true");
+});
+
+test("a refused token says to reconnect and links the setup page, never an empty queue", async ({ page }) => {
+  await page.goto(popup + "?queue=reconnect");
+  await expect(queue(page).getByRole("alert")).toContainText("no longer accepts this extension's access token");
+  await queue(page).getByRole("button", { name: "Reconnect" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-opened-tab", "https://tracker.example/app/extension");
 });

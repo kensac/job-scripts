@@ -15,12 +15,16 @@ from core.shapes import (
 )
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
+    # On by default: pay is read only for a posting someone will see. Off, every
+    # verified-open posting in the catalog is extracted, which on one person's
+    # instance is mostly postings no board shows.
     "compensation_demand_gate_enabled": ConfigKey(
         section="Catalog",
-        default=False,
+        default=True,
         value_type=bool,
         help="Extract compensation only after a posting passes an enabled personal filter, "
-        "appears on a published managed board, or is personally tracked or uploaded. "
+        "is on the board of a person without a filter, appears on a published managed "
+        "board, or is personally tracked or uploaded. "
         "Existing verification and content freshness checks still apply. "
         "Already submitted batches finish normally.",
     ),
@@ -55,13 +59,16 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "New fetches are written to object storage either way; switched off, a running move "
         "stops after its current step and inline text stays where it is.",
     ),
+    # On by default: verification is bought only for a posting some board or
+    # filter can show. Off, every eligible posting in the catalog is verified.
     "verification_reachability_gate_enabled": ConfigKey(
         section="Catalog",
-        default=False,
+        default=True,
         value_type=bool,
         help="Restrict new posting verification to jobs that can reach an entitled personal "
-        "filter or a published managed board after free date, location and enforced title gates. "
-        "Tracked and directly imported jobs remain eligible.",
+        "filter, the board of a person without a filter, or a published managed board after "
+        "free date, location and enforced title gates. Tracked and directly imported jobs "
+        "remain eligible.",
     ),
     "classify_locations_max_output_tokens": ConfigKey(
         section="Catalog",
@@ -110,6 +117,20 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         help="Postings the hourly requirements extraction sends to the model per cycle, "
         "when requirements_extraction_enabled is on. The fleet budget prices a cycle at "
         "this many.",
+    ),
+    # Read through api.clearance_check. Off on a new instance: the check is a
+    # US work-authorisation restriction, which narrows a board only for
+    # someone it applies to.
+    "clearance_check_enabled": ConfigKey(
+        section="Catalog",
+        default=False,
+        value_type=bool,
+        help="Apply the clearance check: hide postings that require a security clearance or "
+        "citizenship, or will not sponsor a visa, from boards and lists that ask for it (a "
+        "person's own setting, a board's, a public list's restricted toggle), and show the "
+        "check on a posting. Verification asks it either way, in the same request as the "
+        "closed check, so turning this on applies to every posting already verified, with no "
+        "new model call. Boards and lists take the change in at their next refresh or run.",
     ),
     # The newest first, so a backlog cannot starve the day's postings: on
     # 2026-09-15 214,306 active postings held no closed verdict and 3,440 of

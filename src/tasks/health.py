@@ -61,12 +61,13 @@ def _notify(fresh: list[dict[str, Any]]) -> None:
 
     ids = [a["id"] for a in fresh if a.get("id") is not None]
 
-    if not mail.configured():
+    unset = mail.missing()
+    if unset:
         # Whether an alert is mailed depends on which host claimed the task,
-        # so a host without SMTP says so rather than skipping without a word.
+        # so a host without mail says so rather than skipping without a word.
         logger.error(
-            "health alert NOT mailed: SMTP is not configured on this worker "
-            "(%d new alert(s) affected, ids=%s)",
+            "health alert NOT mailed: %s unset on this worker (%d new alert(s) affected, ids=%s)",
+            ", ".join(unset),
             len(fresh),
             ids,
         )

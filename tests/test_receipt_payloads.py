@@ -11,14 +11,14 @@ from tests.payload_store_support import objects as objects
 
 
 def receipt(f):
-    task_id = f.make_task("embed_postings_batch", {}, status="done")
-    batch_results.snapshot_specs(task_id, [BatchSpec("packed", endpoint="/v1/embeddings")])
+    task_id = f.make_task("extract_comp", {}, status="done")
+    batch_results.snapshot_specs(task_id, [BatchSpec("answer", "rules", "page")])
     result = BatchResult(
-        "packed",
+        "answer",
         batch_id=f"batch-{task_id}",
-        embedding_vectors=[[0.1, 0.2], [0.3, 0.4]],
-        usage={"input_tokens": 10, "output_tokens": 0},
-        model="embedding-model",
+        text='{"pay": 1}',
+        usage={"input_tokens": 10, "output_tokens": 3},
+        model="answer-model",
     )
     batch_results.checkpoint(task_id, [result], [])
     return task_id, result
@@ -83,18 +83,23 @@ def test_receipt_holds_only_the_reference(f):
     stored = row(task_id)
     assert stored["response"] is None and stored["response_object"] is not None
     [resolved] = batch_results.resolve_responses([stored])
-    response = resolved["response"]
-    assert "embedding_vectors" not in response
-    assert batch_results.response_payload(response)["embedding_vectors"] == (
-        result.embedding_vectors
-    )
+    assert resolved["response"]["text"] == result.text
 
 
 def test_required_receipt_loading_raises_without_acknowledging(f, objects):
     task_id, result = receipt(f)
-    assert batch_results.unconsumed(task_id)[0].embedding_vectors == result.embedding_vectors
+    assert batch_results.unconsumed(task_id)[0].text == result.text
     memory(objects).stored.clear()
     with pytest.raises(PayloadUnavailable):
         batch_results.unconsumed(task_id)
     assert row(task_id)["outcome"] is None
     assert row(task_id)["consumed_at"] is None
+
+
+def test_a_response_with_fields_a_response_does_not_hold_is_refused(f):
+    task_id, _ = receipt(f)
+    stored = row(task_id)
+    [resolved] = batch_results.resolve_responses([stored])
+    with pytest.raises(PayloadUnavailable):
+        batch_results.response_fields({**resolved["response"], "embedding_vectors_ref": {}})
+    assert batch_results.response_fields(resolved["response"]) == resolved["response"]

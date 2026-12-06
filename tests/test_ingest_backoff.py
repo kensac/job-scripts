@@ -85,7 +85,7 @@ def test_a_pull_that_never_asked_the_board_is_not_a_failure(f):
 
 
 def _failing_fetch(monkeypatch):
-    def fetch_listings(url, company=None):
+    def fetch_listings(url, company=None, **_):
         response = requests.Response()
         response.status_code = 404
         raise requests.HTTPError("404 Client Error: Not Found", response=response)

@@ -22,19 +22,19 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import db, user_settings
+from api import clearance_check, db, prompt_screens, user_settings
 from api.auth import AuthedUser
 from api.board import criteria as board_criteria
 from api.board import eligibility
 from api.problem import refuse
-from api.routers.admin.shared import count_of, require_admin
+from api.routers.admin.shared import DIAGNOSTICS, count_of, require_admin
 from api.stale_cache import StaleByKey
 from core import screening, verdict_reads
 from core.catalog.observations import IS_AVAILABLE
 from core.screening import Recipe
 from core.store import PERSON_SOURCE
 
-router = APIRouter()
+router = APIRouter(tags=[DIAGNOSTICS])
 
 # The page's window menu. A Literal[24, 168, 720] query parameter refused
 # every request: the query string arrives as "168", and a Literal of ints
@@ -260,7 +260,7 @@ def _board_flow(board_id: int, hours: int) -> BoardFlow | None:
     if board is None:
         return None
     title_gate = (board["title_gate"] or {}).get("recipe")
-    title_screen = db.get_config("title_screens").get(board["prompt_hash"])
+    title_screen = prompt_screens.title().get(board["prompt_hash"])
     params = {
         **screening.PARAMS,
         **board_criteria.params({"criteria": board["criteria"]}),
@@ -269,7 +269,7 @@ def _board_flow(board_id: int, hours: int) -> BoardFlow | None:
         "board_id": board_id,
         "prompt_hash": board["prompt_hash"],
         "hashes": [board["prompt_hash"]],
-        "bypass_sponsorship": board["bypass_sponsorship_filter"],
+        "bypass_sponsorship": clearance_check.set_aside(board["bypass_sponsorship_filter"]),
         "title_gate": title_gate,
         "title_screen": title_screen,
         "samples": SAMPLES_PER_STAGE,
@@ -300,8 +300,8 @@ def _person_flow(user_id: int, hours: int) -> BoardFlow:
             (user_id,),
         )
     ]
-    title_screens = db.get_config("title_screens")
-    screens = sorted({title_screens[h] for h in hashes if title_screens.get(h)})
+    title_screens = prompt_screens.title()
+    screens: list[Recipe] = sorted({title_screens[h] for h in hashes if h in title_screens})
     params = {
         **screening.PARAMS,
         **eligibility.settings_params(user_id),
@@ -434,5 +434,5 @@ def data_flow(
         raise refuse(404, "NOT_FOUND", "unknown user")
     # Keyed on today's screens too: a changed screen must not be answered
     # with the old flow.
-    screens = repr(sorted(db.get_config("title_screens").items()))
+    screens = repr(sorted(prompt_screens.title().items()))
     return _flows.get((hours, board_id, user_id, screens), lambda: _flow(hours, board_id, user_id))

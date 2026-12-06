@@ -8,6 +8,13 @@ from tasks import rescrape
 from tasks.derivations import compensation as comp
 
 
+@pytest.fixture(autouse=True)
+def _every_posting_is_demanded(set_config):
+    """How pay is read, not who needs it: with the demand gate off every
+    verified-open posting is a candidate (api.compensation_candidates)."""
+    set_config("compensation_demand_gate_enabled", False)
+
+
 @pytest.mark.asyncio
 async def test_content_committed_after_guard_does_not_leave_stale_comp_complete(f, monkeypatch):
     _, url = f.make_ready_job(content="Salary USD 100000 yearly. " * 20)

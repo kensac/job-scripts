@@ -21,7 +21,7 @@ def rows(task_id):
 
 SPECS = [
     BatchSpec("a", "rules", "page a", "Reply", {"type": "object"}, context={"n": 1}),
-    BatchSpec("b", endpoint="/v1/embeddings", inputs=["one", "two"]),
+    BatchSpec("b", input="page b"),
 ]
 
 
@@ -45,8 +45,6 @@ def test_new_requests_are_stored_only_as_verified_bundle_members(f, objects):
             "schema": spec.schema,
             "context": spec.context,
         }
-        if spec.endpoint != "/v1/responses":
-            expected |= {"endpoint": spec.endpoint, "inputs": spec.inputs}
         assert objects.get_member(ref) == expected
         assert request_snapshots.resolve(row, objects) == spec
 

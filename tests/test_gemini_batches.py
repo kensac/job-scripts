@@ -273,12 +273,6 @@ def test_an_unset_effort_takes_the_datasheet_default_not_the_vendors():
     assert body["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "LOW"}
 
 
-def test_an_embedding_request_has_no_gemini_transport():
-    spec = batch.BatchSpec("e", input="text", endpoint="/v1/embeddings")
-    with pytest.raises(ValueError, match="no batch transport"):
-        gemini_batches.request_body(spec, MODEL, "low", 512)
-
-
 def test_a_refused_call_keeps_the_body_for_exhaustion_matching():
     from core.fallback import exhaustion_reason
 

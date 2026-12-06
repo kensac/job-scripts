@@ -2,14 +2,17 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
+from starlette.types import ASGIApp, Receive, Scope, Send
 
-from api import ai_pause, db, live_events, metrics, telemetry
+from api import ai_pause, db, live_events, metrics, prompt_screens, telemetry, versioning
+from api.accounts import users as accounts_users
 from api.ai import access as ai_access
 from api.auth import require_user
 from api.board import visibility
@@ -22,6 +25,7 @@ from api.problem import (
     ProblemResponse,
 )
 from api.routers import (
+    accounts,
     admin,
     analytics,
     application,
@@ -45,8 +49,9 @@ from api.routers import (
     stats,
     task_models,
     users,
+    version,
 )
-from core import secret_env
+from core import environment
 from core.payloads import stores as payload_stores
 
 # uvicorn configures its own loggers and leaves the root at WARNING, so the
@@ -61,16 +66,25 @@ telemetry.quiet_request_loggers()
 async def _lifespan(app: FastAPI):
     import core.store  # noqa: F401  (creates ai_queries on import)
 
-    secret_env.refuse_unusable()
     db.init_schema()
     payload_stores.claim()
+    accounts_users.seed_admin_from_env()
     # Every person's board membership is recomputed once per process start,
     # so a roll never serves an empty board for longer than a worker's poll.
     for u in db.query("SELECT id FROM users"):
         visibility.request_refresh(u["id"])
     metrics.serve()
     telemetry.init("jobtracker-api")
-    _warm_admin_pages()
+    # Opt-in: warming starts every heavy admin computation at each start,
+    # which an instance whose administrator rarely opens those pages pays for
+    # in database time on every roll for nothing.
+    if os.environ.get("JOBTRACKER_WARM_ADMIN_PAGES") == "1":
+        _warm_admin_pages()
+    # Not an admin page: every person's filters page reads it, so it warms
+    # whatever the setting.
+    from api.routers.filtering import presets
+
+    presets.warm_coverage()
     await live_events.start()
     yield
     await live_events.stop()
@@ -79,8 +93,9 @@ async def _lifespan(app: FastAPI):
 
 def _warm_admin_pages() -> None:
     """The admin pages whose default view takes 15 to 70 s to compute, and the
-    jobs list's verdict tabs, start computing now, in the background, so the first visit after a roll does not
-    wait for them (api.stale_cache)."""
+    jobs list's verdict tabs, start computing now, in the background, so the
+    first visit after a roll does not wait for them (api.stale_cache). Run at
+    start only with JOBTRACKER_WARM_ADMIN_PAGES=1."""
     from api.analytics import assembly as source_analytics
     from api.routers.admin import (
         catalog as admin_catalog,
@@ -92,7 +107,7 @@ def _warm_admin_pages() -> None:
         query_ledger,
         review_gates,
     )
-    from api.routers.filtering import admin_insights, presets
+    from api.routers.filtering import admin_insights
     from api.routers.mail import debug_analytics
 
     ledger_stats._stats.warm()
@@ -106,7 +121,6 @@ def _warm_admin_pages() -> None:
     admin_catalog.open_postings.warm()
     source_analytics.TABLES.warm()
     debug_analytics._consistency.warm()
-    presets.warm_coverage()
     admin_insights._reports.warm(
         admin_insights.DEFAULT_REPORT,
         lambda: admin_insights._rejection_report(*admin_insights.DEFAULT_REPORT),
@@ -117,7 +131,7 @@ def _warm_admin_pages() -> None:
     days = 30
     spend._spend_pages.warm(days, lambda: spend._spend(days))
     default_report = (days, None, None, None, None)
-    screens = json.dumps(db.get_config("title_screens"), sort_keys=True)
+    screens = json.dumps(prompt_screens.title(), sort_keys=True)
     review_gates._reports.warm(
         (*default_report, screens), lambda: review_gates._report(*default_report)
     )
@@ -125,6 +139,7 @@ def _warm_admin_pages() -> None:
 
 app = FastAPI(
     title="jobtracker-api",
+    version=str(versioning.API_VERSION),
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -139,6 +154,8 @@ app = FastAPI(
 app.add_middleware(
     GZipMiddleware, exclude_content_types=(*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/pdf")
 )
+# Every response from a deprecated route says so (api.versioning.deprecated).
+app.add_middleware(versioning.DeprecationHeaders)
 
 
 @app.exception_handler(ai_pause.AIPaused)
@@ -173,12 +190,15 @@ async def _capture_unhandled(request: Request, call_next):
     except Exception as exc:
         telemetry.capture_exception(
             exc,
-            distinct_id=request.headers.get("X-User-Sub") or telemetry.SERVICE,
+            distinct_id=getattr(request.state, "user_sub", None)
+            or request.headers.get("X-User-Sub")
+            or telemetry.SERVICE,
             properties={"path": request.url.path, "method": request.method},
         )
         raise
 
 
+app.include_router(accounts.router, prefix="/v1", responses=REFUSALS)
 app.include_router(users.router, prefix="/v1", responses=REFUSALS)
 app.include_router(public_job_lists.router, prefix="/v1", responses=PUBLIC_REFUSALS)
 app.include_router(public_job_list_feedback.router, prefix="/v1", responses=PUBLIC_WRITE_REFUSALS)
@@ -204,11 +224,40 @@ app.include_router(filter_insights.router, prefix="/v1", responses=REFUSALS)
 app.include_router(gmail.router, prefix="/v1", responses=REFUSALS)
 app.include_router(imap.router, prefix="/v1", responses=REFUSALS)
 app.include_router(live.router, prefix="/v1", responses=REFUSALS)
+# Refuses nothing: no sign-in, no database.
+app.include_router(version.router, prefix="/v1")
 metrics.instrument(app)
 # At import, before the middleware stack is built: the instrumentation takes a
 # lazy tracer that starts producing spans once telemetry.init() sets the
 # provider at startup, and stays a no-op without a key.
 telemetry.instrument_app(app)
+
+
+class _StartCheck:
+    """The process's start check (core.environment.refuse_unusable), run when
+    the server starts the lifespan and before it, so before anything reads
+    the database. Raised inside the lifespan, a refusal reaches the server as
+    Starlette's full traceback of it, a page of frames around three lines
+    that matter. Here the server is told the refusal alone, through the
+    lifespan protocol's own startup.failed message: it logs those lines and
+    exits non-zero, as the worker does."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "lifespan":
+            try:
+                environment.refuse_unusable()
+            except SystemExit as refused:
+                await receive()  # lifespan.startup
+                await send({"type": "lifespan.startup.failed", "message": str(refused)})
+                return
+        await self.app(scope, receive, send)
+
+
+# Added last, so it is outermost: nothing else starts before it.
+app.add_middleware(_StartCheck)
 
 
 @app.get("/healthz")

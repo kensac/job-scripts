@@ -76,6 +76,10 @@ PUBLIC_REFUSALS = _problems(400, 404)
 # says so rather than asking the person to change what they wrote.
 PUBLIC_WRITE_REFUSALS = _problems(400, 404, 429, 503)
 
+# Sign-in routes. 429 is an attempt limit (api.accounts.attempts) and 503 a
+# capability the instance owner has not configured, such as mail.
+SIGN_IN_REFUSALS = _problems(429, 503)
+
 # A route that depends on something outside this application answering
 # sensibly: a model, or the identity provider. The tokens or the round trip
 # are already spent when it does not, so this has to read as a real outcome

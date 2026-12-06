@@ -48,7 +48,7 @@ def ingest_listed(monkeypatch, f, listed):
     async def no_fetch(*a, **kw):
         return None, None
 
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None: listed)
+    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None, **_: listed)
     monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
     task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "acme"}))

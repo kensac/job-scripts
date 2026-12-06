@@ -86,7 +86,8 @@ def test_public_discovery_filters_apply_before_pagination(client, query, expecte
     assert not body["has_more"]
 
 
-def test_public_hide_restricted_drops_only_a_latest_clearance_rejection(client):
+def test_public_hide_restricted_drops_only_a_latest_clearance_rejection(client, set_config):
+    set_config("clearance_check_enabled", True)
     board = published_board()
     now = datetime.datetime.now(datetime.UTC)
     ids = [_job(board, i, now) for i in range(1, 4)]
@@ -103,6 +104,10 @@ def test_public_hide_restricted_drops_only_a_latest_clearance_rejection(client):
     assert shown.json()["matched_count"] == 2
     every = client.get("/v1/public/job-lists/engineering")
     assert every.json()["matched_count"] == 3
+    # An instance that does not apply the check has no restriction to drop.
+    set_config("clearance_check_enabled", False)
+    unapplied = client.get("/v1/public/job-lists/engineering", params={"hide_restricted": "true"})
+    assert unapplied.json()["matched_count"] == 3
 
 
 def test_public_compensation_filter_requires_units(client):

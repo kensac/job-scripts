@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import datetime
-
-from api import db, events
+from api import db, events, time_zone
 from api.mail import applications
 
 # The legacy row is machine-shaped only when every person-editable field still
@@ -116,10 +114,10 @@ def write_board_row(user_id: int, job_id: int, patch: dict, *, publish: bool = T
         # nobody has to fill the day in by hand.
         if fields.get("status") in applications.APPLIED_STATUSES and not day_given:
             if applications.board_day(user_id, job_id) is None:
-                # UTC, not the container's local date. The containers run
-                # TZ=America/New_York, so date.today() silently decided
-                # "today" in Eastern for every user regardless of theirs.
-                day = datetime.datetime.now(datetime.UTC).date()
+                # The instance's day, never the container's: date.today()
+                # follows whatever TZ a host happens to set, and UTC dates
+                # an evening application tomorrow for anyone west of it.
+                day = time_zone.today()
                 day_given = True
                 autofilled["date_applied"] = day.isoformat()
         written = db.query_one(

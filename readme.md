@@ -7,8 +7,8 @@ filters, then serves each person a board of what is left. It also reads their
 job-search mail to record what they applied to and where each application
 stands, and a browser extension fills application forms from their profile.
 
-This repository is the backend: the API, the worker fleet, the schema and the
-extension. The web app is a separate repository (see
+This repository holds all of it: the API, the worker fleet, the schema, the
+extension, and the web app in [web/](web/) (see
 [docs/agents/frontend.md](docs/agents/frontend.md)).
 
 ## How it works
@@ -16,11 +16,14 @@ extension. The web app is a separate repository (see
 ### Processes
 
 - **The API** (`uvicorn api.app:app`, [src/api/app.py](src/api/app.py)) is a
-  FastAPI service behind an authenticating proxy. A signed-in request
-  carries `X-Service-Token` plus the person's identity (`X-User-Sub`,
-  `X-User-Groups`, and `X-User-Email` to provision a new user,
-  [src/api/auth.py](src/api/auth.py)). The groups decide who is an
-  administrator and each group's weekly model-token budget.
+  FastAPI service. A signed-in request is authenticated one of two ways
+  ([src/api/auth.py](src/api/auth.py)): by the `jt_session` cookie of a
+  session the API issued under `/v1/auth`, or, behind an authenticating
+  proxy, by `X-Service-Token` plus the person's identity (`X-User-Sub`,
+  `X-User-Groups`, and `X-User-Email` to provision a new user). The groups
+  decide who is an administrator (`JOBTRACKER_ADMIN_GROUPS`) and each group's
+  weekly model-token budget. A cookie-authenticated write must come from
+  `JOBTRACKER_PUBLIC_URL`'s origin or carry the session's `X-CSRF-Token`.
 - **Workers** (`python -m api.worker`, [src/api/worker.py](src/api/worker.py))
   run every background job. Any number of them, on any number of hosts, share
   one queue: the `tasks` table in Postgres, claimed with
@@ -204,7 +207,7 @@ named like a disposable one.
 `.env.example` lists every variable the code reads.
 
 - The API and the worker read their process environment only. Nothing loads
-  `.env` into them. In production the fleet's compose files set
+  `.env` into them. In a deployment, [docker-compose.yml](docker-compose.yml) sets
   `DATABASE_URL`, `JOBTRACKER_SERVICE_TOKEN`, `APP_ENCRYPTION_KEY`,
   `OPENAI_API_KEY` and the rest. Locally the Makefile's dev targets set
   `DATABASE_URL`.
@@ -280,7 +283,8 @@ the newest release once the repository variable `LATEST_FOLLOWS_RELEASES` is
 pages that need a browser. The api container runs `uvicorn api.app:app` and
 each worker runs `python -m api.worker`. Healthcheck:
 `python -m api.healthcheck`. See
-[docs/agents/deployment.md](docs/agents/deployment.md).
+[docs/agents/deployment.md](docs/agents/deployment.md). Running workers on more than
+one host is in [docs/self-hosting.md](docs/self-hosting.md), "Running a fleet".
 
 ## License
 

@@ -397,24 +397,6 @@ def make_requirements(
                 )
 
 
-def make_embedding(url: str, vector: list[float] | None = None, *, seed: float = 0.0) -> None:
-    """A job_embeddings row. `seed` shifts the vector along one axis, which is
-    enough to order neighbours deterministically without a test having to write
-    1536 numbers out."""
-    from core.derivations.embeddings import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL
-
-    if vector is None:
-        vector = [1.0] + [0.0] * (EMBEDDING_DIMENSIONS - 1)
-        vector[1] = seed
-    assert len(vector) == EMBEDDING_DIMENSIONS
-    db.execute(
-        "INSERT INTO job_embeddings (url, embedding, model, content_hash, content_row_id) "
-        "VALUES (%s, %s, %s, %s, %s) "
-        "ON CONFLICT (url) DO UPDATE SET embedding = EXCLUDED.embedding",
-        (url, str(vector), EMBEDDING_MODEL, "hash", _current_text_row_id(url)),
-    )
-
-
 def finished(collector):
     """Adapts a fake that returns results alone into the shape collect_finished_batches
     returns: everything it yields counts as finished, nothing stays parked."""
@@ -481,26 +463,6 @@ def ledger_input(row_id: int) -> str | None:
 
     [record] = query_records("id = %s", (row_id,))
     return record.input_content
-
-
-def change_receipt_responses(task_id: int, change, store=None) -> None:
-    """Rewrite each receipt of `task_id` so its response is `change(response)`,
-    stored the way checkpoints store one: a member of a verified bundle in
-    `store` (the shared store unless given)."""
-    from api.ai import batch_results
-    from core.payloads.objects import payload_digest, put_values, shared_store
-
-    rows = db.query("SELECT * FROM batch_result_receipts WHERE task_id = %s", (task_id,))
-    for row in batch_results.resolve_responses(rows):
-        response = change(row["response"])
-        digest = payload_digest(response)
-        [(bundle, size)] = put_values({digest: response}, store or shared_store()).values()
-        db.execute(
-            "UPDATE batch_result_receipts SET response = NULL, response_sha256 = %s, "
-            "response_object = %s, response_object_size = %s "
-            "WHERE provider_batch_id = %s AND custom_id = %s",
-            (bytes.fromhex(digest), bundle, size, row["provider_batch_id"], row["custom_id"]),
-        )
 
 
 def receipt_response(task_id: int) -> dict:

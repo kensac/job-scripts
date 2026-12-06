@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import budget, db, filter_runs, task_admission
-from api.auth import AuthedUser, is_admin, require_user
+from api.auth import AuthedUser, administers, require_user
 from api.config import group_access_allowed
 from api.problem import refuse
 
@@ -52,7 +52,7 @@ def _may_run_by_hand(user: AuthedUser) -> bool:
     that id away for exactly the people who cannot start one, who still have
     the hourly sweep running for them and still want to watch it.
     """
-    return is_admin(user.groups) or group_access_allowed(RUN_GROUPS_KEY, user.groups)
+    return administers(user) or group_access_allowed(RUN_GROUPS_KEY, user.groups)
 
 
 def _refuse_unpermitted_run(user: AuthedUser) -> None:
@@ -72,6 +72,11 @@ def _enqueue_on_change(user: AuthedUser, filter_id: int) -> tuple[int | None, _B
 def _blocked_message(user: AuthedUser, blocked: _BLOCKED) -> str:
     if blocked == "DEFERRED":
         return DEFERRED_MESSAGE
+    # The refusal itself, when it still stands, carries what the reason
+    # alone cannot: the model a NO_PRICE refusal is about.
+    failure = budget.access_failure(user)
+    if failure is not None and failure.reason == blocked:
+        return failure.message
     return budget.access_message(blocked, budget.get_entitlement(user))
 
 

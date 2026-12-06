@@ -21,7 +21,8 @@ def _gate(scopes, **overrides):
     write_config("verification_volume_gate", {"scopes": scopes, **overrides})
 
 
-def test_a_posting_on_a_board_shows_each_stage_it_passed(f):
+def test_a_posting_on_a_board_shows_each_stage_it_passed(f, set_config):
+    set_config("clearance_check_enabled", True)
     source = f.make_source("path-src")
     board = published_board_for_source(f, source, slug="path-board")
     job_id, url = f.make_ready_job(source=source, title="Software Engineer")

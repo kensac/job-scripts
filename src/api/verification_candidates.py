@@ -1,10 +1,18 @@
 """Shared, cheap admission boundary for new-posting verification."""
 
-from api import ai_pause, db, user_settings
+from api import ai_pause, db, prompt_screens, user_settings
 from api.board import criteria
 from core import screening
 from core.store import AI_ELIGIBLE_JOB, ON_A_BOARD
 from core.volume_gate import VolumeGate
+
+# A person the instance pays for: their own key, or a group with a budget.
+# Formatted over a `users` row.
+ENTITLED = (
+    "("
+    + user_settings.has_own_key_sql("{user}.id")
+    + " OR {user}.groups && ARRAY(SELECT group_name FROM group_budgets)::text[])"
+)
 
 # A board's title gate, and the screen title_screens names for the target's
 # prompt: a posting either skips is never judged for that target.
@@ -15,16 +23,20 @@ _TITLE_SQL = (
     + screening.skips_sql("%(title_screens)s::jsonb ->> target.prompt_hash")
 )
 
+# Who reads a posting, so verification buys only what someone will see: an
+# entitled person (their own key, or a group with a budget) through their
+# enabled filter, or, with no filter, through their board, which is every
+# subscribed posting inside their criteria (api.board.visibility.FULL), so
+# prompt_hash is NULL; and a published managed board.
 TARGETS = f"""
 verification_targets AS (
     SELECT us.source, COALESCE(settings.criteria, '{{}}'::jsonb) AS criteria,
            NULL::jsonb AS title_gate, filter.prompt_hash
     FROM users u
     JOIN user_source_set us ON us.user_id = u.id
-    JOIN user_filters filter ON filter.user_id = u.id AND filter.enabled
+    LEFT JOIN user_filters filter ON filter.user_id = u.id AND filter.enabled
     {user_settings.join("settings", "u.id")}
-    WHERE {user_settings.has_own_key_sql("u.id")}
-       OR u.groups && ARRAY(SELECT group_name FROM group_budgets)::text[]
+    WHERE {ENTITLED.format(user="u")}
     UNION
     SELECT source.source, board.criteria, board.title_gate, board.prompt_hash
     FROM managed_boards board
@@ -53,10 +65,12 @@ TITLE_KEY = "lower(regexp_replace(j.title, '\\s+', ' ', 'g'))"
 # that boards and filters do not keep, or whose source and title have been
 # judged often with no keep (bar a fixed sample of urls for both), or whose
 # title the occupation_words_v1 screen skips. core.volume_gate.VolumeGate says
-# why.
+# why. A target with no prompt (a person without a filter) is in no scope; the
+# IS NOT NULL keeps its NULL comparison from refusing every posting.
 _VOLUME_SKIP = (
     """
-        AND NOT (target.prompt_hash = ANY(%(volume_gate_scopes)s::text[]) AND (
+        AND NOT (target.prompt_hash IS NOT NULL
+            AND target.prompt_hash = ANY(%(volume_gate_scopes)s::text[]) AND (
             ((j.source = ANY(%(volume_gate_sources)s::text[])
               OR j.source || E'\\x1f' || """
     + TITLE_KEY
@@ -196,7 +210,7 @@ def params() -> dict[str, object]:
         "volume_gate_title_keys": unproductive_titles(gate),
         "volume_gate_audit_percent": gate.audit_percent,
         "volume_gate_titles": gate.occupation_titles,
-        "title_screens": db.jsonb(db.get_config("title_screens")),
+        "title_screens": db.jsonb(prompt_screens.title()),
         **screening.PARAMS,
         **ai_pause.params(),
     }

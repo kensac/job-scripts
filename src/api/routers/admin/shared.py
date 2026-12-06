@@ -2,7 +2,8 @@
 
 The gate is here because every module in this package depends on it, and the
 routers outside it that are gated by it import it from the package. The count
-reader is here because every paged list in the package reads its total. The summary window is here
+reader is here because every paged list in the package reads its total. The
+Diagnostics tag is here because its routes sit in several packages. The summary window is here
 because the queue and the ingest summaries agree on it and neither owns it.
 """
 
@@ -13,7 +14,7 @@ from typing import Any
 from fastapi import Depends
 
 from api import db
-from api.auth import AuthedUser, is_admin, require_user
+from api.auth import AuthedUser, administers, require_user
 from api.problem import refuse
 
 
@@ -24,9 +25,21 @@ def count_of(sql: str, params: Any = None) -> int:
 
 
 def require_admin(user: AuthedUser = Depends(require_user)) -> AuthedUser:
-    if not is_admin(user.groups):
+    """An administrator, signed in through the proxy or a session. A personal
+    access token never administers, whoever minted it."""
+    if user.via == "token":
+        raise refuse(403, "TOKEN_NOT_ALLOWED", "administration needs a signed-in session")
+    if not administers(user):
         raise refuse(403, "FORBIDDEN", "admin group required")
     return user
+
+
+# The OpenAPI tag of the advanced admin area: pages that explain how the
+# instance reached a number (data flow, review gates, posting inspection,
+# ledger stats, mail consistency, filter insights, host budgets) rather than
+# run it day to day. The web app files every route carrying it under one
+# Diagnostics heading; the routes themselves are where they were.
+DIAGNOSTICS = "Diagnostics"
 
 
 # The longest window the queue and ingest summaries will aggregate. A week is

@@ -170,7 +170,8 @@ def test_ingests_failing_against_one_host_fire_as_one_alert(f):
     assert not any(k == "ingest_host_failing" and s != "apply.workable.com" for k, s in found)
 
 
-def test_a_worker_whose_fetches_started_failing_fires_against_its_own_week(f):
+def test_a_worker_whose_fetches_started_failing_fires_against_its_own_week(f, set_config):
+    set_config("fleet_mode", "on")
     f.make_source("a")
     # hetzner: fine all week, then most fetches failing today.
     _ingest(
@@ -188,7 +189,12 @@ def test_a_worker_whose_fetches_started_failing_fires_against_its_own_week(f):
     )
     _ingest("a", "done", worker="laptop", age_hours=1, cached=2, fetch_failed=10, fetched=1, kept=1)
 
-    assert _kinds() == {("worker_fetches_failing", "hetzner")}
+    assert {
+        (a["kind"], a["subject"])
+        for a in health._detect_fleet()
+        if a["kind"] == "worker_fetches_failing"
+    } == {("worker_fetches_failing", "hetzner")}
+    assert not {k for k, _ in _kinds() if k == "worker_fetches_failing"}
 
 
 def test_a_resolver_going_quiet_fires_per_ats_not_per_source():
