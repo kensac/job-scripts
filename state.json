@@ -1,20 +1,24 @@
 {
   "batches": [
     {
-      "base": "d0301d1f2d1c21c462f8fe7e90d7a47fe818a6bd",
-      "branch": "merge-queue/batch-170",
+      "base": "7838cf6a6909e18f975988a6539fc66aa2a4e4bc",
+      "branch": "merge-queue/batch-171",
       "commits": {
-        "1841": "dda3400f78286d49c6e34be94f75384102d2741b",
-        "1884": "b211aad651fffd3f8750976a7d8b5b37d23b27f1",
-        "2015": "918bbaf6f23bcb5ae3035a0472acb68a3c7a16f1"
+        "1841": "8183431bc64ed051bdf2acaa43a01d047c9cbc36",
+        "1884": "26d23e7c04cbba3193b142430764bb2508ed36a8",
+        "2009": "0ffc58b1a702eb651775fcb06210713c1dcc2a54",
+        "2015": "c2cbcb8e173114b04953e37e038bedbf2bd214cc",
+        "2016": "523ea0c6a243090d804136710e42521463e6154b"
       },
-      "created_at": "2026-12-06T03:53:59+00:00",
-      "head": "918bbaf6f23bcb5ae3035a0472acb68a3c7a16f1",
-      "id": 170,
+      "created_at": "2026-12-06T03:56:23+00:00",
+      "head": "523ea0c6a243090d804136710e42521463e6154b",
+      "id": 171,
       "prs": [
         1841,
         1884,
-        2015
+        2009,
+        2015,
+        2016
       ]
     }
   ],
@@ -26,7 +30,7 @@
       "head": "2ef3012b89af85282332954b81cfd4ce7e916a06",
       "pr": 1841,
       "priority": 0,
-      "status_digest": "7b88f22bc54f26f5"
+      "status_digest": "83bb2cad613343be"
     },
     "1884": {
       "batch_limit": null,
@@ -35,7 +39,7 @@
       "head": "c87b40f874c2bdcb7de14dbe616e5d43990fc39f",
       "pr": 1884,
       "priority": 0,
-      "status_digest": "7b88f22bc54f26f5"
+      "status_digest": "83bb2cad613343be"
     },
     "2009": {
       "batch_limit": null,
@@ -44,7 +48,7 @@
       "head": "125b563ca06f94a6d6c20cf67b738c4c7b8de32b",
       "pr": 2009,
       "priority": 0,
-      "status_digest": "b04274c8ca3ab63d"
+      "status_digest": "83bb2cad613343be"
     },
     "2015": {
       "batch_limit": null,
@@ -53,7 +57,7 @@
       "head": "06b726bb43e3dc20e1cbac2b55ab5f1319300952",
       "pr": 2015,
       "priority": 0,
-      "status_digest": "7b88f22bc54f26f5"
+      "status_digest": "83bb2cad613343be"
     },
     "2016": {
       "batch_limit": null,
@@ -62,9 +66,9 @@
       "head": "48bd6eb896a42b6ede2b77814fe3640afd1c524b",
       "pr": 2016,
       "priority": 0,
-      "status_digest": "cb850110e94a3357"
+      "status_digest": "83bb2cad613343be"
     }
   },
-  "next_batch": 171,
+  "next_batch": 172,
   "version": 1
 }
