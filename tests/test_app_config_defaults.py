@@ -20,10 +20,10 @@ def _clear(key: str) -> None:
 
 def test_seeded_key_falls_back_to_its_seeded_value():
     _clear("gmail_connect_groups")
-    assert db.get_config("gmail_connect_groups") == ["jobtracker-admins"]
+    assert db.get_config("gmail_connect_groups") == ["*"]
     # A caller's own fallback must not win over the declared seed, which is the
     # bug: oauth.connect_allowed passes [] and would gate everyone out.
-    assert db.get_config("gmail_connect_groups", []) == ["jobtracker-admins"]
+    assert db.get_config("gmail_connect_groups", []) == ["*"]
 
 
 def test_stored_value_still_wins_over_the_seed():
@@ -44,4 +44,4 @@ def test_the_gate_holds_when_the_seed_never_ran():
     config row is missing, rather than the feature silently not existing."""
     _clear("gmail_connect_groups")
     assert oauth.connect_allowed(["jobtracker-admins"]) is True
-    assert oauth.connect_allowed(["internal-testers"]) is False
+    assert oauth.connect_allowed([]) is True

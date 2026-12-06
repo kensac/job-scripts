@@ -40,7 +40,8 @@ class CallbackRequest(BaseModel):
 class GmailStatus(BaseModel):
     """The grant as the settings page renders it. `available` is whether the
     caller may connect here: their groups allow it and the instance has a
-    callback to connect through (JOBTRACKER_PUBLIC_URL). The rest is about the
+    Google OAuth client and a callback to connect through
+    (GOOGLE_OAUTH_CLIENT_ID and _SECRET, JOBTRACKER_PUBLIC_URL). The rest is about the
     grant, which is why an unavailable mailbox is still a 200 with
     connected=false."""
 
@@ -63,7 +64,11 @@ def gmail_status(user: AuthedUser = Depends(require_user)) -> GmailStatus:
     """Deliberately not gated: a user outside the allowed groups gets
     available=false rather than a 403, so the settings page can render the
     feature as unavailable instead of erroring."""
-    available = oauth.connect_allowed(user.groups) and bool(oauth.redirect_uris())
+    available = (
+        oauth.connect_allowed(user.groups)
+        and oauth.client_configured()
+        and bool(oauth.redirect_uris())
+    )
     return GmailStatus(available=available, **oauth.status(user.id))
 
 

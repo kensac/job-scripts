@@ -86,9 +86,24 @@ def test_unregistered_redirect_uri_is_refused(google, admin_headers, client):
 # --- the feature gate, which must live in config -------------------------
 
 
-def test_gate_is_closed_to_ordinary_users_by_default(google, user_headers, client):
+def test_gate_is_open_to_everyone_signed_in_by_default(google, user_headers, client):
     status = client.get("/v1/user/gmail/status", headers=user_headers)
     assert status.status_code == 200
+    assert status.json()["available"] is True
+    assert client.post("/v1/user/gmail/authorize", json={}, headers=user_headers).status_code == 200
+
+
+def test_no_oauth_client_offers_no_connect(user_headers, client, monkeypatch):
+    """Open to everyone, but only once the owner has brought a client: a
+    row nobody can complete would be a setup kink of its own."""
+    monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_ID", raising=False)
+    monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_SECRET", raising=False)
+    assert client.get("/v1/user/gmail/status", headers=user_headers).json()["available"] is False
+
+
+def test_the_gate_narrows_to_named_groups(google, user_headers, client):
+    allow_gmail_connection_for_groups("jobtracker-admins")
+    status = client.get("/v1/user/gmail/status", headers=user_headers)
     assert status.json()["available"] is False
     assert client.post("/v1/user/gmail/authorize", json={}, headers=user_headers).status_code == 403
 
@@ -97,6 +112,7 @@ def test_gate_opens_by_config_not_by_deploy(google, user_headers, client):
     """The gate has to be a config change, so this proves no group name is
     compiled into the check: the same user is refused, then allowed, with
     nothing but an app_config row changing between the two calls."""
+    allow_gmail_connection_for_groups("jobtracker-admins")
     assert client.post("/v1/user/gmail/authorize", json={}, headers=user_headers).status_code == 403
     allow_gmail_connection_for_groups("internal-testers")
     assert client.post("/v1/user/gmail/authorize", json={}, headers=user_headers).status_code == 200

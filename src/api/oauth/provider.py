@@ -85,5 +85,12 @@ def redirect_uris() -> list[str]:
     return [] if callback is None else [callback]
 
 
+def client_configured() -> bool:
+    """Whether this instance holds a Google OAuth client to connect through."""
+    return bool(
+        os.environ.get("GOOGLE_OAUTH_CLIENT_ID") and os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET")
+    )
+
+
 def connect_allowed(groups: list[str]) -> bool:
     return group_access_allowed(CONNECT_GROUPS_KEY, groups)
