@@ -14747,6 +14747,11 @@ export interface components {
             choices: string[];
             /** Fleet */
             fleet: boolean;
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "basic" | "advanced";
         };
         /**
          * TunableWritten
