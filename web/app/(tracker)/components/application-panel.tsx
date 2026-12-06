@@ -17,11 +17,8 @@ import {
   TextArea,
 } from '@/app/admin/ui/kit'
 import { fmtDateTime } from '@/app/admin/lib/format'
-import { useCentrifugoSubscription } from '@/hooks/useCentrifugo'
-import {
-  getUserChannelToken,
-  type TaskEvent,
-} from '@/lib/jobs/tracker/realtime'
+import { useLiveFeed } from '@/hooks/useLiveFeed'
+import { type TaskEvent } from '@/lib/jobs/tracker/realtime'
 import {
   addApplicationQuestion,
   deleteApplicationQuestion,
@@ -134,12 +131,10 @@ export function ApplicationPanel({ jobId }: { jobId: number | string }) {
   const inflight = starting || isInflight(task)
 
   // Subject-matched events: this job's draft task, whatever started it.
-  const { data: taskEvent, gaps: liveGaps } =
-    useCentrifugoSubscription<TaskEvent>(
-      userId !== null ? `jobtracker:user.${userId}` : null,
-      { getToken: getUserChannelToken },
-    )
-  // The channel came back without the gap replayed: the draft this panel
+  const { data: taskEvent, gaps: liveGaps } = useLiveFeed<TaskEvent>(
+    userId !== null ? 'own' : null,
+  )
+  // The feed came back without the gap replayed: the draft this panel
   // waits on may have finished meanwhile, so read the server's word again.
   useEffect(() => {
     if (liveGaps === 0) return

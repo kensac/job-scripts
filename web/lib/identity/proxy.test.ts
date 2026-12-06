@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { downstreamHeaders, upstreamRequestHeaders } from './proxy'
+import {
+  downstreamHeaders,
+  upstreamRequestHeaders,
+  upstreamSignal,
+} from './proxy'
 
 const ORIGIN = new URL('https://tracker.example/api/v1/user/jobs')
 
@@ -115,5 +119,77 @@ describe('downstreamHeaders', () => {
     expect(h.get('content-length')).toBeNull()
     expect(h.get('etag')).toBe('"v2"')
     expect(h.get('cache-control')).toBe('no-store')
+  })
+})
+
+describe('live feeds through the proxy', () => {
+  it("carries a reconnect's Last-Event-ID, so the API can replay the gap", () => {
+    const h = upstreamRequestHeaders(
+      new Headers({ 'last-event-id': 'a1b2.17', cookie: 'jt_session=s' }),
+      '/v1/events',
+      ORIGIN,
+    )
+    expect(h.get('last-event-id')).toBe('a1b2.17')
+  })
+
+  it("passes the API's request not to buffer down to the browser", () => {
+    const h = downstreamHeaders(
+      new Headers({
+        'content-type': 'text/event-stream',
+        'cache-control': 'no-cache, no-transform',
+        'x-accel-buffering': 'no',
+      }),
+    )
+    expect(h.get('x-accel-buffering')).toBe('no')
+    expect(h.get('cache-control')).toBe('no-cache, no-transform')
+  })
+
+  it('bounds an ordinary request whatever stage it is at', () => {
+    vi.useFakeTimers()
+    try {
+      const { signal, answered } = upstreamSignal(
+        '/v1/user/jobs',
+        new AbortController().signal,
+        1000,
+      )
+      answered()
+      vi.advanceTimersByTime(1000)
+      expect(signal.aborted).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  for (const path of ['/v1/events', '/v1/admin/events']) {
+    it(`holds ${path} open past the bound once answered, until the browser leaves`, () => {
+      vi.useFakeTimers()
+      try {
+        const browser = new AbortController()
+        const { signal, answered } = upstreamSignal(path, browser.signal, 1000)
+        answered()
+        vi.advanceTimersByTime(10_000)
+        expect(signal.aborted).toBe(false)
+        browser.abort()
+        expect(signal.aborted).toBe(true)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+  }
+
+  it('still times out a live feed the API never answers', () => {
+    vi.useFakeTimers()
+    try {
+      const { signal } = upstreamSignal(
+        '/v1/events',
+        new AbortController().signal,
+        1000,
+      )
+      vi.advanceTimersByTime(1000)
+      expect(signal.aborted).toBe(true)
+      expect((signal.reason as DOMException).name).toBe('TimeoutError')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

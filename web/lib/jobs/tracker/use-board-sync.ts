@@ -1,10 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
-import { useCentrifugoSubscription } from '@/hooks/useCentrifugo'
+import { useLiveFeed } from '@/hooks/useLiveFeed'
 import {
   boardRowPatch,
-  getUserChannelToken,
   isTerminal,
   type BoardRowPatch,
   type UserChannelEvent,
@@ -35,11 +34,10 @@ export function useBoardSync(
       current.current.refresh()
     }, 300)
   }, [])
-  const { state, gaps } = useCentrifugoSubscription<UserChannelEvent>(
-    userId === null ? null : `jobtracker:user.${userId}`,
+  const { state, gaps } = useLiveFeed<UserChannelEvent>(
+    userId === null ? null : 'own',
     {
-      getToken: getUserChannelToken,
-      onPublication: (event) => {
+      onEvent: (event) => {
         const patch = boardRowPatch(event)
         if (patch) {
           refresh()
@@ -53,8 +51,7 @@ export function useBoardSync(
     // publication has arrived, so nothing a read in flight returns can undo
     // one: let it land and reconcile after it. Retiring it here threw away
     // the board's first load and fetched it again, about a second.
-    if (userId !== null && state === 'subscribed')
-      current.current.afterReads(refresh)
+    if (userId !== null && state === 'live') current.current.afterReads(refresh)
   }, [state, gaps, refresh, userId])
   useEffect(() => {
     if (userId === null) return

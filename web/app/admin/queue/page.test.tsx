@@ -23,8 +23,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/queue',
   useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
 }))
-vi.mock('@/hooks/useCentrifugo', () => ({
-  useCentrifugoSubscription: () => ({ data: null, state: 'idle', gaps: 0 }),
+vi.mock('@/hooks/useLiveFeed', () => ({
+  useLiveFeed: () => ({ data: null, state: 'idle', gaps: 0 }),
 }))
 vi.mock('../ui/views', () => ({ ViewBar: () => null }))
 

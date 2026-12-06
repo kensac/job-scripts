@@ -12,6 +12,9 @@ const REQUEST_HEADERS = [
   'if-match',
   'if-none-match',
   'if-modified-since',
+  // A live feed's reconnect names the last event it saw, so the API can
+  // replay what it missed (api.live_events).
+  'last-event-id',
   // The API refuses a cookie-authenticated write unless its Origin is the
   // instance's or it carries the session's CSRF token (#1839), so both
   // travel as the browser sent them.
@@ -35,7 +38,49 @@ const RESPONSE_HEADERS = [
   'retry-after',
   'vary',
   'www-authenticate',
+  // A live feed asks an nginx in front of this app not to buffer it.
+  'x-accel-buffering',
 ] as const
+
+/** The API's live feeds (server-sent events): one response held open for as
+ *  long as the page is, written to as events happen. */
+const EVENT_STREAMS = new Set(['/v1/events', '/v1/admin/events'])
+
+export function isEventStream(apiPath: string): boolean {
+  return EVENT_STREAMS.has(apiPath)
+}
+
+/**
+ * The signal an upstream request runs under. An ordinary request is ended
+ * after `timeoutMs` whatever stage it is at. A live feed has the same bound
+ * on its answer arriving, then none: it ends when the browser leaves, which
+ * `client` says, and the stream would otherwise be cut every `timeoutMs`.
+ * `answered` is called once the response's headers are in.
+ */
+export function upstreamSignal(
+  apiPath: string,
+  client: AbortSignal,
+  timeoutMs: number,
+): { signal: AbortSignal; answered: () => void } {
+  const controller = new AbortController()
+  const timer = setTimeout(
+    () =>
+      controller.abort(
+        new DOMException('the upstream did not answer in time', 'TimeoutError'),
+      ),
+    timeoutMs,
+  )
+  if (!isEventStream(apiPath)) {
+    return { signal: controller.signal, answered: () => {} }
+  }
+  const leave = () => {
+    clearTimeout(timer)
+    controller.abort(client.reason)
+  }
+  if (client.aborted) leave()
+  else client.addEventListener('abort', leave, { once: true })
+  return { signal: controller.signal, answered: () => clearTimeout(timer) }
+}
 
 export function isPublicPath(apiPath: string): boolean {
   return apiPath.startsWith('/v1/public/')

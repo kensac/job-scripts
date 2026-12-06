@@ -1,11 +1,9 @@
 'use client'
-import { BASE_PATH } from '@/lib/base-path'
 
 /**
- * Realtime task events, published by the jobtracker API to Centrifugo.
- * Channels: `jobtracker:tasks` (admin feed, every task) and
- * `jobtracker:user.<tracker id>` (one user's own tasks). Both require
- * subscription tokens minted by our routes after an authorisation check.
+ * The events the API's live feeds carry (lib/realtime/feed.ts): the admin
+ * feed has every task, a person's own feed their tasks and board rows. The
+ * API decides who may read which.
  */
 
 export interface TaskEventTask {
@@ -34,7 +32,7 @@ export interface TaskEvent {
 
 /**
  * One board row changed (job-scripts, alongside the task events on the
- * same user channel): every write to a row publishes it, the extension's
+ * same person's feed): every write to a row publishes it, the extension's
  * apply and the board's own PATCH included, so a row leaves the board the
  * moment its status moves rather than on the next reload. The page's own
  * writes echo back too; the handling is idempotent.
@@ -60,7 +58,7 @@ export interface BoardRowsEvent {
   hidden: boolean | null
 }
 
-/** Everything the user channel carries. */
+/** Everything a person's own feed carries. */
 export type UserChannelEvent = TaskEvent | BoardRowEvent | BoardRowsEvent
 
 export function isBoardRowEvent(
@@ -112,22 +110,6 @@ export function boardRowPatch(
     }
   }
   return null
-}
-
-async function fetchToken(url: string): Promise<string> {
-  const res = await fetch(url, { cache: 'no-store' })
-  if (!res.ok) throw new Error(`subscription token failed: ${res.status}`)
-  return ((await res.json()) as { token: string }).token
-}
-
-/** Admin feed token (administrators only, as the server decides). */
-export function getAdminTasksToken(): Promise<string> {
-  return fetchToken(`${BASE_PATH}/admin/api/realtime-token`)
-}
-
-/** Own-channel token; the server resolves and enforces the caller's id. */
-export function getUserChannelToken(): Promise<string> {
-  return fetchToken(`${BASE_PATH}/realtime/user-token`)
 }
 
 /** One definition of terminal for the whole feature: the filters page

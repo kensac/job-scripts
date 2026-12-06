@@ -1,5 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { downstreamHeaders, upstreamRequestHeaders } from '@/lib/identity/proxy'
+import {
+  downstreamHeaders,
+  upstreamRequestHeaders,
+  upstreamSignal,
+} from '@/lib/identity/proxy'
 import { apiBase } from '@/lib/identity/upstream'
 import {
   captureUpstreamFailure,
@@ -24,6 +28,10 @@ export const dynamic = 'force-dynamic'
  * paired browser extension's, which sends no cookies) goes with that token
  * unchanged and no other identity: the API checks the token
  * (lib/identity/proxy.ts).
+ *
+ * A live feed (/v1/events, /v1/admin/events) is a body that stays open:
+ * it passes through as it is written, bounded by the browser staying
+ * rather than by UPSTREAM_TIMEOUT_MS once the API has answered.
  *
  * A public route (/v1/public/*) gets no identity at all: an authenticated
  * request provisions a user, and a visitor reading a public list has not
@@ -67,6 +75,11 @@ async function proxy(
     })
 
   const hasBody = req.method !== 'GET' && req.method !== 'HEAD'
+  const { signal, answered } = upstreamSignal(
+    apiPath,
+    req.signal,
+    UPSTREAM_TIMEOUT_MS,
+  )
   let upstream: Response
   try {
     const init: RequestInit & { duplex?: 'half' } = {
@@ -76,7 +89,7 @@ async function proxy(
       // A redirect is the API's answer to the browser (a sign-in handing
       // over to a provider), not something to follow here.
       redirect: 'manual',
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      signal,
     }
     if (hasBody && req.body) {
       init.body = req.body
@@ -93,6 +106,8 @@ async function proxy(
           'the tracker API did not answer in time',
         )
       : refuse(502, 'UPSTREAM_UNREACHABLE', 'the tracker API is unreachable')
+  } finally {
+    answered()
   }
 
   if (upstream.status >= 500) reportFailure(upstream.status)
