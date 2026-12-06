@@ -671,7 +671,7 @@ the drafts the person approved in the extension ("Looks right", an
 `approved` entry in the field's `answer_history`) or replaced with their own
 text, each case carrying its `label` (verdict, draft, reference, model), so a
 change can be read against what people actually kept. It reads under a read-only
-session and writes only files, so it runs inside `jobtracker-api`, where the
+session and writes only files, so it runs inside the api container, where the
 provider keys are, from the root of a checkout with its `src` on `PYTHONPATH`; its spend is
 in its files, not `model_calls`. Put the summary in the PR.
 
