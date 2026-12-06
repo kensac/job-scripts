@@ -92,15 +92,14 @@ can). A directory serves one machine; a fleet of several hosts needs a bucket.
 
 | Name | Required | Default | Description |
 |---|---|---|---|
-| `SMTP_HOST` | No | none | The SMTP server for outgoing mail (digests, alerts). Mail is sent only when it, `SMTP_USER` and `SMTP_PASS` are all set. |
+| `SMTP_HOST` | No | none | The SMTP server for outgoing mail (digests, alerts). Mail is sent only when it, `SMTP_USER`, `SMTP_PASS` and `JOBTRACKER_MAIL_FROM` are all set. |
 | `SMTP_PORT` | No | `587` | Its port. |
 | `SMTP_USER` | No | none | Its user name. |
 | `SMTP_PASS` | No | none | Its password. |
-| `JOBTRACKER_MAIL_FROM` | No | a built-in address | The From address of outgoing mail. Set it to an address your SMTP server may send as. |
-| `JOBTRACKER_APP_URL` | No | a built-in URL | The address of the web app, used for links in mail. Set it to your own. |
+| `JOBTRACKER_MAIL_FROM` | No | none | The From address of outgoing mail, an address your SMTP server may send as. Unset, the instance sends no mail. |
+| `JOBTRACKER_PUBLIC_URL` | No | none | The URL the web app is served from: an origin, plus its base path if any, such as `https://jobs.example.com`. Mail links and the Gmail OAuth callback (`<url>/settings/gmail/callback`, which you register on the Google client) are paths under it. Unset, no digests are sent and Gmail cannot be connected. A value that is not an absolute http(s) URL stops the process at start. |
 | `GOOGLE_OAUTH_CLIENT_ID` | No | none | The Google OAuth client a person connects Gmail through. Unset, connecting Gmail is refused. |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | No | none | Its secret. |
-| `GMAIL_OAUTH_REDIRECT_URIS` | No | built-in callback URLs | Comma-separated redirect URIs registered on the OAuth client that a Gmail connection may return to. Set them to your web app's Gmail callback. |
 | `JOBTRACKER_MAIL_IMPORT_FLUSH` | No | `500` | Messages a mail archive import reads before writing them, which bounds its memory. |
 | `JOBTRACKER_MAIL_SYNC_OVERLAP_DAYS` | No | `2` | Days of recent mail each sync searches again, so a late message is not missed. |
 
@@ -182,9 +181,13 @@ removed, and the api and the worker check it when they start:
 For a secret, the `_FILE` form is renamed or refused along with the name.
 Commands run by hand (migrations, `tools/`) apply renames but skip the check.
 
-Removed so far: JOBTRACKER_REQUIREMENTS_MODEL, JOBTRACKER_MAIL_BACKFILL_MODEL
-and JOBTRACKER_MAIL_ONGOING_MODEL, whose models the admin task models page
-chooses now, and JOBTRACKER_IMPROVE_MODEL, whose model each release names.
+Renamed so far: JOBTRACKER_APP_URL, now `JOBTRACKER_PUBLIC_URL`.
+
+Removed so far: GMAIL_OAUTH_REDIRECT_URIS, whose callback is derived from
+`JOBTRACKER_PUBLIC_URL` now; JOBTRACKER_REQUIREMENTS_MODEL,
+JOBTRACKER_MAIL_BACKFILL_MODEL and JOBTRACKER_MAIL_ONGOING_MODEL, whose models
+the admin task models page chooses now; and JOBTRACKER_IMPROVE_MODEL, whose
+model each release names.
 
 ## Development
 
