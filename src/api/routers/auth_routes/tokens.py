@@ -95,6 +95,10 @@ def list_tokens(
 def revoke_token(token_id: int, user: AuthedUser = Depends(require_user)) -> Ok:
     """Revoke one of the caller's tokens. A token may revoke itself, which is
     how a device signs out."""
+    # A token may end only itself: one lifted from a device must not sign the
+    # person out of their other devices.
+    if user.via == "token" and token_id != user.token_id:
+        raise refuse(403, "TOKEN_NOT_ALLOWED", "revoke another token from a signed-in browser")
     if not access_tokens.revoke(user.id, token_id):
         raise refuse(404, "NOT_FOUND", "no such token")
     return Ok()

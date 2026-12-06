@@ -84,6 +84,8 @@ class AuthedUser:
     # How the request proved who it is. A personal access token is a
     # device's credential: it may not administer or mint more tokens.
     via: Literal["proxy", "session", "token"] = "proxy"
+    # The access token that authenticated the request, when via is "token".
+    token_id: int | None = None
 
 
 def require_user(
@@ -125,6 +127,7 @@ def _bearer(request: Request, token: str) -> AuthedUser:
         name=found.name,
         groups=found.groups,
         via="token",
+        token_id=found.token_id,
     )
 
 
