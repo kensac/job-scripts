@@ -98,13 +98,13 @@ def test_a_link_keeps_its_destination():
 def test_the_readable_content_survives():
     """A sanitiser that eats the message is not safe, it is broken."""
     safe, blocked = sanitise(
-        "<div><h2>Interview scheduled</h2><p>Hi <b>Kanishk</b>, we would like to "
+        "<div><h2>Interview scheduled</h2><p>Hi <b>Ada</b>, we would like to "
         "meet on <i>Tuesday</i>.</p>"
         "<table><tr><td>Time</td><td>2pm</td></tr></table>"
         '<a href="mailto:careers@example.test">reply</a></div>'
     )
     assert blocked == 0
-    for fragment in ("Interview scheduled", "Kanishk", "Tuesday", "2pm", "reply"):
+    for fragment in ("Interview scheduled", "Ada", "Tuesday", "2pm", "reply"):
         assert fragment in safe
     assert "<table" in safe and "<td" in safe, "a table must still read as a table"
     assert "mailto:careers@example.test" in safe

@@ -13,7 +13,7 @@ import math
 from api import db, health
 
 
-def _ingest(source, status, *, worker="hetzner", age_hours=1, error=None, **counts):
+def _ingest(source, status, *, worker="host-a", age_hours=1, error=None, **counts):
     db.execute(
         """
         INSERT INTO tasks (kind, payload, status, worker, error, progress, created_at, finished_at)
@@ -173,16 +173,20 @@ def test_ingests_failing_against_one_host_fire_as_one_alert(f):
 def test_a_worker_whose_fetches_started_failing_fires_against_its_own_week(f, set_config):
     set_config("fleet_mode", "on")
     f.make_source("a")
-    # hetzner: fine all week, then most fetches failing today.
+    # host-a: fine all week, then most fetches failing today.
     _ingest(
-        "a", "done", worker="hetzner", age_hours=30, cached=95, fetch_failed=5, fetched=1, kept=1
+        "a", "done", worker="host-a", age_hours=30, cached=95, fetch_failed=5, fetched=1, kept=1
     )
     _ingest(
-        "a", "done", worker="hetzner", age_hours=1, cached=10, fetch_failed=30, fetched=1, kept=1
+        "a", "done", worker="host-a", age_hours=1, cached=10, fetch_failed=30, fetched=1, kept=1
     )
-    # oci: always this bad, which is a known cost, not news.
-    _ingest("a", "done", worker="oci", age_hours=30, cached=40, fetch_failed=60, fetched=1, kept=1)
-    _ingest("a", "done", worker="oci", age_hours=1, cached=15, fetch_failed=25, fetched=1, kept=1)
+    # host-b: always this bad, which is a known cost, not news.
+    _ingest(
+        "a", "done", worker="host-b", age_hours=30, cached=40, fetch_failed=60, fetched=1, kept=1
+    )
+    _ingest(
+        "a", "done", worker="host-b", age_hours=1, cached=15, fetch_failed=25, fetched=1, kept=1
+    )
     # laptop: failing today but on too few fetches to say anything.
     _ingest(
         "a", "done", worker="laptop", age_hours=30, cached=50, fetch_failed=0, fetched=1, kept=1
@@ -193,7 +197,7 @@ def test_a_worker_whose_fetches_started_failing_fires_against_its_own_week(f, se
         (a["kind"], a["subject"])
         for a in health._detect_fleet()
         if a["kind"] == "worker_fetches_failing"
-    } == {("worker_fetches_failing", "hetzner")}
+    } == {("worker_fetches_failing", "host-a")}
     assert not {k for k, _ in _kinds() if k == "worker_fetches_failing"}
 
 

@@ -8,7 +8,7 @@ On 2026-09-04, 49 requirements batches on gpt-5-nano failed every one of
 their 21,525 requests. The provider said why, per request, in the error
 file; collection read it, set it on the result, and every handler that
 skips errored results dropped it. Nothing stored it, so the alert could say
-"rejected" and not one word more. Kanishk's rule: store everything the
+"rejected" and not one word more. The maintainer's rule: store everything the
 provider returns and groom later; space is not the constraint. One row per
 failed request, keyed by the provider batch id; additive.
 """

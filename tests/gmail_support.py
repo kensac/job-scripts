@@ -55,7 +55,7 @@ class FakeGoogle:
                 "token_type": "Bearer",
             },
         )
-        self.profile_response = FakeResponse(200, {"emailAddress": "kanishk@example.test"})
+        self.profile_response = FakeResponse(200, {"emailAddress": "mailbox@example.test"})
         self.on_token: Any = None
 
     def post(self, url: str, data: dict | None = None, timeout: int | None = None):

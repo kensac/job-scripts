@@ -268,7 +268,7 @@ def test_host_task_slots_still_back_off_on_memory(monkeypatch, set_config, f):
 
 
 def test_a_slow_task_does_not_walk_the_limit_down(slots):
-    """The limit fell to 1 of 4 on hetzner and oci (2026-11-22) because a
+    """The limit fell to 1 of 4 on two workers (2026-11-22) because a
     window holding a half-hour pull read as a throughput drop."""
     slots.limiter.limit = 1
     for _ in range(5):
@@ -280,7 +280,7 @@ def test_a_slow_task_does_not_walk_the_limit_down(slots):
 
 def test_pulls_keep_starting_while_a_main_loop_task_runs(monkeypatch, slots, f):
     """A main-loop kind ran on the claiming thread, so a worker in a filter
-    run started no pull until it ended (optiplex, 3 of 10 slots, 2026-11-22)."""
+    run started no pull until it ended (3 of 10 slots, 2026-11-22)."""
     release = threading.Event()
     main_id = f.make_task(MAIN_KIND)
     pulls = [f.make_task(KIND) for _ in range(4)]

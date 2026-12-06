@@ -17,7 +17,7 @@ import type { AdminSpend } from '../lib/api'
 import { BASE_PATH } from '@/lib/base-path'
 
 /**
- * The AI spend page Kanishk asked for: the weeds, led by the thesis.
+ * The AI spend page the maintainer asked for: the weeds, led by the thesis.
  * All money is server-priced. The one derived figure is the monthly
  * scaling of the batch saving (named at its call site in spend-view);
  * nothing else computes a dollar.

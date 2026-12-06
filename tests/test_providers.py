@@ -1,6 +1,6 @@
 """The provider descriptors, and the invariants that make them reviewable.
 
-Kanishk reviews these roughly monthly. That only works if the registry cannot
+The maintainer reviews these roughly monthly. That only works if the registry cannot
 accumulate numbers nobody can trace, so the provenance rules are asserted here
 rather than left to a comment convention: a comment cannot fail CI.
 """

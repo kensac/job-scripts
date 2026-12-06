@@ -2,7 +2,7 @@
 
 queue_stalled compared every idle worker against every pending task. That was
 correct while no worker filtered kinds. JOBTRACKER_WORKER_EXCLUDE_KINDS made
-it false: gcp-vps refuses the nine browser kinds, ingest_source is usually the
+it false: a small host refuses the nine browser kinds, ingest_source is usually the
 bulk of the queue, so it would have been reported as stalled for doing exactly
 what it was configured to do. A detector's first impression is its
 credibility, and this one's would have been a false alarm on the newest host.

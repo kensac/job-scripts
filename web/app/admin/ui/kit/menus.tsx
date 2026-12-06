@@ -787,7 +787,7 @@ export function MultiMenu({
  * `filters`, even as `{}`): with it this is the MultiMenu, without it the
  * same values drive a single Menu, so an older API is never sent "a,b"
  * and made to read it as one literal value. Every filter that is a set
- * renders through this or MultiMenu directly (Kanishk: standardised).
+ * renders through this or MultiMenu directly (standardised).
  */
 export function SetFilter({
   multi,

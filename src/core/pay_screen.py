@@ -12,7 +12,7 @@ model keeps such postings (Twilio, 4 of 5 re-runs).
 Like a title screen, a screen is never edited in place; a different rule is a
 new name, measured before it is listed.
 
-stated_base_under_150k_v1, measured 2026-10-18 on every keep of user 1's
+stated_base_under_150k_v1, measured 2026-10-18 on every keep of one person's
 filter (1,906) and 12,000 of its rejects: it answers for 1,638 rejects
 (13.7%) and one keep, Anduril at $86,000 to $114,000, which re-asking the
 same request rejected 5 times of 5.

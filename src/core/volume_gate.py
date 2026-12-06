@@ -20,8 +20,8 @@ class VolumeGate(BaseModel):
     A source (a company's board) with at least `source_min_judged` postings
     judged in the window and a keep rate at or below `source_max_keep_rate` is
     skipped too, with the same audit sample. This is a volume decision, not a
-    zero-loss one (Kanishk, 2026-10-09: "if there are companies that aren't
-    getting on boards I don't see merit in keeping them"): on held-out splits a
+    zero-loss one (2026-10-09: a company that never gets on a board is not
+    worth keeping): on held-out splits a
     zero-keep source occasionally produced a later keep (Bank of America, RR
     Donnelley), which the audit sample is what brings back. Measured over the 30
     days to 2026-10-08: 50 judged and zero keeps covered 164 sources and 22% of

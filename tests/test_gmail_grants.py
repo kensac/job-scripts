@@ -27,7 +27,7 @@ def test_connect_stores_an_encrypted_grant(google, admin_headers, client):
     body = connect_gmail_account(client, admin_headers, google)
     assert body["connected"] is True
     assert body["needs_reconnect"] is False
-    assert body["account_email"] == "kanishk@example.test"
+    assert body["account_email"] == "mailbox@example.test"
     assert body["scopes"] == list(oauth.GMAIL_SCOPES)
 
     exchange = google.token_calls[0]
@@ -267,7 +267,7 @@ def test_the_dead_grant_raises_a_health_alert(google, admin_headers, client):
     found = [f for f in health.detect() if f["subject"] == subject]
     assert len(found) == 1
     assert found[0]["kind"] == "oauth_token_invalid"
-    assert "kanishk@example.test" in found[0]["message"]
+    assert "mailbox@example.test" in found[0]["message"]
     assert [f["id"] for f in health.record(found) if f["subject"] == subject]
 
 

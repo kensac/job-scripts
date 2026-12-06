@@ -1,5 +1,5 @@
 """A live worker on a different release from most of the fleet, past a roll's
-duration, is a host whose pin is not following. gcp-vps ran two rolls behind
+duration, is a host whose pin is not following. One host ran two rolls behind
 for an hour on 2026-09-04 and every other signal said it was fine."""
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ def test_only_a_fresh_worker_off_the_fleet_release_past_the_roll_window_alerts()
 
 def test_the_worker_running_the_check_is_not_the_reference(monkeypatch):
     """data_health runs on whichever worker claims it. On 2026-11-21 one a
-    bump behind flagged hetzner, a bump ahead, as a host that did not deploy."""
+    bump behind flagged a host a bump ahead as a host that did not deploy."""
     monkeypatch.setattr(telemetry, "RELEASE", "0ld0000")
     _worker("test-a", "abc1234", PAST_ROLL)
     _worker("test-b", "abc1234", PAST_ROLL)

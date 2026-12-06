@@ -21,7 +21,7 @@ from tasks import HANDLERS
 #
 # An allowlist fails closed: add a kind next month and a host pinned to an
 # allowlist silently never runs it. That has bitten this fleet twice, which is
-# why kanishk-desktop was capped with concurrency limits instead. A denylist
+# why a desktop host was capped with concurrency limits instead. A denylist
 # fails open: a new kind runs everywhere by default and only the named ones are
 # excluded. Prefer the denylist for a host limited by hardware, the allowlist
 # for a host deliberately pinned to one job.
@@ -89,7 +89,7 @@ def claim_task(worker_name: str, too_heavy: list[str] | None = None) -> dict[str
 
     Only kinds this image has a handler for. A roll goes host by host, and
     a host still on the old image sees the new kind a rolled host enqueued:
-    on 2026-09-05 gcp-vps claimed the first classify_locations task and
+    on 2026-09-05 one host claimed the first classify_locations task and
     failed it terminally as an unknown kind, in the seconds before its own
     deploy. A kind this worker cannot run waits for one that can.
 

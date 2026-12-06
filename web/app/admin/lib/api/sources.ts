@@ -720,7 +720,7 @@ export async function getSourceAnalytics(
 
 export interface HostBudget {
   host: string
-  /** One fleet egress address (hetzner, oci, desktop, ...). */
+  /** One fleet egress address (server-1, server-2, desktop, ...). */
   egress_group: string
   /** The learned gap between pulls from this address; 0 before any. */
   pace_seconds: number

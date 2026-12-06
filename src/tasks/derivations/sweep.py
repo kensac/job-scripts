@@ -172,7 +172,7 @@ def _record_chunk(task_id: int, derivation: Derivation, results: list[BatchResul
     """Store a chunk of results and acknowledge their receipts in one
     transaction. Per result, collection cost a transaction and a page check
     of its own besides the store: classify_locations wrote 535 ms a result on
-    gcp-vps in the week to 2026-12-02, 40 ms beside the database."""
+    a remote worker in the week to 2026-12-02, 40 ms beside the database."""
     with batch_results.consume_results(task_id, results) as receipts:
         pending = [res for res, receipt in zip(results, receipts, strict=True) if receipt.pending]
         outcomes = iter(_outcomes(derivation, pending))

@@ -366,7 +366,7 @@ def test_a_partial_pull_admits_what_it_saw_and_retires_nothing(monkeypatch, f):
 
 
 def test_a_name_lookup_failure_defers_only_a_board_that_pulled_recently():
-    """oci's resolver dropped out in bursts (12 boards in one minute,
+    """One worker's resolver dropped out in bursts (12 boards in one minute,
     2026-11-21); each counted toward switching healthy boards off."""
     import socket
     import urllib.error
