@@ -6,12 +6,20 @@ import { fileURLToPath } from "node:url";
 import { jsdomPage } from "./jsdom-page";
 import { detectReader, watchForReader, type Detector } from "../runtime/detect";
 import { createRecipeAdapter } from "../adapters/recipe.js";
+import { createTableAdapter } from "../adapters/table.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const recipes = readdirSync(path.join(root, "adapters/recipes")).filter(f => f.endsWith(".json"))
   .map(f => JSON.parse(readFileSync(path.join(root, "adapters/recipes", f), "utf8")));
-const detectors: Detector[] = recipes.filter(r => r.embeddedPaths?.length).map(r => ({ name: r.name.toLowerCase(), marks: r.embeddedPaths }));
+const tables = readdirSync(path.join(root, "adapters/tables")).filter(f => f.endsWith(".json"))
+  .map(f => JSON.parse(readFileSync(path.join(root, "adapters/tables", f), "utf8")));
+// As scripts/entrypoints.mjs writes them: a table's CSS marks, a recipe's XPath ones.
+const detectors: Detector[] = [
+  ...tables.filter(t => t.marks?.length).map(t => ({ name: t.system, css: t.marks })),
+  ...recipes.filter(r => r.embeddedPaths?.length).map(r => ({ name: r.name.toLowerCase(), marks: r.embeddedPaths })),
+];
 const recipe = (name: string) => recipes.find(r => r.name.toLowerCase() === name);
+const table = (name: string) => tables.find(t => t.system === name);
 
 // The marks as the employer-hosted pages serve them (2026-11-29), each
 // beside the page's own unrelated markup.
@@ -39,11 +47,11 @@ for (const [label, url, html, expected] of PAGES) test(`detects ${expected ?? "n
   p.close();
 });
 
-test("a detected recipe chooses its own table on the employer's host", async () => {
+test("a detected reader runs on the employer's host", async () => {
   for (const [, url, html, expected] of PAGES) {
     if (!expected) continue;
     const p = page(url, html);
-    const adapter = createRecipeAdapter([recipe(expected)], p.context);
+    const adapter = table(expected) ? createTableAdapter(table(expected), p.context) : createRecipeAdapter([recipe(expected)], p.context);
     assert.equal(adapter?.host, expected, url);
     p.close();
   }

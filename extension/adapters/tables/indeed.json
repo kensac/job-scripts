@@ -1,0 +1,24 @@
+{
+  "system": "indeed",
+  "label": "Indeed",
+  "pages": ["https://smartapply.indeed.com/beta/indeedapply/form/*"],
+  "facts": [
+    { "fact": "resume", "control": "input[type=\"file\"][data-testid=\"resume-selection-file-resume-upload-button-file-input\"]" },
+    { "fact": "first_name", "control": "input[name=\"names-first-name\"], input[data-testid=\"name-fields-first-name-input\"]" },
+    { "fact": "last_name", "control": "input[name=\"names-last-name\"], input[data-testid=\"name-fields-last-name-input\"]" },
+    { "fact": "phone", "control": "input[name=\"phone\"], input[type=\"tel\"]" }
+  ],
+  "questions": [
+    {
+      "box": "div[class*=\"e1ttgm5y0\"], fieldset[name]",
+      "label": "label, legend, [data-testid][data-testid*=\"-label\"]",
+      "control": "input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([hidden]), select, textarea"
+    }
+  ],
+  "submit": "button[data-testid=\"submit-application-button\"], button:has-text(\"Submit your application\"), button:has-text(\"Continue\"), button:has-text(\"Submit\"), button:has-text(\"Apply\")",
+  "done": [
+    "div[class*=\"ia-PostApply\"] h1:has-text(\"application has been submitted\")",
+    ":has-text(\"Your application has been submitted\")",
+    ":has-text(\"application was submitted\")"
+  ]
+}

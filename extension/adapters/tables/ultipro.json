@@ -1,0 +1,107 @@
+{
+  "system": "ultipro",
+  "label": "UKG Pro",
+  "pages": [
+    "https://*.ultipro.com/*/JobBoard/*/Account/Register*",
+    "https://*.ultipro.com/*/JobBoard/*/OpportunityApply*",
+    "https://*.ultipro.com/*/JobBoard/*/OpportunityDetail*",
+    "https://*.ultipro.ca/*/JobBoard/*/Account/Register*",
+    "https://*.ultipro.ca/*/JobBoard/*/OpportunityApply*",
+    "https://*.ultipro.ca/*/JobBoard/*/OpportunityDetail*",
+    "https://*.rec.pro.ukg.net/*/JobBoard/*/Account/Register*",
+    "https://*.rec.pro.ukg.net/*/JobBoard/*/OpportunityApply*",
+    "https://*.rec.pro.ukg.net/*/JobBoard/*/OpportunityDetail*"
+  ],
+  "facts": [
+    {
+      "fact": "resume",
+      "control": "div[data-automation=\"application-documents\"] input[type=\"file\"], *:has(> label:has-text(\"upload resume\")) input[type=\"file\"]"
+    },
+    { "fact": "first_name", "control": "input[id=\"FirstName\"]:not([readonly])" },
+    { "fact": "last_name", "control": "input[id=\"FamilyName\"]:not([readonly])" },
+    { "fact": "email", "control": "input[id=\"Email\"]:not([readonly])" },
+    { "fact": "phone", "control": "input[id=\"Phone\"]" },
+    { "fact": "middle_name", "control": "input[id=\"MiddleName\"], input[data-automation=\"middle-name-textbox\"]" },
+    { "fact": "country", "control": "select[id=\"Country\"]" },
+    { "fact": "address", "control": "input[id=\"AddressLine1\"]" },
+    { "fact": "address_2", "control": "input[id=\"AddressLine2\"]" },
+    { "fact": "city", "control": "input[id=\"City\"]" },
+    { "fact": "state", "control": "select[id=\"State\"]" },
+    { "fact": "postal_code", "control": "input[id=\"PostalCode\"]" },
+    { "fact": "linkedin", "control": "input[id=\"LinkedIn\"]" },
+    { "fact": "github", "control": "input[id=\"GitHub\"]" },
+    { "fact": "website", "control": "input[id=\"Portfolio\"]" },
+    { "fact": "behance", "control": "input[id=\"Behance\"]" },
+    { "fact": "twitter", "control": "input[id=\"Twitter\"]" },
+    { "fact": "dribbble", "control": "input[id=\"Dribbble\"]" },
+    { "fact": "website", "control": "input[id=\"Website\"]" },
+    { "fact": "gender", "control": "select[id=\"Gender\"]" },
+    { "fact": "hispanic", "control": "select[id=\"HispanicOrigin\"]" },
+    { "fact": "ethnicity", "control": "select[id*=\"Ethnic\"]:not(:is(div[aria-expanded=\"false\"] *))" },
+    { "fact": "veteran", "control": "select[id=\"USFederalContractor\"], select[id*=\"Veteran\"], select[id*=\"Military\"]" },
+    { "fact": "full_name", "control": "input[id=\"YourName\"]" },
+    { "fact": "disability", "control": "select[id*=\"Disability\"]" }
+  ],
+  "entries": [
+    {
+      "fact": "experience",
+      "list": "div[data-automation=\"work-experience-panel\"] li[data-automation=\"panel-list-item\"]",
+      "add": "div[data-automation=\"work-experience-panel\"] button[data-automation=\"primary-action-button\"]",
+      "save": "button[data-automation=\"save-button\"]",
+      "fields": {
+        "title": "input[data-automation=\"job-title-textbox\"]",
+        "company": "input[data-automation=\"company-textbox\"]",
+        "location": "input[data-automation=\"location-textbox\"]",
+        "start": [
+          { "control": "select[data-automation=\"from-month-dropdown\"]", "date": "MMMM" },
+          { "control": "input[data-automation=\"from-year-textbox\"]", "date": "YYYY" }
+        ],
+        "end": [
+          { "control": "select[data-automation=\"to-month-dropdown\"]", "date": "MMMM" },
+          { "control": "input[data-automation=\"to-year-textbox\"]", "date": "YYYY" }
+        ],
+        "description": "textarea[data-automation=\"description-textarea\"]"
+      }
+    },
+    {
+      "fact": "education",
+      "list": "div[data-automation=\"education-panel\"] li[data-automation=\"panel-list-item\"]",
+      "add": "div[data-automation=\"education-panel\"] button[data-automation=\"primary-action-button\"]",
+      "save": "button[data-automation=\"save-button\"]",
+      "fields": {
+        "school": "input[data-automation=\"school-textbox\"]",
+        "degree": "input[data-automation=\"degree-textbox\"]",
+        "field": "select[data-automation=\"major-dropdown\"]",
+        "start": [
+          { "control": "select[data-automation=\"from-month-dropdown\"]", "date": "MMMM" },
+          { "control": "input[data-automation=\"from-year-textbox\"]", "date": "YYYY" }
+        ],
+        "end": [
+          { "control": "select[data-automation=\"to-month-dropdown\"]", "date": "MMMM" },
+          { "control": "input[data-automation=\"to-year-textbox\"]", "date": "YYYY" }
+        ],
+        "description": "textarea[data-automation=\"description-textarea\"]"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "div[class*=\"form-group\"]:not(:is([data-automation=\"work-experience-panel\"] *, [data-automation=\"education-panel\"] *, [data-automation=\"skills-panel\"] *, [data-automation=\"links-panel\"] *))",
+      "label": "label, legend",
+      "choices": "input[type=\"radio\"]:not(:is([style*=\"display: none\"] *)), input[type=\"checkbox\"]:not(:is([style*=\"display: none\"] *))"
+    },
+    {
+      "box": "div[class*=\"form-group\"]:not(:is([data-automation=\"work-experience-panel\"] *, [data-automation=\"education-panel\"] *, [data-automation=\"skills-panel\"] *, [data-automation=\"links-panel\"] *))",
+      "label": "label",
+      "control": "select:not(:is([style*=\"display: none\"] *))"
+    },
+    {
+      "box": "div[class*=\"form-group\"]:not(:is([data-automation=\"work-experience-panel\"] *, [data-automation=\"education-panel\"] *, [data-automation=\"skills-panel\"] *, [data-automation=\"links-panel\"] *))",
+      "label": "label",
+      "control": "textarea:not(:is([style*=\"display: none\"] *)), input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"password\"]):not(:is([style*=\"display: none\"] *))"
+    }
+  ],
+  "next": "ukg-button[data-automation=\"btn-next\"], input[type=\"submit\"][value*=\"next\" i]",
+  "submit": "input[type=\"submit\"][value=\"Submit Application\"], ukg-button[data-automation=\"btn-submit\"]",
+  "done": ["h3:has-text(\"Thanks for applying\")", ":has-text(\"application was submitted\")"]
+}

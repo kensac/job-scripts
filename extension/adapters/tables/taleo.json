@@ -1,0 +1,128 @@
+{
+  "system": "taleo",
+  "label": "Taleo",
+  "pages": [
+    "https://*.taleo.net/*/application.jss*",
+    "https://*.taleo.net/*/flow.jsf*",
+    "https://*.taleo.net/*/jobapply*",
+    "https://*.taleo.net/*/ats/careers/*",
+    "https://*.taleo.net/*/htmlResourceViewer.jss*"
+  ],
+  "form": "div[class*=\"oracletaleocwsv2-step\"][class*=\"oracletaleocwsv2-active\"]",
+  "facts": [
+    { "fact": "first_name", "control": "input[id*=\"firstname\" i][type=\"text\"], input[aria-label=\"First Name\"]" },
+    { "fact": "last_name", "control": "input[id*=\"lastname\" i][type=\"text\"], input[aria-label=\"Last Name\"]" },
+    {
+      "fact": "preferred_name",
+      "control": "input[id*=\"preferredname\" i][type=\"text\"], input[aria-label=\"Preferred Name\"], input[aria-label=\"Nickname\"]"
+    },
+    { "fact": "last_name", "control": "input[id*=\"preferrednamelast\" i][type=\"text\"]" },
+    { "fact": "full_name", "control": "input[id*=\"fullname\" i][type=\"text\"]" },
+    { "fact": "phone_type", "control": "select[id*=\"preferredphone\" i]" },
+    {
+      "fact": "phone_digits",
+      "control": "input[id*=\"phone\" i]:not([id*=\"supervisor\" i]):not([id*=\"country\" i])[type=\"text\"], input[aria-label^=\"Mobile\"]:not([aria-label*=\"supervisor\" i]), input[aria-label^=\"Cell\"]:not([aria-label*=\"supervisor\" i])"
+    },
+    {
+      "fact": "email",
+      "control": "input[id*=\"emailaddress\" i][type=\"text\"]:not([disabled]), input[id*=\"emailaddress\" i][type=\"email\"]:not([disabled]), input[id=\"email\"][type=\"text\"]:not([disabled]), input[id=\"email\"][type=\"email\"]:not([disabled])"
+    },
+    { "fact": "linkedin", "control": "input[id*=\"website\" i][type=\"text\"]" },
+    { "fact": "address", "control": "input[id*=\"address\" i][type=\"text\"]" },
+    { "fact": "address_2", "control": "input[id*=\"address\" i][type=\"text\"]" },
+    { "fact": "country", "control": "select[id*=\"ResidenceLocation-0\"], select[id=\"country\" i]" },
+    { "fact": "state", "control": "select[id*=\"ResidenceLocation-1\"], select[id=\"state\" i], select[aria-label=\"State/Territory\"]" },
+    {
+      "fact": "city",
+      "control": "select[id*=\"ResidenceLocation-2\"], select[id=\"city\" i], input[id*=\"candidate_personal_info_City\"][type=\"text\"], input[id=\"city\" i][type=\"text\"]"
+    },
+    { "fact": "postal_code", "control": "input[id*=\"zipcode\" i][type=\"text\"]" },
+    {
+      "fact": "resume",
+      "control": "body:not(:has(table[class=\"attachment-list\"] input[type=\"checkbox\"][title=\"Document is a resume\"])) input[id*=\"AttachedFilesBlock-uploadedFile\"][type=\"file\"], div[data-type=\"resume\"] input[type=\"file\"], input[type=\"file\"][id*=\"resumeuploadinputfile\" i], input[type=\"file\"][id=\"resume\" i]"
+    },
+    {
+      "fact": "degree",
+      "control": "*:has(> label:has-text(\"highest education\")) select, *:has(> label:has-text(\"education level\")) select, *:has(> label:has-text(\"educational level\")) select"
+    },
+    {
+      "fact": "work_authorized",
+      "control": "select[id*=\"legalrighttowork\" i], *:has(> label:has-text(\"authoriz\")) select, *:has(> label:has-text(\"right to work\")) select, *:has(> label:has-text(\"eligible to work\")) select"
+    },
+    {
+      "fact": "needs_sponsorship",
+      "choices": "*:has(> label:has-text(\"sponsor\")) input[type=\"radio\"]:is(:not(:has-text(\"eligib\")) > *), *:has(> :has(legend):has-text(\"sponsor\")) input[type=\"radio\"]:is(:not(:has-text(\"eligib\")) > *), *:has(> :has(label):has-text(\"sponsor\")) input[type=\"radio\"]:is(:not(:has-text(\"eligib\")) > *)"
+    },
+    { "fact": "gender", "control": "select[id*=\"gender\" i], *:has(> label:has-text(\"gender\")) select" },
+    { "fact": "ethnicity", "control": "*:has(> label:has-text(\"race\")) select, *:has(> label:has-text(\"ethnic\")) select" },
+    { "fact": "disability", "control": "*:has(> label:has-text(\"disability\")) select" },
+    { "fact": "veteran", "control": "*:has(> label:has-text(\"veteran\")) select" },
+    {
+      "fact": "yes",
+      "control": "*:has(> label:has-text(\"18 years\")) select, *:has(> label:has-text(\"age 18\")) select, *:has(> label:has-text(\"age of 18\")) select"
+    },
+    { "fact": "referral_source", "control": "*:has(> label:has-text(\"source\")) select, select[aria-label*=\"source\" i]" },
+    {
+      "fact": "referral_source",
+      "control": "*:has(> label:has-text(\"other (specify source)\")) input, *:has(> label:has-text(\"other (specify source)\")) textarea, *:has(> label:has-text(\"specify source\")) input, *:has(> label:has-text(\"specify source\")) textarea"
+    }
+  ],
+  "entries": [
+    {
+      "fact": "education",
+      "list": "fieldset:has(h2):has(input[type=\"text\"][id*=\"institution\" i], input[type=\"text\"][id*=\"education\" i], input[type=\"text\"][id*=\"university\" i]), fieldset:has(h2):has(select[id*=\"institution\" i], select[id*=\"education\" i], select[id*=\"university\" i])",
+      "add": "body:not(:has(span[class=\"message-error\"][role=\"alert\"])) a[id*=\"cmdaddeducation\" i]",
+      "fields": {
+        "start": [{ "control": "select[name*=\"startDate.month\"]", "date": "MMMM" }, { "control": "select[name*=\"startDate.year\"]", "date": "YYYY" }],
+        "end": [
+          { "control": "input[id*=\"graduationdate\" i]", "date": "YYYY-MM-DD" },
+          { "control": "select[name*=\"graduationDate.month\"]", "date": "MMMM" },
+          { "control": "select[name*=\"graduationDate.year\"]", "date": "YYYY" }
+        ],
+        "school": [
+          "input[type=\"text\"][id*=\"institution\" i]:not([id*=\"institutioncity\" i])",
+          "input[type=\"text\"][id*=\"udfeducation\" i]:not([id*=\"institutioncity\" i])"
+        ],
+        "field": {
+          "control": "input[id*=\"program\" i]",
+          "picker": { "option": "div[class=\"sugInput-sug\"][style*=\"visibility: visible\"] div[class=\"sugInput-sug-div\"]", "search": true }
+        },
+        "degree": "select[id*=\"studylevel\" i], select[id*=\"educationlevel\" i]",
+        "gpa": "input[id*=\"education_gpa\"]"
+      }
+    },
+    {
+      "fact": "experience",
+      "list": "fieldset:has(h2):has(input[type=\"text\"][id*=\"employer\" i])",
+      "add": "body:not(:has(span[class=\"message-error\"][role=\"alert\"])) a[id*=\"cmdaddworkexperience\" i]",
+      "fields": {
+        "current": "input[type=\"checkbox\"][id*=\"currentemployer\" i]",
+        "company": "input[type=\"text\"][id*=\"employer\" i]",
+        "title": "input[type=\"text\"][id*=\"jobfunction\" i], input[type=\"text\"][id*=\"JOB_TITLE\"], input[type=\"text\"][id*=\"JobTitle\"]",
+        "location": "input[type=\"text\"][id*=\"EMPLOYMENT_PLACE\"]",
+        "start": [
+          { "control": "select[name*=\"BeginDate.month\"]", "date": "MMMM" },
+          { "control": "select[name*=\"BeginDate.year\"]", "date": "YYYY" },
+          { "control": "input[type=\"hidden\"][id*=\"BeginDate\"]", "date": "YYYY-MM-DD" }
+        ],
+        "end": [
+          { "control": "select[name*=\"EndDate.month\"]", "date": "MMMM" },
+          { "control": "select[name*=\"EndDate.year\"]", "date": "YYYY" },
+          { "control": "input[type=\"hidden\"][id*=\"EndDate\"]", "date": "YYYY-MM-DD" }
+        ],
+        "description": "textarea[id*=\"responsibility\" i]"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "div[class*=\"form-group\"]",
+      "label": "label",
+      "control": "select, textarea, input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"password\"])"
+    },
+    { "box": "div[class*=\"form-group\"]:has(select)", "label": "label", "control": "select" }
+  ],
+  "next": "input[type=\"button\"][value*=\"save and continue\" i], input[type=\"button\"][value*=\"next\" i]",
+  "submit": "input[type=\"button\"][id*=\"submitCmd\"]",
+  "done": ["div[class=\"oracletaleocwsv2-step-title\"]:has-text(\"application complete\")"]
+}

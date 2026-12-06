@@ -1,0 +1,74 @@
+{
+  "system": "governmentjobs",
+  "label": "GovernmentJobs",
+  "pages": ["https://*.governmentjobs.com/jobs/*", "https://*.governmentjobs.com/careers/*/jobs/*"],
+  "facts": [
+    { "fact": "first_name", "control": "input[id=\"gi-first-name-field\"]" },
+    { "fact": "middle_name", "control": "input[id=\"gi-middle-name-field\"]" },
+    { "fact": "last_name", "control": "input[id=\"gi-last-name-field\"]" },
+    { "fact": "address", "control": "input[id=\"gi-address-line-1-field\"]" },
+    { "fact": "address_2", "control": "input[id=\"gi-address-line-2-field\"]" },
+    { "fact": "city", "control": "input[id=\"gi-city-field\"]" },
+    {
+      "fact": "country",
+      "control": "select[id=\"gi-contact-info-select-country-dropdown\"]",
+      "picker": { "option": "option, option[value=\"%UNMAPPEDVALUE%\"], option:has-text(\"%UNMAPPEDVALUE%\")" }
+    },
+    {
+      "fact": "state",
+      "control": "select[id=\"gi-contact-info-select-state-dropdown\"]",
+      "picker": { "option": "option, option[value=\"%UNMAPPEDVALUE%\"], option:has-text(\"%UNMAPPEDVALUE%\")" }
+    },
+    { "fact": "postal_code", "control": "input[id=\"gi-zip-code-field\"]" },
+    { "fact": "phone_digits", "control": "input[id=\"gi-primary-phone-field\"]" },
+    { "fact": "degree", "control": "select[id=\"gi-personal-info-select-education-levels-dropdown\"]", "picker": { "option": "option" } },
+    {
+      "fact": "work_authorized",
+      "choices": "input[type=\"radio\"][id=\"gi-personal-info-proof-of-legal-work-yes\"], input[type=\"radio\"][id=\"gi-personal-info-proof-of-legal-work-no\"]"
+    }
+  ],
+  "entries": [
+    {
+      "fact": "experience",
+      "list": "div[class*=\"edit-dialog\"]:has(input[id=\"w-company-agency-name-field\"])",
+      "add": "button[class*=\"btn-add-resume-item\"]:has-text(\"Add work experience\")",
+      "save": "button:has-text(\"Save\")",
+      "fields": {
+        "company": "input[id=\"w-company-agency-name-field\"]",
+        "title": "input[id=\"w-position-title-field\"]",
+        "start": [
+          { "control": "select[id=\"w-work-select-start-month-dropdown\"]", "date": "MMMM", "picker": { "option": "option" } },
+          { "control": "select[id=\"w-work-select-start-year-dropdown\"]", "date": "YYYY", "picker": { "option": "option" } }
+        ],
+        "end": [
+          { "control": "select[id=\"w-work-select-end-month-dropdown\"]", "date": "MMMM", "picker": { "option": "option" } },
+          { "control": "select[id=\"w-work-select-end-year-dropdown\"]", "date": "YYYY", "picker": { "option": "option" } }
+        ],
+        "description": "textarea[id=\"w-duties-summary-field\"]"
+      }
+    },
+    {
+      "fact": "education",
+      "list": "div[class*=\"edit-dialog\"]:has(input[id=\"edu-school-name-field\"])",
+      "add": "button[class*=\"btn-add-resume-item\"]:has-text(\"Add Education\")",
+      "save": "button:has-text(\"Save\")",
+      "fields": {
+        "school": "input[id=\"edu-school-name-field\"]",
+        "field": "input[id=\"edu-major-minor-field\"]",
+        "degree": { "control": "select[id=\"edu-education-select-school-degree-dropdown\"]", "picker": { "option": "option" } },
+        "start": [
+          { "control": "select[id=\"edu-education-select-start-month-dropdown\"]", "date": "MMMM", "picker": { "option": "option" } },
+          { "control": "select[id=\"edu-education-select-start-year-dropdown\"]", "date": "YYYY", "picker": { "option": "option" } }
+        ],
+        "end": { "control": "select[id=\"edu-education-select-end-year-dropdown\"]", "date": "YYYY", "picker": { "option": "option" } }
+      }
+    }
+  ],
+  "questions": [
+    { "box": "div[class*=\"question-item\"]", "label": "div[class*=\"question-text\"]", "choices": "input[type=\"radio\"], input[type=\"checkbox\"]" },
+    { "box": "div[class*=\"question-item\"]", "label": "div[class*=\"question-text\"]", "control": "textarea, input[type=\"text\"]" }
+  ],
+  "next": "button:has-text(\"next\")",
+  "submit": "button:has-text(\"Accept\"):has-text(\"Submit\")",
+  "done": ["h2:has-text(\"Application Submitted\")"]
+}

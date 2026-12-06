@@ -1,0 +1,37 @@
+{
+  "system": "apple",
+  "label": "Apple",
+  "pages": ["https://jobs.apple.com/*/*", "https://jobs.apple.com/app/*/apply/*"],
+  "open": "input[type=\"radio\"][id=\"useManualFill\"]",
+  "facts": [
+    { "fact": "resume", "control": "div[id=\"attach-home\"][class*=\"show\"] input[type=\"file\"][id=\"attach-file\"]" },
+    { "fact": "first_name", "control": "input[name=\"firstname\"], input[id=\"apply-review-firstname\"]" },
+    { "fact": "last_name", "control": "input[name=\"lastname\"], input[id=\"apply-review-lastname\"]" },
+    { "fact": "email", "control": "input[name=\"email\"], input[id=\"apply-review-email\"]" },
+    { "fact": "phone_digits", "control": "input[name=\"phone\"], input[id=\"apply-review-phone\"]" },
+    { "fact": "country", "control": "select[id=\"country-preferred\"], select[id=\"apply-review-country\"]" },
+    { "fact": "state", "control": "input[name=\"state-preferred\"], input[id=\"apply-review-state\"]" },
+    { "fact": "gender", "control": "select[id=\"gender\"]" },
+    {
+      "fact": "ethnicity",
+      "control": "[id=\"race-button\"]",
+      "picker": { "option": "[id=\"race-form-dropdown-options\"] li, [id=\"race-form-dropdown-options\"] li:has-text(\"%LOWERUNMAPPEDVALUE%\")" }
+    },
+    { "fact": "veteran", "control": "select[id=\"veteran\"]" },
+    { "fact": "disability", "choices": "input[type=\"checkbox\"]" }
+  ],
+  "questions": [
+    {
+      "box": "div[class*=\"field\"], div[class*=\"form-element\"], fieldset[class*=\"form-group\"], div[class*=\"form-group\"]",
+      "label": "legend[class*=\"form-label\"], label:not([class*=\"ajq__checkbox__label form-label\"])",
+      "control": "input[type=\"text\"], select"
+    },
+    {
+      "box": "div[class*=\"field\"], div[class*=\"form-element\"], fieldset[class*=\"form-group\"], div[class*=\"form-group\"]",
+      "label": "legend[class*=\"form-label\"], label:not([class*=\"ajq__checkbox__label form-label\"])",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]"
+    }
+  ],
+  "submit": "input[id=\"applyReviewSubmit\"][value=\"Submit\"], button[id=\"apply-step-continue-button\"]:has-text(\"Submit\")",
+  "done": ["div[class=\"thanks-message\"]:has-text(\"submitted\")"]
+}

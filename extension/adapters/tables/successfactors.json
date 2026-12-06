@@ -1,0 +1,238 @@
+{
+  "system": "successfactors",
+  "label": "SuccessFactors",
+  "pages": ["https://*.successfactors.com/*", "https://*.successfactors.eu/*", "https://*.sapsf.com/*", "https://*.sapsf.eu/*"],
+  "open": "button[id=\"applyButton_top\"], button[id=\"applyButton_bottom\"], a[class*=\"expandCollapseTxt\"]",
+  "facts": [
+    {
+      "fact": "resume",
+      "control": "div[class*=\"attachmentLabel\"][class*=\"attachmentText\"]:has-text(\"upload a resume\"), label[class*=\"rcmFormFieldLabel\"]:has-text(\"resume\") ~ div[class*=\"attachmentComponentInput\"] div[class*=\"attachmentLabel\"][class*=\"attachmentText\"]:not([id*=\"Download\"]), label[class*=\"rcmFormQuestionLabel\"]:has-text(\"resume\") ~ div[class*=\"attachmentComponentInput\"] div[class*=\"attachmentLabel\"][class*=\"attachmentText\"]:not([id*=\"Download\"]), div[class*=\"sfPanelComponent\"]:has(span[class*=\"panelHeaderTitle\"][title*=\"Upload Resume\"]) input[type=\"file\"][name*=\"fileData\"], div[id*=\"resume_empty\"] a[role=\"button\"]:has-text(\"attach your resume\")"
+    },
+    { "fact": "first_name", "control": "input[name=\"firstName\"], input[id=\"fbclc_fName\"], th:has-text(\"first name\") ~ td input[class*=\"fd-input\"]" },
+    { "fact": "last_name", "control": "input[name=\"lastName\"], input[id=\"fbclc_lName\"], th:has-text(\"last name\") ~ td input[class*=\"fd-input\"]" },
+    { "fact": "full_name", "control": "input[name=\"tor__fcust_Signature\"]" },
+    { "fact": "email", "control": "input[name=\"contactEmail\"], input[id=\"fbclc_userName\"], th:has-text(\"email\") ~ td input[class*=\"fd-input\"]" },
+    { "fact": "email", "control": "input[id=\"fbclc_emailConf\"]" },
+    { "fact": "phone_country", "control": "select[id=\"fbclc_ituCode\"]" },
+    { "fact": "phone_digits", "control": "input[id=\"fbclc_phoneNumber\"]" },
+    {
+      "fact": "phone",
+      "control": "input[name=\"cellPhone\"], input[id=\"tor__fcellPhone\"], th:has-text(\"phone\"):not(:has-text(\"alternate\")) ~ td input[class*=\"fd-input\"]"
+    },
+    {
+      "fact": "work_authorized",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"authoriz\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"authoriz\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[type=\"text\"][role=\"combobox\"][aria-label*=\"legally allowed\" i], input[type=\"text\"][role=\"combobox\"][aria-label*=\"legally authorized\" i]",
+      "picker": { "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a, li[class*=\"fd-list__item\"][role=\"option\"] > a", "search": true }
+    },
+    {
+      "fact": "needs_sponsorship",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"sponsor\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"sponsor\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[type=\"text\"][role=\"combobox\"][aria-label*=\"sponsor\" i]",
+      "picker": { "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a, li[class*=\"fd-list__item\"][role=\"option\"] > a", "search": true }
+    },
+    {
+      "fact": "yes",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"18 years\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"age of 18\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"18 years\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"age of 18\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[type=\"text\"][role=\"combobox\"][aria-label*=\"18 years\" i], input[type=\"text\"][role=\"combobox\"][aria-label*=\"legal age\" i], input[type=\"text\"][role=\"combobox\"][aria-label*=\"age of 18\" i]",
+      "picker": { "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a, li[class*=\"fd-list__item\"][role=\"option\"] > a", "search": true }
+    },
+    {
+      "fact": "yes",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"21 years\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"age of 21\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"21 years\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"age of 21\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[type=\"text\"][role=\"combobox\"][aria-label*=\"21 years\" i], input[type=\"text\"][role=\"combobox\"][aria-label*=\"age of 21\" i]",
+      "picker": { "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a, li[class*=\"fd-list__item\"][role=\"option\"] > a", "search": true }
+    },
+    {
+      "fact": "country",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"Country\"):not(:is(form[class*=\"jobAlertsSearchForm\"] *)) ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"Country\"):not(:is(form[class*=\"jobAlertsSearchForm\"] *)) ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[role=\"combobox\"][aria-label*=\"Country\"]:not(:is(form[class*=\"jobAlertsSearchForm\"] *))",
+      "picker": {
+        "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a, ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:not(:has-text(\"non-\")), li[class*=\"globalMenuItem\"][role=\"option\"] > a, li[class*=\"globalMenuItem\"][role=\"option\"] > a:not(:has-text(\"non-\")), li[class*=\"fd-list__item\"][role=\"option\"] > a, li[class*=\"fd-list__item\"][role=\"option\"] > a:not(:has-text(\"non-\"))",
+        "search": true
+      }
+    },
+    {
+      "fact": "state",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"State\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"Province\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"Region\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"State\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"Province\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"Region\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[role=\"combobox\"][aria-label*=\"State\"]",
+      "picker": {
+        "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a, ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:not(:has-text(\"non-\")), li[class*=\"globalMenuItem\"][role=\"option\"] > a, li[class*=\"globalMenuItem\"][role=\"option\"] > a:not(:has-text(\"non-\")), li[class*=\"fd-list__item\"][role=\"option\"] > a, li[class*=\"fd-list__item\"][role=\"option\"] > a:not(:has-text(\"non-\"))",
+        "search": true
+      }
+    },
+    {
+      "fact": "city",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"City\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"City\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], input[type=\"text\"][name=\"city\"]"
+    },
+    {
+      "fact": "postal_code",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"postal code\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"zip code\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"postal code\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"zip code\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], input[type=\"text\"][name=\"zip\"]"
+    },
+    { "fact": "address", "control": "input[type=\"text\"][name=\"address\"], input[type=\"text\"][name=\"addressLine1\"]" },
+    { "fact": "address_2", "control": "input[type=\"text\"][name=\"addressLine2\"]" },
+    {
+      "fact": "website",
+      "control": "*:has(> label[class*=\"rcmFormFieldLabel\"]:has-text(\"portfolio\")) :has(input[type=\"text\"]), *:has(> label[class*=\"rcmFormFieldLabel\"]:has-text(\"portfolio\")) :has(textarea), *:has(> label[class*=\"rcmFormQuestionLabel\"]:has-text(\"portfolio\")) :has(input[type=\"text\"]), *:has(> label[class*=\"rcmFormQuestionLabel\"]:has-text(\"portfolio\")) :has(textarea)"
+    },
+    {
+      "fact": "twitter",
+      "control": "*:has(> label[class*=\"rcmFormFieldLabel\"]:has-text(\"twitter\")) :has(input[type=\"text\"]), *:has(> label[class*=\"rcmFormFieldLabel\"]:has-text(\"twitter\")) :has(textarea), *:has(> label[class*=\"rcmFormQuestionLabel\"]:has-text(\"twitter\")) :has(input[type=\"text\"]), *:has(> label[class*=\"rcmFormQuestionLabel\"]:has-text(\"twitter\")) :has(textarea)"
+    },
+    {
+      "fact": "dribbble",
+      "control": "*:has(> label[class*=\"rcmFormFieldLabel\"]:has-text(\"dribbble\")) :has(input[type=\"text\"]), *:has(> label[class*=\"rcmFormFieldLabel\"]:has-text(\"dribbble\")) :has(textarea), *:has(> label[class*=\"rcmFormQuestionLabel\"]:has-text(\"dribbble\")) :has(input[type=\"text\"]), *:has(> label[class*=\"rcmFormQuestionLabel\"]:has-text(\"dribbble\")) :has(textarea)"
+    },
+    {
+      "fact": "behance",
+      "control": "*:has(> label[class*=\"rcmFormFieldLabel\"]:has-text(\"behance\")) :has(input[type=\"text\"]), *:has(> label[class*=\"rcmFormFieldLabel\"]:has-text(\"behance\")) :has(textarea), *:has(> label[class*=\"rcmFormQuestionLabel\"]:has-text(\"behance\")) :has(input[type=\"text\"]), *:has(> label[class*=\"rcmFormQuestionLabel\"]:has-text(\"behance\")) :has(textarea)"
+    },
+    { "fact": "website", "control": "input[type=\"text\"][aria-label*=\"website\" i]" },
+    {
+      "fact": "gender",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"gender\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"gender\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[role=\"combobox\"][aria-label*=\"Gender\"]",
+      "picker": {
+        "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:has-text(\"%value%,\"), ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:not(:has-text(\"no selection\")), li[class*=\"fd-list__item\"][role=\"option\"] > a:has-text(\"%value%,\"), li[class*=\"fd-list__item\"][role=\"option\"] > a:not(:has-text(\"no selection\"))"
+      }
+    },
+    {
+      "fact": "hispanic",
+      "control": "input[role=\"combobox\"][aria-label*=\"Ethnicity\"]",
+      "picker": { "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a, li[class*=\"fd-list__item\"][role=\"option\"] > a" }
+    },
+    {
+      "fact": "ethnicity",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"ethnic\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"ethnic\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[role=\"combobox\"][aria-label*=\"Race\"]",
+      "picker": { "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a, li[class*=\"fd-list__item\"][role=\"option\"] > a" }
+    },
+    {
+      "fact": "veteran",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"veteran\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"veteran\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[role=\"combobox\"][aria-label*=\"Veteran\"]",
+      "picker": {
+        "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:not(:has-text(\"no selection\")), li[class*=\"fd-list__item\"][role=\"option\"] > a:not(:has-text(\"no selection\"))"
+      }
+    },
+    {
+      "fact": "disability",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"disability\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"disability\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[role=\"combobox\"][aria-label*=\"Disability\"]",
+      "picker": {
+        "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:has-text(\"%value%,\"), ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:not(:has-text(\"no selection\")), li[class*=\"fd-list__item\"][role=\"option\"] > a:has-text(\"%value%,\"), li[class*=\"fd-list__item\"][role=\"option\"] > a:not(:has-text(\"no selection\"))"
+      }
+    },
+    {
+      "fact": "referral_source",
+      "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"how did you\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"how did you\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"where did you\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"where did you\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"source\"):not(:has-text(\"how did you\")):not(:has-text(\"where did you\")) ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"source\"):not(:has-text(\"how did you\")):not(:has-text(\"where did you\")) ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[role=\"combobox\"][aria-label*=\"How did you\"], input[role=\"combobox\"][aria-label*=\"Where did you\"], input[role=\"combobox\"][aria-label*=\"source\" i]:not([aria-label*=\"How did you\"]):not([aria-label*=\"Where did you\"])",
+      "picker": {
+        "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:has-text(\"%value%,\"), ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:not(:has-text(\"no selection\")), li[class*=\"fd-list__item\"][role=\"option\"] > a:has-text(\"%value%,\"), li[class*=\"fd-list__item\"][role=\"option\"] > a:not(:has-text(\"no selection\"))"
+      }
+    }
+  ],
+  "entries": [
+    {
+      "fact": "experience",
+      "list": "div[class*=\"rcmFormSection\"]:has(button[class*=\"rcmFormSectionTopBar\"]:has-text(\"experience\"):not(:has-text(\"industry\"))) div[class*=\"rcmSectionComponent\"], div[class*=\"rcmFormSection\"]:has(button[class*=\"rcmFormSectionTopBar\"]:has-text(\"employment\")) div[class*=\"rcmSectionComponent\"], div[class*=\"sfCollapse\"][aria-label*=\"experience\" i]:not([aria-label*=\"industry\" i]) div[class*=\"bgFieldsLayout\"], div[class*=\"sfCollapse\"][aria-label*=\"employment\" i] div[class*=\"bgFieldsLayout\"], div[class*=\"fd-panel\"]:has(span[class*=\"fd-panel__title\"]:has-text(\"experience\"):not(:has-text(\"industry\"))) div[class*=\"fd-panel__content\"] table, div[class*=\"fd-panel\"]:has(span[class*=\"fd-panel__title\"]:has-text(\"employment\")) div[class*=\"fd-panel__content\"] table",
+      "add": "div[class*=\"rcmFormSection\"]:has(button[class*=\"rcmFormSectionTopBar\"]:has-text(\"experience\"):not(:has-text(\"industry\"))) div[role=\"button\"][title=\"Add new row\"], div[class*=\"rcmFormSection\"]:has(button[class*=\"rcmFormSectionTopBar\"]:has-text(\"employment\")) div[role=\"button\"][title=\"Add new row\"], div[class*=\"sfCollapse\"][aria-label*=\"experience\" i]:not([aria-label*=\"industry\" i]) a[role=\"button\"][aria-label^=\"add\" i][aria-label*=\"experience\" i]:not([aria-label*=\"industry\" i]), div[class*=\"sfCollapse\"][aria-label*=\"experience\" i]:not([aria-label*=\"industry\" i]) a[role=\"button\"][aria-label^=\"add\" i][aria-label*=\"employment\" i], div[class*=\"sfCollapse\"][aria-label*=\"employment\" i] a[role=\"button\"][aria-label^=\"add\" i][aria-label*=\"experience\" i]:not([aria-label*=\"industry\" i]), div[class*=\"sfCollapse\"][aria-label*=\"employment\" i] a[role=\"button\"][aria-label^=\"add\" i][aria-label*=\"employment\" i], div[class*=\"fd-panel\"]:has(span[class*=\"fd-panel__title\"]:has-text(\"experience\"):not(:has-text(\"industry\"))) a[aria-label*=\"add\" i], div[class*=\"fd-panel\"]:has(span[class*=\"fd-panel__title\"]:has-text(\"employment\")) a[aria-label*=\"add\" i]",
+      "fields": {
+        "company": [
+          "label[class*=\"rcmFormFieldLabel\"]:has-text(\"Company\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"Employer\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"Company\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"Employer\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"]",
+          "input[type=\"text\"][aria-label*=\"name\" i]",
+          "td:has(label[class*=\"rcmFormLabel\"]:has-text(\"company\")) ~ td input[type=\"text\"], td:has(label[class*=\"rcmFormLabel\"]:has-text(\"employer\")) ~ td input[type=\"text\"]"
+        ],
+        "start": {
+          "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"start date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"from date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"start date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"from date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], ui5-date-picker-xweb-calendar-widget[accessible-name*=\"start date\" i] > shadow-root ui5-input-xweb-calendar-widget > shadow-root input[class*=\"ui5-input-inner\"], ui5-date-picker-xweb-calendar-widget[accessible-name*=\"from date\" i] > shadow-root ui5-input-xweb-calendar-widget > shadow-root input[class*=\"ui5-input-inner\"]",
+          "date": "MM/DD/YYYY"
+        },
+        "end": {
+          "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"end date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"to date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"end date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"to date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], ui5-date-picker-xweb-calendar-widget[accessible-name*=\"end date\" i] > shadow-root ui5-input-xweb-calendar-widget > shadow-root input[class*=\"ui5-input-inner\"]",
+          "date": "MM/DD/YYYY"
+        },
+        "title": [
+          "label[class*=\"rcmFormFieldLabel\"]:has-text(\"job title\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"job title\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"]",
+          "label[class*=\"rcmFormFieldLabel\"]:has-text(\"title\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"title\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"]",
+          "input[type=\"text\"][aria-label*=\"title\" i]",
+          "td:has(label[class*=\"rcmFormLabel\"]:has-text(\"title\")) ~ td input[type=\"text\"]"
+        ],
+        "location": [
+          "label[class*=\"rcmFormFieldLabel\"]:has-text(\"City\"):has-text(\"State\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"City\"):has-text(\"Province\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"City\"):has-text(\"Region\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"City\"):has-text(\"State\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"City\"):has-text(\"Province\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"City\"):has-text(\"Region\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"]",
+          "input[type=\"text\"]:has-text(\"City\"):has-text(\"State\"), input[type=\"text\"]:has-text(\"City\"):has-text(\"Province\"), input[type=\"text\"]:has-text(\"City\"):has-text(\"Region\")",
+          "label[class*=\"rcmFormFieldLabel\"]:has-text(\"Location\"):not(:has-text(\"Company\")):not(:has-text(\"Employer\")) ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"Location\"):not(:has-text(\"Company\")):not(:has-text(\"Employer\")) ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"]"
+        ],
+        "current": [
+          {
+            "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"currently\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"current\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"employer type\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"currently\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"current\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"employer type\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[role=\"combobox\"][aria-label*=\"currently\" i], input[role=\"combobox\"][aria-label*=\"current\" i]",
+            "picker": {
+              "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:has-text(\"%value%,\"), ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:not(:has-text(\"no selection\")), li[class*=\"fd-list__item\"][role=\"option\"] > a:has-text(\"%value%,\"), li[class*=\"fd-list__item\"][role=\"option\"] > a:not(:has-text(\"no selection\"))"
+            }
+          },
+          "select[aria-label*=\"present employer\" i], label[class*=\"rcmFormFieldLabel\"]:has-text(\"currently\") ~ div[class*=\"fieldComponentInput\"] select, label[class*=\"rcmFormFieldLabel\"]:has-text(\"current\") ~ div[class*=\"fieldComponentInput\"] select, label[class*=\"rcmFormFieldLabel\"]:has-text(\"present employer\") ~ div[class*=\"fieldComponentInput\"] select, label[class*=\"rcmFormQuestionLabel\"]:has-text(\"currently\") ~ div[class*=\"fieldComponentInput\"] select, label[class*=\"rcmFormQuestionLabel\"]:has-text(\"current\") ~ div[class*=\"fieldComponentInput\"] select, label[class*=\"rcmFormQuestionLabel\"]:has-text(\"present employer\") ~ div[class*=\"fieldComponentInput\"] select, select[aria-label*=\"currently employed\" i], select[aria-label*=\"currently working\" i], select[aria-label*=\"current employer\" i]"
+        ],
+        "description": [
+          "label[class*=\"rcmFormFieldLabel\"]:has-text(\"responsibilities\") ~ div[class*=\"fieldComponentInput\"] :has(textarea), label[class*=\"rcmFormFieldLabel\"]:has-text(\"responsibilities\") ~ div[class*=\"fieldComponentInput\"] :has(input[type=\"text\"]), label[class*=\"rcmFormFieldLabel\"]:has-text(\"duties\") ~ div[class*=\"fieldComponentInput\"] :has(textarea), label[class*=\"rcmFormFieldLabel\"]:has-text(\"duties\") ~ div[class*=\"fieldComponentInput\"] :has(input[type=\"text\"]), label[class*=\"rcmFormFieldLabel\"]:has-text(\"description\") ~ div[class*=\"fieldComponentInput\"] :has(textarea), label[class*=\"rcmFormFieldLabel\"]:has-text(\"description\") ~ div[class*=\"fieldComponentInput\"] :has(input[type=\"text\"]), label[class*=\"rcmFormFieldLabel\"]:has-text(\"summary\") ~ div[class*=\"fieldComponentInput\"] :has(textarea), label[class*=\"rcmFormFieldLabel\"]:has-text(\"summary\") ~ div[class*=\"fieldComponentInput\"] :has(input[type=\"text\"]), label[class*=\"rcmFormQuestionLabel\"]:has-text(\"responsibilities\") ~ div[class*=\"fieldComponentInput\"] :has(textarea), label[class*=\"rcmFormQuestionLabel\"]:has-text(\"responsibilities\") ~ div[class*=\"fieldComponentInput\"] :has(input[type=\"text\"]), label[class*=\"rcmFormQuestionLabel\"]:has-text(\"duties\") ~ div[class*=\"fieldComponentInput\"] :has(textarea), label[class*=\"rcmFormQuestionLabel\"]:has-text(\"duties\") ~ div[class*=\"fieldComponentInput\"] :has(input[type=\"text\"]), label[class*=\"rcmFormQuestionLabel\"]:has-text(\"description\") ~ div[class*=\"fieldComponentInput\"] :has(textarea), label[class*=\"rcmFormQuestionLabel\"]:has-text(\"description\") ~ div[class*=\"fieldComponentInput\"] :has(input[type=\"text\"]), label[class*=\"rcmFormQuestionLabel\"]:has-text(\"summary\") ~ div[class*=\"fieldComponentInput\"] :has(textarea), label[class*=\"rcmFormQuestionLabel\"]:has-text(\"summary\") ~ div[class*=\"fieldComponentInput\"] :has(input[type=\"text\"])",
+          "textarea[aria-label*=\"responsibilities\" i], textarea[aria-label*=\"duties\" i], textarea[aria-label*=\"description\" i], textarea[aria-label*=\"summary\" i]",
+          "input[type=\"text\"][aria-label*=\"responsibilities\" i], input[type=\"text\"][aria-label*=\"duties\" i], input[type=\"text\"][aria-label*=\"description\" i], input[type=\"text\"][aria-label*=\"summary\" i]",
+          "td:has(label[class*=\"rcmFormLabel\"]:has-text(\"responsibilities\")) ~ td :has(textarea), td:has(label[class*=\"rcmFormLabel\"]:has-text(\"responsibilities\")) ~ td :has(input[type=\"text\"]), td:has(label[class*=\"rcmFormLabel\"]:has-text(\"duties\")) ~ td :has(textarea), td:has(label[class*=\"rcmFormLabel\"]:has-text(\"duties\")) ~ td :has(input[type=\"text\"]), td:has(label[class*=\"rcmFormLabel\"]:has-text(\"description\")) ~ td :has(textarea), td:has(label[class*=\"rcmFormLabel\"]:has-text(\"description\")) ~ td :has(input[type=\"text\"]), td:has(label[class*=\"rcmFormLabel\"]:has-text(\"summary\")) ~ td :has(textarea), td:has(label[class*=\"rcmFormLabel\"]:has-text(\"summary\")) ~ td :has(input[type=\"text\"])"
+        ]
+      }
+    },
+    {
+      "fact": "education",
+      "list": "div[class*=\"rcmFormSection\"]:has(button[class*=\"rcmFormSectionTopBar\"]:has-text(\"education\")) div[class*=\"rcmSectionComponent\"], div[class*=\"sfCollapse\"][aria-label*=\"education\" i] div[class*=\"bgFieldsLayout\"], div[class*=\"fd-panel\"]:has(span[class*=\"fd-panel__title\"]:has-text(\"education\")) div[class*=\"fd-panel__content\"] table",
+      "add": "div[class*=\"rcmFormSection\"]:has(button[class*=\"rcmFormSectionTopBar\"]:has-text(\"education\")) div[role=\"button\"][title=\"Add new row\"], div[class*=\"sfCollapse\"][aria-label*=\"education\" i] a[role=\"button\"][aria-label^=\"add\" i][aria-label*=\"education\" i], div[class*=\"fd-panel\"]:has(span[class*=\"fd-panel__title\"]:has-text(\"education\")) a[aria-label*=\"add\" i]",
+      "fields": {
+        "school": [
+          {
+            "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"name\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"school\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"college\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"university\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"name\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"school\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"college\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"university\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[role=\"combobox\"][aria-label*=\"name\" i]",
+            "picker": {
+              "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:has-text(\"%value%,\"), ul[class*=\"sf-list-select\"] li[role=\"option\"] > a:not(:has-text(\"no selection\")), li[class*=\"fd-list__item\"][role=\"option\"] > a:has-text(\"%value%,\"), li[class*=\"fd-list__item\"][role=\"option\"] > a:not(:has-text(\"no selection\"))",
+              "search": true
+            }
+          },
+          "label[class*=\"rcmFormFieldLabel\"]:has-text(\"name\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"school\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"college\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"university\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"name\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"school\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"college\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"university\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"]",
+          "input[type=\"text\"][aria-label*=\"name\" i]",
+          "input[type=\"text\"][aria-label*=\"school\" i]",
+          "label[class*=\"rcmFormFieldLabel\"]:has-text(\"other school\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"other school\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"]"
+        ],
+        "field": [
+          {
+            "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"major\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"study\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"major\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"study\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[role=\"combobox\"][aria-label*=\"major\" i], input[role=\"combobox\"][aria-label*=\"study\" i], select[aria-label*=\"major\" i]",
+            "picker": { "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a, li[class*=\"fd-list__item\"][role=\"option\"] > a", "search": true }
+          },
+          "label[class*=\"rcmFormFieldLabel\"]:has-text(\"major\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"study\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"major\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"study\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"]",
+          "select[aria-label*=\"major\" i]"
+        ],
+        "degree": [
+          {
+            "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"Degree\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"Level\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"Degree\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"Level\") ~ div[class*=\"fieldComponentInput\"] input[role=\"combobox\"], input[role=\"combobox\"][aria-label*=\"Degree\"]",
+            "picker": { "option": "ul[class*=\"sf-list-select\"] li[role=\"option\"] > a, li[class*=\"fd-list__item\"][role=\"option\"] > a", "search": true }
+          },
+          "select[aria-label*=\"degree\" i]"
+        ],
+        "start": {
+          "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"start date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"from date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"effective date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"start date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"from date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"effective date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], ui5-date-picker-xweb-calendar-widget[accessible-name*=\"start date\" i] > shadow-root ui5-input-xweb-calendar-widget > shadow-root input[class*=\"ui5-input-inner\"], ui5-date-picker-xweb-calendar-widget[accessible-name*=\"effective date\" i] > shadow-root ui5-input-xweb-calendar-widget > shadow-root input[class*=\"ui5-input-inner\"], ui5-date-picker-xweb-calendar-widget[accessible-name*=\"from date\" i] > shadow-root ui5-input-xweb-calendar-widget > shadow-root input[class*=\"ui5-input-inner\"]",
+          "date": "MM/DD/YYYY"
+        },
+        "end": {
+          "control": "label[class*=\"rcmFormFieldLabel\"]:has-text(\"end date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"to date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormFieldLabel\"]:has-text(\"grad date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"end date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"to date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], label[class*=\"rcmFormQuestionLabel\"]:has-text(\"grad date\") ~ div[class*=\"fieldComponentInput\"] input[type=\"text\"], ui5-date-picker-xweb-calendar-widget[accessible-name*=\"end date\" i] > shadow-root ui5-input-xweb-calendar-widget > shadow-root input[class*=\"ui5-input-inner\"]",
+          "date": "MM/DD/YYYY"
+        }
+      }
+    }
+  ],
+  "questions": [
+    { "box": "div[class*=\"RCMFormField\"]", "label": "label", "control": "select" },
+    { "box": "div[class*=\"RCMFormField\"]", "label": "label", "choices": "span[role=\"radio\"]" },
+    {
+      "box": "div[class*=\"RCMFormField\"]",
+      "label": "label",
+      "control": "textarea, input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"password\"])"
+    },
+    {
+      "box": "*:has(> th[class*=\"formFieldLabel\"]), tr:has(> td:has(> label))",
+      "label": "label",
+      "control": "select, textarea, input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"password\"])"
+    },
+    {
+      "box": "ol[class*=\"questionsSection\"] > li",
+      "label": "span[class*=\"questionFieldLabel\"]",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]",
+      "choice_label": "label"
+    }
+  ],
+  "next": "span[role=\"button\"][id*=\"nextBtn\"]",
+  "submit": "span[role=\"button\"][id*=\"submitBtn\"], button[name=\"fbja_apply\"][type=\"submit\"]",
+  "done": ["div[id=\"applyConfirmMsg\"]:has-text(\"thank you\")", "div[id=\"success_message\"]:has-text(\"thank you\")"]
+}

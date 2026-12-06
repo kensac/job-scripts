@@ -1,0 +1,89 @@
+{
+  "system": "tiktok",
+  "label": "TikTok",
+  "pages": [
+    "https://lifeattiktok.com/search/*",
+    "https://lifeattiktok.com/position/*/detail*",
+    "https://lifeattiktok.com/resume/*/apply*",
+    "https://lifeattiktok.com/login*",
+    "https://lifeattiktok.com/create-account*",
+    "https://lifeattiktok.com/createaccount*"
+  ],
+  "apply": "a[href*=\"/resume/\"][href*=\"/apply\"]:has-text(\"apply\")",
+  "facts": [
+    { "fact": "resume", "control": "div[data-test=\"uploadResume\"] input[type=\"file\"]" },
+    { "fact": "full_name", "control": "input[data-test=\"nameInput\"]" },
+    {
+      "fact": "phone_country",
+      "control": "div[data-test=\"phoneNumber\"] div[class*=\"atsx-phone-select\"]",
+      "picker": { "option": "div[class*=\"atsx-select-dropdown\"]:not([class*=\"atsx-select-dropdown-hidden\"]) li[class*=\"atsx-select-dropdown-menu-item\"]" }
+    },
+    { "fact": "phone_digits", "control": "input[class*=\"atsx-phone-input\"]" },
+    { "fact": "email", "control": "input[data-test=\"emailInput\"]" },
+    {
+      "fact": "work_authorized",
+      "control": "div[data-form-field-id]:has(label:has-text(\"authoriz\")), div[data-form-field-id]:has(label:has-text(\"right to work\"))",
+      "picker": { "option": "div[class*=\"ud__select__dropdown\"]:not([class*=\"ud__select__dropdown-hidden\"]) div[class*=\"ud__select__list__item__content\"]" }
+    },
+    {
+      "fact": "needs_sponsorship",
+      "control": "div[data-form-field-id]:has(label:has-text(\"sponsor\"))",
+      "picker": { "option": "div[class*=\"ud__select__dropdown\"]:not([class*=\"ud__select__dropdown-hidden\"]) div[class*=\"ud__select__list__item__content\"]" }
+    }
+  ],
+  "entries": [
+    {
+      "fact": "experience",
+      "list": "div[class=\"resumeEditForm-item resumeEditForm-career\"]",
+      "add": "*:has(> *:has(> div[class=\"createFormSection-title\"]:has-text(\"Work Experience\"))) *:has(> i[class*=\"addMore-plus\"])",
+      "fields": {
+        "company": "input[id*=\"company\"]",
+        "title": "input[id*=\"title\"]",
+        "description": ["textarea[id*=\"desc\"]", "textarea"],
+        "start": { "control": "div[class*=\"atsx-date-picker\"] div[class~=\"atsx-date-picker-period-month-label\"]", "date": "YYYY-MM" },
+        "end": { "control": "div[class*=\"atsx-date-picker\"] div[class~=\"atsx-date-picker-period-month-label\"]", "date": "YYYY-MM" }
+      }
+    },
+    {
+      "fact": "education",
+      "list": "div[class=\"resumeEditForm-item resumeEditForm-education\"]",
+      "add": "*:has(> *:has(> div[class=\"createFormSection-title\"]:has-text(\"Education\"))) *:has(> i[class*=\"addMore-plus\"])",
+      "fields": {
+        "school": "input[id*=\"school\"]",
+        "degree": {
+          "control": "div[id*=\"degree\"][class*=\"atsx-select\"]",
+          "picker": { "option": "div[class*=\"atsx-select-dropdown\"]:not([class*=\"atsx-select-dropdown-hidden\"]) li[class*=\"atsx-select-dropdown-menu-item\"]" }
+        },
+        "field": "input[id*=\"fieldOfStudy\"]",
+        "start": { "control": "div[class*=\"atsx-date-picker\"] div[class~=\"atsx-date-picker-period-month-label\"]", "date": "YYYY-MM" },
+        "end": { "control": "div[class*=\"atsx-date-picker\"] div[class~=\"atsx-date-picker-period-month-label\"]", "date": "YYYY-MM" }
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "div[class*=\"atsx-form-item\"]:not(:is(form:has(input[type=\"password\"]) *))",
+      "label": "label",
+      "control": "input[type=\"text\"], input[type=\"email\"], input[type=\"tel\"], textarea, select"
+    },
+    {
+      "box": "div[class*=\"atsx-form-item\"]:not(:is(form:has(input[type=\"password\"]) *))",
+      "label": "label",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]",
+      "choice_label": "label"
+    },
+    {
+      "box": "div[data-form-field-id]:not(:has(div[class*=\"ud__select\"]))",
+      "label": "div[class*=\"ud-formily-item-label\"] label",
+      "control": "textarea, input[type=\"text\"]"
+    },
+    {
+      "box": "div[data-form-field-id]:has(div[class*=\"ud__select\"])",
+      "label": "div[class*=\"ud-formily-item-label\"] label",
+      "control": "div[class*=\"ud__select\"] input[role=\"combobox\"]",
+      "picker": { "option": "div[class*=\"ud__select__dropdown\"]:not([class*=\"ud__select__dropdown-hidden\"]) div[class*=\"ud__select__list__item__content\"]" }
+    }
+  ],
+  "submit": "button[data-test=\"applyResumeBtn\"]",
+  "done": ["div[class*=\"applySuccess\"]"]
+}

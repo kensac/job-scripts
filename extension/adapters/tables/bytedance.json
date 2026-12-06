@@ -1,0 +1,97 @@
+{
+  "system": "bytedance",
+  "label": "ByteDance",
+  "pages": [
+    "https://jobs.bytedance.com/*/*/*/detail*",
+    "https://jobs.bytedance.com/*/*/*/apply*",
+    "https://jobs.bytedance.com/*/*/applied*",
+    "https://joinbytedance.com/search/*"
+  ],
+  "facts": [
+    { "fact": "resume", "control": "div[data-test=\"uploadResume\"] input[type=\"file\"]" },
+    { "fact": "full_name", "control": "input[data-test=\"nameInput\"], input[data-form-field-name=\"name\"]" },
+    {
+      "fact": "phone_country",
+      "control": "div[data-form-field-name=\"mobile\"]",
+      "picker": {
+        "option": "div[class*=\"ud__select__dropdown\"]:not([class*=\"ud__select__dropdown-hidden\"]) div[class*=\"ud__select__list__item__content\"], div[class*=\"ud__select__list__item__content\"]"
+      }
+    },
+    { "fact": "phone_digits", "control": "input[class*=\"atsx-phone-input\"], input[data-form-field-name=\"mobile\"]" },
+    { "fact": "email", "control": "input[data-test=\"emailInput\"], input[data-form-field-name=\"email\"]" },
+    {
+      "fact": "gender",
+      "control": "div[data-form-field-id]:has(label:has-text(\"What gender\"))",
+      "picker": {
+        "option": "div[class*=\"ud__select__dropdown\"]:not([class*=\"ud__select__dropdown-hidden\"]) div[class*=\"ud__select__list__item__content\"], div[class*=\"ud__select__list__item__content\"]"
+      }
+    },
+    {
+      "fact": "ethnicity",
+      "control": "div[data-form-field-id]:has(label:has-text(\"What is your race\"))",
+      "picker": {
+        "option": "div[class*=\"ud__select__dropdown\"]:not([class*=\"ud__select__dropdown-hidden\"]) div[class*=\"ud__select__list__item__content\"], div[class*=\"ud__select__list__item__content\"]"
+      }
+    },
+    {
+      "fact": "work_authorized",
+      "control": "div[data-form-field-id]:has(label:has-text(\"authoriz\")), div[data-form-field-id]:has(label:has-text(\"right to work\")), div[data-form-field-id]:has(div[class=\"ud-formily-item-label\"]:has-text(\"authoriz\")), div[data-form-field-id]:has(div[class=\"ud-formily-item-label\"]:has-text(\"right to work\"))",
+      "picker": {
+        "option": "div[class*=\"ud__select__dropdown\"]:not([class*=\"ud__select__dropdown-hidden\"]) div[class*=\"ud__select__list__item__content\"], div[class*=\"ud__select__list__item__content\"]"
+      }
+    },
+    {
+      "fact": "needs_sponsorship",
+      "control": "div[data-form-field-id]:has(label:has-text(\"sponsor\")), div[data-form-field-id]:has(div[class=\"ud-formily-item-label\"]:has-text(\"sponsor\"))",
+      "picker": {
+        "option": "div[class*=\"ud__select__dropdown\"]:not([class*=\"ud__select__dropdown-hidden\"]) div[class*=\"ud__select__list__item__content\"], div[class*=\"ud__select__list__item__content\"]"
+      }
+    }
+  ],
+  "entries": [
+    {
+      "fact": "experience",
+      "list": "div[class=\"resumeEditForm-item resumeEditForm-career\"], div[id*=\"career_list\"] div[class*=\"apply-form-array-card__\"]",
+      "add": "*:has(> *:has(> div[class=\"createFormSection-title\"]:has-text(\"Work Experience\"))) *:has(> i[class*=\"addMore-plus\"]), *:has(> *:has(> div[class=\"applyFormModuleWrapper-title\"]:has-text(\"Work Experience\"))) button[class*=\"ud__button\"]:has-text(\"Add\")",
+      "fields": {
+        "company": ["input[id*=\"company\"]", "input[data-form-field-name=\"company\"]"],
+        "title": ["input[id*=\"title\"]", "input[data-form-field-name=\"title\"]"],
+        "location": "input[id*=\"location\"]",
+        "description": ["textarea", "textarea[data-form-field-name=\"desc\"]"],
+        "current": "div[data-form-field-name=\"start_end_time\"] input",
+        "start": { "control": "div[data-form-field-name=\"start_end_time\"] input", "date": "YYYY-MM" },
+        "end": { "control": "div[data-form-field-name=\"start_end_time\"] input", "date": "YYYY-MM" }
+      }
+    },
+    {
+      "fact": "education",
+      "list": "div[class=\"resumeEditForm-item resumeEditForm-education\"], div[id*=\"education_list\"] div[class*=\"apply-form-array-card__\"]",
+      "add": "*:has(> *:has(> div[class=\"createFormSection-title\"]:has-text(\"Education\"))) *:has(> i[class*=\"addMore-plus\"]), div[id*=\"education_list\"] button:has-text(\"Add\")",
+      "fields": {
+        "school": "input[id*=\"school\"], input[data-form-field-id=\"school\"]",
+        "degree": [
+          "input[id*=\"degree\"]",
+          {
+            "control": "div[data-form-field-name=\"degree\"]",
+            "picker": {
+              "option": "div[class*=\"ud__select__dropdown\"]:not([class*=\"ud__select__dropdown-hidden\"]) div[class*=\"ud__select__list__item__content\"], div[class*=\"ud__select__list__item__content\"]"
+            }
+          }
+        ],
+        "field": ["input[id*=\"fieldOfStudy\"]", "div[data-form-field-name=\"field_of_study\"] input"],
+        "start": { "control": "div[data-form-field-name=\"start_end_time\"] input", "date": "YYYY-MM" },
+        "end": { "control": "div[data-form-field-name=\"start_end_time\"] input", "date": "YYYY-MM" }
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "div[class*=\"atsx-form-item\"]",
+      "label": "label",
+      "control": "input[type=\"text\"], input[type=\"email\"], input[type=\"tel\"], textarea, select, div[class*=\"atsx-select\"]"
+    },
+    { "box": "div[class*=\"atsx-form-item\"]", "label": "label", "choices": "input[type=\"radio\"], input[type=\"checkbox\"]", "choice_label": "label" }
+  ],
+  "submit": "button[data-test=\"applyResumeBtn\"]",
+  "done": ["div[class*=\"applySuccess\"]"]
+}
