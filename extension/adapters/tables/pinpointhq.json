@@ -1,0 +1,88 @@
+{
+  "system": "pinpointhq",
+  "label": "Pinpoint",
+  "pages": [
+    "https://*.pinpointhq.com/*postings/*"
+  ],
+  "form": "form#application-form",
+  "apply": "a[href$=\"/applications/new\"]",
+  "facts": [
+    {
+      "fact": "first_name",
+      "control": "input[name=\"application_form[application][first_name]\"]"
+    },
+    {
+      "fact": "last_name",
+      "control": "input[name=\"application_form[application][last_name]\"]"
+    },
+    {
+      "fact": "preferred_name",
+      "control": "input[name=\"application_form[application][preferred_name]\"]"
+    },
+    {
+      "fact": "email",
+      "control": "input[name=\"application_form[application][email]\"]"
+    },
+    {
+      "fact": "phone",
+      "control": "input[type=\"tel\"][name=\"application_form[application][phone]\"]"
+    },
+    {
+      "fact": "linkedin",
+      "control": "input[name=\"application_form[application][linkedin_url]\"]"
+    },
+    {
+      "fact": "resume",
+      "control": "input[type=\"file\"][name=\"application_form[application][cv]\"]"
+    },
+    {
+      "fact": "country",
+      "control": "#address-country .react-select__control",
+      "picker": {
+        "option": ".react-select__option",
+        "empty": ".react-select__placeholder"
+      }
+    },
+    {
+      "fact": "address",
+      "control": "input[name=\"application_form[application][address1]\"]"
+    },
+    {
+      "fact": "city",
+      "control": "input[name=\"application_form[application][address2]\"]"
+    },
+    {
+      "fact": "postal_code",
+      "control": "input[name=\"application_form[application][postcode]\"]"
+    },
+    {
+      "fact": "consent",
+      "control": "input[type=\"checkbox\"][name=\"application[process_information]\"]"
+    }
+  ],
+  "questions": [
+    {
+      "box": ":is(div, fieldset):has(> label.external-form__label):not(#application-fieldset-job-preferences *)",
+      "label": ":scope > label.external-form__label",
+      "control": ".react-select__control",
+      "picker": {
+        "option": ".react-select__option",
+        "empty": ".react-select__placeholder"
+      },
+      "required": ":scope > label.external-form__label--required, :scope > label > .external-form__label--required"
+    },
+    {
+      "box": ":is(div, fieldset):has(> label.external-form__label):not(#application-fieldset-job-preferences *)",
+      "label": ":scope > label.external-form__label",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]",
+      "required": ":scope > label.external-form__label--required, :scope > label > .external-form__label--required"
+    },
+    {
+      "box": ":is(div, fieldset):has(> label.external-form__label):not(#application-fieldset-job-preferences *)",
+      "label": ":scope > label.external-form__label",
+      "control": "textarea, input[type=\"text\"]:not([role=\"combobox\"]), input[type=\"number\"], input[type=\"file\"]",
+      "required": ":scope > label.external-form__label--required, :scope > label > .external-form__label--required"
+    }
+  ],
+  "submit": "form#application-form button[type=\"submit\"]"
+}
