@@ -26,7 +26,7 @@ import secrets
 import sys
 
 from api import db
-from api.accounts import access_tokens, passwords, sessions
+from api.accounts import passwords
 
 logger = logging.getLogger(__name__)
 
@@ -46,20 +46,18 @@ def reset(user_id: int, *, keep_session_id: int | None = None) -> str | None:
     it: the administrator hands the password to its owner, and an account
     left awaiting a link the instance can no longer mail could never sign
     in."""
+    identity = db.query_one(
+        "SELECT id FROM user_identities WHERE user_id = %s AND kind = 'password'", (user_id,)
+    )
+    if identity is None:
+        return None
     password = secrets.token_urlsafe(_GENERATED_BYTES)
-    hashed = passwords.hash_password(password)
-    with db.transaction():
-        row = db.query_one(
-            "UPDATE user_identities SET password_hash = %s, "
-            "email_verified_at = COALESCE(email_verified_at, now()), "
-            "password_reset_at = now() "
-            "WHERE user_id = %s AND kind = 'password' RETURNING id",
-            (hashed, user_id),
-        )
-        if row is None:
-            return None
-        sessions.revoke_others(user_id, keep_session_id=keep_session_id)
-        access_tokens.revoke_all(user_id)
+    passwords.replace(
+        identity["id"],
+        passwords.hash_password(password),
+        keep_session_id=keep_session_id,
+        reset=True,
+    )
     return password
 
 

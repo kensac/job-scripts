@@ -9,13 +9,15 @@ answers "check your email" either way, and without mail it says so.
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import BaseModel, Field
 
 from api import auth, db, mail
-from api.accounts import access_tokens, attempts, mail_links, passwords, reset_password, sessions
+from api.accounts import attempts, mail_links, passwords, reset_password, sessions
 from api.accounts import users as accounts
 from api.auth import AuthedUser, require_user
 from api.models import Ok
@@ -23,6 +25,7 @@ from api.problem import SIGN_IN_REFUSALS, refuse
 from api.routers.auth_routes.shapes import CurrentSession, address, start_session
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 _EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
@@ -90,6 +93,23 @@ def _password_identity(email: str) -> dict | None:
         "FROM user_identities i WHERE kind = 'password' AND issuer = '' AND subject = %s",
         (email,),
     )
+
+
+def _mail_link(
+    email: str,
+    identity_id: int,
+    purpose: mail_links.Purpose,
+    send: Callable[[str, str], None],
+) -> None:
+    """Issue a link and mail it once the response is sent, for a route that
+    answers the same whether or not the address has an account. Sent within
+    the request, the relay's round trip would slow only the answer for an
+    address that has one, and a relay failure would turn only that answer
+    into a 500."""
+    try:
+        send(email, mail_links.issue(identity_id, purpose))
+    except Exception:
+        logger.exception("mailing a %s link failed", purpose)
 
 
 def _require_password_sign_in(user_id: int) -> None:
@@ -207,18 +227,18 @@ def change_password(
     if not passwords.verify(identity["password_hash"], body.current_password):
         raise refuse(401, "INVALID_CREDENTIALS", "the current password is wrong")
     attempts.succeeded(attempt)
-    db.execute(
-        "UPDATE user_identities SET password_hash = %s WHERE id = %s",
-        (passwords.hash_password(body.new_password), identity["id"]),
-    )
     current: sessions.SessionUser | None = getattr(request.state, "session", None)
-    sessions.revoke_others(user.id, keep_session_id=current.session_id if current else None)
-    access_tokens.revoke_all(user.id)
+    passwords.replace(
+        identity["id"],
+        passwords.hash_password(body.new_password),
+        keep_session_id=current.session_id if current else None,
+        reset=False,
+    )
     return Ok()
 
 
 @router.post("/auth/password-reset", status_code=202, responses=SIGN_IN_REFUSALS)
-def request_password_reset(body: EmailBody, request: Request) -> Ok:
+def request_password_reset(body: EmailBody, request: Request, background: BackgroundTasks) -> Ok:
     """Mail a reset link if the address has a password account. Answers the
     same either way. Without mail there is no way to prove the address, and
     this says how an administrator resets the password instead
@@ -237,7 +257,7 @@ def request_password_reset(body: EmailBody, request: Request) -> Ok:
     attempts.succeeded(attempts.begin("password_reset", email, where))
     identity = _password_identity(email)
     if identity is not None:
-        mail.send_password_reset(email, mail_links.issue(identity["id"], "reset"))
+        background.add_task(_mail_link, email, identity["id"], "reset", mail.send_password_reset)
     return Ok()
 
 
@@ -247,23 +267,17 @@ def confirm_password_reset(body: ResetConfirmBody, request: Request) -> Ok:
     address, every session of the account ends, and earlier failed sign-ins
     stop counting toward its limit (api.accounts.attempts)."""
     auth.refuse_cross_site(request)
-    identity_id = mail_links.redeem(body.token, "reset")
-    if identity_id is None:
-        raise refuse(400, "LINK_INVALID", "this link has expired or was already used")
-    row = db.query_one(
-        "UPDATE user_identities SET password_hash = %s, "
-        "email_verified_at = COALESCE(email_verified_at, now()), password_reset_at = now() "
-        "WHERE id = %s RETURNING user_id",
-        (passwords.hash_password(body.new_password), identity_id),
-    )
-    assert row is not None
-    sessions.revoke_others(row["user_id"], keep_session_id=None)
-    access_tokens.revoke_all(row["user_id"])
+    hashed = passwords.hash_password(body.new_password)
+    with db.transaction():
+        identity_id = mail_links.redeem(body.token, "reset")
+        if identity_id is None:
+            raise refuse(400, "LINK_INVALID", "this link has expired or was already used")
+        passwords.replace(identity_id, hashed, keep_session_id=None, reset=True)
     return Ok()
 
 
 @router.post("/auth/verify-email/resend", status_code=202, responses=SIGN_IN_REFUSALS)
-def resend_verification(body: EmailBody, request: Request) -> Ok:
+def resend_verification(body: EmailBody, request: Request, background: BackgroundTasks) -> Ok:
     """Mail a fresh verification link to an account still awaiting one.
     Answers the same whether or not there is such an account."""
     if not mail_links.available():
@@ -273,7 +287,9 @@ def resend_verification(body: EmailBody, request: Request) -> Ok:
     attempts.succeeded(attempts.begin("password_reset", email, address(request)))
     identity = _password_identity(email)
     if identity is not None and identity["awaiting_verification"]:
-        mail.send_email_verification(email, mail_links.issue(identity["id"], "verify"))
+        background.add_task(
+            _mail_link, email, identity["id"], "verify", mail.send_email_verification
+        )
     return Ok()
 
 

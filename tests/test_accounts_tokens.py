@@ -109,3 +109,26 @@ def test_a_password_change_revokes_every_token_and_a_token_cannot_make_one(clien
     assert client.post("/v1/auth/password", json=body, headers=csrf).status_code == 200
     client.cookies.clear()
     assert client.get("/v1/auth/session", headers=bearer).status_code == 401
+
+
+def test_a_token_cannot_remove_a_way_of_signing_in(client, f):
+    csrf = _browser(client, f, [])
+    user_id = db.query_one("SELECT id FROM users")["id"]
+    db.execute(
+        "INSERT INTO user_identities (user_id, kind, subject, password_hash) "
+        "VALUES (%s, 'password', 't@example.test', %s)",
+        (user_id, passwords.hash_password("the password")),
+    )
+    provider = db.query_one(
+        "INSERT INTO user_identities (user_id, kind, issuer, subject) "
+        "VALUES (%s, 'oidc', 'https://idp.example.test', 'person') RETURNING id",
+        (user_id,),
+    )
+    minted = _mint(client, csrf)
+    client.cookies.clear()
+    bearer = {"Authorization": f"Bearer {minted['token']}"}
+    resp = client.delete(f"/v1/auth/identities/{provider['id']}", headers=bearer)
+    assert resp.status_code == 403
+    assert resp.json()["detail"]["code"] == "TOKEN_NOT_ALLOWED"
+    left = db.query_one("SELECT count(*) AS n FROM user_identities WHERE user_id = %s", (user_id,))
+    assert left["n"] == 2

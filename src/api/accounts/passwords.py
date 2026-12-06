@@ -1,5 +1,7 @@
-"""Password hashing: argon2id through argon2-cffi, at its RFC 9106 low-memory
-profile (64 MiB, 3 passes, 4 lanes), which is the library's default.
+"""Password hashing, and replacing a stored password.
+
+Hashing is argon2id through argon2-cffi, at its RFC 9106 low-memory profile
+(64 MiB, 3 passes, 4 lanes), which is the library's default.
 
 `verify` always runs one argon2 verification, against a hash of a random
 password when the account does not exist, so a failed sign-in takes the same
@@ -13,6 +15,9 @@ from functools import cache
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+
+from api import db
+from api.accounts import access_tokens, sessions
 
 _hasher = PasswordHasher()
 
@@ -43,3 +48,32 @@ def verify(stored_hash: str | None, password: str) -> bool:
 def needs_rehash(stored_hash: str) -> bool:
     """True once the library's parameters have moved past the stored hash's."""
     return _hasher.check_needs_rehash(stored_hash)
+
+
+def replace(
+    identity_id: int, password_hash: str, *, keep_session_id: int | None, reset: bool
+) -> int:
+    """Store a new password hash on this password identity and end every
+    session of its person but `keep_session_id`, and every access token:
+    whoever held the old password may hold either. One transaction, so a
+    password changed because it leaked never stands while the leak's sessions
+    live on. Called inside a transaction that redeemed a mailed link, a
+    failure here leaves the link unused too.
+
+    `reset`, for a followed reset link or an administrator's reset: the
+    address counts as verified, and earlier failed sign-ins stop counting
+    toward the account's limit (api.accounts.attempts). The person's id."""
+    with db.transaction():
+        row = db.query_one(
+            "UPDATE user_identities SET password_hash = %(hash)s, "
+            "email_verified_at = CASE WHEN %(reset)s THEN COALESCE(email_verified_at, now()) "
+            "ELSE email_verified_at END, "
+            "password_reset_at = CASE WHEN %(reset)s THEN now() ELSE password_reset_at END "
+            "WHERE id = %(id)s AND kind = 'password' RETURNING user_id",
+            {"hash": password_hash, "reset": reset, "id": identity_id},
+        )
+        if row is None:
+            raise LookupError(f"no password identity {identity_id}")
+        sessions.revoke_others(row["user_id"], keep_session_id=keep_session_id)
+        access_tokens.revoke_all(row["user_id"])
+    return row["user_id"]
