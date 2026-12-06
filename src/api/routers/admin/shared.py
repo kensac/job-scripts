@@ -14,7 +14,7 @@ from typing import Any
 from fastapi import Depends
 
 from api import db
-from api.auth import AuthedUser, is_admin, require_user
+from api.auth import AuthedUser, administers, require_user
 from api.problem import refuse
 
 
@@ -25,7 +25,11 @@ def count_of(sql: str, params: Any = None) -> int:
 
 
 def require_admin(user: AuthedUser = Depends(require_user)) -> AuthedUser:
-    if not is_admin(user.groups):
+    """An administrator, signed in through the proxy or a session. A personal
+    access token never administers, whoever minted it."""
+    if user.via == "token":
+        raise refuse(403, "TOKEN_NOT_ALLOWED", "administration needs a signed-in session")
+    if not administers(user):
         raise refuse(403, "FORBIDDEN", "admin group required")
     return user
 

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import budget, model_calls, user_settings
-from api.auth import AuthedUser, is_admin, require_user
+from api.auth import AuthedUser, administers, require_user
 from api.routers.users_routes.settings import MAX_AGE_CAP_DAYS
 
 router = APIRouter()
@@ -95,7 +95,7 @@ def _grants(user: AuthedUser) -> Grants:
         owner_key_models=budget.owner_allowed_models(user.groups) if ent.owner_key else [],
         limits=GrantLimits(
             enabled_filters=1,
-            max_age_days=None if is_admin(user.groups) else MAX_AGE_CAP_DAYS,
+            max_age_days=None if administers(user) else MAX_AGE_CAP_DAYS,
         ),
     )
 

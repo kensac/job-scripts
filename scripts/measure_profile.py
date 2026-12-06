@@ -78,6 +78,8 @@ IDENTIFYING = frozenset(
         "auth_attempts.email",
         "auth_attempts.address",
         "account_tokens.token_hash",
+        "access_tokens.name",
+        "access_tokens.token_hash",
         "user_settings.digest_token",
         "user_settings.api_key_enc",
         "user_settings.prefs",

@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
 from api import auth, db, mail
-from api.accounts import attempts, mail_links, passwords, sessions
+from api.accounts import access_tokens, attempts, mail_links, passwords, sessions
 from api.accounts import users as accounts
 from api.auth import AuthedUser, require_user
 from api.models import Ok
@@ -161,7 +161,11 @@ def change_password(
     body: PasswordChangeBody, request: Request, user: AuthedUser = Depends(require_user)
 ) -> Ok:
     """Change the signed-in person's password. Every other session of theirs
-    ends, so a change made because the password leaked shuts the leak."""
+    ends, and every access token, so a change made because the password
+    leaked shuts the leak. A token cannot change it: that would turn a
+    device's credential into the account's."""
+    if user.via == "token":
+        raise refuse(403, "TOKEN_NOT_ALLOWED", "change the password from a signed-in browser")
     identity = db.query_one(
         "SELECT id, subject, password_hash FROM user_identities "
         "WHERE user_id = %s AND kind = 'password'",
@@ -180,6 +184,7 @@ def change_password(
     )
     current: sessions.SessionUser | None = getattr(request.state, "session", None)
     sessions.revoke_others(user.id, keep_session_id=current.session_id if current else None)
+    access_tokens.revoke_all(user.id)
     return Ok()
 
 
@@ -216,6 +221,7 @@ def confirm_password_reset(body: ResetConfirmBody, request: Request) -> Ok:
     )
     assert row is not None
     sessions.revoke_others(row["user_id"], keep_session_id=None)
+    access_tokens.revoke_all(row["user_id"])
     return Ok()
 
 

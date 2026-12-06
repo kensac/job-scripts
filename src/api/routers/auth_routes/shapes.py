@@ -39,7 +39,7 @@ def signed_in_user(user: AuthedUser) -> SignedInUser:
         email=user.email,
         name=user.name,
         groups=user.groups,
-        is_admin=auth.is_admin(user.groups),
+        is_admin=auth.administers(user),
     )
 
 
@@ -59,7 +59,12 @@ def start_session(request: Request, response: Response, user_id: int) -> Current
     found = sessions.resolve(issued.token)
     assert found is not None
     user = AuthedUser(
-        id=found.user_id, sub=found.sub, email=found.email, name=found.name, groups=found.groups
+        id=found.user_id,
+        sub=found.sub,
+        email=found.email,
+        name=found.name,
+        groups=found.groups,
+        via="session",
     )
     return CurrentSession(
         user=signed_in_user(user),

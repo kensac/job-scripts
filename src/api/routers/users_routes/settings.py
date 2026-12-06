@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import ai, budget, clearance_check, crypto, db, user_settings
-from api.auth import AuthedUser, is_admin, require_service, require_user
+from api.auth import AuthedUser, administers, require_service, require_user
 from api.board import visibility
 from api.models import ApiKeyPut, Criteria, Ok, SettingsPut
 from api.problem import refuse
@@ -142,7 +142,7 @@ MAX_AGE_CAP_DAYS = 30
 
 @router.put("/user/settings")
 def put_settings(body: SettingsPut, user: AuthedUser = Depends(require_user)) -> UserSettingsSaved:
-    if body.criteria is not None and not is_admin(user.groups):
+    if body.criteria is not None and not administers(user):
         if (body.criteria.max_age_days or 0) > MAX_AGE_CAP_DAYS:
             raise refuse(
                 400,
