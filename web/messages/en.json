@@ -105,6 +105,60 @@
     "TOO_MANY_ATTEMPTS": "Too many attempts. Wait a few minutes and try again.",
     "unknown": "Something went wrong. Try again."
   },
+  "Imap": {
+    "account": "{username} on {host}",
+    "cancel": "Cancel",
+    "connect": "Connect a mailbox",
+    "connected": "Mailbox connected. The first sync has started.",
+    "connecting": "Connecting",
+    "description": "Any other mailbox, read over IMAP with an app password from your mail provider. Read-only; it never sends, moves or deletes mail.",
+    "disconnect": "Disconnect",
+    "disconnectConfirm": "Disconnect?",
+    "disconnectFailed": "Could not disconnect the mailbox.",
+    "failed": "Could not check the mailbox.",
+    "field": {
+      "host": "Server",
+      "password": "App password",
+      "port": "Port",
+      "security": "Encryption",
+      "username": "Username"
+    },
+    "hint": {
+      "host": "Your provider's IMAP server name, as its help pages give it.",
+      "password": "Made in your mail provider's security settings. Your normal password usually does not work."
+    },
+    "loadFailed": "Could not load your IMAP mailbox; try a refresh.",
+    "refusal": {
+      "IMAP_AUTH_FAILED": "The server refused the username or app password.",
+      "IMAP_FOLDER_MISSING": "A folder to read is not on this server.",
+      "IMAP_HOST_REFUSED": "This server name cannot be used.",
+      "IMAP_TLS_UNAVAILABLE": "The server would not start an encrypted connection in this mode; try the other encryption or its port.",
+      "IMAP_UNREACHABLE": "The server could not be reached; check the server name and port."
+    },
+    "refusalDetail": "{lead} ({detail})",
+    "replace": "Replace",
+    "save": "Connect",
+    "security": {
+      "starttls": "STARTTLS (usually port 143)",
+      "tls": "TLS (usually port 993)"
+    },
+    "serverSaid": "Mail is not being read: {error}",
+    "since": "since {date}",
+    "state": {
+      "auth_failed": "login refused",
+      "backfilling": "reading older mail",
+      "folder_failed": "folder failing",
+      "not_connected": "not connected",
+      "ok": "connected",
+      "pending": "waiting for first sync",
+      "resyncing": "resyncing",
+      "unreachable": "unreachable"
+    },
+    "test": "Test connection",
+    "testPassed": "Signed in. The server lists {count, plural, one {# folder} other {# folders}}; reading {folders}.",
+    "testing": "Testing",
+    "title": "IMAP mailbox"
+  },
   "Meta": {
     "title": "Job Tracker"
   },

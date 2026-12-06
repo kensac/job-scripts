@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Plus, X } from 'lucide-react'
+import { toast } from 'sonner'
 import {
   Band,
   BandSkeleton,
   Btn,
   EmptyText,
+  Input,
   Ledger,
   LedgerHead,
   LoadState,
@@ -22,8 +24,13 @@ import {
   Th,
   Tr,
 } from '@/app/admin/ui/kit'
-import { fmtDateTime, fmtInt, humanize } from '@/app/admin/lib/format'
-import type { AdminUserDetail } from '@/app/admin/lib/api'
+import {
+  errorMessage,
+  fmtDateTime,
+  fmtInt,
+  humanize,
+} from '@/app/admin/lib/format'
+import type { AdminUserDetail, StoredGroups } from '@/app/admin/lib/api'
 import { SpendSparkline } from './spend-sparkline'
 import { BASE_PATH } from '@/lib/base-path'
 
@@ -59,8 +66,154 @@ function BudgetTag({
         : `${fmtInt(budget.spent_this_week)} / ${fmtInt(cap)} tokens this wk`}
       {grantedBy.length > 0
         ? ` · via ${grantedBy.map((g) => g.group_name).join(', ')}`
-        : ''}
+        : budget.by_default
+          ? ' · instance default'
+          : ''}
     </Tag>
+  )
+}
+
+/** What will replace an edit, said in words: the proxy at the person's
+ *  next request, or a sign-in provider at their next sign-in. */
+function overwrittenText(by: string[]): string {
+  const names = by.map((b) =>
+    b === 'proxy' ? 'the trusted proxy (next request)' : `${b} (next sign-in)`,
+  )
+  return `Their identity provider sets these groups, so this edit lasts until ${names.join(' or ')} sends them again.`
+}
+
+/**
+ * The groups stored for a person: administration, group budgets and board
+ * access all read them. Built-in accounts start in none, and this is the
+ * one screen that sets them; a proxy or sign-in provider that sends groups
+ * replaces an edit here, which the save says.
+ */
+function GroupsPanel({
+  id,
+  groups,
+  onSaved,
+}: {
+  id: number
+  groups: string[]
+  onSaved: () => void
+}) {
+  const [draft, setDraft] = useState<string[]>(groups)
+  const [adding, setAdding] = useState('')
+  const [known, setKnown] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [overwrittenBy, setOverwrittenBy] = useState<string[]>([])
+
+  useEffect(() => setDraft(groups), [groups])
+
+  // Budgeted groups as suggestions; a failure only loses the suggestions.
+  useEffect(() => {
+    fetch(`${BASE_PATH}/admin/api/group-budgets`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { groups?: Array<{ group_name: string }> } | null) =>
+        setKnown((d?.groups ?? []).map((g) => g.group_name)),
+      )
+      .catch(() => setKnown([]))
+  }, [])
+
+  const add = useCallback(() => {
+    const name = adding.trim()
+    if (name && !draft.includes(name)) setDraft([...draft, name].sort())
+    setAdding('')
+  }, [adding, draft])
+
+  const changed =
+    draft.length !== groups.length || draft.some((g) => !groups.includes(g))
+
+  const save = useCallback(() => {
+    setBusy(true)
+    fetch(`${BASE_PATH}/admin/api/users/${id}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ groups: draft }),
+    })
+      .then(async (r) => {
+        if (r.ok) return (await r.json()) as StoredGroups
+        const payload = (await r.json().catch(() => null)) as unknown
+        throw new Error(errorMessage(payload) ?? `could not save (${r.status})`)
+      })
+      .then((stored) => {
+        setOverwrittenBy(stored.overwritten_by ?? [])
+        toast.success('Groups saved.')
+        onSaved()
+      })
+      .catch((e: Error) => toast.error(e.message || 'could not save'))
+      .finally(() => setBusy(false))
+  }, [draft, id, onSaved])
+
+  const listId = `user-${id}-known-groups`
+  return (
+    <Panel>
+      <PanelHead title="Groups" className="mb-2" />
+      <div className="flex flex-wrap items-center gap-1.5">
+        {draft.length === 0 && (
+          <span className="text-xs text-[var(--x-slate)]">In no group.</span>
+        )}
+        {draft.map((g) => (
+          <span key={g} className="inline-flex items-center gap-0.5">
+            <Tag tone="quiet">{g}</Tag>
+            <button
+              type="button"
+              aria-label={`Remove ${g}`}
+              className="text-[var(--x-slate)] hover:text-[var(--x-ink)]"
+              onClick={() => setDraft(draft.filter((x) => x !== g))}
+            >
+              <X className="h-3 w-3" strokeWidth={1.5} />
+            </button>
+          </span>
+        ))}
+      </div>
+      <form
+        className="mt-3 flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          add()
+        }}
+      >
+        <Input
+          aria-label="Group to add"
+          placeholder="Group name"
+          list={listId}
+          value={adding}
+          maxLength={200}
+          onChange={(e) => setAdding(e.target.value)}
+          className="w-48"
+        />
+        <datalist id={listId}>
+          {known
+            .filter((k) => !draft.includes(k))
+            .map((k) => (
+              <option key={k} value={k} />
+            ))}
+        </datalist>
+        <Btn type="submit" variant="outline" disabled={!adding.trim()}>
+          <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+          Add
+        </Btn>
+        <Btn
+          type="button"
+          variant="primary"
+          disabled={!changed || busy}
+          onClick={save}
+        >
+          {busy ? 'Saving' : 'Save groups'}
+        </Btn>
+        {changed && !busy && (
+          <Btn type="button" variant="ghost" onClick={() => setDraft(groups)}>
+            Undo
+          </Btn>
+        )}
+      </form>
+      {overwrittenBy.length > 0 && (
+        <p className="mt-2 text-xs text-[var(--x-slate)]">
+          {overwrittenText(overwrittenBy)}
+        </p>
+      )}
+    </Panel>
   )
 }
 
@@ -84,16 +237,42 @@ export function UserDetail({ id, onBack }: { id: number; onBack: () => void }) {
   const [failed, setFailed] = useState(false)
   const [allSourceTags, setAllSourceTags] = useState(false)
 
+  // The person on screen. A response for anyone else, from a quick switch
+  // between people or a reload after a save, is dropped rather than shown
+  // under this id.
+  const shown = useRef(id)
   useEffect(() => {
+    shown.current = id
+  }, [id])
+
+  const load = useCallback(
+    (signal?: AbortSignal) => {
+      const forId = id
+      const current = () => !signal?.aborted && shown.current === forId
+      fetch(`${BASE_PATH}/admin/api/users/${forId}`, {
+        cache: 'no-store',
+        signal,
+      })
+        .then((r) =>
+          r.ok ? r.json() : Promise.reject(new Error(String(r.status))),
+        )
+        .then((d: AdminUserDetail) => {
+          if (current()) setDetail(d)
+        })
+        .catch(() => {
+          if (current()) setFailed(true)
+        })
+    },
+    [id],
+  )
+
+  useEffect(() => {
+    const request = new AbortController()
     setDetail(null)
     setFailed(false)
-    fetch(`${BASE_PATH}/admin/api/users/${id}`, { cache: 'no-store' })
-      .then((r) =>
-        r.ok ? r.json() : Promise.reject(new Error(String(r.status))),
-      )
-      .then(setDetail)
-      .catch(() => setFailed(true))
-  }, [id])
+    load(request.signal)
+    return () => request.abort()
+  }, [load])
 
   const spend30d = useMemo(
     () => (detail?.spend_by_day ?? []).reduce((a, r) => a + r.tokens, 0),
@@ -266,6 +445,12 @@ export function UserDetail({ id, onBack }: { id: number; onBack: () => void }) {
             </div>
 
             <div className="space-y-4">
+              <GroupsPanel
+                id={detail.user.id}
+                groups={detail.user.groups}
+                onSaved={() => load()}
+              />
+
               <Panel flush>
                 <PanelHead title="Board breakdown" flush />
                 {detail.board.length === 0 ? (

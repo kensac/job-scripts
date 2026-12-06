@@ -19,6 +19,7 @@ import {
 } from '@/lib/jobs/tracker/client'
 import type { TrackerSettings } from '@/lib/jobs/tracker/types'
 import { GmailConnection } from '../settings/gmail-connection'
+import { ImapConnection } from './imap-connection'
 import { AccountPanel } from './account-panel'
 import { SettingRow } from '../../components/setting-row'
 
@@ -228,6 +229,7 @@ export default function PreferencesPage() {
               <PanelHead title="Mail" />
               <div className="mt-3">
                 <GmailConnection />
+                <ImapConnection />
                 <SettingRow
                   title="Daily digest"
                   description="One email a morning with new postings that passed your filters, only when there are some. Every email has a one-click unsubscribe."
