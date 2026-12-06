@@ -524,7 +524,7 @@ export function createTableAdapter(bundled, context) {
       // what it takes, so the field says so too.
       const label = spec.fact === "resume" ? "Resume" : labelOf(el) || spec.fact.replace(/_/g, " ");
       if (spec.picker?.empty && !drawn.has(el)) drawn.set(el, textOf(el));
-      out.push({ key, label, kind, required: required(el), options: el.tagName === "SELECT" ? [...el.options].map((o) => clean(o.text)).filter(Boolean) : [], fact: spec.fact, _el: el, _control: spec.control, _picker: spec.picker || null, _shown: spec.shown || null, _busy: spec.busy || null, _confirm: spec.confirm || null });
+      out.push({ key, label, kind, required: required(el), options: el.tagName === "SELECT" ? [...el.options].map((o) => clean(o.text)).filter(Boolean) : [], fact: spec.fact, _el: el, _control: spec.control, _picker: spec.picker || null, _shown: spec.shown || null, _busy: spec.busy || null, _confirm: spec.confirm || null, _empty: spec.empty || null });
     }
     for (const spec of table.entries || []) {
       const add = selectFirst(spec.add, scope, true);
@@ -781,6 +781,9 @@ export function createTableAdapter(bundled, context) {
       const text = textOf(el);
       return /[\p{L}\p{N}]/u.test(text) ? text : "";
     }
+    // A box the page draws with words that are no answer (TriNet's salary
+    // box opens on "$ 0", or "$ 0.00" when the pay is per hour, 2026-12-06).
+    if (field._empty && [field._empty.text].flat().some((t) => clean(t).toLowerCase() === clean(el.value).toLowerCase())) return "";
     // A phone box the page draws with its dialing code already in it
     // holds no number yet (Recruitee's "+1", 2026-12-06).
     if (el.type === "tel" && /^\+\d{1,4}$/.test(el.value.trim())) return "";

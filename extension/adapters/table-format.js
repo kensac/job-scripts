@@ -27,7 +27,7 @@
 //              Submit, and never a link to another url, which ends the fill
 //   apply      the posting page's button to the form, which may be a link
 //              to another url: offered to the person, never pressed by a fill
-//   facts      [{fact, control, picker, shown, busy, confirm}]: the control that takes a
+//   facts      [{fact, control, picker, shown, busy, confirm, empty}]: the control that takes a
 //              profile fact; a fact may take more than one control (an email
 //              and its confirmation); `shown` is where the page shows the
 //              value when the control does not (a drop zone that lists the
@@ -36,7 +36,10 @@
 //              read into the form), which the fill waits out; `confirm` is
 //              a button the page shows once the control has a file, which
 //              the fill presses before the page takes it (a consent to its
-//              privacy statement). A fact answered by
+//              privacy statement); `empty` is {text}, the words (one
+//              or a list) a box the page draws with a value shows while it
+//              holds no answer (a salary box that opens on "$ 0"). A fact
+//              answered by
 //              picking one of several radio or checkbox inputs names them
 //              as `choices` instead of a control, with `choice_label` as
 //              for a question
@@ -116,7 +119,8 @@ export function tableProblems(table) {
     need(isText(p?.option) && (p.label === undefined || isText(p.label)) && (p.chosen === undefined || isText(p.chosen)) && (p.empty === undefined || isText(p.empty) || (isText(p.empty?.text) && Object.keys(p.empty).length === 1)) && (p.keyboard === undefined || typeof p.keyboard === "boolean") && (p.search === undefined || typeof p.search === "boolean"), `${what} picker names its option`);
   };
   need(Array.isArray(table.facts), "facts is a list");
-  for (const f of table.facts || []) only(f, ["fact", "control", "choices", "choice_label", "picker", "shown", "busy", "confirm"], `fact ${f?.fact}`);
+  for (const f of table.facts || []) only(f, ["fact", "control", "choices", "choice_label", "picker", "shown", "busy", "confirm", "empty"], `fact ${f?.fact}`);
+  for (const f of table.facts || []) need(f?.empty === undefined || (!f.picker && !f.choices && Object.keys(f.empty || {}).length === 1 && (isText(f.empty?.text) || isTexts(f.empty?.text))), `fact ${f?.fact} empty is {text} for a box`);
   for (const f of table.facts || []) need(f?.choice_label === undefined || (isText(f.choice_label) && isText(f.choices)), `fact ${f?.fact} choice_label names a choice's label`);
   for (const f of table.facts || []) need(f?.shown === undefined || isText(f.shown), `fact ${f?.fact} shown is a selector`);
   for (const f of table.facts || []) need(f?.busy === undefined || isText(f.busy), `fact ${f?.fact} busy is a selector`);
