@@ -30,8 +30,8 @@ test("an instance URL has one form: origin and base path, no trailing slash", ()
 });
 
 test("every route hangs off the instance URL", () => {
-  assert.equal(apiRoot("https://tracker.example/app"), "https://tracker.example/app/api/");
-  assert.equal(extensionRoute("https://tracker.example/app", "config"), "https://tracker.example/app/api/extension/config");
+  assert.equal(apiRoot("https://tracker.example/app"), "https://tracker.example/app/api/v1/");
+  assert.equal(extensionRoute("https://tracker.example/app", "config"), "https://tracker.example/app/api/v1/extension/config");
   assert.equal(setupPage("https://tracker.example/app"), "https://tracker.example/app/extension");
 });
 

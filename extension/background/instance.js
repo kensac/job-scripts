@@ -14,10 +14,12 @@
 // pairing existed: it rides the site's session cookie. Pairing replaces it.
 // With neither, the extension is unconnected and calls nowhere.
 //
-// Every route hangs off the URL: the API at `<url>/api/`, its public feature
-// switches and recipes under `<url>/api/extension/`, and the setup page,
-// where a person pairs and where a revoked token sends them, at
-// `<url>/extension`.
+// Every route hangs off the URL. The web app serves the API from its own
+// origin, `<url>/api/<path>` forwarding unchanged to the API's `/<path>`
+// (web/app/api/[...path]/route.ts), and the API mounts every route under
+// `/v1`. So the API is `<url>/api/v1/`, its public feature switches and
+// recipes are under `<url>/api/v1/extension/`, and the setup page, where a
+// person pairs and where a revoked token sends them, is `<url>/extension`.
 
 export const INSTANCE_KEY = "instance";
 
@@ -39,8 +41,8 @@ export function instanceUrl(input) {
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
 
-export const apiRoot = (url) => `${url}/api/`;
-export const extensionRoute = (url, route) => `${url}/api/extension/${route}`;
+export const apiRoot = (url) => `${url}/api/v1/`;
+export const extensionRoute = (url, route) => `${apiRoot(url)}extension/${route}`;
 export const setupPage = (url) => `${url}/extension`;
 
 /** The match pattern host permission for an instance is asked for: its scheme and host, any port. */
