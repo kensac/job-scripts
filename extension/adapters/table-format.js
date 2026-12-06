@@ -1,5 +1,8 @@
 // The form table format: one tracking system's application form, written
-// from that system's live public form and read by adapters/table.js.
+// from that system's live public form and read by adapters/table.js. A
+// system whose form sits behind a sign-in starts from a one-time baseline
+// carried over from the earlier extension tables, and is fixed from its
+// live form like any other.
 //
 // A table says where the reader runs and which controls hold which profile
 // facts. Everything about HOW a control is filled (typed, chosen, checked,
@@ -7,7 +10,10 @@
 // so a table holds selectors and the facts they take, never fill methods.
 //
 // Selectors are CSS. ` >>> ` steps into the shadow root of what the part
-// before it matched, for forms built from web components.
+// before it matched, for forms built from web components. `:has-text("…")`
+// matches an element whose text holds the words given (case and runs of
+// white space aside), for a control a form names only by its words; it may
+// stand anywhere a pseudo-class may, inside :has(), :not() and :is() too.
 //
 //   system     the adapter id: lowercase, the name the queue and the
 //              server's adapter switches use
@@ -25,14 +31,19 @@
 //              profile fact; a fact may take more than one control (an email
 //              and its confirmation); `shown` is where the page shows the
 //              value when the control does not (a drop zone that lists the
-//              file it took and empties its input)
+//              file it took and empties its input). A fact answered by
+//              picking one of several radio or checkbox inputs names them
+//              as `choices` instead of a control, with `choice_label` as
+//              for a question
 //   entries    [{fact, list, add, save, fields}]: a repeated section filled
 //              one profile row (education, experience) per entry. `list`
 //              matches one element per entry; `add` makes a new one; `save`
 //              closes an entry editor; `fields` maps a row key (school,
 //              degree, field, gpa, company, title, location, description,
 //              start, end, current) to a selector, or to {control, date,
-//              picker} where date is a format such as "MM/YYYY"
+//              picker} where date is a format such as "MM/YYYY", or to a
+//              list of these when the value takes more than one control (a
+//              month list and a year box)
 //   questions  [{box, label, control, choices, choice_label, picker,
 //              required}]: one element per custom question (`box`), its
 //              label, its control or its radio and checkbox inputs, and the
@@ -88,12 +99,13 @@ export function tableProblems(table) {
     need(isText(p?.option) && (p.label === undefined || isText(p.label)) && (p.chosen === undefined || isText(p.chosen)) && (p.search === undefined || typeof p.search === "boolean"), `${what} picker names its option`);
   };
   need(Array.isArray(table.facts), "facts is a list");
-  for (const f of table.facts || []) only(f, ["fact", "control", "picker", "shown"], `fact ${f?.fact}`);
+  for (const f of table.facts || []) only(f, ["fact", "control", "choices", "choice_label", "picker", "shown"], `fact ${f?.fact}`);
+  for (const f of table.facts || []) need(f?.choice_label === undefined || (isText(f.choice_label) && isText(f.choices)), `fact ${f?.fact} choice_label names a choice's label`);
   for (const f of table.facts || []) need(f?.shown === undefined || isText(f.shown), `fact ${f?.fact} shown is a selector`);
   for (const f of table.facts || []) picker(f?.picker, `fact ${f?.fact}`);
   for (const e of table.entries || []) only(e, ["fact", "list", "add", "save", "fields"], `entries ${e?.fact}`);
   for (const e of table.entries || []) {
-    for (const spec of Object.values(e?.fields || {})) {
+    for (const spec of Object.values(e?.fields || {}).flat()) {
       if (typeof spec !== "object") continue;
       only(spec, ["control", "date", "picker"], `${e?.fact} field`);
       picker(spec?.picker, `${e?.fact} field`);
@@ -101,14 +113,16 @@ export function tableProblems(table) {
   }
   for (const q of table.questions || []) only(q, ["box", "label", "control", "choices", "choice_label", "picker", "required"], "a question");
   for (const q of table.questions || []) picker(q?.picker, "a question");
-  for (const f of table.facts || []) need(isText(f?.fact) && /^[a-z_]+$/.test(f.fact) && isText(f?.control), `fact ${JSON.stringify(f?.fact)} has a fact and a control`);
+  for (const f of table.facts || []) need(isText(f?.fact) && /^[a-z][a-z0-9_]*$/.test(f.fact) && isText(f?.control) !== isText(f?.choices), `fact ${JSON.stringify(f?.fact)} has a fact and a control or choices`);
+  for (const f of table.facts || []) need(!(f?.choices && f?.picker), `fact ${f?.fact} choices take no picker`);
   for (const e of table.entries || []) {
     need(e?.fact === "education" || e?.fact === "experience", "an entry section is education or experience");
     need(isText(e?.list) && isText(e?.add), `${e?.fact} has a list and an add control`);
     need(e?.save === undefined || isText(e.save), `${e?.fact} save is a selector`);
-    for (const [key, spec] of Object.entries(e?.fields || {})) {
+    for (const [key, specs] of Object.entries(e?.fields || {})) {
       need(ROW_KEYS.has(key), `${e?.fact} field ${key} is a profile row key`);
-      need(isText(spec) || (isText(spec?.control) && (spec.date === undefined || DATE_TOKENS.test(spec.date))), `${e?.fact} field ${key} is a selector or {control, date}`);
+      const list = Array.isArray(specs) ? specs : [specs];
+      need(list.length > 0 && list.every((spec) => isText(spec) || (isText(spec?.control) && (spec.date === undefined || DATE_TOKENS.test(spec.date)))), `${e?.fact} field ${key} is a selector or {control, date}, or a list of them`);
     }
   }
   for (const q of table.questions || []) {

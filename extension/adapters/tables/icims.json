@@ -1,0 +1,225 @@
+{
+  "system": "icims",
+  "label": "iCIMS",
+  "pages": [
+    "https://*.icims.com/jobs/*",
+    "https://*.icims.com/forms*",
+    "https://*.jibeapply.com/jobs/candidate*",
+    "https://*.jibeapply.com/jobs/*/*/candidate*",
+    "https://*.jibeapply.com/jobs/*/*/form*",
+    "https://*.jibeapply.com/jobs/*/*/questions*",
+    "https://*.jibeapply.com/jobs/*/*/eeo*",
+    "https://*.jibeapply.com/jobs/*/*/job*",
+    "https://*.jibeapply.com/forms*"
+  ],
+  "skip": ["*://*.icims.com/jobs/search*", "*://*.icims.com/jobs/intro*"],
+  "apply": "a[class*=\"iCIMS_ApplyOnlineButton\"]",
+  "facts": [
+    { "fact": "resume", "control": "div[id=\"PortalProfileFields.Resume_Content\"] input[type=\"file\"][name*=\"resume\" i]" },
+    { "fact": "first_name", "control": "input[autocomplete=\"given-name\"], input[id=\"icims_f_firstName\"]" },
+    { "fact": "last_name", "control": "input[autocomplete=\"family-name\"], input[id=\"icims_f_lastName\"]" },
+    { "fact": "full_name", "control": "input[type=\"text\"][name=\"icims_f_Name\"]" },
+    { "fact": "email", "control": "input[autocomplete=\"email\"], input[id=\"icims_f_email\"]" },
+    {
+      "fact": "current_title",
+      "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"current job title\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"current title\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"current job title\")) input[type=\"text\"], div[class*=\"iCIMS_InfoMsg\"]:has(label:has-text(\"current job title\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"current title\")) input[type=\"text\"], div[class*=\"iCIMS_InfoMsg\"]:has(label:has-text(\"current title\")) input[type=\"text\"]"
+    },
+    { "fact": "city", "control": "input[id=\"icims_f_curCity\"], input[name*=\"PersonProfileFields.AddressCity\"]" },
+    {
+      "fact": "postal_code",
+      "control": "input[id=\"icims_f_curZip\"], input[name*=\"PersonProfileFields.AddressZip\"], input[id*=\"PersonProfileFields.AddressZip\"], input[autocomplete=\"postal-code\"]"
+    },
+    { "fact": "degree", "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"highest\"):has-text(\"education\")) select" },
+    { "fact": "phone", "control": "input[id=\"icims_f_mobilePhone\"], input[id=\"icims_f_homePhone\"], input[autocomplete=\"tel-national\"]" },
+    { "fact": "phone_type", "control": "select[id*=\"PersonProfileFields.PhoneType\"]" },
+    {
+      "fact": "phone_country",
+      "control": "div[class*=\"iCIMS_TableRow\"]:has(select):has-text(\"phone\") input[type=\"text\"][aria-controls*=\"dropdown-results\"]",
+      "picker": { "option": "ul[id*=\"dropdown-results\"] li", "search": true }
+    },
+    {
+      "fact": "country",
+      "control": "a[id*=\"PersonProfileFields.AddressCountry_icimsDropdown\"]",
+      "picker": { "option": "ul[class*=\"dropdown-results\"] li" }
+    },
+    { "fact": "state", "control": "a[id*=\"PersonProfileFields.AddressState_icimsDropdown\"]", "picker": { "option": "ul[class*=\"dropdown-results\"] li" } },
+    {
+      "fact": "address",
+      "control": "input[class*=\"dropdown-search\"][aria-controls*=\"AddressStreet1_dropdown-results\"]",
+      "picker": {
+        "option": "ul[class*=\"dropdown-results\"] li[class*=\"result-selectable\"], ul[class*=\"dropdown-results\"] li[class*=\"result-selectable\"][title*=\"Enter Manually\"]",
+        "search": true
+      }
+    },
+    { "fact": "address_2", "control": "input[name*=\"PersonProfileFields.AddressStreet2\"]" },
+    { "fact": "gender", "control": "select[id=\"CandProfileFields.Gender\"], select[id=\"icims_f_gender\"]" },
+    { "fact": "ethnicity", "control": "select[id=\"CandProfileFields.Race\"], select[id=\"icims_f_What_is_your_Ethnicity\"], select[id=\"icims_f_race\"]" },
+    { "fact": "disability", "control": "select[name=\"CandProfileFields.Disability\"]" },
+    {
+      "fact": "veteran",
+      "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"veteran\")) input",
+      "picker": { "option": "ul[id*=\"dropdown-results\"] li", "search": true }
+    },
+    {
+      "fact": "needs_sponsorship",
+      "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"sponsorship\")) input",
+      "picker": { "option": "ul[id*=\"dropdown-results\"] li", "search": true }
+    },
+    {
+      "fact": "work_authorized",
+      "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"authoriz\")) input:not([type=\"radio\"]):not([type=\"checkbox\"])",
+      "picker": { "option": "ul[id*=\"dropdown-results\"] li", "search": true }
+    },
+    {
+      "fact": "yes",
+      "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"18 years\")) input",
+      "picker": { "option": "ul[id*=\"dropdown-results\"] li", "search": true }
+    },
+    { "fact": "degree", "control": "select[id=\"icims_f_EducationHighest\"]" },
+    { "fact": "referral_source", "control": "select[data-label*=\"how did you\" i], select[data-label*=\"where did you\" i]" }
+  ],
+  "entries": [
+    {
+      "fact": "education",
+      "list": "div[class*=\"iCIMS_CollectionContainer\"]:not([class*=\"NoDisplay\"]):has(span[class*=\"iCIMS_LabelText\"]:has-text(\"Education\"))",
+      "add": "div[class*=\"iCIMS_CollectionContainer\"]:not([class*=\"NoDisplay\"]):has(span[class*=\"iCIMS_LabelText\"]:has-text(\"Education\")) div[class*=\"iCIMS_CollectionButtonsRow\"]:not([class*=\"NoDisplay\"]) a[role=\"button\"]:has-text(\"Add More\")",
+      "fields": {
+        "school": [
+          {
+            "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"institution\")) a[class*=\"dropdown-select\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"school\")) a[class*=\"dropdown-select\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"college\")) a[class*=\"dropdown-select\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"university\")) a[class*=\"dropdown-select\"], a[id*=\"School_icimsDropdown\"]",
+            "picker": {
+              "option": "ul[class*=\"dropdown-results\"] li[class*=\"result-selectable\"]:not([title*=\"Make a Selection\"]):not([title*=\"Other \"]), ul[class*=\"dropdown-results\"] li[class*=\"result-selectable\"]:not([title*=\"Make a Selection\"])[title*=\"Other\"][title*=\"not listed\"]"
+            }
+          },
+          "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"institution\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"school\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"college\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"university\")) input[type=\"text\"]",
+          ":has(a[aria-label*=\"School\"]) div[class*=\"iCIMS_TableRow\"]:has-text(\"other\"):has-text(\"school\") input[type=\"text\"], :has(a[aria-label*=\"School\"]) div[class*=\"iCIMS_TableRow\"]:has-text(\"not listed\"):has-text(\"school\") input[type=\"text\"], input[name*=\"CandProfileFields.OtherSchool\"]"
+        ],
+        "degree": {
+          "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"degree\")) a[class*=\"dropdown-select\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"level of education\")) a[class*=\"dropdown-select\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"education level\")) a[class*=\"dropdown-select\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"degree\")) a[class*=\"dropdown-select\"], a[id*=\"Degree_icimsDropdown\"]",
+          "picker": { "option": "ul[class*=\"dropdown-results\"] li[class*=\"result-selectable\"]" }
+        },
+        "field": [
+          {
+            "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"major\")) a[class*=\"dropdown-select\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"subject\")) a[class*=\"dropdown-select\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"field\")) a[class*=\"dropdown-select\"], a[id*=\"Major_icimsDropdown\"]",
+            "picker": { "option": "ul[class*=\"dropdown-results\"] li[class*=\"result-selectable\"]" }
+          },
+          "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"major\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"subject\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"field\")) input[type=\"text\"]",
+          "div[class*=\"iCIMS_TableRow\"]:has-text(\"other\"):not(:has-text(\"school\")) input[type=\"text\"]"
+        ],
+        "end": [
+          {
+            "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"graduation\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"graduated\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"grad\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"date\")) input[type=\"text\"]",
+            "date": "MM/YYYY"
+          },
+          {
+            "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"graduation\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"graduated\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"grad\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"date\")) input[type=\"text\"]",
+            "date": "MM/YYYY"
+          },
+          { "control": "select[name*=\"CandProfileFields.GraduationDate_Month\"]", "date": "MM" },
+          { "control": "div[class*=\"iCIMS_DateField-Month\"] > select", "date": "MM" },
+          { "control": "select[name*=\"CandProfileFields.GraduationDate_Date\"], div[class*=\"iCIMS_DateField-Day\"] > select", "date": "MM/YYYY" },
+          { "control": "input[type=\"text\"][name*=\"CandProfileFields.GraduationDate_Year\"]", "date": "YYYY" },
+          { "control": "div[class*=\"iCIMS_DateField-Year\"] > input", "date": "YYYY" },
+          { "control": "select[id*=\"CandProfileFields.IsGraduated\"]", "date": "MM/YYYY" },
+          {
+            "control": "div[class*=\"iCIMS_TableRow\"]:has-text(\"graduated\") input[type=\"text\"]",
+            "date": "MM/YYYY",
+            "picker": { "option": "ul[id*=\"dropdown-results\"] li", "search": true }
+          }
+        ],
+        "gpa": "input[type=\"text\"][name*=\"GPA\"]",
+        "start": [
+          { "control": "select[name*=\"CandProfileFields.EducationStartDate_Month\"]", "date": "MM" },
+          { "control": "select[name*=\"CandProfileFields.EducationStartDate_Date\"]", "date": "MM/YYYY" },
+          { "control": "input[type=\"text\"][name*=\"CandProfileFields.EducationStartDate_Year\"]", "date": "YYYY" }
+        ]
+      }
+    },
+    {
+      "fact": "experience",
+      "list": "div[class*=\"iCIMS_CollectionContainer\"]:not([class*=\"NoDisplay\"]):has(span[class*=\"iCIMS_LabelText\"]:has-text(\"Experience\")), div[class*=\"iCIMS_CollectionContainer\"]:not([class*=\"NoDisplay\"]):has(span[class*=\"iCIMS_LabelText\"]:has-text(\"work history\"))",
+      "add": "div[class*=\"iCIMS_CollectionContainer\"]:not([class*=\"NoDisplay\"]):has(span[class*=\"iCIMS_LabelText\"]:has-text(\"Experience\")) div[class*=\"iCIMS_CollectionButtonsRow\"]:not([class*=\"NoDisplay\"]), div[class*=\"iCIMS_CollectionContainer\"]:not([class*=\"NoDisplay\"]):has(span[class*=\"iCIMS_LabelText\"]:has-text(\"work history\")) div[class*=\"iCIMS_CollectionButtonsRow\"]:not([class*=\"NoDisplay\"]) a[role=\"button\"]:has-text(\"Add More\")",
+      "fields": {
+        "company": [
+          "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"name of employer\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"employer\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"company\")) input[type=\"text\"]",
+          "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"name of employer\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"employer\")) input[type=\"text\"], div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"company\")) input[type=\"text\"]"
+        ],
+        "title": [
+          "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"title\")) input[type=\"text\"]",
+          "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"title\")) input[type=\"text\"]"
+        ],
+        "start": [
+          { "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"start\")) select[name*=\"_Month\"]", "date": "MM" },
+          { "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"start\")) select[name*=\"_Month\"]", "date": "MM" },
+          { "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"start\")) select[name*=\"_Date\"]", "date": "D" },
+          { "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"start\")) input[name*=\"_Year\"]", "date": "YYYY" },
+          { "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"start\")) input[name*=\"_Year\"]", "date": "YYYY" }
+        ],
+        "end": [
+          { "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"end\")) select[name*=\"_Month\"]", "date": "MM" },
+          { "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"end\")) select[name*=\"_Month\"]", "date": "MM" },
+          { "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"end\")) select[name*=\"_Date\"]", "date": "D" },
+          { "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"end\")) input[name*=\"_Year\"]", "date": "YYYY" },
+          { "control": "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"end\")) input[name*=\"_Year\"]", "date": "YYYY" }
+        ],
+        "description": [
+          "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"description\")) textarea, div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"summary\")) textarea, div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"duties\")) textarea, div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"responsibilities\")) textarea, div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"accomplishments\")) textarea, div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"achievements\")) textarea",
+          "div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"description\")) textarea, div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"summary\")) textarea, div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"duties\")) textarea, div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"responsibilities\")) textarea, div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"accomplishments\")) textarea, div[class*=\"iCIMS_TableRow\"]:has(label:has-text(\"achievements\")) textarea"
+        ]
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "div[class*=\"iCIMS_TableRow\"]:has(a[class*=\"dropdown-select\"]), div[class*=\"iCIMS_FieldRow\"]:has(a[class*=\"dropdown-select\"])",
+      "label": "label",
+      "control": "a[class*=\"dropdown-select\"]",
+      "picker": { "option": "ul[class*=\"dropdown-results\"] li[class*=\"result-selectable\"]" }
+    },
+    {
+      "box": ":not(:has(a[class*=\"dropdown-select\"])):has(> div[class*=\"iCIMS_InfoField\"]:not(:is(div[class*=\"iCIMS_JobSearchTable\"] *))), div[class*=\"iCIMS_FieldRow\"]:not(:has(a[class*=\"dropdown-select\"]))",
+      "label": "label",
+      "control": "select:not([class*=\"dropdown-hide\"])"
+    },
+    {
+      "box": ":not(:has(a[class*=\"dropdown-select\"])):has(> div[class*=\"iCIMS_InfoField\"]:not(:is(div[class*=\"iCIMS_JobSearchTable\"] *))), div[class*=\"iCIMS_FieldRow\"]:not(:has(a[class*=\"dropdown-select\"]))",
+      "label": "label",
+      "control": "input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"password\"]), textarea"
+    },
+    {
+      "box": "div[class*=\"cell\"]:has(label):has(input), div[class*=\"cell\"]:has(label):has(select), div[class*=\"cell\"]:has(label):has(textarea)",
+      "label": "label",
+      "control": "select[class*=\"iCIMS_Forms_DropDown\"]"
+    },
+    {
+      "box": "div[class*=\"cell\"]:has(label):has(input), div[class*=\"cell\"]:has(label):has(select), div[class*=\"cell\"]:has(label):has(textarea)",
+      "label": "label",
+      "control": "input[class*=\"iCIMS_Forms_TextField\"], textarea[class*=\"iCIMS_Forms_TextBox\"]"
+    },
+    { "box": "div[class*=\"cell\"]:has(input[type=\"radio\"])", "label": "label:nth-of-type(1)", "choices": "input[type=\"radio\"]" },
+    { "box": "div[class*=\"cell\"]:has(input[type=\"checkbox\"])", "label": "label", "control": "input[type=\"checkbox\"]" },
+    {
+      "box": "td:has([class*=\"iCIMS_Forms_Global\"]:not([type=\"radio\"]):not([type=\"checkbox\"])):not(:has(div[class*=\"iCIMS_Forms_DateOnlyField\"])):not(:has(div[class*=\"iCIMS_Forms_SalaryField\"]))",
+      "label": "span:not(:has(input)):not(:has(select)):not(:has(textarea)):not([class*=\"iCIMS_Forms\"]), label",
+      "control": "select[class*=\"iCIMS_Forms_Global\"]:not([class*=\"iCIMS_Forms_MonthInput\"]):not([class*=\"iCIMS_Forms_DayInput\"])"
+    },
+    {
+      "box": "td:has([class*=\"iCIMS_Forms_Global\"]:not([type=\"radio\"]):not([type=\"checkbox\"])):not(:has(div[class*=\"iCIMS_Forms_DateOnlyField\"])):not(:has(div[class*=\"iCIMS_Forms_SalaryField\"]))",
+      "label": "span:not(:has(input)):not(:has(select)):not(:has(textarea)):not([class*=\"iCIMS_Forms\"]), label",
+      "control": "input[class*=\"iCIMS_Forms_Global\"]:not([type=\"hidden\"]):not([type=\"radio\"]):not([type=\"checkbox\"]):not([class*=\"iCIMS_Forms_YearInput\"]), textarea[class*=\"iCIMS_Forms_Global\"]"
+    },
+    {
+      "box": "td:has(input[type=\"radio\"][class*=\"iCIMS_Forms_Global\"])",
+      "label": "span:not([class*=\"iCIMS_Forms_RadioGroup\"]):not(:has(input)):nth-of-type(1), label:nth-of-type(1)",
+      "choices": "input[type=\"radio\"]"
+    },
+    {
+      "box": "td:has(input[type=\"checkbox\"][class*=\"iCIMS_Forms_Global\"])",
+      "label": "span:not([class*=\"iCIMS_Forms_Checkbox\"]):not(:has(input)):nth-of-type(1), label",
+      "control": "input[type=\"checkbox\"]"
+    }
+  ],
+  "next": "input[type=\"submit\"][value=\"next\" i], input[type=\"submit\"][value=\"continue\" i]",
+  "submit": "input[type=\"submit\"][value=\"submit\" i], button[type=\"submit\"]:has-text(\"submit\")",
+  "done": ["div[class*=\"iCIMS_SuccessMessage\"]:has-text(\"Thank\")"]
+}
