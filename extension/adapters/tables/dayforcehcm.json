@@ -1,0 +1,102 @@
+{
+  "system": "dayforcehcm",
+  "label": "Dayforce",
+  "pages": ["https://jobs.dayforcehcm.com/*/jobs/*"],
+  "apply": "button[test-id=\"apply-button\"]",
+  "facts": [
+    {
+      "fact": "resume",
+      "control": "span.ant-upload:has(> button[test-id=\"import-resume-section-button\"]) > input[type=\"file\"]",
+      "shown": ".ant-upload-wrapper:has(button[test-id=\"import-resume-section-button\"]) .ant-upload-list-item-name",
+      "busy": ".ant-upload-wrapper:has(button[test-id=\"import-resume-section-button\"]) .ant-upload-list-item-uploading"
+    },
+    { "fact": "email", "control": "#jobPostingApplication_personalInfo_email" },
+    { "fact": "email", "control": "#jobPostingApplication_personalInfo_confirmEmail" },
+    { "fact": "first_name", "control": "#jobPostingApplication_personalInfo_firstName" },
+    { "fact": "middle_name", "control": "#jobPostingApplication_personalInfo_middleName" },
+    { "fact": "last_name", "control": "#jobPostingApplication_personalInfo_lastName" },
+    { "fact": "linkedin", "control": "#jobPostingApplication_personalInfo_linkedInURL" },
+    {
+      "fact": "phone_country",
+      "control": "[test-id=\"personal-info-mobile-phone-dropdown\"] input",
+      "picker": { "option": ".personal-info-mobile-phone-dropdownlist .ant-select-item-option", "search": true },
+      "shown": "[test-id=\"personal-info-mobile-phone-dropdown\"] .ant-select-selection-item"
+    },
+    { "fact": "phone", "control": "#jobPostingApplication_personalInfo_mobilePhone" },
+    {
+      "fact": "country",
+      "control": "#jobPostingApplication_personalInfo_countryCode",
+      "picker": { "option": ".ant-select-item-option[id^=\"jobPostingApplication_personalInfo_countryCode_list_\"]", "search": true },
+      "shown": ".ant-select:has(#jobPostingApplication_personalInfo_countryCode) .ant-select-selection-item"
+    },
+    {
+      "fact": "state",
+      "control": "#jobPostingApplication_personalInfo_stateCode",
+      "picker": { "option": ".ant-select-item-option[id^=\"jobPostingApplication_personalInfo_stateCode_list_\"]", "search": true },
+      "shown": ".ant-select:has(#jobPostingApplication_personalInfo_stateCode) .ant-select-selection-item"
+    },
+    { "fact": "address", "control": "#jobPostingApplication_personalInfo_address1" },
+    { "fact": "address_2", "control": "#jobPostingApplication_personalInfo_address2" },
+    { "fact": "city", "control": "#jobPostingApplication_personalInfo_city" },
+    { "fact": "postal_code", "control": "#jobPostingApplication_personalInfo_postalCode" },
+    {
+      "fact": "referral_source",
+      "control": "#jobPostingApplication_personalInfo_candidateSource",
+      "picker": { "option": ".ant-select-item-option[id^=\"jobPostingApplication_personalInfo_candidateSource_list_\"]" },
+      "shown": ".ant-select:has(#jobPostingApplication_personalInfo_candidateSource) .ant-select-selection-item"
+    }
+  ],
+  "entries": [
+    {
+      "fact": "education",
+      "list": "form[test-id=\"educationhistory-record\"]",
+      "add": "button[test-id=\"add-educationhistory-record\"]",
+      "save": "button[test-id=\"educationHistory-update-button\"]",
+      "fields": {
+        "school": "input[id$=\"_schoolName\"]",
+        "degree": "input[id$=\"_degreeName\"]",
+        "field": "input[id$=\"_majorName\"]",
+        "end": { "control": "input[id$=\"_effectiveEnd\"]", "date": "YYYY-MM-DD" }
+      }
+    },
+    {
+      "fact": "experience",
+      "list": "form[test-id=\"workhistory-record\"]",
+      "add": "button[test-id=\"add-workhistory-record\"]",
+      "save": "button[test-id=\"workHistory-update-button\"]",
+      "fields": {
+        "title": "input[id$=\"_title\"]",
+        "company": "input[id$=\"_companyName\"]",
+        "start": { "control": "input[id$=\"_effectiveStart\"]", "date": "YYYY-MM-DD" },
+        "current": "input[id$=\"_isCurrent\"]",
+        "end": { "control": "input[id$=\"_effectiveEnd\"]", "date": "YYYY-MM-DD" },
+        "description": "textarea[id$=\"_description\"]"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": ".ant-form-item-row[test-id^=\"questionnaire-\"], .ant-row[test-id^=\"personal-info-\"][test-id$=\"-form-item\"]:not([test-id*=\"phone\"])",
+      "label": ".ant-form-item-label label",
+      "choices": ".ant-radio-group input[type=\"radio\"]",
+      "choice_label": "span:not(.ant-radio):not(.ant-radio-inner)",
+      "required": ".ant-form-item-required"
+    },
+    {
+      "box": ".ant-form-item-row[test-id^=\"questionnaire-\"], .ant-row[test-id^=\"personal-info-\"][test-id$=\"-form-item\"]:not([test-id*=\"phone\"])",
+      "label": ".ant-form-item-label label",
+      "control": ".ant-select input[role=\"combobox\"]",
+      "picker": { "option": ".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option" },
+      "required": ".ant-form-item-required"
+    },
+    {
+      "box": ".ant-form-item-row[test-id^=\"questionnaire-\"], .ant-row[test-id^=\"personal-info-\"][test-id$=\"-form-item\"]:not([test-id*=\"phone\"])",
+      "label": ".ant-form-item-label label",
+      "control": "input.ant-input, textarea.ant-input",
+      "required": ".ant-form-item-required"
+    }
+  ],
+  "next": "button[test-id=\"application-next-step\"]",
+  "submit": "button[test-id=\"application-submit\"]",
+  "done": ["[test-id=\"application-successfullsubmission-message\"]", "[test-id=\"application-successfullsubmission-message-with-confirmation-number\"]"]
+}

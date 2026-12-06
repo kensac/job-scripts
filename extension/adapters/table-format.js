@@ -27,11 +27,13 @@
 //              Submit, and never a link to another url, which ends the fill
 //   apply      the posting page's button to the form, which may be a link
 //              to another url: offered to the person, never pressed by a fill
-//   facts      [{fact, control, picker, shown}]: the control that takes a
+//   facts      [{fact, control, picker, shown, busy}]: the control that takes a
 //              profile fact; a fact may take more than one control (an email
 //              and its confirmation); `shown` is where the page shows the
 //              value when the control does not (a drop zone that lists the
-//              file it took and empties its input). A fact answered by
+//              file it took and empties its input); `busy` is what the page
+//              shows while it is still reading a file it took (a resume
+//              read into the form), which the fill waits out. A fact answered by
 //              picking one of several radio or checkbox inputs names them
 //              as `choices` instead of a control, with `choice_label` as
 //              for a question
@@ -99,9 +101,10 @@ export function tableProblems(table) {
     need(isText(p?.option) && (p.label === undefined || isText(p.label)) && (p.chosen === undefined || isText(p.chosen)) && (p.search === undefined || typeof p.search === "boolean"), `${what} picker names its option`);
   };
   need(Array.isArray(table.facts), "facts is a list");
-  for (const f of table.facts || []) only(f, ["fact", "control", "choices", "choice_label", "picker", "shown"], `fact ${f?.fact}`);
+  for (const f of table.facts || []) only(f, ["fact", "control", "choices", "choice_label", "picker", "shown", "busy"], `fact ${f?.fact}`);
   for (const f of table.facts || []) need(f?.choice_label === undefined || (isText(f.choice_label) && isText(f.choices)), `fact ${f?.fact} choice_label names a choice's label`);
   for (const f of table.facts || []) need(f?.shown === undefined || isText(f.shown), `fact ${f?.fact} shown is a selector`);
+  for (const f of table.facts || []) need(f?.busy === undefined || isText(f.busy), `fact ${f?.fact} busy is a selector`);
   for (const f of table.facts || []) picker(f?.picker, `fact ${f?.fact}`);
   for (const e of table.entries || []) only(e, ["fact", "list", "add", "save", "fields"], `entries ${e?.fact}`);
   for (const e of table.entries || []) {

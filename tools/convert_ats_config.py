@@ -6,7 +6,8 @@ Writes one file per ATS under extension/adapters/recipes/ (the url match pattern
 fields with their selectors and fill methods, the continue, submit and
 success paths). The extension build derives one content script per table,
 so a page loads only its own table. An ATS with a hand-written reader
-(extension/adapters/hosts.json) is never written as a table, so a rerun
+(extension/adapters/hosts.json) or a form table written here
+(extension/adapters/tables/*.json) is never written as a table, so a rerun
 cannot bring back a table that would run beside it; names after --exclude
 are skipped as well.
 
@@ -373,6 +374,10 @@ def main(argv: list[str]) -> int:
     rest = argv[2:]
     excluded = set(rest[rest.index("--exclude") + 1 :]) if "--exclude" in rest else set()
     handwritten = set(json.loads((ROOT / "extension" / "adapters" / "hosts.json").read_text()))
+    handwritten |= {
+        json.loads(path.read_text())["system"]
+        for path in (ROOT / "extension" / "adapters" / "tables").glob("*.json")
+    }
     wanted = set(rest[: rest.index("--exclude")] if "--exclude" in rest else rest)
     whole = json.loads(source.read_text())
     table = whole["ATS"]
