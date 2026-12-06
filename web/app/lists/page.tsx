@@ -13,6 +13,7 @@ import {
 } from '@/app/admin/ui/kit'
 import { fmtInt } from '@/app/admin/lib/format'
 import { getPublicJobLists } from '@/lib/jobs/lists/server'
+import { JobListApiError } from '@/lib/jobs/lists/types'
 import { ListsCredit } from './lists-credit'
 import { WEBSITE_URL } from '@/lib/constants'
 
@@ -58,7 +59,18 @@ export const metadata: Metadata = {
  * list that actually means the API is down.
  */
 export default async function JobListsIndex() {
-  const { job_lists: lists, credit } = await getPublicJobLists()
+  let index: Awaited<ReturnType<typeof getPublicJobLists>>
+  try {
+    index = await getPublicJobLists()
+  } catch (err) {
+    // An instance publishes no lists until an administrator turns
+    // public_job_lists_enabled on, which is the default. That is an answer
+    // for the visitor, not a failure to retry.
+    if (err instanceof JobListApiError && err.code === 'PUBLIC_LISTS_OFF')
+      return <ListsOff />
+    throw err
+  }
+  const { job_lists: lists, credit } = index
 
   return (
     <div className="overflow-hidden rounded-lg border border-[var(--x-hair)] bg-[var(--x-card)]">
@@ -116,6 +128,22 @@ export default async function JobListsIndex() {
           </div>
         }
       />
+    </div>
+  )
+}
+
+function ListsOff() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center p-8">
+      <div className="max-w-sm text-center">
+        <h1 className="text-[22px] leading-tight font-light tracking-[-0.02em] text-[var(--x-ink)]">
+          No public lists here
+        </h1>
+        <p className="mt-3 text-sm text-[var(--x-slate)]">
+          This tracker does not publish job lists. An administrator can turn
+          them on in the admin config (public_job_lists_enabled).
+        </p>
+      </div>
     </div>
   )
 }

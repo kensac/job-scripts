@@ -126,7 +126,7 @@ describe('the setup checklist', () => {
     await dom.click('Add the starter catalog')
     await act(async () => {})
     expect(fetch.mock.calls[1][0]).toMatch(
-      /\/api\/v1\/sources\/starter-catalog$/,
+      /\/api\/v1\/admin\/sources\/starter-catalog$/,
     )
     expect(fetch.mock.calls[1][1].method).toBe('POST')
     expect(dom.text()).toContain('40 sources switched on.')

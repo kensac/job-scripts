@@ -96,13 +96,15 @@ own copy anyway, it needs one machine with Docker (Compose 2.24 or newer) and a 
 mkdir jobscripts && cd jobscripts
 curl -fsSLO https://raw.githubusercontent.com/kensac/job-scripts/main/docker-compose.yml
 curl -fsSL -o .env https://raw.githubusercontent.com/kensac/job-scripts/main/example.env
-sed -i "s|^APP_ENCRYPTION_KEY=.*|APP_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')|" .env
-sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+sed -i.bak "s|^APP_ENCRYPTION_KEY=.*|APP_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')|" .env
+sed -i.bak "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+rm .env.bak
 echo "OPENAI_API_KEY=sk-..." >> .env    # your model provider key
 docker compose pull && docker compose up -d
 ```
 
-Then open http://localhost:3000 and create an account. The first account is
+Then open http://localhost:3000 (set `WEB_PORT` in `.env` if another
+program already uses port 3000) and create an account. The first account is
 the administrator of your copy. A new instance reads no job boards until one is added:
 the setup page at `/admin/setup` adds a starter catalog of well-known
 employers' boards in one step ([First run](docs/self-hosting.md#first-run)).

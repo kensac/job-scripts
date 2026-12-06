@@ -74,7 +74,7 @@ function StatusIcon({ status }: { status: SetupItem['status'] }) {
 }
 
 /** The starter catalog's one-step add, offered where the instance has no
- *  source yet (POST /v1/sources/starter-catalog). */
+ *  source yet (POST /v1/admin/sources/starter-catalog). */
 function StarterCatalog({ onAdded }: { onAdded: () => void }) {
   const t = useTranslations('Setup.starter')
   const [busy, setBusy] = useState(false)
@@ -83,7 +83,7 @@ function StarterCatalog({ onAdded }: { onAdded: () => void }) {
     setBusy(true)
     setFailed(null)
     try {
-      await call('POST', '/sources/starter-catalog')
+      await call('POST', '/admin/sources/starter-catalog')
       onAdded()
     } catch (e) {
       setFailed(e instanceof Error ? e.message : String(e))
