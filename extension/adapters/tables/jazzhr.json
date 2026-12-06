@@ -1,0 +1,52 @@
+{
+  "system": "jazzhr",
+  "label": "JazzHR",
+  "pages": ["https://*.applytojob.com/apply/*"],
+  "marks": [["form#form_submit_new_resume", "#resumator-application-form"]],
+  "form": "form#form_submit_new_resume",
+  "facts": [
+    { "fact": "first_name", "control": "#resumator-firstname-value" },
+    { "fact": "last_name", "control": "#resumator-lastname-value" },
+    { "fact": "email", "control": "#resumator-email-value" },
+    { "fact": "phone", "control": "#resumator-phone-value" },
+    { "fact": "address", "control": "#resumator-address-value" },
+    { "fact": "city", "control": "#resumator-city-value" },
+    { "fact": "state", "control": "#resumator-state-value" },
+    { "fact": "postal_code", "control": "#resumator-postal-value" },
+    { "fact": "resume", "control": "#resumator-resume-value" },
+    { "fact": "linkedin", "control": "#resumator-linkedin-value" },
+    { "fact": "desired_salary", "control": "#resumator-salary-value" },
+    { "fact": "start_date", "control": "#resumator-start-value" },
+    { "fact": "willing_to_relocate", "control": "#resumator-relocate-value" },
+    { "fact": "gender", "control": "#resumator-eeo_gender-value" },
+    { "fact": "ethnicity", "control": "#resumator-eeo_race-value" },
+    { "fact": "full_name", "control": "#resumator-eeoc_disability_signature-value" },
+    { "fact": "today", "control": "#resumator-eeoc_disability_date-value" },
+    { "fact": "consent", "control": "#resumator-sms-consent" }
+  ],
+  "questions": [
+    {
+      "box": ".job-form-fields > .form-group",
+      "label": ":scope > label.control-label",
+      "control": ":scope > select, :scope > textarea, :scope > input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"])",
+      "required": ":scope > label.control-label > .asterisk"
+    },
+    {
+      "box": ".job-form-fields > .form-group",
+      "label": ":scope > label.control-label",
+      "choices": ":scope > label > input[type=\"checkbox\"], :scope > label > input[type=\"radio\"]",
+      "required": ":scope > label.control-label > .asterisk"
+    },
+    {
+      "box": "#resumator-eeo-new-veteran",
+      "label": ".resumator-label",
+      "choices": "input[type=\"radio\"]"
+    },
+    {
+      "box": "#resumator-new-disability-message",
+      "label": "strong",
+      "choices": "#disability-input-area input[type=\"radio\"]"
+    }
+  ],
+  "submit": "#resumator-submit-resume"
+}

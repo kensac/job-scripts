@@ -211,10 +211,17 @@ export function createTableAdapter(bundled, context) {
     }
     return hit && within(hit, el) ? hit : null;
   }
+  // A list's first option, still as the page drew it, is the page's own
+  // placeholder, not the person's answer, until a fill picks it: JazzHR
+  // opens every list on "No answer" or "Decline to answer" with a value
+  // of its own ("0"), 2026-12-05.
+  const choseByFill = new WeakSet();
+  const placeholder = (select) => select.selectedIndex <= 0 && !choseByFill.has(select);
   function choose(select, value) {
     const options = [...select.options].filter((o) => o.value !== "");
     const option = alternatives(value).map((want) => matchOption(options, want, (o) => o.text)).find(Boolean);
     if (!option) return false;
+    choseByFill.add(select);
     select.value = option.value;
     select.dispatchEvent(new Event("input", events));
     select.dispatchEvent(new Event("change", events));
@@ -663,7 +670,7 @@ export function createTableAdapter(bundled, context) {
       if (shown) return shown;
     }
     if (el.type === "file") return el.files?.[0]?.name || uploaded.get(el) || "";
-    if (el.tagName === "SELECT") return el.value ? clean(el.selectedOptions[0]?.text) : "";
+    if (el.tagName === "SELECT") return el.value && !placeholder(el) ? clean(el.selectedOptions[0]?.text) : "";
     if (el.type === "checkbox") return el.checked ? "Yes" : "";
     if (el.getAttribute("role") === "checkbox") return el.getAttribute("aria-checked") === "true" ? "Yes" : "";
     if (el.type === "radio") return el.checked ? labelOf(el) : "";

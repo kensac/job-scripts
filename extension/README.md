@@ -343,6 +343,13 @@ deployment does not update it.
   record, and the questionnaire's choices, lists and text. A record Dayforce opened from the resume that it
   will not save (it may ask why a role ended) is left open for you. On the
   posting page the panel offers the Apply button.
+- JazzHR (`<company>.applytojob.com/apply/<id>/<title>`, and the same form
+  on an employer's own careers host, found by its form's marks): the
+  personal details and address, the resume, the standard questions the
+  profile answers (salary, start date, relocation), the employer's
+  questions (lists, text and checkbox answers), and the self-identification
+  lists, veteran and disability choices with the disability form's name and
+  date. A list still on JazzHR's own "No answer" counts as unanswered.
 
 Forms embedded on an employer's own careers page in an iframe work
 too (Greenhouse's embed is one). An ATS that serves its careers site from
