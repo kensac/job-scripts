@@ -280,8 +280,12 @@ def embed_batch(
                 else:
                     hand_back(posting)
             if len(pending) >= _WRITE_EVERY:
-                written += storage.store(endpoint, pending, calls)
+                # Taken out before the write: store records the calls first,
+                # so a write that then fails must not leave them for the
+                # `finally` to record again.
+                rows, made = pending, calls
                 pending, calls = [], []
+                written += storage.store(endpoint, rows, made)
                 set_progress(
                     task_id,
                     len(settled),

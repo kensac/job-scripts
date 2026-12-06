@@ -350,6 +350,15 @@ def uid_set(uids: Sequence[int]) -> str:
     return ",".join(parts)
 
 
+def _search_window() -> int:
+    """UIDs one search covers, so its one-line answer always fits the line
+    imaplib will read: a UID is at most 10 digits (32 bits, RFC 3501 2.3.1.1)
+    and a space, and half the line is left for whatever else the server puts
+    on it. Read when called, so it follows imaplib's own bound."""
+    maxline: int = imaplib._MAXLINE  # type: ignore[attr-defined]  # not in the stubs
+    return maxline // 2 // (len(str(2**32 - 1)) + 1)
+
+
 def _fetched(data: Sequence[Any]) -> Iterator[tuple[bytes, bytes]]:
     """(response items, literal) for each FETCH response that carried a
     literal.
@@ -387,6 +396,7 @@ class Session:
 
     def __init__(self, conn: imaplib.IMAP4) -> None:
         self._conn = conn
+        self._uidnext: int | None = None
 
     def _call(self, *args: Any, uid: bool = False) -> tuple[str, list[Any]]:
         try:
@@ -423,28 +433,64 @@ class Session:
         _, values = self._conn.response("UIDVALIDITY")
         if not values or values[0] is None:
             raise Unreachable(f"{folder}: the server sent no UIDVALIDITY")
+        _, uidnext = self._conn.response("UIDNEXT")
+        self._uidnext = int(uidnext[0]) if uidnext and uidnext[0] is not None else None
         return int(values[0])
 
-    def uids(self, *, above: int | None = None, below: int | None = None) -> list[int]:
-        """The open folder's UIDs, ascending, within the bounds given.
+    def uids(
+        self,
+        *,
+        above: int | None = None,
+        below: int | None = None,
+        limit: int | None = None,
+        newest: bool = False,
+    ) -> list[int]:
+        """The open folder's UIDs, ascending, within the bounds given: with a
+        limit, only the `limit` lowest, or the highest when `newest`.
 
-        `n:*` always matches the highest UID, even one below n (RFC 3501
-        6.4.8), so a search for new mail on a folder with none returns the
-        newest old message; the bounds are applied again here."""
-        if below is not None and below <= 1:
-            return []
+        A server answers a search on one line, and imaplib refuses a line
+        longer than its _MAXLINE (1,000,000 bytes): one search over a folder
+        of some 125k messages with 7-digit UIDs failed every cycle and
+        showed the mailbox as unreachable. So the folder is searched in
+        windows of UIDs that cannot fill a line, walking from the end the
+        caller wants and stopping once `limit` are found, which also keeps
+        a sweep from listing the whole folder every cycle."""
         low = 1 if above is None else above + 1
-        high = "*" if below is None else str(below - 1)
-        criteria = "ALL" if above is None and below is None else f"UID {low}:{high}"
-        typ, data = self._call("SEARCH", criteria, uid=True)
+        high = self._highest_uid() if below is None else below - 1
+        window = _search_window()
+        found: list[int] = []
+        if newest:
+            top = high
+            while top >= low and (limit is None or len(found) < limit):
+                bottom = max(low, top - window + 1)
+                found = self._search(bottom, top) + found
+                top = bottom - 1
+            return found if limit is None else found[-limit:]
+        bottom = low
+        while bottom <= high and (limit is None or len(found) < limit):
+            top = min(high, bottom + window - 1)
+            found += self._search(bottom, top)
+            bottom = top + 1
+        return found if limit is None else found[:limit]
+
+    def _highest_uid(self) -> int:
+        """The highest UID the open folder can hold now: one below the
+        UIDNEXT the server sent when it was opened, which RFC 3501 6.3.1
+        requires. A server that leaves it out is asked for its newest
+        message's UID instead (`*` names it)."""
+        if self._uidnext is not None:
+            return self._uidnext - 1
+        return max(self._search_set("*"), default=0)
+
+    def _search(self, low: int, high: int) -> list[int]:
+        """The UIDs from low to high inclusive, ascending."""
+        return [uid for uid in self._search_set(f"{low}:{high}") if low <= uid <= high]
+
+    def _search_set(self, uids: str) -> list[int]:
+        typ, data = self._call("SEARCH", f"UID {uids}", uid=True)
         if typ != "OK":
             raise Unreachable(f"UID SEARCH failed: {data!r}")
-        found = sorted({int(n) for line in data if line for n in line.split()})
-        return [
-            uid
-            for uid in found
-            if (above is None or uid > above) and (below is None or uid < below)
-        ]
+        return sorted({int(n) for line in data if line for n in line.split()})
 
     def headers(self, uids: Sequence[int]) -> list[Header]:
         """The Message-ID and size of each message, without its body. A UID
@@ -452,15 +498,9 @@ class Session:
         found: list[Header] = []
         for start in range(0, len(uids), UIDS_PER_COMMAND):
             chunk = uids[start : start + UIDS_PER_COMMAND]
-            typ, data = self._call(
-                "FETCH",
-                uid_set(chunk),
-                "(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])",
-                uid=True,
-            )
-            if typ != "OK":
-                raise Unreachable(f"UID FETCH failed: {data!r}")
-            for line, literal in _fetched(data):
+            for line, literal in self._fetch(
+                chunk, "(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])"
+            ):
                 uid = _FETCH_UID.search(line)
                 size = _FETCH_SIZE.search(line)
                 if uid is None:
@@ -490,10 +530,31 @@ class Session:
             yield from self._bodies(batch)
 
     def _bodies(self, uids: list[int]) -> Iterator[tuple[int, bytes]]:
-        typ, data = self._call("FETCH", uid_set(uids), "(UID BODY.PEEK[])", uid=True)
-        if typ != "OK":
-            raise Unreachable(f"UID FETCH failed: {data!r}")
-        for line, literal in _fetched(data):
+        for line, literal in self._fetch(uids, "(UID BODY.PEEK[])"):
             uid = _FETCH_UID.search(line)
             if uid is not None:
                 yield int(uid.group(1)), literal
+
+    def _fetch(self, uids: Sequence[int], items: str) -> list[tuple[bytes, bytes]]:
+        """The FETCH responses for these UIDs, without the ones the server
+        will not read.
+
+        A NO reply is about a message, not the connection: Gmail answers
+        "Some messages could not be FETCHed (Failure)" for a damaged one.
+        Taken as a dead connection, it held the folder's position below that
+        message forever and kept every folder after it from syncing. So the
+        set is halved until the messages that fail are alone; each is
+        skipped and logged, and the next full sweep asks for it again."""
+        typ, data = self._call("FETCH", uid_set(uids), items, uid=True)
+        if typ == "OK":
+            return list(_fetched(data))
+        if typ != "NO":
+            raise Unreachable(f"UID FETCH failed: {data!r}")
+        # imaplib leaves a refused command's partial answer queued, and would
+        # hand it to the next FETCH as though it were that command's.
+        self._conn.untagged_responses.pop("FETCH", None)
+        if len(uids) == 1:
+            logger.warning("imap: the server would not FETCH uid %s: %r", uids[0], data)
+            return []
+        half = len(uids) // 2
+        return self._fetch(uids[:half], items) + self._fetch(uids[half:], items)

@@ -1083,3 +1083,10 @@ def test_a_rate_limited_endpoint_hands_its_postings_back(f, monkeypatch, set_con
     assert counts["failed"] == 0 and counts["written"] == 0
     assert counts["unreachable"] == ["http://emb.test/v1"]
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (url,)) is None
+
+
+def test_a_cut_that_leaves_nothing_sends_no_empty_chunk():
+    """A remainder one character over the size that ends in a space is cut
+    at that space, with nothing after it to embed."""
+    assert shared.chunks("a" * 6000 + " ", 6000) == ["a" * 6000]
+    assert shared.chunks("", 6000) == [""]

@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 from api import (
     ai_pause,
+    budget,
     db,
     filter_runs,
     hosts,
@@ -30,7 +31,6 @@ from api import (
     queue,
     telemetry,
     time_zone,
-    user_settings,
 )
 from api.ai import verdicts
 from api.health.evidence import WORKER_FRESH
@@ -577,9 +577,9 @@ def schedule_filter_runs(cycle: str) -> None:
         SELECT DISTINCT u.id FROM users u
         JOIN user_source_set us ON us.user_id = u.id
         JOIN user_filters uf ON uf.user_id = u.id AND uf.enabled
-        WHERE {user_settings.has_own_key_sql("u.id")}
-           OR u.groups && ARRAY(SELECT group_name FROM group_budgets)::text[]
-        """
+        WHERE {budget.entitled_sql("u")}
+        """,
+        budget.entitled_params(),
     )
     for u in users:
         filter_runs.enqueue(

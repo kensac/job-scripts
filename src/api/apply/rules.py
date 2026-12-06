@@ -185,13 +185,20 @@ NO = re.compile(r"^(no|n|false)\b", re.I)
 # An answer that declines to give one, however a form words it: "Decline to
 # self-identify", "Prefer not to say", "I don't wish to answer", "I do not
 # want to answer", "Choose not to disclose", "I'd rather not say". Every
-# declining wording is one answer, and no other answer is. The extension's
-# matchOption (extension/adapters/table.js) holds the same set. Read on the
-# normalized text, so "don't" is "don t" and "self-identify" "self identify".
+# declining wording is one answer, and no other answer is. A refusal counts
+# only when what it refuses is answering: "No, I do not wish to relocate" and
+# "No, I prefer not to work on site" answer the question, and a form's "No"
+# must still land on them. The extension's matchOption
+# (extension/adapters/table.js) holds the same set. Read on the normalized
+# text, so "don't" is "don t" and "self-identify" "self identify".
+_ANSWERING = (
+    r"(answer|say|disclose|identify|self identify|specify|state|share|respond|provide|reveal)"
+)
 _DECLINES = re.compile(
-    r"\bdeclin(e|ed|es|ing)\b|\b(prefer|rather) not\b|\b(choose|chose|elect|opt) not to\b"
-    r"|\b(do not|don ?t|did not|didn ?t) (wish|want|care) to\b|\b(wish|want) not to\b"
-    r"|\bnot to (answer|say|disclose|identify|self identify|specify|state|share|respond)\b"
+    r"\bdeclin(e|ed|es|ing)\b"
+    rf"|\bnot to {_ANSWERING}\b"
+    rf"|\b(prefer|rather) not( to)?( {_ANSWERING}\b|$)"
+    rf"|\b(do not|don ?t|did not|didn ?t) (wish|want|care) to {_ANSWERING}\b"
 )
 
 

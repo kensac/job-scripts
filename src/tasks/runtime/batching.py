@@ -23,7 +23,7 @@ from api.model_calls import FLEET, Payer
 from api.task_config import configured_model, configured_shape
 from core import providers, routing
 from core.batch import BATCH_CHARS_PER_TOKEN, BatchEventCounts, BatchEventHook, BatchResult
-from core.fallback import ProviderExhausted, exhaustion_reason
+from core.fallback import OUTPUT_RESERVED, ProviderExhausted, exhaustion_reason
 from core.payloads.objects import BundleCache
 from core.pricing import estimate_cost_usd
 from core.routing import Choice, TaskShape
@@ -400,11 +400,11 @@ async def _submit(
 
 def _projected(specs: list, model: str, shape: TaskShape | None) -> Decimal:
     """What a submission is expected to cost. A shape prices its declared
-    prompt and its whole output limit. Work without one is priced on its
-    prompts alone, measured from the requests: its output limits are
-    reservations (a managed board's is 6,000 tokens a request), and pricing
-    them would overstate a run about a hundredfold."""
-    if shape is not None:
+    prompt and its whole output limit. Work without one, or whose output
+    limit is a reservation (core.fallback.OUTPUT_RESERVED: a person's filter
+    and a managed board, whose shape is there only to choose a fallback), is
+    priced on its prompts alone, measured from the requests."""
+    if shape is not None and shape.purpose not in OUTPUT_RESERVED:
         return _per_call(shape, model) * len(specs)
     total = Decimal(0)
     for spec in specs:
@@ -415,11 +415,12 @@ def _projected(specs: list, model: str, shape: TaskShape | None) -> Decimal:
 
 
 def _per_call(shape: TaskShape | None, model: str) -> Decimal:
+    """One request's expected cost: its declared prompt, and its output limit
+    unless that is a reservation, as `_projected` prices it."""
     if shape is None:
         return Decimal(0)
-    cost = estimate_cost_usd(
-        model, shape.est_prompt_tokens, shape.max_output_tokens, batched=shape.batched
-    )
+    output = 0 if shape.purpose in OUTPUT_RESERVED else shape.max_output_tokens
+    cost = estimate_cost_usd(model, shape.est_prompt_tokens, output, batched=shape.batched)
     return cost or Decimal(0)
 
 

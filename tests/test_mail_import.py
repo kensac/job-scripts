@@ -313,6 +313,21 @@ def test_a_zip_holding_two_mailboxes_is_refused(tmp_path):
         list(read_mbox(path))
 
 
+def test_each_message_is_decoded_by_its_own_charset(tmp_path):
+    """An 8-bit ISO-8859-1 body reads as the sender wrote it, as the same
+    bytes read over IMAP do, not as UTF-8 replacement characters."""
+    path = tmp_path / "latin1.mbox"
+    path.write_bytes(
+        b"From b@x Mon Sep  1 10:00:00 2026\n"
+        b"From: a@b.test\nSubject: hi\nMessage-ID: <latin1@x>\n"
+        b"Content-Type: text/plain; charset=iso-8859-1\n"
+        b"Content-Transfer-Encoding: 8bit\n\n"
+        b"caf\xe9 na\xefve\n"
+    )
+    [msg] = list(read_mbox(path))
+    assert msg.body_text == "caf\u00e9 na\u00efve"
+
+
 def test_a_plain_mbox_still_reads(tmp_path):
     path = tmp_path / "plain.mbox"
     path.write_bytes(_mbox_bytes())

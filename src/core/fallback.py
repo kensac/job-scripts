@@ -34,6 +34,13 @@ MANAGED_BOARD_PURPOSE = "managed_board"
 # The output cap a custom-filter batch sends; a boolean verdict has never
 # needed more than 1,050.
 FILTER_MAX_OUTPUT_TOKENS = 6000
+# Purposes whose output cap is a reservation rather than an estimate: a
+# verdict uses a sliver of FILTER_MAX_OUTPUT_TOKENS, so pricing the whole cap
+# overstates a run about a hundredfold, and a 5,000-posting managed board
+# priced that way crossed the default weekly spend cap before sending
+# anything. Their spend is projected from what they send
+# (tasks.runtime.batching._projected).
+OUTPUT_RESERVED = frozenset({FILTER_PURPOSE, MANAGED_BOARD_PURPOSE})
 # Mean billed input of a request over the 30 days to 2026-11-01: filter
 # 269,567 calls, managed_board 160,433. It only ranks and prices a fallback;
 # the bill is written from real usage.

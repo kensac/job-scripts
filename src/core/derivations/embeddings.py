@@ -190,7 +190,9 @@ def chunks(text: str, size: int) -> list[str]:
         else:
             pieces.append(text[:size])
             text = text[size:]
-    return [*pieces, text]
+    # A remainder of exactly `size + 1` characters ending in a space leaves
+    # nothing after the cut; an empty piece would be embedded and averaged in.
+    return [*pieces, text] if text or not pieces else pieces
 
 
 def api_key() -> str:

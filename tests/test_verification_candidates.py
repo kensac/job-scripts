@@ -34,8 +34,12 @@ def test_a_person_without_a_filter_reads_their_subscriptions_within_their_criter
     f.make_job(source=unread)
     assert _reachable() == {recent}
 
-    # Without a key or a budgeted group the instance pays for nothing of theirs.
+    # In no budgeted group they run on the instance's default budget, as
+    # api.budget grants it (#2126); with that default at zero and no key of
+    # their own the instance pays for nothing of theirs.
     db.execute("UPDATE users SET groups = '{}' WHERE id = %s", (user,))
+    assert _reachable() == {recent}
+    write_config("default_weekly_token_budget", 0)
     assert _reachable() == set()
 
     # Off, the gate reads every subscription, whoever follows it.

@@ -13,6 +13,8 @@ const WORDINGS = [
   "Decline to Answer",
   "I don't wish to answer",
   "I don’t wish to answer",
+  "I don‘t wish to answer",
+  "I'd rather not",
   "Prefer not to say",
   "I do not want to answer",
   "Choose not to disclose",
@@ -46,4 +48,13 @@ test("a substantive answer never takes a declining option", () => {
   }
   assert.equal(matchOption(["No, I don't wish to answer", "No, I am not a veteran"], "No", text), "No, I am not a veteran");
   assert.equal(matchOption(["Female", "Male", "Prefer not to say"], "Female", text), "Female");
+});
+
+test("a no that declines the thing asked, not the question, is a substantive no", () => {
+  // Only a refusal to answer is a decline; "No, I do not wish to relocate" answers.
+  const relocate = ["Yes, I am willing to relocate", "No, I do not wish to relocate"];
+  assert.equal(matchOption(relocate, "No", text), "No, I do not wish to relocate");
+  const sms = ["Yes, I want to receive SMS", "No, I don't want to receive SMS updates"];
+  assert.equal(matchOption(sms, "No", text), "No, I don't want to receive SMS updates");
+  assert.equal(matchOption(["Yes", "No, I prefer not to relocate"], "No", text), "No, I prefer not to relocate");
 });

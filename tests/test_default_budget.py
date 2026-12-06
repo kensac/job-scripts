@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from api import ai, budget
+from api import ai, budget, db
+from tests import factories as f
 from tests.auth_support import auth_headers
 from tests.config_support import write_config
 from tests.factories import user_id_for_subject
@@ -78,3 +79,28 @@ def test_the_admin_detail_says_the_cap_is_the_default(client, admin_headers, ung
 def test_a_negative_default_is_refused(client, admin_headers):
     response = client.put(f"/v1/admin/config/{DEFAULT}", json={"value": -1}, headers=admin_headers)
     assert response.status_code in (400, 422)
+
+
+def test_the_default_budget_schedules_an_ungrouped_persons_filter_runs():
+    """The scheduler picks whose filters to run by the same grant as the
+    Python gate: a person the default lets in has their filter run."""
+    from tasks.ingest import schedule_filter_runs
+
+    uid = f.make_user(groups=[])
+    f.subscribe(uid, f.make_source())
+    f.make_filter(uid, enabled=True)
+
+    def scheduled() -> int:
+        row = db.query_one(
+            "SELECT count(*) AS n FROM tasks WHERE kind = 'run_all_filters' "
+            "AND (payload->>'user_id')::int = %s",
+            (uid,),
+        )
+        return row["n"] if row else 0
+
+    write_config(DEFAULT, 0)
+    schedule_filter_runs("default-off")
+    assert scheduled() == 0
+    write_config(DEFAULT, 250_000)
+    schedule_filter_runs("default-on")
+    assert scheduled() == 1
