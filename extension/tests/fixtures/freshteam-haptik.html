@@ -1,0 +1,83 @@
+<div class="application-form" id="applicant-form">
+  <h3>Submit Your Application</h3>
+  <div class="alert" id="flash-alert">
+    <div class="alert-success hide" id="applicant-success">
+      You have successfully applied
+    </div>
+    <div class="alert-danger hide" id="applicant-error">
+      <i class="icon-exclamation vertical-align"></i>
+      <ul class="vertical-align">
+        <li>You have errors in applying</li>
+        <span id="applicant-error-msg"></span>
+      </ul>
+    </div>
+  </div>
+  <form name="applicant_form" enctype="multipart/form-data" action="/jobs/oT8q_OZbG3MY/applicants" accept-charset="UTF-8" method="post"><input name="utf8" type="hidden" value="✓"><input type="hidden" name="authenticity_token" value="x">
+    <input type="hidden" value="true" id="resume_parse_auto_complete">
+    <input type="hidden" value="false" id="disable_captcha">
+    <input type="hidden" value="true" id="required_resume">
+    <div class="application-btn">
+        <div class="resume-upload">
+          <input value="resume" type="hidden" name="applicant[lead_attributes[[resumes_attributes][][description]]]" id="applicant_lead_attributes[[resumes_attributes][][description]]">
+          <input id="resume_id" type="hidden" name="applicant[lead_attributes[[resumes_attributes][][id]]]">
+          <input id="skip_parsing" type="hidden" name="applicant[lead_attributes[[resumes_attributes][][skip_parsing]]]">
+          <label class="btn btn-primary" id="uploadValue">
+            Apply With Resume
+              <span class="required">*</span>
+          </label>
+          <div id="sanitizedfileName" style="display:none"></div>
+          <input type="file" class="upload-file" id="uploadFile" accept="application/msword,application/x-ole-storage,application/octet-stream,
+          application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,text/plain,text/html,text/rtf,application/rtf,
+          application/vnd.oasis.opendocument.text,application/vnd.ms-works,application/wpsoffice,.wps" name="applicant[lead_attributes[resumes_attributes][][content]]" data-label="Apply With Resume" data-url="/jobs/leads/parse_resume" title="Apply With Resume">
+        </div>
+    </div>
+      <div class="form-group first_name"><label class="">First Name<span class="required">*<span></span></span></label><input size="25" class="form-control" type="text" name="applicant[lead_attributes[first_name]]" id="applicant_lead_attributes[first_name]"></div>
+      <div class="form-group middle_name"><label class="">Middle Name</label><input size="25" class="form-control" type="text" name="applicant[lead_attributes[middle_name]]" id="applicant_lead_attributes[middle_name]"></div>
+      <div class="form-group last_name"><label class="">Last Name<span class="required">*<span></span></span></label><input size="25" class="form-control" type="text" name="applicant[lead_attributes[last_name]]" id="applicant_lead_attributes[last_name]"></div>
+      <div class="form-group "><label class="">Email<span class="required">*<span></span></span></label><input size="25" class="form-control" type="text" name="applicant[lead_attributes[email]]" id="applicant_lead_attributes[email]"></div>
+      <div class="form-group "><label class="">Gender<span class="required">*<span></span></span></label><select class="form-control" name="applicant[lead_attributes[gender]]" id="applicant_lead_attributes[gender]"><option value="">--Choose--</option>
+<option value="1">Male</option>
+<option value="2">Female</option>
+<option value="4">Prefer not to say</option></select></div>
+      <div class="form-group "><label class="">Mobile<span class="required">*<span></span></span></label><input size="25" class="form-control" type="text" name="applicant[lead_attributes[mobile]]" id="applicant_lead_attributes[mobile]"></div>
+      <div class="form-group "><label class="">Notice Period<span class="required">*<span></span></span></label><select class="form-control" name="applicant[custom_field_attributes[cf_notice_period]]" id="applicant_custom_field_attributes[cf_notice_period]"><option value="">--Choose--</option>
+<option value="6000173792">Immediately Available</option>
+<option value="6000173793">Less than 15</option>
+<option value="6000173794">30 days</option>
+<option value="6000173795">45 days</option>
+<option value="6000173796">60 days</option>
+<option value="6000173797">90 days</option></select></div>
+      <div class="form-group "><label class="">Your current Location<span class="required">*<span></span></span></label><select class="form-control" name="applicant[custom_field_attributes[cf_your_current_location]]" id="applicant_custom_field_attributes[cf_your_current_location]"><option value="">--Choose--</option>
+<option value="6000173798">Mumbai</option>
+<option value="6000173799">Bangalore</option>
+<option value="6000173800">Delhi NCR</option>
+<option value="6000173801">Pune</option>
+<option value="6000173802">Others</option></select></div>
+      <div class="form-group "><label class="">This role is based out of our Mumbai office, are you willing to relocate if not already in Mumbai?<span class="required">*<span></span></span></label><select class="form-control" name="applicant[custom_field_attributes[cf_this_role_is_based_out_of_our_mumbai_office_are_you_willing_to_relocate_if_not_already_in_mumbai]]" id="applicant_custom_field_attributes[cf_this_role_is_based_out_of_our_mumbai_office_are_you_willing_to_relocate_if_not_already_in_mumbai]"><option value="">--Choose--</option>
+<option value="6000173803">Yes</option>
+<option value="6000173804">No</option>
+<option value="6000173805">I am already in Mumbai</option></select></div>
+      <div class="form-group "><label class="">You Total years of experience?<span class="required">*<span></span></span></label><select class="form-control" name="applicant[custom_field_attributes[cf_you_total_years_of_experience]]" id="applicant_custom_field_attributes[cf_you_total_years_of_experience]"><option value="">--Choose--</option>
+<option value="6000173806">Fresher</option>
+<option value="6000173807">0 to 2 years</option>
+<option value="6000173808">2-5 years</option>
+<option value="6000173809">5-8 years</option>
+<option value="6000173810">8-10 years</option>
+<option value="6000173811">10 to 15 years</option>
+<option value="6000173812">15+ years</option></select></div>
+      <div class="form-group cf_current_ctc_fixed_variable"><label class="">Current CTC (Fixed + Variable)<span class="required">*<span></span></span></label><input size="25" class="form-control" type="text" name="applicant[custom_field_attributes[cf_current_ctc_fixed_variable]]" id="applicant_custom_field_attributes[cf_current_ctc_fixed_variable]"></div>
+      <div class="form-group cf_expected_ctc"><label class="">Expected CTC <span class="required">*<span></span></span></label><input size="25" class="form-control" type="text" name="applicant[custom_field_attributes[cf_expected_ctc]]" id="applicant_custom_field_attributes[cf_expected_ctc]"></div>
+      <div class="form-group "><div><a href="https://www.haptik.ai/privacy-policy" rel="noopener noreferrer" target="_blank"><strong>Haptik's Privacy Policy</strong></a></div></div>
+      <div class="form-group "><label class="checkbox"><input name="applicant[custom_field_attributes[cf_i_give_my_consent_to_process_my_personal_information_for_recruitment_purposes_and_accept_haptik_s_privacy_policy]]" type="hidden" value="0"><input class="check-box " type="checkbox" value="1" name="applicant[custom_field_attributes[cf_i_give_my_consent_to_process_my_personal_information_for_recruitment_purposes_and_accept_haptik_s_privacy_policy]]" id="applicant_custom_field_attributes[cf_i_give_my_consent_to_process_my_personal_information_for_recruitment_purposes_and_accept_haptik_s_privacy_policy]">I give my consent to process my personal information for recruitment purposes and accept Haptik’s Privacy Policy<span class="required">*<span></span></span></label></div>
+    <input type="hidden" name="applicant[lead_attributes[id]]" id="applicant_lead_attributes[id]">
+    <input type="hidden" name="applicant[lead_id]" id="applicant_lead_id">
+    <input value="6000205539" type="hidden" name="applicant[lead_attributes[source_id]]" id="applicant_lead_attributes[source_id]">
+    <input value="6000336848" type="hidden" name="applicant[lead_attributes[medium_id]]" id="applicant_lead_attributes[medium_id]">
+    <input value="6000205539" type="hidden" name="applicant[original_source]" id="applicant_original_source">
+    <input value="6000336848" type="hidden" name="applicant[original_medium]" id="applicant_original_medium">
+    <input type="hidden" name="applicant[recommender]" id="applicant_recommender">
+    <input type="hidden" name="applicant[lead_attributes[city]]" id="applicant_lead_attributes[city]">
+    <input type="hidden" name="applicant[lead_attributes[country_code]]" id="applicant_lead_attributes[country_code]">
+    <input type="submit" name="commit" value="Submit Application" class="btn btn-primary btn-lg" id="submit-button"  data-disable-with="Submit Application">
+</form>
+</div>
