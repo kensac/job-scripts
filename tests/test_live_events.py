@@ -280,9 +280,12 @@ async def test_a_feed_nobody_watches_is_not_read(listening, monkeypatch):
     assert event["task"]["id"] == task_id and reads == [[task_id]]
 
 
-async def _get(path: str, headers: dict[str, str], *, events_before_leaving: int = 0) -> tuple:
+async def _get(
+    path: str, headers: dict[str, str], *, events_before_leaving: int = 0, method: str = "GET"
+) -> tuple:
     """GET a feed through the whole application, as the server would run
     it, and leave once `ready` and the given number of events arrived."""
+    path, _, query = path.partition("?")
     from api.app import app
 
     started: dict[str, Any] = {}
@@ -309,12 +312,12 @@ async def _get(path: str, headers: dict[str, str], *, events_before_leaving: int
         "type": "http",
         "asgi": {"version": "3.0", "spec_version": "2.3"},
         "http_version": "1.1",
-        "method": "GET",
+        "method": method,
         "scheme": "http",
         "path": path,
         "raw_path": path.encode(),
         "root_path": "",
-        "query_string": b"",
+        "query_string": query.encode(),
         "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
         "client": ("127.0.0.1", 1),
         "server": ("test", 80),
@@ -405,3 +408,133 @@ async def test_a_stream_past_the_limit_is_refused_with_a_retry(monkeypatch):
     status, headers, _ = await _get("/v1/events", person)
     assert status == 429
     assert headers[b"retry-after"] == b"30"
+
+
+# Stream tickets: a page on another origin reads a feed with a ticket its
+# server minted (api.stream_tickets, /v1/stream).
+
+
+def test_a_ticket_grants_its_person_and_feed_until_it_expires():
+    from api import stream_tickets
+
+    ticket, expires_at = stream_tickets.mint(7, "own", admin=False, now=1000)
+    assert expires_at.timestamp() == 1000 + stream_tickets.LIFETIME_SECONDS
+    granted = stream_tickets.redeem(ticket, now=1000 + stream_tickets.LIFETIME_SECONDS - 1)
+    assert granted is not None and (granted.user_id, granted.feed, granted.admin) == (
+        7,
+        "own",
+        False,
+    )
+    assert stream_tickets.redeem(ticket, now=1000 + stream_tickets.LIFETIME_SECONDS) is None
+
+
+def test_a_tampered_or_foreign_ticket_grants_nothing(monkeypatch):
+    import base64
+
+    from api import stream_tickets
+
+    ticket, _ = stream_tickets.mint(7, "own", admin=False)
+    body, _, signature = ticket.partition(".")
+    claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+
+    def encoded(changed: dict[str, Any]) -> str:
+        return base64.urlsafe_b64encode(json.dumps(changed).encode()).rstrip(b"=").decode()
+
+    # Another person, or the admin feed, under the original signature.
+    assert stream_tickets.redeem(f"{encoded({**claims, 'u': 8})}.{signature}") is None
+    assert (
+        stream_tickets.redeem(f"{encoded({**claims, 'f': 'admin', 'a': True})}.{signature}") is None
+    )
+    # Signed properly, but for another purpose.
+    other = encoded({**claims, "s": "something:else"})
+    assert stream_tickets.redeem(f"{other}.{stream_tickets._sign(other)}") is None
+    # Junk, and a ticket from an instance with another key.
+    for junk in ("", "x", "x.y", f"{body}.", f".{signature}"):
+        assert stream_tickets.redeem(junk) is None
+    monkeypatch.setenv("APP_ENCRYPTION_KEY", "another-key")
+    assert stream_tickets.redeem(ticket) is None
+
+
+def test_a_ticket_is_minted_only_for_a_feed_the_caller_may_read(client):
+    person = auth_headers("live-person", "p@example.test", ["internal-testers"])
+    admin = auth_headers("live-admin", "a@example.test", ["jobtracker-admins"])
+    minted = client.post("/v1/stream/tickets", json={"feed": "own"}, headers=person)
+    assert minted.status_code == 201
+    assert minted.json()["expires_in"] == 60 and minted.json()["ticket"]
+    assert (
+        client.post("/v1/stream/tickets", json={"feed": "admin"}, headers=person).status_code == 403
+    )
+    assert client.post("/v1/stream/tickets", json={"feed": "own"}).status_code == 401
+    assert (
+        client.post("/v1/stream/tickets", json={"feed": "admin"}, headers=admin).status_code == 201
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_ticket_opens_its_own_feed_and_nothing_else(monkeypatch):
+    from api import stream_tickets
+
+    opened: list[tuple[str, str | None]] = []
+
+    class Watched(Hub):
+        def open(self, scope: str, last_event_id: str | None, holder: int | None = None):
+            opened.append((scope, last_event_id))
+            return super().open(scope, last_event_id, holder)
+
+    monkeypatch.setattr(live_events, "HUB", Watched())
+    mine = make_user()
+    ticket, _ = stream_tickets.mint(mine, "own", admin=False)
+    status, headers, got = await _get(f"/v1/stream?ticket={ticket}&last_event_id=e.4", {})
+    assert status == 200 and got[-1]["type"] == "ready"
+    assert headers[b"content-type"].startswith(b"text/event-stream")
+    # The header, when the browser sends one, wins over the query.
+    await _get(f"/v1/stream?ticket={ticket}&last_event_id=e.4", {"Last-Event-ID": "e.9"})
+    assert opened == [(user_scope(mine), "e.4"), (user_scope(mine), "e.9")]
+
+    expired, _ = stream_tickets.mint(mine, "own", admin=False, now=0)
+    status, _, _ = await _get(f"/v1/stream?ticket={expired}", {})
+    assert status == 401
+    # An admin feed ticket minted for someone who did not administer.
+    forged, _ = stream_tickets.mint(mine, "admin", admin=False)
+    status, _, _ = await _get(f"/v1/stream?ticket={forged}", {})
+    assert status == 403
+    assert len(opened) == 2
+
+
+@pytest.mark.asyncio
+async def test_only_the_listed_origins_may_read_the_ticket_stream(monkeypatch):
+    from api import stream_tickets
+    from api.routers import live
+
+    monkeypatch.setattr(live, "STREAM_ORIGINS", frozenset({"https://allowed.example"}))
+    ticket, _ = stream_tickets.mint(make_user(), "own", admin=False)
+    url = f"/v1/stream?ticket={ticket}"
+
+    _, headers, _ = await _get(url, {"Origin": "https://allowed.example"})
+    assert headers[b"access-control-allow-origin"] == b"https://allowed.example"
+    assert b"access-control-allow-credentials" not in headers
+    assert headers[b"vary"] == b"Origin"
+    _, headers, _ = await _get(url, {"Origin": "https://elsewhere.example"})
+    assert b"access-control-allow-origin" not in headers
+    # A refusal is readable by an allowed page too.
+    status, headers, _ = await _get("/v1/stream?ticket=x", {"Origin": "https://allowed.example"})
+    assert status == 401 and headers[b"access-control-allow-origin"] == b"https://allowed.example"
+
+    preflight = {
+        "Origin": "https://allowed.example",
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "last-event-id",
+    }
+    status, headers, _ = await _get(url, preflight, method="OPTIONS")
+    assert status == 204
+    assert headers[b"access-control-allow-origin"] == b"https://allowed.example"
+    assert headers[b"access-control-allow-methods"] == b"GET"
+    assert headers[b"access-control-allow-headers"] == b"last-event-id"
+    status, headers, _ = await _get(
+        url, {**preflight, "Origin": "https://elsewhere.example"}, method="OPTIONS"
+    )
+    assert status == 204 and b"access-control-allow-origin" not in headers
+    # The same-origin feeds answer no other origin.
+    person = auth_headers("live-person", "p@example.test", ["internal-testers"])
+    _, headers, _ = await _get("/v1/events", {**person, "Origin": "https://allowed.example"})
+    assert b"access-control-allow-origin" not in headers

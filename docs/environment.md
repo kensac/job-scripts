@@ -135,6 +135,7 @@ between processes through Postgres. Nothing else needs to run;
 | Name | Required | Default | Description |
 |---|---|---|---|
 | `JOBTRACKER_LISTEN_DATABASE_URL` | No | `DATABASE_URL` | A direct database URL for the api's one connection that listens for live events, needed only when `DATABASE_URL` goes through a transaction-mode pooler (listening needs a session). |
+| `JOBTRACKER_STREAM_ORIGINS` | No | none | Origins, comma-separated (`https://example.com`), whose pages may read the live feeds straight from the api at `/v1/stream`, with a ticket their own server mints at `POST /v1/stream/tickets`. Only that path answers cross-origin, and without credentials. The web app reads the feeds through its own origin and needs nothing here. |
 | `CENTRIFUGO_API_URL` | No | none | Deprecated. A Centrifugo server's API URL, for a frontend that still subscribes there; the web app reads the api's own feeds and needs no Centrifugo. Set, the api also publishes every task and board change to it. |
 | `CENTRIFUGO_API_KEY` | No | none | Deprecated, with `CENTRIFUGO_API_URL`: its API key. |
 
