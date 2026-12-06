@@ -134,7 +134,29 @@ export interface PublicFacets {
   place: FacetValue[]
   company: FacetValue[]
   terms: FacetValue[]
+  /** Every value of each, at 0 when none match. Absent on an API without
+   *  these filters, and then the page offers neither. */
+  sponsorship?: FacetValue[]
+  clearance?: FacetValue[]
 }
+
+/** What a posting says about sponsorship and clearance, in the API's
+ *  values and the menu's order. "Doesn't say" is its own value: a posting
+ *  that is silent has not said no. */
+export const REQUIREMENT_VALUES = {
+  sponsorship: [
+    { value: 'offered', label: 'Offers sponsorship' },
+    { value: 'unstated', label: "Doesn't say" },
+    { value: 'not_offered', label: 'No sponsorship' },
+  ],
+  clearance: [
+    { value: 'none', label: 'No clearance needed' },
+    { value: 'unstated', label: "Doesn't say" },
+    { value: 'citizenship', label: 'Requires citizenship' },
+    { value: 'required', label: 'Requires a clearance' },
+  ],
+} as const
+export type RequirementField = keyof typeof REQUIREMENT_VALUES
 
 /** The repeatable pick parameters, which a URL carries once per value. */
 export const PICK_PARAMS = [
@@ -142,6 +164,8 @@ export const PICK_PARAMS = [
   'not_place',
   'company',
   'not_company',
+  'sponsorship',
+  'clearance',
 ] as const
 
 /** The API's structured refusal: `{ detail: { code, message } }`. */

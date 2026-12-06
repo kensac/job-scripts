@@ -24,9 +24,12 @@ import {
 import { fmtInt } from '@/app/admin/lib/format'
 import {
   PICK_PARAMS,
+  REQUIREMENT_VALUES,
   type FacetValue,
+  type PublicFacets,
   type PublicJobCard,
   type PublicJobList,
+  type RequirementField,
 } from '@/lib/jobs/lists/types'
 import { placeLabel } from '@/lib/jobs/tracker/column-filters'
 import { usePublicBoardWindow } from '@/lib/jobs/lists/use-public-board-window'
@@ -433,6 +436,40 @@ const PICK_LABELS: Record<
     placeholder: 'Exclude companies',
     chip: (v) => `Not ${v}`,
   },
+  sponsorship: {
+    label: 'Sponsorship',
+    placeholder: 'Any sponsorship',
+    chip: (v) => `Sponsorship: ${requirementLabel('sponsorship', v)}`,
+  },
+  clearance: {
+    label: 'Clearance',
+    placeholder: 'Any clearance',
+    chip: (v) => `Clearance: ${requirementLabel('clearance', v)}`,
+  },
+}
+
+function requirementLabel(field: RequirementField, value: string): string {
+  return (
+    REQUIREMENT_VALUES[field].find((o) => o.value === value)?.label ?? value
+  )
+}
+
+/** The view most people want from each: everything but the postings that
+ *  say no, which keeps the many that say nothing. */
+const REQUIREMENT_PRESETS: Record<
+  RequirementField,
+  { label: string; held: string; keep: string[] }
+> = {
+  sponsorship: {
+    label: 'Hide "No sponsorship"',
+    held: 'Hiding no sponsorship',
+    keep: ['offered', 'unstated'],
+  },
+  clearance: {
+    label: 'Hide clearance and citizenship',
+    held: 'Hiding clearance roles',
+    keep: ['none', 'unstated'],
+  },
 }
 
 const csvOf = (v: string | null) =>
@@ -511,7 +548,7 @@ function PublicFilters({
   onApply,
 }: {
   params: URLSearchParams
-  facets: { place: FacetValue[]; company: FacetValue[] } | null
+  facets: PublicFacets | null
   termOptions: string[]
   /** The API applies pay and restriction filters (it sends matched_count). */
   discovery: boolean
@@ -572,12 +609,42 @@ function PublicFilters({
       />
     )
   }
+  // A small closed vocabulary, so every value is listed with its count and
+  // nothing checked means no filter. The preset is the one-click view.
+  const requirement = (field: RequirementField, counts: FacetValue[]) => {
+    const values = params.getAll(field)
+    const all = REQUIREMENT_VALUES[field].map((o) => o.value)
+    const preset = REQUIREMENT_PRESETS[field]
+    const presetHeld =
+      values.length === preset.keep.length &&
+      preset.keep.every((v) => values.includes(v))
+    return (
+      <MultiMenu
+        key={field}
+        values={values}
+        onChange={(next) =>
+          onApply({ [field]: next.length === all.length ? [] : next })
+        }
+        label={PICK_LABELS[field].label}
+        placeholder={PICK_LABELS[field].placeholder}
+        summary={presetHeld ? preset.held : undefined}
+        searchable={false}
+        presets={[{ label: preset.label, values: preset.keep }]}
+        options={REQUIREMENT_VALUES[field].map((o) => ({
+          value: o.value,
+          label: `${o.label} (${counts.find((c) => c.value === o.value)?.count ?? 0})`,
+        }))}
+      />
+    )
+  }
   return (
     <>
       {facets && (
         <>
           {pick('place', facets.place, 'Location', 'Any location')}
           {pick('company', facets.company, 'Company', 'Any company')}
+          {facets.sponsorship && requirement('sponsorship', facets.sponsorship)}
+          {facets.clearance && requirement('clearance', facets.clearance)}
         </>
       )}
       {termOptions.length > 0 && (

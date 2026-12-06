@@ -440,3 +440,95 @@ def test_public_place_and_company_picks_filter_and_count(client):
     assert facets["terms"] == [{"value": "full-time", "count": 1}]
     assert shown()[1]["facets"] is None
     assert client.get("/v1/public/job-lists/engineering?place=nowhere").status_code == 422
+
+
+def _requirements(
+    job_id: int,
+    *,
+    sponsorship: str | None = None,
+    clearance: str | None = None,
+    citizenship: bool = False,
+) -> None:
+    db.execute(
+        "INSERT INTO job_requirements (url, has_requirements, sponsorship, clearance, "
+        "citizenship_required) SELECT url, true, %s, %s, %s FROM jobs WHERE id = %s",
+        (sponsorship, clearance, citizenship, job_id),
+    )
+
+
+def test_public_sponsorship_and_clearance_picks_filter_and_count(client):
+    """A posting that says nothing (no reading, or a reading with no answer) is
+    "unstated": never counted as no sponsorship or as no clearance needed."""
+    board = published_board()
+    now = datetime.datetime.now(datetime.UTC)
+    ids = [_job(board, i, now - datetime.timedelta(minutes=i)) for i in range(1, 7)]
+    _requirements(ids[0], sponsorship="offered", clearance="none")
+    _requirements(ids[1], sponsorship="not_offered", clearance="secret", citizenship=True)
+    _requirements(ids[2], sponsorship="not_offered", citizenship=True)
+    _requirements(ids[3])  # read, says nothing about either
+    _requirements(ids[4], clearance="ts_sci")
+    # ids[5] has no reading at all.
+
+    def shown(**params):
+        body = client.get("/v1/public/job-lists/engineering", params=params).json()
+        return [j["job_id"] for j in body["jobs"]], body
+
+    # An old link without either parameter shows the whole list.
+    every, body = shown()
+    assert every == ids and body["matched_count"] == 6
+    assert shown(sponsorship="offered")[0] == [ids[0]]
+    assert shown(sponsorship="unstated")[0] == [ids[3], ids[4], ids[5]]
+    # The usual view: hide postings that say no sponsorship, keep the silent ones.
+    assert shown(sponsorship=["offered", "unstated"])[0] == [ids[0], ids[3], ids[4], ids[5]]
+    assert shown(clearance="required")[0] == [ids[1], ids[4]]
+    assert shown(clearance="citizenship")[0] == [ids[2]]
+    assert shown(clearance=["none", "unstated"])[0] == [ids[0], ids[3], ids[5]]
+
+    picked, body = shown(sponsorship=["offered", "unstated"], with_facets="true")
+    assert picked == [ids[0], ids[3], ids[4], ids[5]]
+    facets = body["facets"]
+    # The sponsorship pick does not narrow its own counts; it narrows clearance's.
+    assert facets["sponsorship"] == [
+        {"value": "offered", "count": 1},
+        {"value": "unstated", "count": 3},
+        {"value": "not_offered", "count": 2},
+    ]
+    assert facets["clearance"] == [
+        {"value": "none", "count": 1},
+        {"value": "unstated", "count": 2},
+        {"value": "citizenship", "count": 0},
+        {"value": "required", "count": 1},
+    ]
+    _, body = shown(clearance="required", with_facets="true")
+    assert {f["value"]: f["count"] for f in body["facets"]["sponsorship"]} == {
+        "offered": 0,
+        "unstated": 1,
+        "not_offered": 1,
+    }
+    assert body["facets"]["company"] == [
+        {"value": "Company 2", "count": 1},
+        {"value": "Company 5", "count": 1},
+    ]
+    # Each value's filter and its count agree, so the menu never promises a
+    # number the pick does not show. "None needed" with citizenship counts as
+    # citizenship, which is what the posting requires.
+    _requirements(
+        _job(board, 7, now - datetime.timedelta(minutes=7)), clearance="none", citizenship=True
+    )
+    _, body = shown(with_facets="true")
+    for field in ("sponsorship", "clearance"):
+        for facet in body["facets"][field]:
+            assert len(shown(**{field: facet["value"]})[0]) == facet["count"]
+    assert {f["value"]: f["count"] for f in body["facets"]["clearance"]}["citizenship"] == 2
+    response = client.get("/v1/public/job-lists/engineering", params={"sponsorship": "maybe"})
+    assert response.status_code == 422
+
+
+def test_public_requirement_picks_change_the_etag(client):
+    board = published_board()
+    _job(board, 1, datetime.datetime.now(datetime.UTC))
+    plain = client.get("/v1/public/job-lists/engineering").headers["etag"]
+    picked = client.get(
+        "/v1/public/job-lists/engineering", params={"sponsorship": "unstated"}
+    ).headers["etag"]
+    assert plain != picked

@@ -53,6 +53,50 @@ router = APIRouter(
 PublicSort = Literal["posted", "added", "company", "title", "comp"]
 _PUBLIC_SORTS: tuple[PublicSort, ...] = get_args(PublicSort)
 SortDirection = Literal["asc", "desc"]
+# What a posting says about visa sponsorship and about clearance, as its
+# requirements reading (job_requirements, core.derivations.requirements)
+# recorded it. "unstated" is a posting that says nothing, or one not read yet:
+# that is not "not offered" and not "no clearance needed".
+SponsorshipPick = Literal["offered", "unstated", "not_offered"]
+ClearancePick = Literal["none", "unstated", "citizenship", "required"]
+_SPONSORSHIP_VALUES: tuple[SponsorshipPick, ...] = ("offered", "unstated", "not_offered")
+_CLEARANCE_VALUES: tuple[ClearancePick, ...] = ("none", "unstated", "citizenship", "required")
+# One value per posting, so the counts of a facet add up to the list. A
+# clearance level outranks citizenship, which a clearance implies; "none" is
+# the posting saying outright that no clearance is required.
+_REQUIREMENT_EXPRESSIONS: dict[str, str] = {
+    "sponsorship": "COALESCE(req.sponsorship, 'unstated')",
+    "clearance": (
+        "CASE WHEN req.clearance <> 'none' THEN 'required' "
+        "WHEN req.citizenship_required THEN 'citizenship' "
+        "WHEN req.clearance = 'none' THEN 'none' ELSE 'unstated' END"
+    ),
+}
+# Each value's condition on the reading itself, so that exactly one holds for
+# any posting, with or without a reading (whose columns then read NULL). Kept
+# beside _REQUIREMENT_EXPRESSIONS, which buckets the same way for the counts.
+_REQUIREMENT_MATCHES: dict[str, dict[str, str]] = {
+    "sponsorship": {
+        "offered": "req.sponsorship = 'offered'",
+        "not_offered": "req.sponsorship = 'not_offered'",
+        "unstated": "req.sponsorship IS NULL",
+    },
+    "clearance": {
+        "required": "req.clearance <> 'none'",
+        "citizenship": "req.citizenship_required AND (req.clearance IS NULL OR req.clearance = 'none')",
+        "none": "req.clearance = 'none' AND NOT req.citizenship_required",
+        "unstated": "req.clearance IS NULL AND req.citizenship_required IS NOT TRUE",
+    },
+}
+_REQUIREMENT_VALUES: dict[str, tuple[str, ...]] = {
+    "sponsorship": _SPONSORSHIP_VALUES,
+    "clearance": _CLEARANCE_VALUES,
+}
+# Every read of a list: the posting, its pay and its requirements reading.
+# Both readings are url-keyed with at most one row, so neither multiplies rows.
+_LIST_FROM = """managed_board_jobs mj JOIN jobs j ON j.id = mj.job_id
+LEFT JOIN job_comp pay ON pay.url = j.url
+LEFT JOIN job_requirements req ON req.url = j.url"""
 
 
 class PublicJobListLink(BaseModel):
@@ -97,11 +141,15 @@ class PublicJobCard(BaseModel):
 
 class PublicFacets(BaseModel):
     """Counts on the list under every other filter the viewer has on, so a
-    pick never hides its siblings. A place value is a pick `place` takes."""
+    pick never hides its siblings. A place value is a pick `place` takes.
+    `sponsorship` and `clearance` carry every value, at 0 when none match, in
+    the order a menu shows them."""
 
     place: list[column_filters_.FacetValue]
     company: list[column_filters_.FacetValue]
     terms: list[column_filters_.FacetValue]
+    sponsorship: list[column_filters_.FacetValue]
+    clearance: list[column_filters_.FacetValue]
 
 
 class PublicJobList(BaseModel):
@@ -350,6 +398,8 @@ class _ListRequest:
     comp_period: PayPeriodParam | None
     hide_restricted: bool
     picks: list[column_filters_.ColumnFilter]
+    # The requirement picks, by field: a posting matches any value picked.
+    requirements: dict[str, list[str]]
 
 
 @dataclass(frozen=True)
@@ -405,6 +455,23 @@ def _viewer_filters(request: _ListRequest) -> tuple[list[str], dict[str, object]
     return filters, params
 
 
+def _requirement_filters(request: _ListRequest, *, skip: str | None = None) -> list[str]:
+    """The SQL clauses for the sponsorship and clearance picks, leaving out the
+    field `skip` (whose own counts it must not narrow). Picks are validated
+    against the vocabulary, so every clause is a fixed string."""
+    clauses: list[str] = []
+    for field, values in request.requirements.items():
+        if not values or field == skip:
+            continue
+        # The OR of each picked value's own condition on the reading's columns,
+        # rather than a test of the bucket expression: without "unstated", every
+        # condition needs a reading, so the planner can start from the few
+        # readings that match instead of walking the list to test each posting.
+        matches = " OR ".join(f"({_REQUIREMENT_MATCHES[field][v]})" for v in values)
+        clauses.append(f"AND ({matches})")
+    return clauses
+
+
 def _compile_column_filters(rules: list[column_filters_.ColumnFilter]) -> tuple[list[str], dict]:
     try:
         return column_filters_.compile_rules(rules, catalog_only=True)
@@ -413,22 +480,35 @@ def _compile_column_filters(rules: list[column_filters_.ColumnFilter]) -> tuple[
 
 
 def _public_facets(
-    viewer_clauses: list[str],
-    picks: list[column_filters_.ColumnFilter],
-    params: dict[str, object],
+    viewer_clauses: list[str], request: _ListRequest, params: dict[str, object]
 ) -> PublicFacets:
     def scope(field: str, columns: str) -> tuple[str, dict]:
         """The list under every filter except the picks on `field` itself."""
-        clauses, extra = _compile_column_filters([r for r in picks if r.field != field])
+        clauses, extra = _compile_column_filters([r for r in request.picks if r.field != field])
+        req_clauses = _requirement_filters(request, skip=field)
         return (
-            f"SELECT {columns} FROM managed_board_jobs mj JOIN jobs j ON j.id=mj.job_id "
-            "LEFT JOIN job_comp pay ON pay.url = j.url "
-            f"WHERE mj.managed_board_id = %(board_id)s {' '.join(viewer_clauses + clauses)}",
+            f"SELECT {columns} FROM {_LIST_FROM} WHERE mj.managed_board_id = %(board_id)s "
+            f"{' '.join(viewer_clauses + clauses + req_clauses)}",
             {**params, **extra},
         )
 
+    def requirement_counts(field: str) -> list[column_filters_.FacetValue]:
+        sql, sql_params = scope(field, f"{_REQUIREMENT_EXPRESSIONS[field]} AS value")
+        counts = {
+            row["value"]: row["n"]
+            for row in db.query(
+                f"SELECT value, COUNT(*) AS n FROM ({sql}) b GROUP BY 1", sql_params
+            )
+        }
+        return [
+            column_filters_.FacetValue(value=v, count=counts.get(v, 0))
+            for v in _REQUIREMENT_VALUES[field]
+        ]
+
     terms_sql, terms_params = scope("terms", "j.terms")
     return PublicFacets(
+        sponsorship=requirement_counts("sponsorship"),
+        clearance=requirement_counts("clearance"),
         place=column_filters_.place_counts(*scope("place", "j.id, j.locations")),
         company=column_filters_.company_counts(*scope("company", "j.company")),
         terms=db.query_as(
@@ -454,7 +534,7 @@ def _read_list(slug: str, request: _ListRequest, *, with_facets: bool) -> _ListR
     params.update(pick_params)
     params["fetch_limit"] = request.limit + 1
     # The matched count is under every filter; the page adds the cursor.
-    matched_clauses = viewer_clauses + pick_clauses
+    matched_clauses = viewer_clauses + pick_clauses + _requirement_filters(request)
     page_clauses = list(matched_clauses)
     if request.cursor:
         page_clauses.append(_cursor_predicate(expression, request.direction, cursor_value))
@@ -462,9 +542,7 @@ def _read_list(slug: str, request: _ListRequest, *, with_facets: bool) -> _ListR
     order = "ASC" if request.direction == "asc" else "DESC"
     jobs_sql = f"""
     SELECT {_CARD_COLUMNS.format(sort_expression=expression)}
-    FROM managed_board_jobs mj
-    JOIN jobs j ON j.id = mj.job_id
-    LEFT JOIN job_comp pay ON pay.url = j.url
+    FROM {_LIST_FROM}
     JOIN managed_boards b ON b.id = mj.managed_board_id AND b.published
     WHERE mj.managed_board_id = %(board_id)s {" ".join(page_clauses)}
     ORDER BY {expression} {order} NULLS LAST, mj.job_id {order}
@@ -479,13 +557,12 @@ def _read_list(slug: str, request: _ListRequest, *, with_facets: bool) -> _ListR
             )
         params["board_id"] = board.id
         count = db.query_one(
-            "SELECT count(*) AS n FROM managed_board_jobs mj JOIN jobs j ON j.id=mj.job_id "
-            "LEFT JOIN job_comp pay ON pay.url = j.url "
+            f"SELECT count(*) AS n FROM {_LIST_FROM} "
             f"WHERE mj.managed_board_id = %(board_id)s {' '.join(matched_clauses)}",
             params,
         )
         rows = db.query_as(_JobRow, jobs_sql, params)
-        facets = _public_facets(viewer_clauses, request.picks, params) if with_facets else None
+        facets = _public_facets(viewer_clauses, request, params) if with_facets else None
     return _ListRead(
         board=board, matched_count=count["n"] if count else 0, rows=rows, facets=facets
     )
@@ -521,6 +598,7 @@ def _public_list_etag(
             "\0".join(request.wanted_terms),
             next_cursor or "",
             *(rule.model_dump_json() for rule in request.picks),
+            json.dumps(request.requirements, sort_keys=True),
             read.facets.model_dump_json() if read.facets else "",
             *(card.model_dump_json() for card in cards),
             str(accepts_feedback),
@@ -555,6 +633,8 @@ def get_public_job_list(
     not_place: list[str] = Query(default=[], max_length=50),
     company: list[str] = Query(default=[], max_length=50),
     not_company: list[str] = Query(default=[], max_length=50),
+    sponsorship: list[SponsorshipPick] = Query(default=[]),
+    clearance: list[ClearancePick] = Query(default=[]),
     with_facets: bool = False,
     if_none_match: str | None = Header(default=None),
 ) -> PublicJobList | Response:
@@ -589,6 +669,11 @@ def get_public_job_list(
         comp_period=comp_period,
         hide_restricted=hide_restricted,
         picks=picks,
+        # Sorted and deduplicated, so the same view has one ETag.
+        requirements={
+            "sponsorship": sorted(set(sponsorship)),
+            "clearance": sorted(set(clearance)),
+        },
     )
     read = _read_list(slug, request, with_facets=with_facets)
     page = read.rows[:limit]
