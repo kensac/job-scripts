@@ -130,10 +130,7 @@ def test_closed_signups_admit_the_configured_admin_groups(client, admin_headers,
 def test_seeded_defaults_name_the_configured_admin_groups():
     # The seeds are computed at import, so a fresh interpreter reads the
     # renamed groups. Nothing seeds or allows 'jobtracker-admins' once it is renamed.
-    probe = (
-        "from api import db; from api.config import CONFIG_KEYS; "
-        "print(db._GROUP_BUDGET_SEED, CONFIG_KEYS['gmail_connect_groups'].default)"
-    )
+    probe = "from api import db; from api.config import CONFIG_KEYS; print(db._GROUP_BUDGET_SEED)"
     out = subprocess.run(
         [sys.executable, "-c", probe],
         env={
@@ -145,9 +142,7 @@ def test_seeded_defaults_name_the_configured_admin_groups():
         text=True,
         check=True,
     ).stdout
-    assert out.strip() == (
-        "[('ops', None), ('staff', None), ('internal-testers', 5000000)] ['ops', 'staff']"
-    )
+    assert out.strip() == ("[('ops', None), ('staff', None), ('internal-testers', 5000000)]")
 
 
 def test_admin_group_budgets_roundtrip(client, admin_headers):

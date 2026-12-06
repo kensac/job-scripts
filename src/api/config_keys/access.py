@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pydantic import NonNegativeInt, PositiveInt
 
-from api.admin_groups import ADMIN_GROUPS
 from api.config_types import ConfigKey
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
@@ -57,15 +56,18 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         help="How many days a sign-in lasts before the person is asked to sign in again. "
         "Applies to sessions started after a change.",
     ),
-    # Testing-mode OAuth is limited to 100 test users; keep the default
-    # closed to all but the admin groups (JOBTRACKER_ADMIN_GROUPS) until the
-    # client is ready for them.
+    # Open to every signed-in person: on an instance whose owner has set up a
+    # Google OAuth client, connecting is the point of it. Connecting is still
+    # offered only while that client is configured (api.routers.gmail). An
+    # owner whose client is in Google's testing mode (100 test users) narrows
+    # this to the groups those people are in.
     "gmail_connect_groups": ConfigKey(
         section="Access",
-        default=[group for group in sorted(ADMIN_GROUPS)],
+        default=["*"],
         value_type=list[str],
         kind="groups",
-        help="Groups whose members may connect a mailbox.",
+        help="Groups whose members may connect a Gmail mailbox, or * for everyone signed in. "
+        "Connecting is offered only once a Google OAuth client is configured.",
     ),
     # Off on a new instance: nothing is served to the open web until its
     # owner says so, and while it is off nobody reads a published board's

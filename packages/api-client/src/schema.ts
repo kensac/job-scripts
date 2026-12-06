@@ -8203,7 +8203,8 @@ export interface components {
          * GmailStatus
          * @description The grant as the settings page renders it. `available` is whether the
          *     caller may connect here: their groups allow it and the instance has a
-         *     callback to connect through (JOBTRACKER_PUBLIC_URL). The rest is about the
+         *     Google OAuth client and a callback to connect through
+         *     (GOOGLE_OAUTH_CLIENT_ID and _SECRET, JOBTRACKER_PUBLIC_URL). The rest is about the
          *     grant, which is why an unavailable mailbox is still a 200 with
          *     connected=false.
          */
