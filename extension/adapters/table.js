@@ -467,7 +467,7 @@ export function createTableAdapter(bundled, context) {
       // A file the page took and lists in place of its input (BambooHR) is
       // still the fact's, read from where the page lists it.
       if (!el && spec.shown && textOf(selectFirst(spec.shown, document))) {
-        out.push({ key: keyFor(), label: spec.fact === "resume" ? "Resume" : spec.fact.replace(/_/g, " "), kind: "file", required: false, options: [], fact: spec.fact, _el: null, _picker: null, _shown: spec.shown });
+        out.push({ key: keyFor(), label: spec.fact === "resume" ? "Resume" : spec.fact.replace(/_/g, " "), kind: "file", required: false, options: [], fact: spec.fact, _el: null, _control: spec.control, _picker: null, _shown: spec.shown });
         continue;
       }
       if (!el) continue;
