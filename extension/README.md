@@ -324,41 +324,10 @@ deployment does not update it.
   dropdowns, which open only in a visible tab.
 - Lever (`jobs.lever.co/<company>/<id>/apply`): text, select, radio and
   checkbox cards, textareas, file.
-- Workable (`apply.workable.com/<company>/j/<id>/apply/`): text, phone,
-  file, radio and checkbox questions, the lists that open on click, and the
-  education and experience editors, one profile row per entry. Open the
-  Application tab first: its link moves to another page, which would end a
-  fill.
-- SmartRecruiters (`jobs.smartrecruiters.com/oneclick-ui/company/<company>/publication/<id>`):
-  the personal details, city and phone country pickers, resume, the
-  experience and education editors, and the screening page's lists, yes or
-  no choices, numbers, text and consents, all inside web components' shadow
-  roots. On the posting page the panel offers the link to the form.
-- Dayforce (`jobs.dayforcehcm.com/<locale>/<company>/<portal>/jobs/<id>/apply/...`,
-  applying without an account): the resume, which Dayforce reads into the
-  form (the fill waits for it, keeps what it read and fills the rest), the
-  personal details, the country, state, dialing code and source lists, the
-  other personal questions (the preferred contact method, the source's
-  details), the education and employment records, one profile row per
-  record, and the questionnaire's choices, lists and text. A record Dayforce opened from the resume that it
-  will not save (it may ask why a role ended) is left open for you. On the
-  posting page the panel offers the Apply button.
-- JazzHR (`<company>.applytojob.com/apply/<id>/<title>`, and the same form
-  on an employer's own careers host, found by its form's marks): the
-  personal details and address, the resume, the standard questions the
-  profile answers (salary, start date, relocation), the employer's
-  questions (lists, text and checkbox answers), and the self-identification
-  lists, veteran and disability choices with the disability form's name and
-  date. The table's `blank` names JazzHR's "No answer" options: a list
-  still on one counts as unanswered, they are never offered as answers,
-  and "Decline to answer" is picked only when the fill declines.
-- BambooHR (`<company>.bamboohr.com/careers/<id>`): the form opens on the
-  posting page from its Apply button. The personal details and address,
-  the province and country lists, the resume (the page swaps its input for
-  the file's name), pay, website, LinkedIn, school, the self-identification
-  lists and veteran choice, and the employer's yes or no, choice, text and
-  long-text questions. Its lists open from the keyboard only, so a list
-  that does not open on a click is opened with Enter.
+- Every system with a form table under `adapters/tables/` (one file per
+  system, named for it): what the table names, from its live public form.
+  What each system's form needs beyond that, and how the table meets it, is
+  in the comment that opens its tests, `tests/table-<system>.test.ts`.
 
 Forms embedded on an employer's own careers page in an iframe work
 too (Greenhouse's embed is one). An ATS that serves its careers site from
@@ -392,8 +361,7 @@ several radios names them as `choices`. Flows the format has no word for
 (sections to expand or save, a step after a fill) did not carry over. A fix
 to one of these tables comes from its live form, as for any other.
 
-Every other ATS under `adapters/recipes/` (Jobvite,
-Rippling and the rest) is filled by `adapters/recipe.js` from
+Every ATS still under `adapters/recipes/` is filled by `adapters/recipe.js` from
 converted tables that form tables are replacing: fields that know their
 fact, custom questions found by selector, and forms that span pages, advanced page by page up to the one
 that submits. Education and experience sections are filled from the rows on your
