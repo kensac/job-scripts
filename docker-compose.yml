@@ -132,7 +132,7 @@ services:
 
   db:
     profiles: [db]
-    image: pgvector/pgvector:pg18-trixie
+    image: pgvector/pgvector:pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
     restart: unless-stopped
     # Parallel query exchanges rows through /dev/shm; Docker's 64 MB default
     # fails large queries with "could not resize shared memory segment".
@@ -158,7 +158,7 @@ services:
   # docs/self-hosting.md says how to restore one.
   db-backup:
     profiles: [db]
-    image: pgvector/pgvector:pg18-trixie
+    image: pgvector/pgvector:pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
     restart: unless-stopped
     depends_on:
       db:
@@ -199,7 +199,7 @@ services:
   # on GARAGE_PORT so workers on other hosts can reach it.
   garage:
     profiles: [s3]
-    image: dxflrs/garage:v2.6.0
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
     restart: unless-stopped
     command: ["/garage", "server", "--single-node", "--default-bucket"]
     ports:
