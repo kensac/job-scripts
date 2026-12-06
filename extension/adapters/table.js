@@ -92,18 +92,31 @@ const sameName = (a, b) => {
   const [short, long] = [words(a), words(b)].sort((x, y) => x.length - y.length);
   return short.length > 0 && short.every((w) => long.includes(w));
 };
+// An answer that declines to give one, however a form words it: "Decline to
+// self-identify", "Decline to answer", "Prefer not to say", "I don't wish to
+// answer", "I do not want to answer", "Choose not to disclose". Every
+// declining wording is one answer, and no other answer is.
+const DECLINES =
+  /\bdeclin(e|ed|es|ing)\b|\b(prefer|rather) not\b|\b(choose|chose|elect|opt) not to\b|\b(do not|don ?t|did not|didn ?t) (wish|want|care) to\b|\b(wish|want) not to\b|\bnot to (answer|say|disclose|identify|self identify|specify|state|share|respond)\b/;
+const declines = (t) => DECLINES.test(t.replace(/[’']/g, " ").replace(/-/g, " "));
 /**
  * The option whose text is the value; else the shortest that begins with the
  * value as a whole word ("Yes" takes "Yes, I am", never "Yesterday"); else
- * the shortest holding every word of the value.
+ * the shortest holding every word of the value. A value that declines takes
+ * the option that declines, whatever its wording ("Decline to self-identify"
+ * takes "Prefer not to say"), and never a substantive one; a substantive
+ * value never takes one that declines ("No" never takes "No, I don't wish
+ * to answer").
  */
 export function matchOption(options, value, text, loose = true) {
   const want = clean(value).toLowerCase();
   if (!want) return null;
-  const named = options.map((el) => [el, clean(text(el)).toLowerCase()]);
-  const exact = named.find(([, t]) => t === want);
+  const all = options.map((el) => [el, clean(text(el)).toLowerCase()]);
+  const exact = all.find(([, t]) => t === want);
   if (exact) return exact[0];
   const shortest = (list) => list.sort((a, b) => a[1].length - b[1].length)[0]?.[0] ?? null;
+  if (declines(want)) return shortest(all.filter(([, t]) => declines(t)));
+  const named = all.filter(([, t]) => !declines(t));
   const prefixed = named.filter(([, t]) => t.startsWith(want) && !/[a-z0-9]/.test(t.charAt(want.length)));
   if (prefixed.length) return shortest(prefixed);
   if (!loose) return null;
