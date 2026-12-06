@@ -25,12 +25,10 @@ export interface LedgerRow {
   last_call: string | null
 }
 
-export interface FleetBudget {
+export interface SpendCap {
   enabled: boolean
   spent_usd: number
-  ceiling_usd: number
-  cycles: number
-  cycle_cost_usd: number
+  cap_usd: number
   headroom_usd: number | null
   used_fraction: number | null
   projected_usd: number | null
@@ -167,11 +165,12 @@ export interface AdminSpend {
     total_tokens: number
   }>
   /**
-   * Where fleet spend sits against its ceiling, as a position rather than a
+   * Where this week's spend on the instance's keys sits against the weekly
+   * dollar cap (`weekly_spend_cap_usd`), as a position rather than a
    * total: "how much room is left" is the question someone deciding whether
    * to start a backfill actually has, and it was answerable nowhere.
    *
-   * `scope` and `excludes` are FACTS about what the ceiling counts and are
+   * `scope` and `excludes` are FACTS about what the cap counts and are
    * rendered as such. `shared_key_possible` is a deployment property this
    * process cannot verify from inside itself, so it renders as a possibility
    * and its wording comes from `shared_key_note` rather than from copy here:
@@ -181,7 +180,7 @@ export interface AdminSpend {
    * Optional throughout, because the disclosure fields arrive with a pin
    * bump and an older API answers without them.
    */
-  fleet_budget?: FleetBudget
+  spend_cap?: SpendCap
   /**
    * The recorded estimates (job-scripts #489): every usage record in
    * `api_usage`, priced by the recorded rate. A record is a request or a
@@ -376,7 +375,7 @@ export async function getAdminSpend(days = 30): Promise<AdminSpend> {
     by_source_reach: r?.by_source_reach
       ? toArray(r.by_source_reach)
       : undefined,
-    fleet_budget: r?.fleet_budget,
+    spend_cap: r?.spend_cap,
     ledger: r?.ledger,
     by_model: toArray(r?.by_model),
     by_day: toArray(r?.by_day),

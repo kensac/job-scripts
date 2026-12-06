@@ -22,7 +22,7 @@ from api.ai.batch_results import snapshot_specs as snapshot_specs
 from api.model_calls import FLEET, Payer
 from api.task_config import configured_model, configured_shape
 from core import providers
-from core.batch import BatchEventCounts, BatchEventHook, BatchResult
+from core.batch import BATCH_CHARS_PER_TOKEN, BatchEventCounts, BatchEventHook, BatchResult
 from core.fallback import ProviderExhausted, exhaustion_reason
 from core.payloads.objects import BundleCache
 from core.pricing import estimate_cost_usd
@@ -230,18 +230,6 @@ async def run_batched(
     specs = snapshot_specs(task_id, specs)
     shape = configured_shape(shape)
     chosen = model_fallback.route(shape, override=configured_model(purpose))
-    if payer == FLEET:
-        # Only when about to SUBMIT. A resuming task is collecting work the
-        # provider has already been paid for, and refusing that would discard
-        # it - the ceiling exists to stop new spend, not to strand old.
-        #
-        # Priced with what THIS submission will cost, not just what has been
-        # spent. A ceiling checked against history alone lets one large batch
-        # cross it in a single step and refuses on the following cycle, after
-        # the money is gone - which is the failure the ceiling exists to
-        # prevent, committed by the ceiling.
-        per_call = chosen.est_cost_usd or Decimal(0)
-        budget.check_fleet_budget(per_call * len(specs))
     logger.info(f"Task {task_id}: {purpose} on {chosen.model} - {chosen.reason}")
     hook = batch_event_hook(
         task_id, purpose, chosen.model, payer=payer, fallback_from=chosen.fallback_from
@@ -294,8 +282,17 @@ async def submit_or_collect(
         return await collect_pending(task_id, hook)
 
     # Every batched paid request passes here; collecting, above, never stops
-    # for the switch, because that work is already paid for (api.ai_pause).
+    # for the switch or the cap, because that work is already paid for
+    # (api.ai_pause, api.budget.cap).
     ai_pause.check()
+    # Every batch runs on the instance's keys, so every submission is held
+    # to the weekly cap. Priced with what THIS submission will cost, not just
+    # what has been spent: a cap checked against history alone lets one large
+    # batch cross it in a single step and refuses on the following cycle,
+    # after the money is gone. Before the snapshot, so a refused sweep
+    # uploads nothing.
+    if specs:
+        budget.check_spend_cap(_projected(specs, model, fallback))
     specs = snapshot_specs(task_id, specs)
     if not specs:
         return []
@@ -342,8 +339,8 @@ async def _submit(
 
     Accepted waves are kept whatever happens after them: they are paid for
     and their ids are already in the task payload. A fallback is priced
-    against the fleet ceiling with the accepted waves before it is sent, so a
-    dearer model is held to the same cap. When nothing further can run, the
+    against the weekly spend cap with the accepted waves before it is sent, so
+    a dearer model is held to the same cap. When nothing further can run, the
     task parks on what was accepted, or fails with the provider's reason.
     """
     from core.batch import submit_batches
@@ -380,14 +377,13 @@ async def _submit(
             if ids:
                 return ids
             raise refused
-        if payer == FLEET:
-            try:
-                budget.check_fleet_budget(committed + _per_call(shape, choice.model) * len(unsent))
-            except budget.FleetBudgetExceeded:
-                if ids:
-                    logger.warning(f"Task {task_id}: fallback to {choice.model} over the ceiling")
-                    return ids
-                raise
+        try:
+            budget.check_spend_cap(committed + _per_call(shape, choice.model) * len(unsent))
+        except budget.SpendCapReached:
+            if ids:
+                logger.warning(f"Task {task_id}: fallback to {choice.model} over the spend cap")
+                return ids
+            raise
         logger.warning(
             f"Task {task_id}: {refused.provider} refused {len(unsent)} request(s) for "
             f"exhaustion; resubmitting on {choice.model}"
@@ -398,6 +394,22 @@ async def _submit(
         effort = str(choice.params.get(param) or "") if param else ""
         tried.add(model)
         hook = batch_event_hook(task_id, purpose or "", model, payer=payer, fallback_from=primary)
+
+
+def _projected(specs: list, model: str, shape: TaskShape | None) -> Decimal:
+    """What a submission is expected to cost. A shape prices its declared
+    prompt and its whole output limit. Work without one is priced on its
+    prompts alone, measured from the requests: its output limits are
+    reservations (a managed board's is 6,000 tokens a request), and pricing
+    them would overstate a run about a hundredfold."""
+    if shape is not None:
+        return _per_call(shape, model) * len(specs)
+    total = Decimal(0)
+    for spec in specs:
+        chars = len(spec.instructions) + len(spec.input)
+        cost = estimate_cost_usd(model, chars // BATCH_CHARS_PER_TOKEN, 0, batched=True)
+        total += cost or Decimal(0)
+    return total
 
 
 def _per_call(shape: TaskShape | None, model: str) -> Decimal:

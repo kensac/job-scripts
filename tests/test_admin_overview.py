@@ -147,5 +147,5 @@ def test_spend_carries_the_two_week_trend_and_the_weekly_ceiling(client, admin_h
     # An unpriced call is counted, never priced at zero.
     assert spend["totals"]["unpriced_calls"] == 1
     assert sum(d["cost_usd"] for d in spend["by_day"]) == 1.25
-    budget = spend["fleet_budget"]
-    assert {"spent_usd", "ceiling_usd", "headroom_usd", "scope", "excludes"} <= budget.keys()
+    cap = spend["spend_cap"]
+    assert {"spent_usd", "cap_usd", "headroom_usd", "scope", "excludes"} <= cap.keys()

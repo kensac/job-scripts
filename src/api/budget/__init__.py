@@ -1,7 +1,7 @@
 """Who may spend on AI, and where spend is counted.
 
-This module resolves a person's entitlement and model config. The fleet's
-weekly ceiling lives in `api.budget.fleet`, and the ledger writes in
+This module resolves a person's entitlement and model config. The weekly
+dollar cap lives in `api.budget.cap`, and the ledger writes in
 `api.budget.booking`; both are re-exported here, so callers import `api.budget`.
 """
 
@@ -19,12 +19,11 @@ from api.budget.booking import (
     record_parse_failures,
     record_tokens,
 )
-from api.budget.fleet import (
-    FleetBudgetExceeded,
-    check_fleet_budget,
-    fleet_budget_status,
-    fleet_cycle_cost_usd,
-    fleet_spend_this_week,
+from api.budget.cap import (
+    SpendCapReached,
+    check_spend_cap,
+    instance_spend_this_week,
+    spend_cap_status,
 )
 from core import pricing, providers, routing
 lazy from api.auth import AuthedUser
@@ -41,15 +40,13 @@ __all__ = [
     "AccessReason",
     "Booking",
     "Entitlement",
-    "FleetBudgetExceeded",
+    "SpendCapReached",
     "access_failure",
     "access_message",
     "book_live",
-    "check_fleet_budget",
-    "fleet_budget_status",
-    "fleet_cycle_cost_usd",
-    "fleet_spend_this_week",
+    "check_spend_cap",
     "get_entitlement",
+    "instance_spend_this_week",
     "load_config",
     "owner_allowed_models",
     "owner_budget",
@@ -57,6 +54,7 @@ __all__ = [
     "record_parse_failures",
     "record_tokens",
     "resolve_ai_config",
+    "spend_cap_status",
     "spent_this_week",
 ]
 

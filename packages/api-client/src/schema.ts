@@ -3132,7 +3132,7 @@ export interface paths {
          * Overview
          * @description Everything the admin home shows, as counts: what needs a person, the
          *     fleet, each task kind's backlog and last day, provider batches, and
-         *     recorded spend against the weekly fleet ceiling.
+         *     recorded spend against the weekly spend cap.
          */
         get: operations["overview_v1_admin_overview_get"];
         put?: never;
@@ -7767,39 +7767,6 @@ export interface components {
             detail: {
                 [key: string]: unknown;
             } | null;
-        };
-        /**
-         * FleetBudget
-         * @description Where fleet spend sits against its ceiling, with what the ceiling does
-         *     not cover carried as data rather than left in a comment.
-         */
-        FleetBudget: {
-            /** Enabled */
-            enabled: boolean;
-            /** Spent Usd */
-            spent_usd: number;
-            /** Ceiling Usd */
-            ceiling_usd: number;
-            /** Cycles */
-            cycles: number;
-            /** Cycle Cost Usd */
-            cycle_cost_usd: number;
-            /** Headroom Usd */
-            headroom_usd: number | null;
-            /** Used Fraction */
-            used_fraction: number | null;
-            /** Projected Usd */
-            projected_usd: number | null;
-            /** Projected Exceeds */
-            projected_exceeds: boolean;
-            /** Scope */
-            scope: string;
-            /** Excludes */
-            excludes: string;
-            /** Shared Key Possible */
-            shared_key_possible: boolean;
-            /** Shared Key Note */
-            shared_key_note: string;
         };
         /**
          * FleetOverview
@@ -13920,7 +13887,7 @@ export interface components {
             totals: components["schemas"]["VerdictTotals"];
             /** By Purpose */
             by_purpose: components["schemas"]["LedgerPurpose"][];
-            fleet_budget: components["schemas"]["FleetBudget"];
+            spend_cap: components["schemas"]["SpendCap"];
             ledger: components["schemas"]["LedgerWithTotals"];
             verdict_diagnostics: components["schemas"]["VerdictDiagnostics"];
             batching: components["schemas"]["BatchingDiagnostics"];
@@ -13952,6 +13919,35 @@ export interface components {
             /** Filterable */
             filterable: string[];
         };
+        /**
+         * SpendCap
+         * @description Where this week's instance spend sits against the cap, with what the
+         *     cap does not cover carried as data rather than left in a comment.
+         */
+        SpendCap: {
+            /** Enabled */
+            enabled: boolean;
+            /** Spent Usd */
+            spent_usd: number;
+            /** Cap Usd */
+            cap_usd: number;
+            /** Headroom Usd */
+            headroom_usd: number | null;
+            /** Used Fraction */
+            used_fraction: number | null;
+            /** Projected Usd */
+            projected_usd: number | null;
+            /** Projected Exceeds */
+            projected_exceeds: boolean;
+            /** Scope */
+            scope: string;
+            /** Excludes */
+            excludes: string;
+            /** Shared Key Possible */
+            shared_key_possible: boolean;
+            /** Shared Key Note */
+            shared_key_note: string;
+        };
         /** SpendDay */
         SpendDay: {
             /**
@@ -13968,9 +13964,9 @@ export interface components {
         };
         /**
          * SpendOverview
-         * @description Recorded spend over the trend window, and the fleet ceiling for the
+         * @description Recorded spend over the trend window, and the weekly spend cap for the
          *     current UTC week. Both are this application's recorded estimates; the
-         *     budget says what it does not cover in its own fields.
+         *     cap says what it does not cover in its own fields.
          */
         SpendOverview: {
             /** Days */
@@ -13983,7 +13979,7 @@ export interface components {
             totals: components["schemas"]["LedgerBucket"];
             /** By Day */
             by_day: components["schemas"]["LedgerDay"][];
-            fleet_budget: components["schemas"]["FleetBudget"];
+            spend_cap: components["schemas"]["SpendCap"];
         };
         /** SpendPurpose */
         SpendPurpose: {

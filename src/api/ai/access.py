@@ -6,15 +6,27 @@ from api.problem import refuse
 lazy from api.auth import AuthedUser
 
 PAUSED_MESSAGE = "AI features are paused by an administrator. Everything else still works."
+SPEND_CAP_REACHED = "SPEND_CAP_REACHED"
+CAP_MESSAGE = (
+    "This site's weekly AI spending cap is reached. AI features on the shared key come back "
+    "when the week rolls over (Monday, UTC), or with your own API key now."
+)
 
 
 def require_config(user: AuthedUser) -> AIConfig:
     """The model config this person's calls run on, or a refusal: 503 while
-    AI is paused, 402 when their budget or key gives them no access."""
+    AI is paused, 402 when their budget or key gives them no access or the
+    instance's weekly spend cap is reached."""
     # Before the budget, so a paused site says so instead of naming a key.
     if ai_pause.paused():
         raise refuse(503, "AI_PAUSED", PAUSED_MESSAGE)
     try:
-        return budget.resolve_ai_config(user.id, budget.get_entitlement(user))
+        cfg = budget.resolve_ai_config(user.id, budget.get_entitlement(user))
     except budget.AIAccessError as exc:
         raise refuse(402, exc.reason, exc.message) from exc
+    if cfg.key_source != "byo":
+        try:
+            budget.check_spend_cap(live=True)
+        except budget.SpendCapReached as exc:
+            raise refuse(402, SPEND_CAP_REACHED, CAP_MESSAGE) from exc
+    return cfg

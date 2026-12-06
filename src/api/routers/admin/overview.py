@@ -23,7 +23,7 @@ from pydantic import BaseModel
 
 from api import db, fleet_mode, health
 from api.auth import AuthedUser
-from api.budget.fleet import FleetBudget, fleet_budget_status
+from api.budget.cap import SpendCap, spend_cap_status
 from api.routers.admin.shared import require_admin
 from api.spend.ledger import LedgerBucket, LedgerDay, read_ledger_breakdowns
 from api.stale_cache import Stale
@@ -95,16 +95,16 @@ class AttentionCounts(BaseModel):
 
 
 class SpendOverview(BaseModel):
-    """Recorded spend over the trend window, and the fleet ceiling for the
+    """Recorded spend over the trend window, and the weekly spend cap for the
     current UTC week. Both are this application's recorded estimates; the
-    budget says what it does not cover in its own fields."""
+    cap says what it does not cover in its own fields."""
 
     days: int
     # When the trend was counted; the budget beside it is read live.
     computed_at: datetime.datetime
     totals: LedgerBucket
     by_day: list[LedgerDay]
-    fleet_budget: FleetBudget
+    spend_cap: SpendCap
 
 
 class AdminOverview(BaseModel):
@@ -278,7 +278,7 @@ def _spend() -> SpendOverview:
         computed_at=trend.computed_at,
         totals=trend.totals,
         by_day=trend.by_day,
-        fleet_budget=FleetBudget(**fleet_budget_status()),
+        spend_cap=SpendCap(**spend_cap_status()),
     )
 
 
@@ -286,7 +286,7 @@ def _spend() -> SpendOverview:
 def overview(user: AuthedUser = Depends(require_admin)) -> AdminOverview:
     """Everything the admin home shows, as counts: what needs a person, the
     fleet, each task kind's backlog and last day, provider batches, and
-    recorded spend against the weekly fleet ceiling."""
+    recorded spend against the weekly spend cap."""
     finished = _finished.get()
     return AdminOverview(
         generated_at=datetime.datetime.now(datetime.UTC),

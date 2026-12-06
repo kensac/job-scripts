@@ -108,7 +108,7 @@ export default function DashboardPage() {
   const batchTrouble = batches
     ? batches.failed_recent + batches.expired_recent
     : 0
-  const budget = overview?.spend.fleet_budget
+  const budget = overview?.spend.spend_cap
   const failingPulls = pulls?.failing.length ?? 0
 
   return (
@@ -207,16 +207,14 @@ export default function DashboardPage() {
               }
             />
             <Metric
-              label="Fleet spend, week"
+              label="Spend, week"
               href="/admin/spend"
               value={budget ? fmtCost(budget.spent_usd) : ''}
-              danger={
-                !!budget?.enabled && budget.spent_usd >= budget.ceiling_usd
-              }
+              danger={!!budget?.enabled && budget.spent_usd >= budget.cap_usd}
               caption={
                 budget?.enabled
-                  ? `of a ${fmtCost(budget.ceiling_usd)} ceiling`
-                  : 'no weekly ceiling set'
+                  ? `of a ${fmtCost(budget.cap_usd)} weekly cap`
+                  : 'no weekly spend cap set'
               }
             />
           </Band>
