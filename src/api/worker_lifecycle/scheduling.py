@@ -180,22 +180,10 @@ def _schedule_storage_upkeep(cycle: str) -> None:
     # reconcile stores what catalog.AVAILABLE says of them, and writes
     # nothing once the catalog agrees (catalog.reconcile_available).
     enqueue("retire_switched_off", {"cycle": cycle}, dedupe_key=f"retire-off:{cycle}")
-    # Page text still inline moves to object storage (tasks.page_text_tiering).
-    # Two runs would upload the same rows twice.
-    if not _task_in_flight("tier_page_text"):
-        enqueue("tier_page_text", {"cycle": cycle}, dedupe_key=f"tier-page-text:{cycle}")
     # Fetches whose text is not their posting's, judged as texts become shared
     # (tasks.page_text_judging). The walk has one cursor.
     if not _task_in_flight("judge_page_texts"):
         enqueue("judge_page_texts", {"cycle": cycle}, dedupe_key=f"judge-page-texts:{cycle}")
-    # Receipt responses still inline move to object storage
-    # (tasks.receipt_responses). Two runs would move the same rows twice.
-    if not _task_in_flight("move_receipt_responses"):
-        enqueue(
-            "move_receipt_responses",
-            {"cycle": cycle},
-            dedupe_key=f"move-receipt-responses:{cycle}",
-        )
     # Messages whose current event or match pointer lags its log
     # (tasks.mail.pointers). Counting them is a pass over every message,
     # 0.9 s on production on 2026-10-10, so the task counts once a cycle
@@ -203,15 +191,6 @@ def _schedule_storage_upkeep(cycle: str) -> None:
     # reads.
     if not _task_in_flight("backfill_mail_pointers"):
         enqueue("backfill_mail_pointers", {"cycle": cycle}, dedupe_key=f"mail-pointers:{cycle}")
-    # Each batch bundle's fields moved off its member rows onto batch_objects
-    # (tasks.batch_objects). Offered until a run reports done; a run waiting
-    # on an older image ends and the next cycle's run checks again.
-    if not db.query_one(
-        "SELECT 1 FROM tasks WHERE kind = 'consolidate_batch_objects' "
-        "AND (status IN ('pending', 'running') "
-        "     OR (status = 'done' AND payload->'state'->>'phase' = 'done')) LIMIT 1"
-    ):
-        enqueue("consolidate_batch_objects", {"cycle": cycle}, dedupe_key=f"batch-objects:{cycle}")
 
 
 def _schedule_board_recomputes(now: datetime.datetime) -> None:

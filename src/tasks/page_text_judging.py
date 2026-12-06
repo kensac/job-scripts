@@ -8,8 +8,8 @@ shared later, when another posting's page comes back the same, and then its
 older fetches are judged too: this sweep walks page_fetches in id order and
 judges every text a new fetch carries, all of that text's fetches at once.
 
-A fetch whose text is still inline (tasks.page_text_tiering has not moved
-it) has no stored digest, so the step takes it from the text. The cursor is
+A fetch whose text is inline (written while storage was unavailable) has
+no stored digest, so the step takes it from the text. The cursor is
 the latest run's `through`, so a run killed by a deploy resumes where it
 stopped, and the first run walks the history. A fetch that commits after the
 walk passed its id was judged when written; the older fetches of its text
@@ -87,8 +87,7 @@ def step(after: int, through: int) -> tuple[int, int, int]:
     them. Returns the last id read, the fetches newly rejected, and the
     embeddings removed with them.
 
-    A fetch whose text is still inline has no digest until
-    tasks.page_text_tiering moves it, so its digest is taken here from the
+    A fetch whose text is inline has no stored digest, so its digest is taken here from the
     text and it joins its text's other fetches as one of them."""
     rows = db.query(
         "SELECT f.id, f.content_sha256 AS sha, f.method, f.status, j.title, "

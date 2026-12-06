@@ -152,8 +152,7 @@ class PageFetch(Base):
     content_chars its length and content NULL), all set together
     (ck_page_fetches_reference_whole), uploaded before the row is written.
     It is inline in content only on a row written before that or while
-    storage was unavailable, and the one update moves it
-    (tasks.page_text_tiering).
+    storage was unavailable, and stays so; every reader takes both shapes.
     page_texts is the view of the fetches that brought text back, either way,
     less those page_text_rejections names; page_fetch_texts keeps them.
 
@@ -187,8 +186,9 @@ class PageFetch(Base):
             " AND content_object_size IS NOT NULL AND content_chars IS NOT NULL)",
             name="ck_page_fetches_reference_whole",
         ),
-        # The rows whose text is still inline, which tasks.page_text_tiering
-        # moves; its predicate is that module's INLINE.
+        # The rows whose text is still inline. It served the finished move to
+        # object storage, which an older image still runs during a roll; it
+        # leaves with the 1.0 baseline.
         Index("idx_page_fetches_inline_text", "id", postgresql_where=text("content <> ''")),
         Index("idx_page_fetches_created_at", "created_at"),
         # The admin ledger's filter options skip-scan distinct values through

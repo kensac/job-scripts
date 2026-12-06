@@ -461,9 +461,9 @@ class WorkerStatus(Base):
     # missed a roll is a query, not a sweep of seven containers. One worker
     # sat two rolls behind for an hour on 2026-09-04 and nothing said so.
     release: Mapped[str | None] = mapped_column(Text)
-    # api.data_level.LEVEL of the image, and the release that wrote it. An
-    # older image rewrites `release` but not these, so a worker counts as at
-    # the level only while the two releases agree (api.data_level.fleet_at).
+    # Written only by images that gated the finished storage moves on every
+    # worker's level; nothing reads them. They stay so an older image's
+    # heartbeat still succeeds during a roll, and leave with the 1.0 baseline.
     data_level: Mapped[int | None] = mapped_column(Integer)
     data_level_release: Mapped[str | None] = mapped_column(Text)
     # Whether it runs the browser fetch tier (core.env.BROWSER_FETCH), a fact
