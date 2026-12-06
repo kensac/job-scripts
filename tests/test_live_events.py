@@ -349,8 +349,8 @@ async def test_a_stream_through_the_application_carries_its_events(monkeypatch):
     opened = asyncio.Event()
 
     class Watched(Hub):
-        def open(self, scope: str, last_event_id: str | None):
-            got = super().open(scope, last_event_id)
+        def open(self, scope: str, last_event_id: str | None, holder: int | None = None):
+            got = super().open(scope, last_event_id, holder)
             opened.set()
             return got
 
@@ -383,3 +383,25 @@ async def test_a_stray_notification_on_the_channel_is_ignored(listening):
     (event,) = await _until(admin, 1)
     assert event["task"]["id"] == task_id
     assert not admin.ended
+
+
+def test_a_person_holds_a_bounded_number_of_streams_and_others_are_unaffected():
+    hub = Hub()
+    held = [hub.open(user_scope(1), None, 1)[0] for _ in range(live_events.STREAMS_PER_PERSON)]
+    with pytest.raises(live_events.TooManyStreams):
+        hub.open(ADMIN, None, 1)
+    # Another person, and a stream with no holder, are not counted against them.
+    hub.open(user_scope(2), None, 2)
+    hub.open(user_scope(1), None)
+    # A stream closing makes room again.
+    hub.close(held[0])
+    hub.open(ADMIN, None, 1)
+
+
+@pytest.mark.asyncio
+async def test_a_stream_past_the_limit_is_refused_with_a_retry(monkeypatch):
+    person = auth_headers("live-person", "p@example.test", ["internal-testers"])
+    monkeypatch.setattr(live_events, "STREAMS_PER_PERSON", 0)
+    status, headers, _ = await _get("/v1/events", person)
+    assert status == 429
+    assert headers[b"retry-after"] == b"30"

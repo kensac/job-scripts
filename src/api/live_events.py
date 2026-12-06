@@ -25,6 +25,9 @@ What a client reads (the contract every frontend builds against):
   REPLAY_SECONDS when nothing it needs has been dropped; otherwise it gets
   `resumed: false`. Another process, or this one after its listener
   reconnected, never resumes, because the ids are per listening session.
+- A person holds at most STREAMS_PER_PERSON streams in one process; one
+  more is refused with 429 and a Retry-After, and the client tries again
+  later as after any failed connect.
 - The server may end a stream at any time (a slow reader, a restart, the
   listener losing its connection). The client reconnects; EventSource does
   so on its own after the `retry:` the stream sets.
@@ -101,7 +104,19 @@ RECONNECT_MAX_SECONDS = 60.0
 # A notification is delivered at commit, so anything this slow is not latency.
 PROBE_SECONDS = 10.0
 
+# Streams one person may hold open at once in one API process, across both
+# feeds. The web app shares one stream per feed per tab, so this is about a
+# dozen tabs on both feeds, more than a person keeps open; past it a client
+# is looping or a script is holding streams, and each stream holds a socket
+# and up to STREAM_QUEUE_BYTES. The refusal is a 429, which a client treats
+# like any failed connect: it waits and tries again.
+STREAMS_PER_PERSON = 24
+
 ADMIN = "admin"
+
+
+class TooManyStreams(Exception):
+    """This person already holds STREAMS_PER_PERSON streams here."""
 
 
 def user_scope(user_id: int) -> str:
@@ -116,8 +131,9 @@ def _frame(data: str, *, ident: str, event: str | None = None) -> str:
 class Stream:
     """One open response's queue of frames."""
 
-    def __init__(self, scope: str) -> None:
+    def __init__(self, scope: str, holder: int | None = None) -> None:
         self.scope = scope
+        self.holder = holder
         self._frames: deque[str] = deque()
         self._queued = 0
         self._wake = asyncio.Event()
@@ -182,6 +198,8 @@ class Hub:
         self._streams: dict[str, set[Stream]] = {}
         self._left_at: dict[str, float] = {}
         self._kept: deque[_Kept] = deque()
+        # Open streams per person, for STREAMS_PER_PERSON.
+        self._held: dict[int, int] = {}
         # Kept beside _streams so a metrics scrape, on its own thread, reads
         # an int rather than iterating a dict the loop is changing.
         self._open = 0
@@ -269,10 +287,15 @@ class Hub:
             return None
         return seen
 
-    def open(self, scope: str, last_event_id: str | None) -> tuple[Stream, str]:
+    def open(
+        self, scope: str, last_event_id: str | None, holder: int | None = None
+    ) -> tuple[Stream, str]:
         """Register a stream, and the first chunk to send it: the replayed
-        frames, then `ready`."""
-        stream = Stream(scope)
+        frames, then `ready`. `holder` is the person it is for; one who
+        already holds STREAMS_PER_PERSON streams is refused."""
+        if holder is not None and self._held.get(holder, 0) >= STREAMS_PER_PERSON:
+            raise TooManyStreams
+        stream = Stream(scope, holder)
         if self.closing:
             stream.ended = True
         self._evict(self._clock())
@@ -284,6 +307,8 @@ class Hub:
         )
         self._streams.setdefault(scope, set()).add(stream)
         self._open += 1
+        if holder is not None:
+            self._held[holder] = self._held.get(holder, 0) + 1
         self._left_at.pop(scope, None)
         ready = _frame(
             json.dumps({"resumed": seen is not None}),
@@ -298,6 +323,12 @@ class Hub:
             return
         streams.discard(stream)
         self._open -= 1
+        if stream.holder is not None:
+            left = self._held[stream.holder] - 1
+            if left:
+                self._held[stream.holder] = left
+            else:
+                del self._held[stream.holder]
         if not streams:
             del self._streams[stream.scope]
             self._left_at[stream.scope] = self._clock()

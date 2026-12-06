@@ -14,15 +14,30 @@ from fastapi.responses import Response
 
 from api import live_events
 from api.auth import AuthedUser, require_user
+from api.problem import ProblemResponse, refuse
 from api.routers.admin import require_admin
 
 router = APIRouter()
 
-_STREAM: dict[int | str, dict[str, Any]] = {200: {"content": {"text/event-stream": {}}}}
+_STREAM: dict[int | str, dict[str, Any]] = {
+    200: {"content": {"text/event-stream": {}}},
+    429: {"model": ProblemResponse},
+}
 
 
-def _open(scope: str, last_event_id: str | None) -> live_events.EventStreamResponse:
-    stream, first = live_events.HUB.open(scope, last_event_id)
+def _open(
+    scope: str, user: AuthedUser, last_event_id: str | None
+) -> live_events.EventStreamResponse:
+    try:
+        stream, first = live_events.HUB.open(scope, last_event_id, user.id)
+    except live_events.TooManyStreams:
+        raise refuse(
+            429,
+            "TOO_MANY_STREAMS",
+            "too many live streams open; close some tabs",
+            # Long enough for a closed tab's stream to be gone.
+            headers={"Retry-After": "30"},
+        ) from None
     return live_events.EventStreamResponse(live_events.HUB, stream, first)
 
 
@@ -36,7 +51,7 @@ async def own_events(
     last_event_id: str | None = Header(default=None),
 ) -> Response:
     """The caller's own tasks and board rows, as they change."""
-    return _open(live_events.user_scope(user.id), last_event_id)
+    return _open(live_events.user_scope(user.id), user, last_event_id)
 
 
 @router.get(
@@ -45,8 +60,8 @@ async def own_events(
     responses=_STREAM,
 )
 async def admin_events(
-    _admin: AuthedUser = Depends(require_admin),
+    admin: AuthedUser = Depends(require_admin),
     last_event_id: str | None = Header(default=None),
 ) -> Response:
     """Every task's state, as it changes."""
-    return _open(live_events.ADMIN, last_event_id)
+    return _open(live_events.ADMIN, admin, last_event_id)
