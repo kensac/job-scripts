@@ -456,9 +456,13 @@ export function createTableAdapter(bundled, context) {
   }
   const entryLists = () => (table.entries || []).flatMap((e) => selectAll(e.list, root() || document));
   // A choice's words: the table's label for it, else its own aria-label,
-  // label attribute or <label>, else its value.
+  // its label attribute or <label>, else what its aria-labelledby names
+  // (Rippling's role="radio" choices, which have no <label>; a radio's
+  // aria-labelledby may name its question too), else its value.
+  const labelledBy = (c) =>
+    (c.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean).map((id) => textOf(c.ownerDocument.getElementById(id))).filter(Boolean).join(" ");
   const choiceText = (c, selector) =>
-    clean((selector && textOf(selectFirst(selector, c.closest("label") || c.parentElement || c, true))) || c.getAttribute("aria-label") || c.getAttribute("label") || textOf(c.labels?.[0]) || c.value);
+    clean((selector && textOf(selectFirst(selector, c.closest("label") || c.parentElement || c, true))) || c.getAttribute("aria-label") || c.getAttribute("label") || textOf(c.labels?.[0]) || labelledBy(c) || c.value);
   // An entry field's controls: one, or several that each take a part (a
   // month list and a year box).
   const fieldSpecs = (spec) => (Array.isArray(spec) ? spec : [spec]);
