@@ -84,6 +84,58 @@ def send_invite(to: str, invite_url: str) -> None:
     logger.info("invite sent")
 
 
+def _send_link(to: str, subject: str, lead: str, action: str, link: str, tail: str) -> None:
+    msg = _new_message(subject, to)
+    msg.set_content(f"{lead}\n\n{action}:\n{link}\n\n{tail}")
+    msg.add_alternative(
+        f"""<div style="font-family:Inter,system-ui,sans-serif;color:#0c0a08;max-width:560px">
+<p>{html.escape(lead)}</p>
+<p><a href="{html.escape(link)}" style="color:#533afd">{html.escape(action)}</a></p>
+<p style="color:#64748d;font-size:12px">{html.escape(tail)}</p>
+</div>""",
+        subtype="html",
+    )
+    _send(msg)
+
+
+def send_email_verification(to: str, link: str) -> None:
+    _send_link(
+        to,
+        "Confirm your email for Job Tracker",
+        "Confirm this address to finish creating your Job Tracker account.",
+        "Confirm your email (link valid for 7 days)",
+        link,
+        "If you did not create an account, ignore this message.",
+    )
+    logger.info("email verification sent")
+
+
+def send_password_reset(to: str, link: str) -> None:
+    _send_link(
+        to,
+        "Reset your Job Tracker password",
+        "Someone asked to reset the password of the Job Tracker account at this address.",
+        "Choose a new password (link valid for 1 hour)",
+        link,
+        "If it was not you, ignore this message; your password is unchanged.",
+    )
+    logger.info("password reset sent")
+
+
+def send_signup_attempt_notice(to: str, link: str) -> None:
+    """To the owner of an address someone tried to sign up with again, so
+    signup answers the same whether or not the address has an account."""
+    _send_link(
+        to,
+        "Someone tried to create a Job Tracker account with your email",
+        "This address already has a Job Tracker account, so no new one was made.",
+        "Forgot your password? Choose a new one (link valid for 1 hour)",
+        link,
+        "If it was not you, ignore this message; nothing changed.",
+    )
+    logger.info("signup attempt notice sent")
+
+
 def send_health_alert(to: str, alerts: list[dict[str, Any]]) -> None:
     lines = ["Job tracker data-health alerts:", ""]
     items = []

@@ -98,6 +98,31 @@ def revoke(token: str) -> None:
     )
 
 
+def revoke_others(user_id: int, *, keep_session_id: int | None) -> None:
+    """End every live session of this person but `keep_session_id`, as a
+    password change or reset does."""
+    db.execute(
+        "UPDATE user_sessions SET revoked_at = now() "
+        "WHERE user_id = %s AND revoked_at IS NULL AND id IS DISTINCT FROM %s",
+        (user_id, keep_session_id),
+    )
+
+
+def set_cookie(response: Response, issued: Issued) -> None:
+    """HttpOnly so no script reads it, Secure so it never crosses plain HTTP
+    (browsers allow it on http://localhost), SameSite=Lax so another site's
+    page cannot send it on a write, and host-only for the instance's host."""
+    response.set_cookie(
+        COOKIE,
+        issued.token,
+        expires=issued.expires_at.astimezone(datetime.UTC),
+        path="/",
+        httponly=True,
+        secure=True,
+        samesite="lax",
+    )
+
+
 def clear_cookie(response: Response) -> None:
     """The attributes match the ones the cookie is set with (HttpOnly,
     Secure, SameSite=Lax, host-only, path /), so the browser replaces it."""

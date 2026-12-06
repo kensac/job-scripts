@@ -26,7 +26,8 @@ from api.orm.base import Base, _now
 
 class User(Base):
     """A person with an account. `sub` is their stable public id: the subject
-    the trusted proxy forwarded for an account it created. How a person proves who they are is in
+    the trusted proxy forwarded for an account it created, and a random id
+    for one created through /v1/auth. How a person proves who they are is in
     user_identities. groups are the groups that decide their access and
     budget: the proxy's on every proxied request, otherwise as stored."""
 
@@ -68,6 +69,9 @@ class UserIdentity(Base):
     issuer: Mapped[str] = mapped_column(Text, server_default=text("''"), nullable=False)
     subject: Mapped[str] = mapped_column(Text)
     password_hash: Mapped[str | None] = mapped_column(Text)
+    # When the person proved they receive mail at a password identity's
+    # address. Null where no mail could be sent to prove it.
+    email_verified_at: Mapped[datetime.datetime | None] = mapped_column()
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
     last_used_at: Mapped[datetime.datetime | None] = mapped_column()
 
@@ -91,6 +95,50 @@ class UserSession(Base):
     revoked_at: Mapped[datetime.datetime | None] = mapped_column()
     user_agent: Mapped[str | None] = mapped_column(Text)
     address: Mapped[str | None] = mapped_column(Text)
+
+
+class AuthAttempt(Base):
+    """One sign-in or signup attempt through /v1/auth, which the per-account
+    and per-address limits count. `email` is as submitted, lowercased,
+    whether or not an account holds it."""
+
+    __tablename__ = "auth_attempts"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('login', 'signup', 'password_change', 'password_reset')",
+            name="auth_attempts_kind",
+        ),
+        Index("idx_auth_attempts_email", "email", "created_at"),
+        Index("idx_auth_attempts_address", "address", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    kind: Mapped[str] = mapped_column(Text)
+    email: Mapped[str] = mapped_column(Text)
+    address: Mapped[str] = mapped_column(Text)
+    succeeded: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+
+
+class AccountToken(Base):
+    """A single-use link mailed to a person: verify their address, or reset
+    their password. The sha256 of the token is kept, never the token."""
+
+    __tablename__ = "account_tokens"
+    __table_args__ = (
+        CheckConstraint("purpose IN ('verify', 'reset')", name="account_tokens_purpose"),
+        Index("idx_account_tokens_identity", "identity_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    identity_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("user_identities.id", ondelete="CASCADE"), nullable=False
+    )
+    purpose: Mapped[str] = mapped_column(Text)
+    token_hash: Mapped[bytes] = mapped_column(BYTEA, unique=True)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    expires_at: Mapped[datetime.datetime] = mapped_column()
+    used_at: Mapped[datetime.datetime | None] = mapped_column()
 
 
 class AppConfig(Base):

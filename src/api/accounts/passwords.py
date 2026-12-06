@@ -1,0 +1,45 @@
+"""Password hashing: argon2id through argon2-cffi, at its RFC 9106 low-memory
+profile (64 MiB, 3 passes, 4 lanes), which is the library's default.
+
+`verify` always runs one argon2 verification, against a hash of a random
+password when the account does not exist, so a failed sign-in takes the same
+time whether or not the email holds an account.
+"""
+
+from __future__ import annotations
+
+import secrets
+from functools import cache
+
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+
+_hasher = PasswordHasher()
+
+# NIST SP 800-63B section 3.1.1.2: at least 8 characters, and accept at least
+# 64. The upper bound only stops a request from making argon2 hash megabytes.
+MIN_LENGTH = 8
+MAX_LENGTH = 1024
+
+
+def hash_password(password: str) -> str:
+    return _hasher.hash(password)
+
+
+@cache
+def _absent_account_hash() -> str:
+    return _hasher.hash(secrets.token_urlsafe(32))
+
+
+def verify(stored_hash: str | None, password: str) -> bool:
+    """Whether `password` matches. With no stored hash this still spends one
+    verification and answers False."""
+    try:
+        return _hasher.verify(stored_hash or _absent_account_hash(), password) and bool(stored_hash)
+    except VerifyMismatchError, VerificationError, InvalidHashError:
+        return False
+
+
+def needs_rehash(stored_hash: str) -> bool:
+    """True once the library's parameters have moved past the stored hash's."""
+    return _hasher.check_needs_rehash(stored_hash)

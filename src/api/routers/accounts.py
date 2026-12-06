@@ -2,7 +2,9 @@
 
 from fastapi import APIRouter
 
-from api.routers.auth_routes import session
+from api.routers.auth_routes import password, providers, session
 
 router = APIRouter()
+router.include_router(providers.router)
+router.include_router(password.router)
 router.include_router(session.router)

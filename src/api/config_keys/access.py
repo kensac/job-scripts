@@ -8,11 +8,34 @@ from api.admin_groups import ADMIN_GROUPS
 from api.config_types import ConfigKey
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
+    # Closed by default: the first account on an empty instance gets in
+    # anyway and becomes the administrator, who invites everyone else or
+    # opens signups here.
     "signups_enabled": ConfigKey(
         section="Access",
-        default=True,
+        default=False,
         value_type=bool,
-        help="Whether brand-new people can create tracker accounts. Existing users, and the internal and admin groups, get in either way.",
+        help="Whether brand-new people can create tracker accounts without an invite. Existing users, the internal and admin groups, and the first account on an empty instance get in either way.",
+    ),
+    # Ten wrong passwords an hour lets a person who forgot theirs try every
+    # variant they remember, and holds an online guess at one account to 240 a
+    # day. A judgment, not a measurement: there were no password sign-ins
+    # before this key.
+    "login_failures_per_account_hourly": ConfigKey(
+        section="Access",
+        default=10,
+        value_type=PositiveInt,
+        help="How many wrong passwords one email may be given in an hour before sign-in "
+        "with it is refused for the rest of the hour.",
+    ),
+    # Every sign-in, signup and reset from one address, so a script cannot
+    # spread its guesses over many accounts. A household or office shares an
+    # address, hence ten accounts' worth.
+    "auth_attempts_per_address_hourly": ConfigKey(
+        section="Access",
+        default=100,
+        value_type=PositiveInt,
+        help="How many sign-in, signup and reset attempts one network address may make in an hour.",
     ),
     # A judgment: a month keeps a person signed in across the weeks a job
     # search goes quiet, and a stolen cookie still dies on its own. Signing

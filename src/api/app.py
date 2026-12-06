@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 
 from api import ai_pause, db, live_events, metrics, prompt_screens, telemetry, versioning
+from api.accounts import users as accounts_users
 from api.ai import access as ai_access
 from api.auth import require_user
 from api.board import visibility
@@ -67,6 +68,7 @@ async def _lifespan(app: FastAPI):
     environment.refuse_unusable()
     db.init_schema()
     payload_stores.claim()
+    accounts_users.seed_admin_from_env()
     # Every person's board membership is recomputed once per process start,
     # so a roll never serves an empty board for longer than a worker's poll.
     for u in db.query("SELECT id FROM users"):
