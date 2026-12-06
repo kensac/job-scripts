@@ -69,8 +69,8 @@ function ExampleList({ bucket }: { bucket: ReasonBucket }) {
 /**
  * Every distinct phrasing in a group, with its count, paged.
  *
- * Kanishk asked to see all of them for a group rather than a sample, and
- * the counts are what make the list answer his question rather than just
+ * The maintainer asked to see all of them for a group rather than a sample,
+ * and the counts are what make the list answer that question rather than just
  * being longer: near-unity counts show the model writing a fresh sentence
  * every time, which is what the grouping is collapsing.
  *

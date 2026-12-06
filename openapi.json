@@ -20495,7 +20495,7 @@
     "/v1/admin/workers/{name}": {
       "delete": {
         "summary": "Forget Worker",
-        "description": "Drop a worker that stopped heartbeating from the fleet list. A host\nretired or renamed (laptop, desktop, hetzner-2) otherwise stays listed\nas offline forever. A live worker is refused: it would re-register on\nits next beat, so forgetting it only hides it for a minute. Its tasks\nkeep the name they ran under.",
+        "description": "Drop a worker that stopped heartbeating from the fleet list. A host\nretired or renamed (laptop, desktop, worker-2) otherwise stays listed\nas offline forever. A live worker is refused: it would re-register on\nits next beat, so forgetting it only hides it for a minute. Its tasks\nkeep the name they ran under.",
         "operationId": "forget_worker_v1_admin_workers__name__delete",
         "parameters": [
           {

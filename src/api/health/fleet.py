@@ -43,13 +43,13 @@ def _mixed_releases() -> list[dict[str, Any]]:
 
     A roll recreates a host's containers from one image; a host whose pin
     stops following keeps heartbeating on its old one and looks healthy on
-    every other count (gcp-vps, an hour behind, 2026-09-04). Only workers
+    every other count (one worker host, an hour behind, 2026-09-04). Only workers
     that have run longer than fleet_roll_minutes are compared, since hosts
     roll one at a time. The reference is the release most of those run.
 
     It was the release of whichever worker ran this check. data_health is a
-    queued task, so a worker one Renovate bump behind flagged hetzner, one
-    bump ahead, as "did not deploy": 33 alerts in ten days to 2026-11-21,
+    queued task, so a worker one Renovate bump behind flagged a host one
+    bump ahead as "did not deploy": 33 alerts in ten days to 2026-11-21,
     every one cleared by the next roll. A commit cannot be ordered here, so
     the message names both releases and claims neither is older.
     """

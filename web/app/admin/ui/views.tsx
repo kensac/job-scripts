@@ -18,9 +18,9 @@ import { BASE_PATH } from '@/lib/base-path'
 
 /**
  * Saved views: a named state of one list page, the same bar on every list
- * in both apps (Kanishk: "the point of a view is to get back to a page
- * with particular filtering and sorting; each page should have several,
- * and clicking one applies all of it").
+ * in both apps. The point of a view is to get back to a page with
+ * particular filtering and sorting; each page should have several, and
+ * clicking one applies all of it.
  *
  * A view is nothing more than the params a page already reads (statuses,
  * source, search, sort, columns...), so applying one is the page setting

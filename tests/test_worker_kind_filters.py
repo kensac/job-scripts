@@ -1,7 +1,7 @@
 """A host claims what both kind filters agree on.
 
 The allowlist fails closed: a kind added later is silently never claimed by a
-host pinned to one, which is why kanishk-desktop was capped with concurrency
+host pinned to one, which is why a desktop host was capped with concurrency
 limits instead of an allowlist. The denylist fails open, so it is the right
 shape for a host limited by hardware - a 1GB free-tier VM that cannot run
 chromium excludes the browser kinds and still picks up whatever is added next.

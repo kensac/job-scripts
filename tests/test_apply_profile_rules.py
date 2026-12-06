@@ -377,7 +377,7 @@ def test_the_resolve_sends_the_profile_by_decision_not_by_default(client, user_h
     """The resolve carries the profile to the person's own extension. A new
     Profile field rides along unless excluded, so this list is the decision:
     a field added to Profile fails here until someone says it may leave the
-    server (homelab's note on the d0953bb roll)."""
+    server (an operator's note on the d0953bb roll)."""
     client.put("/v1/user/profile", json=ada_profile(), headers=user_headers)
     res = client.post(
         "/v1/user/apply/resolve",

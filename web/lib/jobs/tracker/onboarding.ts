@@ -14,7 +14,7 @@
  * dismissal, and the sponsorship answer (see below).
  *
  * FIVE STEPS, no others: the four of #301 and, added 2026-09-08 at
- * Kanishk's ask, the person's own OpenAI key. The profile, pay-bar,
+ * the maintainer's ask, the person's own OpenAI key. The profile, pay-bar,
  * identity and digest steps were deliberately removed: the digest opt-in
  * and the identity confirmation still exist on /job-tracker/preferences,
  * they just no longer have an onboarding prompt. That is the ticket's
@@ -23,7 +23,7 @@
  * can spend it; the step says so and points at the way past it.
  *
  * NOTE FOR FUTURE READERS: a complete checklist renders NOTHING, by
- * Kanishk's explicit choice, so on a configured account this feature is
+ * an explicit product choice, so on a configured account this feature is
  * invisible and the derivation tests in onboarding.test.ts are its ONLY
  * observable. If you are looking for the checklist on a live board and
  * cannot find it, that is it working.

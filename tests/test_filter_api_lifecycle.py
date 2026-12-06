@@ -35,7 +35,7 @@ def test_duplicate_filter_name_for_same_user_is_conflict(client, user_headers):
     assert second.json()["detail"]["code"] == "DUPLICATE_NAME"
 
 
-# A person runs one filter (Kanishk, 2026-09-08: a new account's three filters
+# A person runs one filter (2026-09-08: a new account's three filters
 # judged the whole catalog three times over). A second enabled filter is
 # refused on create, on turning it on, and on adopting a preset; a disabled
 # second is fine, and turning the first off frees the slot.
@@ -119,7 +119,7 @@ def test_a_filter_save_waits_for_the_sweep_unless_the_group_rejudges_on_change(
     """Seeded closed: a save returns DEFERRED with the sentence the page shows
     and queues nothing; the hourly sweep judges the board. With "*" in
     filter_rejudge_on_change_groups the save queues the run as before, or
-    names the budget (Kanishk, 2026-09-09)."""
+    names the budget (2026-09-09)."""
     from api.routers.filtering.run_controls import DEFERRED_MESSAGE, REJUDGE_GROUPS_KEY
 
     def gate(groups):

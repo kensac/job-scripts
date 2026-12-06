@@ -10,7 +10,7 @@ TZ=America/New_York, so every time window was shifted by the Eastern offset.
 
 Historical rows are all interpreted as America/New_York: the fleet containers
 carry that TZ, and the pre-fleet rows were written by the sheet-era CLI on an
-Eastern machine (one is stamped Kanishks-MacBook-Pro.local). AT TIME ZONE with
+Eastern machine (one is stamped with a laptop's host name). AT TIME ZONE with
 a named zone resolves each row's own DST offset, so the June-September range
 converts correctly without assuming a fixed -4h.
 """

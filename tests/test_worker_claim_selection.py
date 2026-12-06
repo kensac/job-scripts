@@ -84,7 +84,7 @@ def test_claim_does_not_shift_a_pull_a_person_asked_for():
 
 def test_claim_task_leaves_a_kind_this_image_cannot_run_for_one_that_can():
     """A host still on the old image sees the kind a rolled host enqueued.
-    gcp-vps claimed the first classify_locations task on 2026-09-05 and
+    One host claimed the first classify_locations task on 2026-09-05 and
     failed it as unknown, seconds before its own deploy."""
     unknown_id = tasks_runtime.enqueue("kind_from_a_newer_image", {})
     known_id = tasks_runtime.enqueue("run_filter", {"a": 1})
