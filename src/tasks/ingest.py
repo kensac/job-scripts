@@ -478,7 +478,12 @@ async def _cache_pages(
     tried_recently = verdicts.fetch_parked_urls(
         [p.url for p in candidates if p.url not in have_content]
     )
-    cached = fetch_failed = needs_browser = gone = 0
+    cached = fetch_failed = needs_browser = gone = deferred = 0
+
+    def defer() -> None:
+        nonlocal deferred
+        deferred += 1
+
     # The listing call already carried these postings' text, in the same
     # shape the ATS resolver would have fetched it. Storing it is an upload
     # and an insert per page bundle; fetching it again is the request that gets a
@@ -516,9 +521,10 @@ async def _cache_pages(
         before = (
             None if env.BROWSER_FETCH else await asyncio.to_thread(page_fetches.latest_id, p.url)
         )
+        held = deferred
         try:
             content, closure = await verdicts.refresh_content(
-                p.url, company=p.company, job_title=p.title, context="ingest"
+                p.url, company=p.company, job_title=p.title, context="ingest", on_deferred=defer
             )
         except Exception as exc:
             fetch_failed += 1
@@ -531,6 +537,10 @@ async def _cache_pages(
             continue
         if closure:
             gone += 1
+            continue
+        if deferred > held:
+            # The host's slot went to a pull or is held (api.hosts.take_read):
+            # nothing was asked, so nothing failed; the backfill reads it.
             continue
         if not content:
             # A page this host would have read with the browser it runs
@@ -555,6 +565,7 @@ async def _cache_pages(
         "fetch_failed": fetch_failed,
         "needs_browser": needs_browser,
         "gone": gone,
+        "deferred": deferred,
     }
 
 

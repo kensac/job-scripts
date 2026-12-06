@@ -17,11 +17,17 @@ gap reached 77,760 s on two addresses that it was answering, and since each
 success gave back a tenth of a gap that had to be waited out first, the way
 back to 20 s was about nine days.
 A refusal that arrives while the address is already held off came from a
-request that did not wait for the slot (a posting read: api.ai.verdicts
-reads pages without taking one) or from a pull already in flight when the
-first refusal landed. It neither lengthens the hold nor counts toward the
-streak, unless the host's own Retry-After asks for longer. Until 2026-12-06
-each such refusal restarted a cap-long hold: posting reads kept every
+request already in flight when the first refusal landed (a pull, or a
+posting read). It neither lengthens the hold nor counts toward the
+streak, unless the host's own Retry-After asks for longer.
+
+Posting reads take a slot too (`take_read`), from the same budget, and
+yield it to a pull waiting on the host. Until 2026-12-06 they took none:
+after #2161 ended the day-long holds, reads still asked Workday while every
+address was held, drew 429s that renewed each hold as it lapsed (streaks
+climbing again within the hour, pace 60 to 108 s), and the 735 due Workday
+pulls, which respect the hold, started none in 20 minutes. Before #2161
+each refusal while held restarted a cap-long hold: posting reads kept every
 Workday address held for a day at a time from 2026-12-01, the refusal
 streaks reached 1,873, and the only thing that resets a streak, an
 accepted pull, could not be claimed while the hold lasted, so 739 Workday
@@ -74,10 +80,42 @@ def floor_for(host: str) -> float:
         return 0.0
 
 
+# A pull this address could claim for the host: pending, due, and not one
+# this address was refused (tasks.ingest.refused_here), while a worker on
+# this address that claims ingest is alive to take it. Reads yield to one.
+_PULL_WAITING = """
+    EXISTS (
+      SELECT 1 FROM tasks t
+      WHERE t.status = 'pending' AND t.kind = 'ingest_source'
+        AND t.payload->>'host' = %(h)s
+        AND (t.not_before IS NULL OR t.not_before <= now())
+        AND NOT (COALESCE(t.payload->'refused_by', '[]'::jsonb) ? %(e)s))
+    AND EXISTS (
+      SELECT 1 FROM worker_status w
+      WHERE COALESCE(w.egress_group, w.name) = %(e)s
+        AND w.last_seen > now() - %(fresh)s::interval
+        AND (cardinality(w.kinds) = 0 OR 'ingest_source' = ANY(w.kinds))
+        AND NOT ('ingest_source' = ANY(w.excluded_kinds)))"""
+
+
 def take(host: str, egress: str | None = None) -> datetime.datetime | None:
     """Take this address's next slot for the host. None when taken; otherwise
     the moment the slot opens, for the caller to wait until."""
-    egress = egress or EGRESS_GROUP
+    return _take(host, egress or EGRESS_GROUP, read=False)
+
+
+def take_read(host: str, egress: str | None = None) -> datetime.datetime | None:
+    """Take this address's next slot for the host for a posting read, as
+    `take` does, except that an open slot goes to a pull waiting on the
+    host instead (_PULL_WAITING): a pull is what discovers new postings, a
+    read only fills in one already found. None when taken; otherwise when
+    to ask again. A read that is refused a slot must not ask the host."""
+    return _take(host, egress or EGRESS_GROUP, read=True)
+
+
+def _take(host: str, egress: str, *, read: bool) -> datetime.datetime | None:
+    from api.health.evidence import WORKER_FRESH
+
     floor = floor_for(host)
     db.execute(
         """
@@ -89,13 +127,14 @@ def take(host: str, egress: str | None = None) -> datetime.datetime | None:
         {"h": host, "e": egress, "floor": floor},
     )
     taken = db.query_one(
-        """
+        f"""
         UPDATE host_budget
            SET next_allowed_at = now() + make_interval(secs => pace_seconds), updated_at = now()
          WHERE host = %(h)s AND egress_group = %(e)s AND next_allowed_at <= now()
+           AND NOT (%(read)s AND {_PULL_WAITING})
         RETURNING next_allowed_at
         """,
-        {"h": host, "e": egress},
+        {"h": host, "e": egress, "read": read, "fresh": WORKER_FRESH},
     )
     if taken:
         return None
@@ -103,7 +142,10 @@ def take(host: str, egress: str | None = None) -> datetime.datetime | None:
         "SELECT next_allowed_at FROM host_budget WHERE host = %s AND egress_group = %s",
         (host, egress),
     )
-    return row["next_allowed_at"] if row else None
+    if row and row["next_allowed_at"] > datetime.datetime.now(datetime.UTC):
+        return row["next_allowed_at"]
+    # Open, but a pull waiting on the host has it.
+    return soon()
 
 
 def retry_after(response: Any) -> float | None:

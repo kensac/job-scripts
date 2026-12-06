@@ -137,8 +137,10 @@ def test_a_refusal_holds_only_its_own_address(f, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_posting_reads_report_refusals_and_answers(monkeypatch):
-    """A refused read while held changes nothing; an answered read ends the
-    streak, so the next refusal starts again at the first cooldown."""
+    """A read on an open slot that is refused starts a hold like a pull's
+    refusal; one that is answered ends the streak, so the next refusal starts
+    again at the first cooldown. (A read while held does not ask the host:
+    tests/test_read_slots.py.)"""
     from api import fetching
     from core.fetching import ats
 
@@ -149,19 +151,8 @@ async def test_posting_reads_report_refusals_and_answers(monkeypatch):
     write_config("host_pace_cap_seconds", 86400)
     hosts.take(WORKDAY)
     db.execute(
-        "UPDATE host_budget SET refused_streak = 20, next_allowed_at = now() + interval '1 day', "
-        "held_until = now() + interval '1 day'"
+        "UPDATE host_budget SET refused_streak = 20, next_allowed_at = now() - interval '1 second'"
     )
-    before = _row()
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.AtsResult(ats.Status.REFUSED))
-    assert await verdicts.refresh_content(POSTING) == (None, None)
-    after = _row()
-    assert after["refused"] == before["refused"] + 1
-    assert (after["held_until"], after["refused_streak"]) == (
-        before["held_until"],
-        before["refused_streak"],
-    )
-
     text = "Senior engineer. " * 40
     monkeypatch.setattr(ats, "resolve", lambda url: ats.AtsResult(ats.Status.OK, text, "workday"))
     page, _ = await verdicts.refresh_content(POSTING)
@@ -170,8 +161,11 @@ async def test_posting_reads_report_refusals_and_answers(monkeypatch):
     assert answered["refused_streak"] == 0 and answered["held_until"] is None
 
     db.execute("UPDATE host_budget SET next_allowed_at = now() - interval '1 second'")
-    hosts.refused(WORKDAY)
-    assert _seconds_until(_row()["held_until"]) == pytest.approx(hosts.REFUSED_MIN_SECONDS, abs=5)
+    monkeypatch.setattr(ats, "resolve", lambda url: ats.AtsResult(ats.Status.REFUSED))
+    assert await verdicts.refresh_content(POSTING) == (None, None)
+    refused = _row()
+    assert refused["refused_streak"] == 1
+    assert _seconds_until(refused["held_until"]) == pytest.approx(hosts.REFUSED_MIN_SECONDS, abs=5)
 
 
 def test_pulls_overdue_behind_a_hold_alert_per_host_with_the_hold():

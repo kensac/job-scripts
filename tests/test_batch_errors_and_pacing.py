@@ -268,6 +268,8 @@ async def test_a_refused_posting_read_backs_the_host_off_instead_of_scraping(mon
     monkeypatch.setattr(fetching, "fetch_page", fetch_page)
     monkeypatch.setattr(ats, "resolve", lambda url: ats.AtsResult(ats.Status.REFUSED))
     hosts.take("myworkdayjobs.com")
+    # The read takes the address's slot like a pull (api.hosts.take_read).
+    db.execute("UPDATE host_budget SET next_allowed_at = now() - interval '1 second'")
     url = "https://acme.wd5.myworkdayjobs.com/Ext/job/NY/Engineer_1"
     assert await verdicts.refresh_content(url) == (None, None)
     assert fetched == []

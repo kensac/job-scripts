@@ -400,6 +400,24 @@ returned nothing: advanceauto's 661 failed reads of 2026-11-24 all answered
 S22 a day later, none had been closed, and Workday as a whole had 1,578
 available postings retrying and 255 given up (2026-11-25).
 
+**A posting read takes a slot from the same budget, and a waiting pull
+goes first.** `verdicts.refresh_page` takes this address's slot for the
+board host (`hosts.take_read`) before it asks the resolver, and for the
+posting page's own host before it fetches that, when the two differ. An open
+slot goes to a pull instead while one is waiting on the host that this
+address can take: pending, due, not refused here, with a live worker on the
+address that claims ingest. A pull discovers postings; a read fills in one
+already found. A read without a slot asks nothing, writes no row, and is
+deferred like `host_paced`; ingest's page caching counts it as `deferred`,
+apart from `fetch_failed`, which `worker_fetches_failing` reads. Every read
+path goes through it: ingest's page caching, `fetch_missing_content`,
+uploads, filter runs, reverification, the explain and admin re-check routes;
+the apply flow's `external_posting` takes the same slot before its ATS read,
+and `read_form` takes a pull's. Until 2026-12-06 reads took none: after the
+holds were made to end, reads kept asking Workday while every address was
+held, their 429s renewed each hold as it lapsed, and 735 due Workday pulls
+started none in 20 minutes.
+
 A posting read the board answers 429 (`ats.Status.REFUSED`) widens the
 host's gap like a refused pull and is deferred like `host_paced`: no row is
 written and it does not go on to the browser, which would ask the same host
@@ -411,8 +429,8 @@ the hold lasts.** A refusal sets a hold (`host_budget.held_until`): the
 host's `Retry-After` when it sends one, else 30 seconds doubled by each
 refusal since the last answer, capped at `host_pace_cap_seconds` and
 shortened by up to a fifth at random so held addresses do not probe
-together. A refusal before `held_until` came from a request that took no
-slot (a posting read) or a pull already in flight; it raises neither the
+together. A refusal before `held_until` came from a request already in
+flight when the hold began; it raises neither the
 hold nor the streak, and only a longer `Retry-After` extends it. The first
 refusal after an answer also doubles the spacing, which each answer then
 narrows by a tenth toward the floor. Every row is per address, so a block on
