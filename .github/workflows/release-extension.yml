@@ -1,6 +1,6 @@
 name: Release the extension
 
-# A release is a tag vX.Y.Z on main (readme.md, "Deployment"). Its GitHub
+# A release is a tag vX.Y.Z on main (docs/architecture.md, "Images and releases"). Its GitHub
 # release carries the browser extension built from that commit, as
 # job-tracker-apply.zip, so an instance's setup page and the extension's
 # README can link the newest one at
