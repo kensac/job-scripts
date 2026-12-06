@@ -191,9 +191,7 @@ def list_invites(user: AuthedUser = Depends(require_admin)) -> InviteList:
     return InviteList(rows=rows, configured=_through_authentik() or invites.available())
 
 
-@router.delete(
-    "/invites/{pk}", responses={404: {"description": "no such invitation"}, **PROVIDER_REFUSALS}
-)
+@router.delete("/invites/{pk}", responses=PROVIDER_REFUSALS)
 def revoke_invite(pk: str, user: AuthedUser = Depends(require_admin)) -> Ok:
     """A built-in invite's pk is its numeric id; Authentik's are UUIDs."""
     if pk.isdigit():

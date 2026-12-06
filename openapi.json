@@ -20019,7 +20019,14 @@
             "description": "Forbidden"
           },
           "404": {
-            "description": "no such invitation"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "409": {
             "content": {
