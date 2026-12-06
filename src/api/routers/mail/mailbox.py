@@ -151,7 +151,7 @@ def user_mail(
 
     There was no way to see this without being an admin. `/admin/mail` is the
     debug view - it exists to answer "why did the classifier decide that", it
-    spans every user, and it is gated behind infra-admin. Reading your own
+    spans every user, and it is gated behind administrator access. Reading your own
     inbox should not require the permission to read everyone's.
 
     The two surfaces answer different questions and so are not the same query.
