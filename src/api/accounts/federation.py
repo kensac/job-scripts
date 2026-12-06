@@ -16,16 +16,32 @@ An email address never decides any of these.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 from api import admin_groups, auth, db
 from api.accounts import users as accounts
 from api.accounts.oidc import Claims, Provider
 
+# Every code a sign-in through a provider sends the person back to the
+# sign-in page with, as `?error=` (api.routers.auth_routes.oidc). The web app
+# words each one (web/lib/identity/words.ts); tests/test_accounts_oidc.py
+# fails on a code it does not.
+Failure = Literal[
+    "PROVIDER_REFUSED",
+    "PROVIDER_UNAVAILABLE",
+    "PROVIDER_MISCONFIGURED",
+    "SIGN_IN_EXPIRED",
+    "NOT_IN_USER_GROUP",
+    "IDENTITY_TAKEN",
+    "SIGNUPS_DISABLED",
+    "INVITE_INVALID",
+]
+
 
 class Refused(Exception):
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: Failure, message: str):
         super().__init__(message)
-        self.code = code
+        self.code: Failure = code
         self.message = message
 
 

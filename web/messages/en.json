@@ -98,6 +98,7 @@
     "NETWORK": "Could not reach the tracker. Try again.",
     "NOT_IN_USER_GROUP": "That account is not admitted to this tracker.",
     "PASSWORD_LOGIN_DISABLED": "This tracker signs people in through its sign-in provider.",
+    "PROVIDER_MISCONFIGURED": "The sign-in provider is not set up to sign you in to this tracker. Tell the tracker's administrator; trying again will not help.",
     "PROVIDER_REFUSED": "The sign-in provider did not let you in.",
     "PROVIDER_UNAVAILABLE": "The sign-in provider did not answer. Try again.",
     "SIGNUPS_DISABLED": "New accounts on this tracker are by invitation.",

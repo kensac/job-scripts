@@ -44,11 +44,26 @@ from core.env import comma_list, env_list
 
 logger = logging.getLogger(__name__)
 
-# The algorithms an ID token may be signed with. RS256 is the one every
-# provider must support (OpenID Connect Core 15.1); the others are the
-# asymmetric ones discovery documents commonly list. Never "none" or HMAC,
-# which would let the client secret or nothing at all sign a token.
-_ALGORITHMS = ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "EdDSA")
+# The algorithms an ID token may be signed with, and only those of them the
+# provider's discovery document advertises. RS256 is the one every provider
+# must support (OpenID Connect Core 15.1); the others are the asymmetric ones
+# discovery documents commonly list, checked against the published keys.
+_KEYED_ALGORITHMS = (
+    "RS256",
+    "RS384",
+    "RS512",
+    "PS256",
+    "PS384",
+    "PS512",
+    "ES256",
+    "ES384",
+    "EdDSA",
+)
+# Core 10.1 lets a provider sign with HMAC keyed by the client secret, which
+# is what a provider with no signing key of its own does (Authentik's
+# default). Checked against the secret, never against a published key, so a
+# public key can never stand in as an HMAC secret. "none" is never accepted.
+_SECRET_ALGORITHMS = ("HS256", "HS384", "HS512")
 
 # A discovery document and its keys change when the provider rotates keys,
 # which providers announce days ahead; an hour keeps a restart unnecessary.
@@ -58,6 +73,12 @@ _HTTP_TIMEOUT_SECONDS = 15
 
 class ProviderError(Exception):
     """The provider answered something a sign-in cannot be built on."""
+
+
+class ProviderMisconfigured(ProviderError):
+    """The provider is set up so that no ID token it issues can be verified,
+    such as signing with a key it does not publish. Trying again does not
+    help; its administrator must change it."""
 
 
 @dataclass(frozen=True)
@@ -154,13 +175,15 @@ def _discover(provider: Provider) -> _Discovered:
         document = response.json()
     except (httpx.HTTPError, ValueError) as exc:
         raise ProviderError(f"discovery document unreadable ({url})") from exc
+    if not isinstance(document, dict):
+        raise ProviderError(f"discovery document is not a JSON object ({url})")
+    for field in ("issuer", "authorization_endpoint", "token_endpoint", "jwks_uri"):
+        if not isinstance(document.get(field), str) or not document[field]:
+            raise ProviderError(f"discovery document has no {field}")
     # OpenID Connect Discovery 4.3: the document's issuer must be exactly the
     # one configured, or a token it vouches for could name another issuer.
-    if document.get("issuer", "").rstrip("/") != provider.issuer:
+    if document["issuer"].rstrip("/") != provider.issuer:
         raise ProviderError("discovery document names a different issuer")
-    for field in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
-        if not document.get(field):
-            raise ProviderError(f"discovery document has no {field}")
     found = _Discovered(
         document=document,
         keys=jwt.PyJWKClient(document["jwks_uri"], lifespan=_DISCOVERY_SECONDS, headers=_HEADERS),
@@ -271,15 +294,48 @@ def redeem(provider: Provider, flow: Flow, code: str, redirect_uri: str) -> Clai
     return verify_id_token(provider, discovered, id_token, nonce=flow.nonce)
 
 
+def _advertised_algorithms(discovered: _Discovered) -> list[str]:
+    """`id_token_signing_alg_values_supported`, which Discovery 3 requires and
+    which must include RS256; a document without it is read as RS256 only."""
+    listed = discovered.document.get("id_token_signing_alg_values_supported")
+    if isinstance(listed, list):
+        return [a for a in listed if isinstance(a, str)]
+    return ["RS256"]
+
+
 def verify_id_token(
     provider: Provider, discovered: _Discovered, id_token: str, *, nonce: str
 ) -> Claims:
     try:
-        key = discovered.keys.get_signing_key_from_jwt(id_token)
+        algorithm = jwt.get_unverified_header(id_token).get("alg")
+    except jwt.PyJWTError as exc:
+        raise ProviderError(f"id_token unreadable: {exc}") from exc
+    if algorithm not in _KEYED_ALGORITHMS + _SECRET_ALGORITHMS:
+        raise ProviderError(f"id_token signed with {algorithm!r}, which is never accepted")
+    if algorithm not in _advertised_algorithms(discovered):
+        raise ProviderMisconfigured(
+            f"id_token signed with {algorithm}, which the discovery document's "
+            "id_token_signing_alg_values_supported does not list"
+        )
+    key: Any
+    if algorithm in _SECRET_ALGORITHMS:
+        key = provider.client_secret
+    else:
+        try:
+            key = discovered.keys.get_signing_key_from_jwt(id_token).key
+        except jwt.PyJWKClientConnectionError as exc:
+            raise ProviderError(f"signing keys unreachable: {exc}") from exc
+        except jwt.PyJWKClientError as exc:
+            raise ProviderMisconfigured(
+                f"id_token signed with {algorithm}, and no key for it is published at "
+                f"{discovered.document['jwks_uri']} ({exc}). Give the provider a signing "
+                "key, or have it sign with the client secret (HS256) and advertise that"
+            ) from exc
+    try:
         claims = jwt.decode(
             id_token,
-            key=key.key,
-            algorithms=list(_ALGORITHMS),
+            key=key,
+            algorithms=[algorithm],
             audience=provider.client_id,
             issuer=discovered.document["issuer"],
             options={"require": ["iss", "sub", "aud", "exp", "iat"]},
@@ -287,7 +343,10 @@ def verify_id_token(
         )
     except jwt.PyJWTError as exc:
         raise ProviderError(f"id_token rejected: {exc}") from exc
-    if not secrets.compare_digest(str(claims.get("nonce", "")), nonce):
+    # Compared as bytes: compare_digest refuses a str that is not ASCII, and
+    # the claim is whatever the token carries.
+    presented = str(claims.get("nonce", "")).encode("utf-8")
+    if not secrets.compare_digest(presented, nonce.encode("utf-8")):
         raise ProviderError("id_token nonce does not match this sign-in")
     groups_value = claims.get(provider.groups_claim) if provider.groups_claim else None
     groups = (

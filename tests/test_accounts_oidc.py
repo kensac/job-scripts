@@ -5,8 +5,11 @@ with the same code it runs against a real provider."""
 from __future__ import annotations
 
 import json
+import re
 import time
+from pathlib import Path
 from types import SimpleNamespace
+from typing import get_args
 from urllib.parse import parse_qs, urlsplit
 
 import jwt
@@ -15,7 +18,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
 from api import admin_groups, db, instance, mail
-from api.accounts import oidc, sessions
+from api.accounts import federation, oidc, sessions
 from api.app import app
 from tests.auth_support import auth_headers
 
@@ -30,6 +33,9 @@ class FakeProvider:
         self.nonce_override: str | None = None
         self.token_requests: list[dict] = []
         self.pending: dict[str, str] = {}
+        # How the next ID token is signed, when not with the RSA key.
+        self.signing: tuple[str, str | None] | None = None
+        self.document: dict = {}
 
     def id_token(self, nonce: str) -> str:
         now = int(time.time())
@@ -43,6 +49,9 @@ class FakeProvider:
             "email": "person@example.test",
             "name": "Person",
         } | self.claims
+        if self.signing is not None:
+            algorithm, secret = self.signing
+            return jwt.encode(claims, secret, algorithm=algorithm)
         return jwt.encode(claims, self.key, algorithm="RS256", headers={"kid": "k1"})
 
 
@@ -56,6 +65,7 @@ def idp(monkeypatch):
         "token_endpoint": "https://idp.example.test/token",
         "jwks_uri": "https://idp.example.test/jwks",
     }
+    fake.document = document
     keys = SimpleNamespace(
         get_signing_key_from_jwt=lambda _token: SimpleNamespace(key=fake.key.public_key())
     )
@@ -435,3 +445,84 @@ def test_the_token_request_names_the_client(idp, monkeypatch):
     monkeypatch.setattr(oidc.httpx, "post", token_endpoint)
     _sign_in(_browser(), idp)
     assert sent["User-Agent"] == oidc.USER_AGENT
+
+
+def test_a_nonce_that_is_not_ascii_fails_the_sign_in_cleanly(idp):
+    idp.nonce_override = "n\u00f6nce"
+    assert _error(_sign_in(_browser(), idp)) == "PROVIDER_UNAVAILABLE"
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        ["not", "an", "object"],
+        "a string",
+        {
+            "issuer": 7,
+            "authorization_endpoint": "https://idp.example.test/authorize",
+            "token_endpoint": "https://idp.example.test/token",
+            "jwks_uri": "https://idp.example.test/jwks",
+        },
+    ],
+)
+def test_a_discovery_document_of_the_wrong_shape_fails_the_sign_in_cleanly(monkeypatch, document):
+    monkeypatch.setattr(instance, "PUBLIC_URL", PUBLIC)
+    monkeypatch.setattr(oidc, "_discovered", {})
+    monkeypatch.setattr(
+        oidc.httpx,
+        "get",
+        lambda url, headers, timeout: SimpleNamespace(
+            raise_for_status=lambda: None, json=lambda: document
+        ),
+    )
+    _configure(monkeypatch)
+    assert _error(_browser().get("/v1/auth/oidc/idp/start")) == "PROVIDER_UNAVAILABLE"
+
+
+def test_the_web_app_words_every_failure_a_sign_in_returns_with():
+    web = Path(__file__).resolve().parents[1] / "web"
+    words = (web / "lib/identity/words.ts").read_text(encoding="utf-8")
+    worded = set(re.findall(r"'([A-Z_]+)'", words.split("const WORDED", 1)[1].split("]", 1)[0]))
+    messages = json.loads((web / "messages/en.json").read_text(encoding="utf-8"))["AuthErrors"]
+    codes = set(get_args(federation.Failure))
+    assert codes - worded == set()
+    assert codes - messages.keys() == set()
+
+
+def test_a_token_signed_with_the_client_secret_is_accepted_when_advertised(idp):
+    idp.document["id_token_signing_alg_values_supported"] = ["RS256", "HS256"]
+    idp.signing = ("HS256", "secret-1")
+    done = _sign_in(_browser(), idp)
+    assert done.headers["location"] == f"{PUBLIC}/board"
+    assert db.query_one("SELECT count(*) AS n FROM users")["n"] == 1
+
+
+def test_an_unsigned_token_is_refused_even_when_advertised(idp):
+    idp.document["id_token_signing_alg_values_supported"] = ["RS256", "none"]
+    idp.signing = ("none", None)
+    assert _error(_sign_in(_browser(), idp)) == "PROVIDER_UNAVAILABLE"
+    assert db.query("SELECT id FROM users") == []
+
+
+def test_an_algorithm_the_provider_does_not_advertise_is_refused(idp):
+    idp.signing = ("HS256", "secret-1")
+    assert _error(_sign_in(_browser(), idp)) == "PROVIDER_MISCONFIGURED"
+    assert db.query("SELECT id FROM users") == []
+
+
+def test_a_provider_publishing_no_keys_says_it_is_misconfigured(idp, monkeypatch, caplog):
+    def no_keys(_token):
+        raise jwt.PyJWKClientError("The JWK Set did not contain any keys")
+
+    monkeypatch.setattr(
+        oidc,
+        "_discover",
+        lambda _provider: oidc._Discovered(
+            document=idp.document,
+            keys=SimpleNamespace(get_signing_key_from_jwt=no_keys),  # type: ignore[arg-type]
+            at=time.monotonic(),
+        ),
+    )
+    assert _error(_sign_in(_browser(), idp)) == "PROVIDER_MISCONFIGURED"
+    assert "did not contain any keys" in caplog.text
+    assert "HS256" in caplog.text
