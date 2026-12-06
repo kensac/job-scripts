@@ -1,30 +1,6 @@
 {
-  "batches": [
-    {
-      "base": "f7f60b3ae29104bbcf5e131d654c0f3d2dd92097",
-      "branch": "merge-queue/batch-199",
-      "commits": {
-        "2058": "8adef53b50a811cf6bde5dd8b88a32bc89d12376"
-      },
-      "created_at": "2026-12-06T05:33:53+00:00",
-      "head": "8adef53b50a811cf6bde5dd8b88a32bc89d12376",
-      "id": 199,
-      "prs": [
-        2058
-      ]
-    }
-  ],
-  "entries": {
-    "2058": {
-      "batch_limit": null,
-      "comment_id": 7452227768,
-      "enqueued_at": "2026-12-06T05:32:25+00:00",
-      "head": "113d1209bd17e4f083ef257e133c3fd26b19e9a1",
-      "pr": 2058,
-      "priority": 1,
-      "status_digest": "a80cdcb9fa6c5d1c"
-    }
-  },
+  "batches": [],
+  "entries": {},
   "next_batch": 200,
   "version": 1
 }
