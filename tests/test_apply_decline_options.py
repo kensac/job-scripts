@@ -43,6 +43,12 @@ SUBSTANTIVE = [
     "Yes, I have a disability (or previously had a disability)",
     "I am not Hispanic or Latino",
     "Two or more races",
+    # Decline the thing asked, not the question: each is a real "No".
+    "No, I do not wish to relocate",
+    "No, I don't want to receive SMS updates",
+    "No, I prefer not to work on site",
+    "I would rather not relocate",
+    "I do not identify as transgender",
 ]
 
 
@@ -73,3 +79,16 @@ def test_a_substantive_value_never_takes_a_declining_option():
     assert apply.pick_option("No", ["Yes", "No, I don't wish to answer"]) is None
     assert apply.pick_option("Asian", ["Asian (prefer not to say more)", "White"]) is None
     assert apply.pick_option("Female", ["Female", "I do not want to answer"]) == "Female"
+
+
+def test_no_takes_an_option_that_declines_the_thing_asked():
+    # A "No" that refuses relocation or texts answers the question; only a
+    # refusal to answer is a decline.
+    relocate = ["Yes, I am willing to relocate", "No, I do not wish to relocate"]
+    assert apply.pick_option("No", relocate) == "No, I do not wish to relocate"
+    sms = ["Yes, I want to receive SMS", "No, I don't want to receive SMS updates"]
+    assert apply.pick_option("No", sms) == "No, I don't want to receive SMS updates"
+    assert (
+        apply.pick_option("No", ["Yes", "No, I prefer not to relocate"])
+        == "No, I prefer not to relocate"
+    )

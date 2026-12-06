@@ -95,10 +95,18 @@ const sameName = (a, b) => {
 // An answer that declines to give one, however a form words it: "Decline to
 // self-identify", "Decline to answer", "Prefer not to say", "I don't wish to
 // answer", "I do not want to answer", "Choose not to disclose". Every
-// declining wording is one answer, and no other answer is.
-const DECLINES =
-  /\bdeclin(e|ed|es|ing)\b|\b(prefer|rather) not\b|\b(choose|chose|elect|opt) not to\b|\b(do not|don ?t|did not|didn ?t) (wish|want|care) to\b|\b(wish|want) not to\b|\bnot to (answer|say|disclose|identify|self identify|specify|state|share|respond)\b/;
-const declines = (t) => DECLINES.test(t.replace(/[’']/g, " ").replace(/-/g, " "));
+// declining wording is one answer, and no other answer is. A refusal counts
+// only when what it refuses is answering: "No, I do not wish to relocate"
+// answers the question. The server's api.apply.rules holds the same set, read
+// on the same normalized text ("don't" is "don t" whatever the apostrophe).
+const ANSWERING = "(answer|say|disclose|identify|self identify|specify|state|share|respond|provide|reveal)";
+const DECLINES = new RegExp(
+  String.raw`\bdeclin(e|ed|es|ing)\b` +
+    String.raw`|\bnot to ${ANSWERING}\b` +
+    String.raw`|\b(prefer|rather) not( to)?( ${ANSWERING}\b|$)` +
+    String.raw`|\b(do not|don ?t|did not|didn ?t) (wish|want|care) to ${ANSWERING}\b`,
+);
+const declines = (t) => DECLINES.test(words(t).join(" "));
 /**
  * The option whose text is the value; else the shortest that begins with the
  * value as a whole word ("Yes" takes "Yes, I am", never "Yesterday"); else

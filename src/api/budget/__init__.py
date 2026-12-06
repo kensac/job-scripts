@@ -166,6 +166,29 @@ def _grants(groups: list[str]) -> list[dict]:
     return _group_grants(groups) or _default_grant()
 
 
+# `_grants` plus a person's own key, over a `users` row in SQL, for the
+# queries that pick whose work to run: verification and pay demand, and the
+# scheduled filter runs. One rendering, so a person the default budget lets in
+# is not left out of them. Binds %(default_weekly_token_budget)s
+# (`entitled_params`).
+_BUDGETED = "ARRAY(SELECT group_name FROM group_budgets)::text[]"
+
+
+def entitled_sql(user: str) -> str:
+    """Whether the `users` row aliased `user` may run AI work: their own key,
+    a budgeted group, or, in no budgeted group, a nonzero instance default."""
+    return (
+        f"({user_settings.has_own_key_sql(f'{user}.id')}"
+        f" OR {user}.groups && {_BUDGETED}"
+        f" OR %(default_weekly_token_budget)s > 0)"
+    )
+
+
+def entitled_params() -> dict[str, int]:
+    """The parameters `entitled_sql` binds."""
+    return {"default_weekly_token_budget": int(db.get_config(DEFAULT_BUDGET_KEY) or 0)}
+
+
 def by_default(groups: list[str]) -> bool:
     """Whether these groups reach the shared key only through the instance
     default rather than a group budget."""

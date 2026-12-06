@@ -114,7 +114,7 @@ class TestTheCapAtTheSpend:
         db.execute(
             "INSERT INTO model_calls (created_at, payer, key_source, batched, purpose, model, "
             "prompt_tokens, completion_tokens, total_tokens, cached_tokens, cost_usd) "
-            "VALUES (date_trunc('week', now() AT TIME ZONE 'UTC') - interval '1 hour', "
+            "VALUES (date_trunc('week', now(), 'UTC') - interval '1 hour', "
             "'fleet', 'server', true, 'comp', 'gpt-5-nano', 1, 1, 2, 0, 50)"
         )
         budget.check_spend_cap()
@@ -193,6 +193,21 @@ class TestEveryPaidRequestMeetsTheCap:
         long = _projected([BatchSpec("a", "x" * 4000, "")], "gpt-5-nano", None)
         assert 0 < short < long
         assert _projected([BatchSpec("a", "x" * 400, "")] * 3, "gpt-5-nano", None) == short * 3
+
+    def test_a_filter_batch_is_priced_on_its_prompts_though_it_carries_a_shape(self):
+        """A filter or managed-board batch carries a shape to choose its
+        fallback; its output cap is still a reservation, not a price."""
+        from core.batch import BatchSpec
+        from core.fallback import MANAGED_BOARD_PURPOSE, custom_filter_shape
+        from core.pricing import estimate_cost_usd
+        from tasks.runtime.batching import _per_call, _projected
+
+        specs = [BatchSpec("a", "x" * 400, "")] * 3
+        for purpose in ("filter", MANAGED_BOARD_PURPOSE):
+            shape = custom_filter_shape("gpt-5-nano", None, purpose)
+            assert _projected(specs, "gpt-5-nano", shape) == _projected(specs, "gpt-5-nano", None)
+            prompt_only = estimate_cost_usd("gpt-5-nano", shape.est_prompt_tokens, 0, batched=True)
+            assert _per_call(shape, "gpt-5-nano") == prompt_only
 
     @pytest.mark.asyncio
     async def test_a_live_call_on_the_shared_key_is_refused(self, set_config):

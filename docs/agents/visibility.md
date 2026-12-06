@@ -173,7 +173,10 @@ week, the capped model policy), so a new built-in account works without an
 administrator first assigning a group. Any group budget of theirs replaces
 the default; zero turns the default off, leaving such people on their own
 key. `api.budget._grants` is the one place that decides, and the admin user
-detail says which applied (`budget.by_default`).
+detail says which applied (`budget.by_default`). The queries that pick whose
+work to run (verification and pay demand, scheduled filter runs) read the
+same grant through `api.budget.entitled_sql`; a copy of the predicate there
+left people on the default out of every one of them.
 
 **A filter save does not re-judge the board unless the person's group is in
 `filter_rejudge_on_change_groups`** (app_config, seeded `[]`, `"*"` for

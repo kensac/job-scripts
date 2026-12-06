@@ -197,6 +197,22 @@ def test_new_mail_above_the_newest_uid_is_none_not_the_newest_message(mailbox):
         assert session.uids(below=1) == []
 
 
+def test_a_folder_too_large_to_list_on_one_line_is_searched_in_windows(mailbox, monkeypatch):
+    """A server answers a search on one line and imaplib refuses a line over
+    its _MAXLINE; a large folder searched whole failed every cycle. The
+    bound is shrunk here so 80 messages exceed it."""
+    mailbox.deliver("INBOX", *(message(n) for n in range(1, 81)))
+    with imap.session(mailbox.server(), mailbox.username, mailbox.password) as session:
+        session.examine("INBOX")
+        monkeypatch.setattr(imaplib, "_MAXLINE", 200)
+        everything = session.uids()
+        assert len(everything) == 80
+        assert session.uids(limit=5, newest=True) == everything[-5:]
+        assert session.uids(limit=5) == everything[:5]
+        assert session.uids(above=everything[10], limit=3) == everything[11:14]
+        assert session.uids(below=everything[10], limit=3, newest=True) == everything[7:10]
+
+
 def test_a_refused_password_is_an_auth_failure(mailbox):
     with pytest.raises(imap.AuthFailed), imap.session(mailbox.server(), mailbox.username, "wrong"):
         pass

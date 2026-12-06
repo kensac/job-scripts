@@ -184,3 +184,25 @@ def test_untraced_is_a_no_op_without_tracing(monkeypatch):
         assert is_instrumentation_enabled()
         ran = True
     assert ran
+
+
+def test_an_exceptions_shipped_message_leaves_out_the_failing_row():
+    """The client sends what the SDK builds from the exception, through
+    scrub_event; a unique violation's DETAIL names the row's values."""
+    from posthog.exception_utils import exc_info_from_error, exceptions_from_error_tuple
+
+    try:
+        try:
+            raise ValueError("lookup failed\nDETAIL:  Key (email)=(someone@example.com) exists.")
+        except ValueError as inner:
+            raise RuntimeError("request failed\nCONTEXT:  token 'secret-token'") from inner
+    except RuntimeError as exc:
+        captured = exc
+    event = {
+        "properties": {
+            "$exception_list": exceptions_from_error_tuple(exc_info_from_error(captured))
+        }
+    }
+    shipped = telemetry.scrub_event(event)["properties"]["$exception_list"]
+    assert {e["value"] for e in shipped} == {"lookup failed", "request failed"}
+    assert all(e.get("stacktrace") for e in shipped)

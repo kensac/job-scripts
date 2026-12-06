@@ -169,9 +169,8 @@ def _opened(
         )
         return row
     previous = row["uidvalidity"] if row is not None else None
-    uids = session.uids()
-    newest = uids[-recent:] if uids else []
-    first = newest[0] if newest else max(uids, default=0) + 1
+    newest = session.uids(limit=recent, newest=True)
+    first = newest[0] if newest else 1
     db.execute(
         f"""
         INSERT INTO imap_folder_cursors
@@ -220,7 +219,7 @@ def _read_new(
 ) -> int:
     """New mail, oldest first, so the position only ever moves past mail
     that is stored."""
-    uids = session.uids(above=cursor["high_uid"])[:budget]
+    uids = session.uids(above=cursor["high_uid"], limit=budget)
     if not uids:
         return 0
     stored = _read(session, mailbox.user_id, uids)
@@ -260,7 +259,8 @@ def _sweep(
             f"{where} AND sweep_below IS NULL",
             _params(mailbox, folder, below=below, uidvalidity=cursor["uidvalidity"]),
         )
-    uids = session.uids(below=below)
+    # One more than the budget, to learn whether the sweep goes on below it.
+    uids = session.uids(below=below, limit=budget + 1, newest=True)
     batch = uids[-budget:]
     stored = _read(session, mailbox.user_id, batch) if batch else 0
     if len(batch) < len(uids):

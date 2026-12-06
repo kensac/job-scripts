@@ -76,7 +76,12 @@ A person's filters, managed boards and application drafts run on:
    `{"groups": ["family"]}`. The admin users page shows each person's groups
    and id. Administrators are in the administrator group, so a budget for
    that group covers them.
-3. **Otherwise, nothing.** They are asked to add their own key.
+3. **Otherwise, the instance's keys under the default budget**: when no
+   group of theirs has a budget, each person may use
+   `default_weekly_token_budget` tokens over any seven days (Access on the
+   admin config page, 1,000,000 by default) on the models in
+   `JOBTRACKER_OWNER_KEY_MODELS`. Set it to zero and such a person is asked
+   to add their own key.
 
 Everything on the instance's keys, budgets included, stays inside the
 weekly spend cap.

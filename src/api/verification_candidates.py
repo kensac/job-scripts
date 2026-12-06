@@ -1,18 +1,14 @@
 """Shared, cheap admission boundary for new-posting verification."""
 
-from api import ai_pause, db, prompt_screens, user_settings
+from api import ai_pause, budget, db, prompt_screens, user_settings
 from api.board import criteria
 from core import screening
 from core.store import AI_ELIGIBLE_JOB, ON_A_BOARD
 from core.volume_gate import VolumeGate
 
-# A person the instance pays for: their own key, or a group with a budget.
-# Formatted over a `users` row.
-ENTITLED = (
-    "("
-    + user_settings.has_own_key_sql("{user}.id")
-    + " OR {user}.groups && ARRAY(SELECT group_name FROM group_budgets)::text[])"
-)
+# A person who may run AI work (api.budget.entitled_sql). Formatted over a
+# `users` row; binds api.budget.entitled_params.
+ENTITLED = budget.entitled_sql("{user}")
 
 # A board's title gate, and the screen title_screens names for the target's
 # prompt: a posting either skips is never judged for that target.
@@ -24,7 +20,7 @@ _TITLE_SQL = (
 )
 
 # Who reads a posting, so verification buys only what someone will see: an
-# entitled person (their own key, or a group with a budget) through their
+# entitled person (their own key, a budgeted group or the default budget) through their
 # enabled filter, or, with no filter, through their board, which is every
 # subscribed posting inside their criteria (api.board.visibility.FULL), so
 # prompt_hash is NULL; and a published managed board.
@@ -213,4 +209,5 @@ def params() -> dict[str, object]:
         "title_screens": db.jsonb(prompt_screens.title()),
         **screening.PARAMS,
         **ai_pause.params(),
+        **budget.entitled_params(),
     }

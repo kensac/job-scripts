@@ -309,6 +309,53 @@ def test_a_folder_gone_from_the_server_is_shown_and_the_rest_still_sync(
     assert len(_messages(_admin())) == 1
 
 
+def _uids_in(uid_set: str) -> set[int]:
+    out: set[int] = set()
+    for part in uid_set.split(","):
+        low, _, high = part.partition(":")
+        out.update(range(int(low), int(high or low) + 1))
+    return out
+
+
+def test_a_message_the_server_will_not_fetch_is_skipped_and_the_rest_sync(
+    mailbox, client, admin_headers, monkeypatch
+):
+    """Gmail answers NO, "Some messages could not be FETCHed", for a damaged
+    message, and leaves the others' answers queued as it does so. That
+    message alone is skipped: the folder's position moves past it and the
+    folders after it still sync."""
+    mailbox.create("Jobs")
+    mailbox.deliver("INBOX", message(1), message(2), message(3))
+    mailbox.deliver("Jobs", message(10))
+    _connect(client, admin_headers, mailbox, folders=["INBOX", "Jobs"])
+    damaged = 2  # INBOX's second message; Jobs holds no UID 2
+    real_call = imap.Session._call
+
+    def call(self, *args, uid=False):
+        typ, data = real_call(self, *args, uid=uid)
+        if not (uid and args[0] == "FETCH" and damaged in _uids_in(args[1])):
+            return typ, data
+        kept = [
+            item
+            for line, literal in imap._fetched(data)
+            if f"UID {damaged} " not in line.decode() + " "
+            for item in ((line, literal), b")")
+        ]
+        self._conn.untagged_responses["FETCH"] = kept
+        return "NO", [b"Some messages could not be FETCHed (Failure)"]
+
+    monkeypatch.setattr(imap.Session, "_call", call)
+    assert imap_sync.sync_mailbox(0, _admin()) == 3
+    ids = {m["provider_message_id"] for m in _messages(_admin())}
+    assert ids == {f"<imap-test-{n}@example.test>" for n in (1, 3, 10)}
+    assert _status(client, admin_headers)["state"] == "ok"
+    inbox = db.query_one(
+        "SELECT high_uid FROM imap_folder_cursors WHERE user_id = %s AND folder = 'INBOX'",
+        (_admin(),),
+    )
+    assert inbox["high_uid"] == 3
+
+
 def test_a_failure_recorded_by_a_sync_of_the_old_credentials_does_not_mark_new_ones(
     mailbox, client, admin_headers
 ):

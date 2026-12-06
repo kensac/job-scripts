@@ -121,6 +121,18 @@ def scrub(text: str) -> str:
     return shipped
 
 
+def scrub_event(event: dict[str, Any]) -> dict[str, Any]:
+    """An event as it may leave the box: each captured exception's message
+    in its shipped form, as a log line's is. The SDK sends `str(exc)`, and a
+    database error's text carries the failing row ("DETAIL: Key
+    (email)=(...) already exists"). The traceback is kept; it names code,
+    not data."""
+    for exception in (event.get("properties") or {}).get("$exception_list") or []:
+        if isinstance(exception.get("value"), str):
+            exception["value"] = scrub(exception["value"])
+    return event
+
+
 def shipped_form(record: logging.LogRecord) -> logging.LogRecord | None:
     """What may leave the box as a log record, and in what form.
 
@@ -272,6 +284,7 @@ def init(service: str = "jobtracker", instance: str | None = None) -> None:
         # Long-running processes: the default batching thread is right, and
         # shutdown() flushes what it holds.
         enable_exception_autocapture=False,
+        before_send=scrub_event,
     )
     headers = {"Authorization": f"Bearer {key}"}
     global INSTANCE

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from api import clearance_check, compensation_candidates, db
+from api import budget, clearance_check, compensation_candidates, db
 from core import catalog, page_fetches, verdict_reads
 from core.batch import BatchResult, BatchSpec, structured_response_spec
 from core.derivations.compensation import (
@@ -69,7 +69,7 @@ def _select(cap: int, payload: dict[str, Any]) -> list[Row]:
         ORDER BY j.id DESC
         LIMIT %(cap)s
         """,
-        {"cap": cap, "clearance_check": clearance_check.enabled()},
+        {"cap": cap, "clearance_check": clearance_check.enabled(), **budget.entitled_params()},
     )
     return page_fetches.resolve(rows)
 

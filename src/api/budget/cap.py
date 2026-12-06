@@ -25,7 +25,10 @@ def instance_spend_this_week() -> Decimal:
     row = db.query_one(
         "SELECT COALESCE(SUM(cost_usd), 0) AS spent FROM model_calls "
         "WHERE key_source IS DISTINCT FROM 'byo' "
-        "AND created_at >= date_trunc('week', now() AT TIME ZONE 'UTC')"
+        # The three-argument form truncates in UTC and returns an instant;
+        # `now() AT TIME ZONE 'UTC'` is a bare timestamp that the comparison
+        # reads back in the session's zone, moving the week's start with it.
+        "AND created_at >= date_trunc('week', now(), 'UTC')"
     )
     return Decimal(str((row or {}).get("spent") or 0))
 
