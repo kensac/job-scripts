@@ -81,9 +81,10 @@ function Trend({ spend }: { spend: Spend }) {
 }
 
 /**
- * Where the money stands: this week's fleet spend against its ceiling, with
- * the ceiling's derivation in words beside it (it is a number of sweeps at
- * today's prices, not a provider limit), then two weeks of recorded spend.
+ * Where the money stands: this week's spend on the instance's keys against
+ * the weekly dollar cap, with what the cap counts in words beside it (it is
+ * this application's own record, not a provider limit), then two weeks of
+ * recorded spend.
  * Both are this application's recorded estimates; the AI spend page has the
  * provider's own bill and every breakdown.
  */
@@ -94,7 +95,7 @@ export function SpendPanel({
   spend: Spend | null
   failed: boolean
 }) {
-  const budget = spend?.fleet_budget
+  const budget = spend?.spend_cap
   return (
     <Panel>
       <PanelHead
@@ -120,18 +121,15 @@ export function SpendPanel({
           {budget && budget.enabled ? (
             <>
               <Meter
-                label="Fleet spend this week"
+                label="Spend this week"
                 value={budget.spent_usd}
-                max={budget.ceiling_usd}
-                right={`${fmtCost(budget.spent_usd)} of ${fmtCost(budget.ceiling_usd)}`}
-                tone={
-                  budget.spent_usd >= budget.ceiling_usd ? 'danger' : 'neutral'
-                }
+                max={budget.cap_usd}
+                right={`${fmtCost(budget.spent_usd)} of ${fmtCost(budget.cap_usd)}`}
+                tone={budget.spent_usd >= budget.cap_usd ? 'danger' : 'neutral'}
               />
               <p className="mt-1.5 text-xs text-[var(--x-slate)]">
-                The ceiling is {fmtInt(budget.cycles)} full sweeps at{' '}
-                {fmtCost(budget.cycle_cost_usd)} each, at today&apos;s models.
-                Scheduled work stops at it.
+                The cap is {fmtCost(budget.cap_usd)} a week. New AI work on the
+                instance&apos;s keys stops at it.
                 {budget.scope && ` It counts ${budget.scope}`}
                 {budget.excludes && `, not ${budget.excludes}`}
                 {budget.scope && '.'}
@@ -139,8 +137,8 @@ export function SpendPanel({
             </>
           ) : (
             <p className="text-sm text-[var(--x-slate)]">
-              No weekly fleet ceiling is set (fleet_weekly_cycles is 0), so
-              nothing stops scheduled work on cost.
+              No weekly spend cap is set (weekly_spend_cap_usd is 0), so nothing
+              stops AI work on cost.
             </p>
           )}
           <p className="mt-4 text-sm text-[var(--x-ink)]">

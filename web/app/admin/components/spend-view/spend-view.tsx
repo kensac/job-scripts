@@ -69,19 +69,19 @@ export function SpendView({ data }: { data: AdminSpend }) {
             caption="everything batchable is batching"
           />
         )}
-        {/* The ceiling existed only inside the check that enforced it, so
+        {/* The cap existed only inside the check that enforced it, so
             the first anyone saw of it was work stopping. "How much room is
             left" is the question someone starting a backfill actually has.
             Scope and exclusions are the server's own words. */}
-        {data.fleet_budget?.enabled && (
+        {data.spend_cap?.enabled && (
           <Metric
-            label="Fleet ceiling headroom"
-            value={fmtCost(data.fleet_budget.headroom_usd ?? 0)}
+            label="Spend cap headroom"
+            value={fmtCost(data.spend_cap.headroom_usd ?? 0)}
             caption={
               <Hint
-                text={`${fmtCost(data.fleet_budget.spent_usd)} spent across ${fmtInt(data.fleet_budget.cycles)} sweeps at ${fmtCost(data.fleet_budget.cycle_cost_usd)} each.${data.fleet_budget.scope ? ` A ceiling on ${data.fleet_budget.scope}, not on the bill.` : ''}${data.fleet_budget.excludes ? ` It excludes ${data.fleet_budget.excludes}.` : ''}`}
+                text={`${fmtCost(data.spend_cap.spent_usd)} spent this week against a ${fmtCost(data.spend_cap.cap_usd)} cap.${data.spend_cap.scope ? ` A cap on ${data.spend_cap.scope}, not on the bill.` : ''}${data.spend_cap.excludes ? ` It excludes ${data.spend_cap.excludes}.` : ''}`}
               >
-                of this week&rsquo;s {fmtCost(data.fleet_budget.ceiling_usd)}
+                of this week&rsquo;s {fmtCost(data.spend_cap.cap_usd)}
               </Hint>
             }
           />
@@ -159,10 +159,10 @@ export function SpendView({ data }: { data: AdminSpend }) {
       {/* A deployment property this process cannot confirm from inside
           itself, so it reads as a possibility. Driven off the flag: the day
           the keys are split it stops being said. */}
-      {data.fleet_budget?.enabled &&
-        data.fleet_budget.shared_key_possible &&
-        data.fleet_budget.shared_key_note && (
-          <Signal hedged>{data.fleet_budget.shared_key_note}.</Signal>
+      {data.spend_cap?.enabled &&
+        data.spend_cap.shared_key_possible &&
+        data.spend_cap.shared_key_note && (
+          <Signal hedged>{data.spend_cap.shared_key_note}.</Signal>
         )}
       {unknownLedgerCacheWrites != null && unknownLedgerCacheWrites > 0 && (
         <Signal hedged>

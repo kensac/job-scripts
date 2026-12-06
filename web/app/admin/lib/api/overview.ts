@@ -1,5 +1,5 @@
 import { adminFetch } from './client'
-import type { FleetBudget, LedgerRow } from './spend'
+import type { LedgerRow, SpendCap } from './spend'
 
 /**
  * GET /admin/overview: the admin home's one read (job-scripts
@@ -52,7 +52,7 @@ export interface AdminOverview {
     computed_at: string
     totals: LedgerRow
     by_day: Array<LedgerRow & { day: string }>
-    fleet_budget: FleetBudget
+    spend_cap: SpendCap
   }
 }
 
