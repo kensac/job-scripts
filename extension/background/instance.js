@@ -14,12 +14,17 @@
 // pairing existed: it rides the site's session cookie. Pairing replaces it.
 // With neither, the extension is unconnected and calls nowhere.
 //
-// Every route hangs off the URL. The web app serves the API from its own
-// origin, `<url>/api/<path>` forwarding unchanged to the API's `/<path>`
-// (web/app/api/[...path]/route.ts), and the API mounts every route under
-// `/v1`. So the API is `<url>/api/v1/`, its public feature switches and
-// form tables are under `<url>/api/v1/extension/`, and the setup page, where a
-// person pairs and where a revoked token sends them, is `<url>/extension`.
+// Every route hangs off the URL. The API mounts every route under `/v1`, and
+// an instance serves it at one of two roots. The web app serves it from its
+// own origin, `<url>/api/<path>` forwarding unchanged to the API's `/<path>`
+// (web/app/api/[...path]/route.ts), so there the API is `<url>/api/v1/`. A
+// self-hoster may instead point the extension at the API itself (no web
+// service, or the API on its own port), where it is `<url>/v1/`. Pairing
+// finds which one answers and stores it with the connection; a connection
+// stored without one is the web app's, as every pairing was before. The
+// public feature switches and form tables are the extension routes under
+// that root, and the setup page, where a person pairs and where a revoked
+// token sends them, is `<url>/extension`.
 
 export const INSTANCE_KEY = "instance";
 
@@ -41,8 +46,17 @@ export function instanceUrl(input) {
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
 
-export const apiRoot = (url) => `${url}/api/v1/`;
-export const extensionRoute = (url, route) => `${apiRoot(url)}extension/${route}`;
+// Where an instance can serve the API, relative to its URL, in the order
+// pairing tries them: the web app's proxy, then the API itself.
+export const WEB_APP_API = "/api/v1/";
+export const DIRECT_API = "/v1/";
+export const API_ROOTS = [WEB_APP_API, DIRECT_API];
+
+/** The API root a stored value names, or the web app's for anything else. */
+const apiPath = (api) => (API_ROOTS.includes(api) ? api : WEB_APP_API);
+
+export const apiRoot = (conn) => `${conn.url}${apiPath(conn.api)}`;
+export const extensionRoute = (conn, route) => `${apiRoot(conn)}extension/${route}`;
 export const setupPage = (url) => `${url}/extension`;
 
 /** The match pattern host permission for an instance is asked for: its scheme and host, any port. */
@@ -107,8 +121,10 @@ export function instanceHeaders(input) {
 }
 
 /**
- * A connection in its stored shape, or null: {url, token, headers}. A
- * token of null is the preset's cookie path.
+ * A connection in its stored shape, or null: {url, token, headers, api}. A
+ * token of null is the preset's cookie path. `api` is the root the instance
+ * answered at when paired (API_ROOTS); one stored without it is the web
+ * app's.
  */
 export function connection(raw) {
   if (!raw || typeof raw !== "object") return null;
@@ -118,7 +134,7 @@ export function connection(raw) {
   if (token !== null && !validToken(token)) return null;
   const { headers, error } = instanceHeaders(raw.headers);
   if (error) return null;
-  return { url, token, headers };
+  return { url, token, headers, api: apiPath(raw.api) };
 }
 
 /** The fetch options every request to an instance carries. */
@@ -143,7 +159,7 @@ export class InstanceStore {
   constructor(storage, preset) {
     this.storage = storage;
     const url = instanceUrl(preset || "");
-    this.preset = url ? { url, token: null, headers: {} } : null;
+    this.preset = url ? { url, token: null, headers: {}, api: WEB_APP_API } : null;
   }
 
   /** The paired connection, else the build's preset, else null. */

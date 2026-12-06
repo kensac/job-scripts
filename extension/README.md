@@ -60,11 +60,18 @@ panel and the popup say so and link the Set up the extension page to pair
 again; nothing fails silently. Disconnect, on the Options page, forgets the
 token in this browser; revoke it on your Job Tracker too.
 
-Paths the extension uses under your Job Tracker's address: `/api/v1/` for
-its API, `/api/v1/extension/config` and `/api/v1/extension/recipe` for the
-public feature switches and form tables, and `/extension` for the setup
-page. These are the web app's paths: it forwards `/api/<path>` to the API's
-`/<path>`, and the API serves every route under `/v1`.
+**Either address works.** Your Job Tracker's address can be the web app's
+(where you sign in) or the API's own, such as a Compose setup with no web
+service or the API on its own port. The API serves every route under `/v1`,
+and the web app forwards `/api/<path>` to the API's `/<path>`, so under the
+web app's address the API is at `/api/v1/` and under the API's own it is at
+`/v1/`. Pairing asks `/api/v1/user/settings` first and, if nothing is there
+(a 404), `/v1/user/settings`, and keeps whichever answered for every later
+request, the public feature switches and form tables
+(`<root>/extension/config`, `<root>/extension/table`) included. A pairing
+made before the extension recorded this uses `/api/v1/`. The setup page is
+`/extension` under the web app's address; an API addressed directly has
+none, so pair it by hand.
 
 **A build made for one Job Tracker.** `JT_INSTANCE_URL=<address> npm run
 build` presets an address. Until you pair, such a build uses that address

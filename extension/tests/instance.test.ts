@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  InstanceStore, INSTANCE_KEY, MAX_HEADERS, apiRoot, bridgedByManifest, connection, extensionRoute, instanceHeaders,
+  DIRECT_API, InstanceStore, INSTANCE_KEY, MAX_HEADERS, WEB_APP_API, apiRoot, bridgedByManifest, connection, extensionRoute, instanceHeaders,
   instanceUrl, originPattern, refusal, requestInit, setupPage, unencrypted, validToken,
 } from "../background/instance.js";
 
@@ -29,10 +29,24 @@ test("an instance URL has one form: origin and base path, no trailing slash", ()
   assert.equal(instanceUrl(undefined), null);
 });
 
-test("every route hangs off the instance URL", () => {
-  assert.equal(apiRoot("https://tracker.example/app"), "https://tracker.example/app/api/v1/");
-  assert.equal(extensionRoute("https://tracker.example/app", "config"), "https://tracker.example/app/api/v1/extension/config");
+test("every route hangs off the instance URL, at the API root it answered at", () => {
+  const web = { url: "https://tracker.example/app", api: WEB_APP_API };
+  assert.equal(apiRoot(web), "https://tracker.example/app/api/v1/");
+  assert.equal(extensionRoute(web, "config"), "https://tracker.example/app/api/v1/extension/config");
+  const direct = { url: "http://192.168.1.20:8611", api: DIRECT_API };
+  assert.equal(apiRoot(direct), "http://192.168.1.20:8611/v1/");
+  assert.equal(extensionRoute(direct, "table"), "http://192.168.1.20:8611/v1/extension/table");
   assert.equal(setupPage("https://tracker.example/app"), "https://tracker.example/app/extension");
+});
+
+test("a connection stored without an API root, or with one it does not know, is the web app's", () => {
+  for (const api of [undefined, null, "/api/", "https://evil.example/v1/", "v1/"]) {
+    const conn = connection({ url: "https://tracker.example", token: TOKEN, api });
+    assert.equal(conn?.api, WEB_APP_API, String(api));
+    assert.equal(apiRoot(conn!), "https://tracker.example/api/v1/");
+  }
+  assert.equal(apiRoot({ url: "https://tracker.example" }), "https://tracker.example/api/v1/");
+  assert.equal(connection({ url: "https://tracker.example", token: TOKEN, api: DIRECT_API })?.api, DIRECT_API);
 });
 
 test("hosts: the permission pattern, where the bridge already runs, and what crosses a network in the clear", () => {
@@ -82,20 +96,30 @@ test("a stored connection that does not validate is no connection", () => {
   assert.equal(connection({ url: "https://tracker.example", token: "bad token" }), null);
   assert.equal(connection({ url: "javascript:alert(1)", token: TOKEN }), null);
   assert.equal(connection({ url: "https://tracker.example", token: TOKEN, headers: { Authorization: "x" } }), null);
-  assert.deepEqual(connection({ url: "https://tracker.example/", token: TOKEN }), { url: "https://tracker.example", token: TOKEN, headers: {} });
+  assert.deepEqual(connection({ url: "https://tracker.example/", token: TOKEN }), { url: "https://tracker.example", token: TOKEN, headers: {}, api: WEB_APP_API });
 });
 
 test("a preset applies until the person pairs; pairing wins, and forgetting returns to the preset", async () => {
   const storage = memory();
   const store = new InstanceStore(storage, "https://preset.example/app/");
-  assert.deepEqual(await store.current(), { url: "https://preset.example/app", token: null, headers: {} });
+  assert.deepEqual(await store.current(), { url: "https://preset.example/app", token: null, headers: {}, api: WEB_APP_API });
   assert.equal(await store.paired(), null);
-  const previous = await store.pair({ url: "https://tracker.example/", token: TOKEN, headers: { "X-Proxy-Key": "k" } });
+  const previous = await store.pair({ url: "https://tracker.example/", token: TOKEN, headers: { "X-Proxy-Key": "k" }, api: DIRECT_API });
   assert.equal(previous?.url, "https://preset.example/app");
-  assert.deepEqual(await store.current(), { url: "https://tracker.example", token: TOKEN, headers: { "X-Proxy-Key": "k" } });
+  assert.deepEqual(await store.current(), { url: "https://tracker.example", token: TOKEN, headers: { "X-Proxy-Key": "k" }, api: DIRECT_API });
   await assert.rejects(store.pair({ url: "https://tracker.example", token: null }), /not a pairing/);
   await store.forget();
   assert.equal((await store.current())?.url, "https://preset.example/app");
+});
+
+test("a pairing keeps the API root it answered at, and one stored before roots were recorded is the web app's", async () => {
+  const storage = memory();
+  await new InstanceStore(storage, "").pair({ url: "http://192.168.1.20:8611", token: TOKEN, api: DIRECT_API });
+  assert.equal((await new InstanceStore(storage, "").current())?.api, DIRECT_API);
+  storage.data[INSTANCE_KEY] = { url: "https://tracker.example", token: TOKEN, headers: {}, pairedAt: 1 };
+  const earlier = await new InstanceStore(storage, "").current();
+  assert.equal(apiRoot(earlier!), "https://tracker.example/api/v1/");
+  assert.equal(extensionRoute(earlier!, "config"), "https://tracker.example/api/v1/extension/config");
 });
 
 test("with no preset and no pairing there is no instance, and a corrupt entry is none", async () => {
