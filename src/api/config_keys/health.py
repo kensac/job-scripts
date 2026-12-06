@@ -45,6 +45,19 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         value_type=PositiveInt,
         help="Pending ingests older than this many hourly cycles mean the fleet is behind.",
     ),
+    # A pull due this long and still unclaimed is waiting on something other
+    # than the queue: every address held off its host (api.hosts), or no
+    # worker that claims ingest. From 2026-12-01 739 Workday pulls waited
+    # five days behind holds that posting reads kept restarting, and the
+    # only alert was ingest_backlog, which fires most days at the daily
+    # burst and named no host. Six hours is past any pull a working host
+    # leaves waiting at the current load, and short of a day-long hold.
+    "ingest_overdue_hours": ConfigKey(
+        section="Health",
+        default=6,
+        value_type=PositiveInt,
+        help="Hours a due source pull may wait unclaimed before its host is reported as holding pulls back.",
+    ),
     # A live handler that has not changed its progress for this long is wedged,
     # even when its timer heartbeat remains fresh. Measured 2026-09-11: the
     # completed seven-day sample's p95 finish-after-progress gap was under 0.22

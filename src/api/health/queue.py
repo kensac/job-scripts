@@ -15,8 +15,79 @@ def _detect_queue() -> list[dict[str, Any]]:
     cycle allows (the workers are behind the hour and boards are going
     stale). The threshold is persisted config, so an operator tunes it
     without a deploy. A worker idle beside work it could claim is judged per
-    worker, in api.health.fleet."""
-    return _ingest_backlog()
+    worker, in api.health.fleet. Pulls due for hours and still unclaimed
+    are judged per host, with what holds them."""
+    return [*_ingest_backlog(), *_ingest_pulls_overdue()]
+
+
+def _ingest_pulls_overdue() -> list[dict[str, Any]]:
+    """Per host, pending pulls due for longer than `ingest_overdue_hours`,
+    with each address's hold on that host.
+
+    Due is when the task could first be claimed: made, or due again after a
+    deferral. The claim, and queue_stalled with it, skip a pull whose host
+    holds every address off, so neither can see a hold that does not end;
+    this counts the pull whatever holds it. A pull without a host (asked
+    for by a person) is counted under its source's name."""
+    hours = int(db.get_config("ingest_overdue_hours"))
+    rows = db.query(
+        """
+        WITH overdue AS (
+            SELECT t.payload->>'host' AS paced_as,
+                   COALESCE(t.payload->>'host', t.payload->>'source') AS host,
+                   GREATEST(t.created_at, COALESCE(t.not_before, t.created_at)) AS due
+            FROM tasks t
+            WHERE t.kind = 'ingest_source' AND t.status = 'pending'
+              AND GREATEST(t.created_at, COALESCE(t.not_before, t.created_at))
+                  < now() - make_interval(hours => %(hours)s))
+        SELECT o.host, COUNT(*) AS pending,
+               EXTRACT(EPOCH FROM now() - MIN(o.due)) / 3600 AS oldest_hours,
+               (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                          'address', b.egress_group,
+                          'held_until', b.next_allowed_at,
+                          'refused_streak', b.refused_streak)
+                        ORDER BY b.egress_group), '[]'::jsonb)
+                  FROM host_budget b
+                 WHERE b.host = o.paced_as AND b.next_allowed_at > now()) AS held
+        FROM overdue o
+        GROUP BY o.host, o.paced_as
+        ORDER BY 2 DESC
+        """,
+        {"hours": hours},
+    )
+    found: list[dict[str, Any]] = []
+    for r in rows:
+        held = r["held"] or []
+        why = (
+            "Addresses held off it (api.hosts): "
+            + ", ".join(
+                f"{h['address']} until {str(h['held_until'])[:16]} "
+                f"after {h['refused_streak']} refusals in a row"
+                for h in held
+            )
+            + "."
+            if held
+            else "No address is held off it: no live worker that claims ingest is taking it."
+        )
+        found.append(
+            {
+                "kind": "ingest_pulls_overdue",
+                "subject": r["host"],
+                "severity": "critical",
+                "message": (
+                    f"{r['pending']} pulls from {r['host']} have been due for over "
+                    f"{hours} hours, the oldest for {float(r['oldest_hours']):.0f}. {why}"
+                ),
+                "detail": {
+                    "host": r["host"],
+                    "pending": r["pending"],
+                    "oldest_hours": round(float(r["oldest_hours"]), 1),
+                    "overdue_hours": hours,
+                    "held": held,
+                },
+            }
+        )
+    return found
 
 
 def _ingest_backlog() -> list[dict[str, Any]]:

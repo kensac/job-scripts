@@ -441,8 +441,10 @@ async def refresh_page(
     if ats_res.status is ats.Status.REFUSED:
         # Too many from this address: the browser would ask the same host
         # again. The host's gap widens for the listing pulls too, and the
-        # read is deferred like host_paced below.
-        hosts.refused(pace_key(ats_url))
+        # read is deferred like host_paced below. The read took no slot, so
+        # a refusal while the address is already held off changes nothing
+        # (api.hosts.refused).
+        await asyncio.to_thread(hosts.refused, pace_key(ats_url))
         return None, None
     if ats_res.status is ats.Status.GONE:
         record_manual(
@@ -456,6 +458,11 @@ async def refresh_page(
         )
         return None, "ats_gone"
     if ats_res.ok and ats_res.text and not fetching.looks_blocked(ats_res.text):
+        # The host answered this address, which ends a refusal streak as an
+        # accepted pull does: posting reads are the only requests to a host
+        # while its pulls are held off, so without this an address the host
+        # answers could stay held until a probe pull was claimed.
+        await asyncio.to_thread(hosts.succeeded, pace_key(ats_url))
         fetch_id = await asyncio.to_thread(
             page_fetches.record, url, "passed", "ats text", ats_res.text
         )

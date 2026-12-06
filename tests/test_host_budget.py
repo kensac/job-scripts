@@ -15,10 +15,25 @@ from tasks.runtime import Deferred
 from tests.config_support import write_config
 
 
+@pytest.fixture(autouse=True)
+def _no_jitter(monkeypatch):
+    """Cooldowns at exactly what the streak sets; the jitter has its own test."""
+    monkeypatch.setattr(hosts, "JITTER", 0.0)
+
+
 def _budget(host, egress):
     return db.query_one(
-        "SELECT pace_seconds, next_allowed_at, ok, refused FROM host_budget "
-        "WHERE host = %s AND egress_group = %s",
+        "SELECT pace_seconds, next_allowed_at, ok, refused, refused_streak, held_until "
+        "FROM host_budget WHERE host = %s AND egress_group = %s",
+        (host, egress),
+    )
+
+
+def _hold_ends(host, egress):
+    """The hold the last refusal set runs out, as it would with time."""
+    db.execute(
+        "UPDATE host_budget SET next_allowed_at = now() - interval '1 second', "
+        "held_until = now() - interval '1 second' WHERE host = %s AND egress_group = %s",
         (host, egress),
     )
 
@@ -71,10 +86,12 @@ def test_a_slot_is_taken_once_per_gap_and_the_gap_learns():
     # An unpaced host that gets refused starts at the minimum gap, capped.
     hosts.refused("api.ashbyhq.com", "a")
     assert _budget("api.ashbyhq.com", "a")["pace_seconds"] == hosts.REFUSED_MIN_SECONDS
-    # Refused again and again with no answer between: the hold climbs to the
-    # cap, and the spacing stays what the first refusal made it.
+    # Refused again and again with no answer between, each time the hold had
+    # run out: the hold climbs to the cap, and the spacing stays what the
+    # first refusal made it.
     write_config("host_pace_cap_seconds", 900)
     for _ in range(10):
+        _hold_ends("api.ashbyhq.com", "a")
         hosts.refused("api.ashbyhq.com", "a")
     assert _closed_for("api.ashbyhq.com", "a") == pytest.approx(900, abs=5)
     assert _budget("api.ashbyhq.com", "a")["pace_seconds"] == hosts.REFUSED_MIN_SECONDS
@@ -93,6 +110,7 @@ def test_refusals_without_a_success_climb_to_the_cap_and_a_success_resets_them()
     write_config("host_pace_cap_seconds", 86400)
     hosts.take("apply.workable.com", "a")
     for n in range(1, 20):
+        _hold_ends("apply.workable.com", "a")
         hosts.refused("apply.workable.com", "a")
         expected = min(86400, hosts.REFUSED_MIN_SECONDS * 2 ** (n - 1))
         assert _closed_for("apply.workable.com", "a") == pytest.approx(expected, abs=5)
@@ -100,6 +118,7 @@ def test_refusals_without_a_success_climb_to_the_cap_and_a_success_resets_them()
 
     hosts.succeeded("apply.workable.com", "a")
     assert _budget("apply.workable.com", "a")["pace_seconds"] == 36
+    _hold_ends("apply.workable.com", "a")
     hosts.refused("apply.workable.com", "a")
     assert _closed_for("apply.workable.com", "a") == pytest.approx(hosts.REFUSED_MIN_SECONDS, abs=5)
 
