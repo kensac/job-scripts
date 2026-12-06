@@ -8,7 +8,16 @@
       "head": "91a58ed7aae55c5be4fee75e532023fb9d6c6fbd",
       "pr": 2154,
       "priority": 0,
-      "status_digest": "0e7f39cdd189ec14"
+      "status_digest": "01be75096c1a0c3a"
+    },
+    "2178": {
+      "batch_limit": null,
+      "comment_id": 7455434833,
+      "enqueued_at": "2026-12-06T09:52:26+00:00",
+      "head": "8ba47b2c4149d091fe780f986e30478496cfd548",
+      "pr": 2178,
+      "priority": 0,
+      "status_digest": "21143fe6aefaf17a"
     }
   },
   "next_batch": 245,
