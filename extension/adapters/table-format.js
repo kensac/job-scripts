@@ -53,14 +53,16 @@
 //              one, the choice's own aria-label or label attribute);
 //              `required` is a selector, inside the box or naming the box
 //              itself, that is there when the page asks for an answer
-//   picker     {option, label, search, chosen}: a control whose value is
+//   picker     {option, label, search, chosen, empty}: a control whose value is
 //              picked from a list that opens on it. `option` is an option
 //              of the open list, anywhere on the page; `label` its text,
 //              relative to the option (without one, the option's own text);
 //              `search` types the value first, for a list that offers what
 //              matches the typed text; `chosen` is there, relative to an
 //              option, when that option is the one picked, for a control
-//              that does not show its value as text. A selector relative to
+//              that does not show its value as text; `empty` is there,
+//              relative to the control, while nothing is picked (a
+//              button showing its "-Select-" placeholder). A selector relative to
 //              an element may begin with `>>> `, its own shadow root
 //   next       the button that goes on to the form's next page
 //   submit     the form's own submit button
@@ -101,8 +103,8 @@ export function tableProblems(table) {
   };
   const picker = (p, what) => {
     if (p === undefined) return;
-    only(p, ["option", "label", "search", "chosen"], `${what} picker`);
-    need(isText(p?.option) && (p.label === undefined || isText(p.label)) && (p.chosen === undefined || isText(p.chosen)) && (p.search === undefined || typeof p.search === "boolean"), `${what} picker names its option`);
+    only(p, ["option", "label", "search", "chosen", "empty"], `${what} picker`);
+    need(isText(p?.option) && (p.label === undefined || isText(p.label)) && (p.chosen === undefined || isText(p.chosen)) && (p.empty === undefined || isText(p.empty)) && (p.search === undefined || typeof p.search === "boolean"), `${what} picker names its option`);
   };
   need(Array.isArray(table.facts), "facts is a list");
   for (const f of table.facts || []) only(f, ["fact", "control", "choices", "choice_label", "picker", "shown", "busy"], `fact ${f?.fact}`);

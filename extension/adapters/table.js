@@ -360,6 +360,13 @@ export function createTableAdapter(bundled, context) {
     let options = [];
     if (!picker.search) {
       click(el);
+      // A list that opens only from the keyboard (BambooHR's, whose button
+      // takes no click but a person's, 2026-12-05) opens on Enter, as for
+      // a person who tabbed to it.
+      if (isPickerControl(el) && !(await until(operation, () => shown().length > 0, SETTLE_MS))) {
+        el.focus?.();
+        el.dispatchEvent(new KeyboardEvent("keydown", { ...events, key: "Enter", code: "Enter", keyCode: 13, which: 13 }));
+      }
       options = await offered();
     }
     for (const want of wants) {
@@ -487,7 +494,13 @@ export function createTableAdapter(bundled, context) {
         const choices = spec.choices ? selectAll(spec.choices, box) : [];
         const anchor = el || choices[0];
         if (!anchor || taken.has(anchor)) continue;
-        const label = clean(textOf(selectFirst(spec.label, box, true)));
+        // Without the page's required mark when the label holds it
+        // (BambooHR's " *"): the question is its words.
+        const labelEl = selectFirst(spec.label, box, true);
+        const mark = spec.required && labelEl ? selectFirst(spec.required, labelEl, true) : null;
+        const whole = textOf(labelEl);
+        const marked = textOf(mark);
+        const label = clean(marked && whole.endsWith(marked) ? whole.slice(0, -marked.length) : whole);
         if (!label) continue;
         taken.add(anchor);
         let kind = el ? controlKind(el) : choices[0].type === "checkbox" && choices.length > 1 ? "multiselect" : "select";
@@ -667,12 +680,14 @@ export function createTableAdapter(bundled, context) {
       return n ? `${n} entries` : "";
     }
     if (field._choices?.length && !field._el) return field._choices.filter((c) => isOn(c.el)).map((c) => c.text).join(" | ");
-    const el = live(field);
-    if (!el || !el.isConnected) return "";
+    // Where the page lists what the control took, even once the control is
+    // gone (BambooHR swaps its file input for the file's name, 2026-12-05).
     if (field._shown) {
       const shown = textOf(selectFirst(field._shown, document));
       if (shown) return shown;
     }
+    const el = live(field);
+    if (!el || !el.isConnected) return "";
     if (el.type === "file") return el.files?.[0]?.name || uploaded.get(el) || "";
     if (el.tagName === "SELECT") {
       const option = el.selectedOptions[0];
@@ -685,7 +700,9 @@ export function createTableAdapter(bundled, context) {
       const picked = pickedByFill.has(el) && chosenOption(field);
       return picked ? optionLabel(field._picker, picked) : "";
     }
-    // A picker opened from a button shows its choice as the button's text.
+    // A picker opened from a button shows its choice as the button's text,
+    // or its placeholder while nothing is picked.
+    if (field._picker?.empty && selectFirst(field._picker.empty, el, true)) return "";
     if (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA") return textOf(el);
     return el.value || "";
   }

@@ -352,6 +352,13 @@ deployment does not update it.
   date. The table's `blank` names JazzHR's "No answer" options: a list
   still on one counts as unanswered, they are never offered as answers,
   and "Decline to answer" is picked only when the fill declines.
+- BambooHR (`<company>.bamboohr.com/careers/<id>`): the form opens on the
+  posting page from its Apply button. The personal details and address,
+  the province and country lists, the resume (the page swaps its input for
+  the file's name), pay, website, LinkedIn, school, the self-identification
+  lists and veteran choice, and the employer's yes or no, choice, text and
+  long-text questions. Its lists open from the keyboard only, so a list
+  that does not open on a click is opened with Enter.
 
 Forms embedded on an employer's own careers page in an iframe work
 too (Greenhouse's embed is one). An ATS that serves its careers site from
