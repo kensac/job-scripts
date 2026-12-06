@@ -612,7 +612,7 @@ test("LinkedIn is written as www.linkedin.com/in/<handle>, the form Workday acce
     `<div id="mainContent"><main>${text("socialNetworkAccounts", "linkedInAccount", "LinkedIn")}</main></div>`,
   );
   const linkedIn = byKey(await adapter.read(), "linkedInAccount");
-  assert.equal(await adapter.fill(linkedIn, "https://linkedin.com/in/kanishk-sachdev/", null), true);
-  assert.equal((doc.getElementById("socialNetworkAccounts--linkedInAccount") as HTMLInputElement).value, "https://www.linkedin.com/in/kanishk-sachdev");
+  assert.equal(await adapter.fill(linkedIn, "https://linkedin.com/in/jordan-rivera/", null), true);
+  assert.equal((doc.getElementById("socialNetworkAccounts--linkedInAccount") as HTMLInputElement).value, "https://www.linkedin.com/in/jordan-rivera");
   await close();
 });

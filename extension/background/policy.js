@@ -3,7 +3,7 @@
 // four switches and a per-adapter kill switch. No selector, script, event
 // or navigation ever arrives through the policy; those stay in the reviewed
 // package. The recipe store below is the one deliberate exception, chosen
-// for developer-mode and self-hosted installs (Kanishk, 2026-09-09): the
+// for developer-mode and self-hosted installs (the maintainer, 2026-09-09): the
 // table a config-driven reader runs from, published by the API and pinned
 // per fill, with the bundled table as the fallback.
 //
