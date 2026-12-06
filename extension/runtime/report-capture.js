@@ -42,7 +42,7 @@ export function createApplicationReportCapture({ reader, fieldContainer, apiFiel
 
   // Every fill pass posts its own capture, tagged automatic, so a page can
   // be read the way a report is without the person pressing anything
-  // (Kanishk, 2026-09-08: "stream all pages back with traces"). The button
+  // (the maintainer, 2026-09-08: "stream all pages back with traces"). The button
   // stays for a note in the person's words. Failures are silent: the
   // capture is for triage, never in the person's way.
   async function autoReport(reason) {

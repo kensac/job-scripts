@@ -17,7 +17,7 @@ test("a paired request carries the token and the instance's headers, and never t
   const got = await answer(json('{"profile":{}}', 200));
   assert.deepEqual(got, { ok: true, status: 200, json: { profile: {} } });
   const { url, init } = asked.at(-1)!;
-  assert.equal(url, "https://tracker.example/app/api/user/apply/context");
+  assert.equal(url, "https://tracker.example/app/api/v1/user/apply/context");
   assert.equal(init.credentials, "omit");
   assert.deepEqual(init.headers, { "CF-Access-Client-Id": "id.access", authorization: "Bearer aaaaaaaaaaaaaaaaaaaaaaaa" });
 });
