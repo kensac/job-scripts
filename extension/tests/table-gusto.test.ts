@@ -1,16 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { jsdomPage } from "./jsdom-page";
 import { createTableAdapter } from "../adapters/table.js";
-import type { FormField } from "../adapters/types";
-
-const root = fileURLToPath(new URL("../", import.meta.url));
-const table = (system: string) => JSON.parse(readFileSync(path.join(root, "adapters/tables", `${system}.json`), "utf8"));
-const fixture = (name: string) => readFileSync(path.join(root, "tests/fixtures", name), "utf8");
-const byLabel = (fields: FormField[], start: string) => fields.find(f => f.label.startsWith(start))!;
+import { table, fixture, byLabel } from "./table-helpers";
 
 // jobs.gusto.com/postings/noble-west-media-planner-.../applicants/new as
 // served on 2026-12-06, scripts and styling removed.
