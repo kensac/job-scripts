@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
 
-from core import batch_capabilities, providers
+from core import batch_capabilities, needs, providers
 from core.pricing import estimate_cost_usd, is_off_peak, owner_rates
 from core.providers.spec import Model, StructuredOutput
 
@@ -49,6 +49,7 @@ def server_key(provider: str) -> str:
     Kept separate from `resolve()` so capability and effort queries work without
     provider credentials on the host.
     """
+    needs.use(needs.Need.MODEL)
     known = providers.PROVIDERS.get(provider)
     return os.environ.get(known.api_key_env, "") if known else ""
 

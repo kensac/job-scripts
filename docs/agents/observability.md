@@ -42,6 +42,17 @@ cycle scheduling belongs to `api.worker_lifecycle.scheduling`. `api.worker` owns
 process loop, held claims, slots and signal release. Claim-aware writes and progress updates
 belong to `tasks.runtime.lifecycle`.
 
+**A task kind declares the secrets it needs.** `core.needs.NEEDS` names,
+for each kind that reads one, which of the model keys, `APP_ENCRYPTION_KEY`,
+the Google OAuth client and the SMTP relay it needs; a kind not listed needs
+none of them. A worker reads what it holds once at start, reports it
+(`worker_status.capabilities`), and leaves a kind it cannot run to a live
+worker that can (`api.worker_lifecycle.capabilities`); with no such worker it
+claims the kind as before, so one machine claims everything. Each read of
+those secrets calls `core.needs.use`, which logs an error when the running
+task's kind did not declare it and raises under the test suite. A new kind
+that reads one is declared in the same change.
+
 **The admin fleet view has three owners.**
 `api.routers.admin.fleet_tasks` lists and cancels tasks; the summary uses
 the full filter selection while cursor pagination narrows only rows.

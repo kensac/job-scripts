@@ -7,6 +7,7 @@ import os
 from api import instance
 from api.config import ALL_GROUPS as ALL_GROUPS
 from api.config import group_access_allowed
+from core import needs
 
 GOOGLE = "google"
 
@@ -67,11 +68,13 @@ def required_env(name: str) -> str:
 
 
 def client_id() -> str:
+    needs.use(needs.Need.GMAIL)
     return required_env("GOOGLE_OAUTH_CLIENT_ID")
 
 
 def client_secret() -> str:
     # Read at call time because the credential is injected after process start.
+    needs.use(needs.Need.GMAIL)
     return required_env("GOOGLE_OAUTH_CLIENT_SECRET")
 
 

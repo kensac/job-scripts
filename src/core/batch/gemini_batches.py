@@ -28,7 +28,7 @@ from typing import Any
 
 lazy import httpx
 
-from core import providers
+from core import needs, providers
 from core.batch.collection import batch_errors, record_errors, stamp_batch
 from core.batch.progress import BatchProgress
 from core.batch.specs import BatchResult, BatchSpec, wire_id
@@ -145,6 +145,7 @@ _batch_client: Client | None = None
 
 def client() -> Client | None:
     global _batch_client
+    needs.use(needs.Need.MODEL)
     if _batch_client is None:
         key = os.environ.get(providers.PROVIDERS["gemini"].api_key_env)
         if key:

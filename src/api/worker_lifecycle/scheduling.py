@@ -16,8 +16,11 @@ from api import ai_pause, db, embedding_settings, managed_boards, queue, telemet
 from api.board import visibility
 from api.mail import match as mail_match
 from api.queue import enqueue
+from api.worker_lifecycle import capabilities
 from core.derivations.embeddings import KIND as EMBED
+from core.env import WORKER_NAME
 from core.fetching.hosts import pace_key
+from core.needs import Need
 from tasks import DERIVATIONS
 
 logger = logging.getLogger(__name__)
@@ -229,6 +232,11 @@ def _schedule_managed_boards(cycle: str) -> None:
     """Admit a run for each published managed board, tried once per board per
     cycle in this process. A refusal is logged and counted; a failure is
     recorded and does not stop the boards after it."""
+    # Admission reads the sponsor's model config, which decrypts their own
+    # key and checks the owner's: left to a scheduler that holds both, so a
+    # worker without them does not refuse every board each cycle.
+    if capabilities.left_to_others(frozenset({Need.MODEL, Need.CREDENTIALS}), WORKER_NAME):
+        return
     boards = db.query("SELECT id FROM managed_boards WHERE published ORDER BY id")
     for board in boards:
         attempt = (cycle, board["id"])

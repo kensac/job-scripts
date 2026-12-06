@@ -143,3 +143,15 @@ def test_the_api_refuses_to_start_with_the_refusal_alone():
     assert "Refusing to start:\n- APP_ENCRYPTION_KEY is a placeholder" in result.stderr
     assert "Traceback" not in result.stderr
     assert "Application startup complete" not in result.stderr
+
+
+def test_a_worker_may_start_without_the_encryption_key():
+    """It leaves the work that decrypts to a worker that holds it (core.needs);
+    the api cannot run without one."""
+    assert problems({}, worker=True) == []
+    assert any("APP_ENCRYPTION_KEY is not set" in p for p in problems({}))
+
+
+def test_a_worker_given_a_key_that_is_not_one_is_refused():
+    [problem] = problems({"APP_ENCRYPTION_KEY": "not-a-fernet-key"}, worker=True)
+    assert "is not a key" in problem

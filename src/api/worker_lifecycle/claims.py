@@ -6,7 +6,8 @@ from typing import Any
 
 from api import db, embedding_settings, hosts, metrics, telemetry
 from api.queue import RETRIES_SPENT
-from core.env import env_list
+from api.worker_lifecycle import capabilities
+from core.env import WORKER_NAME, env_list
 from tasks import HANDLERS
 
 
@@ -48,8 +49,10 @@ def excluded_kinds() -> list[str]:
     llama-servers of the host's own (api.embedding_settings.unmet), and the
     endpoint is a setting, so this is read at each claim and reported with
     each beat; no denylist has to name the kind on every host that cannot
-    run it, and a new host that cannot cannot claim and fail it."""
-    return EXCLUDE_KINDS + embedding_settings.unmet()
+    run it, and a new host that cannot cannot claim and fail it. A kind that
+    needs a secret this host lacks waits for a live worker that holds it
+    (api.worker_lifecycle.capabilities)."""
+    return EXCLUDE_KINDS + embedding_settings.unmet() + capabilities.refused(WORKER_NAME)
 
 
 # The order eligible tasks are claimed in: by age, except that a scheduled
