@@ -58,7 +58,7 @@ const MONTHS = [
 
 /**
  * Board statuses where the ball is still in play, NOT pipeline stages.
- * These are `user_jobs.status`, what Kanishk typed on the board. The
+ * These are `user_jobs.status`, what the person typed on the board. The
  * /job-tracker/pipeline page shows a different vocabulary entirely, derived
  * at read time from matched mail, and the two genuinely disagree: an
  * application rejected by email can still read "Application Submitted" here

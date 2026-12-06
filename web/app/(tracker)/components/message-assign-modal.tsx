@@ -119,8 +119,8 @@ export function MessageAssignModal({
   const [saving, setSaving] = useState(false)
   // The message itself. The modal asks "where does this belong?" and the
   // ONLY basis for answering is the mail; hiding it forced the reader to
-  // remember the email or close the picker to reread it (Kanishk's
-  // finding, and the excerpt lesson again one level up).
+  // remember the email or close the picker to reread it (the
+  // maintainer's finding, and the excerpt lesson again one level up).
   const [fullMsg, setFullMsg] = useState<FullMessage | null>(null)
 
   useEffect(() => {

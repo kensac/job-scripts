@@ -392,7 +392,7 @@ def test_put_settings_echoes_the_saved_settings_in_get_shape(client, user_header
 def test_a_non_admin_keeps_postings_at_most_30_days_old(client, user_headers, admin_headers):
     """The window is 30 by default and 30 at most for a person who is not an
     admin, checked where the criteria are written; an admin keeps the full
-    range (Kanishk, 2026-09-08)."""
+    range (the maintainer, 2026-09-08)."""
     too_wide = client.put(
         "/v1/user/settings", json={"criteria": {"max_age_days": 60}}, headers=user_headers
     )
@@ -415,7 +415,7 @@ def test_a_non_admin_keeps_postings_at_most_30_days_old(client, user_headers, ad
 def test_usage_states_the_limits_a_person_runs_under(client, user_headers, admin_headers):
     """The Usage page says every cap in one place: the weekly allowance it
     already had, one enabled filter, and the 30-day window for a non-admin
-    (Kanishk, 2026-09-09). An admin has no age cap, so the field is null."""
+    (the maintainer, 2026-09-09). An admin has no age cap, so the field is null."""
     mine = client.get("/v1/user/usage", headers=user_headers).json()["limits"]
     assert mine == {"enabled_filters": 1, "max_age_days": 30}
     theirs = client.get("/v1/user/usage", headers=admin_headers).json()["limits"]
@@ -423,7 +423,7 @@ def test_usage_states_the_limits_a_person_runs_under(client, user_headers, admin
 
 
 def test_a_board_without_a_saved_layout_starts_on_the_default(client, user_headers):
-    """A new account sees the default column state (Kanishk's layout: size,
+    """A new account sees the default column state (the maintainer's layout: size,
     source, ats and notes hidden), a saved layout replaces it, and clearing
     the layout returns to the default rather than to every column shown."""
     default = client.get("/v1/user/settings", headers=user_headers).json()["column_layout"]

@@ -71,8 +71,8 @@ class UserSettingsSaved(UserSettings):
 
     The deployed page read criteria off this response to decide whether a
     criterion was supported, found no criteria in {"ok": true}, and told
-    Kanishk his include list was unsupported by an API that had just stored
-    it."""
+    a person their include list was unsupported by an API that had just
+    stored it."""
 
     ok: bool = True
 
@@ -135,7 +135,7 @@ def get_settings(user: AuthedUser = Depends(require_user)) -> UserSettings:
 
 
 # A person who is not an admin keeps postings at most this many days old:
-# 30 when they set nothing, never more (Kanishk, 2026-09-08). Checked where
+# 30 when they set nothing, never more (the maintainer, 2026-09-08). Checked where
 # the criteria are written; the same groups gate the admin routes.
 MAX_AGE_CAP_DAYS = 30
 

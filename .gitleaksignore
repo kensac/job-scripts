@@ -1,0 +1,8 @@
+# Findings in history that are not secrets, by fingerprint, so the full scan
+# a dispatched run on main makes stays clean without naming the values.
+#
+# An Authentik flow's object identifier, once a default in the invite route:
+# it identifies a flow, it grants nothing, and the code no longer holds it.
+2de24f0d4239baeda4c3870e36bea145276a29cb:src/api/routers/admin/people_invites.py:generic-api-key:31
+c4132b89554ea6c429209ed6c9e038482c9b4654:src/api/routers/admin/people.py:generic-api-key:188
+8d17b0d868d6f777c8c31b4876d1f2fee3b876ad:src/api/routers/admin.py:generic-api-key:370

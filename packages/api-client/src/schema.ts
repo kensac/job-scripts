@@ -15349,8 +15349,8 @@ export interface components {
          *
          *     The deployed page read criteria off this response to decide whether a
          *     criterion was supported, found no criteria in {"ok": true}, and told
-         *     Kanishk his include list was unsupported by an API that had just stored
-         *     it.
+         *     a person their include list was unsupported by an API that had just
+         *     stored it.
          */
         UserSettingsSaved: {
             /** Effective Model */

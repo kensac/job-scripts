@@ -29,8 +29,8 @@ export function StatusSelect({
 }) {
   const opts = statuses ?? [...JOB_STATUSES]
   // The width calc reserves 1.6em precisely so this chevron has a home:
-  // a menu with no indicator reads as a plain tag, and Kanishk could not
-  // tell it was clickable.
+  // a menu with no indicator reads as a plain tag, and the maintainer could
+  // not tell it was clickable.
   return (
     <span className="relative inline-flex">
       <ChevronDown

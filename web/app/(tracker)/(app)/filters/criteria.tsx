@@ -92,7 +92,7 @@ export function CriteriaEditor({
   settings: TrackerSettings
   isAdmin: boolean
 }) {
-  // Kanishk's rule, enforced by the API at the settings write: postings
+  // The maintainer's rule, enforced by the API at the settings write: postings
   // older than 30 days are not kept on a member's board, so 30 is the
   // most a member can set and the default when the field is empty.
   // Admins keep the full 1 to 365.
@@ -127,7 +127,7 @@ export function CriteriaEditor({
           // account holds after the write. PUT answers {ok: true} on the
           // fleet today and carries no criteria, and reading the echo
           // alone reported every non-empty allowlist as unsupported
-          // although it had been stored (Kanishk hit exactly this), so a
+          // although it had been stored (the maintainer hit exactly this), so a
           // fresh read stands in whenever the echo has no criteria.
           const saved = echo?.criteria ? echo : await getSettings()
           const ec = saved?.criteria

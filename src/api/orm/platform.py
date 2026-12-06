@@ -453,8 +453,8 @@ class WorkerStatus(Base):
     # The address this worker speaks from; two containers on one box share it.
     egress_group: Mapped[str | None] = mapped_column(Text)
     # The image commit this worker runs (JOBTRACKER_REVISION), so a host that
-    # missed a roll is a query, not a sweep of seven containers. gcp-vps sat
-    # two rolls behind for an hour on 2026-09-04 and nothing said so.
+    # missed a roll is a query, not a sweep of seven containers. One worker
+    # sat two rolls behind for an hour on 2026-09-04 and nothing said so.
     release: Mapped[str | None] = mapped_column(Text)
     # api.data_level.LEVEL of the image, and the release that wrote it. An
     # older image rewrites `release` but not these, so a worker counts as at
