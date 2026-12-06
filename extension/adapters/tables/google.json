@@ -1,0 +1,63 @@
+{
+  "system": "google",
+  "label": "Google",
+  "pages": ["https://*.google.com/about/careers/applications/*"],
+  "facts": [
+    { "fact": "first_name", "control": "input[aria-label=\"First name\"]" },
+    { "fact": "last_name", "control": "input[aria-label=\"Last name\"]" },
+    { "fact": "city", "control": "input[aria-label=\"City\"]" },
+    { "fact": "state", "control": "input[aria-label=\"State\"]" },
+    { "fact": "phone", "control": "input[aria-label=\"Phone number\"]" },
+    { "fact": "website", "control": "input[aria-label=\"Website\"]" },
+    { "fact": "gender", "control": "select[name*=\"gender\"]" },
+    { "fact": "ethnicity", "control": "select[name*=\"ethnicity\"]" },
+    { "fact": "veteran", "control": "select[name*=\"veteran\"]" },
+    { "fact": "disability", "control": "select[name*=\"disability\"]" }
+  ],
+  "entries": [
+    {
+      "fact": "education",
+      "list": "div[class*=\"education-entry\"]",
+      "add": "button:has-text(\"Add education\")",
+      "fields": {
+        "school": "input[name*=\"school\"]",
+        "degree": "select[name*=\"degree\"]",
+        "field": "input[name*=\"major\"]",
+        "start": { "control": "input[name*=\"start\"]", "date": "MM/YYYY" },
+        "end": { "control": "input[name*=\"end\"]", "date": "MM/YYYY" }
+      }
+    },
+    {
+      "fact": "experience",
+      "list": "div[class*=\"experience-entry\"]",
+      "add": "button:has-text(\"Add experience\")",
+      "fields": {
+        "company": "input[name*=\"company\"]",
+        "title": "input[name*=\"title\"]",
+        "current": "input[type=\"checkbox\"][name*=\"current\"]",
+        "start": { "control": "input[name*=\"start\"]", "date": "MM/YYYY" },
+        "end": { "control": "input[name*=\"end\"]", "date": "MM/YYYY" },
+        "description": "textarea[name*=\"description\"]"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "div[jsshadow]:has(label), div[jsshadow]:has(span[jscontroller][aria-hidden=\"true\"])",
+      "label": "label, span[jscontroller][aria-hidden=\"true\"]",
+      "control": "select"
+    },
+    {
+      "box": "div[jsshadow]:has(label), div[jsshadow]:has(span[jscontroller][aria-hidden=\"true\"])",
+      "label": "label, span[jscontroller][aria-hidden=\"true\"]",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]"
+    },
+    {
+      "box": "div[jsshadow]:has(label), div[jsshadow]:has(span[jscontroller][aria-hidden=\"true\"])",
+      "label": "label, span[jscontroller][aria-hidden=\"true\"]",
+      "control": "textarea, input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"password\"])"
+    }
+  ],
+  "submit": "button[type=\"submit\"], button:has-text(\"Submit\"), input[type=\"submit\"], button[aria-label=\"Apply\"]",
+  "done": ["div[aria-labelledby=\"SubmittedApplications\"]:has(span:has-text(\"Updated\"):has-text(\"second\")):has(span:has-text(\"Submitted\"))"]
+}

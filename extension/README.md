@@ -355,8 +355,17 @@ described in `adapters/table-format.js`, which also checks it: the build
 refuses a table with a problem. Every table's pull request says which public
 postings it was written from and verified on.
 
-Every other ATS under `adapters/recipes/` (iCIMS,
-Jobvite, Rippling and the rest) is filled by `adapters/recipe.js` from
+The systems whose forms sit behind a sign-in (Oracle Cloud, Amazon, Google,
+Meta and iCIMS) cannot be read without an account, so their tables are a
+one-time baseline from the earlier extension tables, carried over by
+selector. They hold what the format can say: a control a form names only by
+its words is found with `:has-text("…")`, and a fact answered by one of
+several radios names them as `choices`. Flows the format has no word for
+(sections to expand or save, a step after a fill) did not carry over. A fix
+to one of these tables comes from its live form, as for any other.
+
+Every other ATS under `adapters/recipes/` (Jobvite,
+Rippling and the rest) is filled by `adapters/recipe.js` from
 converted tables that form tables are replacing: fields that know their
 fact, custom questions found by selector, and forms that span pages, advanced page by page up to the one
 that submits. Education and experience sections are filled from the rows on your
