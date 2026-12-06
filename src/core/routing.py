@@ -4,8 +4,14 @@ Callers declare candidate models and hard requirements in a TaskShape; this
 module filters eligible candidates and picks the cheapest. Only a model a
 provider datasheet declares can be routed: one an administrator priced
 (core.pricing.owner_rates) is refused with the reason, since its price says
-nothing about what it can do. Provider key
-availability is checked at spend sites via `server_key`, not during resolution.
+nothing about what it can do.
+
+The owner brings the provider keys, so a caller about to spend passes the
+providers this host holds a key for (`keyed_providers`): a candidate from any
+other provider is passed over, and when none is left the shape's alternates
+from other providers take the default. A caller that spends nothing passes no
+keys and gets the capability answer. An administrator's override is never
+re-routed by keys; a spend site without its provider's key refuses it.
 
 A failed call switches models only when its provider reported the account cannot
 pay and an admin set a fallback chain for the purpose (core.fallback); the switch
@@ -16,6 +22,7 @@ from __future__ import annotations
 
 import datetime
 import os
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
@@ -44,6 +51,11 @@ def server_key(provider: str) -> str:
     """
     known = providers.PROVIDERS.get(provider)
     return os.environ.get(known.api_key_env, "") if known else ""
+
+
+def keyed_providers() -> frozenset[str]:
+    """The providers this host holds a server key for."""
+    return frozenset(name for name in providers.PROVIDERS if server_key(name))
 
 
 class ModelChangeEffect(StrEnum):
@@ -86,6 +98,11 @@ class TaskShape:
     # Order-of-magnitude prompt size used only for candidate ranking and estimates.
     est_prompt_tokens: int
     candidates: tuple[str, ...]
+    # The default where no candidate's provider holds a key: models from the
+    # other providers that can do this work, in preference order, so an
+    # instance keyed for any of them runs the task. Never sanctioned, and
+    # never chosen while a sanctioned model can run.
+    alternates: tuple[str, ...] = ()
     # Pinned effort value; rejected if outside the model's declared `accepts`.
     effort: str | None = None
     # Ordered fallback when `effort` is None: first accepted value wins, else model default.
@@ -245,14 +262,37 @@ def _estimate(shape: TaskShape, name: str, at: datetime.datetime | None) -> Deci
     )
 
 
+def _judge(
+    shape: TaskShape, name: str, keyed: Collection[str] | None, at: datetime.datetime | None
+) -> tuple[str, Model, Decimal] | str:
+    """(provider, model, estimate) when `name` can run `shape` here, else why not."""
+    declared = providers.model(name)
+    provider = providers.provider_of(name)
+    why = _rejection(shape, name, declared, provider)
+    if why:
+        return why
+    assert provider is not None and declared is not None
+    if keyed is not None and provider not in keyed:
+        return f"{providers.PROVIDERS[provider].api_key_env} is not set on this instance"
+    cost = _estimate(shape, name, at)
+    assert cost is not None
+    return provider, declared, cost
+
+
 def resolve(
     shape: TaskShape,
     at: datetime.datetime | None = None,
     override: str | None = None,
+    keyed: Collection[str] | None = None,
 ) -> Choice:
     """Return the cheapest eligible sanctioned model for `shape` (or `override`).
 
-    Omitting `at` prices at peak rates rather than assuming an off-peak discount.
+    `keyed` is the providers holding a key where the work will be spent
+    (`keyed_providers`). Given, a model from any other provider is passed
+    over, and with no sanctioned model left the first of `shape.alternates`
+    that can run takes the default. None judges capability alone, for a caller
+    that spends nothing. Omitting `at` prices at peak rates rather than
+    assuming an off-peak discount.
     """
     if not shape.candidates:
         raise NoEligibleModel("no candidate models were declared for this task")
@@ -262,33 +302,51 @@ def resolve(
     eligible: list[tuple[Decimal, str, str, Model]] = []
     rejected: list[str] = []
     for name in shape.candidates:
-        declared = providers.model(name)
-        provider = providers.provider_of(name)
-        why = _rejection(shape, name, declared, provider)
-        if why:
-            rejected.append(f"{name}: {why}")
+        judged = _judge(shape, name, keyed, at)
+        if isinstance(judged, str):
+            rejected.append(f"{name}: {judged}")
             continue
-        assert provider is not None and declared is not None
-        cost = _estimate(shape, name, at)
-        assert cost is not None
+        provider, declared, cost = judged
         eligible.append((cost, name, provider, declared))
 
-    if not eligible:
-        raise NoEligibleModel("no declared model can run this task - " + "; ".join(rejected))
-
-    # Ties preserve candidate order (`min` keeps the first equal key).
-    cost, name, provider, declared = min(eligible, key=lambda e: e[0])
-    off_peak = is_off_peak(declared.rates, at)
-
-    if len(shape.candidates) == 1:
-        reason = "the only model the caller sanctioned"
+    if eligible:
+        # Ties preserve candidate order (`min` keeps the first equal key).
+        cost, name, provider, declared = min(eligible, key=lambda e: e[0])
+        if len(shape.candidates) == 1:
+            reason = "the only model the caller sanctioned"
+        else:
+            others = ", ".join(n for _, n, _, _ in eligible if n != name)
+            reason = f"cheapest of {len(eligible)} eligible ({others}) at the time of the call"
+        if rejected:
+            reason += f"; excluded {len(rejected)}"
     else:
-        others = ", ".join(n for _, n, _, _ in eligible if n != name)
-        reason = f"cheapest of {len(eligible)} eligible ({others}) at the time of the call"
+        for name in shape.alternates:
+            judged = _judge(shape, name, keyed, at)
+            if isinstance(judged, str):
+                rejected.append(f"{name}: {judged}")
+                continue
+            provider, declared, cost = judged
+            reason = (
+                "no sanctioned model can run on this instance ("
+                + "; ".join(rejected)
+                + f"), so the first alternate that can: {name}"
+            )
+            break
+        else:
+            raise NoEligibleModel(
+                "no declared model can run this task - "
+                + "; ".join(rejected)
+                + (
+                    ". Set a key for one of these providers, or choose a model "
+                    "on the task models page"
+                    if keyed is not None
+                    else ""
+                )
+            )
+
+    off_peak = is_off_peak(declared.rates, at)
     if off_peak:
         reason += "; off-peak rate applies"
-    if rejected:
-        reason += f"; excluded {len(rejected)}"
     return Choice(
         provider=provider,
         model=name,

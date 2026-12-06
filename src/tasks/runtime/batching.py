@@ -21,7 +21,7 @@ from api.ai.batch_results import consume_result as consume_result
 from api.ai.batch_results import snapshot_specs as snapshot_specs
 from api.model_calls import FLEET, Payer
 from api.task_config import configured_model, configured_shape
-from core import providers
+from core import providers, routing
 from core.batch import BATCH_CHARS_PER_TOKEN, BatchEventCounts, BatchEventHook, BatchResult
 from core.fallback import ProviderExhausted, exhaustion_reason
 from core.payloads.objects import BundleCache
@@ -229,7 +229,9 @@ async def run_batched(
         return results, provenance
     specs = snapshot_specs(task_id, specs)
     shape = configured_shape(shape)
-    chosen = model_fallback.route(shape, override=configured_model(purpose))
+    chosen = model_fallback.route(
+        shape, override=configured_model(purpose), keyed=routing.keyed_providers()
+    )
     logger.info(f"Task {task_id}: {purpose} on {chosen.model} - {chosen.reason}")
     hook = batch_event_hook(
         task_id, purpose, chosen.model, payer=payer, fallback_from=chosen.fallback_from

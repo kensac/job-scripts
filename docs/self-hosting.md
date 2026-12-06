@@ -85,15 +85,19 @@ for a working board. Without the others, this is what is missing:
   checked that it is still open and, unless the person sets the clearance
   check aside, that it needs no security clearance
   (`src/api/board/eligibility.py`, `STRUCTURAL`). Those checks run on the
-  instance's own key, so with none they never run, and the board does not
-  say why. A person's settings (`GET /v1/user/settings`) report `NO_API_KEY`
-  only for their own filters' model. A key a person saves for themselves
-  runs their filters, not these checks. Add a key to `.env` and run
-  `docker compose up -d`; the boards fill as the checks catch up.
-- **A key for a provider other than OpenAI only.** The same empty boards:
-  the checks run on an OpenAI model unless an administrator chooses another
-  for the "Closed and clearance verification" task on the task models page,
-  and they do not move to another provider just because OpenAI has no key.
+  instance's own key, so with none they never run. The health check opens a
+  `task_model_unkeyed` alert for each background task, critical for the
+  "Closed and clearance verification" one, and the task models page shows
+  each as unable to run, naming the keys that would run it. A key a person
+  saves for themselves runs their filters, not these checks. Add a key to
+  `.env` and run `docker compose up -d`; the boards fill as the checks catch
+  up.
+- **A key for some providers only.** Each background task runs on its own
+  provider's model when that key is set, and otherwise on the first of its
+  declared alternates whose key is (Anthropic, then Gemini, for the small
+  checks and extractions: `src/core/shapes.py`). A model an administrator
+  chose on the task models page is never moved: without its provider's key
+  that task stops and the same alert names the key.
 - **No SMTP relay.** Nothing is mailed. The daily digest task finishes with
   `not sent: SMTP_HOST, ... unset`, the worker logs each health alert it did
   not mail, and an invite is created with `emailed: false`: the response

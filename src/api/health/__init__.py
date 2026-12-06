@@ -1,9 +1,9 @@
 """Data-health detectors, their shared vocabulary, and alert recording.
 
-`detect` runs the source, board, queue, fleet, silent-task, mail, and provider
-money detectors separately. The fleet section reports only in fleet mode
-(api.fleet_mode). A failure in one detector becomes its own finding and does not
-stop the others. This package re-exports the health API used by callers.
+`detect` runs the source, board, queue, fleet, silent-task, mail, task model
+key, and provider money detectors separately. The fleet section reports only
+in fleet mode (api.fleet_mode). A failure in one detector becomes its own
+finding and does not stop the others. This package re-exports the health API used by callers.
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ from api.health.subjects import (
     SUBJECT_WORKER,
     subject_kind_for,
 )
+from api.health.task_models import _detect_task_models
 
 __all__ = [
     "RESOLVE_GRACE",
@@ -120,6 +121,7 @@ _OWNERS = {
     "address_blocked_by_host": "_detect_fleet",
     "alerts_unnotified": "_detect_silent",
     "mail_pointer_stale": "_detect_mail",
+    "task_model_unkeyed": "_detect_task_models",
     "openai_balance_low": "_detect_openai_money",
     "anthropic_balance_low": "_detect_anthropic_money",
 }
@@ -152,6 +154,7 @@ def detect() -> DetectionRun:
         ("_detect_fleet", _detect_fleet),
         ("_detect_silent", _detect_silent),
         ("_detect_mail", _detect_mail),
+        ("_detect_task_models", _detect_task_models),
         # One section per provider, so one provider's unreadable billing
         # never hides the other's money running out.
         ("_detect_openai_money", lambda: detect_provider_money("openai")),

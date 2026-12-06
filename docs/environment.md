@@ -41,12 +41,14 @@ Required.
 ### Model providers
 
 The instance's own keys, used by its background work and by people without a
-key of their own. Set at least one. A provider whose key is unset is not
-offered.
+key of their own. Set at least one of OpenAI, Anthropic or Gemini, the
+providers with a batch collector: each background task runs on a model from a
+provider whose key is set (`src/core/shapes.py`). A provider whose key is
+unset is not offered.
 
 | Name | Required | Default | Description |
 |---|---|---|---|
-| `OPENAI_API_KEY` | No | none | OpenAI. Also the only provider of the half-price batch path. |
+| `OPENAI_API_KEY` | No | none | OpenAI. |
 | `ANTHROPIC_API_KEY` | No | none | Anthropic. |
 | `GEMINI_API_KEY` | No | none | Google Gemini. |
 | `DEEPSEEK_API_KEY` | No | none | DeepSeek. |

@@ -17,6 +17,7 @@ observe the account paid again. Work goes to the purpose's fallback chain
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from dataclasses import replace
 from typing import Any
 
@@ -151,13 +152,17 @@ def next_for(shape: TaskShape, primary: str, tried: set[str], blocked: set[str])
     )
 
 
-def route(shape: TaskShape, override: str | None = None) -> Choice:
+def route(
+    shape: TaskShape, override: str | None = None, keyed: Collection[str] | None = None
+) -> Choice:
     """resolve(), then the fallback chain when the chosen provider is out of credit.
 
-    With no chain, or no entry that can run now, the routed model is returned
-    unchanged: it is tried, refused, and the task fails as it did before.
+    `keyed` is passed to resolve(): a fleet task on the server's keys passes
+    them; a run on a person's own key passes nothing. With no chain, or no
+    entry that can run now, the routed model is returned unchanged: it is
+    tried, refused, and the task fails as it did before.
     """
-    chosen = resolve(shape, override=override)
+    chosen = resolve(shape, override=override, keyed=keyed)
     blocked = blocked_providers()
     if chosen.provider not in blocked:
         return chosen

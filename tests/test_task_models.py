@@ -14,6 +14,13 @@ from api import db
 from core.shapes import REQUIREMENTS_MODEL, SHAPES
 
 
+@pytest.fixture(autouse=True)
+def _keyed_for_openai(monkeypatch):
+    """An instance holding the key its sanctioned models need: what runs by
+    default follows the keys (tests/test_task_model_keys.py)."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+
+
 def _get(client, headers, purpose="requirements"):
     r = client.get(f"/v1/admin/task-models/{purpose}", headers=headers)
     assert r.status_code == 200, r.text
