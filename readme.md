@@ -269,8 +269,22 @@ with one message naming each unmet requirement and its fix
 
 ## Deployment
 
-To run your own instance, see [docs/self-hosting.md](docs/self-hosting.md):
-one machine with `docker compose up -d`.
+To run your own instance on one machine with Docker (Compose 2.24 or newer):
+
+```bash
+mkdir jobscripts && cd jobscripts
+curl -fsSLO https://raw.githubusercontent.com/kensac/job-scripts/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/kensac/job-scripts/main/example.env
+sed -i "s|^APP_ENCRYPTION_KEY=.*|APP_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')|" .env
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+echo "OPENAI_API_KEY=sk-..." >> .env    # your model provider key
+docker compose pull && docker compose up -d
+```
+
+Then open http://localhost:3000 and create an account: the first one is the
+administrator. [docs/self-hosting.md](docs/self-hosting.md) is the full
+guide: settings, serving it to others behind a reverse proxy, backups,
+upgrading, and your own database or storage.
 
 Images build for amd64 and arm64 via GitHub Actions to
 `ghcr.io/kensac/job-scripts`. A release is a tag `vX.Y.Z` on main
