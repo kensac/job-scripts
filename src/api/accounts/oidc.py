@@ -135,6 +135,13 @@ class _Discovered:
 
 _discovered: dict[str, _Discovered] = {}
 
+# Every request to a provider names this client. An identity provider behind
+# a bot filter can refuse the default `Python-urllib` agent with a 403, and
+# PyJWKClient fetches the signing keys with urllib, so without it a sign-in
+# reaches the provider and then fails verifying the token it returned.
+USER_AGENT = "job-scripts-oidc/1"
+_HEADERS = {"User-Agent": USER_AGENT}
+
 
 def _discover(provider: Provider) -> _Discovered:
     cached = _discovered.get(provider.id)
@@ -142,7 +149,7 @@ def _discover(provider: Provider) -> _Discovered:
         return cached
     url = f"{provider.issuer}/.well-known/openid-configuration"
     try:
-        response = httpx.get(url, timeout=_HTTP_TIMEOUT_SECONDS)
+        response = httpx.get(url, headers=_HEADERS, timeout=_HTTP_TIMEOUT_SECONDS)
         response.raise_for_status()
         document = response.json()
     except (httpx.HTTPError, ValueError) as exc:
@@ -156,7 +163,7 @@ def _discover(provider: Provider) -> _Discovered:
             raise ProviderError(f"discovery document has no {field}")
     found = _Discovered(
         document=document,
-        keys=jwt.PyJWKClient(document["jwks_uri"], lifespan=_DISCOVERY_SECONDS),
+        keys=jwt.PyJWKClient(document["jwks_uri"], lifespan=_DISCOVERY_SECONDS, headers=_HEADERS),
         at=time.monotonic(),
     )
     _discovered[provider.id] = found
@@ -247,7 +254,7 @@ def redeem(provider: Provider, flow: Flow, code: str, redirect_uri: str) -> Clai
             discovered.document["token_endpoint"],
             data=data,
             auth=auth,
-            headers={"Accept": "application/json"},
+            headers={**_HEADERS, "Accept": "application/json"},
             timeout=_HTTP_TIMEOUT_SECONDS,
         )
     except httpx.HTTPError as exc:
