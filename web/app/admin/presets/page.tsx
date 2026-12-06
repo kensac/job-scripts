@@ -1,10 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { FilterInsightTab } from '../components/filter-insight-tab'
 import { fmtInt } from '@/app/admin/lib/format'
 import { catalogOp as op } from '@/app/admin/lib/catalog-op'
 import {
@@ -22,7 +21,6 @@ import {
   SwitchRow,
   SwitchX,
   TableSkeleton,
-  TabRow,
   Tag,
   Td,
   TextArea,
@@ -48,7 +46,6 @@ interface Preset {
  */
 export default function PresetsPage() {
   const router = useRouter()
-  const pathname = usePathname()
   const searchParams = useSearchParams()
   const [presets, setPresets] = useState<Preset[] | null>(null)
   const [loadFailedP, setLoadFailedP] = useState(false)
@@ -120,65 +117,33 @@ export default function PresetsPage() {
       .finally(() => setBusy(false))
   }, [pName, pDescription, pPrompt, pAmbiguous, pFailClosed, editing, load])
 
-  const tab = searchParams.get('tab') === 'insight' ? 'insight' : 'presets'
-  const setTab = useCallback(
-    (t: 'presets' | 'insight') => {
-      // Dropping ?hash when leaving the insight tab keeps a stale drawer
-      // from reopening the next time someone returns to it.
-      router.push(t === 'insight' ? `${pathname}?tab=insight` : pathname, {
-        scroll: false,
-      })
-    },
-    [router, pathname],
-  )
+  // What the filters rejected is a Diagnostics page now; a link to the old
+  // tab, with its ?hash= drawer, still lands there.
+  const insightLink = searchParams.get('tab') === 'insight'
+  const insightHash = searchParams.get('hash')
+  useEffect(() => {
+    if (!insightLink) return
+    router.replace(
+      insightHash
+        ? `/admin/filter-insight?hash=${encodeURIComponent(insightHash)}`
+        : '/admin/filter-insight',
+    )
+  }, [insightLink, insightHash, router])
 
   return (
     <div>
       <PageHeader
         title="Filters"
-        count={
-          tab === 'presets' && presets !== null
-            ? fmtInt(presets.length)
-            : undefined
-        }
-        description={
-          tab === 'insight'
-            ? 'What each filter does with what it sees: how much it rejects, for what, and the postings it dropped.'
-            : 'The ready-made filters every tracker user sees in their gallery. Adopting one copies it; editing here only changes what future adopters get.'
-        }
+        count={presets !== null ? fmtInt(presets.length) : undefined}
+        description="The ready-made filters every tracker user sees in their gallery. Adopting one copies it; editing here only changes what future adopters get."
         actions={
-          tab === 'presets' ? (
-            <Btn variant="primary" onClick={() => startEdit(null)}>
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.5} /> New preset
-            </Btn>
-          ) : undefined
+          <Btn variant="primary" onClick={() => startEdit(null)}>
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.5} /> New preset
+          </Btn>
         }
       />
 
-      {/* A filter and what it did are one subject; they were two pages and
-          that separation read as arbitrary, which it was. The tab is
-          subordinate to the filters it describes rather than a peer surface,
-          which is why it belongs inside this page rather than beside it. */}
-      <div className="mb-4">
-        <TabRow
-          tabs={[
-            {
-              label: 'Presets',
-              active: tab === 'presets',
-              onClick: () => setTab('presets'),
-            },
-            {
-              label: 'What they rejected',
-              active: tab === 'insight',
-              onClick: () => setTab('insight'),
-            },
-          ]}
-        />
-      </div>
-
-      {tab === 'insight' && <FilterInsightTab />}
-
-      {tab === 'presets' && formOpen && (
+      {formOpen && (
         <Panel className="mb-4">
           <PanelHead
             title={editing ? `Editing "${editing.name}"` : 'New preset'}
@@ -242,120 +207,114 @@ export default function PresetsPage() {
         </Panel>
       )}
 
-      {tab === 'presets' && (
-        <Panel flush>
-          {loadFailedP && presets === null && (
-            <div className="p-4">
-              <LoadState state="error" noun="presets" />
-            </div>
-          )}
-          {!loadFailedP && presets === null && (
-            <TableSkeleton rows={6} cols={5} />
-          )}
-          {presets !== null && (
-            <Ledger minW={760}>
-              <LedgerHead>
-                <td className="w-12 px-4" />
-                <Th>Preset</Th>
-                <Th>What users see</Th>
-                <Th>Behavior</Th>
-                <td className="w-28" />
-              </LedgerHead>
-              <tbody>
-                {presets.map((p) => (
-                  <Tr key={p.id} onOpen={() => startEdit(p)}>
-                    <Td onClick={(e) => e.stopPropagation()}>
-                      <SwitchX
-                        aria-label={`Preset ${p.name} visible to users`}
-                        checked={p.active}
-                        onCheckedChange={(active) => {
-                          // Optimistic for the finger, honest on refusal:
-                          // a switch left showing a state the API rejected
-                          // is a lost write behind an expiring toast.
-                          const show = (v: boolean) =>
-                            setPresets(
-                              (prev) =>
-                                prev?.map((x) =>
-                                  x.id === p.id ? { ...x, active: v } : x,
-                                ) ?? prev,
-                            )
-                          show(active)
-                          op({
-                            op: 'preset_update',
-                            id: p.id,
-                            patch: { active },
-                          }).catch(() => {
-                            show(!active)
-                            toast.error('could not update the preset')
-                          })
-                        }}
-                      />
-                    </Td>
-                    <Td>
-                      <span className="flex items-center gap-1.5">
-                        <span className="text-[var(--x-ink)]">{p.name}</span>
-                        {p.active && <Tag tone="good">live</Tag>}
-                      </span>
-                    </Td>
-                    {/* Sentences wrap; they were a truncated half line
+      <Panel flush>
+        {loadFailedP && presets === null && (
+          <div className="p-4">
+            <LoadState state="error" noun="presets" />
+          </div>
+        )}
+        {!loadFailedP && presets === null && (
+          <TableSkeleton rows={6} cols={5} />
+        )}
+        {presets !== null && (
+          <Ledger minW={760}>
+            <LedgerHead>
+              <td className="w-12 px-4" />
+              <Th>Preset</Th>
+              <Th>What users see</Th>
+              <Th>Behavior</Th>
+              <td className="w-28" />
+            </LedgerHead>
+            <tbody>
+              {presets.map((p) => (
+                <Tr key={p.id} onOpen={() => startEdit(p)}>
+                  <Td onClick={(e) => e.stopPropagation()}>
+                    <SwitchX
+                      aria-label={`Preset ${p.name} visible to users`}
+                      checked={p.active}
+                      onCheckedChange={(active) => {
+                        // Optimistic for the finger, honest on refusal:
+                        // a switch left showing a state the API rejected
+                        // is a lost write behind an expiring toast.
+                        const show = (v: boolean) =>
+                          setPresets(
+                            (prev) =>
+                              prev?.map((x) =>
+                                x.id === p.id ? { ...x, active: v } : x,
+                              ) ?? prev,
+                          )
+                        show(active)
+                        op({
+                          op: 'preset_update',
+                          id: p.id,
+                          patch: { active },
+                        }).catch(() => {
+                          show(!active)
+                          toast.error('could not update the preset')
+                        })
+                      }}
+                    />
+                  </Td>
+                  <Td>
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-[var(--x-ink)]">{p.name}</span>
+                      {p.active && <Tag tone="good">live</Tag>}
+                    </span>
+                  </Td>
+                  {/* Sentences wrap; they were a truncated half line
                         over a truncated mono line (unreadable).
                         The prompt is prose a user reads, not an id, so it
                         is set as text and clamped, with the full text in
                         the editor the row opens. */}
-                    <Td className="min-w-[24rem] py-2">
-                      <div className="text-[var(--x-ink)]">
-                        {p.description || 'no description'}
-                      </div>
-                      <div className="line-clamp-2 text-xs leading-relaxed text-[var(--x-slate)]">
-                        {p.prompt}
-                      </div>
-                    </Td>
-                    <Td nowrap className="text-xs text-[var(--x-ash)]">
-                      {p.on_ambiguous === 'drop' ? 'drops' : 'keeps'} when
-                      unsure
-                      {p.fail_closed ? ' · fail closed' : ''}
-                    </Td>
-                    <Td onClick={(e) => e.stopPropagation()}>
-                      <span className="flex items-center justify-end gap-1">
-                        <Btn
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => startEdit(p)}
-                        >
-                          Edit
-                        </Btn>
-                        <ConfirmBtn
-                          size="sm"
-                          aria-label={`Delete preset ${p.name}`}
-                          confirm={
-                            <>
-                              <Trash2
-                                className="h-3.5 w-3.5"
-                                strokeWidth={1.5}
-                              />
-                              Really delete?
-                            </>
-                          }
-                          onConfirm={() => {
-                            op({ op: 'preset_delete', id: p.id })
-                              .then(load)
-                              .catch(() => toast.error('could not delete'))
-                          }}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        </ConfirmBtn>
-                      </span>
-                    </Td>
-                  </Tr>
-                ))}
-              </tbody>
-            </Ledger>
-          )}
-          {presets !== null && presets.length === 0 && (
-            <EmptyText>No presets yet.</EmptyText>
-          )}
-        </Panel>
-      )}
+                  <Td className="min-w-[24rem] py-2">
+                    <div className="text-[var(--x-ink)]">
+                      {p.description || 'no description'}
+                    </div>
+                    <div className="line-clamp-2 text-xs leading-relaxed text-[var(--x-slate)]">
+                      {p.prompt}
+                    </div>
+                  </Td>
+                  <Td nowrap className="text-xs text-[var(--x-ash)]">
+                    {p.on_ambiguous === 'drop' ? 'drops' : 'keeps'} when unsure
+                    {p.fail_closed ? ' · fail closed' : ''}
+                  </Td>
+                  <Td onClick={(e) => e.stopPropagation()}>
+                    <span className="flex items-center justify-end gap-1">
+                      <Btn
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => startEdit(p)}
+                      >
+                        Edit
+                      </Btn>
+                      <ConfirmBtn
+                        size="sm"
+                        aria-label={`Delete preset ${p.name}`}
+                        confirm={
+                          <>
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                            Really delete?
+                          </>
+                        }
+                        onConfirm={() => {
+                          op({ op: 'preset_delete', id: p.id })
+                            .then(load)
+                            .catch(() => toast.error('could not delete'))
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      </ConfirmBtn>
+                    </span>
+                  </Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Ledger>
+        )}
+        {presets !== null && presets.length === 0 && (
+          <EmptyText>No presets yet.</EmptyText>
+        )}
+      </Panel>
     </div>
   )
 }

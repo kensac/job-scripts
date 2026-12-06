@@ -7,7 +7,6 @@ import { Btn, Hint, Notice, PageHeader, TabRow } from '@/app/admin/ui/kit'
 import { fmtInt } from '@/app/admin/lib/format'
 import { RequestsTab } from './requests-tab'
 import { PullsTab } from './pulls-tab'
-import { HostsTab } from './hosts-tab'
 import { SourceAnalyticsTab } from '../components/source-analytics'
 import { SourcesTab } from './sources-tab'
 import { SourceDrawer } from './source-drawer'
@@ -28,20 +27,21 @@ export default function AdminSourcesPage() {
   const searchParams = useSearchParams()
   const tabParam = searchParams.get('tab')
   const tab =
-    tabParam === 'requests' ||
-    tabParam === 'analytics' ||
-    tabParam === 'pulls' ||
-    tabParam === 'hosts'
+    tabParam === 'requests' || tabParam === 'analytics' || tabParam === 'pulls'
       ? tabParam
       : 'sources'
   const setTab = useCallback(
-    (t: 'sources' | 'requests' | 'analytics' | 'pulls' | 'hosts') => {
+    (t: 'sources' | 'requests' | 'analytics' | 'pulls') => {
       router.push(t === 'sources' ? pathname : `${pathname}?tab=${t}`, {
         scroll: false,
       })
     },
     [router, pathname],
   )
+  // Host pacing moved to Diagnostics; a link to the old tab still lands.
+  useEffect(() => {
+    if (tabParam === 'hosts') router.replace('/admin/hosts')
+  }, [tabParam, router])
   // A string, because the honest fallback on an API without a count is
   // "1+", not the length of a page wearing a population's clothes.
   const [openRequests, setOpenRequests] = useState<string | null>(null)
@@ -103,9 +103,7 @@ export default function AdminSourcesPage() {
               ? 'Board analytics'
               : tab === 'pulls'
                 ? 'Pulls'
-                : tab === 'hosts'
-                  ? 'Hosts'
-                  : 'Sources'
+                : 'Sources'
         }
         count={
           tab === 'requests'
@@ -134,14 +132,6 @@ export default function AdminSourcesPage() {
               fetched and kept, and the catalog rows that were new.{' '}
               <Hint text="A board that pulls green and delivers nothing shows itself here.">
                 why this view exists
-              </Hint>
-            </>
-          ) : tab === 'hosts' ? (
-            <>
-              The pace the fleet keeps against each board host, per egress
-              address.{' '}
-              <Hint text="Learned from refusals: which host is refusing which address, whether the fleet is already backing off, and the floor it never goes under.">
-                how pace is learned
               </Hint>
             </>
           ) : (
@@ -198,11 +188,6 @@ export default function AdminSourcesPage() {
               onClick: () => setTab('pulls'),
             },
             {
-              label: 'Hosts',
-              active: tab === 'hosts',
-              onClick: () => setTab('hosts'),
-            },
-            {
               label: 'Analytics',
               active: tab === 'analytics',
               onClick: () => setTab('analytics'),
@@ -214,8 +199,6 @@ export default function AdminSourcesPage() {
       {tab === 'requests' && <RequestsTab onOpenCount={setOpenRequests} />}
 
       {tab === 'pulls' && <PullsTab />}
-
-      {tab === 'hosts' && <HostsTab />}
 
       {tab === 'analytics' && <SourceAnalyticsTab />}
 

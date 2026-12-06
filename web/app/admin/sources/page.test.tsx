@@ -7,13 +7,12 @@ const navigation = vi.hoisted(() => ({ query: '' }))
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(navigation.query),
   usePathname: () => '/admin/sources',
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
 vi.mock('../ui/live', () => ({ useAdminLive: () => ({ live: false }) }))
 vi.mock('../ui/views', () => ({ ViewBar: () => null }))
 vi.mock('./requests-tab', () => ({ RequestsTab: () => null }))
 vi.mock('./pulls-tab', () => ({ PullsTab: () => null }))
-vi.mock('./hosts-tab', () => ({ HostsTab: () => null }))
 vi.mock('../components/source-analytics', () => ({
   SourceAnalyticsTab: () => null,
 }))
@@ -36,7 +35,7 @@ describe('admin sources ledger read', () => {
   const ledgerReads = () =>
     fetcher.mock.calls.filter(([url]) => url.includes('admin-sources')).length
 
-  it.each(['requests', 'pulls', 'hosts', 'analytics'])(
+  it.each(['requests', 'pulls', 'analytics'])(
     'does not read the ledger under the %s tab',
     async (tab) => {
       fetcher.mockClear()

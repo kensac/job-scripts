@@ -59,7 +59,7 @@
       "count": 1
     }
   },
-  "app/admin/sources/hosts-tab.tsx": {
+  "app/admin/hosts/hosts-tab.tsx": {
     "jsx-a11y/no-autofocus": {
       "count": 1
     }

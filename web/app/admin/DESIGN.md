@@ -314,11 +314,13 @@ box that is not itself a control (`<pre>` with a fixed height) gets
   Applying), Discovery (For you, Sources & filters), Mail (one entry:
   Conversations, All mail, Unmatched) and Settings (Profile,
   Applications, Settings: Preferences, AI & keys); the admin's
-  are Monitor (Dashboard, Queue, Data flow, Responses, Mail: Messages,
-  Analytics), AI (AI spend: Spend, Models; Filters; Job profiles),
-  Catalog (Postings: All postings, Checked; Sources, Companies,
-  Locations, Managed boards), People (Users; Reports: Reports, List
-  feedback) and Settings (Config). The tracker's board additionally
+  are Monitor (Dashboard, Queue, Responses, Mail), AI (AI spend: Spend,
+  Models; Filters), Catalog (Postings, Sources, Companies, Locations,
+  Managed boards), People (Users; Reports: Reports, List feedback),
+  Settings (Config) and Diagnostics (one entry: Data flow, Posting
+  inspection, Review gates, Mail consistency, Filter insight, Host
+  budgets). Diagnostics holds the expert reads that explain the system
+  rather than run it, the API's `Diagnostics` tag. The tracker's board additionally
   restyles AG Grid to the ledger look (theme params in `jobs-grid/columns.tsx`
   reference the `--x-*` tokens, so the board follows the theme swap;
   header/tnum/hover-action overrides in `admin.css`).

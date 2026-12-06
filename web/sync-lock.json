@@ -54,7 +54,7 @@
     },
     "app/admin/ui/kit/shell.tsx": {
       "from": "app/(jobs)/job-scripts/ui/kit/shell.tsx",
-      "sha256": "230f1652157c555bb641293bd87499b549ec4d7ea402e24ed839586fea2fd2e6"
+      "sha256": "3d3f6c4db2ddfbd0793e3ae137865d798e2b630d4c45294c0f4e76390bb45778"
     },
     "app/admin/ui/list-tail.test.ts": {
       "from": "app/(jobs)/job-scripts/ui/list-tail.test.ts",
