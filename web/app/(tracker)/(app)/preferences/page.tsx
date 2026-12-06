@@ -19,6 +19,7 @@ import {
 } from '@/lib/jobs/tracker/client'
 import type { TrackerSettings } from '@/lib/jobs/tracker/types'
 import { GmailConnection } from '../settings/gmail-connection'
+import { AccountPanel } from './account-panel'
 import { SettingRow } from '../../components/setting-row'
 
 /** Placeholder for a settings panel: a heading and two rows. */
@@ -252,6 +253,8 @@ export default function PreferencesPage() {
             </Panel>
           </>
         )}
+
+        <AccountPanel />
       </div>
     </div>
   )

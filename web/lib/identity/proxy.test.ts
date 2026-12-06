@@ -7,6 +7,15 @@ const ORIGIN = new URL('https://tracker.example/api/v1/user/jobs')
 afterEach(() => vi.unstubAllEnvs())
 
 describe('upstreamRequestHeaders', () => {
+  it("carries a single sign-on flow's cookie beside the session", () => {
+    const h = upstreamRequestHeaders(
+      new Headers({ cookie: 'jt_oidc=f1; ph_x=1; jt_session=s1' }),
+      '/v1/auth/oidc/google/callback',
+      ORIGIN,
+    )
+    expect(h.get('cookie')).toBe('jt_oidc=f1; jt_session=s1')
+  })
+
   const incoming = new Headers({
     cookie: 'ph_x=1; jt_session=abc.def; theme=dark',
     authorization: 'Bearer t',

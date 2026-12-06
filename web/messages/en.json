@@ -1,4 +1,108 @@
 {
+  "Account": {
+    "loading": "Reading your account…",
+    "noun": "your account",
+    "password": {
+      "action": "Change password",
+      "body": "Changing it signs out every other browser and device on this account.",
+      "busy": "Changing password",
+      "changed": "Password changed. Other browsers and devices are signed out.",
+      "current": "Current password",
+      "hint": "At least {min} characters.",
+      "new": "New password",
+      "none": "This account signs in through a provider and has no password to change.",
+      "wrongCurrent": "The current password is wrong."
+    },
+    "signOut": "Sign out",
+    "signOutFailed": "Could not sign out: {reason}",
+    "signedInAs": "Signed in as {email}.",
+    "signingOut": "Signing out",
+    "title": "Account"
+  },
+  "Auth": {
+    "continueWith": "Continue with {provider}",
+    "fields": {
+      "email": "Email",
+      "name": "Name",
+      "newPassword": "New password",
+      "password": "Password",
+      "passwordHint": "At least {min} characters."
+    },
+    "forgotPassword": {
+      "action": "Send link",
+      "back": "Back to sign in",
+      "body": "We will email you a link to choose a new one.",
+      "busy": "Sending",
+      "sentBody": "If {email} has an account here, a link to choose a new password is on its way.",
+      "sentTitle": "Check your inbox",
+      "title": "Reset your password"
+    },
+    "incompleteLink": "That link is incomplete",
+    "resetPassword": {
+      "action": "Set password",
+      "busy": "Setting password",
+      "doneBody": "Every device that was signed in has been signed out. Sign in with the new password.",
+      "doneTitle": "Password changed",
+      "incomplete": "Open the link from the email again, or ask for a new one.",
+      "newLink": "Send a new link",
+      "title": "Choose a new password"
+    },
+    "setUp": {
+      "action": "Create the administrator account",
+      "body": "It has no accounts yet. The first one you create administers it.",
+      "title": "Set up this tracker"
+    },
+    "signIn": {
+      "action": "Sign in",
+      "busy": "Signing in",
+      "byInvitation": "New accounts on this tracker are by invitation.",
+      "create": "Create an account",
+      "forgot": "Forgot your password?",
+      "methodsUnavailable": "Could not read how else this tracker lets people in ({reason}). Signing in with a password still works.",
+      "new": "New here?",
+      "redirecting": "Taking you to {provider}…",
+      "title": "Sign in"
+    },
+    "signUp": {
+      "action": "Create account",
+      "busy": "Creating account",
+      "closedBody": "New accounts on this tracker are by invitation. Ask its administrator for one.",
+      "closedTitle": "By invitation",
+      "firstRun": "This is the first account, so it administers the tracker.",
+      "haveAccount": "Have an account?",
+      "mailedBody": "A link went to {email}. Follow it to finish creating your account.",
+      "mailedTitle": "Check your inbox",
+      "methodsNoun": "how this tracker takes new accounts",
+      "title": "Create an account",
+      "toSignIn": "Sign in to an account you have"
+    },
+    "verifyEmail": {
+      "action": "Confirm",
+      "body": "One click finishes creating your account and signs you in.",
+      "busy": "Confirming",
+      "incomplete": "Open the link from the email again, or sign in.",
+      "title": "Confirm your email"
+    }
+  },
+  "AuthErrors": {
+    "EMAIL_TAKEN": "An account already uses this email.",
+    "EMAIL_UNVERIFIED": "Follow the link mailed to this address first.",
+    "IDENTITY_TAKEN": "That account is already linked to another person here.",
+    "INVALID_CREDENTIALS": "The email or password is wrong.",
+    "INVALID_EMAIL": "That does not look like an email address.",
+    "INVALID_PASSWORD": "A password needs at least {min} characters.",
+    "LINK_INVALID": "This link has expired or was already used.",
+    "MAIL_NOT_CONFIGURED": "This tracker cannot send mail. Ask its administrator to reset your password.",
+    "NETWORK": "Could not reach the tracker. Try again.",
+    "NOT_IN_USER_GROUP": "That account is not admitted to this tracker.",
+    "PASSWORD_LOGIN_DISABLED": "This tracker signs people in through its sign-in provider.",
+    "PROVIDER_REFUSED": "The sign-in provider did not let you in.",
+    "PROVIDER_UNAVAILABLE": "The sign-in provider did not answer. Try again.",
+    "SIGNUPS_DISABLED": "New accounts on this tracker are by invitation.",
+    "SIGN_IN_EXPIRED": "That sign-in took too long or was started elsewhere. Try again.",
+    "TOO_MANY_ATTEMPTS": "Too many attempts. Wait a few minutes and try again.",
+    "unknown": "Something went wrong. Try again."
+  },
   "Meta": {
     "title": "Job Tracker"
   },
@@ -9,6 +113,7 @@
       "toBoard": "Go to your board"
     },
     "signedOut": {
+      "action": "Sign in",
       "body": "This page belongs to an account, and this browser is not signed in.",
       "title": "Sign in to continue"
     },

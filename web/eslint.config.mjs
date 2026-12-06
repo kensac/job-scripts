@@ -17,6 +17,7 @@ const OWN = [
   'app/realtime/**',
   'lib/identity/**',
   'lib/telemetry/**',
+  'app/(tracker)/(app)/preferences/account-panel.tsx',
 ]
 
 // The lint contract of the portfolio copy of these surfaces (SYNC.md), plus
