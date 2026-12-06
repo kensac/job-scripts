@@ -60,6 +60,27 @@ public boards of well-known employers with
 again adds only what is missing. People then follow the "Starter catalog"
 bundle.
 
+## Forgot the admin password
+
+With an SMTP relay, "Forgot password" on the sign-in page mails a reset
+link. Without one, set a new password from the instance's host:
+
+```
+docker compose exec api python -m api.accounts.reset_password you@example.com
+```
+
+It needs only the database, so it works with no mail and nobody signed in.
+The new password is generated and printed once, never typed on the command
+line where shell history would keep it. Sign in with it, then change it in
+the app. Every session and access token of that account ends, and the
+address counts as verified. The command exits with status 1 when no account
+signs in with that email and a password.
+
+A signed-in administrator can do the same for anyone with
+`POST /v1/admin/users/{user_id}/password`, which answers the new password
+once, and hands it to the person. A person who asks for a reset on an
+instance without mail is told both ways.
+
 ## Mail and Gmail
 
 Both are optional, and both are settings in `.env` (example.env describes
