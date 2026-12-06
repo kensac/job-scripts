@@ -168,6 +168,7 @@ testdb-up:      ## docker postgres WITH pgvector for THIS checkout's test suite
 
 e2e:            ## the compose install end to end: build this checkout's image, run e2e/run.sh
 	docker build -f deploy/Dockerfile -t job-scripts-e2e:local .
+	docker build -f web/Dockerfile -t job-scripts-e2e-web:local .
 	e2e/run.sh
 
 testdb-down:    ## stop this checkout's test database

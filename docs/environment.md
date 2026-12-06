@@ -198,7 +198,9 @@ the api and the worker; set any other in a `compose.override.yml`.
 | `COMPOSE_PROFILES` | No | none (`db` in `example.env`) | Which optional services run: `db` for the bundled Postgres and its backups, `s3` for the bundled S3-compatible store. |
 | `JOBTRACKER_VERSION` | No | `latest` | The image tag to run: a release `vX.Y.Z`, `vX`, `edge` or `latest`. A release's `example.env` names that release. A moving tag changes only on `docker compose pull`. |
 | `JOBTRACKER_IMAGE` | No | `ghcr.io/kensac/job-scripts` | The image repository, such as your own build. |
-| `API_PORT` | No | `8000` | The host port the api is published on. |
+| `JOBTRACKER_WEB_IMAGE` | No | `ghcr.io/kensac/job-scripts-web` | The web app's image repository, run at the same `JOBTRACKER_VERSION`. |
+| `WEB_PORT` | No | `3000` | The host port the web app is published on; the compose file's default `JOBTRACKER_PUBLIC_URL` is `http://localhost:WEB_PORT`. |
+| `API_PORT` | No | `8000` | The port the api is published on, on the host's loopback only. |
 | `DB_BACKUP_TIME` | No | `03:00` | When the bundled database is dumped each day, on the container clock (UTC unless `TZ` says otherwise). |
 | `DB_BACKUP_KEEP` | No | `14` | How many daily dumps are kept. |
 | `GARAGE_RPC_SECRET` | With the bundled store | none | The bundled store's cluster secret: `openssl rand -hex 32`. |
