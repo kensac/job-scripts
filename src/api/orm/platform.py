@@ -40,6 +40,9 @@ class User(Base):
     groups: Mapped[list[str]] = mapped_column(server_default=text("'{}'"))
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
     last_seen_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    # Set when the account's deletion is asked for: from then on it signs in
+    # nowhere, and a worker deletes it (api.accounts.deletion).
+    deleting_at: Mapped[datetime.datetime | None] = mapped_column()
 
 
 class UserIdentity(Base):
@@ -216,6 +219,45 @@ class AppConfigChange(Base):
     # changed configuration. Identity is retained without profile data.
     actor_user_id: Mapped[int] = mapped_column(BigInteger)
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+
+
+class AccountDeletion(Base):
+    """Each deleted account, kept as the record that it was deleted and by
+    whom, and as the queue of what is cleaned up outside the database
+    (api.accounts.deletion). It holds ids only, never the person's address,
+    name or data. Neither id is a foreign key: the person is gone, and an
+    administrator deleted later still deleted this account.
+
+    `blob_keys` are the stored objects their uploads left in the payload
+    store, and `revocations` the provider grants to revoke, each still
+    encrypted as the person's row held it. A worker removes what it
+    finishes from both and sets `finished_at` once nothing is left
+    (tasks.account_deletion)."""
+
+    __tablename__ = "account_deletions"
+    __table_args__ = (
+        Index(
+            "idx_account_deletions_unfinished",
+            "id",
+            postgresql_where=text("finished_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    # Who deleted it: the person themselves, or the administrator.
+    actor_user_id: Mapped[int] = mapped_column(BigInteger)
+    blob_keys: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), server_default=text("'{}'"), nullable=False
+    )
+    revocations: Mapped[list[Any]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb"), nullable=False
+    )
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    # When the worker deleted the last of the person's rows, and when the
+    # cleanup outside the database finished after it.
+    rows_deleted_at: Mapped[datetime.datetime | None] = mapped_column()
+    finished_at: Mapped[datetime.datetime | None] = mapped_column()
 
 
 class GroupBudget(Base):

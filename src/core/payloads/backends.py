@@ -44,6 +44,11 @@ class Objects(Protocol):
         """At most `limit` bytes of the object, from its start."""
         ...
 
+    def delete(self, key: str) -> None:
+        """Remove the object; one already absent is not an error, so a
+        cleanup that stopped halfway can run again."""
+        ...
+
     def inventory(self) -> list[tuple[str, int]]:
         """Every object's key and size."""
         ...
@@ -70,6 +75,10 @@ class S3Objects:
             return body.read(limit)
         finally:
             body.close()
+
+    def delete(self, key: str) -> None:
+        # S3 answers a delete of a missing key with success.
+        self.client.delete_object(Bucket=self.bucket, Key=key)
 
     def inventory(self) -> list[tuple[str, int]]:
         found = []
@@ -160,6 +169,14 @@ class FilesystemObjects:
     def read(self, key: str, limit: int) -> bytes:
         with open(self._path(key), "rb") as f:
             return f.read(limit)
+
+    def delete(self, key: str) -> None:
+        path = self._path(key)
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            return
+        _sync_dir(path.parent)
 
     def inventory(self) -> list[tuple[str, int]]:
         found = []

@@ -118,6 +118,7 @@ nightly database backup. Keep `.env` with your backups: its
 
 | Guide | What it covers |
 |---|---|
+| [Your account](docs/accounts.md) | Deleting your account, and what that removes and keeps |
 | [Self-hosting](docs/self-hosting.md) | Install, first run, upgrades, backups, your own database or storage, running several workers |
 | [Reverse proxy](docs/reverse-proxy.md) | Serving an instance on your own domain over HTTPS with Caddy, Traefik or nginx |
 | [Mail](docs/mail.md) | Connecting Gmail with your own OAuth client, or any mailbox over IMAP |

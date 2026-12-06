@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
   adminErrorResponse,
+  deleteUser,
   getAdminUserDetail,
   putUserGroups,
 } from '@/app/admin/lib/api'
@@ -59,6 +60,24 @@ export async function PUT(
   }
   try {
     return NextResponse.json(await putUserGroups(Number(id), groups))
+  } catch (e) {
+    return adminErrorResponse(e)
+  }
+}
+
+/** Delete the person: their account stops working at once and a worker
+ *  removes everything that is theirs. */
+export async function DELETE(
+  _req: NextRequest,
+  ctx: { params: Promise<{ id: string }> },
+) {
+  const denied = await requireJobScriptsAdmin()
+  if (denied) return denied
+
+  const { id } = await ctx.params
+  if (!/^\d+$/.test(id)) return badId()
+  try {
+    return NextResponse.json(await deleteUser(Number(id)), { status: 202 })
   } catch (e) {
     return adminErrorResponse(e)
   }

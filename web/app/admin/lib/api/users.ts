@@ -110,6 +110,21 @@ export function putUserGroups(
   )
 }
 
+/** What asking for a person's deletion touched. `already`: an earlier
+ *  request had asked, and nothing changed. */
+export type DeletedUser = Schema<'DeletedUser'>
+
+/** Delete a person and everything that is theirs. Their account stops
+ *  working at once and a worker removes their rows. The API refuses 409
+ *  LAST_ADMIN and DELETE_OWN_ACCOUNT. */
+export function deleteUser(id: number): Promise<DeletedUser> {
+  return data(
+    adminApi().DELETE('/v1/admin/users/{user_id}', {
+      params: { path: { user_id: id } },
+    }),
+  )
+}
+
 export type AdminInvite = Schema<'Invite'>
 
 /**

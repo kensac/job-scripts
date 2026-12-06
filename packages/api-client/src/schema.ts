@@ -339,6 +339,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/account/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Account
+         * @description Delete the caller's account and everything that is theirs, and sign
+         *     this browser out. Every other session and access token of theirs stops
+         *     working at once; the rows are deleted by a worker after this answers.
+         */
+        post: operations["delete_account_v1_auth_account_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/bootstrap": {
         parameters: {
             query?: never;
@@ -2307,7 +2329,16 @@ export interface paths {
         get: operations["user_detail_v1_admin_users__user_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete User
+         * @description Delete a person and everything that is theirs (api.accounts.deletion).
+         *     Their sessions and access tokens stop working at once, and a worker
+         *     deletes their rows. Recorded in `account_deletions` as deleted by the
+         *     caller, by id alone. The caller's
+         *     own account is deleted from their account page, which asks them to
+         *     confirm it, and the last administrator cannot be deleted.
+         */
+        delete: operations["delete_user_v1_admin_users__user_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5124,6 +5155,17 @@ export interface components {
             /** Total Count */
             total_count: number;
         };
+        /**
+         * AccountDeleted
+         * @description The account is unusable from now on, and a worker is deleting it.
+         *     `already` is true when an earlier request had asked for that.
+         */
+        AccountDeleted: {
+            /** Already */
+            already: boolean;
+            /** Cancelled Tasks */
+            cancelled_tasks: number;
+        };
         /** ActionAnswer */
         ActionAnswer: {
             /** Note */
@@ -7358,10 +7400,38 @@ export interface components {
             /** Postings */
             postings: number;
         };
+        /** DeleteAccountBody */
+        DeleteAccountBody: {
+            /** Email */
+            email: string;
+            /**
+             * Password
+             * @default
+             */
+            password: string;
+        };
         /** Deleted */
         Deleted: {
             /** Ok */
             ok: boolean;
+        };
+        /**
+         * DeletedUser
+         * @description What asking for a person's deletion touched. They are unusable from
+         *     now on and a worker deletes their rows; these are the things that
+         *     outlive them. `already` is true when an earlier request had asked.
+         */
+        DeletedUser: {
+            /** User Id */
+            user_id: number;
+            /** Already */
+            already: boolean;
+            /** Boards Moved */
+            boards_moved: number;
+            /** Boards Moved To */
+            boards_moved_to: number | null;
+            /** Cancelled Tasks */
+            cancelled_tasks: number;
         };
         /**
          * DomainPopulation
@@ -15559,6 +15629,8 @@ export interface components {
              * Format: date-time
              */
             last_seen_at: string;
+            /** Deleting At */
+            deleting_at: string | null;
             /** Has Byo Key */
             has_byo_key: boolean;
             /** Ai Provider */
@@ -15624,6 +15696,8 @@ export interface components {
              * Format: date-time
              */
             last_seen_at: string;
+            /** Deleting At */
+            deleting_at: string | null;
             /** Ai Provider */
             ai_provider: string | null;
             /** Ai Model */
@@ -17585,6 +17659,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_account_v1_auth_account_delete_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAccountBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeleted"];
                 };
             };
             /** @description Bad Request */
@@ -27743,6 +27901,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_user_v1_admin_users__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedUser"];
                 };
             };
             /** @description Bad Request */
