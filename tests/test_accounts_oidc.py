@@ -389,3 +389,49 @@ def test_an_invite_admits_a_new_person_through_a_provider(web_owner, idp, monkey
     assert db.query_one("SELECT used_by FROM invites")["used_by"] is not None
     idp.claims = {"sub": "someone-else"}
     assert _error(_sign_in(_browser(), idp, invite=token)) == "INVITE_INVALID"
+
+
+def test_every_request_to_the_provider_names_the_client(monkeypatch):
+    # A provider behind a bot filter answers urllib's default agent with a 403,
+    # which broke sign-in at the signing-key fetch after the provider had
+    # already issued a code.
+    _configure(monkeypatch)
+    provider = oidc.PROVIDERS["idp"]
+    seen: dict = {}
+
+    def discovery(url, headers, timeout):
+        seen["discovery"] = headers
+        return SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=lambda: {
+                "issuer": ISSUER,
+                "authorization_endpoint": "https://idp.example.test/authorize",
+                "token_endpoint": "https://idp.example.test/token",
+                "jwks_uri": "https://idp.example.test/jwks",
+            },
+        )
+
+    def key_client(uri, lifespan, headers):
+        seen["keys"] = headers
+        return SimpleNamespace()
+
+    monkeypatch.setattr(oidc.httpx, "get", discovery)
+    monkeypatch.setattr(oidc.jwt, "PyJWKClient", key_client)
+    monkeypatch.setattr(oidc, "_discovered", {})
+    oidc._discover(provider)
+    assert seen["discovery"]["User-Agent"] == oidc.USER_AGENT
+    assert seen["keys"]["User-Agent"] == oidc.USER_AGENT
+    assert not oidc.USER_AGENT.startswith("Python-urllib")
+
+
+def test_the_token_request_names_the_client(idp, monkeypatch):
+    sent: dict = {}
+    original = oidc.httpx.post
+
+    def token_endpoint(url, data, auth, headers, timeout):
+        sent.update(headers)
+        return original(url, data=data, auth=auth, headers=headers, timeout=timeout)
+
+    monkeypatch.setattr(oidc.httpx, "post", token_endpoint)
+    _sign_in(_browser(), idp)
+    assert sent["User-Agent"] == oidc.USER_AGENT
