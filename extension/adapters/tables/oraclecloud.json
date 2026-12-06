@@ -73,7 +73,7 @@
     },
     {
       "fact": "ethnicity",
-      "choices": "*:has(> *:has(> span:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"apply-flow-input-checkbox__label\"])) > input[type=\"checkbox\"]"
+      "choices": "*:has(> *:has(> span:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"apply-flow-input-checkbox__label\"])) > input[type=\"checkbox\"]:not(legal-disclaimer *)"
     },
     {
       "fact": "gender",
@@ -85,7 +85,8 @@
       "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[role=\"combobox\"][aria-label*=\"Veteran\"]",
       "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li" }
     },
-    { "fact": "full_name", "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"fullName\"]" }
+    { "fact": "full_name", "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"fullName\"]" },
+    { "fact": "consent", "control": "legal-disclaimer:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *)) input[type=\"checkbox\"]" }
   ],
   "entries": [
     {
