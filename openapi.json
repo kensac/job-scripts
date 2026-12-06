@@ -453,7 +453,7 @@
     "/v1/auth/password-reset": {
       "post": {
         "summary": "Request Password Reset",
-        "description": "Mail a reset link if the address has a password account. Answers the\nsame either way. Without mail there is no way to prove the address, and\nthis says so: an administrator resets the password instead.",
+        "description": "Mail a reset link if the address has a password account. Answers the\nsame either way. Without mail there is no way to prove the address, and\nthis says how an administrator resets the password instead\n(api.accounts.reset_password).",
         "operationId": "request_password_reset_v1_auth_password_reset_post",
         "requestBody": {
           "content": {
@@ -19851,6 +19851,146 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StoredGroups"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/users/{user_id}/password": {
+      "post": {
+        "summary": "Reset User Password",
+        "description": "Give a person's password account a new generated password, with no\nmail needed, and end every session and access token of theirs (the\ncaller's own session stays when the person is the caller). The same as\n`python -m api.accounts.reset_password` (api.accounts.reset_password).",
+        "operationId": "reset_user_password_v1_admin_users__user_id__password_post",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedPassword"
                 }
               }
             }
@@ -48290,6 +48430,20 @@
           "avoided_cost"
         ],
         "title": "GateReport"
+      },
+      "GeneratedPassword": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "GeneratedPassword",
+        "description": "A generated password, shown this once and stored only as its hash.\nHand it to the person; they sign in with it and set their own."
       },
       "GmailStatus": {
         "properties": {

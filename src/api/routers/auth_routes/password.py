@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 
 from api import auth, db, mail
-from api.accounts import access_tokens, attempts, mail_links, passwords, sessions
+from api.accounts import access_tokens, attempts, mail_links, passwords, reset_password, sessions
 from api.accounts import users as accounts
 from api.auth import AuthedUser, require_user
 from api.models import Ok
@@ -221,9 +221,16 @@ def change_password(
 def request_password_reset(body: EmailBody, request: Request) -> Ok:
     """Mail a reset link if the address has a password account. Answers the
     same either way. Without mail there is no way to prove the address, and
-    this says so: an administrator resets the password instead."""
+    this says how an administrator resets the password instead
+    (api.accounts.reset_password)."""
     if not mail_links.available():
-        raise refuse(503, "MAIL_NOT_CONFIGURED", "this instance cannot send mail")
+        raise refuse(
+            503,
+            "MAIL_NOT_CONFIGURED",
+            "this instance cannot send mail, so an administrator resets the password: "
+            f"`{reset_password.COMMAND}` on the instance's host, or "
+            "POST /v1/admin/users/{user_id}/password",
+        )
     auth.refuse_cross_site(request)
     email = _normal(body.email)
     where = address(request)

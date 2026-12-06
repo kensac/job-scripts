@@ -91,7 +91,8 @@ export interface paths {
          * Request Password Reset
          * @description Mail a reset link if the address has a password account. Answers the
          *     same either way. Without mail there is no way to prove the address, and
-         *     this says so: an administrator resets the password instead.
+         *     this says how an administrator resets the password instead
+         *     (api.accounts.reset_password).
          */
         post: operations["request_password_reset_v1_auth_password_reset_post"];
         delete?: never;
@@ -2331,6 +2332,29 @@ export interface paths {
          */
         put: operations["put_user_groups_v1_admin_users__user_id__groups_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{user_id}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset User Password
+         * @description Give a person's password account a new generated password, with no
+         *     mail needed, and end every session and access token of theirs (the
+         *     caller's own session stays when the person is the caller). The same as
+         *     `python -m api.accounts.reset_password` (api.accounts.reset_password).
+         */
+        post: operations["reset_user_password_v1_admin_users__user_id__password_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8143,6 +8167,15 @@ export interface components {
              * @default Stored costs of the window's review calls under screened prompts, retries included. Not total platform spend or the provider invoice.
              */
             actual_cost_basis: string;
+        };
+        /**
+         * GeneratedPassword
+         * @description A generated password, shown this once and stored only as its hash.
+         *     Hand it to the person; they sign in with it and set their own.
+         */
+        GeneratedPassword: {
+            /** Password */
+            password: string;
         };
         /**
          * GmailStatus
@@ -27589,6 +27622,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoredGroups"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_user_password_v1_admin_users__user_id__password_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedPassword"];
                 };
             };
             /** @description Bad Request */

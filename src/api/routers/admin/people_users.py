@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import datetime
+import logging
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 
 from api import auth, budget, db, model_calls, scoping, sorting, user_settings
-from api.accounts import oidc
+from api.accounts import oidc, reset_password, sessions
 from api.auth import AuthedUser
 from api.board import populations
 from api.connections import MAX_FIRST, PageInfo, SortKey, SortStack, decode_cursor, page_of
@@ -17,6 +18,7 @@ from api.problem import refuse
 from api.routers.admin.shared import require_admin
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 # Whitelisted sort keys for the users ledger: key -> (expression over the
@@ -420,3 +422,34 @@ def put_user_groups(
         if auth.is_admin(before["groups"] or []) and not (remaining and remaining["any"]):
             raise refuse(409, "LAST_ADMIN", "the instance must keep an administrator")
     return StoredGroups(groups=groups, overwritten_by=_overwritten_by(user_id))
+
+
+class GeneratedPassword(BaseModel):
+    """A generated password, shown this once and stored only as its hash.
+    Hand it to the person; they sign in with it and set their own."""
+
+    password: str
+
+
+@router.post("/users/{user_id}/password")
+def reset_user_password(
+    user_id: int,
+    request: Request,
+    response: Response,
+    user: AuthedUser = Depends(require_admin),
+) -> GeneratedPassword:
+    """Give a person's password account a new generated password, with no
+    mail needed, and end every session and access token of theirs (the
+    caller's own session stays when the person is the caller). The same as
+    `python -m api.accounts.reset_password` (api.accounts.reset_password)."""
+    current: sessions.SessionUser | None = getattr(request.state, "session", None)
+    keep = current.session_id if current and current.user_id == user_id else None
+    password = reset_password.reset(user_id, keep_session_id=keep)
+    if password is None:
+        if db.query_one("SELECT 1 FROM users WHERE id = %s", (user_id,)) is None:
+            raise refuse(404, "NOT_FOUND", "unknown user")
+        raise refuse(409, "NO_PASSWORD", "this account signs in without a password")
+    # A secret: no cache along the way keeps it.
+    response.headers["Cache-Control"] = "no-store"
+    logger.info("administrator %s reset the password of user %s", user.id, user_id)
+    return GeneratedPassword(password=password)
