@@ -172,6 +172,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     "content_backfill_per_cycle": ConfigKey(
         section="Fetching",
+        tier="advanced",
         default=100,
         value_type=PositiveInt,
         help="Never-fetched postings the hourly content backfill fetches per cycle, newest "

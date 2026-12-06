@@ -12,6 +12,7 @@ from core.volume_gate import VolumeGate
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
     "managed_board_cache_writes_enabled": ConfigKey(
+        tier="advanced",
         section="Boards",
         default=True,
         value_type=bool,
@@ -22,6 +23,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "submitted requests retain their original policy. Re-enable to restore default caching.",
     ),
     "verify_answers_board_questions": ConfigKey(
+        tier="advanced",
         section="Boards",
         default=True,
         value_type=bool,
@@ -42,6 +44,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "and scores more each hour.",
     ),
     "verify_near_copy_reuse": ConfigKey(
+        tier="advanced",
         section="Boards",
         default=True,
         value_type=bool,
@@ -51,6 +54,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "location, date and gates still apply. Turning this off asks for every posting again.",
     ),
     "verification_volume_gate": ConfigKey(
+        tier="advanced",
         section="Boards",
         default=VolumeGate().model_dump(mode="json"),
         value_type=VolumeGate,
@@ -65,6 +69,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     # Read by api.verdict_equivalence. Empty is the keyed-by-model behavior.
     "verdict_model_equivalence": ConfigKey(
+        tier="advanced",
         section="Boards",
         default=ModelEquivalence().model_dump(mode="json"),
         value_type=ModelEquivalence,
