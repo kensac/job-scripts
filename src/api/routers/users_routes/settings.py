@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import ai, budget, clearance_check, crypto, db, user_settings
-from api.auth import AuthedUser, administers, require_service, require_user
+from api.auth import AuthedUser, administers, require_user
 from api.board import visibility
 from api.models import ApiKeyPut, Criteria, Ok, SettingsPut
 from api.problem import refuse
@@ -193,10 +193,13 @@ def put_settings(body: SettingsPut, user: AuthedUser = Depends(require_user)) ->
 
 
 @router.post("/digest/unsubscribe")
-def digest_unsubscribe(token: str, _: None = Depends(require_service)) -> Ok:
-    """Unsubscribe from digest emails, identified purely by the emailed token,
-    no user session required. A write, so POST only: the emailed link is a
-    GET that mail clients and link scanners prefetch, and a page that wrote
+def digest_unsubscribe(token: str) -> Ok:
+    """Unsubscribe from digest emails, identified purely by the emailed token.
+    The token (192 random bits, `user_settings.ensure_digest_token`) is the
+    whole credential: no session and no service token, because the web app
+    serves this route to a logged-out browser and to one-click mail clients
+    through its same-origin proxy. A write, so POST only: the emailed link is
+    a GET that mail clients and link scanners prefetch, and a page that wrote
     on render would unsubscribe people who never clicked."""
     if not user_settings.unsubscribe_digest(token):
         raise refuse(404, "NOT_FOUND", "unknown token")

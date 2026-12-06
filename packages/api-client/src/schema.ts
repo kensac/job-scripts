@@ -339,9 +339,12 @@ export interface paths {
         put?: never;
         /**
          * Digest Unsubscribe
-         * @description Unsubscribe from digest emails, identified purely by the emailed token,
-         *     no user session required. A write, so POST only: the emailed link is a
-         *     GET that mail clients and link scanners prefetch, and a page that wrote
+         * @description Unsubscribe from digest emails, identified purely by the emailed token.
+         *     The token (192 random bits, `user_settings.ensure_digest_token`) is the
+         *     whole credential: no session and no service token, because the web app
+         *     serves this route to a logged-out browser and to one-click mail clients
+         *     through its same-origin proxy. A write, so POST only: the emailed link is
+         *     a GET that mail clients and link scanners prefetch, and a page that wrote
          *     on render would unsubscribe people who never clicked.
          */
         post: operations["digest_unsubscribe_v1_digest_unsubscribe_post"];
@@ -17116,9 +17119,7 @@ export interface operations {
             query: {
                 token: string;
             };
-            header?: {
-                "x-service-token"?: string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };

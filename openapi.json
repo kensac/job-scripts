@@ -2184,7 +2184,7 @@
     "/v1/digest/unsubscribe": {
       "post": {
         "summary": "Digest Unsubscribe",
-        "description": "Unsubscribe from digest emails, identified purely by the emailed token,\nno user session required. A write, so POST only: the emailed link is a\nGET that mail clients and link scanners prefetch, and a page that wrote\non render would unsubscribe people who never clicked.",
+        "description": "Unsubscribe from digest emails, identified purely by the emailed token.\nThe token (192 random bits, `user_settings.ensure_digest_token`) is the\nwhole credential: no session and no service token, because the web app\nserves this route to a logged-out browser and to one-click mail clients\nthrough its same-origin proxy. A write, so POST only: the emailed link is\na GET that mail clients and link scanners prefetch, and a page that wrote\non render would unsubscribe people who never clicked.",
         "operationId": "digest_unsubscribe_v1_digest_unsubscribe_post",
         "parameters": [
           {
@@ -2194,16 +2194,6 @@
             "schema": {
               "type": "string",
               "title": "Token"
-            }
-          },
-          {
-            "name": "x-service-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "",
-              "title": "X-Service-Token"
             }
           }
         ],
