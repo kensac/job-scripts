@@ -123,7 +123,7 @@ cost each worker a window of completions per step; with only the
 `worker_task_slots` entry it starts at one. It grows by one with each task
 that ends normally, never by comparing completion rates: the queue mixes
 five-second pulls with half-hour ones, so a window's rate measured which
-tasks it drew, and on 2026-11-22 hetzner and oci sat at 1 of 4 with 4,000
+tasks it drew, and on 2026-11-22 two workers sat at 1 of 4 with 4,000
 pulls waiting. It halves when a task fails on the host running out of memory, threads or
 disk (`_TRANSIENT_MARKERS`, `MemoryError`) or when free memory, the
 tighter of the cgroup's headroom and the host's `MemAvailable`, falls under
@@ -156,7 +156,7 @@ While a main-loop task runs, a worker with slots keeps claiming threaded
 kinds and skips the other main-loop kinds. Before, the claiming thread ran
 the task itself, and a worker in `run_all_filters` or
 `fetch_missing_content` started no pull until it ended: on 2026-11-22
-optiplex held 3 of its 10 slots through a filter run with 2,300 pulls
+a worker held 3 of its 10 slots through a filter run with 2,300 pulls
 waiting.
 
 Every in-flight task keeps its own claim (the runtime contextvar is per
@@ -172,7 +172,7 @@ claim stamps, the release and the back-off are pinned by
 `tests/test_worker_slots.py`.
 
 **A per-candidate database loop in a task handler is batched.** Workers run
-far from the database: `oci` is about 103 ms from it, the hosts beside it under
+far from the database: one is about 103 ms from it, the hosts beside it under
 a millisecond. A query issued once per candidate costs its round trips (BEGIN,
 the statement, COMMIT) times the candidate count, which a near host never
 notices and a far host pays in hours: a managed-board run's verdict-cache loop
@@ -189,9 +189,9 @@ out of it.
 a pooled connection in autocommit, returned to the pool with autocommit off.
 An implicit transaction around one statement adds BEGIN and COMMIT, two round
 trips that change nothing; the `core.pool.statement` docstring has the
-measurement. On `oci` the worker's housekeeping
+measurement. On a worker about 100 ms from the database the housekeeping
 (reaper, chunk reconcile, gauges, scheduler) held it about 28 s of every
-minute between tasks during the 2026-10-10 backlog, against 8 s on `gcp-vps`
+minute between tasks during the 2026-10-10 backlog, against 8 s on a nearer one
 and under a second beside the database. Several statements that must commit
 together still go in `transaction()`; `executemany` and `pipeline()` keep
 their implicit transaction.
@@ -435,7 +435,7 @@ receipts. Fleet totals and their ledger entry share a transaction in the event h
 result, a filter verdict cost about ten round trips (BEGIN, the receipt lock,
 the instruction lookup, the verdict, the ledger row, the review outcome, the
 acknowledgement, COMMIT), which for a 23,396-result run measured 230,353
-round trips: 6.6 h at the 103 ms `oci` is from the database. Filter collection
+round trips: 6.6 h from a worker 103 ms from the database. Filter collection
 (`tasks.filtering.execution`) passes `COLLECT_CHUNK` results to
 `batch_results.consume_results`, which locks and acknowledges them in one
 statement each; verdicts go in through `verdicts.record_ai_verdicts` (one
@@ -463,8 +463,8 @@ per-result form's database state, crash replay and poison isolation, and
 times collection through a latency proxy so a round trip per result fails it.
 `verify_new` collects the same way (`tests/test_verify_collection_chunks.py`):
 per result it was about thirteen round trips, and on 2026-12-01 a daily
-sweep's 3,381 results took 80 minutes from optiplex (110 ms from the
-database), where hetzner took a minute. The derivation sweep
+sweep's 3,381 results took 80 minutes from a worker 110 ms from the
+database, where one beside it took a minute. The derivation sweep
 (`tasks.derivations.sweep`: locations, comp, requirements,
 embeddings) collects a chunk per transaction too, with each chunk's page
 currency read in one statement (`rescrape.current_contents`); a registration
@@ -1163,13 +1163,13 @@ An idle run still walks every job to find none: 23 s over 2.1M jobs
 
 **A posting's requests are not traced.** The request threads run inside
 `telemetry.untraced()`: the task's span stands for the run, and a span per
-request was 130 a second from hetzner during the backfill, built under the
+request was 130 a second from one worker during the backfill, built under the
 same interpreter lock as the requests.
 
 **The servers do not wait for the next batch.** Selecting a batch, building
 the profiles of companies the walk has not met, and stripping its text read
 pages out of object storage; for a backfill that reaches a new company in
-most batches, that took longer than embedding the batch (on hetzner at
+most batches, that took longer than embedding the batch (on a worker beside the database at
 32 postings a second with both rented GPUs often idle, 2026-11-26). The
 next batch is prepared on a thread of its own while the current one is on
 the servers, leaving out the current batch's visible postings, which still

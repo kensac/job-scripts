@@ -417,7 +417,7 @@ always read. A new or edited prompt is not covered until its hash is added,
 because both rules were measured against these prompts' keeps.
 
 **A company's board that boards and filters do not keep is not read.** This one
-is a volume decision, not a zero-loss one (Kanishk, 2026-10-09).
+is a volume decision, not a zero-loss one (the maintainer's, 2026-10-09).
 A source with `source_min_judged` (50) postings judged in `window_days` and a
 keep rate at or below `source_max_keep_rate` (0) is skipped, with the same
 audit sample. Over the 30 days to 2026-10-08 that was 164 sources, 22% of the
@@ -707,7 +707,7 @@ board-wide counts in the options describe the board, not the lens.
 `api.routers.admin.people` assembles the user, invitation and group budget
 routes in that order. `people_users` reads the user ledger and a single user's
 detail, with secret keys represented only by their presence. `people_invites`
-owns Authentik enrollment calls and reports creation separately from email
+owns enrollment calls and reports creation separately from email
 delivery. `people_budgets` owns persisted group limits and model permissions.
 A null weekly budget means uncapped, and null allowed models means the whole
 catalog; keep those as explicit response values. Resolve a person's effective

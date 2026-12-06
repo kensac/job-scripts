@@ -156,7 +156,7 @@ A merge reaches every host on Renovate's cadence with nobody watching
 before a change can land that way.
 
 **May be taken by an agent, PR opened and merged on green CI:** every phase,
-by Kanishk's standing instruction of 2026-09-10. A phase still brings its own
+by the maintainer's standing instruction of 2026-09-10. A phase still brings its own
 evidence.
 
 **Still stop and ask:** a change whose failure would be silent in production
@@ -230,7 +230,7 @@ from a newer page would match a twin on text its verdict never judged.
 
 ## Phase 3: what a source observation means
 
-Kanishk decided these on 2026-10-10. The tables encode them.
+The maintainer decided these on 2026-10-10. The tables encode them.
 
 1. **A job is its url.** `jobs.url` is the identity; `ats.canonicalize` makes
    one spelling per posting. Each source's listing is its own observation, so
@@ -296,7 +296,7 @@ sees every observation committed before them.
 `jobs.active` is frozen: nothing reads it and nothing writes it. It keeps the
 last value each feed wrote because data is retained ("Always retain all data"
 in [engineering-standards.md](engineering-standards.md)), and so does
-`job_listing_events`. Dropping either is Kanishk's decision.
+`job_listing_events`. Dropping either is the maintainer's decision.
 `tests/test_availability_readers.py` fails on a new reader of `j.active` and
 on any write to the column outside the dev seed.
 
