@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { call, callRecorded, UNCONNECTED } from "../background/api.js";
+import { call, callRecorded, isApiCall, UNCONNECTED } from "../background/api.js";
 
 const PAIRED = { url: "https://tracker.example/app", token: "aaaaaaaaaaaaaaaaaaaaaaaa", headers: { "CF-Access-Client-Id": "id.access" } };
 const TOKEN_B = "bbbbbbbbbbbbbbbbbbbbbbbb";
@@ -69,4 +69,14 @@ test("recorded work goes to its own instance with that instance's connection now
   const elsewhere = await callRecorded({ path: "user/apply/fills/1/submitted" }, PAIRED.url, { url: "https://other.example", token: TOKEN_B, headers: {} });
   assert.deepEqual(elsewhere, { ok: false, status: 0, reconnect: "https://tracker.example/app/extension" });
   assert.equal(sent.length, 1);
+});
+
+test("only a message naming a path and no kind is an API call", () => {
+  assert.equal(isApiCall({ path: "user/settings", method: "GET" }), true);
+  // A content script of a newer build asking an older worker something it
+  // does not route reached the instance as GET <root>undefined (2026-12-05).
+  assert.equal(isApiCall({ kind: "reader-detected", name: "avature" }), false);
+  assert.equal(isApiCall({ kind: "build" }), false);
+  assert.equal(isApiCall({ kind: "x", path: "user/settings" }), false);
+  assert.equal(isApiCall(null), false);
 });

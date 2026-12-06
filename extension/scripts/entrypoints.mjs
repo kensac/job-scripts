@@ -69,6 +69,7 @@ expected.set("reader-detector.content.ts", `// Built by scripts/entrypoints.mjs.
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { watchForReader } from "../runtime/detect";
 import { toWorker } from "../runtime/worker";
+import { checkWorker } from "../runtime/worker-build";
 import detectors from "../adapters/detectors.generated.json";
 export default defineContentScript({
   matches: ["https://*/*"],
@@ -76,7 +77,13 @@ export default defineContentScript({
   allFrames: true,
   runAt: "document_idle",
   main() {
-    watchForReader(detectors, name => { void toWorker({ kind: "reader-detected", name }); });
+    // A refusal from a worker of another build reloads the extension once
+    // (runtime/worker-build.ts) and this page gets its reader after it.
+    watchForReader(detectors, name => {
+      void toWorker({ kind: "reader-detected", name }).then(reply => {
+        if (!reply?.ok && !reply?.stale) void checkWorker(toWorker);
+      });
+    });
   },
 });
 `);

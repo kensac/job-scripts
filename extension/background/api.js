@@ -19,6 +19,12 @@ export const UNCONNECTED = { ok: false, status: 0, unconnected: true, error: "no
 // expired), or {ok: false, signin} when a preset install's session ended.
 // `conn` is the connection; a caller that recorded work against one
 // instance passes that one.
+//
+// A message is an API call only when it names a path and no kind. Any other
+// message the worker does not route is from a content script of another
+// build, and must not reach the instance as a request for "undefined".
+export const isApiCall = (msg) => !!msg && msg.kind === undefined && typeof msg.path === "string";
+
 export async function call({ path, method = "GET", body = undefined }, conn) {
   if (!conn) return UNCONNECTED;
   const binary = body instanceof Uint8Array;
