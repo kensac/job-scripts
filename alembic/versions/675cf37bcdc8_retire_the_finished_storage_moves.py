@@ -1,7 +1,7 @@
 """retire the finished storage moves
 
 Revision ID: 675cf37bcdc8
-Revises: ad67618d282e
+Revises: f9c14805d54d
 Create Date: 2026-12-06
 
 Three tasks moved data written before its current shape: page text and
@@ -29,7 +29,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "675cf37bcdc8"
-down_revision: str | None = "ad67618d282e"
+down_revision: str | None = "f9c14805d54d"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
