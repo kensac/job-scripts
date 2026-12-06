@@ -1,0 +1,63 @@
+{
+  "system": "jobvite",
+  "label": "Jobvite",
+  "pages": [
+    "https://jobs.jobvite.com/*/job/*"
+  ],
+  "form": "body.jv-page-apply",
+  "apply": "a.jv-button-apply",
+  "facts": [
+    {
+      "fact": "resume",
+      "control": "#file-input-0",
+      "shown": "#attachResume .jv-file-list .jv-file > span[tabindex]"
+    },
+    {
+      "fact": "first_name",
+      "control": "input[autocomplete=\"given-name\"]"
+    },
+    {
+      "fact": "last_name",
+      "control": "input[autocomplete=\"family-name\"]"
+    },
+    {
+      "fact": "email",
+      "control": "input[autocomplete=\"email\"]"
+    },
+    {
+      "fact": "phone",
+      "control": "input[autocomplete=\"tel\"]"
+    },
+    {
+      "fact": "address",
+      "control": "input[autocomplete=\"address-line1\"]"
+    },
+    {
+      "fact": "city",
+      "control": "input[autocomplete=\"address-level2\"]"
+    },
+    {
+      "fact": "state",
+      "control": "select[autocomplete=\"address-level1\"]"
+    },
+    {
+      "fact": "postal_code",
+      "control": "input[autocomplete=\"postal-code\"]"
+    },
+    {
+      "fact": "country",
+      "control": "select[autocomplete=\"country-name\"]"
+    }
+  ],
+  "questions": [
+    {
+      "box": "[ng-form=\"inputForm\"]",
+      "label": "label.jv-form-field-label, legend.jv-form-field-legend",
+      "control": ".jv-form-field-control input:not([type=\"radio\"]):not([type=\"checkbox\"]), .jv-form-field-control select, .jv-form-field-control textarea",
+      "choices": "fieldset.jv-input-group input[type=\"radio\"], fieldset.jv-input-group input[type=\"checkbox\"]",
+      "required": ".jv-required-label"
+    }
+  ],
+  "next": "button[ng-click=\"nextStep()\"]",
+  "submit": "button[type=\"submit\"][aria-label=\"Send Application\"]"
+}
