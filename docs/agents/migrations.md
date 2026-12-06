@@ -20,17 +20,17 @@ so.** Omitting it produces a drift failure in CI's autogenerate check.
 A non-additive migration and any change to the task-claim, heartbeat or reaper
 contract must be announced before it merges, not after.
 
-**A migration that can refuse to apply must not reach the fleet unattended.**
-Merges reach the fleet through Renovate: it opens a PR in each host repo for
-the new image and automerges, so a migration lands on Renovate's cadence with
-nobody watching. The api and every worker run `upgrade head` at startup, so a
-preflight that raises (a uniqueness constraint whose data check fails, a
-`RAISE EXCEPTION` on ambiguous rows) is seven containers refusing to start
-across six hosts, found by whoever notices the board is down. Before merging
-such a migration, check the condition against production yourself and say the
-result in the PR; if it could plausibly raise, or the migration is not
-additive, ask the deployment owner for an explicit roll and restore the
-job-scripts opt-out in the host repos' `renovate.json` for that one release.
+**A migration that can refuse to apply must not reach a deployment
+unattended.** A deployment may take new images automatically, so a migration
+can land on its automation's cadence with nobody watching. The api and every
+worker run `upgrade head` at startup, so a preflight that raises (a
+uniqueness constraint whose data check fails, a `RAISE EXCEPTION` on
+ambiguous rows) is every container refusing to start on every host, found by
+whoever notices the board is down. Before merging such a migration, check the
+condition against production yourself and say the result in the PR; if it
+could plausibly raise, or the migration is not additive, ask the deployment
+owner to roll that release by hand, watching it, rather than letting their
+automation take it.
 
 **Parallel work produces two heads from one parent.** Each branch is green
 against its own parent, and `upgrade head` fails only once both are on main.
