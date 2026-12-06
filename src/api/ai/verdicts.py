@@ -400,11 +400,14 @@ async def refresh_content(
     job_title: str = "",
     context: str = "manual",
     scrape_sem: asyncio.Semaphore | None = None,
+    on_deferred: Callable[[], None] | None = None,
 ) -> tuple[str | None, str | None]:
     """refresh_page, for a caller that keeps no answer pointing at the fetch
     and wants the posting's text: None when the page that came back is not
     the posting's own (Page.own), as when nothing came back."""
-    page, closure = await refresh_page(url, company, job_title, context, scrape_sem)
+    page, closure = await refresh_page(
+        url, company, job_title, context, scrape_sem, on_deferred=on_deferred
+    )
     return (page.text if page and page.own else None), closure
 
 
@@ -414,9 +417,17 @@ async def refresh_page(
     job_title: str = "",
     context: str = "manual",
     scrape_sem: asyncio.Semaphore | None = None,
+    on_deferred: Callable[[], None] | None = None,
 ) -> tuple[Page | None, str | None]:
     """Re-fetches a posting and returns fresh text, or None when the posting is
-    gone. A 'recheck' that reuses cached text can only ever re-run the model
+    gone.
+
+    Every request to a board host takes this address's slot for it
+    (api.hosts.take_read), from the budget the pulls take theirs from, and
+    an open slot goes to a pull waiting on the host first. A read that gets
+    no slot does not ask the host: it returns (None, None), writes nothing,
+    and calls `on_deferred`, so the next pass tries again, as a read the
+    fetch_host_limits allowance defers does. A 'recheck' that reuses cached text can only ever re-run the model
     over the page as it looked before it closed. It cannot discover a closure,
     which is the one thing a recheck is usually asked to do.
 
@@ -433,6 +444,8 @@ async def refresh_page(
     from core.fetching import ats
 
     ats_url, listings_url = _board_read_target(url)
+    if not await _read_slot(ats_url, on_deferred):
+        return None, None
     ats_res = await (
         asyncio.to_thread(ats.resolve_listed, url, listings_url)
         if listings_url
@@ -441,9 +454,7 @@ async def refresh_page(
     if ats_res.status is ats.Status.REFUSED:
         # Too many from this address: the browser would ask the same host
         # again. The host's gap widens for the listing pulls too, and the
-        # read is deferred like host_paced below. The read took no slot, so
-        # a refusal while the address is already held off changes nothing
-        # (api.hosts.refused).
+        # read is deferred like host_paced below.
         await asyncio.to_thread(hosts.refused, pace_key(ats_url))
         return None, None
     if ats_res.status is ats.Status.GONE:
@@ -485,8 +496,25 @@ async def refresh_page(
         # again once the host's hour has room. Writing 'failed' here would
         # park the posting (fetch_parked_sql) and count toward giving up on
         # it, for a host that only asked to be fed slowly.
+        if on_deferred is not None:
+            on_deferred()
+        return None, None
+    # The page itself, when it is on another host than the board's reader,
+    # takes that host's slot too.
+    if pace_key(url) != pace_key(ats_url) and not await _read_slot(url, on_deferred):
         return None, None
     return await _fetch_page_itself(url, listings_url, context, scrape_sem), None
+
+
+async def _read_slot(url: str, on_deferred: Callable[[], None] | None) -> bool:
+    """Whether this address may ask `url`'s host now (api.hosts.take_read);
+    `on_deferred` is called when it may not."""
+    if await asyncio.to_thread(hosts.take_read, pace_key(url)) is None:
+        return True
+    metrics.SCRAPES.labels("host_held").inc()
+    if on_deferred is not None:
+        on_deferred()
+    return False
 
 
 def _board_read_target(url: str) -> tuple[str, str | None]:
