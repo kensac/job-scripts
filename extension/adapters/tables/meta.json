@@ -1,0 +1,112 @@
+{
+  "system": "meta",
+  "label": "Meta",
+  "pages": ["https://*.facebookcareers.com/*", "https://*.metacareers.com/*"],
+  "facts": [
+    { "fact": "full_name", "control": "input[type=\"text\"][name=\"candidateName\"]" },
+    { "fact": "first_name", "control": "div[id=\"JobApplicationForm_firstName\"] ~ label input[type=\"text\"]" },
+    { "fact": "last_name", "control": "div[id=\"JobApplicationForm_lastName\"] ~ label input[type=\"text\"]" },
+    {
+      "fact": "location",
+      "control": "div[id=\"JobApplicationForm_locationCity\"] ~ div button[role=\"combobox\"]",
+      "picker": { "option": "li[role=\"option\"]" }
+    },
+    {
+      "fact": "location",
+      "control": "input[type=\"text\"][placeholder=\"Location\"]",
+      "picker": { "option": "div[class*=\"uiContextualLayerPositioner\"]:not([class*=\"hidden_elem\"]) li", "search": true }
+    },
+    { "fact": "email", "control": "input[type=\"text\"][name=\"candidateEmail\"], div[id=\"JobApplicationForm_email\"] ~ label input[type=\"text\"]" },
+    { "fact": "phone", "control": "input[type=\"text\"][name=\"candidatePhone\"]" },
+    {
+      "fact": "phone_country",
+      "control": "div[id=\"JobApplicationForm_phoneNumber\"] ~ div button[role=\"combobox\"]",
+      "picker": { "option": "ul[role=\"listbox\"] > li[role=\"option\"]:has(div)" }
+    },
+    { "fact": "phone_digits", "control": "div[id=\"JobApplicationForm_phoneNumber\"] ~ div input[type=\"text\"]" },
+    { "fact": "resume", "control": "div[id=\"fileUploader\"] input[type=\"file\"], input[type=\"file\"][accept*=\"pdf\"]" },
+    { "fact": "linkedin", "control": "div[id=\"JobApplicationForm_website\"] ~ label input[type=\"text\"]" },
+    {
+      "fact": "gender",
+      "choices": "div[class*=\"candidateGender\"] input[type=\"radio\"], div[role=\"radiogroup\"]:has(span:has-text(\"gender\")) input[type=\"radio\"]"
+    },
+    {
+      "fact": "ethnicity",
+      "choices": "div[class*=\"candidateRaceEthnicities\"] input[type=\"radio\"]:has(~ span), div[role=\"radiogroup\"]:has(span:has-text(\"ethnicity\")) input[type=\"radio\"]"
+    },
+    {
+      "fact": "veteran",
+      "choices": "div[class*=\"veteranStatus\"] input[type=\"radio\"], div[role=\"radiogroup\"]:has(span:has-text(\"veteran\")) input[type=\"radio\"]"
+    },
+    {
+      "fact": "disability",
+      "choices": "div[class*=\"disabilityStatus\"] input[type=\"radio\"], div[role=\"radiogroup\"]:has(label:has-text(\"disability\")) input[type=\"radio\"]"
+    },
+    { "fact": "work_authorized", "choices": "div[class*=\"workEligibleUS\"] input[type=\"radio\"]" },
+    { "fact": "needs_sponsorship", "choices": "div[class*=\"requiresSponsorship\"] input[type=\"radio\"]" }
+  ],
+  "entries": [
+    {
+      "fact": "education",
+      "list": "div:has(> div[id^=\"college\"])",
+      "add": "button:has-text(\"add another degree\")",
+      "fields": {
+        "school": {
+          "control": "input[placeholder=\"College/University Name\"]",
+          "picker": { "option": "div[class*=\"uiContextualLayerPositioner\"]:not([class*=\"hidden_elem\"]) li", "search": true }
+        },
+        "degree": "select:has(> option[label=\"Degree\"])",
+        "field": "input[placeholder=\"Concentration\"]"
+      }
+    },
+    {
+      "fact": "experience",
+      "list": "div:has(> div[id^=\"workEmployerNames[\"][id$=\"]\"])",
+      "add": "button:has-text(\"add another job\")",
+      "fields": {
+        "company": "input[placeholder=\"Employer Name\"]",
+        "title": "input[placeholder=\"Position\"]",
+        "location": {
+          "control": "input[type=\"text\"][placeholder=\"Location\"]",
+          "picker": { "option": "div[class*=\"uiContextualLayerPositioner\"]:not([class*=\"hidden_elem\"]) li", "search": true }
+        },
+        "current": "input[type=\"checkbox\"][label=\"I currently work here\"]",
+        "start": { "control": "input[placeholder=\"Start (MM/YYYY)\"]", "date": "MM/YYYY" },
+        "end": { "control": "input[placeholder=\"End (MM/YYYY)\"]", "date": "MM/YYYY" },
+        "description": "textarea[name^=\"workDescriptions\"]"
+      }
+    }
+  ],
+  "questions": [
+    { "box": "div[class*=\"_9bb6\"]", "label": "span[class*=\"_9eh8\"]", "control": "select" },
+    { "box": "div[class*=\"_9bb6\"]", "label": "span[class*=\"_9eh8\"]", "choices": "input[type=\"radio\"], input[type=\"checkbox\"]" },
+    {
+      "box": "div[class*=\"_9bb6\"]",
+      "label": "span[class*=\"_9eh8\"]",
+      "control": "textarea, input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"password\"])"
+    },
+    {
+      "box": "label:has(div[data-sscoverage-ignore=\"true\"]):has(input), label:has(div[data-sscoverage-ignore=\"true\"]):has(textarea)",
+      "label": "div[data-sscoverage-ignore=\"true\"]",
+      "control": "textarea, input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"password\"]):not([type=\"file\"])"
+    },
+    {
+      "box": "div[role=\"radiogroup\"]:has(input[type=\"radio\"])",
+      "label": ":scope > div[data-sscoverage-ignore=\"true\"]",
+      "choices": "input[type=\"radio\"]"
+    },
+    {
+      "box": "div:has(> span):has(> div div[role=\"list\"] input[type=\"checkbox\"])",
+      "label": ":scope > span",
+      "choices": "div[role=\"list\"] input[type=\"checkbox\"]"
+    },
+    {
+      "box": "div:has(> label[for]):has(button[role=\"combobox\"])",
+      "label": ":scope > label[for]",
+      "control": "button[role=\"combobox\"]",
+      "picker": { "option": "li[role=\"option\"]" }
+    }
+  ],
+  "submit": "button[id=\"appSubmitButton\"], div[role=\"button\"]:has-text(\"submit\")",
+  "done": ["div[class*=\"JobApplicationResponse__success\"]"]
+}

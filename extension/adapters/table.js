@@ -350,18 +350,38 @@ export function createTableAdapter(table, context) {
     return "text";
   }
   const entryLists = () => (table.entries || []).flatMap((e) => selectAll(e.list, root() || document));
+  // A choice's words: the table's label for it, else its own aria-label,
+  // label attribute or <label>, else its value.
+  const choiceText = (c, selector) =>
+    clean((selector && textOf(selectFirst(selector, c.closest("label") || c.parentElement || c, true))) || c.getAttribute("aria-label") || c.getAttribute("label") || textOf(c.labels?.[0]) || c.value);
+  // An entry field's controls: one, or several that each take a part (a
+  // month list and a year box).
+  const fieldSpecs = (spec) => (Array.isArray(spec) ? spec : [spec]);
+  const controlOf = (spec) => (typeof spec === "string" ? spec : spec.control);
 
   function factFields(scope) {
     const out = [];
     const keys = new Set();
     for (const spec of table.facts) {
-      const el = selectFirst(spec.control, scope, spec.fact === "resume");
-      if (!el) continue;
       // A fact with two controls (an email and its confirmation) keys the
       // second apart.
-      let key = `fact:${spec.fact}`;
-      for (let n = 2; keys.has(key); n++) key = `fact:${spec.fact}:${n}`;
-      keys.add(key);
+      const keyFor = () => {
+        let key = `fact:${spec.fact}`;
+        for (let n = 2; keys.has(key); n++) key = `fact:${spec.fact}:${n}`;
+        keys.add(key);
+        return key;
+      };
+      if (spec.choices) {
+        const choices = selectAll(spec.choices, scope);
+        if (!choices.length) continue;
+        const listed = choices.map((c) => ({ el: c, text: choiceText(c, spec.choice_label) }));
+        const kind = choices[0].type === "checkbox" && choices.length > 1 ? "multiselect" : "select";
+        out.push({ key: keyFor(), label: spec.fact.replace(/_/g, " "), kind, required: choices.some(required), options: listed.map((c) => c.text), fact: spec.fact, _el: null, _choices: listed });
+        continue;
+      }
+      const el = selectFirst(spec.control, scope, spec.fact === "resume");
+      if (!el) continue;
+      const key = keyFor();
       const kind = spec.picker ? "select" : controlKind(el, spec.fact);
       // The resume's control is often a drop zone named by its prompt
       // ("Choose a file or drop it here", SmartRecruiters): the table says
@@ -400,7 +420,6 @@ export function createTableAdapter(table, context) {
         const label = clean(textOf(selectFirst(spec.label, box, true)));
         if (!label) continue;
         taken.add(anchor);
-        const choiceText = (c) => clean((spec.choice_label && textOf(selectFirst(spec.choice_label, c.closest("label") || c.parentElement || c, true))) || c.getAttribute("aria-label") || c.getAttribute("label") || c.value);
         let kind = el ? controlKind(el) : choices[0].type === "checkbox" && choices.length > 1 ? "multiselect" : "select";
         if (spec.picker && el) kind = "select";
         out.push({
@@ -408,10 +427,10 @@ export function createTableAdapter(table, context) {
           label,
           kind,
           required: (el ? required(el) : choices.some(required)) || (!!spec.required && (matches(box, spec.required) || !!selectFirst(spec.required, box, true))),
-          options: el?.tagName === "SELECT" ? [...el.options].filter((o) => o.value !== "").map((o) => clean(o.text)) : choices.map(choiceText),
+          options: el?.tagName === "SELECT" ? [...el.options].filter((o) => o.value !== "").map((o) => clean(o.text)) : choices.map((c) => choiceText(c, spec.choice_label)),
           _el: el,
           _box: box,
-          _choices: choices.map((c) => ({ el: c, text: choiceText(c) })),
+          _choices: choices.map((c) => ({ el: c, text: choiceText(c, spec.choice_label) })),
           _picker: spec.picker && el ? spec.picker : null,
         });
       }
@@ -423,7 +442,7 @@ export function createTableAdapter(table, context) {
   // later page of the form may hold only questions.
   const formShown = () => {
     const scope = root();
-    return !!scope && (table.facts.some((f) => selectFirst(f.control, scope)) || (table.questions || []).some((q) => selectAll(q.box, scope).some(visible)));
+    return !!scope && (table.facts.some((f) => selectFirst(f.control || f.choices, scope)) || (table.questions || []).some((q) => selectAll(q.box, scope).some(visible)));
   };
   async function openForm() {
     const opener = table.open ? selectFirst(table.open, document) : null;
@@ -438,7 +457,7 @@ export function createTableAdapter(table, context) {
     const scope = root();
     if (!scope) return [];
     const facts = factFields(scope);
-    const fields = [...facts, ...questionFields(scope, new Set(facts.map((f) => f._el).filter(Boolean)))];
+    const fields = [...facts, ...questionFields(scope, new Set(facts.flatMap((f) => [f._el, ...(f._choices || []).map((c) => c.el)]).filter(Boolean)))];
     const at = (f) => f._el || f._box || f._choices?.[0]?.el;
     return fields.sort((a, b) => {
       const x = at(a);
@@ -480,7 +499,7 @@ export function createTableAdapter(table, context) {
   // keeps it.
   async function fillEntries(field) {
     const spec = field._entry;
-    const controls = Object.values(spec.fields).map((c) => (typeof c === "string" ? c : c.control));
+    const controls = Object.values(spec.fields).flatMap(fieldSpecs).map(controlOf);
     const editable = (entry) => controls.some((c) => selectFirst(c, entry, true));
     const rows = (context.profile[spec.fact] || []).filter((row) => row && (row.school || row.company));
     const used = new Set();
@@ -500,12 +519,14 @@ export function createTableAdapter(table, context) {
         if (!(await until(operation, () => !!(entry = selectAll(spec.list, scope).find((e) => !before.has(e))), ENTRY_WAIT_MS))) break;
       }
       used.add(entry);
-      for (const [key, control] of Object.entries(spec.fields)) {
-        const value = rowValue(key, row, control);
-        if (value === null) continue;
-        const el = selectFirst(typeof control === "string" ? control : control.control, entry, true);
-        if (!el || ((el.tagName === "INPUT" || el.tagName === "TEXTAREA") && el.type !== "checkbox" && el.value)) continue;
-        wrote = (await put({ kind: "text", _picker: typeof control === "string" ? null : control.picker || null }, el, value, null)) || wrote;
+      for (const [key, specs] of Object.entries(spec.fields)) {
+        for (const control of fieldSpecs(specs)) {
+          const value = rowValue(key, row, control);
+          if (value === null) continue;
+          const el = selectFirst(controlOf(control), entry, true);
+          if (!el || ((el.tagName === "INPUT" || el.tagName === "TEXTAREA") && el.type !== "checkbox" && el.value)) continue;
+          wrote = (await put({ kind: "text", _picker: typeof control === "string" ? null : control.picker || null }, el, value, null)) || wrote;
+        }
       }
       if (spec.save) {
         const save = selectFirst(spec.save, entry);
