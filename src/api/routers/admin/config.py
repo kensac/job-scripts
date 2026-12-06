@@ -32,6 +32,9 @@ class Tunable(BaseModel):
     choices: list[str]
     # Shown only in fleet mode; the page may file these apart.
     fleet: bool
+    # "advanced" for a key that tunes how much work a cycle does or how spend
+    # is routed; the page files those apart (api.config_types.ConfigKey.tier).
+    tier: Literal["basic", "advanced"]
 
 
 class Tunables(BaseModel):
@@ -71,6 +74,7 @@ def get_config(user: AuthedUser = Depends(require_admin)) -> Tunables:
                 help=spec.help,
                 choices=list(spec.choices),
                 fleet=spec.fleet,
+                tier=spec.tier,
             )
             for key, spec in shown.items()
         },
