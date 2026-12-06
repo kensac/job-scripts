@@ -2,19 +2,21 @@
 
 # Job Scripts
 
-**A self-hosted job search tracker. Every job board you care about in one
-place, narrowed by AI to the roles you want, with your applications tracked
-from your inbox.**
+**A job search tracker. Every job board you care about in one place,
+narrowed by AI to the roles you want, with your applications tracked from
+your inbox.**
+
+**[Use it at jobs.kanishksachdev.com](https://jobs.kanishksachdev.com)**
 
 [![CI](https://github.com/kensac/job-scripts/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kensac/job-scripts/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Docs](https://img.shields.io/badge/docs-self--hosting-informational.svg)](docs/self-hosting.md)
+[![Docs](https://img.shields.io/badge/docs-architecture-informational.svg)](docs/architecture.md)
 [![Container image](https://img.shields.io/badge/image-ghcr.io-2496ED.svg?logo=docker&logoColor=white)](https://github.com/kensac/job-scripts/pkgs/container/job-scripts)
 
-[Quick start](#quick-start) ·
-[Self-hosting guide](docs/self-hosting.md) ·
+[Use it](https://jobs.kanishksachdev.com) ·
 [How it works](docs/architecture.md) ·
-[Contributing](CONTRIBUTING.md)
+[Contributing](CONTRIBUTING.md) ·
+[Running your own](#running-your-own)
 
 </div>
 
@@ -36,8 +38,10 @@ of what is left. It reads your job mail to see what you applied to and where
 each application stands. A browser extension fills application forms from
 your profile, and you check and submit them yourself.
 
-It runs on your own machine or server, for you alone or for a group of
-people, and it uses your own model provider keys.
+The way to use it is the hosted version at
+[jobs.kanishksachdev.com](https://jobs.kanishksachdev.com). The project is
+open source and built in public: all the code is here, and if you would
+rather run your own copy you can ([Running your own](#running-your-own)).
 
 ## Features
 
@@ -83,9 +87,10 @@ people, and it uses your own model provider keys.
   </tr>
 </table>
 
-## Quick start
+## Running your own
 
-One machine with Docker (Compose 2.24 or newer) and a model provider key:
+You don't need to: the hosted version is the one to use. If you want your
+own copy anyway, it needs one machine with Docker (Compose 2.24 or newer) and a model provider key:
 
 ```bash
 mkdir jobscripts && cd jobscripts
@@ -98,7 +103,7 @@ docker compose pull && docker compose up -d
 ```
 
 Then open http://localhost:3000 and create an account. The first account is
-the administrator. A new instance reads no job boards until one is added:
+the administrator of your copy. A new instance reads no job boards until one is added:
 the setup page at `/admin/setup` adds a starter catalog of well-known
 employers' boards in one step ([First run](docs/self-hosting.md#first-run)).
 Subscribe to the boards you want, and your board fills as the checks run.
