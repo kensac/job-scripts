@@ -4,9 +4,8 @@
 
 Compares the tag with the newest earlier release. The notes open with what
 an instance owner must know before upgrading: the database migrations the
-new release runs at start, and the settings added or removed in the two
-files that list them (.env.example for every variable the code reads,
-example.env for the compose install). The changes follow, one line per
+new release runs at start, and the settings added or removed in
+example.env, which lists them. The changes follow, one line per
 pull request, grouped by its changelog label with breaking changes first.
 
 The changes come from history, not from GitHub's merged pull requests: the
@@ -32,6 +31,8 @@ from collections.abc import Callable
 
 _RELEASE = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 _SETTING = re.compile(r"^#?\s*([A-Z][A-Z0-9_]*)=", re.M)
+# Releases before the two files merged listed every variable the code reads
+# in .env.example too; a file missing at a ref is skipped.
 SETTING_FILES = (".env.example", "example.env")
 _PULL = re.compile(r"\(#(\d+)\)$")
 

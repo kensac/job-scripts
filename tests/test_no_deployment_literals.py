@@ -4,7 +4,7 @@ Job Scripts is a product any instance runs; one deployment's domain, identity
 provider objects or people are that deployment's configuration, not values
 in the code (#1836). This scans the tracked files that build and run the
 application for the values one deployment has left in it before, the way
-`tests/test_env_example.py` keeps `.env.example` honest.
+`tests/test_env_example.py` keeps `example.env` honest.
 
 It also looks in comments, docstrings and test data for the owner's name and
 the reference deployment's host names: a measurement keeps its context as a
@@ -103,7 +103,7 @@ def test_no_file_names_a_deployment():
     ]
     assert not found, (
         "a deployment's value is in the code; read it from configuration "
-        "(see .env.example) instead:\n" + "\n".join(found)
+        "(see example.env) instead:\n" + "\n".join(found)
     )
 
 

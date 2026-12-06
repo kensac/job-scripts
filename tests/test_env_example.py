@@ -1,4 +1,5 @@
-"""`.env.example` lists exactly the environment variables the code reads.
+"""`example.env` lists exactly the environment variables the code reads, and
+the ones docker-compose.yml reads itself.
 
 A template was deleted once (#505) because it drifted from the code and named
 variables nothing read. This keeps the second copy honest both ways: a
@@ -34,7 +35,7 @@ def _read() -> set[str]:
 
 
 def _listed() -> set[str]:
-    text = (ROOT / ".env.example").read_text()
+    text = (ROOT / "example.env").read_text()
     return set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]*)=", text, re.M))
 
 
@@ -43,4 +44,7 @@ def test_every_variable_the_code_reads_is_listed():
 
 
 def test_every_listed_variable_is_read():
-    assert _listed() - _read() - READ_ELSEWHERE == set()
+    from tests.test_compose_settings import COMPOSE_OWN, compose_reads
+
+    unread = _listed() - _read() - READ_ELSEWHERE - compose_reads() - COMPOSE_OWN
+    assert unread == set()
