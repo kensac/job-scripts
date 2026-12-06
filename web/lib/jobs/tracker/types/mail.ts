@@ -185,8 +185,8 @@ export interface ResolveResult {
  * `superseded_by` present means this answer was later overturned, and BOTH
  * are shown, because a decision that vanishes when reversed takes the
  * evidence that the rule was wrong with it. `by` is "you" or
- * "administrator", the latter being the admin correcting a
- * friends-and-family mailbox, which is deliberately visible to the owner.
+ * "administrator", the latter being an administrator correcting another
+ * user's mailbox, which is deliberately visible to that user.
  */
 export interface ResolveDecision {
   id: string

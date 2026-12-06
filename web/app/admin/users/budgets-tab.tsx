@@ -26,7 +26,7 @@ interface GroupBudget {
 }
 
 /**
- * Owner-key access by Authentik group: which groups may spend the owner's
+ * Owner-key access by group: which groups may spend the owner's
  * OpenAI key and how many tokens per week. Empty budget = unlimited;
  * deleting a row removes the group's owner-key access entirely (its members
  * fall back to bring-your-own-key). Changes apply on the next bootstrap.
@@ -318,8 +318,8 @@ export function BudgetsTab() {
 
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--x-hair)] pt-3">
         <Input
-          aria-label="Authentik group name"
-          placeholder="authentik group name"
+          aria-label="Group name"
+          placeholder="group name"
           className="w-56 font-mono"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}

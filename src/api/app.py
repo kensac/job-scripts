@@ -146,10 +146,10 @@ app = FastAPI(
     lifespan=_lifespan,
 )
 # Compressed at the origin because the leg that pays for size is the one from
-# this host in Nuremberg to the Cloudflare edge beside Vercel in Virginia,
-# which Cloudflare's own compression does not cover. /v1/sources is 1.1 MB of
-# JSON and 165 KB gzipped; over that distance 1.1 MB took 710 ms more than an
-# empty reply and 150 KB took 340 ms (2026-11-01). A stored PDF is already
+# the API to a frontend proxy far from it, which compression at a CDN edge
+# beside that proxy does not cover. /v1/sources is 1.1 MB of JSON and 165 KB
+# gzipped; from central Europe to the US east coast 1.1 MB took 710 ms more
+# than an empty reply and 150 KB took 340 ms (2026-11-01). A stored PDF is already
 # compressed and streams with its Content-Length, which gzip would drop.
 app.add_middleware(
     GZipMiddleware, exclude_content_types=(*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/pdf")

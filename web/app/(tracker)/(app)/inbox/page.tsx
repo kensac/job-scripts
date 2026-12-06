@@ -528,8 +528,8 @@ function DecidedTab({
                   </span>
                 </Td>
                 <Td nowrap className="py-2 text-[var(--x-slate)]">
-                  {/* The admin corrects friends-and-family mailboxes, and
-                        the owner is deliberately told when that happened.
+                  {/* An administrator may correct another user's mailbox,
+                        and that user is deliberately told when it happened.
                         The article follows the word: "by an owner" was the
                         template asserting grammar the value broke. */}
                   {d.by === 'you'

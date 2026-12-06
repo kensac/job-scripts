@@ -14,9 +14,11 @@ import type { AdminInvite } from '@/app/admin/lib/api'
 import { BASE_PATH } from '@/lib/base-path'
 
 /**
- * Email-only onboarding: create a single-use Authentik invite, list the
- * pending ones, revoke with a two-step confirm. Quietly inert until the
- * invite env is configured server-side.
+ * Invite by email: create a single-use sign-up link for one address, list
+ * the outstanding ones, revoke with a two-step confirm. The API makes the
+ * link itself, or through the identity provider the instance enrolls people
+ * with when one is configured; either answers the same shapes. Inert while
+ * the API reports invites as not configured.
  */
 export function InvitesPanel() {
   const [invites, setInvites] = useState<AdminInvite[] | null>(null)
@@ -102,13 +104,13 @@ export function InvitesPanel() {
     <Panel className="mt-4">
       <PanelHead title="Invite a user" />
       <Prose className="mt-1 text-xs">
-        Sends a single-use sign-up link (valid 7 days); the invitee picks their
-        own username and password during enrollment.
+        Sends a single-use sign-up link (valid 7 days) for that address; the
+        invitee creates their account with it.
       </Prose>
       {!configured && invites !== null && (
         <Prose className="mt-2 text-xs text-[var(--x-ash)]">
-          Invites are not configured yet; this panel goes live once the
-          Authentik invite token lands. Nothing to do here.
+          Invites are off: the API has no public address to put in a link. Set
+          JOBTRACKER_PUBLIC_URL on the API to turn them on.
         </Prose>
       )}
       {loadFailed && invites === null && (

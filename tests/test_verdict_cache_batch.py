@@ -1,8 +1,8 @@
 """The verdict-cache check is one query per run, with the per-job answers.
 
-Task 5834132 (run_managed_board_batch, 23,394 candidates) spent hours on the
-`oci` worker asking this once per candidate, about three round trips each at
-~103 ms (pg_stat_activity, 2026-10-04). The same loop costs a minute or two on
+Task 5834132 (run_managed_board_batch, 23,394 candidates) spent hours on a
+worker far from the database asking this once per candidate, about three
+round trips each at ~103 ms (pg_stat_activity, 2026-10-04). The same loop costs a minute or two on
 a host beside the database, which is why it was invisible until a far worker
 took the task.
 """

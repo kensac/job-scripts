@@ -188,9 +188,9 @@ export interface AdminInvite {
 }
 
 /**
- * Email-only onboarding via Authentik invitations. Degrades gracefully:
- * until the invite env lands, list answers configured:false and the
- * mutations 503 INVITES_NOT_CONFIGURED.
+ * Invitations by email, built in or through the instance's identity provider
+ * when one is configured. While neither can make a link, list answers
+ * configured:false and create refuses 503 INVITES_NOT_CONFIGURED.
  */
 export async function listInvites(): Promise<{
   rows: AdminInvite[]

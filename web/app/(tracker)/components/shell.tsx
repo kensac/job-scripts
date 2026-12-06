@@ -141,7 +141,7 @@ interface TrackerContextValue {
   grants: Grants | null
   /** The API's numeric user id (drives the realtime user channel). */
   userId: number | null
-  /** The viewer is an infra-admin (from the session's groups, decided
+  /** The viewer is an administrator (as the API's session says, read
    *  server-side in the layout). The API relaxes a few limits for admins,
    *  the posting-age cap among them, and the pages say the right limit. */
   isAdmin: boolean
