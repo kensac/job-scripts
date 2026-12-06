@@ -1,0 +1,295 @@
+"""OpenID Connect providers the instance owner configures, and the
+authorization code flow with PKCE against them.
+
+Configuration is environment, not app_config: each provider carries a client
+secret, and secrets stay in the host's environment
+(docs/agents/config-registry.md); keeping a provider's other fields beside
+its secret keeps one provider in one place. `JOBTRACKER_OIDC_PROVIDERS` lists
+provider ids; for an id `acme`, `JOBTRACKER_OIDC_ACME_` prefixes:
+
+- `ISSUER`, `CLIENT_ID`, `CLIENT_SECRET` (or `CLIENT_SECRET_FILE`): required. The issuer's discovery
+  document (`/.well-known/openid-configuration`) supplies the endpoints.
+- `NAME`: the button's label, default the id.
+- `SCOPES`: default `openid email profile`.
+- `GROUPS_CLAIM`: a claim holding the person's groups. When set and present
+  in the ID token, the person's stored groups are replaced by it at every
+  sign-in; otherwise an administrator edits them.
+- `ADMIN_GROUP`: a value of the groups claim that makes the person an
+  administrator; without it at a sign-in, they are not one.
+- `USER_GROUP`: a value of the groups claim a person needs to sign in at all.
+  Holding it also admits a new person while signups are closed.
+- `PROXY_SUBJECTS`: `true` when this provider issues the same `sub` the
+  trusted proxy forwards as `X-User-Sub` (the same identity provider and
+  subject mode). A person the proxy created is then found by that subject.
+
+An identity is the issuer and the `sub` claim. An email address never links
+an identity to an existing account.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import logging
+import os
+import secrets
+import time
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+import jwt
+
+from core.env import comma_list, env_list
+
+logger = logging.getLogger(__name__)
+
+# The algorithms an ID token may be signed with. RS256 is the one every
+# provider must support (OpenID Connect Core 15.1); the others are the
+# asymmetric ones discovery documents commonly list. Never "none" or HMAC,
+# which would let the client secret or nothing at all sign a token.
+_ALGORITHMS = ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "EdDSA")
+
+# A discovery document and its keys change when the provider rotates keys,
+# which providers announce days ahead; an hour keeps a restart unnecessary.
+_DISCOVERY_SECONDS = 3600
+_HTTP_TIMEOUT_SECONDS = 15
+
+
+class ProviderError(Exception):
+    """The provider answered something a sign-in cannot be built on."""
+
+
+@dataclass(frozen=True)
+class Provider:
+    id: str
+    name: str
+    issuer: str
+    client_id: str
+    client_secret: str
+    scopes: str
+    groups_claim: str
+    admin_group: str
+    user_group: str
+    proxy_subjects: bool
+
+
+def _env(provider_id: str, field: str, default: str = "") -> str:
+    return os.environ.get(f"JOBTRACKER_OIDC_{provider_id.upper()}_{field}", default).strip()
+
+
+def _secret(provider_id: str) -> str:
+    """The client secret, or the content of the file `CLIENT_SECRET_FILE`
+    names (a mounted secret), as core.secret_env reads the fixed secrets."""
+    value = _env(provider_id, "CLIENT_SECRET")
+    path = _env(provider_id, "CLIENT_SECRET_FILE")
+    if value or not path:
+        return value
+    with open(path, encoding="utf-8") as f:
+        return f.read().strip()
+
+
+def _load() -> dict[str, Provider]:
+    found: dict[str, Provider] = {}
+    for provider_id in (listed.lower() for listed in env_list("JOBTRACKER_OIDC_PROVIDERS")):
+        issuer = _env(provider_id, "ISSUER").rstrip("/")
+        client_id = _env(provider_id, "CLIENT_ID")
+        try:
+            client_secret = _secret(provider_id)
+        except OSError:
+            logger.exception("OIDC provider %s: CLIENT_SECRET_FILE unreadable", provider_id)
+            continue
+        if not (issuer and client_id and client_secret):
+            # Loud, not fatal: the other providers and passwords still work.
+            logger.error(
+                "OIDC provider %s is listed without ISSUER, CLIENT_ID and CLIENT_SECRET; "
+                "it is not offered",
+                provider_id,
+            )
+            continue
+        found[provider_id] = Provider(
+            id=provider_id,
+            name=_env(provider_id, "NAME") or provider_id,
+            issuer=issuer,
+            client_id=client_id,
+            client_secret=client_secret,
+            scopes=" ".join(_env(provider_id, "SCOPES").replace(",", " ").split())
+            or "openid email profile",
+            groups_claim=_env(provider_id, "GROUPS_CLAIM"),
+            admin_group=_env(provider_id, "ADMIN_GROUP"),
+            user_group=_env(provider_id, "USER_GROUP"),
+            proxy_subjects=_env(provider_id, "PROXY_SUBJECTS").lower() == "true",
+        )
+    return found
+
+
+PROVIDERS = _load()
+
+
+@dataclass
+class _Discovered:
+    document: dict[str, Any]
+    keys: jwt.PyJWKClient
+    at: float
+
+
+_discovered: dict[str, _Discovered] = {}
+
+
+def _discover(provider: Provider) -> _Discovered:
+    cached = _discovered.get(provider.id)
+    if cached and time.monotonic() - cached.at < _DISCOVERY_SECONDS:
+        return cached
+    url = f"{provider.issuer}/.well-known/openid-configuration"
+    try:
+        response = httpx.get(url, timeout=_HTTP_TIMEOUT_SECONDS)
+        response.raise_for_status()
+        document = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise ProviderError(f"discovery document unreadable ({url})") from exc
+    # OpenID Connect Discovery 4.3: the document's issuer must be exactly the
+    # one configured, or a token it vouches for could name another issuer.
+    if document.get("issuer", "").rstrip("/") != provider.issuer:
+        raise ProviderError("discovery document names a different issuer")
+    for field in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
+        if not document.get(field):
+            raise ProviderError(f"discovery document has no {field}")
+    found = _Discovered(
+        document=document,
+        keys=jwt.PyJWKClient(document["jwks_uri"], lifespan=_DISCOVERY_SECONDS),
+        at=time.monotonic(),
+    )
+    _discovered[provider.id] = found
+    return found
+
+
+@dataclass(frozen=True)
+class Flow:
+    """What the browser carries between leaving for the provider and coming
+    back, sealed in a cookie (api.routers.auth_routes.oidc)."""
+
+    provider: str
+    state: str
+    nonce: str
+    verifier: str
+    return_to: str
+    link_user_id: int | None
+
+
+def new_flow(provider: Provider, *, return_to: str, link_user_id: int | None) -> Flow:
+    return Flow(
+        provider=provider.id,
+        state=secrets.token_urlsafe(32),
+        nonce=secrets.token_urlsafe(32),
+        # RFC 7636 4.1: 43 to 128 characters; 64 random bytes encode to 86.
+        verifier=secrets.token_urlsafe(64),
+        return_to=return_to,
+        link_user_id=link_user_id,
+    )
+
+
+def authorization_url(provider: Provider, flow: Flow, redirect_uri: str) -> str:
+    endpoint = _discover(provider).document["authorization_endpoint"]
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(flow.verifier.encode("ascii")).digest())
+        .rstrip(b"=")
+        .decode("ascii")
+    )
+    query = httpx.QueryParams(
+        {
+            "response_type": "code",
+            "client_id": provider.client_id,
+            "redirect_uri": redirect_uri,
+            "scope": provider.scopes,
+            "state": flow.state,
+            "nonce": flow.nonce,
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+        }
+    )
+    return f"{endpoint}{'&' if '?' in endpoint else '?'}{query}"
+
+
+@dataclass(frozen=True)
+class Claims:
+    issuer: str
+    subject: str
+    email: str
+    email_verified: bool
+    name: str
+    groups: list[str] | None
+
+
+def redeem(provider: Provider, flow: Flow, code: str, redirect_uri: str) -> Claims:
+    """Exchange the code for tokens and return the ID token's verified claims."""
+    discovered = _discover(provider)
+    methods = discovered.document.get("token_endpoint_auth_methods_supported") or [
+        "client_secret_basic"
+    ]
+    data = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": redirect_uri,
+        "code_verifier": flow.verifier,
+    }
+    auth: tuple[str, str] | None = None
+    if "client_secret_basic" in methods:
+        auth = (provider.client_id, provider.client_secret)
+    else:
+        data |= {"client_id": provider.client_id, "client_secret": provider.client_secret}
+    try:
+        response = httpx.post(
+            discovered.document["token_endpoint"],
+            data=data,
+            auth=auth,
+            headers={"Accept": "application/json"},
+            timeout=_HTTP_TIMEOUT_SECONDS,
+        )
+    except httpx.HTTPError as exc:
+        raise ProviderError("token endpoint unreachable") from exc
+    if response.status_code >= 300:
+        raise ProviderError(f"token endpoint refused the code ({response.status_code})")
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise ProviderError("token endpoint answered something other than JSON") from exc
+    id_token = body.get("id_token") if isinstance(body, dict) else None
+    if not id_token:
+        raise ProviderError("token response has no id_token")
+    return verify_id_token(provider, discovered, id_token, nonce=flow.nonce)
+
+
+def verify_id_token(
+    provider: Provider, discovered: _Discovered, id_token: str, *, nonce: str
+) -> Claims:
+    try:
+        key = discovered.keys.get_signing_key_from_jwt(id_token)
+        claims = jwt.decode(
+            id_token,
+            key=key.key,
+            algorithms=list(_ALGORITHMS),
+            audience=provider.client_id,
+            issuer=discovered.document["issuer"],
+            options={"require": ["iss", "sub", "aud", "exp", "iat"]},
+            leeway=60,
+        )
+    except jwt.PyJWTError as exc:
+        raise ProviderError(f"id_token rejected: {exc}") from exc
+    if not secrets.compare_digest(str(claims.get("nonce", "")), nonce):
+        raise ProviderError("id_token nonce does not match this sign-in")
+    groups_value = claims.get(provider.groups_claim) if provider.groups_claim else None
+    groups = (
+        [str(g) for g in groups_value]
+        if isinstance(groups_value, list)
+        else comma_list(groups_value)
+        if isinstance(groups_value, str)
+        else None
+    )
+    return Claims(
+        issuer=provider.issuer,
+        subject=str(claims["sub"]),
+        email=str(claims.get("email") or "").strip().lower(),
+        email_verified=claims.get("email_verified") is True,
+        name=str(claims.get("name") or claims.get("preferred_username") or ""),
+        groups=groups,
+    )
