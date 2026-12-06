@@ -7,7 +7,8 @@
     {
       "fact": "resume",
       "control": "span.ant-upload:has(> button[test-id=\"import-resume-section-button\"]) > input[type=\"file\"]",
-      "shown": ".ant-upload-wrapper:has(button[test-id=\"import-resume-section-button\"]) .ant-upload-list-item-name"
+      "shown": ".ant-upload-wrapper:has(button[test-id=\"import-resume-section-button\"]) .ant-upload-list-item-name",
+      "busy": ".ant-upload-wrapper:has(button[test-id=\"import-resume-section-button\"]) .ant-upload-list-item-uploading"
     },
     { "fact": "email", "control": "#jobPostingApplication_personalInfo_email" },
     { "fact": "email", "control": "#jobPostingApplication_personalInfo_confirmEmail" },

@@ -19,9 +19,16 @@ const SETTLE_MS = 400;
 // How often, and how far apart, an option is brought under the pointer.
 const PRESS_TRIES = 5;
 const PRESS_RETRY_MS = 150;
-// A file input may start work on the page (Dayforce reads an uploaded resume
-// and fills the form from it): the fill waits until the page has held still
-// this long, and no longer than the cap.
+// A page may read a file it took and fill the form from it (Dayforce reads
+// a resume on its server, then draws an editor per role it found). The fill
+// waits out what the table says the page shows meanwhile, no longer than
+// BUSY_CAP_MS, then until the page has held still for QUIET_MS, no longer
+// than QUIET_CAP_MS. Measured on Dayforce, 2026-12-05: its read of a
+// resume took 2.7 s, and the last of what it drew from it came 1.2 s after
+// its upload list stopped marking the file as uploading. QUIET_MS clears
+// that pause; the caps are several times the times seen, so a page that
+// never settles costs a bounded wait.
+const BUSY_CAP_MS = 45000;
 const QUIET_MS = 1500;
 const QUIET_CAP_MS = 8000;
 const NO = /^(no|false|n|0)\b/i;
@@ -76,6 +83,11 @@ export function rowValue(key, row, spec) {
 
 // The words of a label, for matching an option the form spells its own way.
 const words = (s) => clean(s).toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(" ").filter(Boolean);
+/** Two spellings of one name: every word of the shorter is in the longer. */
+const sameName = (a, b) => {
+  const [short, long] = [words(a), words(b)].sort((x, y) => x.length - y.length);
+  return short.length > 0 && short.every((w) => long.includes(w));
+};
 /**
  * The option whose text is the value; else the shortest that begins with the
  * value as a whole word ("Yes" takes "Yes, I am", never "Yesterday"); else
@@ -220,7 +232,7 @@ export function createTableAdapter(bundled, context) {
   // uploads it at once and lists it beside the input, 2026-12-05), so the
   // file given to an input is remembered as what it holds.
   const uploaded = new WeakMap();
-  async function upload(input, file) {
+  async function upload(input, file, busy) {
     if (!file) return false;
     const transfer = new DataTransfer();
     transfer.items.add(file);
@@ -228,7 +240,13 @@ export function createTableAdapter(bundled, context) {
     input.dispatchEvent(new Event("input", events));
     input.dispatchEvent(new Event("change", events));
     uploaded.set(input, file.name);
-    await quiet();
+    // Only where the table says the page works on the file: elsewhere a
+    // page that never holds still (a chat widget) would hold every upload.
+    if (busy) {
+      await sleep(PRESS_RETRY_MS);
+      await until(operation, () => !selectAll(busy).some(visible), BUSY_CAP_MS);
+      await quiet();
+    }
     return true;
   }
   // Until the page stops changing, so what a file starts (a resume read
@@ -283,9 +301,14 @@ export function createTableAdapter(bundled, context) {
     // ("+1 United States of America" for "United States", Dayforce's
     // dialing codes).
     const leads = (o, want) => {
-      const named = words(label(o)).filter((w, i, all) => all.slice(0, i + 1).some((x) => /[a-z]/.test(x)));
+      const all = words(label(o));
+      const named = all.filter((w, i) => all.slice(0, i + 1).some((x) => /[a-z]/.test(x)));
       const need = words(want);
-      return need.length > 1 && need.every((w, i) => named[i] === w);
+      if (!need.every((w, i) => named[i] === w)) return false;
+      // One word names an option only when it is the whole name after a
+      // dialing code ("+91 India" for "India"), never a place it begins
+      // ("Jersey City, NJ" for "Jersey").
+      return need.length > 1 || (named.length === 1 && all.length > 1);
     };
     const match = (options, want) => matchOption(options, want, label, !picker.search) || (picker.search ? matchOption(options.filter((o) => leads(o, want)), want, label) : null);
     // A searching list may still show what it offered for the text before,
@@ -423,7 +446,7 @@ export function createTableAdapter(bundled, context) {
       // ("Choose a file or drop it here", SmartRecruiters): the table says
       // what it takes, so the field says so too.
       const label = spec.fact === "resume" ? "Resume" : labelOf(el) || spec.fact.replace(/_/g, " ");
-      out.push({ key, label, kind, required: required(el), options: el.tagName === "SELECT" ? [...el.options].map((o) => clean(o.text)).filter(Boolean) : [], fact: spec.fact, _el: el, _control: spec.control, _picker: spec.picker || null, _shown: spec.shown || null });
+      out.push({ key, label, kind, required: required(el), options: el.tagName === "SELECT" ? [...el.options].map((o) => clean(o.text)).filter(Boolean) : [], fact: spec.fact, _el: el, _control: spec.control, _picker: spec.picker || null, _shown: spec.shown || null, _busy: spec.busy || null });
     }
     for (const spec of table.entries || []) {
       const add = selectFirst(spec.add, scope, true);
@@ -504,7 +527,7 @@ export function createTableAdapter(bundled, context) {
 
   // ---- filling ----------------------------------------------------------------
   async function put(field, el, value, file) {
-    if (field.kind === "file" || el.type === "file") return await upload(el, file);
+    if (field.kind === "file" || el.type === "file") return await upload(el, file, field._busy);
     if (el.tagName === "SELECT") return choose(el, value);
     if (el.type === "checkbox" || el.type === "radio" || el.getAttribute("role") === "checkbox") {
       const on = !NO.test(clean(value));
@@ -537,14 +560,7 @@ export function createTableAdapter(bundled, context) {
     const spec = field._entry;
     const controls = Object.values(spec.fields).flatMap(fieldSpecs).map(controlOf);
     const editable = (entry) => controls.some((c) => selectFirst(c, entry, true));
-    // What an editor's own boxes hold, and what one of them holds.
-    const holds = (entry) =>
-      controls
-        .map((c) => selectFirst(c, entry, true))
-        .filter((el) => el && el.type !== "checkbox" && el.type !== "radio")
-        .map((el) => clean(el.value).toLowerCase())
-        .filter(Boolean)
-        .join(" ");
+    // What one of an editor's boxes holds.
     const box = (key) => spec.fields[key] && (typeof spec.fields[key] === "string" ? spec.fields[key] : spec.fields[key].control);
     const holding = (entry, key) => {
       const el = box(key) && selectFirst(box(key), entry, true);
@@ -562,11 +578,14 @@ export function createTableAdapter(bundled, context) {
       // An open editor whose school or company is this row's is its own
       // (Dayforce opens one per role it read from the resume), the one
       // with this row's title too first, as one may work somewhere twice;
-      // else a blank one; an editor holding another row is left as it is.
+      // else one with no school or company yet (a preset date is not a
+      // row); an editor holding another row is left as it is.
       const nameKey = row.school ? "school" : "company";
       const title = clean(row.title || "").toLowerCase();
-      const own = entries.filter((e) => !used.has(e) && editable(e) && holding(e, nameKey) === name);
-      let entry = own.find((e) => !title || holding(e, "title") === title) || own[0] || entries.find((e) => !used.has(e) && editable(e) && !holds(e));
+      // A page's reading of a resume may spell a name its own way ("Google
+      // LLC" for "Google"): the shorter name's words all in the longer's.
+      const own = entries.filter((e) => !used.has(e) && editable(e) && sameName(holding(e, nameKey), name));
+      let entry = own.find((e) => !title || sameName(holding(e, "title"), title)) || own[0] || entries.find((e) => !used.has(e) && editable(e) && !holding(e, nameKey));
       const added = !entry;
       if (!entry) {
         const before = new Set(entries);
@@ -625,12 +644,15 @@ export function createTableAdapter(bundled, context) {
 
   function current(field) {
     if (field.kind === "group") {
-      // An editor not yet saved is not an entry yet (Dayforce opens one per
-      // role it reads from a resume, each waiting for its save).
+      // An entry is saved, or an open editor that names its school or
+      // company: Dayforce opens one per role it read from a resume, each
+      // waiting on the person for a reason the role ended. A blank editor
+      // is not an entry yet.
       const spec = field._entry;
       const controls = Object.values(spec.fields).map((c) => (typeof c === "string" ? c : c.control));
-      const saved = (entry) => !spec.save || !controls.some((c) => selectFirst(c, entry, true));
-      const n = selectAll(spec.list, root() || document).filter(saved).length;
+      const names = ["school", "company"].map((k) => spec.fields[k]).filter(Boolean).map((c) => (typeof c === "string" ? c : c.control));
+      const counted = (entry) => !controls.some((c) => selectFirst(c, entry, true)) || names.some((c) => clean(selectFirst(c, entry, true)?.value));
+      const n = selectAll(spec.list, root() || document).filter(counted).length;
       return n ? `${n} entries` : "";
     }
     if (field._choices?.length && !field._el) return field._choices.filter((c) => isOn(c.el)).map((c) => c.text).join(" | ");
