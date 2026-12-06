@@ -66,7 +66,6 @@ admin config page describes its settings):
 | Provider billing APIs | `OPENAI_ADMIN_KEY`, `ANTHROPIC_ADMIN_KEY` | Read-only requests for the organization's costs |
 | Authentik | All four `AUTHENTIK_*` settings | Invitation requests |
 | GitHub's release API | The `update_check` setting on the admin config page, off by default | A request a few times a day for the newest release of Job Scripts, naming no person and no instance |
-| Centrifugo (deprecated) | `CENTRIFUGO_API_URL` | Task and board changes, for a frontend that still subscribes there |
 
 ## Telemetry
 
