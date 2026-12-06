@@ -14,6 +14,7 @@ from api import ai_pause, db, events, metrics, telemetry
 from core import needs
 from core.needs import NEEDS
 from core.payloads.objects import PayloadUnavailable
+from core.pool import is_stale_plan
 from tasks import HANDLERS
 from tasks.runtime import (
     CHUNK_KINDS,
@@ -85,6 +86,14 @@ def _is_transient(exc: Exception) -> bool:
     """Infrastructure failed under the task, so the task is retried rather
     than failed."""
     if isinstance(exc, _TRANSIENT_EXCEPTIONS):
+        return True
+    # A migration changed a table under a statement this process prepared
+    # (core.pool.is_stale_plan). The database helpers retry a lone statement;
+    # one inside a transaction aborted it, so the whole task runs again, on a
+    # connection the rollback has already cleared. Failed instead, a pull
+    # counted against its board: 253 boards went into failure back-off on
+    # 2026-12-06 for a roll that added columns to sources.
+    if is_stale_plan(exc):
         return True
     return any(m in str(exc).lower() for m in _TRANSIENT_MARKERS)
 
