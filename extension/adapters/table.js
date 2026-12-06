@@ -728,7 +728,12 @@ export function createTableAdapter(bundled, context) {
     // A choice the page drew the button with (BambooHR presets Country) is
     // the page's, not the person's, until a fill or the person changes it.
     if (field._picker?.empty && !pickedByFill.has(el) && textOf(el) === drawn.get(el)) return "";
-    if (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA") return textOf(el);
+    if (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA") {
+      // A list showing no letter or digit shows no answer: Paylocity's
+      // unanswered lists read "--" (2026-12-06).
+      const text = textOf(el);
+      return /[\p{L}\p{N}]/u.test(text) ? text : "";
+    }
     return el.value || "";
   }
 

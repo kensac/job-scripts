@@ -361,6 +361,8 @@ def test_the_tables_facts_all_resolve(client, user_headers):
     assert apply.rule_for("Where you found us") == "referral_source"
     ny = apply.Profile(**{**ada_profile(), "state": "NY"})
     assert apply.profile_value(ny, "state") == "NY | New York"
+    illinois = apply.Profile(**{**ada_profile(), "state": "Illinois"})
+    assert apply.profile_value(illinois, "state") == "Illinois | IL"
     assert (
         apply.pick_option(apply.profile_value(ny, "state"), ["New Jersey", "New York"])
         == "New York"
