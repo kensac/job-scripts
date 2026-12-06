@@ -338,68 +338,28 @@ class ApplicationReportChunk(Base):
     body: Mapped[bytes] = mapped_column(BYTEA)
 
 
-class ExtensionRecipe(Base):
-    """One publish of a config-driven reader's table (api.apply.recipes):
-    the newest enabled row per adapter is what the extension fetches; the
-    copy bundled in the extension is its fallback."""
+class ExtensionTable(Base):
+    """One publish of a form table (api.apply.tables): the enabled row per
+    system is what the extension fetches; the copy bundled in the extension
+    is its fallback."""
 
-    __tablename__ = "extension_recipes"
+    __tablename__ = "extension_tables"
     __table_args__ = (
-        UniqueConstraint("adapter", "revision", name="uq_extension_recipes_adapter_revision"),
-        UniqueConstraint("upload_id", name="uq_extension_recipes_upload_id"),
-        Index("idx_extension_recipes_adapter_enabled", "adapter", "enabled"),
+        UniqueConstraint("system", "revision", name="uq_extension_tables_system_revision"),
+        Index(
+            "uq_extension_tables_enabled_system",
+            "system",
+            unique=True,
+            postgresql_where=text("enabled"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
-    adapter: Mapped[str] = mapped_column(Text)
+    system: Mapped[str] = mapped_column(Text)
     revision: Mapped[str] = mapped_column(Text)
-    upload_id: Mapped[Any] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("extension_recipe_uploads.id", name="fk_extension_recipes_upload_id"),
-    )
+    body: Mapped[bytes] = mapped_column(BYTEA)
     published_by: Mapped[str | None] = mapped_column(Text)
     published_at: Mapped[datetime.datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=_now
     )
     enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
-
-
-class ExtensionRecipeUpload(Base):
-    """An immutable upload and the state of its validation."""
-
-    __tablename__ = "extension_recipe_uploads"
-
-    id: Mapped[Any] = mapped_column(UUID(as_uuid=True), primary_key=True)
-    adapter: Mapped[str] = mapped_column(Text)
-    chunk_count: Mapped[int] = mapped_column(BigInteger)
-    published_by: Mapped[str | None] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(Text)
-    revision: Mapped[str | None] = mapped_column(Text)
-    error: Mapped[str | None] = mapped_column(Text)
-    next_chunk: Mapped[int] = mapped_column(BigInteger, server_default="0")
-    validation_state: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
-
-
-class ExtensionRecipeChunk(Base):
-    """One bounded part of a recipe upload."""
-
-    __tablename__ = "extension_recipe_chunks"
-
-    upload_id: Mapped[Any] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("extension_recipe_uploads.id"), primary_key=True
-    )
-    chunk_index: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    body: Mapped[bytes] = mapped_column(BYTEA)
-
-
-class ExtensionRecipeFrame(Base):
-    """One persisted JSON container in an upload validator."""
-
-    __tablename__ = "extension_recipe_frames"
-
-    upload_id: Mapped[Any] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("extension_recipe_uploads.id"), primary_key=True
-    )
-    depth: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    body: Mapped[dict[str, Any]] = mapped_column(JSONB)

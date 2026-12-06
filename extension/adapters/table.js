@@ -2,6 +2,7 @@ import { isStopped } from "../runtime/operation";
 import { alternatives } from "./alternatives";
 import { commitControl, until } from "./dom";
 import { selectAll } from "./select.js";
+import { tableProblems } from "./table-format.js";
 // The reader for a form table (adapters/tables/<system>.json, format in
 // table-format.js). It finds the controls the table names, reads them as
 // fields for the resolver, and fills each the way the control itself takes
@@ -111,11 +112,15 @@ export function pageOrder(x, y) {
 }
 
 /**
- * @param {any} table
+ * @param {any} bundled the table built into the extension
  * @param {import("./types").AdapterContext} context
  * @returns {import("./types").Adapter | undefined}
  */
-export function createTableAdapter(table, context) {
+export function createTableAdapter(bundled, context) {
+  // The table this reader runs from: the bundled one, until a fill pins the
+  // one the API published for this system (useTable below). Every function
+  // reads it when called, so a swap holds from the next read of the form.
+  let table = bundled;
   const href = () => location.href;
   if (!table.pages.some((p) => globMatches(p, href()))) {
     const carried = (table.marks || []).some((group) => group.every((s) => selectAll(s).length > 0));
@@ -596,5 +601,13 @@ export function createTableAdapter(table, context) {
     applyButton: () => button(table.open) || button(table.apply),
     submitted,
     errors,
+    // A published table for THIS system replaces the one in use for the
+    // fills that follow; any other, or one this build's reader cannot run,
+    // is refused and the table in use stays. Returns whether it took.
+    useTable(next) {
+      if (!next || tableProblems(next).length || next.system !== bundled.system) return false;
+      table = next;
+      return true;
+    },
   };
 }

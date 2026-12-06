@@ -16,7 +16,7 @@ read `PRODUCTION_DATABASE_URL`. Pointing anything else at production is a
 command that says so:
 
 ```
-DATABASE_URL='postgresql:///?service=jobtracker_prod' python tools/publish_recipes.py
+DATABASE_URL='postgresql:///?service=jobtracker_prod' python tools/publish_tables.py
 ```
 
 Keep it that way: no module loads `.env` on import. `example.env` lists

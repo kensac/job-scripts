@@ -1383,6 +1383,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/extension/table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Extension Table
+         * @description The published form table for a system: its manifest, or with
+         *     `revision` and `chunk_index` one chunk of it; 404 when only the bundled
+         *     copy exists. Same public terms as /extension/config: no profile, answers
+         *     or credentials. The extension verifies the chunks against the revision,
+         *     checks the table against its own format, pins it per fill and keeps the
+         *     bundled table as its fallback (api.apply.tables).
+         */
+        get: operations["extension_table_v1_extension_table_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/extension/recipe": {
         parameters: {
             query?: never;
@@ -1392,10 +1417,9 @@ export interface paths {
         };
         /**
          * Extension Recipe
-         * @description The published table for a config-driven reader, or 404 when only the
-         *     bundled copy exists. Same public terms as /extension/config: no profile,
-         *     answers or credentials; the extension pins a revision per fill and keeps
-         *     the bundled table as its fallback (api.apply.recipes).
+         * @deprecated
+         * @description Retired: no recipe is published, so the bundled table applies. Form
+         *     tables are published through /extension/table.
          */
         get: operations["extension_recipe_v1_extension_recipe_get"];
         put?: never;
@@ -12360,10 +12384,7 @@ export interface components {
             /** Chunk Count */
             chunk_count: number;
         };
-        /**
-         * RecipeConfig
-         * @description What the extension fetches: the identity and the encoded table.
-         */
+        /** RecipeConfig */
         RecipeConfig: {
             /**
              * Schema Version
@@ -14478,6 +14499,50 @@ export interface components {
             suggestions: components["schemas"]["Suggestion"][];
             /** Total */
             total: number;
+        };
+        /**
+         * TableChunk
+         * @description One part of a published table's canonical bytes, base64-encoded.
+         */
+        TableChunk: {
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** System */
+            system: string;
+            /** Revision */
+            revision: string;
+            /** Index */
+            index: number;
+            /** Payload */
+            payload: string;
+        };
+        /**
+         * TableManifest
+         * @description What the extension fetches first: the published revision and how many
+         *     chunks carry it.
+         */
+        TableManifest: {
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** System */
+            system: string;
+            /** Revision */
+            revision: string;
+            /** Max Age Seconds */
+            max_age_seconds: number;
+            /**
+             * Digest Algorithm
+             * @default chunk-chain-sha256
+             */
+            digest_algorithm: string;
+            /** Chunk Count */
+            chunk_count: number;
         };
         /**
          * TaskModel
@@ -22494,6 +22559,85 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtensionConfig"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extension_table_v1_extension_table_get: {
+        parameters: {
+            query: {
+                system: string;
+                schema_version: number;
+                revision?: string | null;
+                chunk_index?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableManifest"] | components["schemas"]["TableChunk"];
                 };
             };
             /** @description Bad Request */

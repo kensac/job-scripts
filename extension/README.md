@@ -207,16 +207,17 @@ and navigation never arrive through the switches; a new form operation is a
 release.
 
 The one exception, chosen for developer-mode and self-hosted installs, is the
-table a config-driven reader runs from (the `adapters/recipes/` files). Before each
-Autofill the extension also asks the public recipe route for this adapter's
-published table; if one comes back and decodes to the digest the server
-named, that table is pinned for the fill, otherwise the bundled table is
-used. A publish fixes a site whose form changed without a new package;
-rollback is server-side. The table arrives as base64 chunks of plain JSON;
-nothing about it is hidden. The
-Chrome Web Store's policy treats such a table as remote logic, so an install
-from the store would run with this route switched off. A form table
-(`adapters/tables/`) is always the one bundled with the build.
+form table a reader runs from (the `adapters/tables/` files). Before each
+Autofill the extension also asks the public table route for this system's
+published table; if one comes back, decodes to the digest the server named,
+and passes the same format check the build runs on the bundled tables, that
+table is pinned for the fill, otherwise the bundled table is used. A publish
+(`tools/publish_tables.py`) fixes a site whose form changed without a new
+package; rollback is a publish of the earlier table. The table arrives as
+base64 chunks of plain JSON; nothing about it is hidden. The Chrome Web
+Store's policy treats such a table as remote logic, so an install from the
+store would run with this route switched off. A converted recipe
+(`adapters/recipes/`) is always the one bundled with the build.
 
 ## What the panel says before it fills
 
@@ -388,5 +389,5 @@ factory, never installed on `window`. Shared native-value writes live in
 each recipe and the handwritten host registry. The build includes only that host's table in
 its content bundle. The generated entries, manifest and output are not source
 files and are not edited or committed. `tools/convert_ats_config.py` produces
-the recipe JSON; `tools/publish_recipes.py` reads the same files. There is no
+the recipe JSON; `tools/publish_tables.py` publishes the form tables. There is no
 second global-script adapter runtime or manually maintained manifest.
