@@ -7,7 +7,7 @@ or the address has made `auth_attempts_per_address_hourly` attempts of any
 kind. A completed password reset (a followed mailed link, or an
 administrator's) starts the account's count again, so its owner signs in with
 the new password at once; asking for a reset link does not, so whoever is
-guessing cannot clear the count. The per-address limit is untouched. Counting by
+guessing cannot clear the count, and a locked account may still ask for one. Counting by
 the submitted email, not by account, means the limit behaves the same whether
 or not the email holds an account.
 """
@@ -53,9 +53,15 @@ def begin(kind: Kind, email: str, address: str) -> int:
         {"email": email, "address": address, "id": row["id"]},
     )
     assert counts is not None
-    if counts["email_failures"] >= int(
+    # The per-account limit stops guessing at a password. Asking for a reset
+    # link guesses nothing, and it is the way out the refusal names, so only
+    # the per-address limit applies to it.
+    account_locked = kind != "password_reset" and counts["email_failures"] >= int(
         db.get_config("login_failures_per_account_hourly")
-    ) or counts["address_attempts"] >= int(db.get_config("auth_attempts_per_address_hourly")):
+    )
+    if account_locked or counts["address_attempts"] >= int(
+        db.get_config("auth_attempts_per_address_hourly")
+    ):
         raise refuse(
             429,
             "TOO_MANY_ATTEMPTS",

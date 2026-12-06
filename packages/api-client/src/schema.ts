@@ -113,7 +113,8 @@ export interface paths {
         /**
          * Confirm Password Reset
          * @description Set a new password from a mailed link. Following the link proves the
-         *     address, and every session of the account ends.
+         *     address, every session of the account ends, and earlier failed sign-ins
+         *     stop counting toward its limit (api.accounts.attempts).
          */
         post: operations["confirm_password_reset_v1_auth_password_reset_confirm_post"];
         delete?: never;
