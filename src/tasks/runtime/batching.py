@@ -406,9 +406,7 @@ def _projected(specs: list, model: str, shape: TaskShape | None) -> Decimal:
         return _per_call(shape, model) * len(specs)
     total = Decimal(0)
     for spec in specs:
-        chars = len(spec.instructions) + (
-            sum(map(len, spec.inputs)) if spec.inputs is not None else len(spec.input)
-        )
+        chars = len(spec.instructions) + len(spec.input)
         cost = estimate_cost_usd(model, chars // BATCH_CHARS_PER_TOKEN, 0, batched=True)
         total += cost or Decimal(0)
     return total
