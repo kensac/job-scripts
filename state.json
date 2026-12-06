@@ -1,6 +1,25 @@
 {
   "batches": [],
-  "entries": {},
+  "entries": {
+    "2048": {
+      "batch_limit": null,
+      "comment_id": 7451928267,
+      "enqueued_at": "2026-12-06T05:39:07+00:00",
+      "head": "47643f9eaf04cde10ba092b829a5092879e2c866",
+      "pr": 2048,
+      "priority": 0,
+      "status_digest": "01be75096c1a0c3a"
+    },
+    "2065": {
+      "batch_limit": null,
+      "comment_id": 7452437102,
+      "enqueued_at": "2026-12-06T05:39:07+00:00",
+      "head": "b0c62a730a0a4cb11773dd633f7770bf7f4ee9b3",
+      "pr": 2065,
+      "priority": 0,
+      "status_digest": "4bdd52d2c6daa8e4"
+    }
+  },
   "next_batch": 200,
   "version": 1
 }
