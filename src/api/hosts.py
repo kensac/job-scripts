@@ -16,6 +16,22 @@ leaves the spacing alone. Until 2026-11-30 one number did both: Workable's
 gap reached 77,760 s on two addresses that it was answering, and since each
 success gave back a tenth of a gap that had to be waited out first, the way
 back to 20 s was about nine days.
+A refusal that arrives while the address is already held off came from a
+request that did not wait for the slot (a posting read: api.ai.verdicts
+reads pages without taking one) or from a pull already in flight when the
+first refusal landed. It neither lengthens the hold nor counts toward the
+streak, unless the host's own Retry-After asks for longer. Until 2026-12-06
+each such refusal restarted a cap-long hold: posting reads kept every
+Workday address held for a day at a time from 2026-12-01, the refusal
+streaks reached 1,873, and the only thing that resets a streak, an
+accepted pull, could not be claimed while the hold lasted, so 739 Workday
+pulls waited five days.
+
+An accepted posting read is an answer too (`succeeded`): it ends the
+streak, so an address the host is answering is never held for a day.
+Each cooldown the streak sets is shortened by up to `JITTER` at random, so
+addresses held off together do not all probe the host in the same second.
+
 An unconfigured host starts without a gap. The host key comes from
 `core.fetching.hosts.pace_key`; `JOBTRACKER_EGRESS_GROUP` names the shared
 address, with the worker name as fallback.
@@ -27,6 +43,7 @@ import datetime
 import email.utils
 import math
 import os
+import random
 import socket
 from typing import Any
 
@@ -41,6 +58,9 @@ EGRESS_GROUP = (
 # The first refusal's cooldown, doubled by each further one before a success.
 # No cooldown grows past host_pace_cap_seconds in app_config.
 REFUSED_MIN_SECONDS = 30.0
+# The share of a streak's cooldown taken off at random: a cooldown is
+# between (1 - JITTER) and 1 times what the streak sets.
+JITTER = 0.2
 # How much of the gap a success gives back. 0.9 takes a 30 s gap to under
 # 5 s in twenty good pulls and never below the floor.
 DECAY = 0.9
@@ -113,18 +133,28 @@ def refused(
     """The host said too many: hold this address off for the host's
     Retry-After, or else for a cooldown doubled by each refusal since the
     last success, neither past the cap; and double the spacing of later
-    pulls when the host had been answering. The expressions read the row as
-    it was before this refusal."""
-    cooldown = """LEAST(%(cap)s, GREATEST(COALESCE(%(retry)s, 0),
-                                         %(min)s * power(2, LEAST(refused_streak, 30))))"""
+    pulls when the host had been answering. A refusal while the address is
+    already held off changes nothing but the count, unless its Retry-After
+    asks to wait past the hold. The expressions read the row as it was
+    before this refusal. Returns when the address opens again."""
+    asked = "LEAST(%(cap)s, COALESCE(%(retry)s, 0))"
+    cooldown = f"""GREATEST({asked},
+                     LEAST(%(cap)s, %(min)s * power(2, LEAST(refused_streak, 30))) * %(jitter)s)"""
+    held = "COALESCE(held_until > now(), false)"
     row = db.query_one(
         f"""
         UPDATE host_budget
-           SET next_allowed_at = now() + make_interval(secs => {cooldown}),
-               pace_seconds = CASE WHEN refused_streak = 0
+           SET next_allowed_at = CASE WHEN {held}
+                    THEN GREATEST(next_allowed_at, now() + make_interval(secs => {asked}))
+                    ELSE GREATEST(next_allowed_at, now() + make_interval(secs => {cooldown}))
+                    END,
+               held_until = CASE WHEN {held}
+                    THEN GREATEST(held_until, now() + make_interval(secs => {asked}))
+                    ELSE now() + make_interval(secs => {cooldown}) END,
+               pace_seconds = CASE WHEN refused_streak = 0 AND NOT {held}
                                    THEN LEAST(%(cap)s, GREATEST(pace_seconds * 2, %(min)s))
                                    ELSE pace_seconds END,
-               refused_streak = refused_streak + 1,
+               refused_streak = refused_streak + CASE WHEN {held} THEN 0 ELSE 1 END,
                refused = refused + 1, updated_at = now()
          WHERE host = %(h)s AND egress_group = %(e)s
         RETURNING next_allowed_at
@@ -135,13 +165,14 @@ def refused(
             "cap": float(db.get_config("host_pace_cap_seconds")),
             "min": REFUSED_MIN_SECONDS,
             "retry": retry_after,
+            "jitter": 1.0 - random.uniform(0.0, JITTER),  # noqa: S311 - probe jitter
         },
     )
     if row:
         return row["next_allowed_at"]
-    cap = float(db.get_config("host_pace_cap_seconds"))
+    cap_seconds = float(db.get_config("host_pace_cap_seconds"))
     return datetime.datetime.now(datetime.UTC) + datetime.timedelta(
-        seconds=min(cap, max(retry_after or 0.0, REFUSED_MIN_SECONDS))
+        seconds=min(cap_seconds, max(retry_after or 0.0, REFUSED_MIN_SECONDS))
     )
 
 
@@ -169,7 +200,7 @@ def succeeded(host: str, egress: str | None = None) -> None:
         """
         UPDATE host_budget
            SET pace_seconds = GREATEST(%(floor)s, pace_seconds * %(decay)s),
-               refused_streak = 0, ok = ok + 1, updated_at = now()
+               refused_streak = 0, held_until = NULL, ok = ok + 1, updated_at = now()
          WHERE host = %(h)s AND egress_group = %(e)s
         """,
         {"h": host, "e": egress or EGRESS_GROUP, "floor": floor_for(host), "decay": DECAY},

@@ -403,7 +403,33 @@ available postings retrying and 255 given up (2026-11-25).
 A posting read the board answers 429 (`ats.Status.REFUSED`) widens the
 host's gap like a refused pull and is deferred like `host_paced`: no row is
 written and it does not go on to the browser, which would ask the same host
-again.
+again. A read the board answers ends the address's refusal streak, as an
+accepted pull does.
+
+**A refusal holds an address off once per streak step, never again while
+the hold lasts.** A refusal sets a hold (`host_budget.held_until`): the
+host's `Retry-After` when it sends one, else 30 seconds doubled by each
+refusal since the last answer, capped at `host_pace_cap_seconds` and
+shortened by up to a fifth at random so held addresses do not probe
+together. A refusal before `held_until` came from a request that took no
+slot (a posting read) or a pull already in flight; it raises neither the
+hold nor the streak, and only a longer `Retry-After` extends it. The first
+refusal after an answer also doubles the spacing, which each answer then
+narrows by a tenth toward the floor. Every row is per address, so a block on
+one address leaves the others pulling. Until 2026-12-06 every refusal
+restarted the hold: posting reads, which take no slot, kept each Workday
+address held for a day at a time from 2026-12-01 (streaks up to 1,873), and
+739 Workday pulls, the only requests that could end a streak, waited five
+days unclaimed.
+
+**A pull due for `ingest_overdue_hours` and still unclaimed is a critical
+`ingest_pulls_overdue` alert, one per host**, naming each address held off
+that host, until when, and its streak. The claim and `queue_stalled` skip a
+pull whose slot is closed, so neither sees a hold that does not end;
+`ingest_backlog` counts the whole queue and fires at the daily burst whatever its cause. An
+alert listing held addresses means the hold is the cause: read the host's
+rows in GET `/admin/host-budgets`. One listing none means no live worker that
+claims ingest is taking the host's pulls.
 
 **A pace is kept under one key, and `core.fetching.hosts.pace_key` is the
 only thing that computes it.** The `host_budget` row a pull takes, the
@@ -1515,7 +1541,7 @@ delivers nothing is visible as exactly that.
 
 The knobs above (`fetch_retry_after_hours`, `fetch_retry_max_hours`,
 `fetch_give_up_after_failures`, `ingest_retry_max_hours`,
-`ingest_give_up_after_failures`, `listings_seen_refresh_hours`, `queue_stall_minutes`, `ingest_backlog_cycles`) are `app_config` rows, not
+`ingest_give_up_after_failures`, `listings_seen_refresh_hours`, `queue_stall_minutes`, `ingest_backlog_cycles`, `ingest_overdue_hours`) are `app_config` rows, not
 constants; see [engineering-standards.md](engineering-standards.md).
 
 ## Public availability from ATS detail endpoints

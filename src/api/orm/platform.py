@@ -245,6 +245,10 @@ class HostBudget(Base):
     # Refusals since the last success, which the cooldown after the next one
     # doubles with (api.hosts.refused).
     refused_streak: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    # The end of the hold the streak last set. A refusal before it changes
+    # neither the hold nor the streak (api.hosts.refused); next_allowed_at
+    # cannot say this, because taking a slot moves it too.
+    held_until: Mapped[datetime.datetime | None] = mapped_column()
     updated_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 
 
