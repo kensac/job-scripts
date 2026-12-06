@@ -230,7 +230,6 @@ service_account_credentials.json
 !web/eslint-suppressions.json
 !web/messages/*.json
 !packages/api-client/package-lock.json
-!extension/adapters/recipes/*.json
 !extension/adapters/tables/*.json
 !extension/adapters/hosts.json
 !.superset/config.json

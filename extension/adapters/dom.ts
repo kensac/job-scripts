@@ -16,7 +16,7 @@ export async function commitControl(el: HTMLElement, operation: Operation, optio
   if (el.ownerDocument.activeElement === el) {
     el.blur();
   } else {
-    // Recipe controls need not acquire focus. React observes focusout, while
+    // A filled control need not have acquired focus. React observes focusout, while
     // direct DOM listeners can observe blur; dispatching only blur misses one.
     el.dispatchEvent(new FocusEvent("blur", { ...options, bubbles: false }));
     el.dispatchEvent(new FocusEvent("focusout", { ...options, bubbles: true }));

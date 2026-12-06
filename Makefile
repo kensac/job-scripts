@@ -53,7 +53,7 @@ api-client: $(API_CLIENT_INSTALLED) ## the typed API client: types, tests, and g
 	  echo '$(API_CLIENT)/src/schema.ts is stale: run `make schema` and commit it.'; exit 1; }
 
 prose:          ## fail on an em dash anywhere in the repository
-	@if git grep -InF -e "—" -e "\\u2014" -- . ':!Makefile' ':!extension/adapters/recipes/*' ; then echo "em dash found: write a comma, a colon, or a new sentence"; exit 1; fi
+	@if git grep -InF -e "—" -e "\\u2014" -- . ':!Makefile' ; then echo "em dash found: write a comma, a colon, or a new sentence"; exit 1; fi
 
 # Applies every migration, then fails if the models describe a schema the
 # migrations do not produce. Two heads from parallel branches fail the apply.

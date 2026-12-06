@@ -5,16 +5,14 @@ import { Operation } from "../runtime/operation";
 import { createAdapter as lever } from "../adapters/lever.js";
 import { createAdapter as ashby } from "../adapters/ashby.js";
 import { createAdapter as greenhouse } from "../adapters/greenhouse.js";
-import { createRecipeAdapter } from "../adapters/recipe.js";
 import { releaseAutomationFocus } from "../runtime/focus";
 import { commitControl } from "../adapters/dom";
-import { createRecipeControls } from "../adapters/recipe-controls.js";
 import type { Adapter, AdapterContext } from "../adapters/types";
 
 function dom(markup: string, url = "https://jobs.lever.co/example/apply") {
   const window = new Window({ url });
   window.document.body.innerHTML = markup;
-  for (const key of ["window", "document", "location", "Node", "HTMLElement", "HTMLInputElement", "HTMLTextAreaElement", "Event", "MouseEvent", "KeyboardEvent", "InputEvent", "FocusEvent", "CustomEvent", "CSS", "XPathResult"] as const) {
+  for (const key of ["window", "document", "location", "Node", "HTMLElement", "HTMLInputElement", "HTMLTextAreaElement", "Event", "MouseEvent", "KeyboardEvent", "InputEvent", "FocusEvent", "CustomEvent", "CSS"] as const) {
     Object.defineProperty(globalThis, key, { configurable: true, value: key === "window" ? window : Reflect.get(window, key) });
   }
   const operation = new Operation(() => window.location.href, () => {});
@@ -92,17 +90,6 @@ for (const [name, create, markup, url] of [
   await window.happyDOM.close();
 });
 
-test("recipe factories keep profile context private", () => {
-  const { context } = dom("", "https://example.com/apply");
-  const recipe = { name: "Test", matches: ["https://example.com/*"], fields: [] };
-  const first = createRecipeAdapter([recipe], context)!;
-  const second = createRecipeAdapter([recipe], context)!;
-  assert.equal(first.host, "test");
-  assert.equal(second.host, "test");
-  assert.equal("__jtReader" in window, false);
-  assert.equal("__jtProfile" in window, false);
-});
-
 test("automation releases its control focus and leaves the page scrollable", async () => {
   const { window } = dom('<input id="name">');
   const input = document.querySelector<HTMLInputElement>("input")!;
@@ -138,24 +125,6 @@ for (const focused of [false, true]) test(`field commit emits one blur and focus
   assert.deepEqual(seen, ["blur", "focusout"]);
   assert.notEqual(document.activeElement, input);
   operation.finish();
-  await window.happyDOM.close();
-});
-
-test("a rich-text editor receives an answer as text, not markup", async () => {
-  const { window, context, operation } = dom('<textarea id="cover"></textarea><iframe id="cover_ifr"></iframe>');
-  // happy-dom gives an iframe no document, so the editor's frame gets one.
-  const editor = new Window({ url: "about:blank" });
-  Object.defineProperty(window.document.getElementById("cover_ifr"), "contentDocument", { value: editor.document });
-  const controls = createRecipeControls(context, () => ({}), (ms: number) => operation.sleep(ms), () => {});
-  operation.start();
-  await controls.runMethod("tinyMCE", window.document.getElementById("cover"), 'a <b>bold</b> & b\nline two\n\nnext', null, {});
-  operation.finish();
-  const body = editor.document.body;
-  assert.equal(body.querySelector("b"), null);
-  assert.equal(body.querySelectorAll("p").length, 2);
-  assert.equal(body.querySelectorAll("br").length, 1);
-  assert.equal(body.querySelector("p")!.textContent, 'a <b>bold</b> & bline two');
-  await editor.happyDOM.close();
   await window.happyDOM.close();
 });
 

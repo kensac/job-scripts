@@ -16,7 +16,7 @@ const request=async msg=>{
   if(new URLSearchParams(location.search).get('policy')==='off')return {ok:false,unavailable:true,reason:'NETWORK'};
   return {ok:true,config:{schema_version:1,revision:'preview',adapter:'preview',max_age_seconds:300,features:{autofill:on,ai_suggestions:on,resume_upload:on,auto_advance:on}}};
  }
- if(msg.kind==='recipe')return {ok:false,unavailable:true,reason:'NOT_PUBLISHED'};
+ if(msg.kind==='table')return {ok:false,unavailable:true,reason:'NOT_PUBLISHED'};
  if(msg.path&&msg.path.startsWith('user/apply/context')){
   if(new URLSearchParams(location.search).get('context')==='error')return {ok:false,status:503};
   if(new URLSearchParams(location.search).get('context')==='signin')return {ok:false,status:401,signin:'https://tracker.example'};

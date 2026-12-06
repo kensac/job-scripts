@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRecipeSelectors } from "../adapters/recipe-selectors.js";
+import { globMatches } from "../adapters/table.js";
 
 // Which reader the built extension starts on a page, for the URLs our
 // sources ingest and the URLs their Apply buttons lead to. Every URL here
@@ -13,16 +13,12 @@ import { createRecipeSelectors } from "../adapters/recipe-selectors.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const manifest = JSON.parse(readFileSync(path.join(root, ".output/chrome-mv3/manifest.json"), "utf8"));
-const recipes = new Map<string, { matches: string[]; urlsExcluded?: string[] }>();
-for (const file of (existsSync(path.join(root, "adapters/recipes")) ? readdirSync(path.join(root, "adapters/recipes")) : []).filter(f => f.endsWith(".json"))) {
-  const recipe = JSON.parse(readFileSync(path.join(root, "adapters/recipes", file), "utf8"));
-  recipes.set(recipe.name.toLowerCase(), recipe);
-}
+// A table's reader runs only on its own pages and not on its skips.
+const tables = new Map<string, { pages: string[]; skip?: string[] }>();
 for (const file of readdirSync(path.join(root, "adapters/tables")).filter(f => f.endsWith(".json"))) {
   const table = JSON.parse(readFileSync(path.join(root, "adapters/tables", file), "utf8"));
-  recipes.set(table.system, { matches: table.pages, urlsExcluded: table.skip });
+  tables.set(table.system, table);
 }
-const { matchesPattern } = createRecipeSelectors({ sleep: async () => {}, checkpoint: async () => {} });
 
 // Chrome's match pattern: scheme, then a host that is `*`, `*.domain`
 // (the domain and every subdomain) or exact, then a glob over the path
@@ -48,10 +44,10 @@ function readersFor(href: string): string[] {
     if (!name || name === "ashby-save-observer" || name === "instance-bridge") continue;
     if (!script.matches.some(p => chromeMatches(p, url))) continue;
     if ((script.exclude_matches || []).some(p => chromeMatches(p, url))) continue;
-    const recipe = recipes.get(name);
-    if (recipe) {
-      if (!recipe.matches.some(p => matchesPattern(p, href))) continue;
-      if ((recipe.urlsExcluded || []).some(p => matchesPattern(p, href))) continue;
+    const table = tables.get(name);
+    if (table) {
+      if (!table.pages.some(p => globMatches(p, href))) continue;
+      if ((table.skip || []).some(p => globMatches(p, href))) continue;
     }
     names.push(name);
   }
