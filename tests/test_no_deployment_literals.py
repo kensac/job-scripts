@@ -20,8 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Where the application, its build and its tests live.
-SCANNED = ("src", "tools", "deploy", "alembic", "extension", "web", "tests")
+# Where the application, its build, its tests and its documentation live.
+SCANNED = ("src", "tools", "deploy", "alembic", "extension", "web", "tests", "docs")
 # This file names the patterns, so it is the one place they may appear.
 THIS_FILE = Path(__file__).resolve().relative_to(ROOT).as_posix()
 

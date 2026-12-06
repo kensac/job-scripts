@@ -76,19 +76,19 @@ The pin is a snapshot, not a follow. Automation proposes pin updates, but its
 registry lookups are cached, so a pin proposal can sit frozen on a stale digest
 for a long time while the automation is demonstrably alive and running.
 
-Do not wait on it. If a specific commit needs to reach a host, ask Kanishk for
-a roll. Do not push a pin bump or merge the digest pull requests yourself: one
-person rolls, so every host stays on one digest (homelab-config `AGENTS.md`).
+Do not wait on it. If a specific commit needs to reach a host, ask the
+maintainer who rolls for a roll. Do not push a pin bump or merge the digest
+pull requests yourself: one person rolls, so every host stays on one digest
+(the maintainers' ops repository's `AGENTS.md`).
 
 The deployed digest does not need to equal the newest build. It needs to
 contain the commits you care about.
 
-The pins live in the per-host config repositories (`hetzner-vps-config`, which
-pins the api and both of hetzner's workers, plus the other worker hosts'), and
-Renovate proposes each digest as an automerged pull request. The host list,
-how a roll runs, the laptop worker, and where runtime secrets live (Infisical,
-copied per host) are homelab-config's `docs/jobtracker/README.md` and the
-"Hosts" and "Secrets" sections of its `docs/CLAUDE.md`. Do not search `.env`
+The pins live in the per-host config repositories (one pins the api and the
+two workers on the database's host, the others pin the remaining worker
+hosts), and Renovate proposes each digest as an automerged pull request. The
+host list, how a roll runs, the laptop worker, and where runtime secrets live
+(Infisical, copied per host) are in the maintainers' ops repository. Do not search `.env`
 files for keys, and never trace (`bash -x`) a script that decrypts the vault.
 
 ## Is it live, read from the database
@@ -102,8 +102,9 @@ WHERE last_seen > now() - interval '10 minutes' ORDER BY name;
 
 A commit is live on a worker when it is an ancestor of that `release`
 (`git merge-base --is-ancestor <commit> <release>`, both from this repository).
-The api reports nowhere and `/healthz` carries no release; it shares hetzner's
-pin, so the `hetzner` workers' release is its release. A migration is live when
+The api reports nowhere and `/healthz` carries no release; it shares its
+host's pin, so the release of the workers on the database's host is its
+release. A migration is live when
 `alembic_version` holds its revision. A fetcher change shows up only at each
 source's next pull: its last `ingest_source` task plus `ingest_interval_hours`,
 and a board on a whole-day interval pulls at the fixed daily hour
@@ -145,8 +146,8 @@ Update it with
 `git checkout <the fleet's commit>`, never with `git pull`, so it matches
 the container digest by construction. And ask for one roll per batch of
 merges rather than one per merge: each laptop restart is manual. How to
-restart it without losing its environment is in homelab-config's
-`docs/jobtracker/README.md`, "The MacBook worker".
+restart it without losing its environment is in the maintainers' ops
+repository.
 
 ## After a roll
 
@@ -159,6 +160,6 @@ run is not evidence that the right image is live.
 Every worker container carries `JOBTRACKER_EGRESS_GROUP` naming the address it
 speaks from (two containers behind one address share the value; a worker
 behind its own VPN exit gets its own); without it the worker name stands in.
-The per-host pace in `host_budget` is keyed by it. Every record names its host from `JOBTRACKER_HOST_NAME`, else `JOBTRACKER_WORKER_NAME`, else the hostname, which inside a container is the container id and unreadable on a log page. Worker name and host name are different facts: a box running two workers (hetzner runs `hetzner` and `hetzner-2`) has one host and two worker names, and the fallback would stamp the second worker's records with a host that does not exist. So every container on such a box carries `JOBTRACKER_HOST_NAME=<fleet host>` explicitly; a host running one worker whose name is the host needs nothing. Every api and worker container carries `POSTHOG_API_KEY` and `POSTHOG_HOST` (rendered from Infisical by the config repos; the key is PostHog's public ingest key for the project the frontend already reports to). Without the key the telemetry layer is a no-op, so a container missing it runs and merely reports nothing. `JOBTRACKER_REVISION` is baked into the image from the build arg `GIT_SHA` by the GHCR workflow; nothing sets it at deploy time, and a local build without the arg reads `unknown`.
+The per-host pace in `host_budget` is keyed by it. Every record names its host from `JOBTRACKER_HOST_NAME`, else `JOBTRACKER_WORKER_NAME`, else the hostname, which inside a container is the container id and unreadable on a log page. Worker name and host name are different facts: a box running two workers (say `worker` and `worker-2`) has one host and two worker names, and the fallback would stamp the second worker's records with a host that does not exist. So every container on such a box carries `JOBTRACKER_HOST_NAME=<fleet host>` explicitly; a host running one worker whose name is the host needs nothing. Every api and worker container carries `POSTHOG_API_KEY` and `POSTHOG_HOST` (rendered from Infisical by the config repos; the key is PostHog's public ingest key for the project the frontend already reports to). Without the key the telemetry layer is a no-op, so a container missing it runs and merely reports nothing. `JOBTRACKER_REVISION` is baked into the image from the build arg `GIT_SHA` by the GHCR workflow; nothing sets it at deploy time, and a local build without the arg reads `unknown`.
 
 `POSTHOG_HOST` is PostHog's direct ingest host (https://us.i.posthog.com); the service does not go through the browser proxy, which exists to dodge ad blockers a server never meets and whose downtime would otherwise take the service's telemetry with it. The volume knobs `POSTHOG_TRACE_SAMPLE` and `POSTHOG_LOG_LEVEL` are read once at startup ([observability.md](observability.md)). Each container's startup log carries one line naming the service, instance, host, release and both knobs, or DISABLED when the key is unset. Whether it is shipping is `jobtracker_telemetry_exports_total{kind,result}` on /metrics: records attempted by kind, ok or failed. Whether it is LANDING is a different question that no metric answers: PostHog's OTLP endpoint returns 200 to any token, a wrong one included, and to an empty body, so a fleet shipping with a stale project token reads as perfectly healthy. After any change to `POSTHOG_API_KEY` the proof is a `jobtracker-api` span on the Tracing page within a minute of a request; the counter cannot be. The token is the project's ingest token (`phc_`), the same one the frontend bundle carries, and when the two disagree the frontend's deployed value is the current one.
