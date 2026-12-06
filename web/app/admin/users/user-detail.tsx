@@ -90,8 +90,9 @@ function overwrittenText(by: string[]): string {
 /**
  * The groups stored for a person: administration, group budgets and board
  * access all read them. Built-in accounts start in none, and this is the
- * one screen that sets them; a proxy or sign-in provider that sends groups
- * replaces an edit here, which the save says.
+ * one screen that sets them. Only while the instance has groups follow the
+ * identity provider does a proxy or sign-in provider replace an edit here,
+ * which the save says.
  */
 function GroupsPanel({
   id,

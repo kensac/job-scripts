@@ -2355,9 +2355,10 @@ export interface paths {
         /**
          * Put User Groups
          * @description Set the groups stored for a person, which decide administration,
-         *     budgets and board access for their sessions and access tokens. Where an
-         *     identity provider owns them the edit lasts until it speaks again; the
-         *     answer's `overwritten_by` says whether one does. This edit cannot demote
+         *     budgets and board access for their sessions and access tokens. The edit
+         *     stands unless `groups_follow_identity_provider` is on, when an identity
+         *     provider that sends groups replaces it at its next word; the answer's
+         *     `overwritten_by` says whether one will. This edit cannot demote
          *     the last person stored as an administrator; a proxy or provider removing
          *     admin groups at sign-in is the identity provider's decision and is not
          *     checked here.
@@ -14613,9 +14614,10 @@ export interface components {
         /**
          * StoredGroups
          * @description `overwritten_by` names what will replace this edit, when anything
-         *     will: `proxy`, the trusted proxy's `X-User-Groups` at the person's next
-         *     proxied request; or a provider id, whose groups claim replaces them at
-         *     the next sign-in through it (admin groups only when that provider maps an
+         *     will, which is only while `groups_follow_identity_provider` is on:
+         *     `proxy`, the trusted proxy's `X-User-Groups` at the person's next proxied
+         *     request; or a provider id, whose groups claim replaces them at the next
+         *     sign-in through it (admin groups only when that provider maps an
          *     `ADMIN_GROUP`). Empty: the edit stands.
          */
         StoredGroups: {

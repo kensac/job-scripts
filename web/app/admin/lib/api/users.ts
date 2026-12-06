@@ -90,9 +90,10 @@ export function getAdminUserDetail(id: number): Promise<AdminUserDetail> {
 }
 
 /** The groups stored for a person after an edit. `overwritten_by` names
- *  what will replace them: `proxy` (the trusted proxy's groups header at
- *  their next request) or a sign-in provider's id (its groups claim at
- *  their next sign-in). Empty: the edit stands. */
+ *  what will replace them, which happens only while the instance's
+ *  `groups_follow_identity_provider` setting is on: `proxy` (the trusted
+ *  proxy's groups header at their next request) or a sign-in provider's id
+ *  (its groups claim at their next sign-in). Empty: the edit stands. */
 export type StoredGroups = Schema<'StoredGroups'>
 
 /** Set the groups stored for a person, which decide administration,

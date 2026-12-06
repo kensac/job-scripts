@@ -73,11 +73,13 @@ A person's filters, managed boards and application drafts run on:
    gets the models in `JOBTRACKER_OWNER_KEY_MODELS`, and a group without one
    gets every model the instance has a key for.
 
-   A person's groups come from their sign-in provider's groups claim
-   (`JOBTRACKER_OIDC_<ID>_GROUPS_CLAIM`), or are set by an administrator
+   A new person's groups come from their sign-in provider's groups claim
+   (`JOBTRACKER_OIDC_<ID>_GROUPS_CLAIM`) or the proxy's `X-User-Groups`.
+   After that they are set by an administrator, on the admin users page or
    with `PUT /api/v1/admin/users/{id}/groups` and a body such as
-   `{"groups": ["family"]}`. The admin users page shows each person's groups
-   and id. Administrators are in the administrator group, so a budget for
+   `{"groups": ["family"]}`, unless the `groups_follow_identity_provider`
+   setting hands them back to the identity provider at every sign-in. The
+   admin users page shows each person's groups and id. Administrators are in the administrator group, so a budget for
    that group covers them.
 3. **Otherwise, the instance's keys under the default budget**: when no
    group of theirs has a budget, each person may use
