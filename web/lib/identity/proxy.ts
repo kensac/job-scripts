@@ -41,6 +41,21 @@ export function isPublicPath(apiPath: string): boolean {
   return apiPath.startsWith('/v1/public/')
 }
 
+/** A personal access token (`Authorization: Bearer`), as the paired
+ *  browser extension sends with no cookies. */
+export function hasBearer(incoming: Headers): boolean {
+  return /^Bearer[ \t]+[\x21-\x7e]+[ \t]*$/i.test(
+    incoming.get('authorization') ?? '',
+  )
+}
+
+/**
+ * What the API is sent for a request. A private route gets the person's
+ * session cookie; a request carrying a bearer token gets that token
+ * unchanged and nothing else of identity, because the API checks the token
+ * itself and would trust a dev identity's service token over it. A public
+ * route gets no identity at all.
+ */
 export function upstreamRequestHeaders(
   incoming: Headers,
   apiPath: string,
@@ -51,12 +66,12 @@ export function upstreamRequestHeaders(
     const v = incoming.get(name)
     if (v !== null) out.set(name, v)
   }
-  if (!isPublicPath(apiPath)) {
+  if (isPublicPath(apiPath)) {
+    out.delete('authorization')
+  } else if (!hasBearer(incoming)) {
     const cookie = sessionCookie(incoming.get('cookie'))
     if (cookie) out.set('cookie', cookie)
     for (const [k, v] of Object.entries(devIdentityHeaders())) out.set(k, v)
-  } else {
-    out.delete('authorization')
   }
   // What the proxy in front of this app said about the client; this app
   // is not the edge and cannot add to it.

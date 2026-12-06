@@ -1,5 +1,9 @@
 {
   "adapted": {
+    "app/(tracker)/(app)/extension/page.tsx": {
+      "from": "app/(jobs)/job-tracker/(app)/extension/page.tsx",
+      "sha256": "dd0885de3f70db5f421dd84e05b899b2dcab53797a2447d9445f7115457ad140"
+    },
     "app/(tracker)/(app)/layout.tsx": {
       "from": "app/(jobs)/job-tracker/(app)/layout.tsx",
       "sha256": "244d634e81e167526629639b5c1d39a46236b42c560936e2d3f25b66d45e022d"
