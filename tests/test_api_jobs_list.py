@@ -5,7 +5,12 @@ from api.routers.job_board import NOT_APPLIED
 from core import page_fetches
 from core.store import add_ai_result
 from tests.factories import subscribe, user_id_for_subject
-from tests.job_board_support import board_job_ids, insert_job, pass_closed_check
+from tests.job_board_support import (
+    LIKE_LITERALS,
+    board_job_ids,
+    insert_job,
+    pass_closed_check,
+)
 from tests.pipeline_data import (
     insert_mail_event,
     insert_message_match,
@@ -261,3 +266,15 @@ def test_the_board_filters_by_ats(client, user_headers):
     assert "ashby" not in facet and facet["lever"] == 1 and page["rows"] == []
     board_wide = client.get("/v1/user/jobs/options", headers=user_headers).json()["ats"]
     assert {a["ats"]: a["count"] for a in board_wide}["ashby"] == 2
+
+
+def test_board_search_matches_like_wildcards_literally(client, user_headers):
+    uid = user_id_for_subject("test-user")
+    subscribe(uid, "src-like")
+    for i, (search, literal, decoy) in enumerate(LIKE_LITERALS):
+        hit = insert_job("src-like", f"https://x.test/like{i}", title=literal)
+        insert_job("src-like", f"https://x.test/like{i}-decoy", title=decoy)
+        pass_closed_check(f"https://x.test/like{i}")
+        pass_closed_check(f"https://x.test/like{i}-decoy")
+        resp = client.get("/v1/user/jobs", params={"search": search}, headers=user_headers)
+        assert board_job_ids(resp.json()) == {hit}, search

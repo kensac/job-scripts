@@ -326,7 +326,7 @@ def _row_filters(
         clauses.append(
             "AND (j.company ILIKE %(search)s OR j.title ILIKE %(search)s OR j.url ILIKE %(search)s)"
         )
-        params["search"] = f"%{search}%"
+        params["search"] = db.contains_pattern(search)
     if wanted_statuses:
         named = [s for s in wanted_statuses if s != NOT_APPLIED]
         either = []

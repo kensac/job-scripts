@@ -132,7 +132,7 @@ def _unapplied_board_jobs(
         ORDER BY uj.updated_at DESC, j.id DESC
         LIMIT %(limit)s
         """,
-        {"user": owner_id, "q": q, "like": f"%{needle}%", "limit": limit},
+        {"user": owner_id, "q": q, "like": db.contains_pattern(needle), "limit": limit},
     )
 
 

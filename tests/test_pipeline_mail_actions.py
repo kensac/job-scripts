@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from api import db
 from api.mail import pipeline as mail_pipeline
+from tests.job_board_support import LIKE_LITERALS
 from tests.pipeline_data import (
     insert_action_request,
     insert_application,
@@ -249,3 +250,12 @@ def test_mail_walks_once_through_its_cursor(client, user_headers):
         f"/v1/user/mail?sort=sent_at&after={after}&first=500", headers=user_headers
     )
     assert refused.status_code == 400
+
+
+def test_mail_search_matches_like_wildcards_literally(client, user_headers):
+    uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
+    for search, literal, decoy in LIKE_LITERALS:
+        insert_gmail_message(uid, subject=literal, kind="offer")
+        insert_gmail_message(uid, subject=decoy, kind="offer")
+        body = client.get("/v1/user/mail", params={"q": search, "first": 500}, headers=user_headers)
+        assert [n["subject"] for n in body.json()["nodes"]] == [literal], search

@@ -188,10 +188,6 @@ def _empty_clause(rule: ColumnFilter, kind: FilterKind, expression: str) -> str:
     return f"AND ({empty})" if rule.operator == "is_empty" else f"AND NOT ({empty})"
 
 
-def _like_pattern(raw: str) -> str:
-    return "%" + raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-
-
 def _parse_scalar_value(
     rule: ColumnFilter,
     kind: FilterKind,
@@ -236,7 +232,7 @@ def _comparison_clauses(
         clauses.append(f"AND NULLIF(btrim({expression}), '') IS NOT NULL")
     value = _parse_scalar_value(rule, kind, rule.value, pay_units)
     if rule.operator in ("contains", "not_contains"):
-        value = _like_pattern(rule.value)
+        value = db.contains_pattern(rule.value)
         op = "ILIKE" if rule.operator == "contains" else "NOT ILIKE"
     else:
         op = _COMPARISON_OPS[rule.operator]

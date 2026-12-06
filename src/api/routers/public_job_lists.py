@@ -445,7 +445,7 @@ def _viewer_filters(request: _ListRequest) -> tuple[list[str], dict[str, object]
     params: dict[str, object] = {}
     if request.q:
         filters.append("AND (j.company ILIKE %(q)s OR j.title ILIKE %(q)s OR j.url ILIKE %(q)s)")
-        params["q"] = f"%{request.q}%"
+        params["q"] = db.contains_pattern(request.q)
     if request.wanted_terms:
         filters.append("AND j.terms && %(terms)s")
         params["terms"] = request.wanted_terms
@@ -453,8 +453,7 @@ def _viewer_filters(request: _ListRequest) -> tuple[list[str], dict[str, object]
         filters.append(
             "AND EXISTS (SELECT 1 FROM unnest(j.locations) AS loc WHERE loc ILIKE %(location)s)"
         )
-        escaped = request.location.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        params["location"] = f"%{escaped}%"
+        params["location"] = db.contains_pattern(request.location)
     if request.remote is not None:
         # Absence of classification is unknown, not evidence of an on-site role.
         filters.append(
