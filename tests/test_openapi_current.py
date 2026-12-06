@@ -116,6 +116,10 @@ _UNSHAPED = {
     # shape is the contract `api.live_events` states.
     ("GET", "/events"): "a text/event-stream of live events (api.live_events)",
     ("GET", "/admin/events"): "a text/event-stream of live events (api.live_events)",
+    # A browser follows these: each answers a 303 to the provider or back
+    # into the app, never a body (api.routers.auth_routes.oidc).
+    ("GET", "/auth/oidc/{provider_id}/start"): "a 303 redirect to the sign-in provider",
+    ("GET", "/auth/oidc/{provider_id}/callback"): "a 303 redirect back into the app",
 }
 
 

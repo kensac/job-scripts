@@ -89,9 +89,26 @@ def _password_identity(email: str) -> dict | None:
     )
 
 
+def _require_password_sign_in(user_id: int) -> None:
+    """Refuse a password sign-in while `password_login_enabled` is off,
+    unless the person is an administrator, who keeps it so a provider outage
+    cannot lock the instance."""
+    if db.get_config("password_login_enabled"):
+        return
+    row = db.query_one("SELECT groups FROM users WHERE id = %s", (user_id,))
+    if row is None or not auth.is_admin(row["groups"]):
+        raise refuse(
+            403, "PASSWORD_LOGIN_DISABLED", "sign in through this instance's sign-in provider"
+        )
+
+
 @router.post("/auth/signup", responses=SIGN_IN_REFUSALS)
 def signup(body: SignupBody, request: Request, response: Response) -> SignupResult:
     auth.refuse_cross_site(request)
+    if not db.get_config("password_login_enabled") and not accounts.instance_is_empty():
+        raise refuse(
+            403, "PASSWORD_LOGIN_DISABLED", "sign up through this instance's sign-in provider"
+        )
     email = _normal(body.email)
     where = address(request)
     attempt = attempts.begin("signup", email, where)
@@ -145,6 +162,7 @@ def login(body: LoginBody, request: Request, response: Response) -> CurrentSessi
     if not ok or identity is None:
         raise refuse(401, "INVALID_CREDENTIALS", "email or password is wrong")
     attempts.succeeded(attempt)
+    _require_password_sign_in(identity["user_id"])
     if identity["awaiting_verification"]:
         raise refuse(403, "EMAIL_UNVERIFIED", "follow the link mailed to this address first")
     if passwords.needs_rehash(identity["password_hash"]):
@@ -253,4 +271,5 @@ def verify_email(body: VerifyBody, request: Request, response: Response) -> Curr
         (identity_id,),
     )
     assert row is not None
+    _require_password_sign_in(row["user_id"])
     return start_session(request, response, row["user_id"])

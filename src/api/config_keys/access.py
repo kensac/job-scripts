@@ -17,6 +17,16 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         value_type=bool,
         help="Whether brand-new people can create tracker accounts without an invite. Existing users, the internal and admin groups, and the first account on an empty instance get in either way.",
     ),
+    # Off once sign-in through a provider works, so every account answers to
+    # the provider's policies. Administrators keep their password (the sign-in
+    # page's ?direct=1), so a provider outage cannot lock the instance.
+    "password_login_enabled": ConfigKey(
+        section="Access",
+        default=True,
+        value_type=bool,
+        help="Whether people sign in with an email and password. Off, only the configured "
+        "sign-in providers are offered, and only administrators may still use a password.",
+    ),
     # Ten wrong passwords an hour lets a person who forgot theirs try every
     # variant they remember, and holds an online guess at one account to 240 a
     # day. A judgment, not a measurement: there were no password sign-ins
