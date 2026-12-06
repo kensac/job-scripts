@@ -72,8 +72,9 @@ docker compose exec api python -m api.accounts.reset_password you@example.com
 It needs only the database, so it works with no mail and nobody signed in.
 The new password is generated and printed once, never typed on the command
 line where shell history would keep it. Sign in with it, then change it in
-the app. Every session and access token of that account ends, and the
-address counts as verified. The command exits with status 1 when no account
+the app. Every session and access token of that account ends, the
+address counts as verified, and failed sign-ins before the reset no longer
+lock the account. The command exits with status 1 when no account
 signs in with that email and a password.
 
 A signed-in administrator can do the same for anyone with

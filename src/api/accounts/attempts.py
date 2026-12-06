@@ -4,7 +4,10 @@ Every attempt is recorded in auth_attempts. One is refused before its
 password is checked once the submitted email has failed a sign-in or a
 password change `login_failures_per_account_hourly` times in the last hour,
 or the address has made `auth_attempts_per_address_hourly` attempts of any
-kind. Counting by
+kind. A completed password reset (a followed mailed link, or an
+administrator's) starts the account's count again, so its owner signs in with
+the new password at once; asking for a reset link does not, so whoever is
+guessing cannot clear the count, and a locked account may still ask for one. Counting by
 the submitted email, not by account, means the limit behaves the same whether
 or not the email holds an account.
 """
@@ -38,7 +41,11 @@ def begin(kind: Kind, email: str, address: str) -> int:
         SELECT
             (SELECT count(*) FROM auth_attempts
              WHERE email = %(email)s AND kind IN ('login', 'password_change') AND NOT succeeded
-               AND created_at > now() - interval '1 hour' AND id <> %(id)s) AS email_failures,
+               AND created_at > now() - interval '1 hour' AND id <> %(id)s
+               AND created_at > COALESCE(
+                   (SELECT password_reset_at FROM user_identities
+                    WHERE kind = 'password' AND issuer = '' AND subject = %(email)s),
+                   '-infinity')) AS email_failures,
             (SELECT count(*) FROM auth_attempts
              WHERE address = %(address)s AND created_at > now() - interval '1 hour'
                AND id <> %(id)s) AS address_attempts
@@ -46,9 +53,15 @@ def begin(kind: Kind, email: str, address: str) -> int:
         {"email": email, "address": address, "id": row["id"]},
     )
     assert counts is not None
-    if counts["email_failures"] >= int(
+    # The per-account limit stops guessing at a password. Asking for a reset
+    # link guesses nothing, and it is the way out the refusal names, so only
+    # the per-address limit applies to it.
+    account_locked = kind != "password_reset" and counts["email_failures"] >= int(
         db.get_config("login_failures_per_account_hourly")
-    ) or counts["address_attempts"] >= int(db.get_config("auth_attempts_per_address_hourly")):
+    )
+    if account_locked or counts["address_attempts"] >= int(
+        db.get_config("auth_attempts_per_address_hourly")
+    ):
         raise refuse(
             429,
             "TOO_MANY_ATTEMPTS",

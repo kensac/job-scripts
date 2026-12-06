@@ -29,12 +29,25 @@ def _login(client: TestClient, email: str, password: str) -> int:
     return client.post("/v1/auth/login", json={"email": email, "password": password}).status_code
 
 
-def _open_signups() -> None:
+def _set(key: str, value) -> None:
     db.execute(
-        "INSERT INTO app_config (key, value) VALUES ('signups_enabled', %s::jsonb) "
+        "INSERT INTO app_config (key, value) VALUES (%s, %s::jsonb) "
         "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        (json.dumps(True),),
+        (key, json.dumps(value)),
     )
+
+
+def _open_signups() -> None:
+    _set("signups_enabled", True)
+
+
+def _lock_out(email: str) -> None:
+    """Fail sign-in as often as the per-account limit allows, then check
+    that the right password is refused too."""
+    _set("login_failures_per_account_hourly", 2)
+    for _ in range(2):
+        assert _login(_browser(), email, "wrong guess") == 401
+    assert _login(_browser(), email, PASSWORD) == 429
 
 
 def _csrf(client: TestClient) -> dict[str, str]:
@@ -126,3 +139,24 @@ def test_a_reset_needs_a_password_account(client, admin_headers, user_headers, w
     resp = client.post(f"/v1/admin/users/{target}/password", headers=admin_headers)
     assert resp.status_code == status
     assert resp.json()["detail"]["code"] == code
+
+
+def test_the_command_lifts_the_lock_failed_sign_ins_put_on_the_account(capsys):
+    _signup(_browser(), "owner@example.test")
+    _lock_out("owner@example.test")
+
+    assert reset_password.main(["owner@example.test"]) == 0
+    new = capsys.readouterr().out.split("shown once:", 1)[1].split()[0]
+    assert _login(_browser(), "owner@example.test", new) == 200
+
+
+def test_the_admin_route_lifts_the_lock_failed_sign_ins_put_on_the_account():
+    admin = _browser()
+    _signup(admin, "owner@example.test")
+    _open_signups()
+    person_id = _signup(_browser(), "person@example.test")
+    _lock_out("person@example.test")
+
+    resp = admin.post(f"/v1/admin/users/{person_id}/password", headers=_csrf(admin))
+    assert resp.status_code == 200, resp.text
+    assert _login(_browser(), "person@example.test", resp.json()["password"]) == 200

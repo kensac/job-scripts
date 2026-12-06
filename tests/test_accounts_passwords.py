@@ -254,6 +254,28 @@ def test_a_reset_link_sets_the_password_once_and_ends_every_session(web, mailbox
     )
 
 
+def test_a_followed_reset_link_lifts_the_lock_and_asking_for_one_does_not(web, mailbox):
+    _signup(web, "owner@example.test")
+    _set("login_failures_per_account_hourly", 2)
+    for _ in range(2):
+        web.post("/v1/auth/login", json={"email": "owner@example.test", "password": "nope"})
+    assert (
+        web.post("/v1/auth/password-reset", json={"email": "owner@example.test"}).status_code == 202
+    )
+    still = web.post("/v1/auth/login", json={"email": "owner@example.test", "password": PASSWORD})
+    assert still.status_code == 429
+
+    token = _token(next(m for m in mailbox if m[0] == "password_reset")[2])
+    done = web.post(
+        "/v1/auth/password-reset/confirm", json={"token": token, "new_password": "brand new pass"}
+    )
+    assert done.status_code == 200
+    again = web.post(
+        "/v1/auth/login", json={"email": "owner@example.test", "password": "brand new pass"}
+    )
+    assert again.status_code == 200, again.text
+
+
 def test_without_mail_reset_says_it_cannot(web):
     resp = web.post("/v1/auth/password-reset", json={"email": "owner@example.test"})
     assert resp.status_code == 503

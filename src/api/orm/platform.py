@@ -72,6 +72,11 @@ class UserIdentity(Base):
     # When the person proved they receive mail at a password identity's
     # address. Null where no mail could be sent to prove it.
     email_verified_at: Mapped[datetime.datetime | None] = mapped_column()
+    # When the password was last reset, by a mailed link or an administrator
+    # (api.accounts.reset_password). Failed sign-ins before it no longer
+    # count toward the per-account limit (api.accounts.attempts), so the
+    # person signs in with the new password at once. Null: never reset.
+    password_reset_at: Mapped[datetime.datetime | None] = mapped_column()
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
     last_used_at: Mapped[datetime.datetime | None] = mapped_column()
 

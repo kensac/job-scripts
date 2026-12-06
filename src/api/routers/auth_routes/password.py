@@ -244,14 +244,15 @@ def request_password_reset(body: EmailBody, request: Request) -> Ok:
 @router.post("/auth/password-reset/confirm", responses=SIGN_IN_REFUSALS)
 def confirm_password_reset(body: ResetConfirmBody, request: Request) -> Ok:
     """Set a new password from a mailed link. Following the link proves the
-    address, and every session of the account ends."""
+    address, every session of the account ends, and earlier failed sign-ins
+    stop counting toward its limit (api.accounts.attempts)."""
     auth.refuse_cross_site(request)
     identity_id = mail_links.redeem(body.token, "reset")
     if identity_id is None:
         raise refuse(400, "LINK_INVALID", "this link has expired or was already used")
     row = db.query_one(
         "UPDATE user_identities SET password_hash = %s, "
-        "email_verified_at = COALESCE(email_verified_at, now()) "
+        "email_verified_at = COALESCE(email_verified_at, now()), password_reset_at = now() "
         "WHERE id = %s RETURNING user_id",
         (passwords.hash_password(body.new_password), identity_id),
     )

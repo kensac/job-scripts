@@ -13,7 +13,9 @@ given as an argument lands in shell history and in the process list, and a
 generated one cannot be weak. The person signs in with it and sets their own
 (`POST /v1/auth/password`). Every session and access token of the account
 ends, as a mailed reset ends them, since whoever knew the old password may
-hold one.
+hold one, and earlier failed sign-ins stop counting toward the account's
+limit (api.accounts.attempts), so the person is not locked out of the new
+password by guesses at the old one.
 """
 
 from __future__ import annotations
@@ -49,7 +51,8 @@ def reset(user_id: int, *, keep_session_id: int | None = None) -> str | None:
     with db.transaction():
         row = db.query_one(
             "UPDATE user_identities SET password_hash = %s, "
-            "email_verified_at = COALESCE(email_verified_at, now()) "
+            "email_verified_at = COALESCE(email_verified_at, now()), "
+            "password_reset_at = now() "
             "WHERE user_id = %s AND kind = 'password' RETURNING id",
             (hashed, user_id),
         )
