@@ -16,11 +16,14 @@ extension. The web app is a separate repository (see
 ### Processes
 
 - **The API** (`uvicorn api.app:app`, [src/api/app.py](src/api/app.py)) is a
-  FastAPI service behind an authenticating proxy. A signed-in request
-  carries `X-Service-Token` plus the person's identity (`X-User-Sub`,
-  `X-User-Groups`, and `X-User-Email` to provision a new user,
-  [src/api/auth.py](src/api/auth.py)). The groups decide who is an
-  administrator and each group's weekly model-token budget.
+  FastAPI service. A signed-in request is authenticated one of two ways
+  ([src/api/auth.py](src/api/auth.py)): by the `jt_session` cookie of a
+  session the API issued under `/v1/auth`, or, behind an authenticating
+  proxy, by `X-Service-Token` plus the person's identity (`X-User-Sub`,
+  `X-User-Groups`, and `X-User-Email` to provision a new user). The groups
+  decide who is an administrator (`JOBTRACKER_ADMIN_GROUPS`) and each group's
+  weekly model-token budget. A cookie-authenticated write must come from
+  `JOBTRACKER_PUBLIC_URL`'s origin or carry the session's `X-CSRF-Token`.
 - **Workers** (`python -m api.worker`, [src/api/worker.py](src/api/worker.py))
   run every background job. Any number of them, on any number of hosts, share
   one queue: the `tasks` table in Postgres, claimed with
