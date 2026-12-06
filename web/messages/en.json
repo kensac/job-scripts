@@ -1,5 +1,17 @@
 {
   "Account": {
+    "delete": {
+      "action": "Delete my account",
+      "body": "Deletes your account and everything in it: your board, filters, sources, applications, mail, resumes, answers, tokens and settings. Postings and job boards stay for everyone else. This cannot be undone.",
+      "busy": "Deleting account",
+      "lastAdmin": "You are the only administrator. Make someone else an administrator before deleting your account.",
+      "methodsNoun": "how this account signs in",
+      "password": "Your password",
+      "signInAgain": "For your safety, sign out and sign in again, then delete the account straight away.",
+      "title": "Delete account",
+      "typeEmail": "Type {email} to confirm",
+      "wrongPassword": "The password is wrong."
+    },
     "loading": "Reading your account…",
     "noun": "your account",
     "password": {

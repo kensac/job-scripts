@@ -72,10 +72,15 @@ def cancel(
     kind: str | None = None,
     status: str | None = None,
     source: str | None = None,
+    user_id: int | None = None,
+    except_kind: str | None = None,
+    reason: str = "cancelled by admin",
 ) -> list[int]:
     """Cancels every task in a `cancellable` status that matches all the given
     filters, and returns their ids. A running worker notices on its next
-    cancellation check; its own lifecycle writes need status 'running'."""
+    cancellation check; its own lifecycle writes need status 'running'.
+    `user_id` matches the person a task's payload names, as every task run
+    for one person carries it."""
     clauses: list[LiteralString] = ["status = ANY(%(cancellable)s)"]
     params: dict[str, Any] = {"cancellable": list(cancellable)}
     if ids is not None:
@@ -90,9 +95,16 @@ def cancel(
     if source is not None:
         clauses.append("payload->>'source' = %(source)s")
         params["source"] = source
+    if user_id is not None:
+        clauses.append("payload->>'user_id' = %(user_id)s")
+        params["user_id"] = str(user_id)
+    if except_kind is not None:
+        clauses.append("kind <> %(except_kind)s")
+        params["except_kind"] = except_kind
+    params["reason"] = reason
     rows = db.query(
         f"""
-        UPDATE tasks SET status = 'cancelled', error = 'cancelled by admin',
+        UPDATE tasks SET status = 'cancelled', error = %(reason)s,
                          finished_at = now()
         WHERE {" AND ".join(clauses)}
         RETURNING id

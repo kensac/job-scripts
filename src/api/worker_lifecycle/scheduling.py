@@ -237,6 +237,19 @@ def _schedule_storage_upkeep(cycle: str) -> None:
     # reads.
     if not _task_in_flight("backfill_mail_pointers"):
         enqueue("backfill_mail_pointers", {"cycle": cycle}, dedupe_key=f"mail-pointers:{cycle}")
+    # Account deletions that a crash, an older worker or an unreachable
+    # store or provider left unfinished, taken up again each cycle
+    # (tasks.account_deletion). The partial index makes the check a probe of
+    # an index that is empty while nothing is waiting.
+    if not _task_in_flight("delete_account"):
+        for row in db.query(
+            "SELECT DISTINCT user_id FROM account_deletions WHERE finished_at IS NULL"
+        ):
+            enqueue(
+                "delete_account",
+                {"user_id": row["user_id"]},
+                dedupe_key=f"delete-account:{row['user_id']}:{cycle}",
+            )
 
 
 def _schedule_board_recomputes(now: datetime.datetime) -> None:

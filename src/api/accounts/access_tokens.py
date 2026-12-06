@@ -58,7 +58,8 @@ def resolve(token: str) -> TokenUser | None:
             WHERE token_hash = %s AND revoked_at IS NULL
             RETURNING id, user_id
         )
-        UPDATE users u SET last_seen_at = now() FROM t WHERE u.id = t.user_id
+        UPDATE users u SET last_seen_at = now() FROM t
+        WHERE u.id = t.user_id AND u.deleting_at IS NULL
         RETURNING t.id AS token_id, u.id, u.sub, u.email, u.name, u.groups
         """,
         (_hash(token),),

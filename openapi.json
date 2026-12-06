@@ -2180,6 +2180,147 @@
         }
       }
     },
+    "/v1/auth/account/delete": {
+      "post": {
+        "summary": "Delete Account",
+        "description": "Delete the caller's account and everything that is theirs, and sign\nthis browser out. Every other session and access token of theirs stops\nworking at once; the rows are deleted by a worker after this answers.",
+        "operationId": "delete_account_v1_auth_account_delete_post",
+        "parameters": [
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeleted"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/users/bootstrap": {
       "post": {
         "summary": "Bootstrap",
@@ -19740,6 +19881,144 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete User",
+        "description": "Delete a person and everything that is theirs (api.accounts.deletion).\nTheir sessions and access tokens stop working at once, and a worker\ndeletes their rows. Recorded in `account_deletions` as deleted by the\ncaller, by id alone. The caller's\nown account is deleted from their account page, which asks them to\nconfirm it, and the last administrator cannot be deleted.",
+        "operationId": "delete_user_v1_admin_users__user_id__delete",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedUser"
                 }
               }
             }
@@ -40645,6 +40924,25 @@
         "title": "AccessTokens",
         "description": "A connection (api.connections) of the person's live tokens, newest first."
       },
+      "AccountDeleted": {
+        "properties": {
+          "already": {
+            "type": "boolean",
+            "title": "Already"
+          },
+          "cancelled_tasks": {
+            "type": "integer",
+            "title": "Cancelled Tasks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "already",
+          "cancelled_tasks"
+        ],
+        "title": "AccountDeleted",
+        "description": "The account is unusable from now on, and a worker is deleting it.\n`already` is true when an earlier request had asked for that."
+      },
       "ActionAnswer": {
         "properties": {
           "note": {
@@ -46607,6 +46905,26 @@
         ],
         "title": "DegreeCount"
       },
+      "DeleteAccountBody": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Password",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "DeleteAccountBody"
+      },
       "Deleted": {
         "properties": {
           "ok": {
@@ -46619,6 +46937,47 @@
           "ok"
         ],
         "title": "Deleted"
+      },
+      "DeletedUser": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "already": {
+            "type": "boolean",
+            "title": "Already"
+          },
+          "boards_moved": {
+            "type": "integer",
+            "title": "Boards Moved"
+          },
+          "boards_moved_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boards Moved To"
+          },
+          "cancelled_tasks": {
+            "type": "integer",
+            "title": "Cancelled Tasks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "already",
+          "boards_moved",
+          "boards_moved_to",
+          "cancelled_tasks"
+        ],
+        "title": "DeletedUser",
+        "description": "What asking for a person's deletion touched. They are unusable from\nnow on and a worker deletes their rows; these are the things that\noutlive them. `already` is true when an earlier request had asked."
       },
       "DomainPopulation": {
         "properties": {
@@ -68833,6 +69192,18 @@
             "format": "date-time",
             "title": "Last Seen At"
           },
+          "deleting_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleting At"
+          },
           "has_byo_key": {
             "type": "boolean",
             "title": "Has Byo Key"
@@ -68904,6 +69275,7 @@
           "groups",
           "created_at",
           "last_seen_at",
+          "deleting_at",
           "has_byo_key",
           "ai_provider",
           "ai_model",
@@ -69001,6 +69373,18 @@
             "format": "date-time",
             "title": "Last Seen At"
           },
+          "deleting_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleting At"
+          },
           "ai_provider": {
             "anyOf": [
               {
@@ -69072,6 +69456,7 @@
           "groups",
           "created_at",
           "last_seen_at",
+          "deleting_at",
           "ai_provider",
           "ai_model",
           "ai_params",

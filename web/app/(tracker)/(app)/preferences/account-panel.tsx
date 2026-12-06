@@ -17,6 +17,8 @@ import {
   AuthError,
   type CurrentSession,
   changePassword,
+  deleteAccount,
+  identities,
   session as readSession,
   signOut,
 } from '@/lib/identity/client'
@@ -28,8 +30,9 @@ type Loaded =
   | { state: 'loaded'; session: CurrentSession }
 
 /**
- * Who is signed in on this browser, signing out, and changing the
- * password. The API owns all three (#1839, #1847); this panel only asks.
+ * Who is signed in on this browser, signing out, changing the password and
+ * deleting the account. The API owns all of them (#1839, #1847); this panel
+ * only asks.
  */
 export function AccountPanel() {
   const t = useTranslations('Account')
@@ -90,6 +93,9 @@ export function AccountPanel() {
         )}
         {loaded.state === 'loaded' && loaded.session.expires_at !== null && (
           <PasswordChange />
+        )}
+        {loaded.state === 'loaded' && (
+          <DeleteAccount email={loaded.session.user.email} />
         )}
       </div>
     </Panel>
@@ -177,6 +183,114 @@ function PasswordChange() {
           {busy ? t('password.busy') : t('password.action')}
         </Btn>
       </div>
+    </form>
+  )
+}
+
+/** Deleting the account. The address is typed to confirm; an account with a
+ *  password gives it too, and one without must have signed in recently,
+ *  which the API checks and says (SIGN_IN_AGAIN). Whether to ask for a
+ *  password is read from the account's sign-in methods, not guessed. */
+function DeleteAccount({ email }: { email: string }) {
+  const t = useTranslations('Account.delete')
+  const refusal = useRefusalText()
+  const [hasPassword, setHasPassword] = useState<boolean | null>(null)
+  const [readFailed, setReadFailed] = useState<unknown>(null)
+  const [typed, setTyped] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let live = true
+    identities().then(
+      (found) =>
+        live && setHasPassword(found.nodes.some((n) => n.kind === 'password')),
+      (e: unknown) => live && setReadFailed(e),
+    )
+    return () => {
+      live = false
+    }
+  }, [])
+
+  const matches = typed.trim().toLowerCase() === email.trim().toLowerCase()
+  return (
+    <form
+      className="grid max-w-md gap-3 border-t border-[var(--x-hair)] pt-4"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        setBusy(true)
+        setError(null)
+        try {
+          await deleteAccount({ email: typed, password })
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose: nothing of the deleted account may stay on screen
+          window.location.assign(`${BASE_PATH}/auth/sign-in`)
+        } catch (err) {
+          setBusy(false)
+          const code = err instanceof AuthError ? err.code : null
+          if (code === 'INVALID_CREDENTIALS') setError(t('wrongPassword'))
+          else if (code === 'SIGN_IN_AGAIN') setError(t('signInAgain'))
+          else if (code === 'LAST_ADMIN') setError(t('lastAdmin'))
+          else setError(refusal(err))
+        }
+      }}
+    >
+      <h3 className="text-sm font-medium text-[var(--x-ink)]">{t('title')}</h3>
+      <p className="text-sm text-[var(--x-slate)]">{t('body')}</p>
+      {readFailed !== null && (
+        <LoadState
+          state="error"
+          noun={t('methodsNoun')}
+          detail={refusal(readFailed)}
+        />
+      )}
+      {hasPassword !== null && (
+        <>
+          <LabeledField
+            label={t('typeEmail', { email })}
+            htmlFor="delete-account-email"
+          >
+            <Input
+              id="delete-account-email"
+              type="email"
+              autoComplete="off"
+              required
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+            />
+          </LabeledField>
+          {hasPassword && (
+            <LabeledField
+              label={t('password')}
+              htmlFor="delete-account-password"
+            >
+              <Input
+                id="delete-account-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </LabeledField>
+          )}
+          {error && (
+            <Notice tone="danger">
+              <span role="alert">{error}</span>
+            </Notice>
+          )}
+          <div>
+            <Btn
+              type="submit"
+              variant="strong"
+              className="bg-[var(--x-danger)] text-[var(--x-on-accent)] hover:bg-[var(--x-danger)]"
+              disabled={busy || !matches || (hasPassword && !password)}
+            >
+              {busy ? t('busy') : t('action')}
+            </Btn>
+          </div>
+        </>
+      )}
     </form>
   )
 }

@@ -83,6 +83,8 @@ NEEDS: dict[str, frozenset[Need]] = {
     "probe_credentials": frozenset({Need.CREDENTIALS, Need.GMAIL}),
     # An IMAP password is decrypted to log in.
     "sync_imap": frozenset({Need.CREDENTIALS}),
+    # A deleted account's Gmail grant is decrypted to revoke it.
+    "delete_account": frozenset({Need.CREDENTIALS}),
     # Mail this instance sends.
     "send_digests": frozenset({Need.SMTP}),
     # The health run mails alerts, and judges whether each task has a model

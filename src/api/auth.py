@@ -198,7 +198,11 @@ def _proxied(
     if not x_user_sub:
         raise refuse(401, "UNAUTHORIZED", "missing user subject")
     groups = params.csv(x_user_groups)
-    existing = db.query_one("SELECT id FROM users WHERE sub = %s", (x_user_sub,))
+    existing = db.query_one("SELECT id, deleting_at FROM users WHERE sub = %s", (x_user_sub,))
+    if existing is not None and existing["deleting_at"] is not None:
+        # The proxy may keep forwarding a deleted person's subject: refused,
+        # not given their account back (api.accounts.deletion).
+        raise refuse(403, "ACCOUNT_DELETED", "this account has been deleted")
     if existing is None and not db.get_config("signups_enabled"):
         if not may_enter_while_closed(groups) and not accounts_users.instance_is_empty():
             raise refuse(403, "SIGNUPS_DISABLED", "new signups are currently disabled")

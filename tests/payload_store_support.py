@@ -42,6 +42,9 @@ class MemoryObjects:
             raise OSError("read failed")
         return self.stored[key][:limit]
 
+    def delete(self, key: str) -> None:
+        self.stored.pop(key, None)
+
     def inventory(self) -> list[tuple[str, int]]:
         return [(key, len(raw)) for key, raw in self.stored.items()]
 

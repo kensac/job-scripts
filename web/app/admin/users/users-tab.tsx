@@ -7,6 +7,7 @@ import {
   FieldGrid,
   Skeleton,
   SubLine,
+  Tag,
   useConnection,
 } from '@/app/admin/ui/kit'
 import { fmtDateTime, fmtInt } from '@/app/admin/lib/format'
@@ -117,6 +118,7 @@ function PersonCard({
         />
       </FieldGrid>
       <div className="mt-3 flex flex-wrap items-center gap-2">
+        {u.deleting_at && <Tag tone="danger">being deleted</Tag>}
         <KeyTag hasByo={u.has_byo_key} provider={u.ai_provider} />
         {u.groups.length > 0 && (
           <span className="min-w-0 truncate text-xs text-[var(--x-ash)]">

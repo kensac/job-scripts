@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from starlette.responses import Response
 
 from api import db
+from api.problem import refuse
 
 COOKIE = "jt_session"
 
@@ -52,12 +53,15 @@ def lifetime() -> datetime.timedelta:
 def issue(user_id: int, *, user_agent: str | None, address: str | None) -> Issued:
     """A new session for this person. The caller sets the cookie."""
     token = secrets.token_urlsafe(_TOKEN_BYTES)
+    # An account being deleted signs in nowhere (api.accounts.deletion).
     row = db.query_one(
         "INSERT INTO user_sessions (user_id, token_hash, expires_at, user_agent, address) "
-        "VALUES (%s, %s, now() + %s, %s, %s) RETURNING expires_at",
-        (user_id, _hash(token), lifetime(), user_agent, address),
+        "SELECT id, %s, now() + %s, %s, %s FROM users WHERE id = %s AND deleting_at IS NULL "
+        "RETURNING expires_at",
+        (_hash(token), lifetime(), user_agent, address, user_id),
     )
-    assert row is not None
+    if row is None:
+        raise refuse(403, "ACCOUNT_DELETED", "this account has been deleted")
     return Issued(token=token, expires_at=row["expires_at"])
 
 
@@ -73,7 +77,8 @@ def resolve(token: str) -> SessionUser | None:
             WHERE token_hash = %s AND revoked_at IS NULL AND expires_at > now()
             RETURNING id, user_id, expires_at
         )
-        UPDATE users u SET last_seen_at = now() FROM s WHERE u.id = s.user_id
+        UPDATE users u SET last_seen_at = now() FROM s
+        WHERE u.id = s.user_id AND u.deleting_at IS NULL
         RETURNING s.id AS session_id, s.expires_at, u.id, u.sub, u.email, u.name, u.groups
         """,
         (_hash(token),),

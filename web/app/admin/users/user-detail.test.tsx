@@ -105,4 +105,35 @@ describe('user detail groups', () => {
     expect(dom.text()).toContain('Second')
     expect(dom.text()).not.toContain('First')
   })
+
+  it('deletes the person after a second click and shows them as being deleted', async () => {
+    let deleting: string | null = null
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith(`${BASE_PATH}/admin/api/group-budgets`))
+        return ok({ groups: [], catalog_models: [] })
+      if (init?.method === 'DELETE') {
+        deleting = '2026-12-06T10:00:00Z'
+        return ok({
+          user_id: 7,
+          already: false,
+          boards_moved: 0,
+          boards_moved_to: null,
+          cancelled_tasks: 0,
+        })
+      }
+      const body = detail([])
+      return ok({ ...body, user: { ...body.user, deleting_at: deleting } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await dom.render(<UserDetail id={7} onBack={() => {}} />)
+    await dom.click('Delete account')
+    expect(fetchMock.mock.calls.some(([, i]) => i?.method === 'DELETE')).toBe(
+      false,
+    )
+    await dom.click('Really delete p@example.com?')
+    const del = fetchMock.mock.calls.find(([, i]) => i?.method === 'DELETE')
+    expect(del?.[0]).toContain(`${BASE_PATH}/admin/api/users/7`)
+    expect(dom.text()).toContain('being deleted since')
+    expect(dom.text()).not.toContain('Delete account')
+  })
 })

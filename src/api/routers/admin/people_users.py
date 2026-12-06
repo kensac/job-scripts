@@ -9,8 +9,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 
-from api import auth, budget, db, model_calls, scoping, sorting, user_settings
-from api.accounts import oidc, reset_password, sessions
+from api import admin_groups, auth, budget, db, model_calls, scoping, sorting, user_settings
+from api.accounts import deletion, oidc, reset_password, sessions
 from api.auth import AuthedUser
 from api.board import populations
 from api.connections import MAX_FIRST, PageInfo, SortKey, SortStack, decode_cursor, page_of
@@ -60,6 +60,8 @@ class UserLedgerRow(BaseModel):
     groups: list[str]
     created_at: datetime.datetime
     last_seen_at: datetime.datetime
+    # Set while the account is being deleted (api.accounts.deletion).
+    deleting_at: datetime.datetime | None
     has_byo_key: bool
     ai_provider: str | None
     ai_model: str | None
@@ -127,6 +129,7 @@ def list_users(
         f"""
         SELECT ledger.*, {sort_columns} FROM (
         SELECT u.id, u.sub, u.email, u.name, u.groups, u.created_at, u.last_seen_at,
+               u.deleting_at,
                s.api_key_enc IS NOT NULL AS has_byo_key,
                s.ai_provider, s.ai_model, s.bypass_sponsorship_filter,
                {populations.per_user_counts("u.id")},
@@ -173,6 +176,8 @@ class UserProfile(BaseModel):
     groups: list[str]
     created_at: datetime.datetime
     last_seen_at: datetime.datetime
+    # Set while the account is being deleted (api.accounts.deletion).
+    deleting_at: datetime.datetime | None
     ai_provider: str | None
     ai_model: str | None
     ai_params: dict[str, Any] | None
@@ -286,6 +291,7 @@ def user_detail(user_id: int, user: AuthedUser = Depends(require_admin)) -> User
         UserProfile,
         f"""
         SELECT u.id, u.sub, u.email, u.name, u.groups, u.created_at, u.last_seen_at,
+               u.deleting_at,
                s.ai_provider, s.ai_model, s.ai_params, s.bypass_sponsorship_filter,
                s.criteria, s.api_key_enc IS NOT NULL AS has_byo_key
         FROM users u {user_settings.join("s", "u.id")}
@@ -363,10 +369,6 @@ def user_detail(user_id: int, user: AuthedUser = Depends(require_admin)) -> User
     )
 
 
-# Any constant both sides agree on; this one is used for nothing else.
-_GROUP_EDIT_LOCK = 7_301_446_118_920_355
-
-
 class GroupsBody(BaseModel):
     groups: list[
         Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -415,13 +417,14 @@ def put_user_groups(
     with db.transaction():
         # Serialise these edits so two administrators demoting each other at
         # once cannot both pass the check below.
-        db.execute("SELECT pg_advisory_xact_lock(%s)", (_GROUP_EDIT_LOCK,))
+        db.execute("SELECT pg_advisory_xact_lock(%s)", (admin_groups.MEMBERSHIP_LOCK,))
         before = db.query_one("SELECT groups FROM users WHERE id = %s FOR UPDATE", (user_id,))
         if before is None:
             raise refuse(404, "NOT_FOUND", "unknown user")
         db.execute("UPDATE users SET groups = %s WHERE id = %s", (groups, user_id))
         remaining = db.query_one(
-            "SELECT EXISTS (SELECT 1 FROM users WHERE groups && %s) AS any", (admin,)
+            "SELECT EXISTS (SELECT 1 FROM users WHERE groups && %s AND deleting_at IS NULL) AS any",
+            (admin,),
         )
         if auth.is_admin(before["groups"] or []) and not (remaining and remaining["any"]):
             raise refuse(409, "LAST_ADMIN", "the instance must keep an administrator")
@@ -457,3 +460,49 @@ def reset_user_password(
     response.headers["Cache-Control"] = "no-store"
     logger.info("administrator %s reset the password of user %s", user.id, user_id)
     return GeneratedPassword(password=password)
+
+
+class DeletedUser(BaseModel):
+    """What asking for a person's deletion touched. They are unusable from
+    now on and a worker deletes their rows; these are the things that
+    outlive them. `already` is true when an earlier request had asked."""
+
+    user_id: int
+    already: bool
+    # The managed boards they sponsored, now sponsored by `boards_moved_to`.
+    boards_moved: int
+    boards_moved_to: int | None
+    # Their queued and running tasks, stopped.
+    cancelled_tasks: int
+
+
+@router.delete("/users/{user_id}", status_code=202)
+def delete_user(user_id: int, user: AuthedUser = Depends(require_admin)) -> DeletedUser:
+    """Delete a person and everything that is theirs (api.accounts.deletion).
+    Their sessions and access tokens stop working at once, and a worker
+    deletes their rows. Recorded in `account_deletions` as deleted by the
+    caller, by id alone. The caller's
+    own account is deleted from their account page, which asks them to
+    confirm it, and the last administrator cannot be deleted."""
+    if user_id == user.id:
+        raise refuse(
+            409, "DELETE_OWN_ACCOUNT", "delete your own account from your account settings"
+        )
+    try:
+        deleted = deletion.request(user_id, actor_user_id=user.id)
+    except deletion.NotFound:
+        raise refuse(404, "NOT_FOUND", "unknown user") from None
+    except deletion.LastAdmin:
+        raise refuse(409, "LAST_ADMIN", "the instance must keep an administrator") from None
+    except deletion.NoSponsor:
+        raise refuse(
+            409, "BOARDS_NEED_SPONSOR", "no administrator remains to take over their boards"
+        ) from None
+    logger.info("administrator %s deleted user %s", user.id, user_id)
+    return DeletedUser(
+        user_id=user_id,
+        already=deleted.already,
+        boards_moved=deleted.boards_moved,
+        boards_moved_to=deleted.boards_moved_to,
+        cancelled_tasks=deleted.cancelled_tasks,
+    )
