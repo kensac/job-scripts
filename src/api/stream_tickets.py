@@ -13,9 +13,10 @@ it says what it is for (`SCOPE`), so a value signed for any other purpose
 under the same key is never taken for one.
 
 A ticket only opens a stream. It is short-lived because it travels in a URL,
-which proxies and browsers may log; a connection it opened lives on after it
-expires, as a session's does after its cookie is gone. A client reconnects
-with a new ticket.
+which proxies and browsers may log; the API's own request log and traces
+never carry it (api.telemetry.guard_access_log, instrument_app). A
+connection it opened lives on after it expires, as a session's does after
+its cookie is gone. A client reconnects with a new ticket.
 """
 
 from __future__ import annotations
