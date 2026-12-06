@@ -5,7 +5,7 @@ Revises: d0d5cad33df9
 Create Date: 2026-10-11 18:46:01.069563
 
 Only deploy this after the reader cutover is live on every host and the
-Hetzner clearing pass has compared and emptied all four legacy columns.
+clearing pass has compared and emptied all four legacy columns.
 The guards refuse a drop if a legacy value remains or a text pointer is absent.
 The canonical-state check refuses incomplete text or PDF parts.
 The retired disabled config rows are removed; both run ledgers remain.

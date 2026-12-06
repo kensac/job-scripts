@@ -6,9 +6,10 @@ in the code (#1836). This scans the tracked files that build and run the
 application for the values one deployment has left in it before, the way
 `tests/test_env_example.py` keeps `.env.example` honest.
 
-Comments that cite a host or a person as the context of a measurement are not
-what this is for; it looks for values, so its patterns are values specific
-enough that no comment needs them.
+It also looks in comments, docstrings and test data for the owner's name and
+the reference deployment's host names: a measurement keeps its context as a
+generic one ("a worker about 100 ms from the database"), a decision is the
+maintainer's, and a test names a synthetic person or worker.
 """
 
 from __future__ import annotations
@@ -31,6 +32,10 @@ PATTERNS = {
         r"ecb38a8d-47a5-4eb5-afd1-fb2a480d144e"
     ),
     "one person's managed board": re.compile(r"kanishks-job-list"),
+    "the reference deployment's owner, by name": re.compile(r"(?i)\bkanishk"),
+    "one of the reference deployment's hosts or networks": re.compile(
+        r"(?i)\b(hetzner|optiplex|gcp-vps|jobtracker-db|homelab|tailnet)\b"
+    ),
 }
 
 # Files other workstreams of #1836 are still clearing. This list only shrinks:
@@ -39,6 +44,27 @@ PATTERNS = {
 ALLOWED = {
     # Accounts stream: built-in invites replace the Authentik ones.
     "src/api/routers/admin/people_invites.py",
+    # Comments naming the owner or a host, in files open pull requests were
+    # changing when the rest were cleared.
+    "src/api/budget/__init__.py",
+    "src/api/config_keys/catalog.py",
+    "src/api/config_keys/fetching.py",
+    "src/api/orm/platform.py",
+    "src/api/routers/filtering/run_controls.py",
+    "src/api/routers/users_routes/settings.py",
+    "tests/test_admin_checks.py",
+    "tests/test_api_settings.py",
+    "web/app/(tracker)/(app)/apply/page.test.tsx",
+    "web/app/(tracker)/(app)/filters/criteria.tsx",
+    "web/app/(tracker)/(app)/stats/page.tsx",
+    "web/app/(tracker)/components/application-panel.tsx",
+    "web/app/(tracker)/components/html-mail-body.tsx",
+    "web/app/(tracker)/components/jobs-grid/columns.tsx",
+    "web/app/(tracker)/components/jobs-grid/index.tsx",
+    "web/app/(tracker)/components/message-assign-modal.tsx",
+    "web/app/(tracker)/components/resolve-item-card.tsx",
+    "web/app/(tracker)/components/shell.tsx",
+    "web/app/(tracker)/components/status-select.tsx",
 }
 
 

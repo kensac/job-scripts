@@ -82,7 +82,7 @@ export function BundlesPanel({ ledger }: { ledger: SourceLedger }) {
               first cell with the membership one tap away, the count and
               the cadence as columns, the verbs in the last cell. The old
               row was one wrapping line of verbs-then-name-then-CSV-then-
-              menu-then-description (Kanishk: "very unreadable"). */}
+              menu-then-description (very unreadable). */}
           {bundles.length > 0 && (
             <div className="-mx-4 mt-3 border-y border-[var(--x-hair)]">
               <Ledger minW={720}>

@@ -105,16 +105,16 @@ def test_the_queue_summary_says_what_waits_who_works_and_how_fast(client, admin_
     _pending("ingest_source", 5, {"source": "acme"})
     _pending("verify_new", 1)
     running = f.make_task("ingest_source", {"source": "acme"}, status="running")
-    db.execute("UPDATE tasks SET worker = 'hetzner', started_at = now() WHERE id = %s", (running,))
+    db.execute("UPDATE tasks SET worker = 'host-a', started_at = now() WHERE id = %s", (running,))
     for status, secs in (("done", 30), ("done", 90), ("failed", 10)):
         tid = f.make_task("ingest_source", {"source": "acme"}, status=status)
         db.execute(
-            "UPDATE tasks SET worker = 'oci', started_at = now() - make_interval(secs => %s), "
+            "UPDATE tasks SET worker = 'host-b', started_at = now() - make_interval(secs => %s), "
             "finished_at = now() WHERE id = %s",
             (secs, tid),
         )
-    _worker("hetzner", idle=False)
-    _worker("oci", idle=True)
+    _worker("host-a", idle=False)
+    _worker("host-b", idle=True)
 
     body = client.get("/v1/admin/queue", params={"hours": 2}, headers=admin_headers).json()
     assert body["hours"] == 2
@@ -125,12 +125,15 @@ def test_the_queue_summary_says_what_waits_who_works_and_how_fast(client, admin_
     ingest = next(r for r in body["pending"] if r["kind"] == "ingest_source")
     assert ingest["oldest_minutes"] == 40
     assert [(r["kind"], r["worker"], r["source"]) for r in body["in_flight"]] == [
-        ("ingest_source", "hetzner", "acme")
+        ("ingest_source", "host-a", "acme")
     ]
     (t,) = body["throughput"]
-    assert (t["worker"], t["kind"], t["done"], t["failed"]) == ("oci", "ingest_source", 2, 1)
+    assert (t["worker"], t["kind"], t["done"], t["failed"]) == ("host-b", "ingest_source", 2, 1)
     assert 40 <= t["avg_seconds"] <= 46
-    assert {(w["name"], w["fresh"]) for w in body["workers"]} == {("hetzner", True), ("oci", True)}
+    assert {(w["name"], w["fresh"]) for w in body["workers"]} == {
+        ("host-a", True),
+        ("host-b", True),
+    }
     # The window is bounded, not trusted.
     assert (
         client.get("/v1/admin/queue", params={"hours": 99999}, headers=admin_headers).json()[

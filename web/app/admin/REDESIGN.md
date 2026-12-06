@@ -1,6 +1,6 @@
 # The product redesign: screens, not serializations
 
-Status: PROPOSAL (Kanishk asked for a plan, not patches). Owners noted per
+Status: PROPOSAL (the maintainer asked for a plan, not patches). Owners noted per
 screen. The law-sized pieces land in DESIGN.md when a screen ships; this
 file is the plan and dies when the last screen does.
 
@@ -10,8 +10,8 @@ We have been rendering data structures. Every field the API returns got a
 line; every line got the same weight, size, and rhythm; so every surface
 converged on the same wall. The epistemics are right - the caveats, the
 attribution, the hedges - but they are SERIALIZED, and a serialization
-with a stylesheet is still a serialization. Kanishk's "the product design
-is horrible" and his Ramp-vs-Stripe instinct are the same observation:
+with a stylesheet is still a serialization. The maintainer's "the product design
+is horrible" and the Ramp-vs-Stripe instinct are the same observation:
 Ramp's airiness works when there are few things and each is a statement;
 we have many things, most of them qualifiers. Stripe's density is not
 tightness - it is HIERARCHY: small quiet labels, one prominent value,

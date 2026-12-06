@@ -145,8 +145,8 @@ def refused(
     )
 
 
-# A refusal count with no success behind it is a block, not a pace: hetzner
-# was 0 for 18 against Workable while four other addresses were 15 for 15.
+# A refusal count with no success behind it is a block, not a pace: one
+# address was 0 for 18 against Workable while four other addresses were 15 for 15.
 BLOCKED_AFTER = 3
 # How long a refused pull waits before any open address may take it.
 REQUEUE_SECONDS = 5.0

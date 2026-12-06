@@ -32,7 +32,7 @@ MAX_SIZE = int(os.environ.get("JOBTRACKER_DB_POOL_MAX", "20"))
 # Instrumented BEFORE the pool opens its first connection: the instrumentor
 # wraps connections as they are made, so a connection opened here at import
 # and instrumented later in telemetry.init produced no spans for the queries
-# it ran. Kanishk's trace of a 7 s board read showed the count query and then
+# it ran. A trace of a 7 s board read showed the count query and then
 # six seconds of nothing, which was the page query on that first connection.
 # Without a tracer provider yet this is a no-op that becomes live once
 # telemetry.init sets one. It sits in this module, above the pool, because
@@ -80,8 +80,8 @@ def statement() -> Iterator[Connection[dict[str, Any]]]:
     connection back. On a host far from the database that is most of the
     cost. Measured from a laptop against production on 2026-10-10: 339 ms a
     statement in an implicit transaction, 112 ms in autocommit. The worker's
-    housekeeping is made of such statements, and on oci (about 103 ms from
-    the database) it held the worker about 28 s of every minute between tasks.
+    housekeeping is made of such statements, and on a worker about 103 ms from
+    the database it held the worker about 28 s of every minute between tasks.
 
     Only for one statement. A block that runs several and relies on them
     committing together uses transaction(), or connection() inside one."""

@@ -84,7 +84,7 @@ export interface AdminCompany {
     ran_found_nothing: number
     not_attempted: number
   }
-  /** Kanishk's own application history under this name. Usually absent. */
+  /** The administrator's own application history under this name. Usually absent. */
   applications?: {
     n: number
     last_applied_at: string | null

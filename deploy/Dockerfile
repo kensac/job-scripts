@@ -38,8 +38,8 @@ ENV PATH="/app/.venv/bin:/usr/lib/chromium:${PATH}" \
     JOBTRACKER_RELEASE=${RELEASE}
 
 # tini is PID 1 so exited processes are reaped. Python as PID 1 never reaped
-# the browser's: on 2026-11-20 each hetzner worker held about 14,000 zombie
-# chromium processes five hours after a restart, and transmission's hit its
+# the browser's: on 2026-11-20 each worker on one host held about 14,000
+# zombie chromium processes five hours after a restart, and another host's hit its
 # 4,518-task limit, failing every task that started a thread. Compose files
 # set only `command`, so this entrypoint applies to every container.
 ENTRYPOINT ["/usr/bin/tini", "--"]

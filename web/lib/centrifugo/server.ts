@@ -4,9 +4,9 @@ import { SignJWT } from 'jose'
 
 /**
  * Server-side Centrifugo helpers. Centrifugo is the self-hosted realtime
- * (WebSocket) server on the homelab, the portfolio runs on Vercel, which
+ * (WebSocket) server. The web app may run on a serverless host, which
  * can't hold long-lived sockets, so browsers connect their WS straight to
- * Centrifugo while these helpers (running in Vercel functions) mint connection
+ * Centrifugo while these helpers (running in serverless functions) mint connection
  * tokens and publish messages over plain HTTP.
  *
  * Two secrets, both server-only (never sent to the browser):

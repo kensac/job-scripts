@@ -4,7 +4,7 @@ A recipe is the table one adapter's reader runs from: url patterns, field
 selectors, fill variants, the continue and submit buttons. The extension
 ships a copy of every table and runs from that copy; a table published here
 wins when the extension can fetch it, so a site that changed its form is
-fixed by a publish rather than a browser release (Kanishk, 2026-09-09).
+fixed by a publish rather than a browser release (2026-09-09).
 
 The table is data the engine interprets, not code, but it does drive what
 the extension touches on a page, so this channel is for a self-hosted or

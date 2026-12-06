@@ -1,8 +1,8 @@
 """Batch result collection is one transaction per chunk, not one per result.
 
 Per result, collection cost about 9 round trips (BEGIN, SAVEPOINT, five
-statements, RELEASE, COMMIT). A 23,394-result managed batch on the `oci`
-worker, about 103 ms from the database, is then roughly 6 h of round trips
+statements, RELEASE, COMMIT). A 23,394-result managed batch on a
+worker about 103 ms from the database is then roughly 6 h of round trips
 (measured in #769's investigation). The chunked form must leave the database
 exactly as the per-result form does, keep each receipt exactly-once across a
 crash, and isolate a poisoned result the way the per-result form does.

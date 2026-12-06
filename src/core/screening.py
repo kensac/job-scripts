@@ -131,8 +131,8 @@ _OCCUPATION_WORDS = (
 )  # fmt: skip
 
 # For a filter whose prompt rejects internships and senior, staff, principal
-# and lead roles but accepts entry, junior and mid level (user 1's
-# pay_tier_200_resume_match). A title naming a rejected level is skipped only
+# and lead roles but accepts entry, junior and mid level (one
+# instance's pay_tier_200_resume_match). A title naming a rejected level is skipped only
 # when it names no second level: "Software Engineer II/Sr. Software Engineer"
 # and "Entry Level & Senior Software Engineer" are the model's call, and
 # "Member of Technical Staff" is not a level. Measured 2026-10-18 on every
@@ -224,7 +224,7 @@ RECIPES["levels_occupations_v1"] = (
     RECIPES["nontechnical_occupations_v1"][1],
 )
 
-# Bar A of user 1's filter fails "any hourly, field, technician, operations or
+# Bar A of that filter fails "any hourly, field, technician, operations or
 # support role". A title naming such a role and nothing the filter accepts
 # (engineer, software, data, platform, product, analyst and the like) is
 # skipped. Measured 2026-10-18 on the 185,328 verdicts levels_occupations_v1
@@ -313,7 +313,7 @@ RECIPES["finance_new_grad_v1"] = (
 )
 
 
-# finance_new_grad_v1 widened to the board's full scope (Kanishk, 2026-11-01):
+# finance_new_grad_v1 widened to a finance board's full scope (2026-11-01):
 # consulting (management, strategy, economic, financial advisory,
 # restructuring), audit and tax, and banking leadership programs join the
 # finance families. Apprenticeships, "Experienced" and associate partner

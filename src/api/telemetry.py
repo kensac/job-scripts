@@ -48,7 +48,7 @@ def _host_name() -> str:
     hostname inside Docker is twelve hex characters, and a log page keyed on
     it is unreadable. JOBTRACKER_HOST_NAME is the host; JOBTRACKER_WORKER_NAME
     is a fair default only where one worker runs per box and is named for
-    it, because a second worker on a box (hetzner-2 on hetzner) has a worker
+    it, because a second worker on a box (worker-2 on host-a) has a worker
     name that is not a host, and compose sets HOST_NAME there explicitly.
     The hostname is the last resort."""
     return (
@@ -60,7 +60,7 @@ def _host_name() -> str:
 
 HOST = _host_name()
 # The process's fleet name once init() has run (a worker's WORKER_NAME, the
-# api's host name); what tells hetzner-worker-2 from oci in every record.
+# api's host name); what tells worker-2 from worker-3 in every record.
 INSTANCE = HOST
 # The commit the image was built from (deploy/Dockerfile sets it from the
 # build arg), so a regression is dated to a release rather than to a day.
@@ -162,7 +162,7 @@ def _root_sampler(ratio: float) -> Any:
     or an outbound request made outside any task or request: the worker's
     heartbeat, claim and scheduler polls, which run whether or not it has
     work. The fleet shipped 16.0M spans against 0.59M log records in the week
-    to 2026-11-26, and an optiplex worker running little shipped 3.8 spans a
+    to 2026-11-26, and a worker running little shipped 3.8 spans a
     second. They are dropped; a task's or request's own statements and calls
     are its children and follow its decision (ParentBased)."""
     from opentelemetry.sdk.trace.sampling import (
@@ -223,7 +223,7 @@ def _counted(exporter: Any, kind: str) -> Any:
 def init(service: str = "jobtracker", instance: str | None = None) -> None:
     """Builds the clients once, from POSTHOG_API_KEY and POSTHOG_HOST. Called
     at API startup and worker startup with the process's service name and,
-    for a worker, its fleet name (hetzner-worker-2, oci, ...), so the api and
+    for a worker, its fleet name (worker-2, worker-3, ...), so the api and
     each worker are distinguishable in every trace and log line as
     service.name and service.instance.id. Safe to call again."""
     global _client, _tracer, _logger_provider, _tracer_provider, HOST

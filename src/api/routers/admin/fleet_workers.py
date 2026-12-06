@@ -99,7 +99,7 @@ class WorkerForgotten(BaseModel):
 @router.delete("/workers/{name}")
 def forget_worker(name: str, user: AuthedUser = Depends(require_admin)) -> WorkerForgotten:
     """Drop a worker that stopped heartbeating from the fleet list. A host
-    retired or renamed (laptop, desktop, hetzner-2) otherwise stays listed
+    retired or renamed (laptop, desktop, worker-2) otherwise stays listed
     as offline forever. A live worker is refused: it would re-register on
     its next beat, so forgetting it only hides it for a minute. Its tasks
     keep the name they ran under."""

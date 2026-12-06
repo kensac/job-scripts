@@ -13,8 +13,8 @@ logger = logging.getLogger(__name__)
 
 
 async def handle_send_digests(task_id: int, payload: dict[str, Any]) -> None:
-    """Daily batched digest (never per-event: single-IP mail server, see
-    homelab constraints). force+user_id sends the last day's rows regardless
+    """Daily batched digest (never per-event: a single-IP mail server's
+    sending reputation). force+user_id sends the last day's rows regardless
     of digest state, used for template testing by admins."""
     from api import instance, mail
 
