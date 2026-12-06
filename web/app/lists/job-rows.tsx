@@ -21,21 +21,12 @@ import { formatCompensation } from './format'
  * was twice as tall for no extra information.
  */
 export type ColumnKey =
-  | 'company'
-  | 'location'
-  | 'comp'
-  | 'source'
-  | 'ats'
-  | 'url'
-  | 'title'
-  | 'added'
-  | 'posted'
+  'company' | 'location' | 'comp' | 'ats' | 'url' | 'title' | 'added' | 'posted'
 
 export const COLUMNS = [
   { key: 'company', name: 'Company', w: 160, sort: 'company' },
   { key: 'location', name: 'Location', w: 150 },
   { key: 'comp', name: 'Comp / yr', w: 130, sort: 'comp' },
-  { key: 'source', name: 'Source', w: 120 },
   { key: 'ats', name: 'ATS', w: 130 },
   { key: 'url', name: 'App Link', w: 110 },
   { key: 'title', name: 'Role', w: 210, sort: 'title' },
@@ -94,8 +85,6 @@ function cellFor(key: ColumnKey, job: PublicJobCard) {
       return job.locations.join('; ')
     case 'comp':
       return formatCompensation(job.compensation) ?? ''
-    case 'source':
-      return job.source ?? ''
     case 'ats':
       return job.ats ?? ''
     case 'url':
@@ -118,7 +107,7 @@ function cellFor(key: ColumnKey, job: PublicJobCard) {
 }
 
 /** Columns whose value only the expanded contract serves. */
-export const EXPANDED_ONLY = new Set<ColumnKey>(['source', 'ats', 'added'])
+export const EXPANDED_ONLY = new Set<ColumnKey>(['ats', 'added'])
 
 const INK = new Set<ColumnKey>(['company', 'title'])
 
@@ -151,7 +140,7 @@ export function JobRow({
 }
 
 /**
- * A posting as a phone reads it. Nine columns at 1,270px do not fit 375px,
+ * A posting as a phone reads it. Eight columns at 1,150px do not fit 375px,
  * and a sideways-scrolling spreadsheet on a phone shows a company and half
  * a location. The card puts the role first, then who, where, pay and when,
  * and keeps Apply as its own tap target beside the part that opens the

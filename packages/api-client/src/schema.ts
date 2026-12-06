@@ -11866,7 +11866,12 @@ export interface components {
             /** Terms */
             terms: components["schemas"]["FacetValue"][];
         };
-        /** PublicJobCard */
+        /**
+         * PublicJobCard
+         * @description No catalog source: which source a posting came from says how the
+         *     catalog is built, which is the operator's business. `ats` stays, since
+         *     where the apply link goes is the applicant's.
+         */
         PublicJobCard: {
             /** Job Id */
             job_id: number;
@@ -11878,8 +11883,6 @@ export interface components {
             locations: string[];
             /** Terms */
             terms: string[];
-            /** Source */
-            source: string;
             /**
              * Ats
              * @enum {string}
@@ -18209,6 +18212,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string | null;
+                /** @description Anything outside the enum orders by posted. */
                 sort?: "posted" | "added" | "company" | "title" | "comp";
                 dir?: "asc" | "desc";
                 q?: string | null;

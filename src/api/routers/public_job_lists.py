@@ -14,7 +14,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from typing import Any, Literal
+from typing import Any, Literal, cast, get_args
 
 from fastapi import APIRouter, Depends, Header, Query, Response
 from pydantic import BaseModel
@@ -51,6 +51,7 @@ router = APIRouter(
     dependencies=[Depends(require_public_lists)],
 )
 PublicSort = Literal["posted", "added", "company", "title", "comp"]
+_PUBLIC_SORTS: tuple[PublicSort, ...] = get_args(PublicSort)
 SortDirection = Literal["asc", "desc"]
 
 
@@ -76,12 +77,15 @@ class PublicCompensation(BaseModel):
 
 
 class PublicJobCard(BaseModel):
+    """No catalog source: which source a posting came from says how the
+    catalog is built, which is the operator's business. `ats` stays, since
+    where the apply link goes is the applicant's."""
+
     job_id: int
     company: str | None
     title: str | None
     locations: list[str]
     terms: list[str]
-    source: str
     ats: AtsName
     date_posted: datetime.datetime | None
     added_at: datetime.datetime
@@ -157,7 +161,6 @@ class _JobRow:
     title: str | None
     locations: list[str]
     terms: list[str]
-    source: str
     ats: AtsName
     date_posted: datetime.datetime | None
     added_at: datetime.datetime
@@ -289,7 +292,7 @@ GROUP BY b.id
 
 _CARD_COLUMNS = f"""
 mj.job_id, {{sort_expression}} AS sort_value, j.company, j.title, j.locations, j.terms,
-j.source, ({ATS_SQL}) AS ats, j.date_posted, j.created_at AS added_at,
+({ATS_SQL}) AS ats, j.date_posted, j.created_at AS added_at,
 {catalog.IS_AVAILABLE.format(job="j")} AS active,
 {verdict_reads.closed_verdict("j.url")} AS closed_verdict,
 pay.comp_min, pay.comp_max, pay.comp_currency, pay.comp_period, pay.comp_basis, pay.comp_text, j.url
@@ -303,7 +306,6 @@ def _card(row: _JobRow) -> PublicJobCard:
         title=row.title,
         locations=row.locations,
         terms=row.terms,
-        source=row.source,
         ats=row.ats,
         date_posted=row.date_posted,
         added_at=row.added_at,
@@ -532,7 +534,14 @@ def get_public_job_list(
     response: Response,
     limit: int = Query(default=50, ge=1, le=100),
     cursor: str | None = None,
-    sort: PublicSort = "posted",
+    # Declared as the orders the list offers, read as any string: a link
+    # saved under an order it no longer offers opens in the default order
+    # rather than refusing, the way an unknown sort key is treated elsewhere.
+    sort: str = Query(
+        default="posted",
+        json_schema_extra={"enum": list(_PUBLIC_SORTS)},
+        description="Anything outside the enum orders by posted.",
+    ),
     dir: SortDirection = "desc",
     q: str | None = Query(default=None, max_length=200),
     terms: str | None = None,
@@ -565,10 +574,11 @@ def get_public_job_list(
         raise refuse(
             422, "COMP_UNITS_REQUIRED", "a compensation minimum requires currency and period"
         )
+    order: PublicSort = cast(PublicSort, sort) if sort in _PUBLIC_SORTS else "posted"
     request = _ListRequest(
         limit=limit,
         cursor=cursor,
-        sort=sort,
+        sort=order,
         direction=dir,
         q=q,
         wanted_terms=csv(terms),
@@ -584,7 +594,7 @@ def get_public_job_list(
     page = read.rows[:limit]
     has_more = len(read.rows) > limit
     next_cursor = (
-        _encode_cursor(sort, dir, page[-1].sort_value, page[-1].job_id) if has_more else None
+        _encode_cursor(order, dir, page[-1].sort_value, page[-1].job_id) if has_more else None
     )
     cards = [_card(row) for row in page]
     accepts_feedback = db.get_config("public_feedback_hourly_limit") > 0

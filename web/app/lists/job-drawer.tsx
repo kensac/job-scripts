@@ -123,7 +123,7 @@ export function JobDrawer({
             />
             <Field label="Quoted as" value={quoted || ''} />
             <Field label="Terms" value={job.terms?.join(', ') ?? ''} />
-            <Field label="Via" value={job.ats || job.source || ''} />
+            <Field label="Via" value={job.ats ?? ''} />
           </FieldGrid>
 
           {job.locations.length > 0 && (

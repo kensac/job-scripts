@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { getPublicJobList } from '@/lib/jobs/lists/server'
 import {
   JOB_LIST_PAGE_SIZE,
+  JOB_LIST_SORTS,
   JobListApiError,
   PICK_PARAMS,
   type PublicJobList,
@@ -90,7 +91,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function JobListPage({ params, searchParams }: Props) {
   const { slug } = await params
   const sp = await searchParams
-  const sort = one(sp.sort) ?? 'posted'
+  // An order the list does not offer (a link saved when it offered more)
+  // opens in the default order, which is also what the API falls back to.
+  const asked = one(sp.sort)
+  const sort = JOB_LIST_SORTS.find((s) => s === asked) ?? 'posted'
   const dir = one(sp.dir) ?? 'desc'
   const q = one(sp.q) ?? ''
   const terms = one(sp.terms) ?? ''
