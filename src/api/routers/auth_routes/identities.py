@@ -89,6 +89,10 @@ def _usable(identity: dict, user: AuthedUser) -> bool:
 
 @router.delete("/auth/identities/{identity_id}")
 def remove_identity(identity_id: int, user: AuthedUser = Depends(require_user)) -> Ok:
+    # A device's token changes no way of signing in, as it cannot change the
+    # password or link a provider (api.accounts.access_tokens).
+    if user.via == "token":
+        raise refuse(403, "TOKEN_NOT_ALLOWED", "remove a sign-in method from a signed-in browser")
     with db.transaction():
         rows = db.query(
             "SELECT id, kind, issuer FROM user_identities WHERE user_id = %s FOR UPDATE",

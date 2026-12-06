@@ -4,13 +4,14 @@ on guessing."""
 from __future__ import annotations
 
 import json
+import smtplib
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
 
 from api import admin_groups, db, instance, mail
-from api.accounts import mail_links, passwords
+from api.accounts import access_tokens, mail_links, passwords
 from api.accounts import users as accounts
 from api.app import app
 from tests.auth_support import auth_headers
@@ -274,6 +275,43 @@ def test_a_followed_reset_link_lifts_the_lock_and_asking_for_one_does_not(web, m
         "/v1/auth/login", json={"email": "owner@example.test", "password": "brand new pass"}
     )
     assert again.status_code == 200, again.text
+
+
+def test_a_reset_request_answers_alike_when_the_relay_fails(web, mailbox, monkeypatch):
+    _signup(web, "owner@example.test")
+
+    def refused(to: str, link: str) -> None:
+        raise smtplib.SMTPRecipientsRefused({to: (550, b"no")})
+
+    monkeypatch.setattr(mail, "send_password_reset", refused)
+    for email in ("owner@example.test", "ghost@example.test"):
+        resp = web.post("/v1/auth/password-reset", json={"email": email})
+        assert resp.status_code == 202, resp.text
+
+
+def test_a_reset_that_fails_partway_changes_nothing_and_keeps_its_link(web, mailbox, monkeypatch):
+    _signup(web, "owner@example.test")
+    web.post("/v1/auth/password-reset", json={"email": "owner@example.test"})
+    token = _token(next(m for m in mailbox if m[0] == "password_reset")[2])
+    revoke_all = access_tokens.revoke_all
+
+    def broken(user_id: int) -> None:
+        raise RuntimeError("revoking the tokens failed")
+
+    monkeypatch.setattr(access_tokens, "revoke_all", broken)
+    body = {"token": token, "new_password": "brand new pass"}
+    with pytest.raises(RuntimeError):
+        web.post("/v1/auth/password-reset/confirm", json=body)
+    assert web.get("/v1/auth/session").status_code == 200
+    old = {"email": "owner@example.test", "password": PASSWORD}
+    assert (
+        TestClient(app, base_url="https://testserver").post("/v1/auth/login", json=old).status_code
+        == 200
+    )
+
+    monkeypatch.setattr(access_tokens, "revoke_all", revoke_all)
+    assert web.post("/v1/auth/password-reset/confirm", json=body).status_code == 200
+    assert web.get("/v1/auth/session").status_code == 401
 
 
 def test_without_mail_reset_says_it_cannot(web):

@@ -4,8 +4,9 @@ A person mints one per device from a signed-in browser, names it, sees it
 once, and revokes it from the same list. The table holds the token's sha256.
 A token does not expire on its own; revoking it, a password change or
 reset, or deleting the account ends it. It acts as its person for everything except administration
-(api.routers.admin.shared.require_admin), minting further tokens and
-changing the password, so a token lifted from a device cannot widen itself.
+(api.routers.admin.shared.require_admin), minting further tokens, and
+changing how the account signs in (the password, a linked provider), so a
+token lifted from a device cannot widen itself.
 
 The `jt_` prefix lets secret scanners recognise a leaked token.
 """
