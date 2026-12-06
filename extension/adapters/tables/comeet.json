@@ -1,0 +1,47 @@
+{
+  "system": "comeet",
+  "label": "Comeet",
+  "pages": ["https://www.comeet.co/jobs/*/apply*"],
+  "form": "form#applyForm",
+  "facts": [
+    { "fact": "first_name", "control": "input#inputFirstName" },
+    { "fact": "last_name", "control": "input#inputLastName" },
+    { "fact": "email", "control": "input#inputEmail" },
+    { "fact": "phone", "control": "input#inputTel" },
+    { "fact": "resume", "control": "input#cv[type=\"file\"]" },
+    { "fact": "linkedin", "control": "input#linkedin" },
+    { "fact": "website", "control": "input#inputLink" },
+    { "fact": "consent", "control": "input#gdprConsent[type=\"checkbox\"]" },
+    { "fact": "consent", "control": "input#smsOptIn[type=\"checkbox\"]" }
+  ],
+  "questions": [
+    {
+      "box": ".form-group.field-id-number, .form-group.field-cover-letter, .form-group.field-portfolio, .form-group.field-personal-note",
+      "label": "label.control-label, label[for]",
+      "control": "input#inputIdNumber, input#coverLetter[type=\"file\"], input#portfolio[type=\"file\"], textarea#inputNote",
+      "required": ".required-asterisk"
+    },
+    {
+      "box": "li.question",
+      "label": "legend.question-title",
+      "control": "input[type=\"text\"], textarea",
+      "required": ".required-asterisk"
+    },
+    {
+      "box": "li.question",
+      "label": "legend.question-title",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]",
+      "choice_label": ".option-title",
+      "required": ".required-asterisk"
+    },
+    {
+      "box": "li.question",
+      "label": "legend.question-title",
+      "control": "a.dropdown-toggle",
+      "picker": { "option": "ul.dropdown-menu > li > a", "label": ".option-title", "empty": { "text": "Choose" } },
+      "required": ".required-asterisk"
+    }
+  ],
+  "submit": "form#applyForm button.applyButton",
+  "done": [{ "text": "Your application has been submitted. Good luck!" }]
+}

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Account Manager</title><style>.ng-hide{display:none!important}</style></head><body>
+<form id="applyForm" name="applyForm" class="form-horizontal ng-pristine ng-invalid ng-invalid-required ng-valid-email ng-valid-minlength ng-valid-maxlength ng-valid-url" novalidate="" role="form" autocomplete="on" ng-init="setForm(this)">
+
+ 
+
+ <div class="mediumText">Fields marked with <span class="required-asterisk">*</span> are mandatory.</div>
+ <br>
+ <br>
+ <div class="form-group field-first-name">
+ <label for="inputFirstName" class="control-label left col-xs-12 col-sm-3" ng-class="{'col-xs-3':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-3':config.labelsPosition !='top'}">
+ First name
+ <span class="required-asterisk">*</span>
+ </label>
+ <div ng-class="{'col-xs-9':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-9':config.labelsPosition !='top'}" class="col-xs-12 col-sm-9">
+ <input type="text" id="inputFirstName" class="form-control focusHighlight ng-pristine ng-untouched ng-empty ng-invalid ng-invalid-required" ng-blur="state.afterFirstName=true" ng-model="candidate.firstName" name="firstName" required="required" get-focus="(isReferFriendForm || isEmployeeApplyForm) &amp;&amp; state.initForm" aria-describedby="field-first-name-aria-desc" aria-label="First name" ng-required="true" autocomplete="given-name">
+ 
+ </div>
+ </div>
+ <div class="form-group field-last-name">
+ <label for="inputLastName" class="control-label left col-xs-12 col-sm-3" ng-class="{'col-xs-3':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-3':config.labelsPosition !='top'}">
+ Last name
+ <span class="required-asterisk">*</span>
+ </label>
+ <div ng-class="{'col-xs-9':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-9':config.labelsPosition !='top'}" class="col-xs-12 col-sm-9">
+ <input type="text" id="inputLastName" class="form-control focusHighlight ng-pristine ng-untouched ng-empty ng-invalid ng-invalid-required" ng-model="candidate.lastName" name="lastName" required="required" aria-describedby="field-last-name-aria-desc" aria-label="Last name" ng-required="true" autocomplete="family-name">
+ 
+ </div>
+ </div>
+ <div class="form-group field-email" ng-if="config.fieldEmail">
+ <label for="inputEmail" class="control-label left col-xs-12 col-sm-3" ng-class="{'col-xs-3':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-3':config.labelsPosition !='top'}">
+ Email
+ <span class="required-asterisk" ng-if="config.fieldEmailRequired">*</span>
+ </label>
+ <div ng-class="{'col-xs-9':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-9':config.labelsPosition !='top'}" class="col-xs-12 col-sm-9">
+ <input type="email" id="inputEmail" class="form-control focusHighlight ng-pristine ng-untouched ng-empty ng-valid-email ng-invalid ng-invalid-required" ng-model="candidate.email" name="email" ng-required="config.fieldEmailRequired" aria-describedby="field-email-aria-desc" aria-label="Email" autocomplete="email" required="required">
+ 
+ <div id="field-email-aria-desc">
+ 
+
+ 
+ </div>
+ </div>
+ </div>
+ <div class="form-group field-phone" ng-if="config.fieldPhone">
+ <label for="inputTel" class="control-label left col-xs-12 col-sm-3" ng-class="{'col-xs-3':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-3':config.labelsPosition !='top'}">
+ Phone
+ <span class="required-asterisk" ng-if="config.fieldPhoneRequired">*</span>
+ </label>
+ <div ng-class="{'col-xs-9':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-9':config.labelsPosition !='top'}" class="col-xs-12 col-sm-9">
+ <div class="iti iti--allow-dropdown iti--show-flags iti--inline-dropdown"><div class="iti__country-container" style="left: 0px;"><button type="button" class="iti__selected-country" aria-expanded="false" aria-label="Selected country" aria-haspopup="true" aria-controls="iti-0__dropdown-content" role="combobox" title="United States"><div class="iti__selected-country-primary"><div class="iti__flag iti__us"><span class="iti__a11y-text">United States +1</span></div><div class="iti__arrow" aria-hidden="true"></div></div><div class="iti__selected-dial-code">+1</div></button><div id="iti-0__dropdown-content" class="iti__dropdown-content iti__hide "><input type="text" class="iti__search-input" placeholder="Search" role="combobox" aria-expanded="true" aria-label="Search" aria-controls="iti-0__country-listbox" aria-autocomplete="list" autocomplete="off"><span class="iti__a11y-text">244 results found</span><ul class="iti__country-list" id="iti-0__country-listbox" role="listbox" aria-label="List of countries"></ul></div></div><input type="tel" phone="" id="inputTel" class="form-control focusHighlight ng-pristine ng-untouched iti__tel-input ng-empty ng-invalid ng-invalid-required ng-valid-minlength ng-valid-maxlength" ng-model="candidate.phone" name="phone" ng-required="config.fieldPhoneRequired" ng-maxlength="20" ng-minlength="7" aria-describedby="field-phone-aria-desc" aria-label="Phone" autocomplete="tel" intl-tel-input="" placeholder="201-555-0123" data-intl-tel-input-id="0" required="required" style="padding-left: 68px;"></div>
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+
+ 
+ </div>
+ </div>
+
+ 
+
+ <div class="form-group field-resume" ng-if="!isReferFriendForm &amp;&amp; config.fieldResume || isReferFriendForm &amp;&amp; config.fieldResumeReferFriend">
+ <label class="col-xs-12 col-sm-3 control-label left" for="cv">
+ Resume
+ <span class="required-asterisk" ng-if="config.requireProfile == 'resume' || config.requireProfile == 'resume-linkedin'">*</span>
+ </label>
+ <div class="col-xs-12 col-sm-9">
+ <input id="cv" data-file="" type="file" class="inputFiles focusHighlight ng-pristine ng-untouched ng-empty ng-invalid ng-invalid-required" ng-model="candidate.cv" name="cv" ng-required="config.requireProfile=='resume' || config.requireProfile=='resume-linkedin'" aria-describedby="field-resume-aria-desc" aria-label="Attach Resume" autocomplete="off" ng-change="validateFileType(candidate.cv)" accept=".pdf,.doc,.docx,.rtf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/rtf" required="required">
+
+ <label class="clickableLink" ng-if="!candidate.cv.name" for="cv">
+ Attach Resume
+ </label>
+
+ <div id="field-resume-aria-desc">
+ 
+
+ 
+
+ 
+ </div>
+ </div>
+ </div>
+ 
+ <div class="form-group field-website-url" ng-if="config.fieldWebsite">
+
+ <label for="inputLink" class="control-label left col-xs-12 col-sm-3" ng-class="{'col-xs-3':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-3':config.labelsPosition !='top'}">
+ Personal website
+ 
+ </label>
+ <div ng-class="{'col-xs-9':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-9':config.labelsPosition !='top'}" class="col-xs-12 col-sm-9">
+ <input type="url" name="websiteUrl" id="inputLink" ng-model="candidate.links" class="form-control focusHighlight focusHighlight ng-pristine ng-untouched ng-valid ng-empty ng-valid-url ng-valid-required" ng-required="config.fieldWebsiteRequired" aria-describedby="field-website-url-aria-desc" aria-label="Personal website" autocomplete="url">
+ <div id="field-website-url-aria-desc">
+ 
+ 
+ </div>
+ </div>
+ </div>
+
+ <div class="form-group field-cover-letter" ng-if="config.fieldCoverletter">
+ <label class="col-xs-12 col-sm-3 control-label left" for="coverLetter">
+ Cover Letter
+ 
+ </label>
+ <div class="col-xs-12 col-sm-9">
+ <input ng-if="config.fieldCoverletter" data-file="" type="file" id="coverLetter" class="inputFiles focusHighlight ng-pristine ng-untouched ng-valid ng-empty ng-valid-required" ng-model="attachments.coverLetter" name="coverLetter" ng-required="config.fieldCoverletterRequired" aria-label="Attach Cover Letter" aria-describedby="field-cover-letter-aria-desc" autocomplete="off">
+
+ <label class="clickableLink" for="coverLetter" ng-if="!attachments.coverLetter.name">
+ Attach Cover Letter
+ </label>
+
+ <div id="field-cover-letter-aria-desc">
+ 
+
+ 
+
+ 
+ </div>
+ </div>
+ </div>
+
+ <div class="form-group field-portfolio" ng-if="config.fieldPortfolio">
+ <label class="col-xs-12 col-sm-3 control-label left" for="portfolio">
+ Portfolio
+ 
+ </label>
+ <div class="col-xs-12 col-sm-9">
+ <input ng-if="config.fieldPortfolio" data-file="" type="file" id="portfolio" class="inputFiles focusHighlight ng-pristine ng-untouched ng-valid ng-empty ng-valid-required" ng-model="attachments.portfolio" name="portfolio" ng-required="config.fieldPortfolioRequired" aria-label="Attach Portfolio" aria-describedby="field-portfolio-aria-desc" autocomplete="off">
+
+ <label class="clickableLink" for="portfolio" ng-if="!attachments.portfolio.name">
+ Attach Portfolio
+ </label>
+
+ <div id="field-portfolio-aria-desc">
+ 
+
+ 
+
+ 
+ </div>
+ </div>
+ </div>
+
+ <div class="form-group field-personal-note" ng-if="config.fieldPersonalnote || isReferFriendForm">
+ <label for="inputNote" class="control-label left col-xs-12 col-sm-3" ng-class="{'col-xs-3':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-3':config.labelsPosition !='top'}">
+ 
+ <span ng-if="!isReferFriendForm"> Personal note</span>
+ 
+
+ </label>
+ <div ng-class="{'col-xs-9':config.labelsPosition=='left' ,'col-xs-12':config.labelsPosition!='left' ,'col-sm-9':config.labelsPosition !='top'}" class="col-xs-12 col-sm-9">
+ <textarea class="form-control focusHighlight ng-pristine ng-untouched ng-valid ng-empty ng-valid-required" id="inputNote" name="comment" ng-model="candidate.comment" ng-required="config.fieldPersonalnoteRequired" aria-describedby="field-personal-note-aria-desc" autocomplete="off"></textarea>
+
+ 
+ </div>
+ </div>
+
+ <div ng-if="questionnaires &amp;&amp; questionnaires.length &amp;&amp; !isReferFriendForm" class="form-group form-group-questionnaires">
+ <div class="col-xs-12 col-sm-9 col-sm-offset-3" ng-class="{'col-sm-9 col-sm-offset-3': state.isEmbedded}">
+ <ng-form name="questionnairesForm" class="ng-pristine ng-valid">
+ <div questionnaires-widget="" questionnaires="questionnaires" questionnaires-api="questionnaires.api"><div class="questionnairesWidget">
+ <ul class="questionnaires">
+ <li ng-repeat="questionnaire in questionnaires | orderBy : 'order'" ng-show="questionnaire.showQuestionnaire || !questionnaire.showCollapsedInApplicationForm || pageState.forceShowQuestionnaire || questionnaire.haveRequiredQuestion" ng-attr-data-qa="{{ questionnaire.specificType === 1 ? 'eeoc-questionnaire' : null }}" data-qa="">
+ <div questionnaire="questionnaire" questionnaire-api="questionnaire.api"><div class="questionnaire">
+ <div class="questionnaire-header" ng-if="currentQuestionnaire.titleDisplay === questionnaireDisplayTitlesEnum.SHOW_TITLE" style="">
+ <h3 class="questionnaire-name" ng-show="currentQuestionnaire.showNameInForm">
+ Atlanta &amp; Boston
+ </h3>
+ 
+ </div>
+ <ul class="questions">
+ <li ng-repeat="question in currentQuestionnaire.questions" class="question" style="">
+ <fieldset class="fieldset">
+ <div class="question-header" ng-click="question.uiFocus = true;">
+ <legend class="question-title" ng-if="question.title" id="">
+ Are you located in the Atlanta or Boston Metro Area? <span class="required-asterisk" ng-if="question.isRequired" title="Required">*</span>
+ 
+ </legend>
+ 
+ 
+ </div>
+ 
+ 
+ 
+ 
+
+ 
+
+ <div ng-if="question.type == questionsTypes.enumId.DROPDOWN &amp;&amp; !state.isMobile">
+ <div dropdown="" dropdown-auto-dropup="" class="dropdown left">
+ <label>
+ <a dropdown-toggle="" class="dropdown-toggle focusHighlight" get-focus="field.focus || question.uiFocus" href="" name="Are you located in the Atlanta or Boston Metro Area?" ng-blur="question.uiFocus = false" id="Are you located in the Atlanta or Boston Metro Area?" aria-label="Choose answer for Are you located in the Atlanta or Boston Metro Area?" aria-haspopup="true" aria-expanded="false">
+ Choose
+ &nbsp;<i class="fa fa-caret-down lightText"></i>
+ </a>
+ </label>
+ <ul class="dropdown-menu" style="">
+ <li ng-repeat="option in question.options" ng-class="{active:question.answers[0].title==option.title}">
+ <a href="" class="notBranded" ng-click="question.answers[0] = option; $event.preventDefault();">
+ <div class="option-title">Yes</div>
+ 
+ </a>
+ </li><li ng-repeat="option in question.options" ng-class="{active:question.answers[0].title==option.title}">
+ <a href="" class="notBranded" ng-click="question.answers[0] = option; $event.preventDefault();">
+ <div class="option-title">No</div>
+ 
+ </a>
+ </li>
+ </ul>
+ </div>
+ </div>
+
+ 
+ 
+ 
+ 
+ 
+ </fieldset>
+
+ </li>
+ </ul>
+</div>
+</div>
+ </li>
+ </ul>
+ <ul class="questionnairesLinks">
+ <li ng-repeat="questionnaire in questionnaires | orderBy : 'order'" ng-show="!questionnaire.showQuestionnaire &amp;&amp; questionnaire.showCollapsedInApplicationForm &amp;&amp; !pageState.forceShowQuestionnaire &amp;&amp; ! questionnaire.haveRequiredQuestion" class="ng-hide">
+ <i class="fa fa-fw fa-angle-right"></i> <a ng-click="updateShowQuestionnaire(questionnaire)">Atlanta &amp; Boston</a>
+ </li>
+ </ul>
+</div></div>
+ </ng-form>
+ </div>
+ </div>
+
+ 
+ <div ng-if="!isReferFriendForm">
+ <div class="form-group privacy-policy-1" ng-if="company.privacyPolicyUrl &amp;&amp; company.privacyPolicyUrl.length">
+ <div class="col-xs-12 privacyPolicy col-sm-9 col-sm-offset-3" ng-class="{'col-sm-9 col-sm-offset-3': state.isEmbedded}">
+ <span ng-if="!position.isConsentNeeded">Please review our privacy practices:</span>
+ 
+ <a href="https://ironscales.com/privacy-policy/" target="_blank" class="privacyPolicy notBranded" aria-label="read privacy policyIRONSCALES">Privacy policy: IRONSCALES</a>
+ </div>
+ </div>
+ 
+ </div>
+ <div class="form-group submit-button">
+ <div class="col-xs-12 col-sm-9 col-sm-offset-3" ng-class="{'col-sm-9 col-sm-offset-3': state.isEmbedded}">
+ <button class="applyButton brandColoredButton" ng-click="apply()" ng-disabled="state.saving">
+ Submit application
+ 
+ </button>
+ 
+
+ 
+ </div>
+ </div>
+ </form>
+</body></html>
