@@ -102,17 +102,21 @@ def is_placeholder(value: str) -> bool:
     return folded in _PLACEHOLDERS or any(p.fullmatch(folded) for p in _PLACEHOLDER_SHAPES)
 
 
-def problems(environ: dict[str, str] | os._Environ[str] = os.environ) -> list[str]:
-    """Why the secrets in `environ` cannot run the api or a worker, one line
-    each, or none.
+def problems(
+    environ: dict[str, str] | os._Environ[str] = os.environ, *, worker: bool = False
+) -> list[str]:
+    """Why the secrets in `environ` cannot run the api (or, with `worker`, a
+    worker), one line each, or none.
 
-    APP_ENCRYPTION_KEY is the one secret both need that has no default: it
-    encrypts a person's own model key when saved (the api) and decrypts it
-    when a task spends it (the worker), and it signs Gmail's OAuth state.
-    DATABASE_URL is required too, and its absence already stops the process
-    at import (core.pool). Every other secret is optional, and enables what
-    it names; a placeholder in one is refused all the same, because a value
-    someone meant to replace is never the value they meant."""
+    APP_ENCRYPTION_KEY is the one secret the api needs that has no default:
+    it encrypts a person's own model key when saved and signs Gmail's OAuth
+    state. A worker needs it only to decrypt what a person stored, so a
+    worker may run without it and leaves the work that decrypts to a worker
+    that holds it (core.needs); one given a key that is not one is refused
+    all the same. DATABASE_URL is required too, and its absence already stops
+    the process at import (core.pool). Every other secret is optional, and
+    enables what it names; a placeholder in one is refused all the same,
+    because a value someone meant to replace is never the value they meant."""
     found = []
     key = environ.get("APP_ENCRYPTION_KEY", "").strip()
     fix = (
@@ -121,7 +125,8 @@ def problems(environ: dict[str, str] | os._Environ[str] = os.environ) -> list[st
         "cannot be read under another."
     )
     if not key:
-        found.append(f"APP_ENCRYPTION_KEY is not set. {fix}")
+        if not worker:
+            found.append(f"APP_ENCRYPTION_KEY is not set. {fix}")
     elif is_placeholder(key):
         found.append(f"APP_ENCRYPTION_KEY is a placeholder. {fix}")
     else:

@@ -473,6 +473,13 @@ class WorkerStatus(Base):
     # (api.fetching.browser_available).
     browser: Mapped[bool | None] = mapped_column(Boolean)
     browser_release: Mapped[str | None] = mapped_column(Text)
+    # The secrets it holds (core.needs), so a worker without one leaves the
+    # kinds that need it to a live worker with it
+    # (api.worker_lifecycle.capabilities). Null from an older image, which
+    # held whatever it was given; trusted only while capabilities_release is
+    # release, as browser is.
+    capabilities: Mapped[list[str] | None] = mapped_column()
+    capabilities_release: Mapped[str | None] = mapped_column(Text)
     # The last beat at which another worker had been running beside this one
     # for a while (api.worker), the evidence api.fleet_mode reads. Kept across
     # restarts, which overwrite started_at, so a roll or one host going down

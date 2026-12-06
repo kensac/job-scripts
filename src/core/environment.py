@@ -35,6 +35,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
+from typing import Literal
 
 from core import secret_env
 
@@ -147,12 +148,17 @@ def problems(environ: _Environ = os.environ) -> list[str]:
     ]
 
 
-def refuse_unusable(environ: _Environ = os.environ, renamed: list[str] | None = None) -> None:
+def refuse_unusable(
+    environ: _Environ = os.environ,
+    renamed: list[str] | None = None,
+    *,
+    process: Literal["api", "worker"] = "api",
+) -> None:
     """Warn about every renamed variable (`carried` unless `renamed` is
     given), and stop the process when a removed variable is set or its
     secrets cannot run it (core.secret_env.problems)."""
     for line in carried if renamed is None else renamed:
         logger.warning(line)
-    found = problems(environ) + secret_env.problems(environ)
+    found = problems(environ) + secret_env.problems(environ, worker=process == "worker")
     if found:
         raise SystemExit("Refusing to start:\n" + "\n".join(f"- {p}" for p in found))

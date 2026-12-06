@@ -289,10 +289,18 @@ Each other host runs only the worker, with the same `.env` apart from
   `JOBTRACKER_S3_ACCESS_KEY_ID`, `JOBTRACKER_S3_SECRET_ACCESS_KEY`), the
   same values on every host. A directory on one machine's disk does not work
   for workers on other machines.
-- **The same secrets.** `APP_ENCRYPTION_KEY` decrypts what the API stored
-  (mail grants, keys), so it must be identical everywhere. Give each worker
-  the model provider keys, and the mail and SMTP settings if it may run those
-  tasks. `JOBTRACKER_SERVICE_TOKEN` is read by the API only.
+- **Only the secrets its work needs.** A worker claims only the task kinds
+  whose secrets it holds, while another live worker holds them, so a worker
+  kept for its address can hold none. The secrets a kind may need are the
+  model provider keys (model calls on the instance's account),
+  `APP_ENCRYPTION_KEY` (decrypting what people stored: mail grants, IMAP
+  passwords, their own model keys; where given, identical to the API's),
+  `GOOGLE_OAUTH_CLIENT_ID` and `_SECRET` (refreshing a Gmail grant) and the
+  `SMTP_*` settings with `JOBTRACKER_MAIL_FROM` (mail the instance sends).
+  Keep every one of them on at least one worker. The worker's start log says
+  what it holds and which kinds it leaves to others, and the admin fleet view
+  lists those kinds as excluded. `JOBTRACKER_SERVICE_TOKEN` is read by the
+  API only.
 - **The same release.** Every process applies migrations on start, one at a
   time across the fleet, so a new release reaches the database with the first
   host that runs it. Roll every host to the same image tag. In fleet mode a

@@ -11,6 +11,8 @@ from typing import Any
 import psycopg
 
 from api import ai_pause, db, events, metrics, telemetry
+from core import needs
+from core.needs import NEEDS
 from core.payloads.objects import PayloadUnavailable
 from tasks import HANDLERS
 from tasks.runtime import (
@@ -214,7 +216,10 @@ async def run_held(
         # One span per task, so a trace of the queue reads as tasks with
         # their board fetches and model calls underneath, and an exception
         # captured inside carries this span's ids.
-        with telemetry.task_span(task, worker_name) as ids:
+        with (
+            telemetry.task_span(task, worker_name) as ids,
+            needs.running(task["kind"], NEEDS.get(task["kind"], frozenset())),
+        ):
             span_ids.update(ids)
             await handler(task["id"], task["payload"])
         if repark_if_unfinished(task["id"]):

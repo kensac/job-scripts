@@ -214,6 +214,19 @@ def _payload_storage(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def _one_machine_with_every_secret(monkeypatch):
+    """Each test's worker holds every secret, as one machine does, and a task
+    that reads a secret its kind does not declare fails the test that runs
+    it (core.needs). A test of a worker without a secret sets its own."""
+    from api.worker_lifecycle import capabilities
+    from core import needs
+
+    monkeypatch.setattr(capabilities, "_held", frozenset(needs.Need))
+    monkeypatch.setattr(capabilities, "_cache", None)
+    monkeypatch.setattr(needs, "strict", True)
+
+
+@pytest.fixture(autouse=True)
 def _cold_stale_caches():
     """Admin totals are cached per process (api.stale_cache); each test reads
     its own rows, not the previous test's totals."""

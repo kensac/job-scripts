@@ -18,6 +18,7 @@ from email.message import EmailMessage
 from typing import Any
 
 from api import instance
+from core import needs
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ DIGEST_LISTED_JOBS = 50
 
 def missing() -> list[str]:
     """The variables this process lacks to send any mail, empty when it can."""
+    needs.use(needs.Need.SMTP)
     settings = {
         "SMTP_HOST": SMTP_HOST,
         "SMTP_USER": SMTP_USER,
@@ -59,6 +61,7 @@ def _new_message(subject: str, to: str) -> EmailMessage:
 
 
 def _send(msg: EmailMessage) -> None:
+    needs.use(needs.Need.SMTP)
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=30) as smtp:
         smtp.starttls()
         smtp.login(SMTP_USER, SMTP_PASS)

@@ -28,6 +28,7 @@ from api import (
     telemetry,
 )
 from api.queue import enqueue as enqueue
+from api.worker_lifecycle import capabilities
 from api.worker_lifecycle import claims as worker_claims
 from api.worker_lifecycle import execution as worker_execution
 from api.worker_lifecycle import scheduling as worker_scheduling
@@ -151,9 +152,10 @@ def _report_worker_status() -> None:
             INSERT INTO worker_status
                 (name, started_at, current_task_id, current_task_ids, task_limit, last_seen,
                  kinds, excluded_kinds, release, egress_group, browser,
-                 browser_release)
+                 browser_release, capabilities, capabilities_release)
             VALUES (%(name)s, %(started)s, %(tid)s, %(tids)s, %(limit)s, now(), %(kinds)s,
-                    %(excluded)s, %(release)s, %(egress)s, %(browser)s, %(release)s)
+                    %(excluded)s, %(release)s, %(egress)s, %(browser)s, %(release)s,
+                    %(capabilities)s, %(release)s)
             ON CONFLICT (name) DO UPDATE SET
                 started_at = EXCLUDED.started_at,
                 current_task_id = EXCLUDED.current_task_id,
@@ -163,6 +165,8 @@ def _report_worker_status() -> None:
                 release = EXCLUDED.release, egress_group = EXCLUDED.egress_group,
                 browser = EXCLUDED.browser,
                 browser_release = EXCLUDED.browser_release,
+                capabilities = EXCLUDED.capabilities,
+                capabilities_release = EXCLUDED.capabilities_release,
                 peer_seen_at = CASE WHEN EXISTS (
                     SELECT 1 FROM worker_status peer
                     WHERE peer.name <> EXCLUDED.name
@@ -184,6 +188,7 @@ def _report_worker_status() -> None:
                 "kinds": WORKER_KINDS,
                 "excluded": excluded_kinds(),
                 "browser": env.BROWSER_FETCH,
+                "capabilities": sorted(capabilities.held()),
                 "overlap": fleet_mode.OVERLAP_AT_LEAST,
             },
         )
@@ -451,7 +456,7 @@ def main() -> None:
     telemetry.quiet_request_loggers()
     signal.signal(signal.SIGTERM, _graceful_exit)
     signal.signal(signal.SIGINT, _graceful_exit)
-    environment.refuse_unusable()
+    environment.refuse_unusable(process="worker")
     db.init_schema()
     payload_stores.claim()
     db.execute(
@@ -467,7 +472,8 @@ def main() -> None:
         f"Worker started (kinds={WORKER_KINDS or 'all'}, "
         f"excluding={excluded_kinds() or 'nothing'}, "
         f"scheduler={'on' if ingest_enabled else 'off'}, "
-        f"browser={'on' if env.BROWSER_FETCH else 'off'})"
+        f"browser={'on' if env.BROWSER_FETCH else 'off'}, "
+        f"secrets: {capabilities.describe()})"
     )
     # A restart is an event: a worker that starts every few minutes is a
     # crash loop, and the release it started on is what a regression is
@@ -478,6 +484,7 @@ def main() -> None:
             "worker": WORKER_NAME,
             "kinds": WORKER_KINDS,
             "excluded_kinds": excluded_kinds(),
+            "capabilities": sorted(capabilities.held()),
             "scheduler": ingest_enabled,
         },
     )

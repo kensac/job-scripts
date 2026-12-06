@@ -7,6 +7,8 @@ import os
 
 from cryptography.fernet import Fernet
 
+from core import needs
+
 _fernet: Fernet | None = None
 
 
@@ -14,6 +16,7 @@ def _get() -> Fernet:
     """The process's Fernet, built on first use so a process that never
     encrypts needs no key."""
     global _fernet
+    needs.use(needs.Need.CREDENTIALS)
     if _fernet is None:
         _fernet = Fernet(os.environ["APP_ENCRYPTION_KEY"])
     return _fernet
