@@ -3,7 +3,7 @@
 Additive: one new table.
 
 Revision ID: b3d5f7a9c1e4
-Revises: 9c4e6a8b0d52
+Revises: 5fcf76aa70b5
 Create Date: 2026-12-05 18:00:00.000000
 
 """
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "b3d5f7a9c1e4"
-down_revision: Union[str, None] = "9c4e6a8b0d52"
+down_revision: Union[str, None] = "5fcf76aa70b5"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
