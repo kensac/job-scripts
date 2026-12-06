@@ -10,8 +10,10 @@ and where each application stands. A mailbox is connected one of two ways:
   person gives their server and an app password. The instance needs no setup.
 
 Either way the mailbox is only read, never changed, and new mail is read
-every scheduler cycle. What the instance does with the messages, including
-which go to a model, is in [telemetry.md](telemetry.md), "Model providers".
+every scheduler cycle. Older mail, or mail from a mailbox that is gone, can
+be imported once from an export file (below). What the instance does with
+the messages, including which go to a model, is in
+[telemetry.md](telemetry.md), "Model providers".
 
 ## Setting up a Google OAuth client
 
@@ -123,3 +125,31 @@ folder is doing, and a `DELETE` to `/api/v1/user/imap` disconnects. A refusal
 names the field to fix: `IMAP_AUTH_FAILED` (the username or app password),
 `IMAP_HOST_REFUSED` (the server is not at a public address),
 `IMAP_FOLDER_MISSING`, `IMAP_UNREACHABLE` or `IMAP_TLS_UNAVAILABLE`.
+
+## Importing a mail archive
+
+Mail from before the mailbox was connected, or from a mailbox that is no
+longer around, comes in from an export file: a Google Takeout `.mbox` (also
+`.mbx`, or the Takeout `.zip`) or an Outlook for Mac `.olm`. An administrator
+runs the import from the command line, inside the instance, for one person's
+account:
+
+```
+docker compose cp mail.mbox worker:/data/mail.mbox
+docker compose exec worker python -m api.mail.archive_import you@example.com /data/mail.mbox
+```
+
+The first argument is the email the account signs in with; the second is the
+file's path as the container sees it. The import reads the file where it is,
+prints its progress, and ends with the number of messages written. A large
+archive takes a while; keep the terminal open. If it stops partway, run the
+same command again: messages already stored are matched by their Message-ID
+and not stored twice. Overlapping archives, and an archive that overlaps the
+connected mailbox, are deduplicated the same way.
+
+When mail classification is on, the import then queues the messages for it. When
+the file is no longer needed, remove it from the data volume:
+
+```
+docker compose exec worker rm /data/mail.mbox
+```
