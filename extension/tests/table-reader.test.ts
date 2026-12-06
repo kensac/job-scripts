@@ -518,7 +518,7 @@ test("a list a fill could not answer is gone before the next list opens", async 
   const adapter = createTableAdapter(demo, page.context)!;
   const [veteran, sponsorship] = await adapter.read();
   page.operation.start();
-  assert.equal(await adapter.fill(veteran!, "Decline to self-identify", null), false);
+  assert.equal(await adapter.fill(veteran!, "Purple", null), false);
   assert.equal(await adapter.fill(sponsorship!, "No", null), true);
   page.operation.finish();
   assert.equal((doc.getElementById("b") as HTMLInputElement).value, "No");
