@@ -20,6 +20,11 @@ export const dynamic = 'force-dynamic'
  * it came and the API answers who they are, what they may see, and whether
  * they are an administrator. There is no service token on this path.
  *
+ * A request carrying a personal access token (`Authorization: Bearer`, the
+ * paired browser extension's, which sends no cookies) goes with that token
+ * unchanged and no other identity: the API checks the token
+ * (lib/identity/proxy.ts).
+ *
  * A public route (/v1/public/*) gets no identity at all: an authenticated
  * request provisions a user, and a visitor reading a public list has not
  * signed up for anything (frontend.md, the public list feedback rule).

@@ -29,9 +29,11 @@ describe('upstreamRequestHeaders', () => {
   })
 
   it('carries only the session cookie to a private route', () => {
-    const h = upstreamRequestHeaders(incoming, '/v1/user/jobs', ORIGIN)
+    const cookieOnly = new Headers(incoming)
+    cookieOnly.delete('authorization')
+    const h = upstreamRequestHeaders(cookieOnly, '/v1/user/jobs', ORIGIN)
     expect(h.get('cookie')).toBe('jt_session=abc.def')
-    expect(h.get('authorization')).toBe('Bearer t')
+    expect(h.get('authorization')).toBeNull()
     expect(h.get('content-type')).toBe('application/json')
     expect(h.get('if-none-match')).toBe('"v1"')
     expect(h.get('accept-encoding')).toBeNull()
@@ -51,6 +53,37 @@ describe('upstreamRequestHeaders', () => {
     expect(h.get('cookie')).toBeNull()
     expect(h.get('authorization')).toBeNull()
     expect(h.get('if-none-match')).toBe('"v1"')
+  })
+
+  it('passes a bearer token through unchanged, with no cookie or dev identity', () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('JOBTRACKER_DEV_SERVICE_TOKEN', 'dev-token')
+    vi.stubEnv('JOBTRACKER_DEV_USER_SUB', 'corpus-user-0')
+    vi.stubEnv('JOBTRACKER_DEV_USER_EMAIL', 'user0@corpus.invalid')
+    const bearer = new Headers({
+      authorization: 'Bearer jt_abcdefghijklmnop',
+      cookie: 'jt_session=abc.def',
+      'content-type': 'application/json',
+    })
+    const h = upstreamRequestHeaders(bearer, '/v1/user/settings', ORIGIN)
+    expect(h.get('authorization')).toBe('Bearer jt_abcdefghijklmnop')
+    expect(h.get('content-type')).toBe('application/json')
+    expect(h.get('cookie')).toBeNull()
+    expect(h.get('x-service-token')).toBeNull()
+    expect(h.get('x-user-sub')).toBeNull()
+  })
+
+  it('sends the dev identity to a request without a bearer token', () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('JOBTRACKER_DEV_SERVICE_TOKEN', 'dev-token')
+    vi.stubEnv('JOBTRACKER_DEV_USER_SUB', 'corpus-user-0')
+    vi.stubEnv('JOBTRACKER_DEV_USER_EMAIL', 'user0@corpus.invalid')
+    const h = upstreamRequestHeaders(
+      new Headers({ cookie: 'jt_session=abc.def' }),
+      '/v1/user/settings',
+      ORIGIN,
+    )
+    expect(h.get('x-service-token')).toBe('dev-token')
   })
 
   it('never sends a service token from a production build', () => {
