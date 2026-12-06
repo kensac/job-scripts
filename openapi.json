@@ -65578,6 +65578,10 @@
             "type": "number",
             "title": "Spent Usd"
           },
+          "reserved_usd": {
+            "type": "number",
+            "title": "Reserved Usd"
+          },
           "cap_usd": {
             "type": "number",
             "title": "Cap Usd"
@@ -65640,6 +65644,7 @@
         "required": [
           "enabled",
           "spent_usd",
+          "reserved_usd",
           "cap_usd",
           "headroom_usd",
           "used_fraction",

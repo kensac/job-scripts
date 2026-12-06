@@ -7,6 +7,7 @@ import logging
 from typing import Any, Literal
 
 from api import db
+from api.budget import reservations
 from tasks.runtime import resume_parked, set_progress
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,9 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
     output - so checking every in-flight batch costs about as much as checking
     one, and the handler that resumes does the actual collection.
     """
+    # Before the early return: a batch whose task failed or was cancelled
+    # holds its reservation until this runs, parked tasks or none.
+    released = reservations.release_unsettleable()
     parked = db.query(
         "SELECT id, kind, payload FROM tasks WHERE status = 'awaiting_batch' ORDER BY id"
     )
@@ -83,7 +87,8 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
         resumed + partial,
         len(parked),
         f"{resumed} resumed, {partial} resumed on stragglers, {expired} past the completion "
-        f"window with nothing finished, {orphaned} orphaned batch row(s) expired",
+        f"window with nothing finished, {orphaned} orphaned batch row(s) expired, "
+        f"{released} spend reservation(s) released",
     )
 
 

@@ -34,7 +34,8 @@ containers with it.
 `weekly_spend_cap_usd`, on the admin config page, caps what the instance's
 keys spend in a UTC week, from Monday. It counts everything paid with
 those keys, and nothing paid with a person's own key. Once the week's
-recorded spend would pass it, new model requests stop until the week turns.
+recorded spend, plus what batches still running at a provider are projected
+to cost, would pass it, new model requests stop until the week turns.
 Batches already submitted are still collected. It starts at **$20**.
 
 As a guide, measured on one person's instance: the first week reads the

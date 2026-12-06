@@ -28,6 +28,10 @@ export interface LedgerRow {
 export interface SpendCap {
   enabled: boolean
   spent_usd: number
+  /** Held by batches submitted and not yet collected: counted against the
+   *  cap with spent_usd, and not yet in the ledger. Absent from an API
+   *  older than reservations. */
+  reserved_usd?: number
   cap_usd: number
   headroom_usd: number | null
   used_fraction: number | null
