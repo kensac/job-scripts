@@ -1,0 +1,111 @@
+<!doctype html>
+<html><head><title>Software Engineer | Mechanize</title></head><body>
+<main>
+<form id="apply-form" class="apply" method="post" action="https://applications-jed5sybp6q-uc.a.run.app/application/v1/software-engineer" enctype="multipart/form-data" novalidate>
+<div class="field">
+<span class="field-hint">In person · San Francisco</span>
+<label class="field-label">
+Roles <span class="required-marker">*</span>
+</label>
+<span class="field-hint">Check all that apply.</span>
+<div class="role-options apply-copy-target">
+<label class="role-option">
+<input type="checkbox" name="roles" value="junior">
+<span class="role-title">Junior Software Engineer</span>
+<span class="role-comp">$300K salary · equity · bonus</span>
+</label>
+<label class="role-option">
+<input type="checkbox" name="roles" value="swe">
+<span class="role-title">Software Engineer</span>
+<span class="role-comp">$350K salary · equity · bonus</span>
+</label>
+<label class="role-option">
+<input type="checkbox" name="roles" value="senior">
+<span class="role-title">Senior Software Engineer</span>
+<span class="role-comp">$400K salary · equity · bonus</span>
+</label>
+<label class="role-option">
+<input type="checkbox" name="roles" value="intern">
+<span class="role-title">Software Engineering Intern</span>
+<span class="role-comp">$150 / hour</span>
+</label>
+</div>
+</div>
+<div class="field">
+<label class="field-label">Compensation</label>
+<p>In addition to salary and equity, we offer engineers substantial performance bonuses. Top performers can earn more from bonuses than salary.</p>
+</div>
+<div class="field">
+<label class="field-label" for="name">
+Name <span class="required-marker">*</span>
+</label>
+<input id="name" type="text" name="name" required autocomplete="name">
+</div>
+<div class="field">
+<label class="field-label" for="email">
+Email <span class="required-marker">*</span>
+</label>
+<input id="email" type="email" name="email" required autocomplete="email">
+</div>
+<div class="field">
+<label class="field-label" for="resume">
+Resume <span class="required-marker">*</span>
+</label>
+<span class="field-hint">PDF, DOC, DOCX, or Markdown. Max 10 MB.</span>
+<div class="resume-dropzone" id="resume-dropzone">
+<input id="resume" type="file" name="resume" accept=".pdf,.doc,.docx,.md,.markdown,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown" required>
+<span class="resume-dropzone-hint">or drag &amp; drop a file here</span>
+</div>
+</div>
+<div class="field">
+<fieldset class="radio-group">
+<legend>
+Are you currently authorized to work in the United States?
+<span class="required-marker">*</span>
+</legend>
+<label><input type="radio" name="work_auth" value="yes" required> Yes</label>
+<label><input type="radio" name="work_auth" value="no"> No</label>
+</fieldset>
+</div>
+<div class="field" id="visa-eligibility-field" style="display: none;">
+<fieldset class="radio-group">
+<legend>
+Which of the following visa categories are you eligible for?
+<span class="required-marker">*</span>
+</legend>
+<div class="visa-category-options">
+<label><input type="radio" name="visa_category" value="opt"> OPT</label>
+<label><input type="radio" name="visa_category" value="cpt"> CPT</label>
+<label><input type="radio" name="visa_category" value="o1_transfer"> Transfer of an existing O-1</label>
+<label><input type="radio" name="visa_category" value="h1b_transfer"> Transfer of an existing H-1B</label>
+<label><input type="radio" name="visa_category" value="tn"> TN (e.g. citizen of Canada or Mexico with a degree in Computer Science)</label>
+<label><input type="radio" name="visa_category" value="h1b1"> H-1B1 (e.g. citizen of Chile or Singapore with a degree in Computer Science)</label>
+<label><input type="radio" name="visa_category" value="e3"> E-3 (e.g. citizen of Australia with a degree in Computer Science)</label>
+<label id="visa-option-j1" style="display: none;"><input type="radio" name="visa_category" value="j1"> J-1 (e.g. citizen of Canada completing a degree in Computer Science)</label>
+<label><input type="radio" name="visa_category" value="none"> None of the above</label>
+</div>
+</fieldset>
+</div>
+<div class="field" id="j1-other-visa-field" style="display: none;">
+<fieldset class="radio-group">
+<legend>
+Will you also be eligible for one of the other visa categories listed above after you graduate?
+<span class="required-marker">*</span>
+</legend>
+<label><input type="radio" name="extra_also_eligible_for_other_visas" value="Yes"> Yes</label>
+<label><input type="radio" name="extra_also_eligible_for_other_visas" value="No"> No</label>
+</fieldset>
+</div>
+<div class="field">
+<label class="field-label" for="github">What is your GitHub username?</label>
+<span class="field-hint">Optional.</span>
+<input id="github" type="text" name="github" autocomplete="username">
+</div>
+<div id="apply-extra-questions"></div>
+<div class="field">
+<button type="submit" id="apply-submit" class="apply-copy-target" data-copy="cta">Submit application</button>
+</div>
+<div id="apply-message" class="form-message" style="display:none"></div>
+</form>
+</main>
+</body></html>
