@@ -4,6 +4,8 @@ from api.routers.task_models import _view
 from core.shapes import LOCATIONS_TASK
 from tests.config_support import write_config
 
+pytestmark = pytest.mark.usefixtures("openai_key")
+
 
 def test_location_budget_allows_multi_place_answers():
     # The old 120-token ceiling truncated every invalid receipt in the

@@ -14,6 +14,8 @@ import pytest
 from api import budget, db
 from api.model_calls import Payer
 
+pytestmark = pytest.mark.usefixtures("openai_key")
+
 
 def _put(client, headers, purpose, **body):
     return client.put(f"/v1/admin/task-models/{purpose}", headers=headers, json=body)

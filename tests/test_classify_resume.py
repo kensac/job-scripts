@@ -20,6 +20,8 @@ from tasks.mail.classification import handler as mail_classify
 from tests import mail_log
 from tests.factories import finished
 
+pytestmark = pytest.mark.usefixtures("openai_key")
+
 
 def _msg(f, mid: str = "<r1@x>") -> tuple[int, int]:
     uid = f.make_user()

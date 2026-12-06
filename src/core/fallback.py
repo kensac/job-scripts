@@ -137,7 +137,7 @@ def next_choice(
         if name in tried or providers.provider_of(name) in blocked:
             continue
         try:
-            choice = resolve(dataclasses.replace(shape, candidates=(name,)), at)
+            choice = resolve(dataclasses.replace(shape, candidates=(name,), alternates=()), at)
         except NoEligibleModel:
             continue
         return dataclasses.replace(choice, reason="fallback chain")

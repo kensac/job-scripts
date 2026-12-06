@@ -316,6 +316,15 @@ def admin_headers(client) -> dict:
 
 
 @pytest.fixture
+def openai_key(monkeypatch):
+    """An instance holding the key its tasks' sanctioned models need. A fleet
+    sweep runs on a provider the instance holds a key for, so a test of a
+    sweep without one is a test of an instance that cannot run it
+    (tests/test_task_model_keys.py)."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+
+
+@pytest.fixture
 def f():
     """The row builders, as a fixture so a test reads `f.make_ready_job(...)`
     and does not need an import line per helper."""

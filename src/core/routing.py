@@ -290,8 +290,8 @@ def resolve(
     `keyed` is the providers holding a key where the work will be spent
     (`keyed_providers`). Given, a model from any other provider is passed
     over, and with no sanctioned model left the first of `shape.alternates`
-    that can run takes the default. None judges capability alone, for a caller
-    that spends nothing. Omitting `at` prices at peak rates rather than
+    that can run takes the default. None judges the sanctioned models'
+    capability alone, for a caller that spends nothing. Omitting `at` prices at peak rates rather than
     assuming an off-peak discount.
     """
     if not shape.candidates:
@@ -309,6 +309,8 @@ def resolve(
         provider, declared, cost = judged
         eligible.append((cost, name, provider, declared))
 
+    if not eligible and keyed is None:
+        raise NoEligibleModel("no declared model can run this task - " + "; ".join(rejected))
     if eligible:
         # Ties preserve candidate order (`min` keeps the first equal key).
         cost, name, provider, declared = min(eligible, key=lambda e: e[0])
@@ -336,12 +338,8 @@ def resolve(
             raise NoEligibleModel(
                 "no declared model can run this task - "
                 + "; ".join(rejected)
-                + (
-                    ". Set a key for one of these providers, or choose a model "
-                    "on the task models page"
-                    if keyed is not None
-                    else ""
-                )
+                + ". Set a key for one of these providers, or choose a model "
+                "on the task models page"
             )
 
     off_peak = is_off_peak(declared.rates, at)

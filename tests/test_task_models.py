@@ -13,12 +13,7 @@ import pytest
 from api import db
 from core.shapes import REQUIREMENTS_MODEL, SHAPES
 
-
-@pytest.fixture(autouse=True)
-def _keyed_for_openai(monkeypatch):
-    """An instance holding the key its sanctioned models need: what runs by
-    default follows the keys (tests/test_task_model_keys.py)."""
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+pytestmark = pytest.mark.usefixtures("openai_key")
 
 
 def _get(client, headers, purpose="requirements"):
