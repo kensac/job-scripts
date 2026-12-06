@@ -1,0 +1,245 @@
+{
+  "system": "oraclecloud",
+  "label": "Oracle Cloud",
+  "pages": [
+    "https://*.oraclecloud.com/*/CandidateExperience/*/sites/*/*/preview/*",
+    "https://*.oraclecloud.com/*/CandidateExperience/*/sites/*/job/*",
+    "https://*/*/CandidateExperience/*/sites/*/*/preview/*",
+    "https://*/*/CandidateExperience/*/sites/*/job/*",
+    "https://*/*/sites/*/jobs/preview/*/apply/*",
+    "https://*.oraclecloud.com/*/sites/*/job/*",
+    "https://*/*/sites/CX*/job/*"
+  ],
+  "open": "button[class*=\"apply-now-button\"]",
+  "facts": [
+    { "fact": "last_name", "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"lastName\"]" },
+    { "fact": "first_name", "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"firstName\"]" },
+    {
+      "fact": "current_title",
+      "control": "oj-select-single:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label*=\"Title\"]:not([aria-label*=\"Job\"]) input[class*=\"oj-inputtext-input\"], oj-select-single:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label*=\"Prefix\"]:not([aria-label*=\"Job\"]) input[class*=\"oj-inputtext-input\"], oj-select-single:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label*=\"Salutation\"]:not([aria-label*=\"Job\"]) input[class*=\"oj-inputtext-input\"], div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"input-field-container\"] input[name*=\"prefix\"]:not([name*=\"job\"]), div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"input-field-container\"] input[name*=\"salutation\"]:not([name*=\"job\"]), div[class*=\"input-row\"]:has(label:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *)):has-text(\"prefix\")) input, div[class*=\"input-row\"]:has(label:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *)):has-text(\"salutation\")) input",
+      "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+    },
+    {
+      "fact": "email",
+      "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"primary-email\"], input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"email\"]"
+    },
+    {
+      "fact": "phone_country",
+      "control": "oj-select-single:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label*=\"Number Country\"] input[class*=\"oj-inputtext-input\"], div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"input-field-container\"] input[name=\"phoneNumber\"][id*=\"country\"]",
+      "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+    },
+    { "fact": "phone_digits", "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label=\"Phone Number\"]" },
+    {
+      "fact": "country",
+      "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label*=\"Country\"][class*=\"oj-inputtext-input\"], input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label*=\"country\"][class*=\"oj-inputtext-input\"]",
+      "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li" }
+    },
+    {
+      "fact": "postal_code",
+      "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label*=\"Postal Code\"][class*=\"oj-inputtext-input\"]",
+      "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li" }
+    },
+    {
+      "fact": "state",
+      "control": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"input-row\"]:has(span[class*=\"input-row__label-text\"]:has-text(\"State\")) input[class*=\"cx-select-input\"]",
+      "picker": { "option": "div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+    },
+    {
+      "fact": "city",
+      "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"cx-select-input\"][id*=\"city\"], input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"cx-select-input\"][name*=\"city\"]",
+      "picker": { "option": "div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+    },
+    {
+      "fact": "address",
+      "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label*=\"Address Line 1\"][class*=\"oj-inputtext-input\"]",
+      "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li" }
+    },
+    {
+      "fact": "address_2",
+      "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"addressLine2\"], input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label=\"Address Line 2\"], input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label*=\"address line 2\" i]"
+    },
+    {
+      "fact": "referral_source",
+      "control": "div[class*=\"input-row\"]:has(label:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *)):has-text(\"How did you hear\")) input",
+      "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+    },
+    {
+      "fact": "resume",
+      "control": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"file-form-element\"]:has(label:has-text(\"resume\")) input[type=\"file\"]"
+    },
+    {
+      "fact": "hispanic",
+      "control": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"input-row\"]:has(span[class*=\"apply-flow-input-checkbox__label\"]:has-text(\"i am hispanic\")) input[type=\"checkbox\"]"
+    },
+    {
+      "fact": "ethnicity",
+      "choices": "*:has(> *:has(> span:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"apply-flow-input-checkbox__label\"])) > input[type=\"checkbox\"]"
+    },
+    {
+      "fact": "gender",
+      "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[aria-label=\"Gender\"]",
+      "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+    },
+    {
+      "fact": "veteran",
+      "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[role=\"combobox\"][aria-label*=\"Veteran\"]",
+      "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li" }
+    },
+    { "fact": "full_name", "control": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"fullName\"]" }
+  ],
+  "entries": [
+    {
+      "fact": "experience",
+      "list": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"app-dialog__content\"]:has(input[name=\"employerName\"]), div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"apply-flow-block__form-list\"]:has(input[name=\"employerName\"]), div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"beautiful-timeline-item--experiences\"]",
+      "add": "button:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[id=\"timeline-add-experience-button\"], button:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *)):has-text(\"Add Experience\"), div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"apply-flow-block__form-list\"] button:has-text(\"add experience\")",
+      "save": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"app-dialog__footer\"] button[data-bind*=\"save.bind\"], div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"app-dialog__footer\"] button:has-text(\"Done\")",
+      "fields": {
+        "company": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"employerName\"]",
+        "title": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"jobTitle\"]",
+        "start": [
+          {
+            "control": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"input-row\"]:has(label:has-text(\"start date\")) div[class*=\"oj-text-field\"]:has(label:has-text(\"month\")) input, div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"input-field-container\"] input[id*=\"month-start\"]",
+            "date": "MMMM",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          },
+          {
+            "control": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"input-row\"]:has(label:has-text(\"start date\")) div[class*=\"oj-text-field\"]:has(label:has-text(\"year\")) input",
+            "date": "YYYY"
+          },
+          {
+            "control": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"input-field-container\"] input[id*=\"year-start\"]",
+            "date": "YYYY",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          }
+        ],
+        "end": [
+          {
+            "control": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"input-row\"]:has(label:has-text(\"end date\")) div[class*=\"oj-text-field\"]:has(label:has-text(\"month\")) input, div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"input-field-container\"] input[id*=\"month-end\"]",
+            "date": "MMMM",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          },
+          {
+            "control": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"input-row\"]:has(label:has-text(\"end date\")) div[class*=\"oj-text-field\"]:has(label:has-text(\"year\")) input",
+            "date": "YYYY"
+          },
+          {
+            "control": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"input-field-container\"] input[id*=\"year-end\"]",
+            "date": "YYYY",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          }
+        ],
+        "current": "input:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[type=\"checkbox\"][id*=\"currentJobFlag\"]",
+        "description": [
+          "textarea:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"responsibilities\"]",
+          "textarea:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[name=\"achievements\"]"
+        ]
+      }
+    },
+    {
+      "fact": "education",
+      "list": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"app-dialog__content\"]:has(input[aria-label=\"Degree\"]), div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"apply-flow-block__form-list\"]:has(label:has-text(\"Degree\")), div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"profile-item-content\"]:has(input[name=\"awardingBody\"], input[name=\"areaOfStudy\"], input[name=\"educationalEstablishment\"]), div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"beautiful-timeline-item--educations\"]",
+      "add": "button:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[id=\"timeline-add-education-button\"], button:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *)):has-text(\"Add Education\"), div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class=\"apply-flow-block__form-list\"] button:has-text(\"add education\")",
+      "save": "div[class=\"app-dialog__footer\"] button[data-bind*=\"save.bind\"], div[class=\"app-dialog__footer\"] button:has-text(\"Done\")",
+      "fields": {
+        "degree": [
+          { "control": "input[aria-label=\"Degree\"]", "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li" } },
+          {
+            "control": "button[title*=\"Degree\"], div[class=\"input-row\"]:has-text(\"Degree\") input",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          },
+          "input[name=\"degreeName\"]",
+          {
+            "control": "div[class=\"input-field-container\"] input[name=\"contentItemId\"]",
+            "picker": { "option": "div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          }
+        ],
+        "field": [
+          "input[name=\"major\"]",
+          "input[name=\"areaOfStudy\"]",
+          "input[aria-label=\"Major\"]",
+          "label:has-text(\"major\") ~ * input",
+          "div[class*=\"input\"]:has(label:has-text(\"major\")) input",
+          {
+            "control": "div[class=\"input-row\"]:has-text(\"Major\") input",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]", "search": true }
+          }
+        ],
+        "school": [
+          "input[aria-label=\"School\"], textarea[name=\"educationalEstablishment\"], input[name=\"awardingBody\"]",
+          {
+            "control": "input[name=\"educationalEstablishment\"], div[class=\"input-row\"]:has-text(\"School\") input",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]", "search": true }
+          }
+        ],
+        "start": [
+          {
+            "control": "div[class*=\"input-row\"]:has(label:has-text(\"start date\")) div[class*=\"oj-text-field\"]:has(label:has-text(\"month\")) input, div[class=\"input-field-container\"] input[id*=\"month-start\"]",
+            "date": "MMMM",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          },
+          {
+            "control": "div[class*=\"input-row\"]:has(label:has-text(\"start date\")) div[class*=\"oj-text-field\"]:has(label:has-text(\"year\")) input",
+            "date": "YYYY"
+          },
+          {
+            "control": "div[class=\"input-field-container\"] input[id*=\"year-start\"]",
+            "date": "YYYY",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          }
+        ],
+        "end": [
+          {
+            "control": "div[class*=\"input-row\"]:has(label:has-text(\"end date\")) div[class*=\"oj-text-field\"]:has(label:has-text(\"month\")) input, div[class=\"input-field-container\"] input[id*=\"month-end\"]",
+            "date": "MMMM",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          },
+          {
+            "control": "div[class*=\"input-row\"]:has(label:has-text(\"end date\")) div[class*=\"oj-text-field\"]:has(label:has-text(\"year\")) input",
+            "date": "YYYY"
+          },
+          {
+            "control": "div[class=\"input-field-container\"] input[id*=\"year-end\"]",
+            "date": "YYYY",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          },
+          {
+            "control": "div[class=\"input-field-container\"] input[id*=\"month-projectedCompletionDate\"]",
+            "date": "MMMM",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          },
+          {
+            "control": "div[class=\"input-field-container\"] input[id*=\"year-projectedCompletionDate\"]",
+            "date": "YYYY",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          }
+        ],
+        "gpa": [
+          "input[name=\"gpa\"]",
+          {
+            "control": "div[class=\"input-field-container\"] input[id*=\"highestEduLevel\"]",
+            "picker": { "option": "oj-list-view[class*=\"oj-select-results\"] li, div[role=\"gridcell\"][class*=\"cx-select__list-item\"]" }
+          }
+        ]
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"input-row\"]:has(label:not([aria-hidden=\"true\"]))",
+      "label": "label:not([aria-hidden=\"true\"])",
+      "control": "*:has(> input:not([type=\"radio\"]):not([type=\"checkbox\"])[aria-haspopup=\"listbox\"]), *:has(> input:not([type=\"radio\"]):not([type=\"checkbox\"])[aria-haspopup=\"grid\"])",
+      "picker": { "option": "[role=\"gridcell\"][class*=\"cx-select__list-item\"], [role=\"gridcell\"][class*=\"cx-multi-select__list-item\"]" }
+    },
+    {
+      "box": "div:not(:is(div[class=\"apply-flow-section\"][style*=\"display: none\"] *))[class*=\"input-row\"]:has(label:not([aria-hidden=\"true\"]))",
+      "label": "label:not([aria-hidden=\"true\"])",
+      "control": "ul[class*=\"cx-select-pills-container\"] button[class*=\"cx-select-pill\"]",
+      "picker": { "option": "ul[class*=\"cx-select-pills-container\"] button[class*=\"cx-select-pill\"]:not([class*=\"--selected\"])" }
+    }
+  ],
+  "next": "footer[class*=\"apply-flow-pagination\"] button:has(span[class=\"button__label\"]:has-text(\"Next\"), span[class=\"button__label\"]:has-text(\"Continue\"))",
+  "submit": "button[type=\"button\"]:has(span[class=\"button__label\"]:has-text(\"Submit\")), footer[class*=\"apply-flow-pagination\"] button:has(span[class=\"button__label\"]:has-text(\"Submit\"))",
+  "done": [
+    "li[class*=\"checklist__step\"]:not(:is([style*=\"display: none\"], [style*=\"display: none\"] *, [style*=\"display:none\"], [style*=\"display:none\"] *, [style*=\"visibility: hidden\"], [style*=\"visibility: hidden\"] *, [style*=\"visibility:hidden\"], [style*=\"visibility:hidden\"] *, [hidden], [hidden] *, [aria-hidden=\"true\"], [aria-hidden=\"true\"] *)) > span:has-text(\"Saving job application info\")"
+  ]
+}
