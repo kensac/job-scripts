@@ -15,17 +15,11 @@ These are instructions, not history. Follow them.
 3. **Before asserting what a system does, open the thing that does it.** Not
    the documentation about it, not your own earlier finding, not a summary.
    This applies hardest when the description is yours.
-4. **Never attribute an AI assistant anywhere it is written down.** No tool or
-   model name, no "generated with", no `Co-Authored-By` trailer, no "as an AI"
-   aside: in commit messages, PR titles and bodies, code comments, docs, or
-   anything else that lands in the repository. See
-   [working-agreement.md](docs/agents/working-agreement.md) for why this needs
-   checking rather than remembering.
-5. **The production database is read-only.** SELECT and EXPLAIN only, unless
+4. **The production database is read-only.** SELECT and EXPLAIN only, unless
    explicitly authorised for a specific operation.
-6. **Never send an authenticated request to the production API.** Any
+5. **Never send an authenticated request to the production API.** Any
    authenticated request auto-provisions a user row, which is a write.
-7. **Merge only through the merge queue.** Label the pull request
+6. **Merge only through the merge queue.** Label the pull request
    `ready-to-merge`; never `gh pr merge` it, with or without `--admin`. A
    direct merge passes branch protection whenever the branch happens to be
    current, so nothing stops it but this rule. The one exception and the

@@ -16,4 +16,3 @@ area:docs:
       - any-glob-to-any-file:
           - docs/**
           - '*.md'
-          - adr/**

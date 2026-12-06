@@ -70,10 +70,6 @@ linked. A landed pull request is closed, not merged, with a link to its
 commit on main, and its branch is deleted: treat it as squash-merged
 (`git reset --hard origin/main`, as above).
 
-The pull request's title and body become the commit message, so the queue
-refuses one that attributes an AI assistant (see Attribution). Edit it and
-label it again.
-
 One case goes around the queue. A pull request that changes
 `.github/workflows` cannot be pushed with the workflow token, so the queue
 removes it and says so: merge it directly with
@@ -168,22 +164,6 @@ report, because the report is the record.
 
 No em dashes anywhere in the repository: code, comments, strings, docs, tests.
 Write a comma, a colon, or a new sentence instead. `make check` fails on one.
-
-## Attribution
-
-**Nothing in this repository names an AI assistant.** No model or tool name, no
-"generated with", no `Co-Authored-By` trailer, no "as an AI" aside: not in
-commit messages, PR titles or bodies, code comments, or documentation. The work
-is the author's; the tooling is not part of the record.
-
-**This needs checking, not remembering, because of how it reaches history.** A
-squash merge uses the PR BODY as the commit message, so anything written in a
-description ships permanently even though nobody typed it into a commit. Scrub
-the body before merging, not after. A merged commit message is not
-straightforward to change, and rewriting shared history to remove it is worse
-than the problem.
-
-Check it on any PR you did not write yourself before you merge it.
 
 ## Correcting yourself
 

@@ -8,8 +8,8 @@ const a11y = nextCoreWebVitals.find((c) => c.plugins?.['jsx-a11y']).plugins[
   'jsx-a11y'
 ]
 
-// Code that has no portfolio counterpart (SYNC.md, "own"): new code, held
-// to the rules the copied surfaces are converging on.
+// Code already held to the strings rule (react/jsx-no-literals) that the
+// rest of web/ is converging on.
 const OWN = [
   'app/layout.tsx',
   'app/(auth)/**',
@@ -22,10 +22,9 @@ const OWN = [
   'app/admin/setup/**',
 ]
 
-// The lint contract of the portfolio copy of these surfaces (SYNC.md), plus
-// accessibility, boundaries and strings. A finding in the copied code that
-// predates a rule is recorded in eslint-suppressions.json, which may only
-// shrink: eslint fails when a suppression no longer matches anything, so a
+// Next's lint contract, plus accessibility, boundaries and strings. A
+// finding in older code that predates a rule is recorded in
+// eslint-suppressions.json, which may only shrink: eslint fails when a suppression no longer matches anything, so a
 // fixed finding has to leave the file (`npx eslint . --prune-suppressions`).
 const eslintConfig = [
   {
@@ -73,7 +72,7 @@ const eslintConfig = [
   },
   {
     // New strings go in messages/en.json, read with next-intl, so the app
-    // can be translated without hunting for them later. The copied
+    // can be translated without hunting for them later. The older
     // surfaces move over in their own change.
     files: OWN.map((g) => `${g.endsWith('**') ? g + '/*.tsx' : g}`),
     rules: {
@@ -96,7 +95,7 @@ const eslintConfig = [
       // EmptyText says "there is nothing"; LoadState says "we could not
       // find out". Rendering one for the other tells someone their list is
       // empty when the API is down (docs/agents/frontend.md, the four
-      // states). Warn, matching the portfolio copy.
+      // states). A warning, not an error.
       'no-restricted-syntax': [
         'warn',
         {

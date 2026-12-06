@@ -79,11 +79,6 @@ adds it. The release notes are built from them:
 | `changelog:docs` | Documentation only |
 | `changelog:skip` | Nothing a user would notice (CI, tests, tooling) |
 
-**No AI attribution in anything that lands in history.** No tool or model
-name, "generated with" line or `Co-Authored-By` trailer for an assistant, in
-commits, the pull request title or body, code comments or docs. The merge
-queue refuses a pull request whose title or body carries one.
-
 ### Merging
 
 Main only moves through the merge queue. Once review is done and `check` and
@@ -97,10 +92,7 @@ merged by a maintainer directly.
 
 Open a discussion before writing code for anything that changes how the
 system is shaped: a new process, a new storage dependency, a change to the
-identity or task-queue contract. A decision that is taken is recorded as an
-architecture decision record in [adr/](adr/), using
-[adr/0000-template.md](adr/0000-template.md), in the same pull request that
-starts acting on it.
+identity or task-queue contract.
 
 ## Security
 
