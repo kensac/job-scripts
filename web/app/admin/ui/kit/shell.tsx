@@ -26,6 +26,7 @@ import {
   LayoutList,
   LayoutTemplate,
   Library,
+  ListChecks,
   ListTodo,
   Mail,
   MapPin,
@@ -135,6 +136,12 @@ const RAIL: RailItem[] = [
       { href: '/admin/reports', label: 'Reports' },
       { href: '/admin/list-feedback', label: 'List feedback' },
     ],
+  },
+  {
+    href: '/admin/setup',
+    label: 'Setup',
+    icon: ListChecks,
+    group: 'Settings',
   },
   {
     href: '/admin/config',

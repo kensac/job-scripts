@@ -123,6 +123,9 @@
     "app/admin/api/model-prices/route.ts",
     "app/admin/lib/api/model-prices.ts",
     "app/admin/model-prices/page.test.tsx",
-    "app/admin/model-prices/page.tsx"
+    "app/admin/model-prices/page.tsx",
+    "app/admin/setup/checklist.test.tsx",
+    "app/admin/setup/checklist.tsx",
+    "app/admin/setup/page.tsx"
   ]
 }
