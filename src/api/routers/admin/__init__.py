@@ -27,6 +27,7 @@ from api.routers.admin import (
     health,
     job_list_feedback,
     managed_boards,
+    model_prices,
     overview,
     people,
     queries,
@@ -53,5 +54,6 @@ router.include_router(data_flow.router)
 router.include_router(job_list_feedback.router)
 router.include_router(overview.router)
 router.include_router(storage.router)
+router.include_router(model_prices.router)
 
 __all__ = ["require_admin", "router"]

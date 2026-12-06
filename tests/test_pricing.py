@@ -223,7 +223,7 @@ def test_zero_cache_write_rate_is_not_treated_as_missing(monkeypatch):
         batch_rate=Decimal("1"),
         source=base.source,
     )
-    monkeypatch.setattr(pricing, "rates_for", lambda model: rates)
+    monkeypatch.setattr(pricing, "rates_for", lambda model, at=None: rates)
     py = pricing.estimate_cost_usd("zero-write", 1_000_000, 0, cache_write_tokens=1_000_000)
     assert py == Decimal("0")
     expr = pricing.cost_sql(
