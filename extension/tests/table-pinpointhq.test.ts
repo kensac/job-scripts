@@ -54,3 +54,50 @@ test("Pinpoint's table reads the address block a company adds", async () => {
   assert.equal(byLabel(fields, "If in the US are you a US citizen or Green Card holder").required, true);
   page.close();
 });
+
+// The equal opportunity lists as react-select draws each once opened
+// (tests/fixtures/pinpointhq-astrolab-lists.html), on the Astrolab form's
+// own controls: the menu opens on a press of the control, a pick shows the
+// option in place of the placeholder and closes it, Escape closes it.
+function opportunityLists(doc: Document) {
+  for (const [, label, menu] of fixture("pinpointhq-astrolab-lists.html").matchAll(/<!-- (.+?) -->\n(<div.*)/g)) {
+    const container = doc.getElementById(`application_form_equality_monitoring_${label}`)!;
+    const control = container.querySelector(".react-select__control")!;
+    control.addEventListener("mousedown", () => { if (!container.querySelector(".react-select__menu")) control.insertAdjacentHTML("afterend", menu!); });
+    control.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Escape") container.querySelector(".react-select__menu")?.remove(); });
+    container.addEventListener("click", (e) => {
+      const option = (e.target as Element).closest(".react-select__option");
+      if (!option) return;
+      container.querySelector(".react-select__placeholder")!.outerHTML = `<div class="react-select__single-value">${option.textContent}</div>`;
+      container.querySelector(".react-select__menu")!.remove();
+    });
+  }
+}
+
+test("Pinpoint's equal opportunity lists take a declined answer from the options they draw", async () => {
+  const page = jsdomPage(ASTROLAB, fixture("pinpointhq-astrolab.html"));
+  opportunityLists(page.document);
+  const adapter = createTableAdapter(table("pinpointhq"), page.context)!;
+  const fields = await adapter.read();
+  const lists = ["Gender", "Ethnicity/Race", "Voluntary Self-Identification of Disability"].map(l => byLabel(fields, l));
+  assert.deepEqual(lists.map(f => f.options), [[], [], []], "the lists show no options until opened");
+  page.operation.start();
+  for (const f of lists) assert.equal(await adapter.fill(f, "Decline to self-identify", null), true, f.label);
+  page.operation.finish();
+  assert.deepEqual(lists.map(f => adapter.current(f)), ["Do Not Wish to Disclose", "Do Not Wish to Disclose", "I do not want to answer"]);
+  page.close();
+});
+
+test("A Pinpoint list that names nothing the value is is closed and left for the model", async () => {
+  const page = jsdomPage(ASTROLAB, fixture("pinpointhq-astrolab.html"));
+  opportunityLists(page.document);
+  const adapter = createTableAdapter(table("pinpointhq"), page.context)!;
+  const gender = byLabel(await adapter.read(), "Gender");
+  page.operation.start();
+  assert.equal(await adapter.fill(gender, "Purple", null), false);
+  page.operation.finish();
+  assert.equal(adapter.current(gender), "");
+  assert.deepEqual((gender as { _seen?: string[] })._seen, ["Male", "Female", "Non-Binary", "Do Not Wish to Disclose"]);
+  assert.equal(page.document.querySelectorAll(".react-select__menu").length, 0, "the list was left open");
+  page.close();
+});
