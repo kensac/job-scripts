@@ -112,7 +112,7 @@ def exchange_code(*, user_id: int, code: str, state: str) -> None:
     """Trade an authorization code for tokens and store the grant.
 
     The exchange lives here rather than in the frontend because it needs the
-    client secret, and the secret must never reach a Vercel bundle.
+    client secret, and the secret must never reach a frontend bundle.
     """
     verified = verify_state(state, user_id=user_id)
     resp = _post_token(

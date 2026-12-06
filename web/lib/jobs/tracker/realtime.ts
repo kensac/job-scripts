@@ -120,7 +120,7 @@ async function fetchToken(url: string): Promise<string> {
   return ((await res.json()) as { token: string }).token
 }
 
-/** Admin feed token (infra-admins only, checked server-side). */
+/** Admin feed token (administrators only, as the server decides). */
 export function getAdminTasksToken(): Promise<string> {
   return fetchToken(`${BASE_PATH}/admin/api/realtime-token`)
 }

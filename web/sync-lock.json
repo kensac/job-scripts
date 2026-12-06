@@ -4,6 +4,10 @@
       "from": "app/(jobs)/job-tracker/(app)/extension/page.tsx",
       "sha256": "dd0885de3f70db5f421dd84e05b899b2dcab53797a2447d9445f7115457ad140"
     },
+    "app/(tracker)/(app)/inbox/page.tsx": {
+      "from": "app/(jobs)/job-tracker/(app)/inbox/page.tsx",
+      "sha256": "7222ad1a89ae12dd32b6bf7b2a64ca83749d5aae6074491149bae7bc155a6d6d"
+    },
     "app/(tracker)/(app)/layout.tsx": {
       "from": "app/(jobs)/job-tracker/(app)/layout.tsx",
       "sha256": "244d634e81e167526629639b5c1d39a46236b42c560936e2d3f25b66d45e022d"
@@ -11,6 +15,10 @@
     "app/(tracker)/(app)/preferences/page.tsx": {
       "from": "app/(jobs)/job-tracker/(app)/preferences/page.tsx",
       "sha256": "504ae4d37dda7b1c0f457c02fcbe8ddebb11f94188cab58000249d85b929382f"
+    },
+    "app/(tracker)/components/message-reader.tsx": {
+      "from": "app/(jobs)/job-tracker/components/message-reader.tsx",
+      "sha256": "3a5bf337a4141ea7eeb7df2e2796e35bc06bf1b19353783952ba819eac4e2f58"
     },
     "app/(tracker)/components/shell.tsx": {
       "from": "app/(jobs)/job-tracker/components/shell.tsx",
@@ -32,6 +40,10 @@
       "from": "app/(jobs)/job-scripts/lib/api/client.ts",
       "sha256": "800905cd02d927dc9e64ec4c4a7b3317cfe1054bd7dde47e5bc9cf9803b7a14c"
     },
+    "app/admin/lib/api/users.ts": {
+      "from": "app/(jobs)/job-scripts/lib/api/users.ts",
+      "sha256": "d6565d59a1298b0cb920ed42cd84507e253fa35a9ca4ab3545434c6ee2a80564"
+    },
     "app/admin/lib/guard.ts": {
       "from": "app/(jobs)/job-scripts/lib/guard.ts",
       "sha256": "95b2df817ae64235f69e174549060f14f9c7448eb72022063bbc5bc1934b90d6"
@@ -52,6 +64,14 @@
       "from": "app/(jobs)/job-scripts/ui/theme-init.ts",
       "sha256": "5950afdb9a062b1d588b739014ac62cce93f96953a545b992e84ce8f5f6855bf"
     },
+    "app/admin/users/budgets-tab.tsx": {
+      "from": "app/(jobs)/job-scripts/users/budgets-tab.tsx",
+      "sha256": "c7b10a21c484577c27fbf3dc9ddc3aee06a4adb52f00a98584fc1c9c638ce179"
+    },
+    "app/admin/users/invites-panel.tsx": {
+      "from": "app/(jobs)/job-scripts/users/invites-panel.tsx",
+      "sha256": "2ee429a11d5fab77e2eee20067d3286fb43111d26ac3f774e2af3193e4583cfa"
+    },
     "app/lists/portfolio-link.tsx": {
       "from": "app/(jobs)/job-lists/portfolio-link.tsx",
       "sha256": "1552fb1c3ed43859fa18ae4fa9f14244f36732f2ad09248aa81053dc69072589"
@@ -59,6 +79,18 @@
     "lib/centrifugo/server.ts": {
       "from": "lib/centrifugo/server.ts",
       "sha256": "b5f2f646b8adb38aac578631e8be90d14d6e8439fc32851a499e006e622dc1cd"
+    },
+    "lib/jobs/tracker/realtime.ts": {
+      "from": "lib/jobs/tracker/realtime.ts",
+      "sha256": "b2f0e68bd2ef40c673eb8822e327816a8fc9e4f418d242c794f981df0902ed97"
+    },
+    "lib/jobs/tracker/types/mail.ts": {
+      "from": "lib/jobs/tracker/types/mail.ts",
+      "sha256": "bbfa362850cc0bcb9a46abfb6925bbf213f4adc6b7ec9960967aab08e992e816"
+    },
+    "lib/jobs/tracker/types/settings.ts": {
+      "from": "lib/jobs/tracker/types/settings.ts",
+      "sha256": "f673d5e471a7354afb6ef9074ab7123604fd3a7778d5d6e839d5203935759b82"
     }
   },
   "own": [

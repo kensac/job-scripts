@@ -72,8 +72,8 @@ export function MessageDocument({ msg }: { msg: FullMessage }) {
 /**
  * The message itself.
  *
- * Your own mail, without the admin view (cross-user and infra-admin
- * gated). This is the message and nothing else:
+ * Your own mail, without the admin view (cross-user, for administrators
+ * only). This is the message and nothing else:
  * no classification history, no match attempts, no evidence block. Where
  * it went is already on the row that opened this, and why it went there is
  * the admin view's question rather than this one's.

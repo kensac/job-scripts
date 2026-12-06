@@ -5,7 +5,7 @@ export interface TrackerUser {
 }
 
 export interface Grants {
-  /** True when this user's Authentik groups grant use of the owner's AI key. */
+  /** True when this user's groups grant use of the owner's AI key. */
   owner_key: boolean
   /** True when the user has saved their own OpenAI key. */
   has_byo_key: boolean
