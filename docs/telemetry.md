@@ -46,9 +46,9 @@ request at once; board reads and page fetches carry on.
 
 Mail classification reads every message an import brings in, not only the
 ones that look like job mail. A connected Gmail account is read whole,
-spam and trash included. An IMAP mailbox is read only in the folders the
-person chooses, so a folder that holds only job-search mail, or an archive
-export of that mail, keeps the rest from being read.
+spam and trash included. An IMAP mailbox is read only in its chosen
+folders (INBOX and All Mail unless the person chooses others), so choosing
+a folder that holds only job-search mail keeps the rest from being read.
 
 ## Integrations you configure
 
