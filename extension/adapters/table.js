@@ -559,9 +559,14 @@ export function createTableAdapter(bundled, context) {
 
   // The form is on the page when a fact's control or a question is: a
   // later page of the form may hold only questions.
+  // A file input counts as shown wherever it is (pages hide it behind a
+  // styled button), so it says the form is on screen only when the box
+  // holding it is: Freshteam keeps its whole form, resume input included,
+  // hidden until Apply Now (2026-12-06).
+  const onScreen = (el) => !!el && (el.type !== "file" || visible(el.parentElement));
   const formShown = () => {
     const scope = root();
-    return !!scope && (table.facts.some((f) => selectFirst(f.control || f.choices, scope)) || (table.questions || []).some((q) => selectAll(q.box, scope).some(visible)));
+    return !!scope && (table.facts.some((f) => selectAll(f.control || f.choices, scope).some((el) => visible(el) && onScreen(el))) || (table.questions || []).some((q) => selectAll(q.box, scope).some(visible)));
   };
   async function openForm() {
     const opener = table.open ? selectFirst(table.open, document) : null;

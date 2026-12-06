@@ -1,0 +1,34 @@
+{
+  "system": "freshteam",
+  "label": "Freshteam",
+  "pages": ["https://*.freshteam.com/jobs/*"],
+  "form": "form[name=\"applicant_form\"]",
+  "open": "a[href=\"#applicant-form\"]",
+  "facts": [
+    { "fact": "resume", "control": "input[type=\"file\"]#uploadFile" },
+    { "fact": "first_name", "control": "input[name=\"applicant[lead_attributes[first_name]]\"]" },
+    { "fact": "middle_name", "control": "input[name=\"applicant[lead_attributes[middle_name]]\"]" },
+    { "fact": "last_name", "control": "input[name=\"applicant[lead_attributes[last_name]]\"]" },
+    { "fact": "email", "control": "input[name=\"applicant[lead_attributes[email]]\"]" },
+    { "fact": "phone", "control": "input[name=\"applicant[lead_attributes[mobile]]\"]" },
+    { "fact": "phone", "control": "input[name=\"applicant[lead_attributes[phone]]\"]" },
+    { "fact": "website", "control": "input[name=\"applicant[lead_attributes][profile_links][][url]\"]" },
+    { "fact": "consent", "control": "input[type=\"checkbox\"][name*=\"_consent_\"]" }
+  ],
+  "questions": [
+    {
+      "box": ".form-group:has(> label + :is(input.form-control, select, textarea))",
+      "label": ":scope > label",
+      "control": ":scope > :is(input.form-control, select, textarea)",
+      "required": ":scope > label .required"
+    },
+    {
+      "box": ".form-group:has(> label.checkbox > input[type=\"checkbox\"])",
+      "label": ":scope > label.checkbox",
+      "control": "input[type=\"checkbox\"]",
+      "required": ".required"
+    }
+  ],
+  "submit": "input#submit-button",
+  "done": ["#applicant-success:not(.hide)"]
+}

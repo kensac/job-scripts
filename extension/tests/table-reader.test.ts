@@ -524,3 +524,18 @@ test("a list a fill could not answer is gone before the next list opens", async 
   assert.equal((doc.getElementById("b") as HTMLInputElement).value, "No");
   page.close();
 });
+
+test("a form whose only shown control is a file input is not shown until its open reveals it", async () => {
+  const t = { system: "x", label: "X", pages: ["https://x.example/*"], open: "a#apply", facts: [{ fact: "resume", control: "input#cv" }, { fact: "first_name", control: "input#first" }] };
+  const page = jsdomPage("https://x.example/jobs/1", '<!doctype html><html><body><a id="apply" href="#form">Apply</a><div id="form"><div id="cvbox"><input type="file" id="cv"></div><input id="first"></div></body></html>');
+  const box = page.document.getElementById("form")!;
+  // jsdom lays nothing out: the box is hidden until the open is clicked.
+  let shown = false;
+  for (const el of [box, page.document.getElementById("cvbox")!, page.document.getElementById("first")!]) Object.defineProperty(el, "offsetParent", { configurable: true, get: () => (shown ? box.parentElement : null) });
+  page.document.getElementById("apply")!.addEventListener("click", (e) => { e.preventDefault(); shown = true; });
+  const adapter = createTableAdapter(t, page.context)!;
+  const fields = await adapter.read();
+  assert.equal(shown, true);
+  assert.deepEqual(fields.map(f => f.fact), ["resume", "first_name"]);
+  page.close();
+});
