@@ -454,3 +454,73 @@ test("a list that opens on a click is never sent Enter unless its table says so"
   assert.equal(enters, 0);
   page.close();
 });
+
+test("an upload the page holds for a consent is acknowledged, then waited out", async () => {
+  const demo = { system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [{ fact: "resume", control: "#file", confirm: "#agree", busy: "#reading" }] };
+  assert.deepEqual(tableProblems(demo), []);
+  assert.equal(tableProblems({ ...demo, facts: [{ ...demo.facts[0]!, confirm: true }] }).length, 1);
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><input type="file" id="file"></body></html>');
+  const doc = page.document;
+  // The page asks first, and reads the file only once the consent is given.
+  doc.getElementById("file")!.addEventListener("change", () => {
+    setTimeout(() => doc.body.insertAdjacentHTML("beforeend", '<div role="dialog"><button id="agree">I Acknowledge</button></div>'), 300);
+  });
+  doc.addEventListener("click", (e) => {
+    if ((e.target as Element).id !== "agree") return;
+    doc.querySelector('[role="dialog"]')!.remove();
+    doc.body.insertAdjacentHTML("beforeend", '<div id="reading">Scanning</div>');
+    setTimeout(() => doc.getElementById("reading")!.remove(), 1000);
+  });
+  const g = globalThis as unknown as { DataTransfer?: unknown };
+  const had = g.DataTransfer;
+  g.DataTransfer = class { list: File[] = []; items = { add: (f: File) => this.list.push(f) }; get files() { return this.list; } };
+  Object.defineProperty(doc.getElementById("file")!, "files", { writable: true, value: [] });
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [resume] = await adapter.read();
+  page.operation.start();
+  assert.equal(await adapter.fill(resume!, null, new page.window.File(["x"], "resume.pdf")), true);
+  page.operation.finish();
+  assert.equal(doc.querySelector('[role="dialog"]'), null, "the consent was not given");
+  assert.equal(doc.getElementById("reading"), null, "the fill went on while the page was still reading");
+  // A page that never asks: the upload is not taken.
+  const quiet = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><input type="file" id="file"></body></html>');
+  Object.defineProperty(quiet.document.getElementById("file")!, "files", { writable: true, value: [] });
+  const unasked = createTableAdapter(demo, quiet.context)!;
+  const [file] = await unasked.read();
+  quiet.operation.start();
+  assert.equal(await unasked.fill(file!, null, new quiet.window.File(["x"], "resume.pdf")), false);
+  quiet.operation.finish();
+  g.DataTransfer = had;
+  quiet.close();
+  page.close();
+});
+
+test("a list a fill could not answer is gone before the next list opens", async () => {
+  // Two lists that draw their options in place and take a moment to close.
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><form id="f">' +
+    '<div class="q"><label>Veteran</label><input role="combobox" id="a"></div>' +
+    '<div class="q"><label>Sponsorship</label><input role="combobox" id="b"></div></form></body></html>');
+  const doc = page.document;
+  const lists: Record<string, string[]> = { a: ["I am a protected veteran", "I choose not to disclose"], b: ["Yes", "No"] };
+  for (const id of ["a", "b"]) {
+    const input = doc.getElementById(id) as HTMLInputElement;
+    input.addEventListener("click", () => setTimeout(() => doc.body.insertAdjacentHTML("beforeend", `<ul role="listbox" data-for="${id}">${lists[id]!.map((o) => `<li role="option">${o}</li>`).join("")}</ul>`), 100));
+    input.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Escape") setTimeout(() => doc.querySelector(`[data-for="${id}"]`)?.remove(), 500); });
+  }
+  doc.addEventListener("click", (e) => {
+    const option = (e.target as Element).closest('[role="option"]');
+    if (!option) return;
+    const list = option.closest("ul")!;
+    (doc.getElementById(list.getAttribute("data-for")!) as HTMLInputElement).value = option.textContent!;
+    list.remove();
+  });
+  const demo = { system: "demo", label: "Demo", pages: ["https://demo.example/*"], form: "#f", facts: [], questions: [{ box: ".q", label: "label", control: "input", picker: { option: 'ul[role="listbox"] [role="option"]' } }] };
+  const adapter = createTableAdapter(demo, page.context)!;
+  const [veteran, sponsorship] = await adapter.read();
+  page.operation.start();
+  assert.equal(await adapter.fill(veteran!, "Decline to self-identify", null), false);
+  assert.equal(await adapter.fill(sponsorship!, "No", null), true);
+  page.operation.finish();
+  assert.equal((doc.getElementById("b") as HTMLInputElement).value, "No");
+  page.close();
+});
