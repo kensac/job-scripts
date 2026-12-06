@@ -11,6 +11,8 @@ from core.shapes import (
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
     "mail_classification_enabled": ConfigKey(
+        label="Mail classification",
+        tier="basic",
         section="Mail",
         default=True,
         value_type=bool,
@@ -18,8 +20,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "mail classification work. Turning it off does not discard already submitted batches.",
     ),
     "mail_classify_per_cycle": ConfigKey(
+        label="Messages classified per task",
         section="Mail",
-        tier="advanced",
         default=CLASSIFY_PER_CYCLE,
         value_type=PositiveInt,
         help="Messages one mail classification task sends to the model, for the hourly "
@@ -31,30 +33,30 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # so this bounds one task rather than the provider: a sync that cannot
     # finish resumes next cycle from the messages not yet stored.
     "mail_sync_per_cycle": ConfigKey(
+        label="Messages read per sync",
         section="Mail",
-        tier="advanced",
         default=500,
         value_type=PositiveInt,
         help="New messages one Gmail or IMAP sync reads per mailbox (an IMAP mailbox shares it "
         "between its folders). The rest wait for the next cycle.",
     ),
     "mail_recent_pages_per_cycle": ConfigKey(
+        label="Recent Gmail pages per sync",
         section="Mail",
-        tier="advanced",
         default=1,
         value_type=PositiveInt,
         help="Recent Gmail list pages to read per mailbox and sync. Full-mailbox reconciliation checks pages outside this bound.",
     ),
     "mail_reconciliation_ranges_per_cycle": ConfigKey(
+        label="Reconciliation ranges per sync",
         section="Mail",
-        tier="advanced",
         default=10,
         value_type=PositiveInt,
         help="Full-mailbox Gmail date ranges to inspect per mailbox and sync. Large ranges split and resume in later cycles.",
     ),
     "mail_reconciliation_messages_per_cycle": ConfigKey(
+        label="Reconciliation messages per sync",
         section="Mail",
-        tier="advanced",
         default=500,
         value_type=PositiveInt,
         help="Messages to fetch from full-mailbox pages per mailbox and sync, and messages an "

@@ -39,6 +39,23 @@ class SortKey(BaseModel):
     dir: Literal["asc", "desc"] = "desc"
 
 
+# What a number counts, so the page can say "24 hours" or "$20" rather than a
+# bare figure. hour_of_day is an hour on the clock (0 to 23), not a duration.
+Unit = Literal[
+    "seconds",
+    "minutes",
+    "hours",
+    "days",
+    "hour_of_day",
+    "usd",
+    "tokens",
+    "megabytes",
+    "characters",
+    "per_hour",
+    "per_minute",
+]
+
+
 @dataclass(frozen=True)
 class ConfigKey:
     default: JsonValue
@@ -50,7 +67,7 @@ class ConfigKey:
     # renamed.
     section: str = "General"
     choices: tuple[str, ...] = ()
-    kind: Literal["value", "text", "groups", "hosts", "columns", "json"] = "value"
+    kind: Literal["value", "text", "groups", "hosts", "columns", "json", "policy"] = "value"
     # Meaningful only where several workers share the queue (api.fleet_mode).
     # The admin config page leaves the key out until fleet mode is on; a value
     # already stored is honoured either way.
@@ -59,7 +76,16 @@ class ConfigKey:
     # tune how much work a cycle does or how spend is routed, and a default
     # sized for one machine needs no turning. The admin page files advanced
     # keys apart; both are read and written the same way.
-    tier: Literal["basic", "advanced"] = "basic"
+    # Advanced unless declared basic: a key added without saying otherwise
+    # is filed with the tuning, not among the handful most admins turn.
+    tier: Literal["basic", "advanced"] = "advanced"
+    # The name a person reads on the page. Empty: the page is served the key
+    # itself made readable, so a key declared without one still renders.
+    label: str = ""
+    unit: Unit | None = None
+    # A heading within the section for keys that belong together (sign-in,
+    # spend, board pulls). None files the key under the section alone.
+    group: str | None = None
     _adapter: TypeAdapter = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -69,6 +95,29 @@ class ConfigKey:
     @property
     def type(self) -> type:
         return type(self.default)
+
+    def bounds(self) -> tuple[int | float | None, int | float | None]:
+        """The smallest and largest number the value type accepts, read from
+        the type itself (PositiveInt, Field(ge=, le=)) so a bound is declared
+        once and the page's number box says what a save would refuse."""
+        if self.type not in (int, float):
+            return None, None
+        schema = self._adapter.json_schema()
+        low = schema.get("minimum")
+        if low is None and "exclusiveMinimum" in schema:
+            low = schema["exclusiveMinimum"] + 1 if self.type is int else None
+        high = schema.get("maximum")
+        if high is None and "exclusiveMaximum" in schema:
+            high = schema["exclusiveMaximum"] - 1 if self.type is int else None
+        return low, high
+
+    def options(self) -> tuple[str | int, ...]:
+        """Every value the key takes when that is a short closed set: the
+        declared choices, or the members of a Literal value type."""
+        if self.choices:
+            return self.choices
+        enum = self._adapter.json_schema().get("enum")
+        return tuple(enum) if isinstance(enum, list) else ()
 
     def validate(self, value: JsonValue) -> JsonValue:
         parsed = self._adapter.validate_python(value, strict=True)

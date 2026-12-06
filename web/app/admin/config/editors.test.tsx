@@ -2,12 +2,26 @@
 import { act } from 'react'
 import { expect, it, vi } from 'vitest'
 import { domTest } from '@/tests/dom'
-import { ExpandedEditor, InlineControl } from './fields'
+import { ExpandedEditor, InlineControl, type ConfigKeyDef } from './fields'
 
 const dom = domTest()
 
-const HOSTS = { type: 'dict', kind: 'hosts', help: '', choices: [] }
-const INT = { type: 'int', kind: 'value', help: '', choices: [] }
+const HOSTS: ConfigKeyDef = {
+  type: 'dict',
+  kind: 'hosts',
+  help: '',
+  label: 'Page fetches per host',
+  choices: [],
+  tier: 'advanced',
+}
+const INT: ConfigKeyDef = {
+  type: 'int',
+  kind: 'value',
+  help: '',
+  label: 'Digest hour',
+  choices: [],
+  tier: 'basic',
+}
 
 function type(label: string, value: string) {
   const input = document.querySelector<HTMLInputElement>(
@@ -23,60 +37,66 @@ function type(label: string, value: string) {
 const field = (label: string) =>
   document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!
 
+const NEW_NAME = 'New name for Page fetches per host'
+const NEW_VALUE = 'Value for the new Page fetches per host entry'
+
+function props(def: ConfigKeyDef, onSave: (v: unknown) => Promise<boolean>) {
+  return {
+    id: 'field',
+    label: def.label,
+    def,
+    busy: false,
+    errorId: undefined,
+    onSave,
+    report: vi.fn(),
+  }
+}
+
 it('adds a host with its rate as a number, and keeps what was typed when refused', async () => {
   const onSave = vi.fn(async () => false)
   await dom.render(
     <ExpandedEditor
-      k="fetch_host_limits"
-      def={HOSTS}
+      {...props(HOSTS, onSave)}
       control="table"
       value={{ 'a.example': 4 }}
-      busy={false}
-      onSave={onSave}
     />,
   )
   await act(async () => {
-    type('New key for Fetch host limits', 'B.example')
-    type('Value for the new Fetch host limits key', '12')
+    type(NEW_NAME, 'B.example')
+    type(NEW_VALUE, '12')
   })
   await dom.click('Add')
   expect(onSave).toHaveBeenCalledWith({ 'a.example': 4, 'b.example': 12 })
-  expect(field('New key for Fetch host limits').value).toBe('B.example')
-  expect(field('Value for the new Fetch host limits key').value).toBe('12')
+  expect(field(NEW_NAME).value).toBe('B.example')
+  expect(field(NEW_VALUE).value).toBe('12')
 })
 
-it('sends no host rate that is not a positive whole number', async () => {
+it('sends no host rate that is not a positive whole number, and says why', async () => {
   const onSave = vi.fn(async () => true)
+  const p = props(HOSTS, onSave)
   await dom.render(
-    <ExpandedEditor
-      k="fetch_host_limits"
-      def={HOSTS}
-      control="table"
-      value={{ 'a.example': 4 }}
-      busy={false}
-      onSave={onSave}
-    />,
+    <ExpandedEditor {...p} control="table" value={{ 'a.example': 4 }} />,
   )
   await act(async () => {
-    type('New key for Fetch host limits', 'b.example')
-    type('Value for the new Fetch host limits key', '1.5')
+    type(NEW_NAME, 'b.example')
+    type(NEW_VALUE, '1.5')
   })
   await dom.click('Add')
   await act(async () => type('Value for a.example', '0'))
   await dom.click('Save values')
   expect(onSave).not.toHaveBeenCalled()
+  expect(p.report).toHaveBeenCalledWith(
+    'a.example takes a whole number of at least 1.',
+  )
 })
 
 it('removes a row without saving a value typed into another', async () => {
   const onSave = vi.fn(async () => true)
   await dom.render(
     <ExpandedEditor
-      k="fetch_host_limits"
-      def={HOSTS}
+      {...props(HOSTS, onSave)}
       control="table"
       value={{ 'a.example': 4, 'b.example': 6 }}
-      busy={false}
-      onSave={onSave}
     />,
   )
   await act(async () => type('Value for b.example', '9'))
@@ -88,14 +108,7 @@ it('removes a row without saving a value typed into another', async () => {
 it('keeps a typed number when the write is refused, and sends none that is not whole', async () => {
   const onSave = vi.fn(async () => false)
   await dom.render(
-    <InlineControl
-      k="digest_hour"
-      def={INT}
-      control="number"
-      value={7}
-      busy={false}
-      onSave={onSave}
-    />,
+    <InlineControl {...props(INT, onSave)} control="number" value={7} />,
   )
   await act(async () => type('Digest hour', '1.5'))
   await dom.click('Save')

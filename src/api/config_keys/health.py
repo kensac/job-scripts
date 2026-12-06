@@ -31,6 +31,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # latency. Kinds allowlists (JOBTRACKER_WORKER_KINDS) are the one
     # legitimate reason, and the alert names them.
     "queue_stall_minutes": ConfigKey(
+        label="Idle worker beside pending work",
+        group="Alerts",
+        unit="minutes",
         section="Health",
         fleet=True,
         default=10,
@@ -40,6 +43,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # Pending ingests older than this many ingest cycles mean the fleet is
     # behind the hour; one cycle is the normal wait.
     "ingest_backlog_cycles": ConfigKey(
+        label="Pull backlog alert, in cycles",
+        group="Alerts",
         section="Health",
         default=2,
         value_type=PositiveInt,
@@ -53,6 +58,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # burst and named no host. Six hours is past any pull a working host
     # leaves waiting at the current load, and short of a day-long hold.
     "ingest_overdue_hours": ConfigKey(
+        label="Pull overdue behind a host hold",
+        group="Alerts",
+        unit="hours",
         section="Health",
         default=6,
         value_type=PositiveInt,
@@ -67,6 +75,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # alerts in the 30 days to 2026-10-04 were that, and it now writes progress
     # every 100 messages.
     "task_progress_stall_minutes": ConfigKey(
+        label="Task without progress",
+        group="Alerts",
+        unit="minutes",
         section="Health",
         default=30,
         value_type=PositiveInt,
@@ -78,6 +89,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # Provider batches normally land within the hour; the stragglers seen
     # on 2026-09-04 sat 14 hours at a few requests short.
     "batch_straggler_hours": ConfigKey(
+        label="Batch straggling behind its siblings",
+        group="Alerts",
+        unit="hours",
         section="Health",
         default=4,
         value_type=PositiveInt,
@@ -93,12 +107,18 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # seconds a board on production (2026-11-20). Fifteen minutes keeps a
     # watched page from re-running it back to back.
     "data_flow_cache_seconds": ConfigKey(
+        label="Data flow counts cache",
+        group="Admin caches",
+        unit="seconds",
         section="Health",
         default=900,
         value_type=PositiveInt,
         help="Seconds GET /admin/data-flow serves the same counts before recounting in the background.",
     ),
     "admin_stats_cache_seconds": ConfigKey(
+        label="Admin stats cache",
+        group="Admin caches",
+        unit="seconds",
         section="Health",
         default=60,
         value_type=PositiveInt,
@@ -109,6 +129,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # 2026-11-12 to 11-21 hosts sat one bump apart for three to six hours,
     # every time cleared by the next roll, so the window spans that.
     "fleet_roll_minutes": ConfigKey(
+        label="Worker on a different release",
+        group="Alerts",
+        unit="minutes",
         section="Health",
         fleet=True,
         default=480,
@@ -120,7 +143,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # only ever derived from a grant an admin enters here, minus what the
     # provider reports spent since. Empty means no balance is claimed.
     "provider_prepaid_credits": ConfigKey(
-        tier="advanced",
+        label="Prepaid provider credit",
+        group="Provider billing",
         section="Health",
         default={},
         value_type=dict[Literal["openai", "anthropic"], PrepaidCredit],
@@ -135,7 +159,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # under OpenAI's hard spend limit) falls to this many dollars is alerted.
     # 0 alerts only once it is exhausted.
     "provider_balance_alert_usd": ConfigKey(
-        tier="advanced",
+        label="Low provider balance alert",
+        group="Provider billing",
+        unit="usd",
         section="Health",
         default=5,
         value_type=NonNegativeInt,
@@ -146,7 +172,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # filtering for four hours with none. A week leaves a weekly look at the
     # admin pages time to act before the money runs out.
     "provider_runway_alert_days": ConfigKey(
-        tier="advanced",
+        label="Short provider runway alert",
+        group="Provider billing",
+        unit="days",
         section="Health",
         default=7,
         value_type=PositiveInt,
@@ -158,6 +186,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # asks for it, and the admin health page shows every alert either way.
     # Read by tasks.health, which mails nothing while it is off.
     "health_alert_email_enabled": ConfigKey(
+        label="Email health alerts",
+        tier="basic",
+        group="Email",
         section="Health",
         default=False,
         value_type=bool,
@@ -166,6 +197,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "alerts are still recorded and shown on the health page.",
     ),
     "health_warning_digest_hour_utc": ConfigKey(
+        label="Warning digest hour (UTC)",
+        group="Email",
+        unit="hour_of_day",
         section="Health",
         default=13,
         value_type=Annotated[int, Field(ge=0, le=23)],
@@ -173,6 +207,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "a missed digest is delivered on the next health run. All alerts remain in the UI.",
     ),
     "health_notification_repeat_hours": ConfigKey(
+        label="Least time between repeat emails",
+        group="Email",
+        unit="hours",
         section="Health",
         default=24,
         value_type=PositiveInt,

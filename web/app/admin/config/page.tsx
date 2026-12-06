@@ -1,12 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
-import { errorMessage, humanize } from '@/app/admin/lib/format'
+import { errorMessage } from '@/app/admin/lib/format'
+import { BASE_PATH } from '@/lib/base-path'
 import { ConfigHistory } from '../components/config-history'
 import {
-  ConfirmBtn,
   Btn,
+  ConfirmBtn,
   EmptyText,
   Hint,
   LoadState,
@@ -14,6 +16,7 @@ import {
   Panel,
   SectionLabel,
   Skeleton,
+  SwitchRow,
   TabRow,
   Tag,
   Toolbar,
@@ -23,66 +26,99 @@ import {
   ExpandedEditor,
   EXPANDS,
   InlineControl,
+  parseKey,
+  splitHelp,
   stableJson,
-  summarize,
+  Summary,
   type ConfigKeyDef,
 } from './fields'
-import { BASE_PATH } from '@/lib/base-path'
 
 /**
- * Every operational constant this deployment can be told, rendered from
- * the served registry: nothing here names a key, so a key added in
- * api/config.py appears with no frontend change.
+ * Every setting this instance can be told, rendered from the served
+ * registry: nothing here names a key, so a key added in
+ * api/config_keys/ appears with no frontend change, under the label, unit,
+ * bounds, section, group and tier the registry gives it.
  *
- * The registry's own sections are the headings, a row is one line of fact
- * with the derivation behind a Hint, the tall editors open on demand, and a
- * value that differs from the seeded default says so and offers its way back.
+ * The handful of basic settings show first; the advanced ones wait behind
+ * a remembered switch, and a search or the Changed view reaches every key
+ * whatever its tier. A row is one line of fact with the derivation behind
+ * a Hint; a value saves from its own row and a refusal is said under it,
+ * with what was typed kept.
  */
 
-/** The order the sections read in: what a person can reach, then what
- *  the system does with it, then how it is watched. A section the API
+/** The order the sections read in: what a person can reach, what the
+ *  instance spends and does, then how it is watched. A section the API
  *  adds that is not named here sorts after these, alphabetically. */
 const SECTION_ORDER = [
+  'Instance',
   'Access',
+  'Fleet',
   'Boards',
   'Catalog',
   'Fetching',
+  'Mail',
   'Applications',
-  'Health',
+  'Embeddings',
   'Extension',
+  'Health',
 ]
 
-/** Sentence one carries the fact; the rest is the derivation, and goes
- *  behind a Hint rather than into a paragraph per row. */
-function splitHelp(help: string): [string, string | null] {
-  const trimmed = help.trim()
-  const match = /^([\s\S]+?[.!?])\s+(\S[\s\S]*)$/.exec(trimmed)
-  return match ? [match[1], match[2]] : [trimmed, null]
+const ADVANCED_KEY = 'job-scripts:config-advanced'
+
+function sectionId(name: string): string {
+  return `config-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
 }
 
-function label(key: string): string {
-  return humanize(key).replace(/\bai\b/gi, 'AI')
+/** The API's refusal names the key before its reason; under the key's own
+ *  row the name is already there. */
+function reason(key: string, message: string): string {
+  return message.startsWith(`${key}: `)
+    ? message.slice(key.length + 2)
+    : message
 }
 
 export default function ConfigPage() {
-  const [registry, setRegistry] = useState<Record<string, ConfigKeyDef> | null>(
-    null,
-  )
+  const t = useTranslations('Config')
+  const [registry, setRegistry] = useState<Array<
+    [string, ConfigKeyDef]
+  > | null>(null)
   const [values, setValues] = useState<Record<string, unknown>>({})
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
   const [search, setSearch] = useState('')
+  const [changedOnly, setChangedOnly] = useState(false)
+  const [advanced, setAdvanced] = useState(false)
+  /** One editor open at a time: two tall editors at once is a wall of
+   *  textareas. */
+  const [open, setOpen] = useState<string | null>(null)
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  /** What is wrong with a key's last write or draft, said under its row. */
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [historyRevision, setHistoryRevision] = useState(0)
+
   // A link to one setting (/admin/config?q=weekly_spend_cap_usd, as the
-  // setup checklist sends) opens the page searched for it.
+  // setup checklist sends) opens the page searched for it, and the
+  // advanced switch is the viewer's own, kept between visits.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('q')
     if (q) setSearch(q)
+    try {
+      setAdvanced(window.localStorage.getItem(ADVANCED_KEY) === '1')
+    } catch {}
   }, [])
-  const [changedOnly, setChangedOnly] = useState(false)
-  /** One editor open at a time: two tall editors at once is the wall of
-   *  textareas this page was built to end. */
-  const [open, setOpen] = useState<string | null>(null)
-  const [busyKey, setBusyKey] = useState<string | null>(null)
-  const [historyRevision, setHistoryRevision] = useState(0)
+  const showAdvanced = (on: boolean) => {
+    setAdvanced(on)
+    try {
+      window.localStorage.setItem(ADVANCED_KEY, on ? '1' : '0')
+    } catch {}
+  }
+  // The search stays in the address, so a searched page can be linked.
+  const onSearch = (q: string) => {
+    setSearch(q)
+    const url = new URL(window.location.href)
+    if (q.trim()) url.searchParams.set('q', q)
+    else url.searchParams.delete('q')
+    window.history.replaceState(window.history.state, '', url)
+  }
 
   useEffect(() => {
     fetch(`${BASE_PATH}/admin/api/config`, { cache: 'no-store' })
@@ -94,96 +130,101 @@ export default function ConfigPage() {
         if (!keys || typeof keys !== 'object' || Array.isArray(keys)) {
           throw new Error('no registry')
         }
-        const parsed: Record<string, ConfigKeyDef> = {}
+        const parsed: Array<[string, ConfigKeyDef]> = []
         for (const [k, v] of Object.entries(keys)) {
-          const def = v as Partial<ConfigKeyDef>
-          if (typeof def?.type !== 'string') continue
-          parsed[k] = {
-            type: def.type,
-            help: typeof def.help === 'string' ? def.help : '',
-            choices: Array.isArray(def.choices)
-              ? def.choices.filter((c): c is string => typeof c === 'string')
-              : [],
-            kind: typeof def.kind === 'string' ? def.kind : undefined,
-            section:
-              typeof def.section === 'string' && def.section.trim() !== ''
-                ? def.section
-                : undefined,
-            // A key whose default is absent is a key this build cannot
-            // call changed; it says nothing rather than guessing.
-            default: 'default' in (def as object) ? def.default : undefined,
-          }
+          const def = parseKey(k, v)
+          if (def) parsed.push([k, def])
         }
         setRegistry(parsed)
         setValues(d.config ?? {})
         setState('ok')
       })
       // NOT an empty registry: "no settings" is a claim about what this
-      // deployment can be told, and a failed request must not make it.
+      // instance can be told, and a failed request must not make it.
       .catch(() => setState('error'))
   }, [])
 
-  /** Optimistic, rolled back on refusal, with the API's own sentence
-   *  shown verbatim: it is the only validator. */
-  const valuesRef = useRef<Record<string, unknown>>({})
-  valuesRef.current = values
-  const save = useCallback((key: string, value: unknown): Promise<boolean> => {
-    const rollback = valuesRef.current[key]
-    setValues((prev) => ({ ...prev, [key]: value }))
-    setBusyKey(key)
-    return fetch(`${BASE_PATH}/admin/api/config`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ key, value }),
+  const report = useCallback((key: string, problem: string | null) => {
+    setErrors((prev) => {
+      if (problem === null) {
+        if (!(key in prev)) return prev
+        const next = { ...prev }
+        delete next[key]
+        return next
+      }
+      return { ...prev, [key]: problem }
     })
-      .then(async (r) => {
-        if (!r.ok) {
-          const d = (await r.json().catch(() => null)) as unknown
-          throw new Error(
-            errorMessage(d) ?? `the API answered ${r.status}; try again`,
-          )
-        }
-        const saved = (await r.json()) as { key?: string; value?: unknown }
-        if (saved.key === key && Object.hasOwn(saved, 'value'))
-          setValues((prev) => ({ ...prev, [key]: saved.value }))
-        toast.success('Saved.')
-        setHistoryRevision((revision) => revision + 1)
-        return true
-      })
-      .catch((e: Error) => {
-        setValues((prev) => ({ ...prev, [key]: rollback }))
-        toast.error(`not saved: ${e.message}`)
-        return false
-      })
-      .finally(() => setBusyKey(null))
   }, [])
 
-  const rows = useMemo(() => {
-    const entries = Object.entries(registry ?? {}).map(([k, def]) => {
-      const value = values[k]
-      const control = controlFor(k, def, value)
-      return {
-        k,
-        def,
-        value,
-        control,
-        name: label(k),
-        section: def.section ?? 'General',
-        changed:
-          def.default !== undefined &&
-          stableJson(value) !== stableJson(def.default),
-      }
-    })
-    entries.sort((a, b) => a.name.localeCompare(b.name))
-    return entries
-  }, [registry, values])
+  /** Optimistic, rolled back on refusal, with the API's own sentence put
+   *  under the field: the API is the only validator that counts. */
+  const valuesRef = useRef<Record<string, unknown>>({})
+  valuesRef.current = values
+  const save = useCallback(
+    (key: string, label: string, value: unknown): Promise<boolean> => {
+      const rollback = valuesRef.current[key]
+      setValues((prev) => ({ ...prev, [key]: value }))
+      setBusyKey(key)
+      report(key, null)
+      return fetch(`${BASE_PATH}/admin/api/config`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ key, value }),
+      })
+        .then(async (r) => {
+          if (!r.ok) {
+            const d = (await r.json().catch(() => null)) as unknown
+            throw new Error(
+              errorMessage(d) ?? t('refusedStatus', { status: r.status }),
+            )
+          }
+          const saved = (await r.json()) as { key?: string; value?: unknown }
+          if (saved.key === key && Object.hasOwn(saved, 'value'))
+            setValues((prev) => ({ ...prev, [key]: saved.value }))
+          toast.success(t('saved', { label }))
+          setHistoryRevision((revision) => revision + 1)
+          return true
+        })
+        .catch((e: Error) => {
+          setValues((prev) => ({ ...prev, [key]: rollback }))
+          report(key, reason(key, e.message))
+          return false
+        })
+        .finally(() => setBusyKey(null))
+    },
+    [report, t],
+  )
 
-  const changedCount = rows.filter((r) => r.changed).length
+  const rows = useMemo(
+    () =>
+      (registry ?? []).map(([k, def], order) => {
+        const value = values[k]
+        return {
+          k,
+          def,
+          order,
+          value,
+          control: controlFor(def),
+          section: def.section ?? 'General',
+          changed:
+            def.default !== undefined &&
+            stableJson(value) !== stableJson(def.default),
+        }
+      }),
+    [registry, values],
+  )
+
   const q = search.trim().toLowerCase()
+  // A search or the Changed view is a question about every key; only the
+  // plain list is narrowed to the basic ones.
+  const narrowed = !q && !changedOnly && !advanced
+  const changedCount = rows.filter((r) => r.changed).length
+  const advancedCount = rows.filter((r) => r.def.tier === 'advanced').length
   const visible = rows.filter((r) => {
     if (changedOnly && !r.changed) return false
+    if (narrowed && r.def.tier === 'advanced') return false
     if (!q) return true
-    return `${r.k} ${r.name} ${r.section} ${r.def.help} ${stableJson(r.value)}`
+    return `${r.k} ${r.def.label} ${r.section} ${r.def.group ?? ''} ${r.def.help}`
       .toLowerCase()
       .includes(q)
   })
@@ -198,173 +239,292 @@ export default function ConfigPage() {
       if (bi !== -1) return 1
       return a.localeCompare(b)
     })
-    return names.map((name) => ({
-      name,
-      rows: visible.filter((r) => r.section === name),
-    }))
+    return names.map((name) => {
+      const inSection = visible.filter((r) => r.section === name)
+      // Groups in the order the registry first names them, the keys with
+      // no group first; within a group, the registry's own order.
+      const groups: Array<{ name: string | null; rows: typeof inSection }> = []
+      for (const row of inSection) {
+        const group = row.def.group ?? null
+        let bucket = groups.find((g) => g.name === group)
+        if (!bucket) {
+          bucket = { name: group, rows: [] }
+          if (group === null) groups.unshift(bucket)
+          else groups.push(bucket)
+        }
+        bucket.rows.push(row)
+      }
+      return { name, count: inSection.length, groups }
+    })
   }, [visible])
+
+  const hiddenCount = narrowed ? advancedCount : 0
 
   return (
     <div>
       <PageHeader
-        title="Config"
+        title={t('title')}
         count={state === 'ok' ? rows.length : undefined}
         description={
           <>
-            Everything this deployment can be told without a deploy.{' '}
-            <Hint text="A change is written the moment you make it and takes effect on the next cycle; the API validates every value and refuses one in its own words.">
-              how changes take effect
-            </Hint>
+            {t('description')} <Hint text={t('howHint')}>{t('how')}</Hint>
           </>
         }
       />
 
-      {state === 'error' && <LoadState state="error" noun="the settings" />}
+      {state === 'error' && <LoadState state="error" noun={t('noun')} />}
 
       {state !== 'error' && (
-        <Panel flush>
-          <div className="px-4 pt-3">
-            <TabRow
-              tabs={[
-                {
-                  label: 'All',
-                  count: state === 'loading' ? null : rows.length || undefined,
-                  active: !changedOnly,
-                  onClick: () => setChangedOnly(false),
-                },
-                {
-                  label: 'Changed',
-                  count: state === 'loading' ? null : changedCount,
-                  active: changedOnly,
-                  onClick: () => setChangedOnly(true),
-                },
-              ]}
-            />
-          </div>
-          <Toolbar
-            search={search}
-            onSearch={setSearch}
-            placeholder="Search settings, values and help…"
-          />
-
-          {/* Shaped like the loaded list: section bars over rows of a name
-              line and a help line. */}
-          {state === 'loading' &&
-            Array.from({ length: 2 }).map((_, s) => (
-              <div key={s}>
-                <div className="border-b border-[var(--x-hair)] bg-[var(--x-wash)] px-4 py-2">
-                  <Skeleton className="h-4 w-24" />
-                </div>
-                <ul className="divide-y divide-[var(--x-hair)]">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <li key={i} className="px-4 py-3">
-                      <Skeleton className="h-5 w-48" />
-                      <Skeleton className="mt-1 h-[19px] w-2/3" />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-
-          {state === 'ok' && visible.length === 0 && (
-            <EmptyText>
-              {changedOnly && !q
-                ? 'Every setting is on its default.'
-                : 'No setting matches this search.'}
-            </EmptyText>
-          )}
-
-          {sections.map((section) => (
-            <section key={section.name}>
-              <div className="flex items-baseline gap-2 border-b border-[var(--x-hair)] bg-[var(--x-wash)] px-4 py-2">
-                <SectionLabel>{section.name}</SectionLabel>
+        <div className="lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+          {/* One nav for every width: a row of chips that scrolls sideways
+              above the list on a phone, a column beside it from lg up.
+              Under md it sticks below the shell's own phone strip, which is
+              sticky at the top and 53px tall. */}
+          <nav
+            aria-label={t('sections')}
+            className="sticky top-[53px] z-10 -mx-1 mb-3 flex gap-1.5 overflow-x-auto bg-[var(--x-canvas)] px-1 py-2 md:top-0 lg:top-4 lg:mx-0 lg:mb-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:bg-transparent lg:p-0"
+          >
+            {state === 'loading' &&
+              Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-7 w-20 shrink-0 lg:w-32" />
+              ))}
+            {sections.map((section) => (
+              <a
+                key={section.name}
+                href={`#${sectionId(section.name)}`}
+                className="flex shrink-0 items-center justify-between gap-2 rounded border border-[var(--x-hair)] px-2.5 py-1 text-xs text-[var(--x-slate)] hover:border-[var(--x-rule)] hover:text-[var(--x-ink)] lg:border-transparent lg:px-2 lg:py-1.5 lg:text-sm lg:hover:bg-[var(--x-wash)]"
+              >
+                {section.name}
                 <span className="text-[11px] text-[var(--x-ash)] tabular-nums">
-                  {section.rows.length}
+                  {section.count}
                 </span>
+              </a>
+            ))}
+          </nav>
+
+          <div className="min-w-0">
+            <Panel flush>
+              <div className="px-4 pt-3">
+                <TabRow
+                  tabs={[
+                    {
+                      label: t('all'),
+                      count:
+                        state === 'loading' ? null : rows.length || undefined,
+                      active: !changedOnly,
+                      onClick: () => setChangedOnly(false),
+                    },
+                    {
+                      label: t('changed'),
+                      count: state === 'loading' ? null : changedCount,
+                      active: changedOnly,
+                      onClick: () => setChangedOnly(true),
+                    },
+                  ]}
+                />
               </div>
-              <ul className="divide-y divide-[var(--x-hair)]">
-                {section.rows.map((row) => {
-                  const [fact, rest] = splitHelp(row.def.help)
-                  const expands = EXPANDS.has(row.control)
-                  const isOpen = open === row.k
-                  return (
-                    <li key={row.k} className="px-4 py-3">
-                      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-                        <div className="min-w-0 flex-1 basis-80">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm text-[var(--x-ink)]">
-                              {row.name}
-                            </span>
-                            {row.changed && <Tag tone="accent">changed</Tag>}
-                          </div>
-                          <p className="mt-1 text-xs leading-relaxed text-[var(--x-slate)]">
-                            {fact}
-                            {rest && (
-                              <>
-                                {' '}
-                                <Hint text={rest}>more</Hint>
-                              </>
-                            )}
-                          </p>
-                        </div>
-                        <div className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
-                          {expands ? (
-                            <>
-                              <span className="text-xs text-[var(--x-ash)]">
-                                {summarize(row.control, row.value)}
-                              </span>
-                              <Btn
-                                size="sm"
-                                variant={isOpen ? 'strong' : 'outline'}
-                                onClick={() => setOpen(isOpen ? null : row.k)}
-                              >
-                                {isOpen ? 'Close' : 'Edit'}
-                              </Btn>
-                            </>
-                          ) : (
-                            <InlineControl
-                              k={row.k}
-                              def={row.def}
-                              control={row.control}
-                              value={row.value}
-                              busy={busyKey === row.k}
-                              onSave={(v) => save(row.k, v)}
-                            />
-                          )}
-                          {row.changed && (
-                            <ConfirmBtn
-                              size="sm"
-                              variant="ghost"
-                              confirm="Reset?"
-                              disabled={busyKey === row.k}
-                              onConfirm={() => save(row.k, row.def.default)}
-                            >
-                              Reset
-                            </ConfirmBtn>
-                          )}
-                        </div>
-                      </div>
-                      {isOpen && (
-                        <div className="mt-3">
-                          <ExpandedEditor
-                            k={row.k}
-                            def={row.def}
-                            control={row.control}
-                            value={row.value}
-                            busy={busyKey === row.k}
-                            onSave={(v) => save(row.k, v)}
-                          />
-                        </div>
+              <Toolbar
+                search={search}
+                onSearch={onSearch}
+                placeholder={t('search')}
+              >
+                <SwitchRow
+                  checked={advanced}
+                  onChange={showAdvanced}
+                  label={t('showAdvanced', { count: advancedCount })}
+                  className="text-xs"
+                />
+              </Toolbar>
+
+              {/* Shaped like the loaded list: section bars over rows of a
+                  name line and a help line. */}
+              {state === 'loading' &&
+                Array.from({ length: 2 }).map((_, s) => (
+                  <div key={s}>
+                    <div className="border-b border-[var(--x-hair)] bg-[var(--x-wash)] px-4 py-2">
+                      <Skeleton className="h-4 w-24" />
+                    </div>
+                    <ul className="divide-y divide-[var(--x-hair)]">
+                      {Array.from({ length: 4 }).map((_, i) => (
+                        <li key={i} className="px-4 py-3">
+                          <Skeleton className="h-5 w-48" />
+                          <Skeleton className="mt-1 h-[19px] w-2/3" />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+
+              {state === 'ok' && visible.length === 0 && (
+                <EmptyText>
+                  {changedOnly && !q ? t('allDefault') : t('noMatch')}
+                </EmptyText>
+              )}
+
+              {sections.map((section) => (
+                <section
+                  key={section.name}
+                  id={sectionId(section.name)}
+                  aria-label={section.name}
+                  className="scroll-mt-28 md:scroll-mt-14 lg:scroll-mt-4"
+                >
+                  <div className="flex items-baseline gap-2 border-b border-[var(--x-hair)] bg-[var(--x-wash)] px-4 py-2">
+                    <SectionLabel>{section.name}</SectionLabel>
+                    <span className="text-[11px] text-[var(--x-ash)] tabular-nums">
+                      {section.count}
+                    </span>
+                  </div>
+                  {section.groups.map((group) => (
+                    <div key={group.name ?? ''}>
+                      {group.name && (
+                        <h3 className="px-4 pt-3 text-xs font-medium text-[var(--x-slate)]">
+                          {group.name}
+                        </h3>
                       )}
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          ))}
-        </Panel>
+                      <ul className="divide-y divide-[var(--x-hair)]">
+                        {group.rows.map((row) => (
+                          <ConfigRow
+                            key={row.k}
+                            row={row}
+                            isOpen={open === row.k}
+                            busy={busyKey === row.k}
+                            error={errors[row.k]}
+                            onToggle={() =>
+                              setOpen(open === row.k ? null : row.k)
+                            }
+                            onSave={(v) => save(row.k, row.def.label, v)}
+                            report={(p) => report(row.k, p)}
+                          />
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </section>
+              ))}
+
+              {state === 'ok' && hiddenCount > 0 && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--x-hair)] px-4 py-3 text-xs text-[var(--x-slate)]">
+                  {t('advancedHidden', { count: hiddenCount })}
+                  <Btn size="sm" onClick={() => showAdvanced(true)}>
+                    {t('showAdvancedShort')}
+                  </Btn>
+                </div>
+              )}
+            </Panel>
+            <ConfigHistory key={historyRevision} revision={historyRevision} />
+          </div>
+        </div>
       )}
-      <ConfigHistory key={historyRevision} revision={historyRevision} />
     </div>
+  )
+}
+
+function ConfigRow({
+  row,
+  isOpen,
+  busy,
+  error,
+  onToggle,
+  onSave,
+  report,
+}: {
+  row: {
+    k: string
+    def: ConfigKeyDef
+    value: unknown
+    control: ReturnType<typeof controlFor>
+    changed: boolean
+  }
+  isOpen: boolean
+  busy: boolean
+  error: string | undefined
+  onToggle: () => void
+  onSave: (value: unknown) => Promise<boolean>
+  report: (problem: string | null) => void
+}) {
+  const t = useTranslations('Config')
+  const [fact, rest] = splitHelp(row.def.help)
+  const expands = EXPANDS.has(row.control)
+  const id = `config-field-${row.k}`
+  const errorId = error ? `${id}-error` : undefined
+  const field = {
+    id,
+    label: row.def.label,
+    def: row.def,
+    value: row.value,
+    busy,
+    errorId,
+    onSave,
+    report,
+  }
+  return (
+    <li className="px-4 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0 flex-1 basis-72">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-sm text-[var(--x-ink)]">{row.def.label}</span>
+            {row.changed && <Tag tone="accent">{t('changedTag')}</Tag>}
+            {row.def.tier === 'advanced' && <Tag>{t('advancedTag')}</Tag>}
+            <code className="font-mono text-[11px] break-all text-[var(--x-ash)]">
+              {row.k}
+            </code>
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--x-slate)]">
+            {fact}
+            {rest && (
+              <>
+                {' '}
+                <Hint text={rest}>{t('more')}</Hint>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
+          {expands ? (
+            <>
+              <span className="text-xs text-[var(--x-ash)]">
+                <Summary control={row.control} value={row.value} />
+              </span>
+              <Btn
+                size="sm"
+                variant={isOpen ? 'strong' : 'outline'}
+                aria-expanded={isOpen}
+                aria-controls={`${id}-editor`}
+                onClick={onToggle}
+              >
+                {isOpen ? t('close') : t('edit')}
+              </Btn>
+            </>
+          ) : (
+            <InlineControl {...field} control={row.control} />
+          )}
+          {row.changed && (
+            <ConfirmBtn
+              size="sm"
+              variant="ghost"
+              confirm={t('resetConfirm')}
+              disabled={busy}
+              onConfirm={() => void onSave(row.def.default)}
+            >
+              {t('reset')}
+            </ConfirmBtn>
+          )}
+        </div>
+      </div>
+      {error && (
+        <p
+          id={errorId}
+          role="alert"
+          className="mt-2 text-xs text-[var(--x-danger)]"
+        >
+          {t('notSaved', { reason: error })}
+        </p>
+      )}
+      {expands && isOpen && (
+        <div className="mt-3" id={`${id}-editor`}>
+          <ExpandedEditor {...field} control={row.control} />
+        </div>
+      )}
+    </li>
   )
 }

@@ -8,6 +8,8 @@ from api.config_types import ConfigKey
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
     "resume_pdf_uploads_enabled": ConfigKey(
+        label="PDF resume uploads",
+        tier="basic",
         section="Applications",
         default=False,
         value_type=bool,
@@ -22,8 +24,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # and the ATSs see a trickle. A first pass over a large board (1,307
     # readable postings on 2026-09-06) takes about a day.
     "application_form_reads_per_cycle": ConfigKey(
+        label="Application forms read per cycle",
         section="Applications",
-        tier="advanced",
         default=50,
         value_type=PositiveInt,
         help="Application forms the hourly sweep reads per person per cycle, newest postings "
@@ -31,6 +33,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     # Empty means the built-in text in the code; see the admin registry.
     "application_draft_instructions": ConfigKey(
+        label="Answer drafting instructions",
         section="Applications",
         kind="text",
         default="",
@@ -43,6 +46,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "candidate (profile facts, resume, background write-ups) always follow these rules.",
     ),
     "application_suggest_instructions": ConfigKey(
+        label="Form filling instructions",
         section="Applications",
         kind="text",
         default="",
@@ -55,6 +59,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # The model never fills these on a form; the person does. One label a
     # line or comma-separated, whole words in the field's label or key.
     "application_ai_never_fills": ConfigKey(
+        label="Fields the model never fills",
         section="Applications",
         default="location",
         value_type=str,
@@ -65,8 +70,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "an empty list lets the model fill every field, the location box included.",
     ),
     "application_drafts_per_cycle": ConfigKey(
+        label="Answers drafted per cycle",
         section="Applications",
-        tier="advanced",
         default=50,
         value_type=PositiveInt,
         help="Missing application answers the hourly sweep drafts per person per cycle, in one "

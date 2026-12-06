@@ -26,6 +26,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # anyway and becomes the administrator, who invites everyone else or
     # opens signups here.
     "signups_enabled": ConfigKey(
+        label="Open signups",
+        tier="basic",
+        group="Sign-in",
         section="Access",
         default=False,
         value_type=bool,
@@ -35,6 +38,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # the provider's policies. Administrators keep their password (the sign-in
     # page's ?direct=1), so a provider outage cannot lock the instance.
     "password_login_enabled": ConfigKey(
+        label="Password sign-in",
+        tier="basic",
+        group="Sign-in",
         section="Access",
         default=True,
         value_type=bool,
@@ -46,6 +52,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # day. A judgment, not a measurement: there were no password sign-ins
     # before this key.
     "login_failures_per_account_hourly": ConfigKey(
+        label="Wrong passwords allowed per account",
+        group="Sign-in",
+        unit="per_hour",
         section="Access",
         default=10,
         value_type=PositiveInt,
@@ -56,6 +65,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # spread its guesses over many accounts. A household or office shares an
     # address, hence ten accounts' worth.
     "auth_attempts_per_address_hourly": ConfigKey(
+        label="Sign-in attempts allowed per address",
+        group="Sign-in",
+        unit="per_hour",
         section="Access",
         default=100,
         value_type=PositiveInt,
@@ -65,6 +77,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # search goes quiet, and a stolen cookie still dies on its own. Signing
     # out, or an administrator, ends one sooner.
     "session_days": ConfigKey(
+        label="Session length",
+        group="Sign-in",
+        unit="days",
         section="Access",
         default=30,
         value_type=PositiveInt,
@@ -77,6 +92,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # owner whose client is in Google's testing mode (100 test users) narrows
     # this to the groups those people are in.
     "gmail_connect_groups": ConfigKey(
+        label="Groups that may connect Gmail",
+        tier="basic",
+        group="Features",
         section="Access",
         default=["*"],
         value_type=list[str],
@@ -91,6 +109,10 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # budgets replace it for their members; the weekly dollar cap bounds the
     # instance whatever it is.
     "default_weekly_token_budget": ConfigKey(
+        label="Default weekly token budget",
+        tier="basic",
+        group="Features",
+        unit="tokens",
         section="Access",
         default=1_000_000,
         value_type=NonNegativeInt,
@@ -103,11 +125,14 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # owner says so, and while it is off nobody reads a published board's
     # list. Publishing a board stays its own choice either way.
     "public_job_lists_enabled": ConfigKey(
+        label="Public job lists",
+        tier="basic",
+        group="Public lists",
         section="Access",
         default=False,
         value_type=bool,
         help="Serve published managed boards to anyone without signing in, at "
-        "/public/job-lists, with their anonymous feedback and report forms. Off, every public "
+        "/lists on the web app, with their anonymous feedback and report forms. Off, every public "
         "list route answers 404 PUBLIC_LISTS_OFF; boards still run, and a board stays "
         "published, so turning this on serves the published boards at once.",
     ),
@@ -116,6 +141,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # script can put in the inbox in an hour, across every list. Revisit it
     # against the inbox's real hourly counts once there are some.
     "public_feedback_hourly_limit": ConfigKey(
+        label="Public feedback limit",
+        group="Public lists",
+        unit="per_hour",
         section="Access",
         default=60,
         value_type=NonNegativeInt,
@@ -127,6 +155,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # instance: the product names nobody, and an instance that wants a credit
     # says so here, at runtime, rather than in a value baked into a build.
     "public_lists_credit": ConfigKey(
+        label="Public lists credit line",
+        group="Public lists",
         section="Access",
         default="",
         value_type=Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)],
@@ -134,6 +164,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "Shown only with public_lists_credit_url set, as a link to it. Empty shows nothing.",
     ),
     "public_lists_credit_url": ConfigKey(
+        label="Public lists credit link",
+        group="Public lists",
         section="Access",
         default="",
         value_type=Annotated[str, AfterValidator(_credit_url)],

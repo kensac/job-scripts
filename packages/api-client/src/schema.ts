@@ -15212,11 +15212,23 @@ export interface components {
             kind: string;
             /** Section */
             section: string;
+            /** Group */
+            group: string | null;
+            /** Label */
+            label: string;
             default: components["schemas"]["JsonValue"];
             /** Help */
             help: string;
             /** Choices */
             choices: string[];
+            /** Number Choices */
+            number_choices: number[];
+            /** Unit */
+            unit: ("seconds" | "minutes" | "hours" | "days" | "hour_of_day" | "usd" | "tokens" | "megabytes" | "characters" | "per_hour" | "per_minute") | null;
+            /** Minimum */
+            minimum: number | null;
+            /** Maximum */
+            maximum: number | null;
             /** Fleet */
             fleet: boolean;
             /**

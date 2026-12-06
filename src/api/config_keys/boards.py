@@ -12,7 +12,8 @@ from core.volume_gate import VolumeGate
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
     "managed_board_cache_writes_enabled": ConfigKey(
-        tier="advanced",
+        label="Prompt caching for managed boards",
+        group="Managed boards",
         section="Boards",
         default=True,
         value_type=bool,
@@ -23,7 +24,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "submitted requests retain their original policy. Re-enable to restore default caching.",
     ),
     "verify_answers_board_questions": ConfigKey(
-        tier="advanced",
+        label="Answer board questions during verification",
+        group="Managed boards",
         section="Boards",
         default=True,
         value_type=bool,
@@ -35,6 +37,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     # Read by core.tech_scope and the recommendations it serves.
     "recommendation_window_days": ConfigKey(
+        label="Recommendation window",
+        group="The board",
+        unit="days",
         section="Boards",
         default=30,
         value_type=PositiveInt,
@@ -44,7 +49,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "and scores more each hour.",
     ),
     "verify_near_copy_reuse": ConfigKey(
-        tier="advanced",
+        label="Reuse a near copy's verdicts",
+        group="Managed boards",
         section="Boards",
         default=True,
         value_type=bool,
@@ -54,7 +60,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "location, date and gates still apply. Turning this off asks for every posting again.",
     ),
     "verification_volume_gate": ConfigKey(
-        tier="advanced",
+        label="Verification volume gate",
+        group="Managed boards",
+        kind="json",
         section="Boards",
         default=VolumeGate().model_dump(mode="json"),
         value_type=VolumeGate,
@@ -69,7 +77,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     # Read by api.verdict_equivalence. Empty is the keyed-by-model behavior.
     "verdict_model_equivalence": ConfigKey(
-        tier="advanced",
+        label="Models whose verdicts count as each other's",
+        group="Managed boards",
         section="Boards",
         default=ModelEquivalence().model_dump(mode="json"),
         value_type=ModelEquivalence,
@@ -83,6 +92,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     # Seeded from filter_review_gate's enforced title scopes by acbc00862b2b.
     "title_screens": ConfigKey(
+        label="Title screens",
+        group="Filters",
+        kind="json",
         section="Boards",
         default={},
         value_type=dict[str, Recipe | None],
@@ -94,6 +106,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "same hash wins, and null turns the preset's screen off.",
     ),
     "pay_screens": ConfigKey(
+        label="Pay screens",
+        group="Filters",
+        kind="json",
         section="Boards",
         default={},
         value_type=dict[str, PayRecipe | None],
@@ -108,6 +123,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # (2026-09-08), so for everyone else an edit waits for the hourly
     # sweep at batch price. "*" opens it to everyone.
     "filter_rejudge_on_change_groups": ConfigKey(
+        label="Groups whose filter edits re-judge at once",
+        group="Filters",
         section="Boards",
         default=[],
         value_type=list[str],
@@ -121,6 +138,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # sweep still re-judges everyone's board at batch price, so a person who
     # cannot press Run is not stuck, only slower. "*" opens it to everyone.
     "filter_run_groups": ConfigKey(
+        label="Groups that may run a filter by hand",
+        tier="basic",
+        group="Filters",
         section="Boards",
         default=[],
         value_type=list[str],
@@ -142,6 +162,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # 09-05 brought in ordered the top of the board by a database rebuild for
     # days. A lens still overrides this; it is only the starting order.
     "board_default_sort": ConfigKey(
+        label="Default board order",
+        group="The board",
+        kind="json",
         section="Boards",
         default=[{"key": "date_posted", "dir": "desc"}, {"key": "added_at", "dir": "desc"}],
         value_type=list[SortKey],
@@ -154,6 +177,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # holds no layout, so a new account and a reset both start here; the
     # column chooser still shows any hidden column.
     "board_default_column_layout": ConfigKey(
+        label="Default column layout",
+        group="The board",
         section="Boards",
         default=[
             {"colId": "company", "hide": False, "pinned": "left", "width": 160},
@@ -186,6 +211,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # preference write recomputes within a minute regardless; this is how
     # long a new verdict waits to reach a board: minutes, never a day.
     "board_refresh_minutes": ConfigKey(
+        label="Board refresh interval",
+        group="The board",
+        unit="minutes",
         section="Boards",
         default=3,
         value_type=PositiveInt,

@@ -15,6 +15,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # every worker. Each further consecutive failure doubles the wait
     # (verdicts.fetch_parked_sql).
     "fetch_retry_after_hours": ConfigKey(
+        label="First retry of an empty page fetch",
+        group="Posting pages",
+        unit="hours",
         section="Fetching",
         default=24,
         value_type=PositiveInt,
@@ -25,6 +28,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # retries land on days 1, 3, 7, 14 and 21, so a page that is down for a
     # weekend or blocked for a few days still comes back inside a month.
     "fetch_retry_max_hours": ConfigKey(
+        label="Longest wait between page retries",
+        group="Posting pages",
+        unit="hours",
         section="Fetching",
         default=168,
         value_type=PositiveInt,
@@ -37,6 +43,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # the 3,511 postings that had never fetched averaged 9 attempts and
     # reached 50 (production, 2026-10-04), on a flat day each.
     "fetch_give_up_after_failures": ConfigKey(
+        label="Empty fetches before giving up on a page",
+        group="Posting pages",
         section="Fetching",
         default=6,
         value_type=PositiveInt,
@@ -56,6 +64,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # instance's time_zone rather than UTC, so the pull stays at the same
     # wall-clock hour across daylight saving (api.queue.daily_pull_anchor).
     "daily_ingest_hour": ConfigKey(
+        label="Daily pull hour",
+        group="Board pulls",
+        unit="hour_of_day",
         section="Fetching",
         default=17,
         value_type=Annotated[int, Field(ge=0, le=23)],
@@ -64,6 +75,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "unaffected. A change applies from the next occurrence of the new hour.",
     ),
     "ingest_retry_max_hours": ConfigKey(
+        label="Longest wait between failing pulls",
+        group="Board pulls",
+        unit="hours",
         section="Fetching",
         default=72,
         value_type=PositiveInt,
@@ -77,6 +91,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # were pulled every hour for up to eleven days, and every board together
     # failed 1,509 pulls in the week to 2026-10-04.
     "ingest_give_up_after_failures": ConfigKey(
+        label="Failed pulls before a board is switched off",
+        group="Board pulls",
         section="Fetching",
         default=8,
         value_type=PositiveInt,
@@ -87,6 +103,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # Every source pulls at least weekly, so 30 days holds several of its
     # pulls: one address's good pull that recent still shows the board is up.
     "ingest_other_address_days": ConfigKey(
+        label="How long another address's pull counts",
+        group="Board pulls",
+        unit="days",
         section="Fetching",
         fleet=True,
         default=30,
@@ -101,6 +120,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # after 12 in an hour) is added here, from the alert, at the rate it
     # tolerates. Hosts are data, so none is written into code.
     "fetch_host_limits": ConfigKey(
+        label="Page fetches per host",
+        group="Posting pages",
+        unit="per_hour",
         section="Fetching",
         default={},
         value_type=dict[str, PositiveInt],
@@ -125,6 +147,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # days of refusals (core.fetching.client.stdlib_session); the floor is a
     # margin, not a measured limit, and the budget still widens on a 429.
     "ingest_host_pace_seconds": ConfigKey(
+        label="Gap between pulls per host",
+        group="Board pulls",
+        unit="seconds",
         section="Fetching",
         default={"apply.workable.com": 20, "eightfold.ai": 1, "myworkdayjobs.com": 5},
         value_type=dict[str, PositiveInt],
@@ -139,6 +164,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # 2026-11-16 with no success between them; a host that refuses that far
     # apart should be probed about daily, not four times an hour.
     "host_pace_cap_seconds": ConfigKey(
+        label="Longest gap refusals can add",
+        group="Board pulls",
+        unit="seconds",
         section="Fetching",
         default=86400,
         value_type=PositiveInt,
@@ -152,6 +180,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # without a roll, so the share each engine serves can be read off the
     # content rows (reason 'static' vs 'scraped') and the choice revisited.
     "fetch_engine": ConfigKey(
+        label="Page fetch engine",
+        tier="basic",
+        group="Posting pages",
         section="Fetching",
         default="static_first",
         value_type=str,
@@ -165,14 +196,18 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # The text-length gate under static_first; see api.fetching.fetch_static
     # for the measurement behind 1,500.
     "static_fetch_min_chars": ConfigKey(
+        label="Shortest page served without a browser",
+        group="Posting pages",
+        unit="characters",
         section="Fetching",
         default=1500,
         value_type=PositiveInt,
         help="Characters of text a browserless fetch must return to be served instead of the browser.",
     ),
     "content_backfill_per_cycle": ConfigKey(
+        label="Unfetched postings fetched per cycle",
+        group="Posting pages",
         section="Fetching",
-        tier="advanced",
         default=100,
         value_type=PositiveInt,
         help="Never-fetched postings the hourly content backfill fetches per cycle, newest "

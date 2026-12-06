@@ -19,6 +19,7 @@ const OWN = [
   'lib/telemetry/**',
   'app/(tracker)/(app)/preferences/account-panel.tsx',
   'app/(tracker)/(app)/preferences/imap-connection.tsx',
+  'app/admin/config/**',
   'app/admin/model-prices/**',
   'app/admin/setup/**',
 ]

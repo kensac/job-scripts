@@ -19,17 +19,38 @@ seen running together in the last week, or the `fleet_mode` key), GET
 applies. The health detectors that compare one worker or address with the
 others live in `api.health.fleet` under the same switch.
 
-Every key has a tier. A basic key is what a person running one instance
-turns: a switch, a schedule, an access policy, the spend controls. An
-advanced key (`tier="advanced"`) tunes how much work a cycle does or how
-spend is routed, so its default must already be right for one person on one
-machine: every per-cycle size and batch chunk size is advanced, and so are
-fallback chains, verdict equivalence, the verification volume gate, the
-board cache and reuse switches, and provider billing (which reads nothing
-until an admin key is set). The spend controls a person sees are the weekly
-dollar cap and the AI pause. GET
-`/admin/config` serves the tier with each key so the page can file the
-advanced ones apart; reads and writes are the same in both tiers.
+Every key has a tier, and it is advanced unless declared `tier="basic"`.
+Basic is the handful an administrator comes to the page for: the weekly
+dollar cap and the AI pause, who may sign up, sign in with a password,
+connect Gmail or run a filter by hand, the default token budget, the public
+lists, the clearance check, the page fetch engine, the embedding endpoint,
+mail classification, PDF resume uploads, health alert email, the time zone,
+the update check and the extension policy. Everything else is advanced, and
+its default must already be right for one person on one machine: every
+per-cycle size and batch chunk size, fallback chains, verdict equivalence,
+the verification volume gate, the board cache and reuse switches, provider
+billing, retry and backoff schedules, and alert thresholds. The page shows
+basic keys first and the advanced ones behind a remembered switch; a search
+or the Changed view reaches every key. Reads and writes are the same in both
+tiers.
+
+Every key also declares what the page needs to show it to a person rather
+than to its author: a `label` in words, a `unit` when it is a number of
+something (`hours`, `usd`, `per_hour`, `hour_of_day`; the full list is
+`api.config_types.Unit`), and a `group` when several keys in a section belong
+together (Sign-in, Spend, Board pulls). Bounds are not declared beside the
+type: they are the type's own (`PositiveInt`, `Field(ge=, le=)`), read by
+`ConfigKey.bounds()` and served as `minimum` and `maximum`, so the page's
+number box refuses what a save would. A numeric `Literal` value type is served as
+its `number_choices`. Each field has a safe default (the key made readable, no
+unit, no group, advanced), so a key declared without them still renders;
+`tests/test_config_registry.py` holds the registry to having them.
+
+A value with no control of its own (a dict or list of records) is
+`kind="json"`; the page edits a flat object of scalars as one input per
+field and anything deeper as JSON, and the API is the validator either way.
+GET `/admin/config` serves all of it with each key, and a refusal on PUT
+says what was wrong in pydantic's words, per field, without its codes.
 
 Read the persisted value at the point of use. A host-specific deployment fact
 that the admin UI does not turn belongs in the host environment instead. Which

@@ -20,6 +20,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # verified-open posting in the catalog is extracted, which on one person's
     # instance is mostly postings no board shows.
     "compensation_demand_gate_enabled": ConfigKey(
+        label="Extract pay only on demand",
+        group="Extraction",
         section="Catalog",
         default=True,
         value_type=bool,
@@ -36,6 +38,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # timestamp alone rewrote 1.17M rows a day, 99.2% of them otherwise
     # unchanged (pg_stat_statements, 2026-10-03).
     "listings_seen_refresh_hours": ConfigKey(
+        label="Last-seen refresh interval",
+        group="Ingest",
+        unit="hours",
         section="Catalog",
         default=24,
         value_type=PositiveInt,
@@ -44,6 +49,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "seen posting counts as no longer listed.",
     ),
     "source_title_patterns_enabled": ConfigKey(
+        label="Source title patterns",
+        group="Ingest",
         section="Catalog",
         default=True,
         value_type=bool,
@@ -54,6 +61,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # On by default: verification is bought only for a posting some board or
     # filter can show. Off, every eligible posting in the catalog is verified.
     "verification_reachability_gate_enabled": ConfigKey(
+        label="Verify only reachable postings",
+        group="Verification",
         section="Catalog",
         default=True,
         value_type=bool,
@@ -63,8 +72,10 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "remain eligible.",
     ),
     "classify_locations_max_output_tokens": ConfigKey(
+        label="Location classification output ceiling",
+        group="Extraction",
+        unit="tokens",
         section="Catalog",
-        tier="advanced",
         default=LOCATIONS_TASK.max_output_tokens,
         value_type=Annotated[int, Field(ge=256, le=64000)],
         help="Output-token ceiling for new location classification batches. Multi-city strings "
@@ -74,8 +85,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # Distinct location strings classified per hourly cycle; the default's
     # measurement is beside it in core.shapes.
     "classify_locations_per_cycle": ConfigKey(
+        label="Locations classified per cycle",
+        group="Extraction",
         section="Catalog",
-        tier="advanced",
         default=CLASSIFY_LOCATIONS_PER_CYCLE,
         value_type=PositiveInt,
         help="Distinct location strings the hourly classification cycle sends to the model.",
@@ -85,6 +97,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # at a third of the reference's skills with seniority mostly blank. Turn
     # on from the admin config page after choosing a model worth paying for.
     "requirements_extraction_enabled": ConfigKey(
+        label="Requirements extraction",
+        group="Extraction",
         section="Catalog",
         default=False,
         value_type=bool,
@@ -96,16 +110,18 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # (core.shapes.ONE_PERSON_PER_CYCLE, with its measurement); a larger
     # catalog raises the row.
     "comp_extract_per_cycle": ConfigKey(
+        label="Pay extractions per cycle",
+        group="Extraction",
         section="Catalog",
-        tier="advanced",
         default=EXTRACT_COMP_PER_CYCLE,
         value_type=PositiveInt,
         help="Postings the hourly compensation extraction sends to the model per cycle. "
         "The fleet budget prices a cycle at this many.",
     ),
     "requirements_extract_per_cycle": ConfigKey(
+        label="Requirements extractions per cycle",
+        group="Extraction",
         section="Catalog",
-        tier="advanced",
         default=EXTRACT_REQUIREMENTS_PER_CYCLE,
         value_type=PositiveInt,
         help="Postings the hourly requirements extraction sends to the model per cycle, "
@@ -116,6 +132,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # US work-authorisation restriction, which narrows a board only for
     # someone it applies to.
     "clearance_check_enabled": ConfigKey(
+        label="Clearance check",
+        tier="basic",
+        group="Verification",
         section="Catalog",
         default=False,
         value_type=bool,
@@ -131,14 +150,18 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # it. A catalog the size of production's (3,440 postings posted within
     # three days on 2026-09-15) runs 4,000.
     "verify_new_per_cycle": ConfigKey(
+        label="New postings verified per cycle",
+        group="Verification",
         section="Catalog",
-        tier="advanced",
         default=ONE_PERSON_PER_CYCLE,
         value_type=PositiveInt,
         help="Postings without a closed or clearance verdict that the hourly verification "
         "sends to the model per cycle, newest first.",
     ),
     "reverify_days": ConfigKey(
+        label="Re-verify open postings after",
+        group="Verification",
+        unit="days",
         section="Catalog",
         default=7,
         value_type=PositiveInt,
@@ -149,8 +172,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # went stale, and the shadow report compares that whole population and
     # shows this cap beside it.
     "reverify_per_cycle": ConfigKey(
+        label="Postings re-verified per cycle",
+        group="Verification",
         section="Catalog",
-        tier="advanced",
         default=0,
         value_type=NonNegativeInt,
         help="Most postings one re-verification cycle re-checks. 0 means no limit.",

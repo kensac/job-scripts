@@ -67931,6 +67931,21 @@
             "type": "string",
             "title": "Section"
           },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
           "default": {
             "$ref": "#/components/schemas/JsonValue"
           },
@@ -67944,6 +67959,65 @@
             },
             "type": "array",
             "title": "Choices"
+          },
+          "number_choices": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Number Choices"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "seconds",
+                  "minutes",
+                  "hours",
+                  "days",
+                  "hour_of_day",
+                  "usd",
+                  "tokens",
+                  "megabytes",
+                  "characters",
+                  "per_hour",
+                  "per_minute"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "minimum": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum"
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum"
           },
           "fleet": {
             "type": "boolean",
@@ -67963,9 +68037,15 @@
           "type",
           "kind",
           "section",
+          "group",
+          "label",
           "default",
           "help",
           "choices",
+          "number_choices",
+          "unit",
+          "minimum",
+          "maximum",
           "fleet",
           "tier"
         ],

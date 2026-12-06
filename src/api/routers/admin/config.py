@@ -7,11 +7,12 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, JsonValue, ValidationError
 
 from api import db, fleet_mode, scoping
 from api.auth import AuthedUser
 from api.config import CONFIG_KEYS
+from api.config_types import ConfigKey, Unit
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
 from core import screening
@@ -27,13 +28,28 @@ class Tunable(BaseModel):
     type: str
     kind: str
     section: str
+    # A heading within the section, or null for none.
+    group: str | None
+    # What the page calls the key; the key itself made readable when the
+    # registry declares no label.
+    label: str
     default: JsonValue
     help: str
+    # Every value a text key takes, when that is a short closed set.
     choices: list[str]
+    # Every value a number key takes, when that is a short closed set: the
+    # members of a numeric Literal (ingest_interval_minutes). Its own field
+    # because `choices` has always been text, and a client of it may say so.
+    number_choices: list[int]
+    # What a number counts (api.config_types.Unit); null for a bare count.
+    unit: Unit | None
+    # The bounds the value type enforces on save, null where it has none.
+    minimum: int | float | None
+    maximum: int | float | None
     # Shown only in fleet mode; the page may file these apart.
     fleet: bool
-    # "advanced" for a key that tunes how much work a cycle does or how spend
-    # is routed; the page files those apart (api.config_types.ConfigKey.tier).
+    # "basic" for the handful most admins turn; the page shows the rest on
+    # request (api.config_types.ConfigKey.tier).
     tier: Literal["basic", "advanced"]
 
 
@@ -65,19 +81,46 @@ def get_config(user: AuthedUser = Depends(require_admin)) -> Tunables:
         # from kind and type, files the key under section, and marks a
         # value that differs from default as changed, none of which it
         # can infer from the help sentence without guessing.
-        keys={
-            key: Tunable(
-                type=spec.type.__name__,
-                kind=spec.kind,
-                section=spec.section,
-                default=spec.default,
-                help=spec.help,
-                choices=list(spec.choices),
-                fleet=spec.fleet,
-                tier=spec.tier,
-            )
-            for key, spec in shown.items()
-        },
+        keys={key: tunable(key, spec) for key, spec in shown.items()},
+    )
+
+
+def refusal(exc: ValueError) -> str:
+    """What was wrong with a refused value, as the page shows it under the
+    field: pydantic's own sentence per problem, with where in the value it
+    is, and without its error codes and documentation links."""
+    if not isinstance(exc, ValidationError):
+        return str(exc)
+    problems = []
+    for error in exc.errors(include_url=False):
+        where = ".".join(str(part) for part in error["loc"])
+        problems.append(f"{where}: {error['msg']}" if where else error["msg"])
+    return "; ".join(problems)
+
+
+def readable(key: str) -> str:
+    """A key made readable, for one declared without a label."""
+    words = key.replace("_", " ").strip()
+    return words[:1].upper() + words[1:]
+
+
+def tunable(key: str, spec: ConfigKey) -> Tunable:
+    minimum, maximum = spec.bounds()
+    return Tunable(
+        type=spec.type.__name__,
+        kind=spec.kind,
+        section=spec.section,
+        group=spec.group,
+        label=spec.label or readable(key),
+        default=spec.default,
+        help=spec.help,
+        choices=[option for option in spec.options() if isinstance(option, str)],
+        number_choices=[option for option in spec.options() if isinstance(option, int)],
+        unit=spec.unit,
+        minimum=minimum,
+        maximum=maximum,
+        fleet=spec.fleet,
+        tier=spec.tier,
     )
 
 
@@ -185,7 +228,7 @@ def put_config(
     try:
         value = spec.validate(body.value)
     except ValueError as exc:
-        raise refuse(400, "INVALID_VALUE", f"{key}: {exc}") from exc
+        raise refuse(400, "INVALID_VALUE", f"{key}: {refusal(exc)}") from exc
     with db.transaction():
         # Lock the key even before its first row exists. Concurrent saves
         # must record the actual predecessor, not the same stale old value.
