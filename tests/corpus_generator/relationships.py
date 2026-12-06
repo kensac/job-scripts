@@ -29,7 +29,7 @@ def specialise(table: str, rows: list[dict[str, Any]], gen: RowGenerator) -> Non
             # the query is right or wrong.
             row["groups"] = sorted(
                 {
-                    ["infra-admins", "jobtracker-users-internal"][i % 2],
+                    ["jobtracker-admins", "internal-testers"][i % 2],
                     *row.get("groups", []),
                 }
             )

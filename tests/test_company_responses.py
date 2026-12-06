@@ -186,7 +186,7 @@ def test_the_aggregate_is_scoped_to_one_user(f, client):
     a second user's applications silently join the counts."""
     from tests.auth_support import auth_headers
 
-    mine = auth_headers("company-scope-admin", "scope@example.com", ["infra-admins"])
+    mine = auth_headers("company-scope-admin", "scope@example.com", ["jobtracker-admins"])
     assert client.post("/v1/users/bootstrap", headers=mine).status_code == 200
     my_id = user_id_for_subject("company-scope-admin")
     theirs = f.make_user()

@@ -20,7 +20,7 @@ from typing import Any, LiteralString, cast
 from psycopg.types.json import Jsonb
 
 from api import database_requirements
-from api.admin_groups import ADMIN_GROUPS
+from api.admin_groups import ADMIN_GROUPS, INTERNAL_GROUPS
 from api.config import CONFIG_KEYS
 
 # The pool and its instrumentation live in core.pool, shared by store and
@@ -28,13 +28,15 @@ from api.config import CONFIG_KEYS
 from core.pool import DATABASE_URL, pool, statement, transaction
 from core.pool import connection as _connection
 
-# Weekly owner-key token budgets by Authentik group. Seeded once with ON
-# CONFLICT DO NOTHING so runtime edits via /v1/admin/group-budgets stick;
-# groups absent from the table (e.g. jobtracker-users-public) are BYO-only.
-# The admin groups (JOBTRACKER_ADMIN_GROUPS) have no cap.
+# Weekly owner-key token budgets by group. Seeded once with ON CONFLICT DO
+# NOTHING so runtime edits via /v1/admin/group-budgets stick; groups absent
+# from the table are BYO-only. The admin groups (JOBTRACKER_ADMIN_GROUPS) have
+# no cap. The internal groups (JOBTRACKER_INTERNAL_GROUPS) start at five
+# million tokens a week, a judgment carried over from the first deployment's
+# internal tier; an administrator changes it per group.
 _GROUP_BUDGET_SEED = [
     *((group, None) for group in sorted(ADMIN_GROUPS)),
-    ("jobtracker-users-internal", 5_000_000),
+    *((group, 5_000_000) for group in sorted(INTERNAL_GROUPS - ADMIN_GROUPS)),
 ]
 
 

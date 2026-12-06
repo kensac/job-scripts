@@ -18,7 +18,7 @@ def test_invalid_model_not_in_owner_allowlist_is_400(client, admin_headers, monk
 
 
 def test_valid_model_from_owner_models_unlimited_group(client, admin_headers, monkeypatch):
-    # infra-admins has weekly_token_budget=NULL -> unlimited owner-key policy,
+    # jobtracker-admins has weekly_token_budget=NULL -> unlimited owner-key policy,
     # so any keyed catalog model is allowed.
     monkeypatch.setenv("OPENAI_API_KEY", "sk-owner-test")
     resp = client.put("/v1/user/settings", json={"ai_model": "gpt-5-nano"}, headers=admin_headers)
@@ -28,7 +28,7 @@ def test_valid_model_from_owner_models_unlimited_group(client, admin_headers, mo
 def test_budgeted_group_restricted_to_owner_key_models_default_policy(
     client, user_headers, monkeypatch
 ):
-    # jobtracker-users-internal has a finite weekly budget -> default policy is
+    # internal-testers has a finite weekly budget -> default policy is
     # JOBTRACKER_OWNER_KEY_MODELS (gpt-5-nano, gpt-5-mini by default), not the
     # full catalog.
     monkeypatch.setenv("OPENAI_API_KEY", "sk-owner-test")
