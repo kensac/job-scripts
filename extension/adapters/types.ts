@@ -39,7 +39,9 @@ export interface Adapter {
   applyButton?(): Element | null | undefined;
   nextButton?(): Element | null | undefined;
   errors?(): string[];
-  useConfig?(value: unknown): boolean;
+  // Swaps in a published form table for this reader's system; false when
+  // it is not one (background/policy.js fetches and verifies it).
+  useTable?(value: unknown): boolean;
 }
 
 export interface AdapterContext {

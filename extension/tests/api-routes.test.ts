@@ -68,5 +68,5 @@ test("the pairing probe, the report chunks, and the public switches and tables r
   assert.equal(route(forwarded(apiRoot(INSTANCE) + "user/apply/report-uploads/abc/complete")),
     "/v1/user/apply/report-uploads/{upload_id}/complete");
   assert.equal(route(forwarded(extensionRoute(INSTANCE, "config"))), "/v1/extension/config");
-  assert.equal(route(forwarded(extensionRoute(INSTANCE, "recipe"))), "/v1/extension/recipe");
+  assert.equal(route(forwarded(extensionRoute(INSTANCE, "table"))), "/v1/extension/table");
 });

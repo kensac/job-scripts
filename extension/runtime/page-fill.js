@@ -15,7 +15,7 @@ export function createPageFill({ openedFrom, state, render, operation, send, rea
   async function runPage() {
     state.visibleView = "flow";
     if (!(await confirmAutofillAllowed())) return;
-    await pinRecipe();
+    await pinTable();
     await readFields();
     if (!(await resolvePage())) return;
     await fillResolvedFields();
@@ -47,15 +47,15 @@ export function createPageFill({ openedFrom, state, render, operation, send, rea
     return true;
   }
 
-  // A config-driven reader runs from the table the API published for this
-  // adapter when there is one, pinned for this fill; otherwise, and on any
+  // A table reader runs from the form table the API published for its
+  // system when there is one, pinned for this fill; otherwise, and on any
   // failure, from the table bundled with the extension.
-  async function pinRecipe() {
-    state.recipeRevision = "bundled";
-    if (!reader.useConfig) return;
-    const recipeResult = await operation.wait(send({ kind: "recipe", adapter: reader.host }));
-    if (recipeResult.ok && reader.useConfig(recipeResult.config.recipe)) {
-      state.recipeRevision = recipeResult.config.revision.slice(0, 12);
+  async function pinTable() {
+    state.tableRevision = "bundled";
+    if (!reader.useTable) return;
+    const tableResult = await operation.wait(send({ kind: "table", system: reader.host }));
+    if (tableResult.ok && reader.useTable(tableResult.config.table)) {
+      state.tableRevision = tableResult.config.revision.slice(0, 12);
     }
   }
 
