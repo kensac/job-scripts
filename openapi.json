@@ -28676,6 +28676,137 @@
         }
       }
     },
+    "/v1/admin/setup": {
+      "get": {
+        "summary": "Instance Setup",
+        "description": "What this instance has set up and what it lacks, for its\nadministrator. The account items are the signed-in administrator's own.",
+        "operationId": "instance_setup_v1_admin_setup_get",
+        "parameters": [
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceSetup"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/sources": {
       "get": {
         "summary": "Admin List Sources",
@@ -49678,6 +49809,28 @@
         "title": "Ingesting",
         "description": "The pull queued or running for a board, so the page can disable its\nbutton from server state rather than guessing."
       },
+      "InstanceSetup": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SetupItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "items"
+        ],
+        "title": "InstanceSetup",
+        "description": "`ready`: every required item is done. Items come in the order to do\nthem."
+      },
       "Intake": {
         "properties": {
           "sources_on": {
@@ -63454,6 +63607,87 @@
         "type": "object",
         "title": "SettingsPut",
         "description": "Partial settings update: omitted fields preserve their saved value.\n\nNull resets column_layout, ai_model and writing_style to their defaults,\nand sets for_you_scope to no scope (For you ranks nothing).\nOther fields retain their legacy null-as-omission behavior. Supplied\nobjects replace the whole object; {} clears it, subject to the age cap\nwhen criteria are written. False is a saved value, not an omission.\n\nRejects unknown keys rather than dropping them.\n\n`background` was a key here until it was removed, and a client still\nsending it needs to be told. Pydantic's default is to discard an\nunrecognised key silently, which would answer 200 to a write that\nstored nothing - the one failure a caller cannot detect."
+      },
+      "SetupItem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "public_url",
+              "worker",
+              "model_key",
+              "spend_cap",
+              "sources",
+              "following",
+              "mail",
+              "mailbox",
+              "extension",
+              "browser",
+              "embeddings"
+            ],
+            "title": "Key"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "todo",
+              "attention"
+            ],
+            "title": "Status"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required"
+          },
+          "where": {
+            "type": "string",
+            "enum": [
+              "environment",
+              "admin",
+              "account"
+            ],
+            "title": "Where"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix"
+          },
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Href"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "status",
+          "required",
+          "where",
+          "detail",
+          "fix",
+          "href"
+        ],
+        "title": "SetupItem",
+        "description": "One thing an instance needs, or can use. `status`: `done`, `todo`\n(not set up), or `attention` (set up, and something is wrong with it).\n`required` items are what a working tracker needs; the rest add\nsomething. `detail` says what the instance sees now and `fix` what to do,\nnull once done; `href` is the web app's page where it is done, a path\nunder the app, null when it is done in the environment."
       },
       "SignInMethods": {
         "properties": {

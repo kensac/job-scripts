@@ -3380,6 +3380,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Instance Setup
+         * @description What this instance has set up and what it lacks, for its
+         *     administrator. The account items are the signed-in administrator's own.
+         */
+        get: operations["instance_setup_v1_admin_setup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/sources": {
         parameters: {
             query?: never;
@@ -8647,6 +8668,17 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * InstanceSetup
+         * @description `ready`: every required item is done. Items come in the order to do
+         *     them.
+         */
+        InstanceSetup: {
+            /** Ready */
+            ready: boolean;
+            /** Items */
+            items: components["schemas"]["SetupItem"][];
+        };
         /** Intake */
         Intake: {
             /** Sources On */
@@ -13621,6 +13653,40 @@ export interface components {
             writing_style?: string | null;
             /** For You Scope */
             for_you_scope?: "software_data_ml" | null;
+        };
+        /**
+         * SetupItem
+         * @description One thing an instance needs, or can use. `status`: `done`, `todo`
+         *     (not set up), or `attention` (set up, and something is wrong with it).
+         *     `required` items are what a working tracker needs; the rest add
+         *     something. `detail` says what the instance sees now and `fix` what to do,
+         *     null once done; `href` is the web app's page where it is done, a path
+         *     under the app, null when it is done in the environment.
+         */
+        SetupItem: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "public_url" | "worker" | "model_key" | "spend_cap" | "sources" | "following" | "mail" | "mailbox" | "extension" | "browser" | "embeddings";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "todo" | "attention";
+            /** Required */
+            required: boolean;
+            /**
+             * Where
+             * @enum {string}
+             */
+            where: "environment" | "admin" | "account";
+            /** Detail */
+            detail: string;
+            /** Fix */
+            fix: string | null;
+            /** Href */
+            href: string | null;
         };
         /**
          * SignInMethods
@@ -32336,6 +32402,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelPriceEntry"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    instance_setup_v1_admin_setup_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceSetup"];
                 };
             };
             /** @description Bad Request */
