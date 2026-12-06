@@ -1,0 +1,63 @@
+{
+  "system": "netflix",
+  "label": "Netflix",
+  "pages": ["https://explore.jobs.netflix.net/careers*"],
+  "form": "form:has(button[data-test-id=\"submitApplicationButton\"])",
+  "apply": "button[data-test-id=\"apply-button\"]",
+  "facts": [
+    {
+      "fact": "resume",
+      "control": "fieldset[data-form-section-id=\"Resume\"] input[type=\"file\"]",
+      "confirm": "[role=\"dialog\"] button[data-test-id=\"confirm-upload-resume\"]",
+      "busy": "fieldset[data-form-section-id=\"Resume\"] .upload-disabled",
+      "shown": "fieldset[data-form-section-id=\"Resume\"] li span[title]"
+    },
+    { "fact": "email", "control": "input[data-test-id=\"Contact_Information_email\"]" },
+    { "fact": "first_name", "control": "input[data-test-id=\"Contact_Information_firstname\"]" },
+    { "fact": "last_name", "control": "input[data-test-id=\"Contact_Information_lastname\"]" },
+    {
+      "fact": "phone_country",
+      "control": "[data-test-id=\"Contact_Information_phone-country-code\"] input[role=\"combobox\"]",
+      "picker": { "option": "ul[role=\"listbox\"] [role=\"option\"]" }
+    },
+    { "fact": "phone_digits", "control": "input[data-test-id=\"Contact_Information_phone\"]" },
+    {
+      "fact": "country",
+      "control": "[data-test-id=\"Contact_Information_country\"] input[role=\"combobox\"]",
+      "picker": { "option": "ul[role=\"listbox\"] [role=\"option\"]" }
+    },
+    { "fact": "city", "control": "input[data-test-id=\"Contact_Information_city\"]" },
+    { "fact": "linkedin", "control": "input[data-test-id=\"Additional_Documents_candidate_portfolio_url\"]" },
+    { "fact": "gender", "choices": "[data-test-id^=\"Self_ID_Questions_\"]:is([data-test-id$=\"_genderIdentity\"], [data-test-id$=\"_gender\"]) input[type=\"checkbox\"]" },
+    { "fact": "ethnicity", "choices": "[data-test-id^=\"Self_ID_Questions_\"][data-test-id$=\"_raceEthnicity\"] input[type=\"checkbox\"]" },
+    {
+      "fact": "veteran",
+      "control": "[data-test-id^=\"Self_ID_Questions_\"][data-test-id$=\"_military\"] input[role=\"combobox\"]",
+      "picker": { "option": "ul[role=\"listbox\"] [role=\"option\"]" }
+    },
+    {
+      "fact": "disability",
+      "control": "[data-test-id^=\"Self_ID_Questions_\"][data-test-id$=\"_disability\"] input[role=\"combobox\"]",
+      "picker": { "option": "ul[role=\"listbox\"] [role=\"option\"]" }
+    }
+  ],
+  "questions": [
+    {
+      "box": "fieldset[data-form-section-id] div:has(> div > div > div > :is(label[id$=\"_label\"], legend[id$=\"_legend\"]))",
+      "label": "label[id$=\"_label\"], legend[id$=\"_legend\"]",
+      "control": "input[role=\"combobox\"]",
+      "picker": { "option": "ul[role=\"listbox\"] [role=\"option\"]" }
+    },
+    {
+      "box": "fieldset[data-form-section-id] div:has(> div > div > div > :is(label[id$=\"_label\"], legend[id$=\"_legend\"]))",
+      "label": "label[id$=\"_label\"], legend[id$=\"_legend\"]",
+      "choices": "input[type=\"checkbox\"], input[type=\"radio\"]"
+    },
+    {
+      "box": "fieldset[data-form-section-id] div:has(> div > div > div > :is(label[id$=\"_label\"], legend[id$=\"_legend\"]))",
+      "label": "label[id$=\"_label\"], legend[id$=\"_legend\"]",
+      "control": "textarea, input[type=\"file\"], input:not([type]):not([role=\"combobox\"]), input[type=\"text\"]:not([role=\"combobox\"]), input[type=\"number\"], input[type=\"url\"]"
+    }
+  ],
+  "submit": "button[data-test-id=\"submitApplicationButton\"]"
+}

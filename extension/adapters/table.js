@@ -246,7 +246,7 @@ export function createTableAdapter(bundled, context) {
   // uploads it at once and lists it beside the input, 2026-12-05), so the
   // file given to an input is remembered as what it holds.
   const uploaded = new WeakMap();
-  async function upload(input, file, busy) {
+  async function upload(input, file, busy, confirm) {
     if (!file) return false;
     const transfer = new DataTransfer();
     transfer.items.add(file);
@@ -254,6 +254,16 @@ export function createTableAdapter(bundled, context) {
     input.dispatchEvent(new Event("input", events));
     input.dispatchEvent(new Event("change", events));
     uploaded.set(input, file.name);
+    // A page may hold the file until the person agrees to what it does
+    // with it (Netflix asks "I Acknowledge" to its candidate privacy
+    // statement before it reads a resume, 2026-12-06). The fill gives that
+    // consent, as it ticks any other.
+    if (confirm) {
+      let button = null;
+      await until(operation, () => !!(button = selectFirst(confirm, document)), ENTRY_WAIT_MS);
+      if (!button) return false;
+      click(button);
+    }
     // Only where the table says the page works on the file: elsewhere a
     // page that never holds still (a chat widget) would hold every upload.
     if (busy) {
@@ -415,6 +425,10 @@ export function createTableAdapter(bundled, context) {
     // The last spelling typed is not an answer: left in the box, it would
     // read as one the person gave.
     if (picker.search) keyIn(el, "");
+    // Until the list has gone: the next list opened would otherwise read
+    // this one's options as its own while it closes (Netflix's lists,
+    // 2026-12-06, each offered the veteran list's options after it).
+    await until(operation, () => !options.some((o) => o.isConnected && visible(o)), PICKER_WAIT_MS);
     return false;
   }
 
@@ -478,7 +492,7 @@ export function createTableAdapter(bundled, context) {
       // what it takes, so the field says so too.
       const label = spec.fact === "resume" ? "Resume" : labelOf(el) || spec.fact.replace(/_/g, " ");
       if (spec.picker?.empty && !drawn.has(el)) drawn.set(el, textOf(el));
-      out.push({ key, label, kind, required: required(el), options: el.tagName === "SELECT" ? [...el.options].map((o) => clean(o.text)).filter(Boolean) : [], fact: spec.fact, _el: el, _control: spec.control, _picker: spec.picker || null, _shown: spec.shown || null, _busy: spec.busy || null });
+      out.push({ key, label, kind, required: required(el), options: el.tagName === "SELECT" ? [...el.options].map((o) => clean(o.text)).filter(Boolean) : [], fact: spec.fact, _el: el, _control: spec.control, _picker: spec.picker || null, _shown: spec.shown || null, _busy: spec.busy || null, _confirm: spec.confirm || null });
     }
     for (const spec of table.entries || []) {
       const add = selectFirst(spec.add, scope, true);
@@ -566,7 +580,7 @@ export function createTableAdapter(bundled, context) {
 
   // ---- filling ----------------------------------------------------------------
   async function put(field, el, value, file) {
-    if (field.kind === "file" || el.type === "file") return await upload(el, file, field._busy);
+    if (field.kind === "file" || el.type === "file") return await upload(el, file, field._busy, field._confirm);
     if (el.tagName === "SELECT") return choose(el, value);
     if (el.type === "checkbox" || el.type === "radio" || el.getAttribute("role") === "checkbox") {
       const on = !NO.test(clean(value));
