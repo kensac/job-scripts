@@ -64,7 +64,7 @@ Each of these sends nothing until its settings are present
 | An S3-compatible store | `JOBTRACKER_S3_*` | Payloads: page text, request snapshots, uploaded resumes |
 | Provider billing APIs | `OPENAI_ADMIN_KEY`, `ANTHROPIC_ADMIN_KEY` | Read-only requests for the organization's costs |
 | Authentik | All four `AUTHENTIK_*` settings | Invitation requests |
-| Centrifugo | `CENTRIFUGO_API_URL` | Task and board changes, for open pages |
+| Centrifugo (deprecated) | `CENTRIFUGO_API_URL` | Task and board changes, for a frontend that still subscribes there |
 
 ## Telemetry
 
