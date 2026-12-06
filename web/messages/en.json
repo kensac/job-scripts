@@ -157,5 +157,44 @@
       "body": "The tracker could not say who is signed in just now ({message}). Nothing about your account changed; reload in a minute.",
       "title": "Could not reach the tracker"
     }
+  },
+  "Setup": {
+    "description": "What this instance needs to track jobs, and what else it can use. Each item says where it is set: the .env file, the admin config, or your own account.",
+    "items": {
+      "browser": "Browser page reads",
+      "embeddings": "Embeddings",
+      "extension": "Browser extension",
+      "following": "Sources you follow",
+      "mail": "Outgoing mail",
+      "mailbox": "Your mailbox",
+      "model_key": "A model provider key",
+      "public_url": "Public address",
+      "sources": "Sources",
+      "spend_cap": "Weekly spend cap",
+      "worker": "A running worker"
+    },
+    "left": "{count, plural, one {# needed item left} other {# needed items left}} before this instance tracks jobs.",
+    "noun": "the setup checklist",
+    "open": "Set up",
+    "optional": "Optional",
+    "ready": "This instance has everything it needs. The optional items below add more.",
+    "required": "Needed",
+    "starter": {
+      "action": "Add the starter catalog",
+      "busy": "Adding",
+      "failed": "Could not add the starter catalog: {reason}"
+    },
+    "status": {
+      "attention": "Needs attention",
+      "done": "Done",
+      "todo": "Not set up"
+    },
+    "title": "Setup",
+    "view": "View",
+    "where": {
+      "account": "Your account",
+      "admin": "Admin config",
+      "environment": "In .env"
+    }
   }
 }

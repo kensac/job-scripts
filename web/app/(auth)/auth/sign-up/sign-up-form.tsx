@@ -79,7 +79,10 @@ export function SignUpForm() {
           busyLabel={t('signUp.busy')}
           submit={async () => {
             const result = await signUp({ email, password, name })
-            if (result.status === 'signed_in') enter(next)
+            // The instance's first account administers it, and a new
+            // instance has setting up to do before anything else.
+            if (result.status === 'signed_in')
+              enter(first_run ? '/admin/setup' : next)
             else setMailed(email)
           }}
         >

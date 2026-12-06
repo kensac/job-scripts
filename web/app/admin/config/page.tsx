@@ -71,6 +71,12 @@ export default function ConfigPage() {
   const [values, setValues] = useState<Record<string, unknown>>({})
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
   const [search, setSearch] = useState('')
+  // A link to one setting (/admin/config?q=weekly_spend_cap_usd, as the
+  // setup checklist sends) opens the page searched for it.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('q')
+    if (q) setSearch(q)
+  }, [])
   const [changedOnly, setChangedOnly] = useState(false)
   /** One editor open at a time: two tall editors at once is the wall of
    *  textareas this page was built to end. */
