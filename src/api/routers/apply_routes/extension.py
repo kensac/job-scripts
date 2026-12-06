@@ -1,11 +1,15 @@
 """Public configuration read by the browser extension."""
 
+import datetime
+
 from fastapi import APIRouter, Query, Response
+from pydantic import BaseModel, Field
 
 from api import db
 from api.apply import policy as extension_policy
-from api.apply import recipes as extension_recipes
+from api.apply import tables as extension_tables
 from api.problem import refuse
+from api.versioning import deprecated
 
 router = APIRouter()
 
@@ -32,10 +36,87 @@ def extension_config(
 
 
 @router.get(
+    "/extension/table",
+    response_model=extension_tables.TableManifest | extension_tables.TableChunk,
+)
+def extension_table(
+    response: Response,
+    system: str = Query(pattern=extension_tables.SYSTEM.pattern),
+    schema_version: int = Query(ge=1),
+    revision: str | None = None,
+    chunk_index: int | None = Query(default=None, ge=0),
+):
+    """The published form table for a system: its manifest, or with
+    `revision` and `chunk_index` one chunk of it; 404 when only the bundled
+    copy exists. Same public terms as /extension/config: no profile, answers
+    or credentials. The extension verifies the chunks against the revision,
+    checks the table against its own format, pins it per fill and keeps the
+    bundled table as its fallback (api.apply.tables)."""
+    response.headers["Cache-Control"] = "no-store"
+    if schema_version != extension_tables.SCHEMA_VERSION:
+        raise refuse(409, "UNSUPPORTED_CONFIG_SCHEMA", "this configuration schema is not supported")
+    if chunk_index is not None:
+        if revision is None:
+            raise refuse(400, "MISSING_REVISION", "table revision is required")
+        part = extension_tables.chunk(system, revision, chunk_index)
+        if part is None:
+            raise refuse(404, "NOT_FOUND", "unknown table chunk")
+        return part
+    try:
+        policy = extension_policy.ExtensionPolicy.model_validate(db.get_config("extension_policy"))
+    except ValueError as exc:
+        raise refuse(
+            503, "INVALID_EXTENSION_POLICY", "extension configuration is unavailable"
+        ) from exc
+    found = extension_tables.manifest(system, policy.max_age_seconds)
+    if found is None:
+        raise refuse(
+            404, "NO_TABLE", "no published table for this system; the bundled table applies"
+        )
+    return found
+
+
+# The earlier recipe route, kept answering until its sunset for extensions
+# released before /extension/table. Nothing publishes recipes any more, so it
+# answers every request with 404, which those extensions read as "use the
+# bundled table". Its response shapes stay in the contract until the route
+# goes, in a major release (docs/api-versioning.md).
+class RecipeConfig(BaseModel):
+    schema_version: int = 1
+    adapter: str
+    revision: str
+    max_age_seconds: int
+    encoding: str = "deflate+base64"
+    payload: str = Field(description="the recipe bytes, zlib-compressed and base64-encoded")
+    digest: str = Field(description="sha256 of the served recipe bytes; equals revision")
+
+
+class RecipeChunkManifest(BaseModel):
+    schema_version: int = 2
+    adapter: str
+    revision: str
+    max_age_seconds: int
+    encoding: str = "identity-chunks"
+    digest_algorithm: str
+    chunk_count: int
+
+
+class RecipeChunk(BaseModel):
+    schema_version: int = 2
+    adapter: str
+    revision: str
+    index: int
+    payload: str
+
+
+@router.get(
     "/extension/recipe",
-    response_model=extension_recipes.RecipeConfig
-    | extension_recipes.RecipeChunkManifest
-    | extension_recipes.RecipeChunk,
+    response_model=RecipeConfig | RecipeChunkManifest | RecipeChunk,
+    **deprecated(
+        since=datetime.date(2026, 12, 5),
+        sunset=datetime.date(2027, 6, 3),
+        replacement="/v1/extension/table",
+    ),
 )
 def extension_recipe(
     response: Response,
@@ -44,32 +125,11 @@ def extension_recipe(
     revision: str | None = None,
     chunk_index: int | None = Query(default=None, ge=0),
 ):
-    """The published table for a config-driven reader, or 404 when only the
-    bundled copy exists. Same public terms as /extension/config: no profile,
-    answers or credentials; the extension pins a revision per fill and keeps
-    the bundled table as its fallback (api.apply.recipes)."""
+    """Retired: no recipe is published, so the bundled table applies. Form
+    tables are published through /extension/table."""
     response.headers["Cache-Control"] = "no-store"
     if schema_version not in (1, 2):
         raise refuse(409, "UNSUPPORTED_CONFIG_SCHEMA", "this configuration schema is not supported")
-    try:
-        policy = extension_policy.ExtensionPolicy.model_validate(db.get_config("extension_policy"))
-    except ValueError as exc:
-        raise refuse(
-            503, "INVALID_EXTENSION_POLICY", "extension configuration is unavailable"
-        ) from exc
-    if schema_version == 2:
-        if chunk_index is not None:
-            if revision is None:
-                raise refuse(400, "MISSING_REVISION", "recipe revision is required")
-            chunk = extension_recipes.chunk_for(adapter, revision, chunk_index)
-            if chunk is None:
-                raise refuse(404, "NOT_FOUND", "unknown recipe chunk")
-            return chunk
-        config = extension_recipes.chunk_manifest(adapter, policy.max_age_seconds)
-    else:
-        config = extension_recipes.config_for(adapter, policy.max_age_seconds)
-    if config is None:
-        raise refuse(
-            404, "NO_RECIPE", "no published recipe for this adapter; the bundled table applies"
-        )
-    return config
+    raise refuse(
+        404, "NO_RECIPE", "no published recipe for this adapter; the bundled table applies"
+    )

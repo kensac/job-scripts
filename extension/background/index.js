@@ -1,5 +1,5 @@
 import { SubmissionStore } from "./submissions.js";
-import { PolicyStore, RecipeStore } from "./policy.js";
+import { PolicyStore, TableStore } from "./policy.js";
 import { ReportUploadQueue } from "./report-uploads.js";
 import { ApplyQueue } from "./queue.js";
 import { createReaderInjector } from "./readers.js";
@@ -53,9 +53,10 @@ const routeOf = (name) => async () => {
   return conn ? publicRoute(conn, name) : null;
 };
 const policy = new PolicyStore(chrome.storage.local, fetch, routeOf("config"));
-// The published table for a config-driven reader, decoded and checked
-// against its digest; 404 means the bundled table applies. See policy.js.
-const recipes = new RecipeStore(chrome.storage.local, fetch, routeOf("recipe"));
+// The published form table for a system, decoded, checked against its
+// digest and against the table format; 404 means the bundled table applies.
+// See policy.js.
+const tables = new TableStore(chrome.storage.local, fetch, routeOf("table"));
 const injectReader = createReaderInjector(detectors.map((d) => d.name), chrome.scripting);
 // A page whose content script found this worker out of date reloaded the
 // extension (runtime/worker-build.ts). Its detector went with the reload;
@@ -121,7 +122,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     : msg.kind === "submission" ? submissions.handle(msg, sender)
     : msg.kind === "report-pump" ? wakeReportUploads()
     : msg.kind === "policy" ? policy.resolve(msg.adapter)
-    : msg.kind === "recipe" ? recipes.resolve(msg.adapter)
+    : msg.kind === "table" ? tables.resolve(msg.system)
     : msg.kind === "reader-detected" ? injectReader(msg, sender)
     : msg.kind === "instance" ? connection.handle(msg, sender)
     : msg.kind === "pdf" ? pdf(msg)

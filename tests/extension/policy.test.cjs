@@ -8,17 +8,20 @@ const nodeCrypto = require('node:crypto');
 
 // The worker's globals the decoder needs: base64 and digest.
 const context = { URL, atob, TextDecoder, TextEncoder, crypto: globalThis.crypto };
-const { PolicyStore: Store, RecipeStore } = vm.runInNewContext(
-  fs.readFileSync(path.join(__dirname, '../../extension/background/policy.js'), 'utf8').replace(/^export /gm, '') + '; ({ PolicyStore, RecipeStore })',
+// policy.js imports the table format's check; the two run as one script.
+const source = (file) => fs.readFileSync(path.join(__dirname, '../../extension', file), 'utf8')
+  .replace(/^import .*$/gm, '').replace(/^export /gm, '');
+const { PolicyStore: Store, TableStore } = vm.runInNewContext(
+  source('adapters/table-format.js') + source('background/policy.js') + '; ({ PolicyStore, TableStore })',
   context,
 );
 const BASE_URL = 'https://tracker.example/app/api/extension/config';
-const RECIPES_URL = 'https://tracker.example/app/api/extension/recipe';
+const TABLES_URL = 'https://tracker.example/app/api/extension/table';
 // The store resolves its route from the connected instance on every refresh,
 // with the options every request to that instance carries.
 const INIT = { credentials: 'omit', headers: { 'cf-access-client-id': 'id', authorization: 'Bearer token' } };
 const BASE = async () => ({ url: BASE_URL, init: INIT });
-const RECIPES = async () => ({ url: RECIPES_URL, init: INIT });
+const TABLES = async () => ({ url: TABLES_URL, init: INIT });
 
 function storage() {
   const data = {};
@@ -111,7 +114,7 @@ test('max_age 0 permits the fresh operation only, with nothing kept for reuse', 
   assert.equal((await new Store(saved, async () => { throw new Error('offline'); }, BASE, () => 1001).resolve('greenhouse')).ok, false);
 });
 
-// A published recipe the way the API serves it: a manifest naming the chunk
+// A published table the way the API serves it: a manifest naming the chunk
 // chain digest, then each chunk by revision and index.
 function chainDigest(pieces) {
   let digest = Buffer.alloc(32);
@@ -121,7 +124,7 @@ function chainDigest(pieces) {
     const lengthBytes = Buffer.alloc(8);
     lengthBytes.writeBigUInt64BE(BigInt(piece.length));
     digest = nodeCrypto.createHash('sha256').update(Buffer.concat([
-      Buffer.from('recipe-chunk-v2\0'), digest, indexBytes, lengthBytes,
+      Buffer.from('form-table-chunk-v1\0'), digest, indexBytes, lengthBytes,
       nodeCrypto.createHash('sha256').update(piece).digest(),
     ])).digest();
   }
@@ -130,8 +133,8 @@ function chainDigest(pieces) {
 function published(pieces, overrides = {}) {
   const seen = [];
   const manifest = {
-    schema_version: 2, adapter: 'workday', revision: chainDigest(pieces), max_age_seconds: 300,
-    encoding: 'identity-chunks', digest_algorithm: 'chunk-chain-sha256', chunk_count: pieces.length,
+    schema_version: 1, system: 'workable', revision: chainDigest(pieces), max_age_seconds: 300,
+    digest_algorithm: 'chunk-chain-sha256', chunk_count: pieces.length,
     ...overrides,
   };
   const fetchFn = async (url, init) => {
@@ -140,53 +143,56 @@ function published(pieces, overrides = {}) {
     assert.deepEqual(init.headers, INIT.headers);
     const index = new URL(url).searchParams.get('chunk_index');
     if (index === null) return { status: 200, json: async () => manifest };
-    return { status: 200, json: async () => ({ schema_version: 2, adapter: 'workday',
+    assert.equal(new URL(url).searchParams.get('system'), 'workable');
+    return { status: 200, json: async () => ({ schema_version: 1, system: 'workable',
       revision: manifest.revision, index: Number(index), payload: pieces[Number(index)].toString('base64') }) };
   };
   return { fetchFn, seen };
 }
-const table = { name: 'Workday', matches: ['https://*.myworkdayjobs.com/*'], fields: [{ name: 'email', variants: [] }] };
+const table = { system: 'workable', label: 'Workable', pages: ['https://apply.workable.com/*'], facts: [{ fact: 'email', control: 'input[name="email"]' }] };
 const tableBytes = (t = table) => Buffer.from(JSON.stringify(t));
 
-test('a chunked recipe verifies every byte before it is cached', async () => {
+test('a chunked table verifies every byte before it is cached', async () => {
   const raw = tableBytes();
   const { fetchFn, seen } = published([raw.subarray(0, 17), raw.subarray(17)]);
   const saved = storage();
-  const got = await new RecipeStore(saved, fetchFn, RECIPES, () => 1000).resolve('workday');
+  const got = await new TableStore(saved, fetchFn, TABLES, () => 1000).resolve('workable');
   assert.equal(got.ok, true);
-  assert.deepEqual(JSON.parse(JSON.stringify(got.config.recipe)), table);
+  assert.deepEqual(JSON.parse(JSON.stringify(got.config.table)), table);
   assert.equal(seen.length, 3);
-  assert.equal(saved.data['recipe:2:workday'].config.chunks.length, 2);
-  const cached = await new RecipeStore(saved, async () => { throw new Error('offline'); }, RECIPES, () => 2000).resolve('workday');
+  assert.equal(saved.data['table:1:workable'].config.chunks.length, 2);
+  const cached = await new TableStore(saved, async () => { throw new Error('offline'); }, TABLES, () => 2000).resolve('workable');
   assert.equal(cached.cached, true);
-  assert.equal(cached.config.recipe.name, 'Workday');
-  saved.data['recipe:2:workday'].config.chunks[1] = Buffer.from('broken').toString('base64');
-  const corrupt = await new RecipeStore(saved, async () => { throw new Error('offline'); }, RECIPES, () => 3000).resolve('workday');
+  assert.equal(cached.config.table.system, 'workable');
+  saved.data['table:1:workable'].config.chunks[1] = Buffer.from('broken').toString('base64');
+  const corrupt = await new TableStore(saved, async () => { throw new Error('offline'); }, TABLES, () => 3000).resolve('workable');
   assert.equal(corrupt.ok, false);
 });
 
 test('an invalid chunk manifest causes no chunk requests', async () => {
   for (const overrides of [{ chunk_count: 1.5 }, { digest_algorithm: 'raw-sha256' }, { extra: 1 }]) {
     const { fetchFn, seen } = published([tableBytes()], overrides);
-    const result = await new RecipeStore(storage(), fetchFn, RECIPES).resolve('workday');
+    const result = await new TableStore(storage(), fetchFn, TABLES).resolve('workable');
     assert.equal(result.ok, false);
     assert.equal(seen.length, 1);
   }
 });
 
-test('a recipe that does not match its digest, is not this adapter, or is not a table is no recipe', async () => {
+test('a table that does not match its digest, is not this system, or fails the format is no table', async () => {
   const cases = [
     published([tableBytes()], { revision: 'b'.repeat(64) }),
-    published([tableBytes({ ...table, name: 'Lever' })]),
-    published([tableBytes({ ...table, matches: [] })]),
+    published([tableBytes({ ...table, system: 'lever' })]),
+    published([tableBytes({ ...table, pages: [] })]),
+    // A key from a format newer than this build: its reader cannot run it.
+    published([tableBytes({ ...table, later: true })]),
     published([Buffer.from('not json')]),
   ];
   for (const { fetchFn } of cases) {
-    const got = await new RecipeStore(storage(), fetchFn, RECIPES).resolve('workday');
+    const got = await new TableStore(storage(), fetchFn, TABLES).resolve('workable');
     assert.equal(got.ok, false);
     assert.equal(got.reason, 'INVALID_RESPONSE');
   }
-  const none = await new RecipeStore(storage(), responder(404, {}).fetchFn, RECIPES).resolve('workday');
+  const none = await new TableStore(storage(), responder(404, {}).fetchFn, TABLES).resolve('workable');
   assert.equal(none.ok, false);
   assert.equal(none.reason, 'NOT_PUBLISHED');
 });

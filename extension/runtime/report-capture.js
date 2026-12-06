@@ -1,6 +1,6 @@
 import { storePageReport } from "../report-queue.js";
 
-export function createApplicationReportCapture({ reader, fieldContainer, apiField, fillTraces, send, VERSION, BUILD, getFields, getFill, getReviewState, getFilled, getLastError, getPolicy, getRecipeRevision }) {
+export function createApplicationReportCapture({ reader, fieldContainer, apiField, fillTraces, send, VERSION, BUILD, getFields, getFill, getReviewState, getFilled, getLastError, getPolicy, getTableRevision }) {
   // Everything the extension saw, for triage: the fields as read with the
   // markup around each, what the API resolved, what took, the person's note.
   function capture() {
@@ -48,7 +48,7 @@ export function createApplicationReportCapture({ reader, fieldContainer, apiFiel
   async function autoReport(reason) {
     try {
       const pinned = getPolicy() && getPolicy().revision ? getPolicy().revision.slice(0, 12) : "none";
-      await queueReport(`auto: ${reason} [ext ${VERSION} ${reader.host || "unknown"} schema 1 rev ${pinned} recipe ${getRecipeRevision()}]`);
+      await queueReport(`auto: ${reason} [ext ${VERSION} ${reader.host || "unknown"} schema 1 rev ${pinned} table ${getTableRevision()}]`);
     } catch (error) {
       console.warn("Page report could not be queued", error);
     }
