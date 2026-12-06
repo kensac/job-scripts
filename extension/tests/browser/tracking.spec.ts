@@ -70,3 +70,27 @@ test("a new page under the same url offers Autofill again", async ({ page }) => 
   });
   await expect(page.getByText("The form moved to a new page.")).toBeVisible();
 });
+
+// Breezy HR holds every section of its form on one page and shows the next
+// on Continue: the same controls, the filled ones hidden and new ones shown.
+test("a section shown in place of the filled one offers Autofill again", async ({ page }) => {
+  await page.goto("/tests/extension/panel-preview.html?reset=1");
+  await page.evaluate(() => document.getElementById("demo-form")!.insertAdjacentHTML("beforeend", '<section id="next" style="display:none"><label>Phone<input id="phone"></label></section>'));
+  await page.locator("#jt-autofill").click();
+  await expect(page.getByText("Saved to your board. Existing status and application date preserved.", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    for (const label of document.querySelectorAll("#demo-form > label")) (label as HTMLElement).style.display = "none";
+    document.getElementById("next")!.style.display = "";
+  });
+  await expect(page.getByText("The form moved to a new page.")).toBeVisible();
+});
+
+// Breezy HR reads the resume the fill uploads and opens an editor per role it
+// found before the fill reaches the entries: those are the page's, not the
+// person's, so the first fill still fills them.
+test("entries the page added before the first fill are filled, not kept", async ({ page }) => {
+  await page.goto("/tests/extension/panel-preview.html?reset=1&group=1");
+  await page.locator("#jt-autofill").click();
+  await expect(page.getByText("Saved to your board. Existing status and application date preserved.", { exact: true })).toBeVisible();
+  await expect(page.locator("#experience")).toHaveValue("2 entries");
+});

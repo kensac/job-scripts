@@ -227,11 +227,13 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   }, true);
   for (const type of ["beforeinput", "input", "change"]) lifecycle.addEventListener(document, type, protectManualEdit, true);
 
-  // The controls on the page by id or name: it changes when the form moves
-  // to its next page under the same url (Workday), not when the person
-  // types. Recorded after a fill pass; a change with none of the filled
-  // controls left on screen means a page the person moved to by hand, and
-  // the panel offers Autofill for it.
+  // The controls on the page by id or name, and whether each is shown: it
+  // changes when the form moves to its next page under the same url, by
+  // drawing new controls (Workday) or by showing the next section of
+  // controls it already holds (Breezy HR's Continue, 2026-12-06), not when
+  // the person types. Recorded after a fill pass; a change with none of the
+  // filled controls left on screen means a page the person moved to by
+  // hand, and the panel offers Autofill for it.
   const pageSignature = () =>
     // The #jt-apply filter is belt and braces now rather than the mechanism: a
     // document query does not cross a shadow boundary, so the panel's own
@@ -240,7 +242,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     // written for - opening the report box counted as the page changing and
     // reset the flow - and that guarantee should not come to depend on one
     // subtle fact about where the panel is mounted.
-    [...document.querySelectorAll("input, textarea, select")].filter((e) => !e.closest("#jt-apply")).map((e) => e.id || e.name || e.type).join("|");
+    [...document.querySelectorAll("input, textarea, select")].filter((e) => !e.closest("#jt-apply")).map((e) => (e.id || e.name || e.type) + (e.getClientRects().length ? "" : ":hidden")).join("|");
   let filledPageSignature = null;
   const clickLikeAPerson = (el) => {
     for (const t of ["mousedown", "mouseup"]) el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true }));
@@ -340,7 +342,13 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     const current = reader.current(field);
     const previous = filled.get(entry.key);
     if (!explicit && previous?.error && current === previous.value) return false;
-    if (!explicit && (editedByPerson.has(entry.key) || filled.get(entry.key)?.kept || (current && current !== filled.get(entry.key)?.value))) {
+    // Entries the page added since it was read are its reading of the
+    // resume the fill gave it (Breezy HR opens one editor per role it read,
+    // 2026-12-06), not the person's: the group's first fill still adds the
+    // rows it missed and fills the boxes it left blank. The reader keeps
+    // every entry and value already there.
+    const pageAdded = field.kind === "group" && !previous;
+    if (!explicit && (editedByPerson.has(entry.key) || previous?.kept || (current && !pageAdded && current !== previous?.value))) {
       filled.set(entry.key, { ok: !!current, value: current, kept: true });
       return false;
     }

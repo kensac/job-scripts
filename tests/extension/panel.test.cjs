@@ -7,16 +7,25 @@ const source = fs.readFileSync(path.join(__dirname, '../../extension/runtime/app
 
 test('opening a panel report does not look like a new application page', () => {
   const declaration = source.slice(source.indexOf('  const pageSignature ='), source.indexOf('  let filledPageSignature ='));
-  const form = { id: 'education-start', closest: () => null };
-  const note = { id: 'jt-note', closest: () => ({ id: 'jt-apply' }) };
+  const control = (id, shown = true) => ({ id, shown, closest: () => null, getClientRects() { return this.shown ? [{}] : []; } });
+  const form = control('education-start');
+  const note = { ...control('jt-note'), closest: () => ({ id: 'jt-apply' }) };
   let controls = [form];
   const context = { document: { querySelectorAll: () => controls } };
   const signature = vm.runInNewContext(`${declaration}; pageSignature`, context);
   const before = signature();
   controls = [form, note];
   assert.equal(signature(), before);
-  controls = [{ id: 'next-page', closest: () => null }, note];
+  controls = [control('next-page'), note];
   assert.notEqual(signature(), before);
+  // The next section of a form that holds every section (Breezy HR's
+  // Continue) is the same controls, shown and hidden the other way round.
+  const next = control('phone', false);
+  controls = [form, next];
+  const first = signature();
+  form.shown = false;
+  next.shown = true;
+  assert.notEqual(signature(), first);
 });
 
 // panel.js is the panel's DOM, and it runs in whichever frame shows the
