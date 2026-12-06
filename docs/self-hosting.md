@@ -362,3 +362,6 @@ admin workers page can forget it.
 
 The compose file has a marked slot for the web app; until it is filled the
 api is the interface.
+
+To serve it on your own domain over HTTPS, see
+[reverse-proxy.md](reverse-proxy.md).
