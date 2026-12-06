@@ -13,7 +13,11 @@ export async function PUT(
   if (denied) return denied
 
   const { purpose } = await ctx.params
-  const body = (await req.json()) as { model?: string | null; reason?: string }
+  const body = (await req.json()) as {
+    model?: string | null
+    reason?: string
+    acknowledge_cost?: boolean
+  }
   // An explicit null clears the override; undefined is a malformed request and
   // must not be silently treated as a clear.
   if (!('model' in body)) {
@@ -24,7 +28,12 @@ export async function PUT(
   }
   try {
     return NextResponse.json(
-      await setTaskModel(purpose, body.model ?? null, body.reason),
+      await setTaskModel(
+        purpose,
+        body.model ?? null,
+        body.reason,
+        body.acknowledge_cost === true,
+      ),
     )
   } catch (e) {
     return adminErrorResponse(e)
