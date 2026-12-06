@@ -225,7 +225,16 @@ schedule. A new paid path goes through one of the two chokepoints or calls
 `weekly_spend_cap_usd` bounds what `model_calls` records this UTC week with a
 `key_source` other than `byo`: the fleet's sweeps, managed boards and each
 person's work on the shared key. A person's own key is their bill and is not
-counted; their group budget still applies on the shared key.
+counted; their group budget still applies on the shared key. A batch is
+billed from the moment its provider accepts it and reaches `model_calls` only
+when collected, up to a day later, so each accepted batch reserves its
+projected cost (and, for a person, its tokens) on its `ai_batches` row, and the
+cap and the group budget count the ledger plus the reservations still open
+(`api.budget.reservations`). Collection settles a reservation in the
+transaction that writes the batch's calls; the batch poller releases one
+whose task is no longer live, and one past its vendor's completion window
+plus an hour stops counting. Two submissions racing between the check and
+the provider's acceptance can each pass; the window is one upload.
 `api.budget.check_spend_cap` sits at the same two chokepoints: before a batch
 is submitted, with that submission's projected cost, and before a live call
 on the instance's key, read at most every 30 seconds per process so a live

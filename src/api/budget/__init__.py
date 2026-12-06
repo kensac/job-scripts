@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 from api import crypto, db, user_settings
+from api.budget import reservations
 from api.budget.booking import (
     Booking,
     book_live,
@@ -207,12 +208,15 @@ def owner_budget(groups: list[str]) -> tuple[bool, int | None]:
 
 
 def spent_this_week(user_id: int) -> int:
-    """Tokens this person ran on the owner key over the last seven days."""
+    """Tokens this person ran on the owner key over the last seven days, and
+    the tokens their batches still running hold (api.budget.reservations):
+    those are billed already and reach the ledger only when collected."""
     row = db.query_one(
-        "SELECT COALESCE(SUM(total_tokens), 0) AS spent FROM model_calls "
-        "WHERE user_id = %s AND key_source = 'owner' "
-        "AND created_at >= now() - interval '7 days'",
-        (user_id,),
+        "SELECT (SELECT COALESCE(SUM(total_tokens), 0) FROM model_calls "
+        "WHERE user_id = %(user_id)s AND key_source = 'owner' "
+        "AND created_at >= now() - interval '7 days') "
+        f"+ {reservations.person_reserved_sql('user_id')} AS spent",
+        {"user_id": user_id},
     )
     return int(row["spent"]) if row else 0
 

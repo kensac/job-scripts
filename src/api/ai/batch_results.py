@@ -20,6 +20,7 @@ from typing import Any
 
 from api import db, model_calls, queue
 from api.ai import request_snapshots
+from api.budget import reservations
 from core.batch import BatchResult, BatchSpec
 from core.payloads.objects import (
     MAX_CONNECTIONS,
@@ -198,6 +199,15 @@ def checkpoint(
         # Every collected item is paid whatever its consumer later makes of
         # it, so the ledger row is written with its receipt, not by consumers.
         model_calls.record_batch_items(results)
+        # A collected batch's calls are in the ledger now, so its reservation
+        # stops counting in the same transaction (api.budget.reservations).
+        # A batch that ended with nothing to collect is released with them.
+        pending = db.query_one(
+            "SELECT payload->'batch_ids' AS ids FROM tasks WHERE id = %s", (task_id,)
+        )
+        collected = {result.batch_id for result in results if result.batch_id}
+        collected |= {bid for bid in (pending or {}).get("ids") or [] if bid not in unfinished}
+        reservations.settle(sorted(collected))
         queue.merge_payload(
             task_id, {"batch_ids": unfinished, "batch_collection_checkpointed": True}
         )

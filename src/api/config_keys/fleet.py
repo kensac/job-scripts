@@ -82,8 +82,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         value_type=NonNegativeInt,
         help="Weekly cap, in whole dollars, on AI spend paid with this instance's keys: scheduled "
         "work, managed boards and each person's work on the shared key. A person's own key is "
-        "not counted. New requests stop once this UTC week's recorded spend would pass it; "
-        "batches already submitted are still collected. 0 disables the cap, which is how a "
+        "not counted. New requests stop once this UTC week's recorded spend, plus what batches "
+        "still running are projected to cost, would pass it; batches already submitted are "
+        "still collected. 0 disables the cap, which is how a "
         "deliberate backfill runs.",
     ),
     # The shared queue load-balances by availability, so fast workers claim

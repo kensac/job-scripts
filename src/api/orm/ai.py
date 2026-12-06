@@ -208,6 +208,13 @@ class AiBatch(Base):
     __table_args__ = (
         Index("idx_ai_batches_status", "status", "id"),
         Index("idx_ai_batches_task", "task_id"),
+        # The reservations still held, which every cap and budget check sums
+        # (api.budget.reservations). Few at any time, whatever the table holds.
+        Index(
+            "idx_ai_batches_open_reservations",
+            "payer_id",
+            postgresql_where=text("settled_at IS NULL AND reserved_until IS NOT NULL"),
+        ),
         CheckConstraint(
             "payer IN ('fleet', 'user', 'managed_board') "
             "AND (payer = 'fleet') = (payer_id IS NULL)",
@@ -237,6 +244,18 @@ class AiBatch(Base):
     # model's provider was out of credit (api.model_fallback). NULL for a
     # batch on the routed model.
     fallback_from: Mapped[str | None] = mapped_column(Text)
+    # What the batch was projected to cost when it was submitted, held
+    # against the weekly cap and its payer's token budget until its calls
+    # reach the ledger (api.budget.reservations). NULL on a batch submitted
+    # before reservations, which holds nothing.
+    reserved_usd: Mapped[Decimal | None] = mapped_column(Numeric)
+    reserved_tokens: Mapped[int | None] = mapped_column(BigInteger)
+    # When an unsettled reservation stops counting: the vendor's completion
+    # window and a collection grace past submission, so a batch nothing
+    # collects cannot hold spending off forever.
+    reserved_until: Mapped[datetime.datetime | None]
+    # When the reservation was settled by collection or released.
+    settled_at: Mapped[datetime.datetime | None]
 
 
 class BatchObject(Base):

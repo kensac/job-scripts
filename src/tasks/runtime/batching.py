@@ -19,10 +19,18 @@ from api import ai_pause, budget, db, events, model_fallback
 from api.ai import batch_results
 from api.ai.batch_results import consume_result as consume_result
 from api.ai.batch_results import snapshot_specs as snapshot_specs
+from api.budget import reservations
 from api.model_calls import FLEET, Payer
 from api.task_config import configured_model, configured_shape
 from core import providers, routing
-from core.batch import BATCH_CHARS_PER_TOKEN, BatchEventCounts, BatchEventHook, BatchResult
+from core.batch import (
+    BATCH_CHARS_PER_TOKEN,
+    BatchEventCounts,
+    BatchEventHook,
+    BatchResult,
+    BatchSpec,
+    completion_window_seconds,
+)
 from core.fallback import OUTPUT_RESERVED, ProviderExhausted, exhaustion_reason
 from core.payloads.objects import BundleCache
 from core.pricing import estimate_cost_usd
@@ -341,18 +349,20 @@ async def _submit(
 
     Accepted waves are kept whatever happens after them: they are paid for
     and their ids are already in the task payload. A fallback is priced
-    against the weekly spend cap with the accepted waves before it is sent, so
-    a dearer model is held to the same cap. When nothing further can run, the
-    task parks on what was accepted, or fails with the provider's reason.
+    against the weekly spend cap before it is sent, so a dearer model is held
+    to the same cap; the accepted waves already hold their reservations
+    there. When nothing further can run, the task parks on what was
+    accepted, or fails with the provider's reason.
     """
     from core.batch import submit_batches
 
     ids: list[str] = []
     tried = {model}
-    committed = Decimal(0)
     while True:
         try:
-            accepted = await submit_batches(specs, model, effort, max_output_tokens, on_event=hook)
+            accepted = await submit_batches(
+                specs, model, effort, max_output_tokens, on_event=_reserving(hook, model, shape)
+            )
             refused, unsent = None, []
         except ProviderExhausted as exc:
             refused, accepted, unsent = exc, exc.accepted, exc.unsubmitted
@@ -366,8 +376,6 @@ async def _submit(
                 model_fallback.clear(provider)
             if model != primary and purpose:
                 model_fallback.record(purpose, primary, model, sent)
-            if shape is not None:
-                committed += _per_call(shape, model) * sent
         ids += accepted
         if refused is None:
             return ids
@@ -380,7 +388,7 @@ async def _submit(
                 return ids
             raise refused
         try:
-            budget.check_spend_cap(committed + _per_call(shape, choice.model) * len(unsent))
+            budget.check_spend_cap(_projected(unsent, choice.model, shape))
         except budget.SpendCapReached:
             if ids:
                 logger.warning(f"Task {task_id}: fallback to {choice.model} over the spend cap")
@@ -398,20 +406,44 @@ async def _submit(
         hook = batch_event_hook(task_id, purpose or "", model, payer=payer, fallback_from=primary)
 
 
+def _reserving(hook: BatchEventHook, model: str, shape: TaskShape | None) -> BatchEventHook:
+    """`hook`, then, as the provider accepts each batch, the batch's
+    reservation: what `_projected` priced it at, held against the cap and its
+    payer's budget until collection settles it (api.budget.reservations).
+    After `hook`, which writes the batch's row."""
+
+    def on_event(batch_id: str, status: str, counts: BatchEventCounts) -> None:
+        if hook is not None:
+            hook(batch_id, status, counts)
+        if specs := counts.get("specs"):
+            usd, tokens = _projection(specs, model, shape)
+            reservations.reserve(batch_id, usd, tokens, completion_window_seconds(batch_id))
+
+    return on_event
+
+
 def _projected(specs: list, model: str, shape: TaskShape | None) -> Decimal:
-    """What a submission is expected to cost. A shape prices its declared
-    prompt and its whole output limit. Work without one, or whose output
-    limit is a reservation (core.fallback.OUTPUT_RESERVED: a person's filter
-    and a managed board, whose shape is there only to choose a fallback), is
-    priced on its prompts alone, measured from the requests."""
+    """What a submission is expected to cost (`_projection`)."""
+    return _projection(specs, model, shape)[0]
+
+
+def _projection(specs: list[BatchSpec], model: str, shape: TaskShape | None) -> tuple[Decimal, int]:
+    """What a submission is expected to cost, and the tokens it is expected
+    to use. A shape prices its declared prompt and its whole output limit.
+    Work without one, or whose output limit is a reservation
+    (core.fallback.OUTPUT_RESERVED: a person's filter and a managed board,
+    whose shape is there only to choose a fallback), is priced on its prompts
+    alone, measured from the requests, one request at a time because a
+    prompt's length picks its price tier."""
     if shape is not None and shape.purpose not in OUTPUT_RESERVED:
-        return _per_call(shape, model) * len(specs)
-    total = Decimal(0)
+        per_request = shape.est_prompt_tokens + shape.max_output_tokens
+        return _per_call(shape, model) * len(specs), per_request * len(specs)
+    usd, tokens = Decimal(0), 0
     for spec in specs:
-        chars = len(spec.instructions) + len(spec.input)
-        cost = estimate_cost_usd(model, chars // BATCH_CHARS_PER_TOKEN, 0, batched=True)
-        total += cost or Decimal(0)
-    return total
+        prompt = (len(spec.instructions) + len(spec.input)) // BATCH_CHARS_PER_TOKEN
+        usd += estimate_cost_usd(model, prompt, 0, batched=True) or Decimal(0)
+        tokens += prompt
+    return usd, tokens
 
 
 def _per_call(shape: TaskShape | None, model: str) -> Decimal:

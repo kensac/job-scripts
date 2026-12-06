@@ -14321,6 +14321,8 @@ export interface components {
             enabled: boolean;
             /** Spent Usd */
             spent_usd: number;
+            /** Reserved Usd */
+            reserved_usd: number;
             /** Cap Usd */
             cap_usd: number;
             /** Headroom Usd */

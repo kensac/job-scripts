@@ -79,7 +79,7 @@ export function SpendView({ data }: { data: AdminSpend }) {
             value={fmtCost(data.spend_cap.headroom_usd ?? 0)}
             caption={
               <Hint
-                text={`${fmtCost(data.spend_cap.spent_usd)} spent this week against a ${fmtCost(data.spend_cap.cap_usd)} cap.${data.spend_cap.scope ? ` A cap on ${data.spend_cap.scope}, not on the bill.` : ''}${data.spend_cap.excludes ? ` It excludes ${data.spend_cap.excludes}.` : ''}`}
+                text={`${fmtCost(data.spend_cap.spent_usd)} spent this week${data.spend_cap.reserved_usd ? ` and ${fmtCost(data.spend_cap.reserved_usd)} held by batches still running` : ''} against a ${fmtCost(data.spend_cap.cap_usd)} cap.${data.spend_cap.scope ? ` A cap on ${data.spend_cap.scope}, not on the bill.` : ''}${data.spend_cap.excludes ? ` It excludes ${data.spend_cap.excludes}.` : ''}`}
               >
                 of this week&rsquo;s {fmtCost(data.spend_cap.cap_usd)}
               </Hint>

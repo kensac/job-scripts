@@ -96,6 +96,10 @@ export function SpendPanel({
   failed: boolean
 }) {
   const budget = spend?.spend_cap
+  // Batches still running hold their projected cost against the cap until
+  // they are collected, so the meter fills with both.
+  const reserved = budget?.reserved_usd ?? 0
+  const committed = (budget?.spent_usd ?? 0) + reserved
   return (
     <Panel>
       <PanelHead
@@ -122,14 +126,20 @@ export function SpendPanel({
             <>
               <Meter
                 label="Spend this week"
-                value={budget.spent_usd}
+                value={committed}
                 max={budget.cap_usd}
-                right={`${fmtCost(budget.spent_usd)} of ${fmtCost(budget.cap_usd)}`}
-                tone={budget.spent_usd >= budget.cap_usd ? 'danger' : 'neutral'}
+                right={
+                  reserved > 0
+                    ? `${fmtCost(budget.spent_usd)} spent and ${fmtCost(reserved)} held of ${fmtCost(budget.cap_usd)}`
+                    : `${fmtCost(budget.spent_usd)} of ${fmtCost(budget.cap_usd)}`
+                }
+                tone={committed >= budget.cap_usd ? 'danger' : 'neutral'}
               />
               <p className="mt-1.5 text-xs text-[var(--x-slate)]">
                 The cap is {fmtCost(budget.cap_usd)} a week. New AI work on the
                 instance&apos;s keys stops at it.
+                {reserved > 0 &&
+                  ` Batches still running hold ${fmtCost(reserved)} of it until they are collected.`}
                 {budget.scope && ` It counts ${budget.scope}`}
                 {budget.excludes && `, not ${budget.excludes}`}
                 {budget.scope && '.'}

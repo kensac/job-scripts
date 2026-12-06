@@ -25,6 +25,9 @@ class BatchEventCounts(TypedDict, total=False):
     completed: int
     failed: int
     est_tokens: int
+    # The requests a batch was accepted with, sent once on submission, so a
+    # hook can price what the provider now bills (tasks.runtime.batching).
+    specs: list[BatchSpec]
 
 
 BatchEventHook = Callable[[str, str, BatchEventCounts], None] | None
@@ -59,7 +62,7 @@ def emit_submitted(
     if on_event is None:
         return
     est = sum(_estimate_tokens(spec, max_output_tokens) for spec in specs)
-    _notify(on_event, batch_id, status, {"est_tokens": est, "requests": len(specs)})
+    _notify(on_event, batch_id, status, {"est_tokens": est, "requests": len(specs), "specs": specs})
 
 
 def _emit(on_event: BatchEventHook, batch: Batch) -> None:

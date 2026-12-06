@@ -210,10 +210,15 @@ export default function DashboardPage() {
               label="Spend, week"
               href="/admin/spend"
               value={budget ? fmtCost(budget.spent_usd) : ''}
-              danger={!!budget?.enabled && budget.spent_usd >= budget.cap_usd}
+              danger={
+                !!budget?.enabled &&
+                budget.spent_usd + (budget.reserved_usd ?? 0) >= budget.cap_usd
+              }
               caption={
                 budget?.enabled
-                  ? `of a ${fmtCost(budget.cap_usd)} weekly cap`
+                  ? budget.reserved_usd
+                    ? `${fmtCost(budget.reserved_usd)} more held by running batches, of a ${fmtCost(budget.cap_usd)} weekly cap`
+                    : `of a ${fmtCost(budget.cap_usd)} weekly cap`
                   : 'no weekly spend cap set'
               }
             />
