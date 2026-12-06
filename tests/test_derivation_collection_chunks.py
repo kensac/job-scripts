@@ -1,7 +1,7 @@
 """Derivations store collected results a chunk at a time.
 
 Per result, a derivation's collection was a transaction, a page check and a
-store of its own: classify_locations wrote 535 ms a result on gcp-vps in the
+store of its own: classify_locations wrote 535 ms a result on a remote worker in the
 week to 2026-12-02. The chunked form must store exactly what the per-result
 form stores; the per-result form stays as the fallback for a chunk that
 fails, and serves as the oracle here.

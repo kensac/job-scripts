@@ -111,7 +111,7 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     every worker runs this on EVERY poll, and #483 (2026-09-09) replaced it
     with one locked transaction per active source (FOR UPDATE on the source
     row plus four round trips), 389 of them a poll. Beside the database that
-    took a second; on oci, transmission, desktop and gcp-vps at 100 to
+    took a second; on the four workers at 100 to
     200 ms a round trip it took minutes, the loop began the next poll's
     pass as soon as it finished, and four of six workers never reached
     worker_status or a claim again, with healthy containers and clean

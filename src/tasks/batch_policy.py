@@ -42,7 +42,7 @@ def transport(task_id: int, cfg: ai.AIConfig) -> str:
     "live" on a person's own key.
 
     A person who brought their own key was promised no cap and their own
-    bill (Kanishk, 2026-09-08), and the persisted batch collector only holds
+    bill (2026-09-08), and the persisted batch collector only holds
     the server's keys, so their hourly sweep runs live, billed to them,
     rather than not at all. Refusing with BATCH_UNSUPPORTED is reserved for
     the shared key, where a live fallback would spend the shared budget at

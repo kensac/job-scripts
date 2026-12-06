@@ -215,7 +215,7 @@ def _store_result(result: BatchResult, context: dict[str, Any], parsed: Requirem
 # Off by config (requirements_extraction_enabled): the extraction has one
 # consumer, the market table, and measured on 2026-09-07 its deployed arm
 # named a seniority for 5 of 92 postings the reference named one for and
-# shared a third of the skills. Kanishk chose to stop paying for it rather
+# shared a third of the skills. The maintainer chose to stop paying for it rather
 # than pay more for it.
 REQUIREMENTS = Derivation(
     kind="extract_requirements",

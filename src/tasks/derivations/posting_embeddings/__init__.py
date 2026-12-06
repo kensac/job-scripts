@@ -160,7 +160,7 @@ def run(task_id: int, endpoint: Endpoint) -> RunCounts:
     stop = threading.Event()
     # Stripping text and building profiles are pure Python over text, and in
     # the worker's interpreter they held the lock the request threads need:
-    # profiled on hetzner (2026-11-26), preparing took 44% of the worker's
+    # profiled on a GPU worker (2026-11-26), preparing took 44% of the worker's
     # samples, request threads waited on it, and four GPUs ran under a third
     # busy. A child process does that work (core.derivations.text_process);
     # pickling the text to it and back, reading pages and hashing stay here.

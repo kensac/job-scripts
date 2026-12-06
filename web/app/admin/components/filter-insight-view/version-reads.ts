@@ -65,8 +65,8 @@ export function topReasons(
  * The one sentence a row is for: what this filter does with what it sees.
  * A ledger of counts made the reader do this arithmetic per row; the
  * sentence does it once, in words, so a filter that rejects nine in ten
- * for seniority reads as exactly that at a glance (Kanishk: the page as
- * it was gave no reason to open it).
+ * for seniority reads as exactly that at a glance (the page as it was
+ * gave no reason to open it).
  */
 export function readOf(v: PromptVersionInsight): string {
   const t = v.totals

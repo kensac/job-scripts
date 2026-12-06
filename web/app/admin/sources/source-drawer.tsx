@@ -136,7 +136,7 @@ export function SourceDrawer({
     setScreenedOpen(false)
     setScreenedFailed(false)
     // What the saved pattern is costing, judged server-side against every
-    // title the board has listed. Kanishk's suspicion, measured: patterns
+    // title the board has listed. The suspicion, measured: patterns
     // admit 6,546 of 69,912 fetched across the company boards.
     const judge = (pattern: string) =>
       op({ op: 'pattern_preview', name: src?.name, title_pattern: pattern })

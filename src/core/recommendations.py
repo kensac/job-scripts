@@ -70,7 +70,7 @@ class JobIdentity:
     share the page they are scraped from (Google's careers site embeds its
     navigation and a list of other openings with every posting; an Eightfold
     board, its theme as JSON), so two of its roles reach 0.97 while a true
-    copy reaches 0.922. On user 1's ranking (2026-11-29), 1,174 of the 2,035
+    copy reaches 0.922. On one person's ranking (2026-11-29), 1,174 of the 2,035
     postings folded on text alone had a title other than the row they were
     folded into: Google's Software Engineer, Knowledge Catalog for AI held 29
     roles of 26 titles, among them security, privacy and data engineers. A

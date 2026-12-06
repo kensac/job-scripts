@@ -262,8 +262,8 @@ def _record_chunk(task_id: int, results: list[BatchResult]) -> None:
     """Write a chunk's verdicts and receipts in one transaction.
 
     Per result this was about thirteen round trips, which at the ~110 ms
-    between optiplex or oci and the database wrote 43 results a minute: 3,381
-    took 80 minutes on 2026-12-01, where hetzner beside the database took one.
+    between a remote worker and the database wrote 43 results a minute: 3,381
+    took 80 minutes on 2026-12-01, where a worker beside the database took one.
     A chunk reads what is settled once, writes its verdicts in one statement
     and acknowledges its receipts in one more. Metrics count after commit."""
     with batch_results.consume_results(task_id, results) as receipts:

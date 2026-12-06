@@ -218,7 +218,7 @@ async def test_a_persons_own_key_keeps_scheduled_runs_live(setup, f, monkeypatch
     """A person on their own key was promised no cap and their own bill, and
     the batch collector holds only the server's key, so their scheduled sweep
     runs live, billed to them, instead of stopping with BATCH_UNSUPPORTED
-    (Kanishk, 2026-09-09)."""
+    (2026-09-09)."""
     _uid, cfg, _flt, _job, _parent, payload = setup
     cfg.key_source = "user"
     live_calls = []

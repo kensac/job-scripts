@@ -182,7 +182,7 @@ def decided_custom_urls(
 
     One statement for the whole candidate list, never one per candidate. The
     per-candidate form cost three round trips each (BEGIN, the read, COMMIT):
-    task 5834132 asked it 23,394 times from the `oci` worker at ~103 ms a trip,
+    task 5834132 asked it 23,394 times from a worker ~103 ms a trip away,
     about two hours, against a minute or two beside the database
     (pg_stat_activity, 2026-10-04).
 
