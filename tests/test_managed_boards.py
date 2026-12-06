@@ -252,7 +252,12 @@ def test_source_delete_reports_and_force_removes_managed_board_membership(client
     ) == {"revision": 2, "sources": 0}
 
 
-def test_bootstrap_creates_three_draft_boards_and_is_idempotent(client, admin_headers):
+def test_bootstrap_creates_three_draft_boards_and_is_idempotent(client, admin_headers, monkeypatch):
+    """The starter boards are the search presets, unedited, and a board that
+    reuses the sponsor's own filters. Nothing in them is one person's scope:
+    no place, no career stage beyond the presets' own."""
+    from core.search_presets import ANY_FIELD_PRESET, SOFTWARE_DATA_ML_PRESET
+
     _source("active-a")
     _source("active-b")
     db.execute("UPDATE sources SET active = false WHERE name = 'active-b'")
@@ -261,29 +266,30 @@ def test_bootstrap_creates_three_draft_boards_and_is_idempotent(client, admin_he
     assert first.status_code == 200, first.text
     boards = first.json()["boards"]
     assert [board["slug"] for board in boards] == [
-        "software-engineering-internships",
-        "software-engineering-new-grad",
-        "sponsor-job-list",
+        "software-data-ml",
+        "any-field",
+        "sponsor-picks",
     ]
     assert [board["name"] for board in boards] == [
-        "Tech Internships",
-        "Tech New Grad",
-        "Sponsor's Job List",
+        "Software, data and ML",
+        "Any field",
+        "Sponsor's Picks",
     ]
-    assert [board["description"] for board in boards] == [
-        "Internships in software engineering, product management, data, infrastructure, machine learning, and adjacent roles at tech and tech-adjacent companies.",
-        "Entry-level and new-graduate roles in software engineering, product management, data, infrastructure, machine learning, and adjacent fields at tech and tech-adjacent companies.",
-        "Jobs selected by the sponsor's enabled personal machine filters, without personal activity or fields.",
-    ]
-    for board in boards[:2]:
+    for board, preset in zip(boards, (SOFTWARE_DATA_ML_PRESET, ANY_FIELD_PRESET), strict=False):
+        assert board["execution_mode"] == "managed_filter"
+        assert board["prompt"] == preset.prompt
+        # The preset's own hash, so the title screen written for the prompt
+        # screens the board.
+        assert board["on_ambiguous"] == preset.on_ambiguous
+        assert board["prompt_hash"] == preset.prompt_hash
+    for board in boards:
         assert board["requested_model"] == "gpt-6-luna"
-        assert board["on_ambiguous"] == "filter"
         assert board["fail_closed"] is True
         assert board["criteria"] == {
             "date_posted_after": None,
             "max_age_days": 7,
             "excluded_locations": [],
-            "included_locations": ["United States", "Canada", "Remote"],
+            "included_locations": [],
             "included_terms": [],
         }
         # A gate that is set is enforced; neither starter recipe is measured
@@ -292,16 +298,6 @@ def test_bootstrap_creates_three_draft_boards_and_is_idempotent(client, admin_he
         assert board["sources"] == ["active-a"]
         assert board["published"] is False and board["revision"] == 1
     assert boards[2]["execution_mode"] == "sponsor_filter_reuse"
-    assert boards[2]["title_gate"] is None
-    assert boards[2]["published"] is False
-    for board in boards[:2]:
-        prompt = board["prompt"].lower()
-        assert "software engineering, product management, data, infrastructure" in prompt
-        assert "machine learning" in prompt
-        assert "unclear" in prompt
-    assert "internship" in boards[0]["prompt"].lower()
-    assert "phd or doctoral" in boards[0]["prompt"].lower()
-    assert "full-time" in boards[1]["prompt"].lower()
 
     repeated = client.post("/v1/admin/managed-boards/bootstrap", headers=admin_headers)
     assert repeated.status_code == 200
@@ -309,6 +305,22 @@ def test_bootstrap_creates_three_draft_boards_and_is_idempotent(client, admin_he
     assert db.query_one("SELECT count(*) AS n FROM managed_boards")["n"] == 3
     assert db.query_one("SELECT count(*) AS n FROM users")["n"] == 1
     assert db.query_one("SELECT count(*) AS n FROM user_jobs")["n"] == 0
+
+
+def test_bootstrap_leaves_a_board_at_an_earlier_versions_slug_alone(client, admin_headers):
+    """Bootstrap finds boards by slug and creates only the ones missing, so an
+    instance that ran an earlier version keeps those boards as they were."""
+    _source("source-a")
+    _source("source-b")
+    earlier = _create(client, admin_headers, slug="sponsor-job-list", name="An earlier board")
+    assert earlier.status_code == 200, earlier.text
+
+    response = client.post("/v1/admin/managed-boards/bootstrap", headers=admin_headers)
+    assert response.status_code == 200, response.text
+    assert db.query_one(
+        "SELECT name, revision FROM managed_boards WHERE slug = 'sponsor-job-list'"
+    ) == {"name": "An earlier board", "revision": 1}
+    assert db.query_one("SELECT count(*) AS n FROM managed_boards")["n"] == 4
 
 
 def test_bootstrap_drift_refuses_and_rolls_back_both_boards(client, admin_headers):

@@ -2843,7 +2843,9 @@ export interface paths {
         put?: never;
         /**
          * Bootstrap Managed Boards
-         * @description Create the versioned starter boards as drafts for this sponsor.
+         * @description Create the versioned starter boards as drafts for this sponsor. A board
+         *     is found by its slug: one that exists is returned as it is when it is still
+         *     the untouched draft, and refused as drift otherwise, never rewritten.
          */
         post: operations["bootstrap_managed_boards_v1_admin_managed_boards_bootstrap_post"];
         delete?: never;

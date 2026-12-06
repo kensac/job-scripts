@@ -99,7 +99,7 @@ def test_sponsor_budget_reserves_across_managed_boards(client, admin_headers, f,
         budget, "owner_budget", lambda groups: (True, first.json()["reserved_tokens"])
     )
     listed = client.get("/v1/admin/managed-boards", headers=admin_headers).json()["boards"]
-    (second_board,) = [b for b in listed if b["slug"] == "software-engineering-new-grad"]
+    (second_board,) = [b for b in listed if b["slug"] == "any-field"]
     refused = client.post(
         f"/v1/admin/managed-boards/{second_board['id']}/run", headers=admin_headers
     )
