@@ -231,9 +231,14 @@ jobs:
       # names, the labels merge-queue.yml filters by) before every run, and a
       # failure there stops the queue for everything. Run the same check, at
       # the commit merge-queue.yml pins, on the pull request that would break it.
+      # Its command and reconcile jobs pin the same commit, so there is one.
       - name: Merge queue wiring
         run: |
-          pin=$(grep -oP 'kensac/merge-queue@\K[0-9a-f]{40}' .github/workflows/merge-queue.yml)
+          pin=$(grep -oP 'kensac/merge-queue@\K[0-9a-f]{40}' .github/workflows/merge-queue.yml | sort -u)
+          if [ "$(grep -c . <<<"$pin")" -ne 1 ]; then
+            echo "::error::merge-queue.yml must pin one kensac/merge-queue commit in every job (found: ${pin//$'\n'/, })"
+            exit 1
+          fi
           git clone --quiet --filter=blob:none https://github.com/kensac/merge-queue "$RUNNER_TEMP/merge-queue"
           git -C "$RUNNER_TEMP/merge-queue" checkout --quiet "$pin"
           GITHUB_WORKFLOW_REF="$GITHUB_REPOSITORY/.github/workflows/merge-queue.yml@ci" \
