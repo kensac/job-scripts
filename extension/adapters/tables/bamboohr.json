@@ -1,0 +1,126 @@
+{
+  "system": "bamboohr",
+  "label": "BambooHR",
+  "pages": [
+    "https://*.bamboohr.com/careers/*"
+  ],
+  "form": "#job-application-form",
+  "open": "button[data-bi-id=\"careers-site-apply-button\"]",
+  "facts": [
+    {
+      "fact": "first_name",
+      "control": "#firstName"
+    },
+    {
+      "fact": "last_name",
+      "control": "#lastName"
+    },
+    {
+      "fact": "email",
+      "control": "#email"
+    },
+    {
+      "fact": "phone",
+      "control": "#phone"
+    },
+    {
+      "fact": "address",
+      "control": "input[name=\"streetAddress.value\"]"
+    },
+    {
+      "fact": "city",
+      "control": "input[name=\"city.value\"]"
+    },
+    {
+      "fact": "state",
+      "control": ".fab-Select:has(select[name=\"state.value\"]) button.fab-SelectToggle",
+      "picker": {
+        "option": ".fab-MenuList[role=\"listbox\"] [role=\"option\"]",
+        "empty": ".fab-SelectToggle__placeholder",
+        "keyboard": true
+      }
+    },
+    {
+      "fact": "postal_code",
+      "control": "input[name=\"zip.value\"]"
+    },
+    {
+      "fact": "country",
+      "control": ".fab-Select:has(select[name=\"countryId.value\"]) button.fab-SelectToggle",
+      "picker": {
+        "option": ".fab-MenuList[role=\"listbox\"] [role=\"option\"]",
+        "empty": ".fab-SelectToggle__placeholder",
+        "keyboard": true
+      }
+    },
+    {
+      "fact": "resume",
+      "control": "[data-fabric-component=\"FileUpload\"]:has(input[name=\"resumeFileId\"]) input[type=\"file\"]",
+      "shown": "[data-fabric-component=\"FileUpload\"]:has(input[name=\"resumeFileId\"]) [data-fabric-component=\"FileUploadList\"]"
+    },
+    {
+      "fact": "desired_salary",
+      "control": "#desiredPay"
+    },
+    {
+      "fact": "website",
+      "control": "#websiteUrl"
+    },
+    {
+      "fact": "linkedin",
+      "control": "#linkedinUrl"
+    },
+    {
+      "fact": "school",
+      "control": "#educationInstitutionName"
+    },
+    {
+      "fact": "gender",
+      "control": ".fab-Select:has(select[name=\"genderId\"]) button.fab-SelectToggle",
+      "picker": {
+        "option": ".fab-MenuList[role=\"listbox\"] [role=\"option\"]",
+        "empty": ".fab-SelectToggle__placeholder",
+        "keyboard": true
+      }
+    },
+    {
+      "fact": "ethnicity",
+      "control": ".fab-Select:has(select[name=\"ethnicityId\"]) button.fab-SelectToggle",
+      "picker": {
+        "option": ".fab-MenuList[role=\"listbox\"] [role=\"option\"]",
+        "empty": ".fab-SelectToggle__placeholder",
+        "keyboard": true
+      }
+    },
+    {
+      "fact": "veteran",
+      "choices": "fieldset[data-fabric-component=\"RadioGroup\"]:has(input#veteran) input[type=\"radio\"]"
+    }
+  ],
+  "questions": [
+    {
+      "box": "[data-fabric-component=\"TextField InputWrapper\"], [data-fabric-component=\"TextArea InputWrapper\"]",
+      "label": "label",
+      "control": "input[type=\"text\"], textarea:not([aria-hidden=\"true\"])",
+      "required": "label > span[aria-hidden=\"true\"]"
+    },
+    {
+      "box": "fieldset[data-fabric-component=\"RadioGroup\"]",
+      "label": "legend label",
+      "choices": "input[type=\"radio\"]",
+      "required": "legend label > span[aria-hidden=\"true\"]"
+    },
+    {
+      "box": "[data-fabric-component=\"SelectField InputWrapper\"]",
+      "label": "label",
+      "control": "button.fab-SelectToggle",
+      "picker": {
+        "option": ".fab-MenuList[role=\"listbox\"] [role=\"option\"]",
+        "empty": ".fab-SelectToggle__placeholder",
+        "keyboard": true
+      },
+      "required": "label > span[aria-hidden=\"true\"]"
+    }
+  ],
+  "submit": "button[type=\"submit\"][form=\"job-application-form\"]"
+}

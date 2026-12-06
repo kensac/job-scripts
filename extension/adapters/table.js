@@ -16,6 +16,9 @@ const ENTRY_WAIT_MS = 5000;
 const PICKER_WAIT_MS = 3000;
 // How long a searching list's options hold still before one is clicked.
 const SETTLE_MS = 400;
+// Enter presses for a list that opens only from the keyboard: BambooHR's
+// takes two on a freshly drawn page (2026-12-06).
+const KEYBOARD_PRESSES = 2;
 // How often, and how far apart, an option is brought under the pointer.
 const PRESS_TRIES = 5;
 const PRESS_RETRY_MS = 150;
@@ -288,6 +291,8 @@ export function createTableAdapter(bundled, context) {
   // the visitor is, 2026-12-05): that is not the person's answer, so the
   // choice counts as a value only once a fill has made it.
   const pickedByFill = new WeakSet();
+  // A picker button's text as the page first drew it.
+  const drawn = new WeakMap();
   // A question's own options, when the table's option selector also finds
   // other questions' lists (SmartRecruiters keeps each list in its own
   // question's shadow tree); options elsewhere (a list drawn at the end of
@@ -360,6 +365,15 @@ export function createTableAdapter(bundled, context) {
     let options = [];
     if (!picker.search) {
       click(el);
+      // A list the table says opens only from the keyboard (BambooHR's,
+      // whose button takes no click but a person's, 2026-12-05) opens on
+      // Enter, as for a person who tabbed to it. On a freshly drawn page
+      // BambooHR's first Enter only readies the list and the second opens
+      // it (measured 2026-12-06), so it is pressed again while nothing shows.
+      for (let presses = 0; picker.keyboard && presses < KEYBOARD_PRESSES && !(await until(operation, () => shown().length > 0, SETTLE_MS)); presses++) {
+        el.focus?.();
+        el.dispatchEvent(new KeyboardEvent("keydown", { ...events, key: "Enter", code: "Enter", keyCode: 13, which: 13 }));
+      }
       options = await offered();
     }
     for (const want of wants) {
@@ -450,6 +464,12 @@ export function createTableAdapter(bundled, context) {
         continue;
       }
       const el = selectFirst(spec.control, scope, spec.fact === "resume");
+      // A file the page took and lists in place of its input (BambooHR) is
+      // still the fact's, read from where the page lists it.
+      if (!el && spec.shown && textOf(selectFirst(spec.shown, document))) {
+        out.push({ key: keyFor(), label: spec.fact === "resume" ? "Resume" : spec.fact.replace(/_/g, " "), kind: "file", required: false, options: [], fact: spec.fact, _el: null, _control: spec.control, _picker: null, _shown: spec.shown });
+        continue;
+      }
       if (!el) continue;
       const key = keyFor();
       const kind = spec.picker ? "select" : controlKind(el, spec.fact);
@@ -457,6 +477,7 @@ export function createTableAdapter(bundled, context) {
       // ("Choose a file or drop it here", SmartRecruiters): the table says
       // what it takes, so the field says so too.
       const label = spec.fact === "resume" ? "Resume" : labelOf(el) || spec.fact.replace(/_/g, " ");
+      if (spec.picker?.empty && !drawn.has(el)) drawn.set(el, textOf(el));
       out.push({ key, label, kind, required: required(el), options: el.tagName === "SELECT" ? [...el.options].map((o) => clean(o.text)).filter(Boolean) : [], fact: spec.fact, _el: el, _control: spec.control, _picker: spec.picker || null, _shown: spec.shown || null, _busy: spec.busy || null });
     }
     for (const spec of table.entries || []) {
@@ -487,11 +508,18 @@ export function createTableAdapter(bundled, context) {
         const choices = spec.choices ? selectAll(spec.choices, box) : [];
         const anchor = el || choices[0];
         if (!anchor || taken.has(anchor)) continue;
-        const label = clean(textOf(selectFirst(spec.label, box, true)));
+        // Without the page's required mark when the label holds it
+        // (BambooHR's " *"): the question is its words.
+        const labelEl = selectFirst(spec.label, box, true);
+        const mark = spec.required && labelEl ? selectFirst(spec.required, labelEl, true) : null;
+        const whole = textOf(labelEl);
+        const marked = textOf(mark);
+        const label = clean(marked && whole.endsWith(marked) ? whole.slice(0, -marked.length) : whole);
         if (!label) continue;
         taken.add(anchor);
         let kind = el ? controlKind(el) : choices[0].type === "checkbox" && choices.length > 1 ? "multiselect" : "select";
         if (spec.picker && el) kind = "select";
+        if (spec.picker?.empty && el && !drawn.has(el)) drawn.set(el, textOf(el));
         out.push({
           key: el?.name || el?.id || choices[0]?.name || `label:${label}`,
           label,
@@ -667,12 +695,14 @@ export function createTableAdapter(bundled, context) {
       return n ? `${n} entries` : "";
     }
     if (field._choices?.length && !field._el) return field._choices.filter((c) => isOn(c.el)).map((c) => c.text).join(" | ");
-    const el = live(field);
-    if (!el || !el.isConnected) return "";
+    // Where the page lists what the control took, even once the control is
+    // gone (BambooHR swaps its file input for the file's name, 2026-12-05).
     if (field._shown) {
       const shown = textOf(selectFirst(field._shown, document));
       if (shown) return shown;
     }
+    const el = live(field);
+    if (!el || !el.isConnected) return "";
     if (el.type === "file") return el.files?.[0]?.name || uploaded.get(el) || "";
     if (el.tagName === "SELECT") {
       const option = el.selectedOptions[0];
@@ -685,7 +715,12 @@ export function createTableAdapter(bundled, context) {
       const picked = pickedByFill.has(el) && chosenOption(field);
       return picked ? optionLabel(field._picker, picked) : "";
     }
-    // A picker opened from a button shows its choice as the button's text.
+    // A picker opened from a button shows its choice as the button's text,
+    // or its placeholder while nothing is picked.
+    if (field._picker?.empty && selectFirst(field._picker.empty, el, true)) return "";
+    // A choice the page drew the button with (BambooHR presets Country) is
+    // the page's, not the person's, until a fill or the person changes it.
+    if (field._picker?.empty && !pickedByFill.has(el) && textOf(el) === drawn.get(el)) return "";
     if (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA") return textOf(el);
     return el.value || "";
   }
