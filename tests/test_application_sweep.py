@@ -4,6 +4,7 @@ is there when the posting is opened."""
 
 from __future__ import annotations
 
+import datetime
 import json
 from types import SimpleNamespace
 
@@ -11,6 +12,7 @@ import pytest
 
 from api import db
 from api.board import visibility
+from api.worker_lifecycle import scheduling
 from core.fetching import forms
 from tasks import application as drafts
 from tests.application_support import GREENHOUSE, use_owner_config
@@ -161,9 +163,23 @@ async def test_a_busy_host_is_skipped_this_cycle_not_waited_on(
     assert "forms: 0 read, 1 host busy" in task["progress"]["label"]
 
 
-def test_the_cycle_queues_a_sweep_for_each_person_with_a_resume(client, user_headers, f):
+class _MidCycle(datetime.datetime):
+    """A clock inside one cycle, so two scheduling passes in this test share
+    its label however close the wall clock is to the hour."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 9, 9, 12, 30, tzinfo=datetime.UTC)
+
+
+def test_the_cycle_queues_a_sweep_for_each_person_with_a_resume(
+    client, user_headers, f, monkeypatch
+):
     from api import worker
 
+    monkeypatch.setattr(
+        scheduling, "datetime", SimpleNamespace(datetime=_MidCycle, UTC=datetime.UTC)
+    )
     uid = user_id_for_subject("test-user")
     create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
     f.make_user(sub="no-resume")
