@@ -1,0 +1,35 @@
+{
+  "totalCount": 3,
+  "jobs": [
+    {
+      "data": {
+        "slug": "e2e-software-engineer-1",
+        "title": "Software Engineer I",
+        "hiring_organization": "Example Robotics",
+        "full_location": "Austin, TX, United States",
+        "posted_date": "__NOW__",
+        "description": "<p>Fixture posting e2e-software-engineer-1.</p><p>Example Robotics builds warehouse robots. As a Software Engineer I you will write Python services that plan robot routes, review code with your team, and help run the systems you build.</p><p>You have a degree in computer science or equivalent experience, and you have written and tested software in Python or another language.</p>"
+      }
+    },
+    {
+      "data": {
+        "slug": "e2e-data-engineer",
+        "title": "Data Engineer, New Grad",
+        "hiring_organization": "Example Robotics",
+        "full_location": "Remote, United States",
+        "posted_date": "__NOW__",
+        "description": "<p>Fixture posting e2e-data-engineer.</p><p>You will build the pipelines that carry sensor data from robots in the field into the warehouse our analysts query, and keep them correct and fast.</p><p>You know SQL and one programming language, and you are curious about how data moves between systems.</p>"
+      }
+    },
+    {
+      "data": {
+        "slug": "e2e-site-reliability",
+        "title": "Site Reliability Engineer",
+        "hiring_organization": "Example Robotics",
+        "full_location": "Seattle, WA, United States",
+        "posted_date": "__NOW__",
+        "description": "<p>Fixture posting e2e-site-reliability.</p><p>You will keep the fleet's control plane running: deploys, monitoring, incident response and the automation that makes each of them boring.</p><p>You have run Linux services in production and written tooling to look after them.</p>"
+      }
+    }
+  ]
+}

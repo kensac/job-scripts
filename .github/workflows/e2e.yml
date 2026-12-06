@@ -1,0 +1,58 @@
+name: E2E
+
+# The compose install end to end (e2e/run.sh): the image built from this
+# commit, run by docker-compose.yml with e2e/compose.yml over it, with the
+# bundled Postgres, a stand-in model provider and a fixture job board, then
+# the smoke checks in e2e/smoke.py. Not a merge queue check: it runs on pull
+# requests and on main, and stays out of the queue's required checks until
+# it has proven reliable there.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # The image e2e/e2e.env names, loaded into the runner's Docker. Reads
+      # the layers build-push-ghcr.yml caches, and keeps its own under a
+      # separate scope so it never evicts the release build's.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          load: true
+          tags: job-scripts-e2e:local
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+          cache-from: |
+            type=gha
+            type=gha,scope=e2e
+          cache-to: type=gha,scope=e2e,mode=max
+
+      # Starts the stack with --wait, runs the smoke checks, prints every
+      # service's log on failure and takes the stack down with its volumes.
+      - name: Compose stack and smoke checks
+        run: e2e/run.sh
+
+      - name: Take the stack down
+        if: always()
+        run: >
+          docker compose -p jobscripts-e2e --env-file e2e/e2e.env
+          -f docker-compose.yml -f e2e/compose.yml down -v --remove-orphans

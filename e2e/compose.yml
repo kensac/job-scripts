@@ -1,0 +1,62 @@
+# The end-to-end stack: docker-compose.yml with this file over it, run by
+# e2e/run.sh (locally and in .github/workflows/e2e.yml). Paths here are
+# relative to the repository root, the directory of the first compose file.
+#
+# The api, the worker, the bundled Postgres and its backups run as the root
+# file defines them, on the image built from the commit under test
+# (JOBTRACKER_IMAGE and JOBTRACKER_VERSION in e2e/e2e.env). Added:
+#   model   an OpenAI-compatible provider (e2e/model.py) the api and worker
+#           reach as OPENAI_BASE_URL, so nothing calls a real provider
+#   boards  nginx serving the fixture job board in e2e/fixtures/
+# Nothing here changes how the application behaves: OPENAI_BASE_URL is the
+# OpenAI client's own setting, and the board is read like any other.
+
+services:
+  api:
+    pull_policy: never
+    environment:
+      OPENAI_BASE_URL: http://model:8080/v1
+    healthcheck:
+      interval: 5s
+    depends_on:
+      model:
+        condition: service_healthy
+
+  worker:
+    pull_policy: never
+    environment:
+      OPENAI_BASE_URL: http://model:8080/v1
+    healthcheck:
+      interval: 5s
+    depends_on:
+      model:
+        condition: service_healthy
+      boards:
+        condition: service_healthy
+
+  model:
+    image: ${JOBTRACKER_IMAGE}:${JOBTRACKER_VERSION}
+    pull_policy: never
+    command: ["python", "/e2e/model.py"]
+    volumes:
+      - ./e2e/model.py:/e2e/model.py:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/calls', timeout=4)"
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  boards:
+    image: nginx:1.29-alpine
+    volumes:
+      - ./e2e/boards.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./e2e/fixtures:/fixtures:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/api/jobs"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
