@@ -2,9 +2,24 @@
 
 from __future__ import annotations
 
-from pydantic import NonNegativeInt, PositiveInt
+from typing import Annotated
+from urllib.parse import urlsplit
+
+from pydantic import AfterValidator, NonNegativeInt, PositiveInt, StringConstraints
 
 from api.config_types import ConfigKey
+
+
+def _credit_url(value: str) -> str:
+    """Empty, or an absolute http(s) address. Anything else (a `javascript:`
+    or `data:` link, a relative path) would be an href on a public page."""
+    if value == "":
+        return value
+    parts = urlsplit(value)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise ValueError("takes an absolute http:// or https:// address, or nothing")
+    return value
+
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
     # Closed by default: the first account on an empty instance gets in
@@ -107,5 +122,22 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         help="How many anonymous notes and posting reports the public job lists accept in any "
         "hour, across every list together. Past it, visitors are told to try again later and "
         "nothing is stored. Zero turns the forms off.",
+    ),
+    # Who runs these lists, in the footer of every public page. Empty on a new
+    # instance: the product names nobody, and an instance that wants a credit
+    # says so here, at runtime, rather than in a value baked into a build.
+    "public_lists_credit": ConfigKey(
+        section="Access",
+        default="",
+        value_type=Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)],
+        help="A short line in the footer of the public job lists, such as who runs them. "
+        "Shown only with public_lists_credit_url set, as a link to it. Empty shows nothing.",
+    ),
+    "public_lists_credit_url": ConfigKey(
+        section="Access",
+        default="",
+        value_type=Annotated[str, AfterValidator(_credit_url)],
+        help="Where public_lists_credit links, as an absolute http:// or https:// address. "
+        "Empty shows no credit.",
     ),
 }

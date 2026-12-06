@@ -105,8 +105,16 @@ export interface PublicJobListLink {
   updated_at: string | null
 }
 
+/** The instance's footer credit; null when it has none. */
+export interface PublicListsCredit {
+  text: string
+  url: string
+}
+
 export interface PublicJobListIndex {
   job_lists: PublicJobListLink[]
+  /** Absent on an API that predates the setting. */
+  credit?: PublicListsCredit | null
 }
 
 export interface PublicJobList {
@@ -126,6 +134,8 @@ export interface PublicJobList {
   /** Whether the list's feedback and report forms are open now. Absent on
    *  an API without them, and then the page offers neither. */
   accepts_feedback?: boolean
+  /** The instance's footer credit. Absent on an API that predates it. */
+  credit?: PublicListsCredit | null
 }
 
 export type FacetValue = { value: string; count: number }

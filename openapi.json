@@ -58951,6 +58951,16 @@
           "accepts_feedback": {
             "type": "boolean",
             "title": "Accepts Feedback"
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicListsCredit"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -58964,7 +58974,8 @@
           "jobs",
           "next_cursor",
           "has_more",
-          "accepts_feedback"
+          "accepts_feedback",
+          "credit"
         ],
         "title": "PublicJobList",
         "description": "`accepts_feedback` is whether the list's feedback and report forms\nare open now: false while the administrator has intake switched off. Its\npresence is also what tells a page this API has them at all."
@@ -58977,11 +58988,22 @@
             },
             "type": "array",
             "title": "Job Lists"
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicListsCredit"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
-          "job_lists"
+          "job_lists",
+          "credit"
         ],
         "title": "PublicJobListIndex"
       },
@@ -59056,6 +59078,25 @@
           "kind"
         ],
         "title": "PublicJobReport"
+      },
+      "PublicListsCredit": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "url"
+        ],
+        "title": "PublicListsCredit",
+        "description": "The instance's footer credit (`public_lists_credit` and its url), served\nwith every public page so the page needs no request of its own for it."
       },
       "PublicReportKind": {
         "properties": {

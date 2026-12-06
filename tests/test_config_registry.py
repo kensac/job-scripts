@@ -5,6 +5,8 @@ entry, and a new key is one entry in its api.config_keys section module."""
 
 from __future__ import annotations
 
+import pytest
+
 from api import db
 from api.config import CONFIG_KEYS
 
@@ -208,3 +210,25 @@ def test_group_access_refuses_a_non_policy_string_list(monkeypatch):
     )
     with pytest.raises(ValueError, match="not a group policy"):
         group_access_allowed("text_fragments", ["jobtracker-admins"])
+
+
+@pytest.mark.parametrize(
+    "url", ["javascript:alert(1)", "data:text/html,x", "/", "example.com", "ftp://example.com"]
+)
+def test_the_lists_credit_url_refuses_anything_but_an_absolute_http_address(
+    client, admin_headers, url
+):
+    response = client.put(
+        "/v1/admin/config/public_lists_credit_url", headers=admin_headers, json={"value": url}
+    )
+    assert response.status_code == 400, response.text
+    assert db.get_config("public_lists_credit_url") == ""
+
+
+@pytest.mark.parametrize("url", ["https://example.com/", "http://example.com/about", ""])
+def test_the_lists_credit_url_takes_an_http_address_or_nothing(client, admin_headers, url):
+    response = client.put(
+        "/v1/admin/config/public_lists_credit_url", headers=admin_headers, json={"value": url}
+    )
+    assert response.status_code == 200, response.text
+    assert db.get_config("public_lists_credit_url") == url

@@ -8,11 +8,12 @@ import {
   LedgerHead,
   Td,
   Th,
+  ThemeToggle,
   Tr,
 } from '@/app/admin/ui/kit'
 import { fmtInt } from '@/app/admin/lib/format'
 import { getPublicJobLists } from '@/lib/jobs/lists/server'
-import { PortfolioLink } from './portfolio-link'
+import { ListsCredit } from './lists-credit'
 import { WEBSITE_URL } from '@/lib/constants'
 
 /**
@@ -57,7 +58,7 @@ export const metadata: Metadata = {
  * list that actually means the API is down.
  */
 export default async function JobListsIndex() {
-  const { job_lists: lists } = await getPublicJobLists()
+  const { job_lists: lists, credit } = await getPublicJobLists()
 
   return (
     <div className="overflow-hidden rounded-lg border border-[var(--x-hair)] bg-[var(--x-card)]">
@@ -105,7 +106,15 @@ export default async function JobListsIndex() {
             {lists.length === 1 ? '1 list' : `${fmtInt(lists.length)} lists`}
           </span>
         }
-        right={<PortfolioLink />}
+        right={
+          // The board carries the theme control in its toolbar; the index
+          // has no toolbar and, on purpose, no masthead, so it sits in the
+          // footer strip beside the credit, reachable at any width.
+          <div className="flex items-center gap-3">
+            <ListsCredit credit={credit} />
+            <ThemeToggle />
+          </div>
+        }
       />
     </div>
   )

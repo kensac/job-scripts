@@ -246,6 +246,34 @@ def test_public_etags_revalidate(client):
     assert cached.status_code == 304 and cached.content == b""
 
 
+def test_the_credit_is_absent_until_both_halves_are_set(client, set_config):
+    published_board()
+    assert client.get("/v1/public/job-lists").json()["credit"] is None
+    assert client.get("/v1/public/job-lists/engineering").json()["credit"] is None
+
+    set_config("public_lists_credit", "Run by an example")
+    assert client.get("/v1/public/job-lists").json()["credit"] is None
+
+    set_config("public_lists_credit_url", "https://example.com/")
+    credit = {"text": "Run by an example", "url": "https://example.com/"}
+    assert client.get("/v1/public/job-lists").json()["credit"] == credit
+    assert client.get("/v1/public/job-lists/engineering").json()["credit"] == credit
+
+
+def test_changing_the_credit_is_not_answered_with_a_304(client, set_config):
+    published_board()
+    paths = ("/v1/public/job-lists", "/v1/public/job-lists/engineering")
+    etags = {path: client.get(path).headers["etag"] for path in paths}
+
+    set_config("public_lists_credit", "Run by an example")
+    set_config("public_lists_credit_url", "https://example.com/")
+
+    for path, etag in etags.items():
+        fresh = client.get(path, headers={"If-None-Match": etag})
+        assert fresh.status_code == 200
+        assert fresh.json()["credit"]["text"] == "Run by an example"
+
+
 def test_public_detail_rejects_malformed_cursor(client):
     published_board()
     response = client.get("/v1/public/job-lists/engineering?cursor=not-a-cursor")
