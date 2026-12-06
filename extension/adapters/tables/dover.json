@@ -1,0 +1,31 @@
+{
+  "system": "dover",
+  "label": "Dover",
+  "pages": ["https://jobs.dover.com/*", "https://app.dover.com/apply/*"],
+  "form": "form:has(input[name=\"firstName\"])",
+  "facts": [
+    { "fact": "first_name", "control": "input[name=\"firstName\"]" },
+    { "fact": "last_name", "control": "input[name=\"lastName\"]" },
+    { "fact": "email", "control": "input[name=\"email\"]" },
+    {
+      "fact": "resume",
+      "control": "div:has(> [class*=\"styles__FormLabel\"]:has-text(\"Resume\")) input[type=\"file\"]",
+      "shown": "div:has(> [class*=\"styles__FormLabel\"]:has-text(\"Resume\")) b"
+    },
+    { "fact": "linkedin", "control": "input[name=\"linkedinUrl\"]" },
+    { "fact": "phone", "control": "input[name=\"phoneNumber\"]" }
+  ],
+  "questions": [
+    {
+      "box": "div:has(> [class*=\"styles__FormLabel\"] + div [role=\"radiogroup\"])",
+      "label": ":scope > [class*=\"styles__FormLabel\"]",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]"
+    },
+    {
+      "box": "div:has(> [class*=\"styles__FormLabel\"])",
+      "label": ":scope > [class*=\"styles__FormLabel\"]",
+      "control": ":scope > div > div > input[type=\"text\"][name], :scope > div > div > textarea[name]"
+    }
+  ],
+  "submit": "form:has(input[name=\"firstName\"]) button[type=\"submit\"]"
+}
