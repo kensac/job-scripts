@@ -1,15 +1,6 @@
 {
   "batches": [],
   "entries": {
-    "2154": {
-      "batch_limit": null,
-      "comment_id": 7454455978,
-      "enqueued_at": "2026-12-06T08:32:41+00:00",
-      "head": "1d2a1f1eba4ddb788cb80de3a4af9938f3418d82",
-      "pr": 2154,
-      "priority": 0,
-      "status_digest": "01be75096c1a0c3a"
-    },
     "2168": {
       "batch_limit": null,
       "comment_id": 7454952538,
@@ -17,7 +8,7 @@
       "head": "ad5b29b5288291a7551d497a9c757fbf26e75bed",
       "pr": 2168,
       "priority": 0,
-      "status_digest": "21143fe6aefaf17a"
+      "status_digest": "0e7f39cdd189ec14"
     }
   },
   "next_batch": 240,
