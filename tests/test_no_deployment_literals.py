@@ -51,8 +51,6 @@ ALLOWED = {
     "src/api/orm/platform.py",
     "src/api/routers/filtering/run_controls.py",
     "src/api/routers/users_routes/settings.py",
-    # Docs: #1884 rewrites the one line left.
-    "docs/agents/observability.md",
     "tests/test_admin_checks.py",
     "tests/test_api_settings.py",
     "web/app/(tracker)/(app)/apply/page.test.tsx",
