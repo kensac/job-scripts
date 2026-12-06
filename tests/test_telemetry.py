@@ -85,6 +85,36 @@ async def test_a_transient_failure_is_a_requeue_event_not_an_exception(fake, mon
 
 
 def test_an_unhandled_request_error_names_the_caller_and_the_route(fake, client, user_headers):
+    """The caller is the API's user id, the key the web frontend identifies
+    the same person with, and never the identity provider's subject."""
+    from fastapi import Depends
+
+    from api import db
+    from api.app import app
+    from api.auth import AuthedUser, require_user
+
+    @app.get("/v1/__boom")
+    def boom(_user: AuthedUser = Depends(require_user)):
+        raise RuntimeError("handler broke")
+
+    try:
+        with pytest.raises(RuntimeError):
+            client.get("/v1/__boom", headers=user_headers)
+    finally:
+        app.router.routes[:] = [
+            r for r in app.router.routes if getattr(r, "path", "") != "/v1/__boom"
+        ]
+    ((exc, distinct_id, props),) = fake.exceptions
+    assert str(exc) == "handler broke"
+    row = db.query_one("SELECT id FROM users WHERE sub = %s", (user_headers["X-User-Sub"],))
+    assert row is not None
+    assert distinct_id == str(row["id"])
+    assert (props["path"], props["method"]) == ("/v1/__boom", "GET")
+
+
+def test_an_unhandled_error_before_anyone_is_known_is_the_services(fake, client, user_headers):
+    """A route that resolves no user has no person to name, and a header
+    claiming one is not proof of who called."""
     from api.app import app
 
     @app.get("/v1/__boom")
@@ -98,10 +128,8 @@ def test_an_unhandled_request_error_names_the_caller_and_the_route(fake, client,
         app.router.routes[:] = [
             r for r in app.router.routes if getattr(r, "path", "") != "/v1/__boom"
         ]
-    ((exc, distinct_id, props),) = fake.exceptions
-    assert str(exc) == "handler broke"
-    assert distinct_id == user_headers["X-User-Sub"]
-    assert (props["path"], props["method"]) == ("/v1/__boom", "GET")
+    ((_exc, distinct_id, _props),) = fake.exceptions
+    assert distinct_id == telemetry.SERVICE
 
 
 def test_an_alert_opening_and_resolving_are_events(fake):
