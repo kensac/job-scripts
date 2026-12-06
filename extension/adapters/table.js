@@ -332,7 +332,22 @@ export function createTableAdapter(bundled, context) {
   async function pick(field, el, value) {
     const picker = field._picker;
     const label = (o) => optionLabel(picker, o);
-    const shown = () => ownOptions(field, selectAll(picker.option).filter(visible));
+    // A list's options are the ones its opening drew. One opened just after
+    // another list took a pick may still show that list's: Netflix's redraws
+    // its options as new elements on the pick and closes about 50 ms later
+    // (2026-12-06), so the disability list read the veteran list's "I choose
+    // not to disclose", clicked it there, and stayed open and unanswered.
+    // What was on screen before this list opened is not its own, unless it
+    // is all still there a moment after: a list drawn in the page all along.
+    const anyShown = () => ownOptions(field, selectAll(picker.option).filter(visible));
+    const earlier = new Set(anyShown());
+    const opened = Date.now();
+    const shown = () => {
+      const all = anyShown();
+      const fresh = all.filter((o) => !earlier.has(o));
+      const stayed = !fresh.length && earlier.size > 0 && Date.now() - opened >= SETTLE_MS && [...earlier].every((o) => o.isConnected && visible(o));
+      return stayed ? all : fresh;
+    };
     // A list that searches offers what starts with the typed text: an
     // option that only shares a word ("Albany, NY, US" for a typed "NY") is
     // another place, and so is one that holds every word after others
@@ -447,8 +462,11 @@ export function createTableAdapter(bundled, context) {
     if (picker.search) keyIn(el, "");
     // Until the list has gone: the next list opened would otherwise read
     // this one's options as its own while it closes (Netflix's lists,
-    // 2026-12-06, each offered the veteran list's options after it).
-    await until(operation, () => !options.some((o) => o.isConnected && visible(o)), PICKER_WAIT_MS);
+    // 2026-12-06, each offered the veteran list's options after it). Gone
+    // by what the list shows, not by the elements it showed: one may draw
+    // its options again as it closes, and Netflix's was still open when the
+    // fill went on.
+    await until(operation, () => !shown().length, PICKER_WAIT_MS);
     return false;
   }
 
