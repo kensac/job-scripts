@@ -7,7 +7,7 @@ throughout. Embedded as written, a posting's nearest neighbours are its
 employer's other postings, whatever the role. On 300 production postings from
 15 companies with at least four role families each (2026-11-26), the share of
 a posting's ten nearest from its own company (chance 0.06), and the share in
-its primary role family (job_profiles):
+its primary role family (from the job-profile classification, since removed):
 
     input                                           same company   same family
     text-embedding-3-small, as written                  0.89           0.24

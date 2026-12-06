@@ -17,7 +17,6 @@ from sqlalchemy import (
     Integer,
     LargeBinary,
     Text,
-    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -135,44 +134,6 @@ class EmbeddingModel(Base):
     dimensions: Mapped[int] = mapped_column(Integer)
     document_prefix: Mapped[str] = mapped_column(Text)
     first_embedded_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
-
-
-class JobProfile(Base):
-    """Versioned shadow classification of one exact content observation.
-
-    Nothing reads or writes it: the classifier is removed. The table stays
-    for one release so an image still on the fleet that names it keeps
-    working; the next release drops it."""
-
-    __tablename__ = "job_profiles"
-    __table_args__ = (
-        UniqueConstraint(
-            "content_row_id", "classifier_version", "model", name="uq_job_profiles_derivation"
-        ),
-        CheckConstraint("cardinality(role_tracks) <= 2", name="ck_job_profiles_two_tracks"),
-        Index("idx_job_profiles_url_classified", "url", text("classified_at DESC")),
-    )
-
-    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
-    url: Mapped[str] = mapped_column(Text)
-    # The page fetch the profile was read from. For 3,502 of 84,052 profiles
-    # (2026-10-10) that is a 'verification' fetch: text older verification
-    # kept on its answer, moved into page_fetches under the answer's id. No
-    # foreign key, like content_row_id on job_requirements;
-    # a profile whose row is not a url's newest fetch reads as superseded.
-    content_row_id: Mapped[int] = mapped_column(BigInteger)
-    content_hash: Mapped[str] = mapped_column(Text)
-    classifier_version: Mapped[str] = mapped_column(Text)
-    model: Mapped[str] = mapped_column(Text)
-    primary_role_family: Mapped[str] = mapped_column(Text)
-    role_tracks: Mapped[list[str]] = mapped_column(server_default=text("'{}'"))
-    career_stage: Mapped[str] = mapped_column(Text)
-    employment_type: Mapped[str] = mapped_column(Text)
-    organization_sector: Mapped[str] = mapped_column(Text)
-    people_manager: Mapped[bool | None] = mapped_column(Boolean)
-    company_selectivity: Mapped[str] = mapped_column(Text)
-    role_selectivity: Mapped[str] = mapped_column(Text)
-    classified_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 
 
 class JobSkill(Base):
