@@ -31,4 +31,15 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "is today in it; and listing sites that format dates by the reader's zone are read "
         "in it.",
     ),
+    # Read by api.health.releases. Off by default: the instance contacts
+    # nothing it was not configured to, and this check reaches GitHub.
+    "update_check": ConfigKey(
+        section="Instance",
+        default=False,
+        value_type=bool,
+        help="Ask GitHub a few times a day which release of Job Scripts is newest, and open "
+        "a release_available alert for administrators while this instance runs an older "
+        "one. The request names no person and no instance, but GitHub sees the address it "
+        "comes from. A build of main has no release to compare and is never flagged.",
+    ),
 }

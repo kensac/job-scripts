@@ -165,6 +165,14 @@ Set `JOBTRACKER_VERSION` in `.env` to the new release, then
 older release cannot run against a database a newer one migrated, so take a
 backup before upgrading if you might want to go back.
 
+`GET /v1/version` answers the release the api runs. To hear of a newer one,
+turn on `update_check` on the admin config page (Instance): the health task
+then asks GitHub a few times a day for the newest release, and opens a
+`release_available` alert, mailed with the daily warnings, while this
+instance runs an older one. It is off by default because it is the one
+request the instance makes that you did not configure. A build of main
+(`latest` or `edge`) has no release to compare and is never flagged.
+
 ## Backups
 
 Three things hold the instance's state. Back up all three.
