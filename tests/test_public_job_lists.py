@@ -200,7 +200,6 @@ def test_public_detail_allowlists_fields_and_paginates_stably(client):
         "title",
         "locations",
         "terms",
-        "source",
         "ats",
         "date_posted",
         "added_at",
@@ -211,7 +210,7 @@ def test_public_detail_allowlists_fields_and_paginates_stably(client):
     }
     serialized = first.text
     assert body["jobs"][0]["terms"] == ["full-time"]
-    assert body["jobs"][0]["source"] == "public-test"
+    assert "public-test" not in serialized
     assert body["jobs"][0]["ats"] == "greenhouse"
     assert "private-raw-url" not in serialized
 
@@ -319,6 +318,30 @@ def test_each_public_sort_has_stable_keyset_pagination(client):
         assert len(seen) == len(set(seen)) == 4
 
 
+def test_an_old_link_with_a_source_order_or_filter_still_opens(client):
+    """The catalog source is not served, so nothing orders or filters on it;
+    a link that asked for either opens the list in its default order rather
+    than refusing, and its next page follows on."""
+    board_id = published_board()
+    db.execute(
+        "INSERT INTO sources (name, listings_url) VALUES ('public-test', 'https://example.com')"
+    )
+    instant = datetime.datetime(2026, 9, 11, 12, tzinfo=datetime.UTC)
+    for index in range(1, 4):
+        _job(board_id, index, instant)
+
+    old = {"sort": "source", "source": "public-test", "limit": 2}
+    first = client.get("/v1/public/job-lists/engineering", params=old)
+    assert first.status_code == 200
+    assert [job["title"] for job in first.json()["jobs"]] == ["Role 3", "Role 2"]
+    second = client.get(
+        "/v1/public/job-lists/engineering",
+        params={**old, "cursor": first.json()["next_cursor"]},
+    )
+    assert second.status_code == 200
+    assert [job["title"] for job in second.json()["jobs"]] == ["Role 1"]
+
+
 def test_cursor_is_bound_to_sort_and_direction(client):
     board_id = published_board()
     db.execute(
@@ -371,6 +394,7 @@ def test_public_job_detail_is_projection_scoped_and_exposes_cached_content(clien
     assert detail.json()["content"] == "public description"
     assert detail.json()["content_fetched_at"] == instant.isoformat().replace("+00:00", "Z")
     assert missing.status_code == 404
+    assert "source" not in detail.json()["job"]
     for private_field in ("status", "date_applied", "notes", "recruiter", "documents", "hidden"):
         assert private_field not in detail.text
 

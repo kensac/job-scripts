@@ -3317,6 +3317,8 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string",
+              "description": "Anything outside the enum orders by posted.",
               "enum": [
                 "posted",
                 "added",
@@ -3324,10 +3326,10 @@
                 "title",
                 "comp"
               ],
-              "type": "string",
               "default": "posted",
               "title": "Sort"
-            }
+            },
+            "description": "Anything outside the enum orders by posted."
           },
           {
             "name": "dir",
@@ -58414,10 +58416,6 @@
             "type": "array",
             "title": "Terms"
           },
-          "source": {
-            "type": "string",
-            "title": "Source"
-          },
           "ats": {
             "type": "string",
             "enum": [
@@ -58487,7 +58485,6 @@
           "title",
           "locations",
           "terms",
-          "source",
           "ats",
           "date_posted",
           "added_at",
@@ -58496,7 +58493,8 @@
           "compensation",
           "url"
         ],
-        "title": "PublicJobCard"
+        "title": "PublicJobCard",
+        "description": "No catalog source: which source a posting came from says how the\ncatalog is built, which is the operator's business. `ats` stays, since\nwhere the apply link goes is the applicant's."
       },
       "PublicJobDetail": {
         "properties": {
