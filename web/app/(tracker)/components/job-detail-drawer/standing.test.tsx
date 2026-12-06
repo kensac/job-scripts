@@ -7,11 +7,6 @@ import { ApplicationStanding } from './standing'
 const dom = domTest()
 const job = { url: 'https://jobs.example.com/1' } as JobDetail['job']
 
-it('renders nothing when the API does not say', async () => {
-  await dom.render(<ApplicationStanding detail={{ job }} />)
-  expect(dom.text()).toBe('')
-})
-
 it('offers Apply, as the posting itself, when there is no application', async () => {
   await dom.render(<ApplicationStanding detail={{ job, application: null }} />)
   expect(dom.text()).toContain('Not applied yet')

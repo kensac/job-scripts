@@ -161,6 +161,9 @@ function withOptions() {
     ],
     not_applied_sentinel: 'Not Applied',
     sources: [],
+    status_meta: [],
+    ats: [],
+    report_kinds: [],
   })
 }
 
@@ -524,6 +527,9 @@ it('offers no Not for me button when the board does not serve the status', async
     statuses: ['Application Submitted'],
     not_applied_sentinel: 'Not Applied',
     sources: [],
+    status_meta: [],
+    ats: [],
+    report_kinds: [],
   })
   vi.mocked(listRecommendations).mockResolvedValue(page([rec(1)]))
   await dom.render(<ForYouPage />)

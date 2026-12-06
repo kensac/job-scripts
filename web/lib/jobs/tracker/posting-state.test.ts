@@ -22,14 +22,9 @@ describe('postingState', () => {
     expect(postingState({ active: false, closed_verdict: null })).toBe(
       'unlisted',
     )
-    // Absent means the API predates the field, which is also "nobody looked".
-    expect(postingState({ active: false })).toBe('unlisted')
   })
 
   it('reports nothing when the board still lists an unchecked posting', () => {
     expect(postingState({ active: true, closed_verdict: null })).toBeNull()
-    expect(postingState({ active: true })).toBeNull()
-    // No signal at all is not a signal.
-    expect(postingState({})).toBeNull()
   })
 })
