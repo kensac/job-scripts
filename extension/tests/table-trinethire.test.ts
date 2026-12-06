@@ -7,8 +7,10 @@ import { table, fixture, byLabel } from "./table-helpers";
 // What the table fills. TriNet Hire (`app.trinethire.com/companies/<id>/jobs/<id>`,
 // the form on the posting page): first and last name, email, the address,
 // city, state and postal code, phone, the resume (read back from the name the
-// page shows once it took the file), LinkedIn, the salary, the latest school,
-// and work authorization and sponsorship. Those two, like the other standard
+// page shows once it took the file), LinkedIn, the salary (a box the page's
+// script draws with "$ 0", or "$ 0.00" when the pay is per hour, which is no
+// answer: the fact's `empty`), the latest school, and work authorization and
+// sponsorship. Those two, like the other standard
 // yes or no questions, are lists the page draws over a hidden select: the
 // list's button is the control, and it shows its placeholder (marked
 // `chosen-default`) until something is picked. Every other question is read by
@@ -90,5 +92,22 @@ test("TriNet Hire's questionnaire is read by its own labels, required where the 
   assert.equal(await adapter.fill(lead, "No", null), true);
   page.operation.finish();
   assert.equal(adapter.current(lead), "No");
+  page.close();
+});
+
+test("TriNet Hire's salary box holds no answer on the page's \"$ 0\", and a real amount counts", async () => {
+  const page = jsdomPage(ACLIVITI, fixture("trinethire-acliviti.html"));
+  // The page's script draws the box over the "0.0" it is served with.
+  const box = page.document.getElementById("applicant_desired_salary") as HTMLInputElement;
+  box.value = "$ 0";
+  const adapter = createTableAdapter(table("trinethire"), page.context)!;
+  const salary = (await adapter.read()).find(f => f.fact === "desired_salary")!;
+  assert.equal(adapter.current(salary), "");
+  box.value = "$ 0.00";
+  assert.equal(adapter.current(salary), "");
+  page.operation.start();
+  assert.equal(await adapter.fill(salary, "$ 120,000", null), true);
+  page.operation.finish();
+  assert.equal(adapter.current(salary), "$ 120,000");
   page.close();
 });

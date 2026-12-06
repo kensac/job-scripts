@@ -49,7 +49,8 @@
     },
     {
       "fact": "desired_salary",
-      "control": "#applicant_desired_salary"
+      "control": "#applicant_desired_salary",
+      "empty": { "text": ["$ 0", "$ 0.00"] }
     },
     {
       "fact": "school",
