@@ -94,6 +94,11 @@
     }
   },
   "own": [
-    "app/(tracker)/(app)/preferences/account-panel.tsx"
+    "app/(tracker)/(app)/preferences/account-panel.tsx",
+    "app/admin/api/model-prices/route.test.ts",
+    "app/admin/api/model-prices/route.ts",
+    "app/admin/lib/api/model-prices.ts",
+    "app/admin/model-prices/page.test.tsx",
+    "app/admin/model-prices/page.tsx"
   ]
 }
