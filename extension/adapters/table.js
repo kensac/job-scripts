@@ -751,8 +751,10 @@ export function createTableAdapter(bundled, context) {
       return picked ? optionLabel(field._picker, picked) : "";
     }
     // A picker opened from a button shows its choice as the button's text,
-    // or its placeholder while nothing is picked.
-    if (field._picker?.empty && selectFirst(field._picker.empty, el, true)) return "";
+    // or its placeholder while nothing is picked: an element inside it, or
+    // only the words (Comeet's lists read "Choose", 2026-12-06).
+    const empty = field._picker?.empty;
+    if (empty && (typeof empty === "string" ? selectFirst(empty, el, true) : textOf(el).toLowerCase() === clean(empty.text).toLowerCase())) return "";
     // A choice the page drew the button with (BambooHR presets Country) is
     // the page's, not the person's, until a fill or the person changes it.
     if (field._picker?.empty && !pickedByFill.has(el) && textOf(el) === drawn.get(el)) return "";
