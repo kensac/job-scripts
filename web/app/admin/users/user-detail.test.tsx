@@ -3,6 +3,7 @@ import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { domTest } from '@/tests/dom'
 import { UserDetail } from './user-detail'
+import { BASE_PATH } from '@/lib/base-path'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -48,7 +49,7 @@ describe('user detail groups', () => {
   it('adds a group and saves it, saying what will overwrite the edit', async () => {
     let stored: string[] = []
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
-      if (url.endsWith('/admin/api/group-budgets'))
+      if (url.endsWith(`${BASE_PATH}/admin/api/group-budgets`))
         return ok({ groups: [{ group_name: 'beta' }], catalog_models: [] })
       if (init?.method === 'PUT') {
         stored = JSON.parse(String(init.body)).groups
@@ -76,7 +77,7 @@ describe('user detail groups', () => {
     await dom.click('Save groups')
 
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
-    expect(put?.[0]).toContain('/admin/api/users/7')
+    expect(put?.[0]).toContain(`${BASE_PATH}/admin/api/users/7`)
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ groups: ['beta'] })
     expect(dom.text()).toContain('the trusted proxy (next request)')
     expect(dom.text()).not.toContain('In no group.')
