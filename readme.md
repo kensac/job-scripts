@@ -7,8 +7,8 @@ filters, then serves each person a board of what is left. It also reads their
 job-search mail to record what they applied to and where each application
 stands, and a browser extension fills application forms from their profile.
 
-This repository is the backend: the API, the worker fleet, the schema and the
-extension. The web app is a separate repository (see
+This repository holds all of it: the API, the worker fleet, the schema, the
+extension, and the web app in [web/](web/) (see
 [docs/agents/frontend.md](docs/agents/frontend.md)).
 
 ## How it works
@@ -204,7 +204,7 @@ named like a disposable one.
 `.env.example` lists every variable the code reads.
 
 - The API and the worker read their process environment only. Nothing loads
-  `.env` into them. In production the fleet's compose files set
+  `.env` into them. In a deployment, [docker-compose.yml](docker-compose.yml) sets
   `DATABASE_URL`, `JOBTRACKER_SERVICE_TOKEN`, `APP_ENCRYPTION_KEY`,
   `OPENAI_API_KEY` and the rest. Locally the Makefile's dev targets set
   `DATABASE_URL`.

@@ -28,33 +28,33 @@ sets a DSN that cannot connect, as `api/export_schema.py` does:
 
 ## Reaching it
 
-The database is the `jobtracker-db` container on hetzner and listens on the
-tailnet only, so GitHub's runners cannot reach it. A connection that times out
-from the laptop means the tailnet is down: say so rather than probing
-addresses. Host addresses and ssh users are in homelab-config's
-`docs/ansible-inventory/hosts.yml`, and the fleet's layout is its
-`docs/jobtracker/README.md`. This repository is public, so neither is copied
+The maintainers' production database runs as a container on one of their
+hosts, reachable as described in their ops repository, and listens on a
+private network only, so GitHub's runners cannot reach it. A connection that
+times out from a workstation means that network is down: say so rather than
+probing addresses. Host addresses, ssh users and the fleet's layout live in
+that ops repository. This repository is public, so none of them is copied
 here.
 
 Pick the route by the size of the job:
 
-- **A short lookup from the laptop:** `psql service=jobtracker_prod` (defined in
-  `~/.pg_service.conf`) with
+- **A short lookup from a workstation:** `psql service=jobtracker_prod`
+  (defined in `~/.pg_service.conf`) with
   `PGOPTIONS='-c default_transaction_read_only=on'`. From Python the DSN is
   `postgresql:///?service=jobtracker_prod`; a bare `service=` string is not a
   URL and alembic's env refuses it. Worktree sessions refuse `. ./.env`, so use
   the service, not the variable.
-- **Anything heavier runs on hetzner**, next to the data: pipe SQL into
-  `docker exec -i jobtracker-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`,
+- **Anything heavier runs on the database's host**, next to the data: pipe SQL
+  into `docker exec -i <database container> sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`,
   starting with `SET default_transaction_read_only = on;`, under
-  `systemd-run --collect` when it is long. From the laptop, a scan over
+  `systemd-run --collect` when it is long. From a workstation, a scan over
   `page_fetches` ran past ten minutes, and a 14-minute read held up a
-  migration's `DROP VIEW` during a roll. Cancel the backend of any laptop query
-  you abandon.
+  migration's `DROP VIEW` during a roll. Cancel the backend of any remote
+  query you abandon.
 - **Repository code against production** runs inside `jobtracker-api`:
   `docker exec -i jobtracker-api python - < script.py`. That code is the
   deployed release, so it matches the schema, and its environment already
-  names the database. A laptop checkout can be ahead of or behind the fleet.
+  names the database. A local checkout can be ahead of or behind the fleet.
 
 ## Where an answer already lives
 
