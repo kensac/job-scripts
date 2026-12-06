@@ -6,7 +6,7 @@ import pytest
 
 from api import db, worker
 from tasks import runtime as tasks_runtime
-from tests.factories import make_source
+from tests.factories import make_source, pull_every
 from tests.worker_queue_support import _clear_claim as _clear_claim
 
 pytestmark = pytest.mark.usefixtures("_clear_claim")
@@ -59,7 +59,7 @@ def _pull(source: str, *, age_hours: float = 0) -> int:
 
 def test_claim_puts_a_backlog_of_pulls_behind_poll_batches():
     source = make_source()
-    db.execute("UPDATE sources SET ingest_interval_hours = 24 WHERE name = %s", (source,))
+    pull_every(source, 24)
     for _ in range(50):
         _pull(source, age_hours=0.5)
     poll_id = tasks_runtime.enqueue("poll_batches", {})
@@ -69,7 +69,7 @@ def test_claim_puts_a_backlog_of_pulls_behind_poll_batches():
 
 def test_claim_still_takes_a_pull_older_than_its_source_interval():
     source = make_source()
-    db.execute("UPDATE sources SET ingest_interval_hours = 1 WHERE name = %s", (source,))
+    pull_every(source, 1)
     aged_id = _pull(source, age_hours=2)
     tasks_runtime.enqueue("poll_batches", {})
     assert worker._claim_task()["id"] == aged_id

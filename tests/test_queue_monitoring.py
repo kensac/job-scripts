@@ -166,6 +166,8 @@ def test_the_ingest_summary_reads_the_counts_each_pull_left_behind(client, admin
     body = client.get("/v1/admin/ingest", params={"hours": 24}, headers=admin_headers).json()
     rows = {r["name"]: r for r in body["rows"]}
     assert rows["board"]["groups"] == ["b"]
+    # No cap of its own: served as pulled at least every ingest_ceiling_hours.
+    assert (rows["board"]["pull_cap_hours"], rows["board"]["ingest_interval_hours"]) == (None, 12)
     assert (rows["board"]["pulls"], rows["board"]["failed_pulls"]) == (3, 1)
     assert (rows["board"]["fetched"], rows["board"]["kept"], rows["board"]["cached"]) == (
         810,

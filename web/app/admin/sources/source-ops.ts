@@ -103,6 +103,8 @@ export type SourceFields = {
    *  travels to the API and comes back as its refusal. Absent when the
    *  deployed API does not serve the field. */
   ingest_interval_hours?: number | string
+  /** The cap where the API serves it; null clears it. */
+  pull_cap_hours?: number | string | null
 }
 
 /** How often a source is pulled, in the words a person says. */

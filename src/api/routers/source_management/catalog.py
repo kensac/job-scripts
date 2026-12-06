@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import db, source_selection
+from api import db, pull_cadence, source_selection
 from api.auth import AuthedUser
 from api.problem import refuse
 from api.routers.admin import require_admin
@@ -31,7 +31,8 @@ class CatalogSource(BaseModel):
     created_at: datetime.datetime
     company: str | None
     title_pattern: str | None
-    ingest_interval_hours: int
+    ingest_interval_hours: int = Field(description=pull_cadence.INTERVAL_DESCRIPTION)
+    pull_cap_hours: int | None = Field(default=None, description=pull_cadence.CAP_DESCRIPTION)
     kind: str
 
 
@@ -56,8 +57,14 @@ class SourceDeleted(BaseModel):
 
 
 _SOURCE_COLS = (
-    "name, listings_url, description, active, created_at, company, title_pattern, "
-    "ingest_interval_hours"
+    "name, listings_url, description, active, created_at, company, title_pattern, pull_cap_hours"
+)
+
+# The write of a source's cap, from a `cap` parameter: the cap itself, and
+# the interval an image from before the computed one reads (api.pull_cadence).
+CAP_ASSIGNMENT = (
+    "pull_cap_hours = %(cap)s, "
+    f"ingest_interval_hours = COALESCE(%(cap)s, {pull_cadence.LEGACY_INTERVAL_HOURS})"
 )
 
 
@@ -69,9 +76,23 @@ class SourceBody(BaseModel):
     company: str | None = Field(default=None, max_length=200)
     # Bounded by _check_source, which lets a stored pattern through unchanged.
     title_pattern: str | None = None
-    # Hours between pulls; 1 is the hourly cycle. Bounded above by a week so a
-    # typo cannot park a board for a year while it reads as active.
-    ingest_interval_hours: NonNullUpdate[Annotated[int, Field(ge=1, le=168)]] = None
+    # Either sets the cap; only pull_cap_hours clears it, with null. Bounded
+    # above by a week so a typo cannot park a board for a year while it
+    # reads as active.
+    ingest_interval_hours: NonNullUpdate[Annotated[int, Field(ge=1, le=168)]] = Field(
+        default=None, description=pull_cadence.INTERVAL_DESCRIPTION
+    )
+    pull_cap_hours: Annotated[int, Field(ge=1, le=168)] | None = Field(
+        default=None, description=pull_cadence.CAP_DESCRIPTION
+    )
+
+    def cap(self) -> tuple[bool, int | None]:
+        """Whether the body sets the cap, and to what."""
+        if "pull_cap_hours" in self.model_fields_set:
+            return True, self.pull_cap_hours
+        if self.ingest_interval_hours is not None:
+            return True, self.ingest_interval_hours
+        return False, None
 
 
 # The limit since #315. It binds what an admin writes, not what is stored:
@@ -144,7 +165,7 @@ def insert_source(
     active: bool = True,
     company: str | None = None,
     title_pattern: str | None = None,
-    ingest_interval_hours: int = 1,
+    ingest_interval_hours: int | None = None,
 ) -> CatalogSource:
     """The one way a new source row is written: validated as a create is, and
     refused when the name exists or, switched on, when an active source reads
@@ -156,19 +177,26 @@ def insert_source(
         check_one_active_per_board({name: listings_url})
     row = db.query_one(
         "INSERT INTO sources (name, listings_url, description, active, company, title_pattern, "
-        f"ingest_interval_hours) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING {_SOURCE_COLS}",
-        (
-            name,
-            listings_url,
-            description,
-            active,
-            (company or "").strip() or None,
-            (title_pattern or "").strip() or None,
-            ingest_interval_hours,
-        ),
+        "pull_cap_hours, ingest_interval_hours) VALUES (%(name)s, %(url)s, %(description)s, "
+        "%(active)s, %(company)s, %(pattern)s, %(cap)s, "
+        f"COALESCE(%(cap)s, {pull_cadence.LEGACY_INTERVAL_HOURS})) RETURNING {_SOURCE_COLS}",
+        {
+            "name": name,
+            "url": listings_url,
+            "description": description,
+            "active": active,
+            "company": (company or "").strip() or None,
+            "pattern": (title_pattern or "").strip() or None,
+            "cap": ingest_interval_hours,
+        },
     )
     assert row is not None  # an insert with RETURNING always yields its row
-    return CatalogSource(**row, kind=boards.kind(row["listings_url"]))
+    return _catalog_source(row)
+
+
+def _catalog_source(row: dict) -> CatalogSource:
+    [served] = pull_cadence.served([row])
+    return CatalogSource(**served, kind=boards.kind(row["listings_url"]))
 
 
 @router.post("/sources")
@@ -182,7 +210,7 @@ def create_source(body: SourceBody, user: AuthedUser = Depends(require_admin)) -
         active=body.active is not False,
         company=body.company,
         title_pattern=body.title_pattern,
-        ingest_interval_hours=body.ingest_interval_hours or 1,
+        ingest_interval_hours=body.cap()[1],
     )
 
 
@@ -246,7 +274,7 @@ def get_source(name: str, user: AuthedUser = Depends(require_admin)) -> CatalogS
     row = db.query_one(f"SELECT {_SOURCE_COLS} FROM sources WHERE name = %s", (name,))
     if not row:
         raise refuse(404, "NOT_FOUND", "unknown source")
-    return CatalogSource(**row, kind=boards.kind(row["listings_url"]))
+    return _catalog_source(row)
 
 
 @router.patch("/sources/{name}")
@@ -268,11 +296,17 @@ def patch_source(
     )
     if merged["active"] and ("active" in fields or "listings_url" in fields):
         check_one_active_per_board({name: merged["listings_url"]})
-    assignments = ", ".join(f"{column} = %({column})s" for column in fields)
+    cap_given, cap = body.cap()
+    fields.pop("ingest_interval_hours", None)
+    fields.pop("pull_cap_hours", None)
+    assignments = [f"{column} = %({column})s" for column in fields]
+    if cap_given:
+        assignments.append(CAP_ASSIGNMENT)
     row = db.query_one(
-        f"UPDATE sources SET {assignments} WHERE name = %(name)s RETURNING {_SOURCE_COLS}",
-        {"name": name, **fields},
+        f"UPDATE sources SET {', '.join(assignments)} WHERE name = %(name)s "
+        f"RETURNING {_SOURCE_COLS}",
+        {"name": name, **fields, "cap": cap},
     )
     if not row:
         raise refuse(404, "NOT_FOUND", "unknown source")
-    return CatalogSource(**row, kind=boards.kind(row["listings_url"]))
+    return _catalog_source(row)

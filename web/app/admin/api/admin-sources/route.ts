@@ -147,6 +147,7 @@ export async function POST(req: NextRequest) {
       /** unknown on purpose: raw input travels through so a bad value comes
        *  back as the API's own refusal, not a silent drop here. */
       ingest_interval_hours?: unknown
+      pull_cap_hours?: unknown
     } | null
     switch (body?.op) {
       case 'create':
@@ -165,6 +166,9 @@ export async function POST(req: NextRequest) {
               ? {
                   ingest_interval_hours: body.ingest_interval_hours as number,
                 }
+              : {}),
+            ...(body.pull_cap_hours !== undefined
+              ? { pull_cap_hours: body.pull_cap_hours as number | null }
               : {}),
           })
         } catch (e) {
@@ -191,6 +195,9 @@ export async function POST(req: NextRequest) {
           // Presence, not typeof: filtering out a non-number here would
           // silently drop it, and the refusal belongs to the API.
           patch.ingest_interval_hours = body.ingest_interval_hours as number
+        }
+        if (body.pull_cap_hours !== undefined) {
+          patch.pull_cap_hours = body.pull_cap_hours as number | null
         }
         try {
           await patchAdminSource(body.name.trim(), patch)

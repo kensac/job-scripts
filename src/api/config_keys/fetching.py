@@ -74,6 +74,53 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "(or every few days) are pulled. Boards pulled hourly or every few hours are "
         "unaffected. A change applies from the next occurrence of the new hour.",
     ),
+    # Each source's pull interval is computed (api.pull_cadence): this after
+    # a pull that saw a posting appear, come back or close, doubled after
+    # each pull that saw none, up to ingest_ceiling_hours. Three hours is the
+    # first step towards discovering a posting within the hour; the ramp is
+    # in docs/agents/sources-and-boards.md, "Pull cadence".
+    "ingest_target_hours": ConfigKey(
+        label="Hours between pulls of a changing board",
+        group="Board pulls",
+        unit="hours",
+        tier="basic",
+        section="Fetching",
+        default=3,
+        value_type=Annotated[int, Field(ge=1, le=168)],
+        help="Hours between pulls of a board whose last pull found a posting new, back or "
+        "closed. Each pull that finds nothing doubles its interval, up to the ceiling.",
+    ),
+    # Where a quiet board's doubling stops. Twelve hours at a 3 h target came
+    # to about 1.5 times the requests of the fixed intervals before it
+    # (#2161's capacity table: 2,500 requests an hour then).
+    "ingest_ceiling_hours": ConfigKey(
+        label="Longest wait between pulls of a quiet board",
+        group="Board pulls",
+        unit="hours",
+        section="Fetching",
+        default=12,
+        value_type=Annotated[int, Field(ge=1, le=168)],
+        help="Longest interval, in hours, between pulls of a board whose pulls keep finding "
+        "nothing new. A board's own cap, when set lower, wins.",
+        tier="advanced",
+    ),
+    # The fleet-wide request budget each scheduling cycle stays within: this
+    # times the cycle's minutes, estimated per pull from its source's last
+    # pull (sources.pull_requests). 120 a minute is about 1.5 times the
+    # 42 a minute production made on 2026-12-04, short of the roughly 195 a
+    # minute every board at three hours would need.
+    "ingest_requests_per_minute": ConfigKey(
+        label="Board pull requests a minute",
+        group="Board pulls",
+        unit="per_minute",
+        section="Fetching",
+        default=120,
+        value_type=PositiveInt,
+        help="Requests a minute, across every worker, that the board pulls each cycle "
+        "schedules are estimated to make. Due pulls past it wait for the next cycle; pulls "
+        "past their board's cap or the ceiling go first.",
+        tier="advanced",
+    ),
     "ingest_retry_max_hours": ConfigKey(
         label="Longest wait between failing pulls",
         group="Board pulls",

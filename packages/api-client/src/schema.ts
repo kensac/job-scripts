@@ -3492,11 +3492,12 @@ export interface paths {
         /**
          * Switch Sources
          * @description One write sets a whole category of boards: on or off, and how often
-         *     they are pulled.
+         *     at least they are pulled.
          *
          *     sources.active is already the switch that stops both the scrape and the AI
          *     spend on a board's postings (SUBSCRIBED_SOURCE in core/store.py), and
-         *     ingest_interval_hours is what the scheduler reads, so a category is a way
+         *     ingest_interval_hours caps the interval the scheduler computes
+         *     (api.pull_cadence), so a category is a way
          *     of SELECTING rows for those writes, not a second layer of state. Every row
          *     shows its own values afterwards, and nothing is overridden silently. The
          *     top level is the format (all Workday boards), the level below is a bundle
@@ -6516,8 +6517,16 @@ export interface components {
             company: string | null;
             /** Title Pattern */
             title_pattern: string | null;
-            /** Ingest Interval Hours */
+            /**
+             * Ingest Interval Hours
+             * @description The longest, in hours, this source goes between pulls: its cap (pull_cap_hours) when it has one below ingest_ceiling_hours, else the ceiling. It is pulled more often while its postings change. In a request, a number sets the cap.
+             */
             ingest_interval_hours: number;
+            /**
+             * Pull Cap Hours
+             * @description Pull at least every N hours (optional): the source's own cap, 1 to 168, on the interval the scheduler computes from how often the board changes. Null for none; in a request, null clears it.
+             */
+            pull_cap_hours?: number | null;
             /** Kind */
             kind: string;
         };
@@ -13916,7 +13925,13 @@ export interface components {
             company?: string | null;
             /** Title Pattern */
             title_pattern?: string | null;
+            /** @description The longest, in hours, this source goes between pulls: its cap (pull_cap_hours) when it has one below ingest_ceiling_hours, else the ceiling. It is pulled more often while its postings change. In a request, a number sets the cap. */
             ingest_interval_hours?: components["schemas"]["NonNullUpdate_Annotated_int__FieldInfo_annotation_NoneType__required_True__metadata__Ge_ge_1___Le_le_168_____"];
+            /**
+             * Pull Cap Hours
+             * @description Pull at least every N hours (optional): the source's own cap, 1 to 168, on the interval the scheduler computes from how often the board changes. Null for none; in a request, null clears it.
+             */
+            pull_cap_hours?: number | null;
         };
         /**
          * SourceBundle
@@ -14018,8 +14033,16 @@ export interface components {
             active: boolean;
             /** Company */
             company: string | null;
-            /** Ingest Interval Hours */
+            /**
+             * Ingest Interval Hours
+             * @description The longest, in hours, this source goes between pulls: its cap (pull_cap_hours) when it has one below ingest_ceiling_hours, else the ceiling. It is pulled more often while its postings change. In a request, a number sets the cap.
+             */
             ingest_interval_hours: number;
+            /**
+             * Pull Cap Hours
+             * @description Pull at least every N hours (optional): the source's own cap, 1 to 168, on the interval the scheduler computes from how often the board changes. Null for none; in a request, null clears it.
+             */
+            pull_cap_hours?: number | null;
             /** Groups */
             groups: string[];
             /** Pulls */
@@ -14069,8 +14092,16 @@ export interface components {
             created_at: string;
             /** Company */
             company: string | null;
-            /** Ingest Interval Hours */
+            /**
+             * Ingest Interval Hours
+             * @description The longest, in hours, this source goes between pulls: its cap (pull_cap_hours) when it has one below ingest_ceiling_hours, else the ceiling. It is pulled more often while its postings change. In a request, a number sets the cap.
+             */
             ingest_interval_hours: number;
+            /**
+             * Pull Cap Hours
+             * @description Pull at least every N hours (optional): the source's own cap, 1 to 168, on the interval the scheduler computes from how often the board changes. Null for none; in a request, null clears it.
+             */
+            pull_cap_hours?: number | null;
             /** Groups */
             groups: string[];
             /** Jobs */
@@ -14200,7 +14231,10 @@ export interface components {
         SourceSwitchBody: {
             /** Active */
             active?: boolean | null;
-            /** Ingest Interval Hours */
+            /**
+             * Ingest Interval Hours
+             * @description Pull at least every N hours (optional): the source's own cap, 1 to 168, on the interval the scheduler computes from how often the board changes. Null for none; in a request, null clears it.
+             */
             ingest_interval_hours?: number | null;
             /** Kind */
             kind?: string | null;

@@ -122,11 +122,7 @@ export function SourceDrawer({
     setTitlePattern(listed ?? '')
     setSavedPattern(listed ?? '')
     setPatternLoading(listed === null && Boolean(src?.name))
-    setIntervalDraft(
-      typeof src?.ingest_interval_hours === 'number'
-        ? String(src.ingest_interval_hours)
-        : '',
-    )
+    setIntervalDraft(capDraft(src))
     setConfirmOff(Boolean(armOffConfirm))
     setCurrentStats(null)
     setPreview(null)
@@ -236,10 +232,7 @@ export function SourceDrawer({
       .finally(() => setPreviewBusy(false))
   }, [srcName, titlePattern])
 
-  const intervalCurrent =
-    typeof src?.ingest_interval_hours === 'number'
-      ? String(src.ingest_interval_hours)
-      : ''
+  const intervalCurrent = capDraft(src)
   const patternDirty =
     !isNew && !patternLoading && titlePattern.trim() !== savedPattern
   // A changed pattern must be previewed before it can be saved, so the
@@ -568,7 +561,7 @@ export function SourceDrawer({
         </div>
         {hasIntervals && (
           <LabeledField
-            label="Pull every N hours (1 = hourly, 24 = daily; up to 168)"
+            label="Pull at least every N hours (optional)"
             htmlFor="src-interval"
           >
             <div className="flex items-center gap-2">
@@ -598,17 +591,28 @@ export function SourceDrawer({
               // The pattern about to be written is the one the next dirty
               // check compares against; the list row will not carry it.
               setSavedPattern(titlePattern.trim())
-              // Empty draft = leave the interval alone (create takes the
-              // server's default 1); anything else travels, parsed when it
-              // is a number and raw when it is not, so the refusal is the
-              // API's own sentence.
+              // Empty draft = no cap: cleared through pull_cap_hours on a
+              // source that has one, left out otherwise. Anything else
+              // travels, parsed when it is a number and raw when it is not,
+              // so the refusal is the API's own sentence.
               const trimmed = intervalDraft.trim()
-              const interval =
-                !hasIntervals || trimmed === ''
+              const parsed =
+                trimmed === ''
                   ? undefined
                   : Number.isFinite(Number(trimmed))
                     ? Number(trimmed)
                     : trimmed
+              const servesCap = Boolean(src && 'pull_cap_hours' in src)
+              const cap =
+                servesCap && parsed === undefined && intervalCurrent !== ''
+                  ? null
+                  : parsed
+              const capField =
+                !hasIntervals || cap === undefined
+                  ? {}
+                  : servesCap
+                    ? { pull_cap_hours: cap }
+                    : { ingest_interval_hours: cap ?? undefined }
               onSave(
                 isNew ? name.trim() : (src?.name ?? ''),
                 {
@@ -616,9 +620,7 @@ export function SourceDrawer({
                   listings_url: url.trim(),
                   company: company.trim(),
                   title_pattern: titlePattern.trim(),
-                  ...(interval !== undefined
-                    ? { ingest_interval_hours: interval }
-                    : {}),
+                  ...capField,
                 },
                 isNew,
               )
@@ -709,4 +711,18 @@ export function SourceDrawer({
       </div>
     </Drawer>
   )
+}
+
+/** The cap editor's starting text: the source's own cap where the API
+ *  serves one (`pull_cap_hours`, empty for none), else the interval an
+ *  older API serves. */
+function capDraft(src: AdminSource | null | undefined): string {
+  if (src && 'pull_cap_hours' in src) {
+    return typeof src.pull_cap_hours === 'number'
+      ? String(src.pull_cap_hours)
+      : ''
+  }
+  return typeof src?.ingest_interval_hours === 'number'
+    ? String(src.ingest_interval_hours)
+    : ''
 }

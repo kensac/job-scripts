@@ -29834,7 +29834,7 @@
     "/v1/admin/sources/switch": {
       "post": {
         "summary": "Switch Sources",
-        "description": "One write sets a whole category of boards: on or off, and how often\nthey are pulled.\n\nsources.active is already the switch that stops both the scrape and the AI\nspend on a board's postings (SUBSCRIBED_SOURCE in core/store.py), and\ningest_interval_hours is what the scheduler reads, so a category is a way\nof SELECTING rows for those writes, not a second layer of state. Every row\nshows its own values afterwards, and nothing is overridden silently. The\ntop level is the format (all Workday boards), the level below is a bundle\n(the quant firms), and names catch the rest.",
+        "description": "One write sets a whole category of boards: on or off, and how often\nat least they are pulled.\n\nsources.active is already the switch that stops both the scrape and the AI\nspend on a board's postings (SUBSCRIBED_SOURCE in core/store.py), and\ningest_interval_hours caps the interval the scheduler computes\n(api.pull_cadence), so a category is a way\nof SELECTING rows for those writes, not a second layer of state. Every row\nshows its own values afterwards, and nothing is overridden silently. The\ntop level is the format (all Workday boards), the level below is a bundle\n(the quant firms), and names catch the rest.",
         "operationId": "switch_sources_v1_admin_sources_switch_post",
         "parameters": [
           {
@@ -44623,7 +44623,20 @@
           },
           "ingest_interval_hours": {
             "type": "integer",
-            "title": "Ingest Interval Hours"
+            "title": "Ingest Interval Hours",
+            "description": "The longest, in hours, this source goes between pulls: its cap (pull_cap_hours) when it has one below ingest_ceiling_hours, else the ceiling. It is pulled more often while its postings change. In a request, a number sets the cap."
+          },
+          "pull_cap_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pull Cap Hours",
+            "description": "Pull at least every N hours (optional): the source's own cap, 1 to 168, on the interval the scheduler computes from how often the board changes. Null for none; in a request, null clears it."
           },
           "kind": {
             "type": "string",
@@ -64504,7 +64517,22 @@
             "title": "Title Pattern"
           },
           "ingest_interval_hours": {
-            "$ref": "#/components/schemas/NonNullUpdate_Annotated_int__FieldInfo_annotation_NoneType__required_True__metadata__Ge_ge_1___Le_le_168_____"
+            "$ref": "#/components/schemas/NonNullUpdate_Annotated_int__FieldInfo_annotation_NoneType__required_True__metadata__Ge_ge_1___Le_le_168_____",
+            "description": "The longest, in hours, this source goes between pulls: its cap (pull_cap_hours) when it has one below ingest_ceiling_hours, else the ceiling. It is pulled more often while its postings change. In a request, a number sets the cap."
+          },
+          "pull_cap_hours": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 168.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pull Cap Hours",
+            "description": "Pull at least every N hours (optional): the source's own cap, 1 to 168, on the interval the scheduler computes from how often the board changes. Null for none; in a request, null clears it."
           }
         },
         "type": "object",
@@ -64743,7 +64771,20 @@
           },
           "ingest_interval_hours": {
             "type": "integer",
-            "title": "Ingest Interval Hours"
+            "title": "Ingest Interval Hours",
+            "description": "The longest, in hours, this source goes between pulls: its cap (pull_cap_hours) when it has one below ingest_ceiling_hours, else the ceiling. It is pulled more often while its postings change. In a request, a number sets the cap."
+          },
+          "pull_cap_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pull Cap Hours",
+            "description": "Pull at least every N hours (optional): the source's own cap, 1 to 168, on the interval the scheduler computes from how often the board changes. Null for none; in a request, null clears it."
           },
           "groups": {
             "items": {
@@ -64858,7 +64899,20 @@
           },
           "ingest_interval_hours": {
             "type": "integer",
-            "title": "Ingest Interval Hours"
+            "title": "Ingest Interval Hours",
+            "description": "The longest, in hours, this source goes between pulls: its cap (pull_cap_hours) when it has one below ingest_ceiling_hours, else the ceiling. It is pulled more often while its postings change. In a request, a number sets the cap."
+          },
+          "pull_cap_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pull Cap Hours",
+            "description": "Pull at least every N hours (optional): the source's own cap, 1 to 168, on the interval the scheduler computes from how often the board changes. Null for none; in a request, null clears it."
           },
           "groups": {
             "items": {
@@ -65235,7 +65289,8 @@
                 "type": "null"
               }
             ],
-            "title": "Ingest Interval Hours"
+            "title": "Ingest Interval Hours",
+            "description": "Pull at least every N hours (optional): the source's own cap, 1 to 168, on the interval the scheduler computes from how often the board changes. Null for none; in a request, null clears it."
           },
           "kind": {
             "anyOf": [

@@ -178,9 +178,20 @@ class Source(Base):
     company: Mapped[str | None] = mapped_column(Text)
     # Case-insensitive regex a title must match to be ingested; NULL takes all.
     title_pattern: Mapped[str | None] = mapped_column(Text)
-    # Hours between pulls; 1 is the hourly cycle. A bundle of a few hundred
-    # company boards is set to 24 in one write through the category switch.
+    # The pull interval before api.pull_cadence computed it. Images from
+    # before that read only this, as a number, so the current ones keep
+    # writing it (the cap, or 24 without one) and read pull_cap_hours instead.
     ingest_interval_hours: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    # "Pull at least every N hours": an administrator's cap on the computed
+    # interval, NULL for none beyond ingest_ceiling_hours.
+    pull_cap_hours: Mapped[int | None] = mapped_column(Integer)
+    # The interval api.pull_cadence computed from this source's pulls: the
+    # target after a pull that saw a change, doubled after one that saw none.
+    # NULL until its first pull under it, which reads as the target.
+    pull_interval_hours: Mapped[int | None] = mapped_column(Integer)
+    # Distinct requests the last successful pull made: the per-cycle request
+    # budget's estimate of the next. NULL until measured.
+    pull_requests: Mapped[int | None] = mapped_column(Integer)
 
 
 class SourceGroup(Base):

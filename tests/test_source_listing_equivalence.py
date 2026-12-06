@@ -11,7 +11,7 @@ ingest tasks for a source that no longer exists."""
 
 from __future__ import annotations
 
-from api import db
+from api import db, pull_cadence
 from api.routers.source_management.listing import SourceLedger, SourceName
 from api.routers.sources import Source
 from core.fetching import boards
@@ -55,7 +55,7 @@ _OLD_LEDGER = """
         ORDER BY payload->>'source', id DESC
     )
     SELECT s.name, s.listings_url, s.description, s.active, s.created_at,
-           s.company, s.ingest_interval_hours,
+           s.company, s.pull_cap_hours,
            COALESCE(b.groups, '{}') AS groups,
            COALESCE(c.jobs, 0) AS jobs,
            COALESCE(u.subscribers, 0) AS subscribers,
@@ -184,6 +184,6 @@ def test_admin_ledger_answers_as_before(client, admin_headers, f):
             text_needs_browser=boards.kind(r["listings_url"]) in boards.TEXT_NEEDS_BROWSER,
             task=tasks.get(r["name"]),
         ).model_dump(mode="json")
-        for r in old
+        for r in pull_cadence.served(old)
     ]
     assert got == want

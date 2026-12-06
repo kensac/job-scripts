@@ -12,7 +12,16 @@ import datetime
 import logging
 import os
 
-from api import ai_pause, db, embedding_settings, managed_boards, queue, telemetry, user_settings
+from api import (
+    ai_pause,
+    db,
+    embedding_settings,
+    managed_boards,
+    pull_cadence,
+    queue,
+    telemetry,
+    user_settings,
+)
 from api.board import visibility
 from api.mail import match as mail_match
 from api.queue import enqueue
@@ -107,7 +116,8 @@ def schedule_ingest_cycle() -> None:
 
 
 def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
-    """One ingest_source task for each active source that is due.
+    """One ingest_source task for each active source that is due, within the
+    cycle's request budget (api.pull_cadence).
 
     One set-based query, then ON CONFLICT inserts; the per-cycle dedupe key
     is what makes this race-safe across the fleet. It must stay one query:
@@ -129,45 +139,78 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     ingest does not block the next cycle's task, because that one will be
     claimed as soon as it finishes.
 
-    A source on a longer interval than the cycle is skipped while its last
-    successful or in-flight ingest is younger than that interval. Hourly
-    sources (interval 1) are governed by the per-cycle dedupe alone, which
-    is exact where an age check drifts. An interval of whole days is counted
-    back from daily_ingest_hour instead (queue.daily_pull_anchor), so
-    those boards are pulled at that hour, not 24 hours after a first pull that
+    A source is skipped while its last successful or in-flight ingest is
+    younger than its interval (pull_cadence.INTERVAL_SQL). The last pull of
+    every source is read in one pass over the pulls within the ceiling
+    (idx_tasks_status, idx_tasks_ingest_finished) and hash-joined: probing
+    idx_tasks_ingest_source once per source was about 5,200 probes and 15,500
+    buffers a cycle (2026-12-06); one pass reads about 4,700 buffers. Hourly sources
+    (interval 1) are governed by the per-cycle dedupe alone, which is exact
+    where an age check drifts. An interval of whole days is counted back
+    from daily_ingest_hour instead (queue.daily_pull_anchor), so those
+    boards are pulled at that hour, not 24 hours after a first pull that
     landed wherever it did.
 
     A failed pull counts toward the interval too, and a run of them backs
     off (queue.backing_off), so a board answering 404 is not pulled every
     hour: every board together failed 1,509 pulls in the week to 2026-10-04.
     Asked in a second query of only the sources this one selects, because
-    over every source it is 0.68 s, every minute, on every worker."""
+    over every source it is 0.68 s, every minute, on every worker.
+
+    Of what is due, the cycle takes what fits its request budget, overdue
+    sources first (pull_cadence.take); the rest are due again next cycle.
+    Each pull carries its estimate, which is how a later pass in the same
+    cycle counts what this one spent."""
+    current = pull_cadence.cadence()
     due = db.query(
-        """
-        SELECT name, listings_url FROM sources s WHERE active
-          AND NOT EXISTS (
+        f"""
+        WITH latest AS (
+          SELECT t.payload->>'source' AS source, max(t.created_at) AS pulled_at
+          FROM tasks t
+          WHERE t.kind = 'ingest_source'
+            AND (t.status = 'running'
+                 OR (t.status = 'done' AND t.finished_at > now() - make_interval(hours => %(widest)s)))
+            AND t.created_at > now() - make_interval(hours => %(widest)s)
+          GROUP BY 1),
+        cadence AS (
+          SELECT s.name, s.listings_url, s.pull_requests,
+                 {pull_cadence.INTERVAL_SQL} AS hours, {pull_cadence.OVERDUE_SQL} AS cap
+          FROM sources s WHERE s.active)
+        SELECT c.name, c.listings_url, c.pull_requests,
+               l.pulled_at IS NULL
+                 OR l.pulled_at <= now() - make_interval(hours => c.cap) AS overdue
+        FROM cadence c LEFT JOIN latest l ON l.source = c.name
+        WHERE NOT EXISTS (
             SELECT 1 FROM tasks t WHERE t.kind = 'ingest_source' AND t.status = 'pending'
-              AND t.payload->>'source' = s.name)
-          AND (s.ingest_interval_hours <= 1 OR NOT EXISTS (
-            SELECT 1 FROM tasks t WHERE t.kind = 'ingest_source'
-              AND t.status IN ('running', 'done')
-              AND t.payload->>'source' = s.name
-              AND t.created_at > CASE WHEN s.ingest_interval_hours %% 24 = 0
-                THEN %(anchor)s - make_interval(hours => s.ingest_interval_hours - 24)
-                ELSE now() - make_interval(hours => s.ingest_interval_hours) END))
+              AND t.payload->>'source' = c.name)
+          AND (c.hours <= 1 OR l.pulled_at IS NULL
+               OR l.pulled_at <= CASE WHEN c.hours %% 24 = 0
+                 THEN %(anchor)s - make_interval(hours => c.hours - 24)
+                 ELSE now() - make_interval(hours => c.hours) END)
         """,
-        {"anchor": queue.daily_pull_anchor(now)},
+        {
+            "anchor": queue.daily_pull_anchor(now),
+            # No interval and no cap reaches past the ceiling, so no pull
+            # older than it decides anything here.
+            "widest": current.ceiling,
+            **pull_cadence.params(current),
+        },
     )
     backing_off = queue.backing_off([source["name"] for source in due])
-    for source in due:
-        if source["name"] in backing_off:
-            continue
+    due = [source for source in due if source["name"] not in backing_off]
+    if not due:
+        return
+    minutes = int(db.get_config("ingest_interval_minutes"))
+    start = now.replace(minute=(now.minute // minutes) * minutes, second=0, microsecond=0)
+    remaining = pull_cadence.cycle_budget(minutes) - pull_cadence.spent(cycle, start)
+    for source, requests in pull_cadence.take(due, remaining, seed=cycle):
         enqueue(
             "ingest_source",
             {
                 "source": source["name"],
                 "cycle": cycle,
                 "host": pace_key(source["listings_url"]),
+                "requests": requests,
             },
             dedupe_key=f"ingest:{source['name']}:{cycle}",
         )

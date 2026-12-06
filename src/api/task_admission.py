@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from api import db, events
+from api import db, events, pull_cadence
 from core import catalog
 
 
@@ -103,8 +103,9 @@ def enqueue(
         # that same lock rather than introducing a second lock order.
         if kind == "ingest_source":
             owner = db.query_one(
-                "SELECT active, ingest_interval_hours FROM sources WHERE name = %s FOR UPDATE",
-                (subject["source"],),
+                f"SELECT active, {pull_cadence.INTERVAL_SQL} AS interval_hours "
+                "FROM sources s WHERE name = %(source)s FOR UPDATE",
+                {"source": subject["source"], **pull_cadence.params()},
             )
         elif kind == "train_taste":
             # A person's fit: their own row, so two clicks queue one fit.
@@ -128,11 +129,11 @@ def enqueue(
                 return Admission()
             # Scheduled hourly pulls may queue behind a running pull. Longer
             # source intervals also respect recent successful/in-flight work.
-            if owner["ingest_interval_hours"] > 1 and db.query_one(
+            if owner["interval_hours"] > 1 and db.query_one(
                 "SELECT 1 FROM tasks WHERE kind = 'ingest_source' "
                 "AND payload->>'source' = %s AND status IN ('running', 'done') "
                 "AND created_at > now() - make_interval(hours => %s)",
-                (subject["source"], owner["ingest_interval_hours"]),
+                (subject["source"], owner["interval_hours"]),
             ):
                 return Admission()
         if kind == "extract_upload":
