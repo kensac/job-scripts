@@ -8,7 +8,7 @@
       "head": "9d10c1dc50c5ee64ea0da61eaec2aedd18c51a59",
       "pr": 2188,
       "priority": 0,
-      "status_digest": "bd42d87797cb74a1"
+      "status_digest": "01be75096c1a0c3a"
     },
     "2189": {
       "batch_limit": null,
@@ -17,16 +17,7 @@
       "head": "ab0dec23a6c9a06ecb4071d3d82d0111dd7b9339",
       "pr": 2189,
       "priority": 0,
-      "status_digest": "61399fdb15e45be1"
-    },
-    "2190": {
-      "batch_limit": null,
-      "comment_id": 7456091680,
-      "enqueued_at": "2026-12-06T10:45:30+00:00",
-      "head": "22223fa597f6d63add0f09b568b95f35cf327a56",
-      "pr": 2190,
-      "priority": 0,
-      "status_digest": "4d4f4bfe65a8c0fd"
+      "status_digest": "21143fe6aefaf17a"
     }
   },
   "next_batch": 250,
