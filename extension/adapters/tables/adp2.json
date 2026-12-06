@@ -1,0 +1,71 @@
+{
+  "system": "adp2",
+  "label": "ADP Workforce Now",
+  "pages": ["https://workforcenow.adp.com/mascsr/*/*/recruitment/*"],
+  "facts": [
+    { "fact": "first_name", "control": "input[aria-label=\"First Name\"], input[id=\"personalInfomationFirstName\"]" },
+    { "fact": "last_name", "control": "input[aria-label=\"Last Name\"], input[id=\"personalInfomationLastName\"]" },
+    { "fact": "email", "control": "input[aria-label=\"Email\"], input[id=\"personalInfomationEmail\"]" },
+    { "fact": "phone", "control": "input[aria-label=\"Phone Number\"], input[placeholder=\"Phone Number\"], input[name=\"phone\"]" },
+    {
+      "fact": "country",
+      "control": "div[class*=\"mdf-validated-field\"]:has(label:has-text(\"Country\")) div[role=\"combobox\"], div[class*=\"mdf-validated-field\"]:has(label:has-text(\"Country\")) input[class*=\"MDFSelectBox__input\"][role=\"combobox\"], div:has(> div[class*=\"vantage-container-fluid\"]):has(label:has-text(\"Country\")) div[role=\"combobox\"], div:has(> div[class*=\"vantage-container-fluid\"]):has(label:has-text(\"Country\")) input[class*=\"MDFSelectBox__input\"][role=\"combobox\"]",
+      "picker": { "option": "div[class*=\"MDFSelectBox__menu-portal\"] [role=\"option\"], div[id=\"dropdown-list-popup\"] [role=\"option\"]" }
+    },
+    { "fact": "address", "control": "input[id=\"PersonalAddress_address_line1\"]" },
+    { "fact": "address_2", "control": "input[id=\"PersonalAddress_address_line2\"]" },
+    { "fact": "address_3", "control": "input[id=\"PersonalAddress_address_line3\"]" },
+    { "fact": "city", "control": "div[class*=\"mdf-validated-field\"]:has(label:has-text(\"City\")) input[type=\"text\"]" },
+    { "fact": "state", "control": "div[class*=\"mdf-validated-field\"]:has(label:has-text(\"State\")) input[type=\"text\"]" },
+    {
+      "fact": "state",
+      "control": "div[class*=\"mdf-validated-field\"]:has(label:has-text(\"State\")) div[role=\"combobox\"], div[class*=\"mdf-validated-field\"]:has(label:has-text(\"State\")) input[class*=\"MDFSelectBox__input\"][role=\"combobox\"], div:has(> div[class*=\"vantage-container-fluid\"]):has(label:has-text(\"State\")) div[role=\"combobox\"], div:has(> div[class*=\"vantage-container-fluid\"]):has(label:has-text(\"State\")) input[class*=\"MDFSelectBox__input\"][role=\"combobox\"]",
+      "picker": { "option": "div[class*=\"MDFSelectBox__menu-portal\"] [role=\"option\"], div[id=\"dropdown-list-popup\"] [role=\"option\"]" }
+    },
+    {
+      "fact": "postal_code",
+      "control": "div[class*=\"mdf-validated-field\"]:has(label:has-text(\"Zip Code\")) input[type=\"text\"], div[class*=\"mdf-validated-field\"]:has(label:has-text(\"Postal Code\")) input[type=\"text\"]"
+    },
+    { "fact": "resume", "control": "div[id=\"resumeUploadContainer\"] input[type=\"file\"]" },
+    { "fact": "yes", "choices": "*:has(> div[class*=\"question-label-container\"] label:has-text(\"18 years\")) sdf-radio-button" },
+    {
+      "fact": "work_authorized",
+      "choices": "*:has(> div[class*=\"question-label-container\"] label:has-text(\"authoriz\"):not(:has-text(\"sponsor\"))) sdf-radio-button, *:has(> div[class*=\"question-label-container\"] label:has-text(\"eligible to work\"):not(:has-text(\"sponsor\"))) sdf-radio-button"
+    },
+    { "fact": "needs_sponsorship", "choices": "*:has(> div[class*=\"question-label-container\"] label:has-text(\"sponsor\")) sdf-radio-button" },
+    {
+      "fact": "gender",
+      "control": "div[class*=\"mdf-validated-field\"]:has(label:has-text(\"Gender\")) div[role=\"combobox\"], div[class*=\"mdf-validated-field\"]:has(label:has-text(\"Gender\")) input[class*=\"MDFSelectBox__input\"][role=\"combobox\"], div:has(> div[class*=\"vantage-container-fluid\"]):has(label:has-text(\"Gender\")) div[role=\"combobox\"], div:has(> div[class*=\"vantage-container-fluid\"]):has(label:has-text(\"Gender\")) input[class*=\"MDFSelectBox__input\"][role=\"combobox\"]",
+      "picker": { "option": "div[class*=\"MDFSelectBox__menu-portal\"] [role=\"option\"], div[id=\"dropdown-list-popup\"] [role=\"option\"]" }
+    },
+    { "fact": "gender", "choices": "*:has(> div[class*=\"question-label-container\"] label:has-text(\"gender\")) sdf-radio-button" },
+    {
+      "fact": "hispanic",
+      "control": "div[class*=\"mdf-validated-field\"]:has(label:has-text(\"Ethnicity\")) div[role=\"combobox\"], div[class*=\"mdf-validated-field\"]:has(label:has-text(\"Ethnicity\")) input[class*=\"MDFSelectBox__input\"][role=\"combobox\"], div:has(> div[class*=\"vantage-container-fluid\"]):has(label:has-text(\"Ethnicity\")) div[role=\"combobox\"], div:has(> div[class*=\"vantage-container-fluid\"]):has(label:has-text(\"Ethnicity\")) input[class*=\"MDFSelectBox__input\"][role=\"combobox\"]",
+      "picker": { "option": "div[class*=\"MDFSelectBox__menu-portal\"] [role=\"option\"], div[id=\"dropdown-list-popup\"] [role=\"option\"]" }
+    },
+    {
+      "fact": "ethnicity",
+      "control": "div[class*=\"mdf-validated-field\"]:has(label:has-text(\"Race\")) div[role=\"combobox\"], div[class*=\"mdf-validated-field\"]:has(label:has-text(\"Race\")) input[class*=\"MDFSelectBox__input\"][role=\"combobox\"], div:has(> div[class*=\"vantage-container-fluid\"]):has(label:has-text(\"Race\")) div[role=\"combobox\"], div:has(> div[class*=\"vantage-container-fluid\"]):has(label:has-text(\"Race\")) input[class*=\"MDFSelectBox__input\"][role=\"combobox\"]",
+      "picker": { "option": "div[class*=\"MDFSelectBox__menu-portal\"] [role=\"option\"], div[id=\"dropdown-list-popup\"] [role=\"option\"]" }
+    },
+    { "fact": "veteran", "choices": "sdf-radio-group[label=\"Protected Veteran Status\"] sdf-radio-button" },
+    { "fact": "veteran", "choices": "wfn-radio-button[id^=\"veteranStatus\"] >>> sdf-radio-button", "choice_label": ">>> label" },
+    { "fact": "disability", "choices": "sdf-radio-group[label=\"Section 503 Disability Status\"] sdf-radio-button" },
+    { "fact": "disability", "choices": "wfn-radio-button[id^=\"disabilityStatus\"] >>> sdf-radio-button", "choice_label": ">>> label" }
+  ],
+  "questions": [
+    {
+      "box": "div[class*=\"mdf-validated-field\"], *:has(> div[class*=\"question-label-container\"]), *:has(> div[class*=\"additional-info-comment-block\"])",
+      "label": "label, [class*=\"question-label-container\"]",
+      "control": "textarea, input:not([type=\"hidden\"]):not([type=\"password\"]), select"
+    },
+    {
+      "box": "div[class*=\"mdf-validated-field\"], *:has(> div[class*=\"question-label-container\"]), *:has(> div[class*=\"additional-info-comment-block\"])",
+      "label": "label, [class*=\"question-label-container\"]",
+      "control": "div[role=\"combobox\"]",
+      "picker": { "option": "div[class*=\"MDFSelectBox__menu-portal\"] [role=\"option\"], div[id=\"dropdown-list-popup\"] [role=\"option\"]" }
+    }
+  ],
+  "done": ["div[class*=\"success-message\"] p:has-text(\"We have received your application\")"]
+}

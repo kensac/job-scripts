@@ -1,0 +1,17 @@
+{
+  "system": "ibm",
+  "label": "IBM",
+  "pages": ["https://careers.ibm.com/job/*", "https://careers.ibm.com/*/careers/JobDetail*"],
+  "facts": [
+    { "fact": "first_name", "control": "input[name=\"firstName\"]" },
+    { "fact": "last_name", "control": "input[name=\"lastName\"]" },
+    { "fact": "email", "control": "input[name=\"uname\"]" },
+    {
+      "fact": "resume",
+      "control": "label:has-text(\"Upload resume\") input[type=\"file\"], label:has-text(\"Upload resume\") + input[type=\"file\"]"
+    },
+    { "fact": "country", "control": "select[name=\"country\"]" }
+  ],
+  "submit": "button[type=\"submit\"][class*=\"saveButton\"]:has-text(\"Submit\")",
+  "done": ["a[class=\"button button--primary button--disabled\"]:has-text(\"Applied\")"]
+}

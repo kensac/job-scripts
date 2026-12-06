@@ -1,0 +1,26 @@
+{
+  "system": "cursor",
+  "label": "Cursor",
+  "pages": ["https://cursor.com/careers/*"],
+  "form": "main[class*=\"section--longform\"]",
+  "facts": [
+    { "fact": "full_name", "control": "input[name=\"_systemfield_name\"]" },
+    { "fact": "email", "control": "input[name=\"_systemfield_email\"]" },
+    { "fact": "resume", "control": "input[type=\"file\"][name=\"_systemfield_resume\"]" },
+    {
+      "fact": "linkedin",
+      "control": "*:has(> label:has-text(\"linkedin\")) input:not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"file\"])"
+    },
+    { "fact": "github", "control": "*:has(> label:has-text(\"github\")) input:not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"file\"])" }
+  ],
+  "questions": [
+    { "box": "*:has(> label[for]):has(input[type=\"radio\"])", "label": "label[for]", "choices": "input[type=\"radio\"]" },
+    {
+      "box": "*:has(> label[for]):has(input[type=\"text\"], input[type=\"url\"], input[type=\"email\"], textarea)",
+      "label": "label[for]",
+      "control": "textarea, input[type=\"text\"]:not([name=\"_systemfield_name\"]):not([name=\"_systemfield_email\"]), input[type=\"url\"]:not([name=\"_systemfield_name\"]):not([name=\"_systemfield_email\"]), input[type=\"email\"]:not([name=\"_systemfield_name\"]):not([name=\"_systemfield_email\"])"
+    }
+  ],
+  "submit": "button[type=\"submit\"]:has-text(\"Submit application\")",
+  "done": ["div[role=\"note\"][aria-label*=\"success callout\"]", "p:has-text(\"submitted successfully\")"]
+}

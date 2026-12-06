@@ -12,10 +12,6 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const recipes = readdirSync(path.join(root, "adapters/recipes")).filter(file => file.endsWith(".json"))
   .map(file => ({ file, recipe: JSON.parse(readFileSync(path.join(root, "adapters/recipes", file), "utf8")) }));
 
-// Facts whose constant is the form's spelling of the profile's own default:
-// ADP's phone type select takes the option code of "Mobile".
-const FORM_CODES = new Set(["phone_type"]);
-
 function* strings(node: unknown, at: string): Generator<[string, string]> {
   if (typeof node === "string") yield [at, node];
   else if (Array.isArray(node)) for (const [i, item] of node.entries()) yield* strings(item, `${at}[${i}]`);
@@ -31,7 +27,7 @@ test("a field the profile answers is filled with the person's answer, not a cons
   const found: string[] = [];
   for (const { file, recipe } of recipes) {
     for (const field of recipe.fields || []) {
-      if (!field.fact || FORM_CODES.has(field.fact)) continue;
+      if (!field.fact) continue;
       for (const variant of field.variants || []) {
         if (typeof variant.value === "string") found.push(`${file} ${field.name}: ${JSON.stringify(variant.value)}`);
       }
