@@ -36,6 +36,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # half a minute on four rented GPUs (68 a second).
     "embedding_batch": ConfigKey(
         section="Embeddings",
+        tier="advanced",
         default=2000,
         value_type=PositiveInt,
         help="Postings one batch of the embedding sweep takes. A run takes batches until "

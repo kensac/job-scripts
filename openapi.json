@@ -65874,6 +65874,14 @@
           "fleet": {
             "type": "boolean",
             "title": "Fleet"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "advanced"
+            ],
+            "title": "Tier"
           }
         },
         "type": "object",
@@ -65884,7 +65892,8 @@
           "default",
           "help",
           "choices",
-          "fleet"
+          "fleet",
+          "tier"
         ],
         "title": "Tunable",
         "description": "One registry entry, as `api.config.ConfigKey` holds it. `type` is the\nname of a Python type rather than the type, because it travels as JSON and\nthe page only needs to tell an int box from a checkbox."

@@ -55,6 +55,11 @@ class ConfigKey:
     # The admin config page leaves the key out until fleet mode is on; a value
     # already stored is honoured either way.
     fleet: bool = False
+    # Basic keys are what a person running one instance turns; advanced ones
+    # tune how much work a cycle does or how spend is routed, and a default
+    # sized for one machine needs no turning. The admin page files advanced
+    # keys apart; both are read and written the same way.
+    tier: Literal["basic", "advanced"] = "basic"
     _adapter: TypeAdapter = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
