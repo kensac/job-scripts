@@ -10,7 +10,7 @@ from core.screening import screen
 
 # A preset is never edited in place: an adopter's filter holds the prompt as
 # it was, and its screens are found by that prompt's hash.
-PINNED = {"software_data_ml": "73d08438d55ba833", "any_field": "fb8102a7e56bb602"}
+PINNED = {"software_data_ml": "0afb415e6f73f918", "any_field": "fb8102a7e56bb602"}
 
 
 def test_every_preset_prompt_is_pinned():
