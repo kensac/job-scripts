@@ -46,7 +46,7 @@ def test_every_size_is_advanced_and_the_paid_ones_are_sized_for_one_machine():
     from core.shapes import ONE_PERSON_PER_CYCLE
 
     sizes = {key for key in CONFIG_KEYS if key.endswith("_per_cycle")} | {
-        "local_embed_batch",
+        "embedding_batch",
         "filter_chunk_size",
         "filter_batch_chunk_size",
         "classify_locations_max_output_tokens",
