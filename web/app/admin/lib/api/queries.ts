@@ -1,5 +1,13 @@
 import type { FilterOptions, ListParams, ListResult, QueryRow } from '../types'
-import { AdminApiError, adminFetch, filterableEcho, toArray } from './client'
+import type { Schema } from '@jobtracker/api-client'
+import {
+  AdminApiError,
+  adminApi,
+  adminFetch,
+  data,
+  filterableEcho,
+  toArray,
+} from './client'
 
 export async function listQueries(p: ListParams): Promise<ListResult> {
   const q = new URLSearchParams()
@@ -58,82 +66,28 @@ export async function getFilterOptions(): Promise<FilterOptions> {
   }
 }
 
-export interface QueryOptions {
-  sources: string[]
-  check_types: string[]
-  statuses: string[]
-  /** Pipeline contexts seen in the last 30 days (dead legacy names drop out). */
-  contexts: string[]
-  workers: string[]
-}
+export type QueryOptions = Schema<'QueryFilterOptions'>
 
-/** Filter vocabularies generated from live data; nothing hardcoded. */
-export async function getQueryOptions(): Promise<QueryOptions> {
-  const r = await adminFetch<Partial<QueryOptions>>(
-    'GET',
-    '/admin/queries/options',
-  )
-  return {
-    sources: toArray(r?.sources),
-    check_types: toArray(r?.check_types),
-    statuses: toArray(r?.statuses),
-    contexts: toArray(r?.contexts),
-    workers: toArray(r?.workers),
-  }
+export function getQueryOptions(): Promise<QueryOptions> {
+  return data(adminApi().GET('/v1/admin/queries/options'))
 }
 
 /**
- * Manually re-run one check on one job. Writes a REAL verdict (context
- * 'manual') that becomes the latest for that check, so board visibility
- * re-derives from it immediately.
- *
- * Since API 775c993 this re-fetches the live posting
- * (ATS resolve + scrape, 10-20s typical) before judging; a posting that
- * turns out to be gone comes back rejected with a closure_signal and no
- * model call: currently 'ats_gone' (the ATS reports it deleted); unknown
- * values render as a generic closure.
+ * Re-run one check on one posting, with its reason. The answer is the
+ * verdict, or, when the re-fetch found the posting gone, what said so.
  */
-export async function runCheck(
+export function runCheck(
   jobId: number,
   check: string,
   model?: string,
-): Promise<{
-  check: string
-  status: string
-  reason: string
-  tokens: number
-  refetched?: boolean
-  closure_signal?: string
-  /** The model that actually ran; absent on API deployments predating
-   *  the picker. */
-  model?: string
-}> {
-  return adminFetch('POST', '/admin/checks/run', {
-    job_id: jobId,
-    check,
-    with_reason: true,
-    // Omitted = the stored default for this check option; the API also
-    // stores a given model as the option's next default on success.
-    ...(model !== undefined ? { model } : {}),
-  })
+): Promise<Schema<'CheckRerun'> | Schema<'PostingGone'>> {
+  return data(
+    adminApi().POST('/v1/admin/checks/run', {
+      body: { job_id: jobId, check, with_reason: true, model },
+    }),
+  )
 }
 
-/**
- * GET /admin/checks/options: which models this caller may run manual
- * checks on, and the remembered default per check option (the option key
- * is exactly the check string the drawer sends: "closed", "clearance",
- * "filter:<id>", "hash:<prompt_hash>").
- */
-export async function getCheckOptions(): Promise<{
-  models: string[]
-  defaults: Record<string, string>
-}> {
-  const r = await adminFetch<{
-    models?: string[]
-    defaults?: Record<string, string>
-  }>('GET', '/admin/checks/options')
-  return {
-    models: toArray<string>(r?.models),
-    defaults: r?.defaults && typeof r.defaults === 'object' ? r.defaults : {},
-  }
+export function getCheckOptions(): Promise<Schema<'RecheckOptions'>> {
+  return data(adminApi().GET('/v1/admin/checks/options'))
 }
