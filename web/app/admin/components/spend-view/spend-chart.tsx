@@ -14,18 +14,21 @@ function niceMax(v: number): number {
   return 10 * mag
 }
 
-type LedgerDay = NonNullable<
-  NonNullable<AdminSpend['ledger']>['by_day']
->[number]
+type LedgerDay = AdminSpend['ledger']['by_day'][number]
+
+/** A bar: a verdict day, or a ledger day with its batched record count. */
+export type ChartDay = AdminSpend['by_day'][number] & {
+  batched_calls?: number
+}
 
 /**
  * The ledger's day rows in the chart's shape: the money is the estimate,
  * the split is the share of records that batched (a count, not the
  * hypothesis' money split).
  */
-export function ledgerDays(rows: LedgerDay[]): AdminSpend['by_day'] {
+export function ledgerDays(rows: LedgerDay[]): ChartDay[] {
   return rows.map((d) => {
-    const records = d.ledger_rows ?? d.calls
+    const records = d.ledger_rows
     const share = records > 0 ? d.batched_calls / records : 0
     return {
       day: d.day,
@@ -56,7 +59,7 @@ export function SpendChart({
   days,
   basis,
 }: {
-  days: AdminSpend['by_day']
+  days: ChartDay[]
   basis: 'ledger' | 'verdict'
 }) {
   const [hover, setHover] = useState<number | null>(null)
