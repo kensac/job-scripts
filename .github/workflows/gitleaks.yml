@@ -1,4 +1,4 @@
-# Secret scanning. Same setup as homelab-config: the workflow is the enforcing
+# Secret scanning. The workflow is the enforcing
 # half (a local pre-commit hook can be bypassed with --no-verify), and gitleaks
 # auto-discovers a .gitleaks.toml allowlist at the repo root if one is added.
 name: gitleaks
