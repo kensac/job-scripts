@@ -46,10 +46,6 @@ ALLOWED = {
     "src/api/routers/admin/people_invites.py",
     # Comments naming the owner or a host, in files open pull requests were
     # changing when the rest were cleared.
-    "extension/background/policy.js",
-    "extension/runtime/preferences.js",
-    "extension/runtime/report-capture.js",
-    "extension/tests/workday.test.ts",
     "src/api/budget/__init__.py",
     "src/api/config_keys/catalog.py",
     "src/api/config_keys/fetching.py",
