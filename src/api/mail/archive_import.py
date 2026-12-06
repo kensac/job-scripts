@@ -3,7 +3,8 @@ person's mailbox, and the command that starts it.
 
 The archive is read where it sits, in the process that was handed its path:
 
-    docker compose exec worker python -m api.mail.archive_import <email> /data/imports/mail.mbox
+    docker compose cp mail.mbox worker:/data/mail.mbox
+    docker compose exec worker python -m api.mail.archive_import <email> /data/mail.mbox
 
 Run in the process rather than queued, because a queued task runs on
 whichever worker claims it, and that worker need not see the file: a fleet
@@ -28,8 +29,6 @@ from api.queue import enqueue
 from core.mail.importer import ImportedMessage, read_archive
 
 logger = logging.getLogger(__name__)
-
-COMMAND = "docker compose exec worker python -m api.mail.archive_import <email> <path>"
 
 # Rows read from an archive before flushing. The archive readers stream, so
 # this bounds memory rather than the file: 38,685 messages at ~6KB of retained
