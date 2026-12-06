@@ -1,7 +1,7 @@
 """daily_ingest_hour in the instance time zone
 
 Revision ID: c519499e3609
-Revises: 90df3ad73467
+Revises: c3d9e5f7a812
 Create Date: 2026-12-05 14:30:00.000000
 
 daily_ingest_hour_eastern becomes daily_ingest_hour, read in the new
@@ -22,7 +22,7 @@ from typing import Sequence, Union
 from alembic import op
 
 revision: str = "c519499e3609"
-down_revision: Union[str, None] = "90df3ad73467"
+down_revision: Union[str, None] = "c3d9e5f7a812"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
