@@ -8,10 +8,9 @@ import {
   type JobDetail,
   type JobPatch,
   type JobRow,
-  type ReportKind,
   type StatsResponse,
 } from '../types'
-import { api, call, coalesce, data, toArray } from './request'
+import { api, coalesce, data } from './request'
 
 /**
  * Row normalisation: the API serialises job_id as a number, but AG Grid's
@@ -115,72 +114,71 @@ export async function listJobsWindow(p: JobsQuery): Promise<JobsWindow> {
   return { ...w, rows: w.rows.map(toJobRow) }
 }
 
-export interface PatchJobResult {
-  ok?: boolean
-  /** Fields the server filled in on its own (e.g. date_applied stamped
-   * when a real status lands on an undated row). */
-  autofilled?: Partial<JobRow>
-}
+/** `autofilled` names the fields the server filled in on its own (e.g.
+ *  date_applied stamped when a real status lands on an undated row). */
+export type PatchJobResult = Schema<'PatchResult'>
 
 export function patchJob(
   jobId: string,
   patch: JobPatch,
 ): Promise<PatchJobResult> {
-  return call('PATCH', `/user/jobs/${jobId}`, patch)
+  return data(
+    api.PATCH('/v1/user/jobs/{job_id}', {
+      params: { path: { job_id: Number(jobId) } },
+      body: patch,
+    }),
+  )
 }
 
 /**
  * Drop the user's row for this job (not the shared listing). Unlike hide,
  * the job comes back on the next filter run if it still passes.
  */
-export function deleteJob(jobId: string): Promise<void> {
-  return call('DELETE', `/user/jobs/${jobId}`)
+export async function deleteJob(jobId: string): Promise<void> {
+  await data(
+    api.DELETE('/v1/user/jobs/{job_id}', {
+      params: { path: { job_id: Number(jobId) } },
+    }),
+  )
 }
 
 /**
  * One request for a whole selection (PATCH /user/jobs with job_ids).
  * `skipped` lists ids the caller may not touch (another user's private
- * upload, unknown id) and is an outcome, not an error. Absent on older
- * APIs: callers probe by presence (a 404/405 means fan out per row).
+ * upload, unknown id) and is an outcome, not an error.
  */
 export function bulkPatchJobs(
   jobIds: number[],
   patch: JobPatch,
-): Promise<{ ok: boolean; updated: number; skipped: number[] }> {
-  return call('PATCH', '/user/jobs', { job_ids: jobIds, patch })
+): Promise<Schema<'BulkPatchResult'>> {
+  return data(api.PATCH('/v1/user/jobs', { body: { job_ids: jobIds, patch } }))
 }
 
-/** Bulk remove of the user's own rows; same presence contract. */
+/** Bulk remove of the user's own rows. */
 export function bulkDeleteJobs(
   jobIds: number[],
-): Promise<{ ok: boolean; deleted: number }> {
-  return call('DELETE', '/user/jobs', { job_ids: jobIds })
+): Promise<Schema<'BulkDeleted'>> {
+  return data(api.DELETE('/v1/user/jobs', { body: { job_ids: jobIds } }))
 }
 
-export interface UploadResult {
-  accepted: Array<{ job_id: string | number; url: string }>
-  /** URLs the server refused (SSRF guard, bad scheme, ...), with why. */
-  rejected: Array<{ url: string; error: string }>
-}
+/** `rejected` holds the URLs the server refused (SSRF guard, bad scheme,
+ *  ...), with why. */
+export type UploadResult = Schema<'Uploaded'>
 
 export function uploadUrls(urls: string[]): Promise<UploadResult> {
-  return call<Partial<UploadResult>>('POST', '/uploads', { urls }).then(
-    (r) => ({
-      accepted: toArray(r?.accepted),
-      rejected: toArray(r?.rejected),
-    }),
-  )
+  return data(api.POST('/v1/uploads', { body: { urls } }))
 }
 
 export function reportJob(
   jobId: string,
-  report: {
-    kind: ReportKind
-    message: string
-    corrections?: Record<string, string>
-  },
-): Promise<{ ok: boolean }> {
-  return call('POST', `/user/jobs/${jobId}/report`, report)
+  report: Schema<'JobReport'>,
+): Promise<Schema<'ReportFiled'>> {
+  return data(
+    api.POST('/v1/user/jobs/{job_id}/report', {
+      params: { path: { job_id: Number(jobId) } },
+      body: report,
+    }),
+  )
 }
 
 export function getJobDetail(jobId: string | number): Promise<JobDetail> {
@@ -202,7 +200,12 @@ export function explainCheck(
   jobId: string | number,
   check: string,
 ): Promise<ExplainResult> {
-  return call('POST', `/user/jobs/${jobId}/explain`, { check })
+  return data(
+    api.POST('/v1/user/jobs/{job_id}/explain', {
+      params: { path: { job_id: Number(jobId) } },
+      body: { check },
+    }),
+  )
 }
 
 export function getUserFunnel(): Promise<FunnelResponse> {

@@ -38,34 +38,19 @@ export type JobRow = Omit<Schema<'BoardRow'>, 'job_id'> & {
   pending: boolean
 }
 
-/** Fields the user can edit inline; everything else comes from scraping. */
-export type JobPatch = Partial<
-  Pick<
-    JobRow,
-    | 'status'
-    | 'date_applied'
-    | 'notes'
-    | 'hidden'
-    | 'recruiter'
-    | 'connection1'
-    | 'connection2'
-    | 'documents'
-    | 'size'
-  >
->
+/** Fields the user can edit inline; everything else comes from scraping.
+ *  Omitted fields are kept; null clears. `hidden` is a toggle: the board
+ *  never sends null for it, so a patch applied to a row keeps it boolean. */
+export type JobPatch = Omit<Schema<'UserJobPatch'>, 'hidden'> & {
+  hidden?: boolean
+}
 
 /**
  * `closure_signal` is present only when the on-demand re-fetch found the
  * posting gone rather than reaching the model: 'ats_gone' (the ATS reports it
  * deleted); unknown values render as a generic closure.
  */
-export interface ExplainResult {
-  check: string
-  status: 'passed' | 'rejected'
-  reason: string
-  refetched?: boolean
-  closure_signal?: string
-}
+export type ExplainResult = Schema<'Explained'>
 
 export type JobSignals = Schema<'Signals'>
 export type JobDetail = Schema<'JobDetail'>
