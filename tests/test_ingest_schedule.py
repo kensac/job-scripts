@@ -28,9 +28,10 @@ def _anchor_hours_ago(hours: int) -> None:
 
 def _pulled(source: str, status: str, hours_ago: float) -> None:
     db.execute(
-        "INSERT INTO tasks (kind, payload, status, created_at) "
-        "VALUES ('ingest_source', %s, %s, now() - make_interval(secs => %s))",
-        (db.jsonb({"source": source}), status, hours_ago * 3600),
+        "INSERT INTO tasks (kind, payload, status, created_at, finished_at) "
+        "VALUES ('ingest_source', %s, %s, now() - make_interval(secs => %s), "
+        "CASE WHEN %s = 'running' THEN NULL ELSE now() - make_interval(secs => %s) END)",
+        (db.jsonb({"source": source}), status, hours_ago * 3600, status, hours_ago * 3600),
     )
 
 
@@ -45,6 +46,8 @@ def test_a_source_still_queued_from_the_last_cycle_is_not_queued_again(monkeypat
     f.make_source("in_flight")
     f.make_source("idle")
     f.make_source("off", active=False)
+    for name in ("queued", "in_flight", "idle", "off"):
+        f.pull_every(name, 1)
     f.make_task("ingest_source", {"source": "queued", "cycle": "old"}, status="pending")
     f.make_task("ingest_source", {"source": "in_flight", "cycle": "old"}, status="running")
 
@@ -69,15 +72,15 @@ def test_a_daily_source_is_pulled_once_a_day_and_a_failure_counts_too(f):
 
     for name in ("done_recently", "done_long_ago", "failed_recently", "running_now"):
         f.make_source(name)
-    db.execute("UPDATE sources SET ingest_interval_hours = 24")
+        f.pull_every(name, 24)
     _anchor_hours_ago(5)
     db.execute(
         """
-        INSERT INTO tasks (kind, payload, status, created_at) VALUES
-          ('ingest_source', %s, 'done', now() - interval '2 hours'),
-          ('ingest_source', %s, 'done', now() - interval '30 hours'),
-          ('ingest_source', %s, 'failed', now() - interval '2 hours'),
-          ('ingest_source', %s, 'running', now() - interval '10 minutes')
+        INSERT INTO tasks (kind, payload, status, created_at, finished_at) VALUES
+          ('ingest_source', %s, 'done', now() - interval '2 hours', now() - interval '2 hours'),
+          ('ingest_source', %s, 'done', now() - interval '30 hours', now() - interval '30 hours'),
+          ('ingest_source', %s, 'failed', now() - interval '2 hours', now() - interval '2 hours'),
+          ('ingest_source', %s, 'running', now() - interval '10 minutes', NULL)
         """,
         (
             db.jsonb({"source": "done_recently"}),
@@ -114,9 +117,7 @@ def test_a_daily_source_is_pulled_at_the_configured_hour_not_a_day_after_its_las
         ("four_hourly_stale", 4, "done", 5),
     ):
         f.make_source(name)
-        db.execute(
-            "UPDATE sources SET ingest_interval_hours = %s WHERE name = %s", (interval, name)
-        )
+        f.pull_every(name, interval)
         _pulled(name, status, hours_ago)
 
     worker.schedule_ingest_cycle()

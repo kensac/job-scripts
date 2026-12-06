@@ -9,7 +9,7 @@ import time
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from api import db, hosts, scoping, source_selection, task_admission
+from api import db, hosts, pull_cadence, scoping, source_selection, task_admission
 from api import params as params_
 from api.auth import AuthedUser
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
@@ -140,7 +140,8 @@ class SourceIngest(BaseModel):
     name: str
     active: bool
     company: str | None
-    ingest_interval_hours: int
+    ingest_interval_hours: int = Field(description=pull_cadence.INTERVAL_DESCRIPTION)
+    pull_cap_hours: int | None = Field(default=None, description=pull_cadence.CAP_DESCRIPTION)
     groups: list[str]
     pulls: int
     failed_pulls: int
@@ -188,7 +189,7 @@ def ingest_summary(hours: int = 24, user: AuthedUser = Depends(require_admin)) -
     # a subquery per source (642 ms on production at 751 sources before).
     rows = db.query_as(
         SourceIngest,
-        """
+        f"""
         WITH pulls AS (
             SELECT payload->>'source' AS source,
                    COUNT(*) AS pulls,
@@ -214,8 +215,9 @@ def ingest_summary(hours: int = 24, user: AuthedUser = Depends(require_admin)) -
             SELECT m AS source, array_agg(g.name ORDER BY g.name) AS groups
             FROM source_groups g, unnest(g.members) AS m GROUP BY m
         )
-        SELECT s.name, s.active, s.company, s.ingest_interval_hours,
-               COALESCE(b.groups, '{}') AS groups,
+        SELECT s.name, s.active, s.company, s.pull_cap_hours,
+               {pull_cadence.OVERDUE_SQL} AS ingest_interval_hours,
+               COALESCE(b.groups, '{{}}') AS groups,
                COALESCE(p.pulls, 0) AS pulls,
                COALESCE(p.failed_pulls, 0) AS failed_pulls,
                COALESCE(p.fetched, 0) AS fetched,
@@ -232,7 +234,7 @@ def ingest_summary(hours: int = 24, user: AuthedUser = Depends(require_admin)) -
         LEFT JOIN bundles b ON b.source = s.name
         ORDER BY new_jobs DESC, s.name
         """,
-        {"hours": hours},
+        {"hours": hours, **pull_cadence.params()},
     )
     totals = IngestTotals(
         **{field: sum(getattr(r, field) or 0 for r in rows) for field in IngestTotals.model_fields}

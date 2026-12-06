@@ -56,6 +56,8 @@ export interface AdminSourceFields {
    * with its own sentence; callers pass raw input through rather than
    * validating twice. */
   ingest_interval_hours?: number
+  /** Pull at least every N hours (optional, 1..168); null clears it. */
+  pull_cap_hours?: number | null
 }
 
 export function createAdminSource(
@@ -204,6 +206,10 @@ export interface AdminSource {
    *  API deployments predating it, which hides every interval control:
    *  the deployed PATCH would silently drop the field otherwise. */
   ingest_interval_hours?: number
+  /** Pull at least every N hours (optional): the source's own cap, null for
+   *  none. Absent on API deployments predating it, which keep the editor on
+   *  ingest_interval_hours. */
+  pull_cap_hours?: number | null
   active?: boolean
   created_at?: string | null
   /** Catalog size: how many jobs this source has contributed. */

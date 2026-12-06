@@ -11,6 +11,7 @@ from api import db, health, queue, worker
 from core import catalog
 from core.fetching import boards
 from tasks import ingest
+from tests.factories import pull_every
 
 
 def _pull(source: str, status: str, age_hours: float, error: str | None = None, **counts) -> None:
@@ -32,7 +33,7 @@ def _pull(source: str, status: str, age_hours: float, error: str | None = None, 
 
 
 def _interval(source: str, hours: int) -> None:
-    db.execute("UPDATE sources SET ingest_interval_hours = %s WHERE name = %s", (hours, source))
+    pull_every(source, hours)
 
 
 def _scheduled() -> set[str]:

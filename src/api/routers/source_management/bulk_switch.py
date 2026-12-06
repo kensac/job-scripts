@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import db
+from api import db, pull_cadence
 from api.auth import AuthedUser
 from api.problem import refuse
 from api.routers.admin import require_admin
@@ -21,16 +21,20 @@ class SourcesSwitched(BaseModel):
     which a switch on leaves off."""
 
     active: bool | None
+    # The cap set, as asked; null when the switch set none.
     ingest_interval_hours: int | None
     selected: list[str]
     changed: list[str]
 
 
 class SourceSwitchBody(BaseModel):
-    # What to set on the selection: the on/off flag, the pull interval, or
-    # both. At least one.
+    # What to set on the selection: the on/off flag, "pull at least every N
+    # hours" (a cap on the computed interval, api.pull_cadence), or both. At
+    # least one. A cap is cleared one source at a time, by PATCH.
     active: bool | None = None
-    ingest_interval_hours: int | None = Field(default=None, ge=1, le=168)
+    ingest_interval_hours: int | None = Field(
+        default=None, ge=1, le=168, description=pull_cadence.CAP_DESCRIPTION
+    )
     # Any combination; the selection is their union. A kind is the board format
     # read off the listings URL (core/boards.kind), a group is a source bundle.
     kind: str | None = None
@@ -83,11 +87,12 @@ def switch_sources(
     body: SourceSwitchBody, user: AuthedUser = Depends(require_admin)
 ) -> SourcesSwitched:
     """One write sets a whole category of boards: on or off, and how often
-    they are pulled.
+    at least they are pulled.
 
     sources.active is already the switch that stops both the scrape and the AI
     spend on a board's postings (SUBSCRIBED_SOURCE in core/store.py), and
-    ingest_interval_hours is what the scheduler reads, so a category is a way
+    ingest_interval_hours caps the interval the scheduler computes
+    (api.pull_cadence), so a category is a way
     of SELECTING rows for those writes, not a second layer of state. Every row
     shows its own values afterwards, and nothing is overridden silently. The
     top level is the format (all Workday boards), the level below is a bundle
@@ -103,16 +108,21 @@ def switch_sources(
         column: value
         for column, value in (
             ("active", body.active),
-            ("ingest_interval_hours", body.ingest_interval_hours),
+            ("pull_cap_hours", body.ingest_interval_hours),
         )
         if value is not None
     }
     target = {column: f"%({column})s" for column in fields_to_set}
     if copies:
         target["active"] = "CASE WHEN name = ANY(%(copies)s) THEN active ELSE %(active)s END"
+    # A row changes when one of the asked-for values moves; the column an
+    # image from before the computed interval reads follows the cap.
+    written = dict(target)
+    if body.ingest_interval_hours is not None:
+        written["ingest_interval_hours"] = "%(pull_cap_hours)s"
     changed = db.query(
         "UPDATE sources SET "
-        + ", ".join(f"{column} = {value}" for column, value in target.items())
+        + ", ".join(f"{column} = {value}" for column, value in written.items())
         + " WHERE name = ANY(%(names)s) AND ("
         + " OR ".join(f"{column} IS DISTINCT FROM {value}" for column, value in target.items())
         + ") RETURNING name",

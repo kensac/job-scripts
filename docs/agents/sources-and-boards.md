@@ -50,7 +50,9 @@ so the failure run backs it off and switches it off.
 
 The row carries what ingest needs and nothing derived: `company` (required
 where the system never names it), a `title_pattern` that normally gates which
-titles enter the catalog, and an `ingest_interval_hours`.
+titles enter the catalog, and an optional cap on how long it may go
+unpulled (`pull_cap_hours`: "Pull at least every N hours (optional)"). How
+often it is pulled within that is computed ("Pull cadence" below).
 
 **A board that needs its company does not pull without one.** The API
 refuses such a source (`COMPANY_REQUIRED`), and `boards.fetch_listings`
@@ -1494,6 +1496,58 @@ Before the give-up, 3,511 postings that had never fetched once carried
 ingest blocks the next cycle's for that source; a running one does not. A
 source on a longer interval than the cycle waits while its last successful or
 in-flight pull is younger than the interval.
+
+### Pull cadence
+
+The goal is discovery (a posting goes up, then the catalog first sees it)
+under 3 hours on most sources, and under one hour where the hosts allow it.
+
+**Each source's interval is computed from what its pulls see**
+(`api.pull_cadence`). After a pull that recorded any observation (a posting
+appeared, came back, was filtered or left: `catalog.observe`) it is
+`ingest_target_hours`. After a complete pull that recorded none it doubles,
+up to `ingest_ceiling_hours`. A partial pull that saw no change leaves it as
+it was. The value is stored in `sources.pull_interval_hours` and read within
+the current settings (`pull_cadence.INTERVAL_SQL`): never shorter than the
+target, never longer than the ceiling or the source's own cap
+(`pull_cap_hours`). The scheduler, the claim order and failure back-off all
+read that interval. Failure back-off still wins.
+
+**Each cycle schedules within a request budget.** A cycle enqueues pulls
+whose estimated requests fit `ingest_requests_per_minute` times the cycle's
+minutes, fleet-wide, counting what the cycle already enqueued (the estimate
+rides in each pull's payload). The estimate is the distinct requests the
+source's last pull made (`sources.pull_requests`, also on the task's
+progress), or its format's default until one is measured
+(`pull_cadence.DEFAULT_REQUESTS`). Due sources go overdue first (no pull
+within their cap, or the ceiling), each group in an order shuffled afresh
+each cycle and seeded by the cycle, so the same sources do not always wait
+and every worker running the pass picks the same pulls.
+
+**The cap.** The API serves `pull_cap_hours`, the source's own cap or null,
+and `ingest_interval_hours`, still a number: the longest the source goes
+unpulled (the cap, or the ceiling), so clients that read it as a number keep
+working. A request sets the cap with either field, and clears it with
+`pull_cap_hours: null`. Migration `afcfe7d614a5` left the old
+default (24) as no cap, and kept every other value (the hourly and four-hourly
+sources) as a cap. Images from before it read only
+`sources.ingest_interval_hours`, as a number, so every write still sets that
+column: the cap, or 24 with none. Remove those writes, then drop the column,
+once no image that reads it is running.
+
+**The ramp.** The defaults are target 3 h, ceiling 12 h and 120 requests a
+minute. That is about 1.5 times the roughly 2,500 requests an hour of the
+fixed intervals (#2161's capacity table). Tighten one step at a time and
+watch for a day:
+1. Set the ceiling to 6 h.
+2. Set the ceiling to 3 h.
+3. Set the target to 1 h, and raise `ingest_requests_per_minute` as the
+   hosts allow.
+
+Before each step, check two signals: that `ingest_pulls_overdue` stays
+quiet, and that the refusal streaks in GET `/admin/host-budgets` stay low.
+Overdue pulls mean the budget or the workers cannot keep up. Climbing streaks
+mean a host wants fewer requests from an address.
 
 **A board pulled every whole number of days is pulled at a fixed hour.** Its
 interval is counted back from the latest `daily_ingest_hour`

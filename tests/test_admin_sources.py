@@ -306,10 +306,11 @@ def test_the_fetch_retry_window_is_persisted_config_with_a_floor(client, admin_h
     assert db.get_config("fetch_retry_after_hours") == 6
 
 
-def test_a_bundle_moves_to_a_daily_pull_in_one_write(client, admin_headers, f):
-    """The interval is a column the scheduler reads, set in bulk through the
-    same switch as the on/off flag, so a few hundred boards that post a new
-    entry-level role a few times a month stop costing 24 pulls a day."""
+def test_a_bundle_takes_a_cap_in_one_write(client, admin_headers, f):
+    """ "Pull at least every N hours" caps the interval the scheduler computes
+    (api.pull_cadence), set in bulk through the same switch as the on/off
+    flag. Each write also keeps the column an image from before the computed
+    interval reads: the cap, or 24 with none."""
     from api import db
 
     for name in ("ashby_a", "ashby_b", "gh_hourly"):
@@ -317,7 +318,8 @@ def test_a_bundle_moves_to_a_daily_pull_in_one_write(client, admin_headers, f):
     db.execute(
         "INSERT INTO source_groups (name, members) VALUES ('startups', ARRAY['ashby_a', 'ashby_b'])"
     )
-    db.execute("UPDATE sources SET ingest_interval_hours = 24 WHERE name = 'ashby_b'")
+    db.execute("UPDATE sources SET pull_cap_hours = 24 WHERE name = 'ashby_b'")
+    db.execute("UPDATE sources SET pull_cap_hours = 1 WHERE name = 'gh_hourly'")
 
     r = client.post(
         "/v1/admin/sources/switch",
@@ -332,11 +334,17 @@ def test_a_bundle_moves_to_a_daily_pull_in_one_write(client, admin_headers, f):
         "selected": ["ashby_a", "ashby_b"],
         "changed": ["ashby_a"],
     }
+    # Served: the cap, and the longest each goes unpulled, which a cap above
+    # the 12 h ceiling does not lengthen.
     rows = {
-        s["name"]: (s["active"], s["ingest_interval_hours"])
+        s["name"]: (s["active"], s["pull_cap_hours"], s["ingest_interval_hours"])
         for s in client.get("/v1/admin/sources", headers=admin_headers).json()["sources"]
     }
-    assert rows == {"ashby_a": (True, 24), "ashby_b": (True, 24), "gh_hourly": (True, 1)}
+    assert rows == {
+        "ashby_a": (True, 24, 12),
+        "ashby_b": (True, 24, 12),
+        "gh_hourly": (True, 1, 1),
+    }
 
     # Both at once, and the bounds: a week is the ceiling, zero is refused.
     r = client.post(
@@ -363,6 +371,35 @@ def test_a_bundle_moves_to_a_daily_pull_in_one_write(client, admin_headers, f):
         "/v1/admin/sources/gh_new", json={"ingest_interval_hours": 6}, headers=admin_headers
     )
     assert r.status_code == 200 and r.json()["ingest_interval_hours"] == 6
+    r = client.patch("/v1/admin/sources/gh_new", json={"pull_cap_hours": 4}, headers=admin_headers)
+    assert r.status_code == 200
+    assert (r.json()["pull_cap_hours"], r.json()["ingest_interval_hours"]) == (4, 4)
+    # pull_cap_hours: null clears the cap; ingest_interval_hours is then the
+    # ceiling, and the older images' column falls back to daily.
+    r = client.patch(
+        "/v1/admin/sources/gh_new", json={"pull_cap_hours": None}, headers=admin_headers
+    )
+    assert r.status_code == 200
+    assert (r.json()["pull_cap_hours"], r.json()["ingest_interval_hours"]) == (None, 12)
+    legacy = {
+        row["name"]: (row["pull_cap_hours"], row["ingest_interval_hours"])
+        for row in db.query("SELECT name, pull_cap_hours, ingest_interval_hours FROM sources")
+    }
+    assert legacy["ashby_a"] == (24, 24)
+    assert legacy["gh_new"] == (None, 24)
+    r = client.post(
+        "/v1/admin/sources",
+        json={
+            "name": "gh_uncapped",
+            "listings_url": "https://boards-api.greenhouse.io/v1/boards/u/jobs",
+        },
+        headers=admin_headers,
+    )
+    assert r.status_code == 200
+    assert (r.json()["pull_cap_hours"], r.json()["ingest_interval_hours"]) == (None, 12)
+    assert db.query_one("SELECT ingest_interval_hours FROM sources WHERE name = 'gh_uncapped'") == {
+        "ingest_interval_hours": 24
+    }
 
 
 def test_one_board_has_one_active_reader(client, admin_headers, f):
@@ -419,7 +456,8 @@ def test_one_board_has_one_active_reader(client, admin_headers, f):
 
 def test_an_admin_patch_refuses_null_for_a_column_that_cannot_hold_one(client, admin_headers):
     """An explicit null used to reach the UPDATE and fail as a 500 on a NOT NULL
-    column. Omitting the field leaves it; null is refused before any write."""
+    column. Omitting the field leaves it; null is refused before any write.
+    The cap is the exception: pull_cap_hours null clears it."""
     r = client.post(
         "/v1/admin/sources",
         json={"name": "nulls", "listings_url": "https://boards-api.greenhouse.io/v1/boards/n/jobs"},
@@ -429,8 +467,9 @@ def test_an_admin_patch_refuses_null_for_a_column_that_cannot_hold_one(client, a
     for field in ("listings_url", "description", "active", "ingest_interval_hours"):
         r = client.patch("/v1/admin/sources/nulls", json={field: None}, headers=admin_headers)
         assert r.status_code == 422, (field, r.text)
-    r = client.patch("/v1/admin/sources/nulls", json={"company": None}, headers=admin_headers)
-    assert r.status_code == 200, r.text
+    for field in ("company", "pull_cap_hours"):
+        r = client.patch("/v1/admin/sources/nulls", json={field: None}, headers=admin_headers)
+        assert r.status_code == 200, (field, r.text)
 
     r = client.post(
         "/v1/admin/filter-presets", json={"name": "p", "prompt": "x"}, headers=admin_headers

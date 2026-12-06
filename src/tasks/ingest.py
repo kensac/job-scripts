@@ -28,6 +28,7 @@ from api import (
     filter_runs,
     hosts,
     metrics,
+    pull_cadence,
     queue,
     telemetry,
     time_zone,
@@ -118,13 +119,18 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
     if opens is not None:
         raise Deferred(opens)
     try:
-        listed, complete = await _pull(task_id, source, host)
+        listed, complete, requests = await _pull(task_id, source, host)
     except PullStopped:
         logger.info(f"Ingest {source['name']}: stopped mid-pull, the task is no longer ours")
         return
     hosts.succeeded(host)
     listed, moved = await asyncio.to_thread(_resolve_redirects, listed)
     pull = _record_pull(task_id, source, listed, moved, complete)
+    # The source's next interval and request estimate (api.pull_cadence): a
+    # posting that appeared, came back or left is a change.
+    interval = pull_cadence.record_pull(
+        source["name"], changed=bool(pull.observed), complete=complete, requests=requests
+    )
 
     # Caching the page stays here on purpose. verify_new can only batch a job
     # whose text is already stored, and leaving that to fetch_missing_content
@@ -155,6 +161,8 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
             "complete": complete,
             "observed": pull.observed,
             "listings_inline": pull.listings_inline,
+            "pull_requests": requests,
+            "pull_interval_hours": interval,
         },
     )
 
@@ -407,22 +415,26 @@ def refused_here(task_id: int, source: str) -> bool:
     return True
 
 
-async def _pull(task_id: int, source: dict[str, Any], host: str) -> tuple[list[JobPosting], bool]:
-    """The board's postings and whether the pull saw all of them. A refusal
-    defers the task; any other failure is recorded and raised."""
+async def _pull(
+    task_id: int, source: dict[str, Any], host: str
+) -> tuple[list[JobPosting], bool, int]:
+    """The board's postings, whether the pull saw all of them, and the
+    distinct requests it made. A refusal defers the task; any other failure
+    is recorded and raised."""
     from core.fetching import boards, client
 
     zone = time_zone.name()
+    progress = _PullProgress(task_id, source["name"])
 
     def read() -> list[JobPosting]:
-        with client.on_request(_PullProgress(task_id, source["name"])):
+        with client.on_request(progress):
             return boards.fetch_listings(source["listings_url"], source["company"], time_zone=zone)
 
     try:
         listed = await asyncio.to_thread(read)
-        return listed, True
+        return listed, True, progress.requests
     except boards.PartialPull as partial:
-        return partial.postings, False
+        return partial.postings, False, progress.requests
     except PullStopped:
         raise
     except Exception as exc:

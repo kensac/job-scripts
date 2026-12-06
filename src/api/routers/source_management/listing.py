@@ -5,9 +5,9 @@ from __future__ import annotations
 import datetime
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from api import db, fetching
+from api import db, fetching, pull_cadence
 from api.auth import AuthedUser
 from api.routers.admin import require_admin
 from core.fetching import boards
@@ -77,7 +77,8 @@ class SourceLedger(BaseModel):
     active: bool
     created_at: datetime.datetime
     company: str | None
-    ingest_interval_hours: int
+    ingest_interval_hours: int = Field(description=pull_cadence.INTERVAL_DESCRIPTION)
+    pull_cap_hours: int | None = Field(default=None, description=pull_cadence.CAP_DESCRIPTION)
     groups: list[str]
     jobs: int
     subscribers: int
@@ -192,7 +193,7 @@ def _list_source_ledgers() -> SourceLedgers:
         -- most rows, more than half of a 1.8 MB body at 1,732 sources, and
         -- only the edit form reads it, through GET /admin/sources/{name}.
         SELECT s.name, s.listings_url, s.description, s.active, s.created_at,
-               s.company, s.ingest_interval_hours,
+               s.company, s.pull_cap_hours,
                -- Bundle membership per row, so grouping the list needs no
                -- client-side join of every row against every bundle.
                COALESCE(b.groups, '{}') AS groups,
@@ -244,7 +245,7 @@ def _list_source_ledgers() -> SourceLedgers:
     # what ingest will actually do with the row. This is the top-level
     # category the switch endpoint selects by.
     ledgers = []
-    for source_row in source_rows:
+    for source_row in pull_cadence.served(source_rows):
         source_kind = boards.kind(source_row["listings_url"])
         ledgers.append(
             SourceLedger(
