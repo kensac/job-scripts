@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from api.apply.rules import DECLINED, NO, YES, normalize
+from api.apply.rules import NO, YES, declines, normalize
 
 NEGATED = re.compile(r"\b(not|no|never|don t|do not|none)\b", re.I)
 
@@ -49,6 +49,12 @@ def _pick_one(value: str, options: list[str]) -> str | None:
     for opt in options:
         if opt.strip().lower() == low:
             return opt
+    # A declining value takes the option that declines, whatever its
+    # wording, and nothing else; a substantive value never takes one that
+    # declines ("No" never lands on "No, I don't wish to answer").
+    if declines(value):
+        return next((opt for opt in options if declines(opt)), None)
+    options = [opt for opt in options if not declines(opt)]
     if YES.match(value) or NO.match(value):
         want = YES if YES.match(value) else NO
         for opt in options:
@@ -56,13 +62,8 @@ def _pick_one(value: str, options: list[str]) -> str | None:
                 return opt
         if want is NO:
             for opt in options:
-                if NEGATED.search(normalize(opt)) and not DECLINED.search(opt):
+                if NEGATED.search(normalize(opt)):
                     return opt
-        return None
-    if DECLINED.search(value):
-        for opt in options:
-            if DECLINED.search(opt):
-                return opt
         return None
     for opt in options:
         if opt.strip().lower().startswith(low):

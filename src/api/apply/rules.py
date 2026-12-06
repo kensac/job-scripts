@@ -182,9 +182,22 @@ YESNO_FACTS = {
 }
 YES = re.compile(r"^(yes|y|true)\b", re.I)
 NO = re.compile(r"^(no|n|false)\b", re.I)
-DECLINED = re.compile(
-    r"decline|prefer not|do not wish|don't wish|not to (answer|say|disclose)", re.I
+# An answer that declines to give one, however a form words it: "Decline to
+# self-identify", "Prefer not to say", "I don't wish to answer", "I do not
+# want to answer", "Choose not to disclose", "I'd rather not say". Every
+# declining wording is one answer, and no other answer is. The extension's
+# matchOption (extension/adapters/table.js) holds the same set. Read on the
+# normalized text, so "don't" is "don t" and "self-identify" "self identify".
+_DECLINES = re.compile(
+    r"\bdeclin(e|ed|es|ing)\b|\b(prefer|rather) not\b|\b(choose|chose|elect|opt) not to\b"
+    r"|\b(do not|don ?t|did not|didn ?t) (wish|want|care) to\b|\b(wish|want) not to\b"
+    r"|\bnot to (answer|say|disclose|identify|self identify|specify|state|share|respond)\b"
 )
+
+
+def declines(text: str) -> bool:
+    """Whether an answer or an option declines to give one."""
+    return bool(_DECLINES.search(normalize(text)))
 
 
 # Answers that belong to one posting: what pay to ask for, which of its
