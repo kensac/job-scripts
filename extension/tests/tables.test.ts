@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { jsdomPage } from "./jsdom-page";
 import { createTableAdapter, formatDate, matchOption, pageOrder, rowValue } from "../adapters/table.js";
 import { tableProblems } from "../adapters/table-format.js";
+import { selectorProblem } from "../adapters/select.js";
+import { JSDOM } from "jsdom";
 import { detectReader } from "../runtime/detect";
 import type { FormField } from "../adapters/types";
 
@@ -22,6 +24,22 @@ test("every bundled form table is one the reader can run, filed under its own sy
     assert.deepEqual(tableProblems(t), [], file);
     assert.equal(file, `${t.system}.json`);
     assert.ok(!hosts.includes(t.system), `${t.system} also has a handwritten reader`);
+  }
+});
+
+// Every string a table holds that is a selector, by the key it sits under.
+function tableSelectors(value: unknown, key = ""): string[] {
+  if (typeof value === "string") return ["system", "label", "fact", "date", "text", "pages", "skip"].includes(key) ? [] : [value];
+  if (Array.isArray(value)) return value.flatMap(v => tableSelectors(v, key));
+  if (value && typeof value === "object") return Object.entries(value).flatMap(([k, v]) => tableSelectors(v, k === "fields" ? "" : k));
+  return [];
+}
+
+test("every selector in every bundled table is one the reader can read", () => {
+  const doc = new JSDOM("").window.document;
+  for (const file of tableFiles) {
+    const problems = tableSelectors(JSON.parse(readFileSync(path.join(root, "adapters/tables", file), "utf8"))).map(s => selectorProblem(s, doc)).filter(Boolean);
+    assert.deepEqual(problems, [], file);
   }
 });
 
@@ -479,5 +497,74 @@ test("a picker that shows no text reads its choice from the option marked picked
   page.operation.finish();
   assert.equal(opened, 0);
   assert.equal(adapter.current(country), "United States +1");
+  page.close();
+});
+
+test("a fact answered by one of several radios reads them as its options and checks the one its value names", async () => {
+  const demo = {
+    system: "demo", label: "Demo", pages: ["https://demo.example/*"],
+    facts: [{ fact: "first_name", control: "#first" }, { fact: "work_authorized", choices: "input[type=\"radio\"][name=\"eligible\"]" }],
+    questions: [{ box: "fieldset", label: "legend", choices: "input[type=\"radio\"]" }],
+  };
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><input id="first">' +
+    '<fieldset><legend>Are you eligible to work here?</legend>' +
+    '<input type="radio" name="eligible" id="e1" value="true"><label for="e1">Yes</label>' +
+    '<input type="radio" name="eligible" id="e2" value="false"><label for="e2">No</label></fieldset></body></html>');
+  const adapter = createTableAdapter(demo, page.context)!;
+  const fields = await adapter.read();
+  // The radios are the fact's, not a question as well.
+  assert.deepEqual(fields.map(f => f.key), ["fact:first_name", "fact:work_authorized"]);
+  const eligible = fields[1]!;
+  assert.equal(eligible.kind, "select");
+  assert.deepEqual(eligible.options, ["Yes", "No"]);
+  page.operation.start();
+  assert.equal(await adapter.fill(eligible, "No", null), true);
+  assert.equal((page.document.getElementById("e2") as HTMLInputElement).checked, true);
+  assert.equal(adapter.current(eligible), "No");
+  page.operation.finish();
+  page.close();
+});
+
+test("an entry value may take several controls, each its own part of a date", async () => {
+  const demo = {
+    system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [],
+    entries: [{
+      fact: "education", list: "#schools > li", add: "#add",
+      fields: { school: "input.school", end: [{ control: "select.month", date: "MMMM" }, { control: "input.year", date: "YYYY" }] },
+    }],
+  };
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><ul id="schools"><li><input class="school">' +
+    '<select class="month"><option value="">Month</option><option value="5">May</option><option value="6">June</option></select>' +
+    '<input class="year"></li></ul><button id="add">Add</button></body></html>');
+  page.context.profile = { education: [{ school: "State University", end: "2022-06" }] };
+  const adapter = createTableAdapter(demo, page.context)!;
+  const fields = await adapter.read();
+  page.operation.start();
+  assert.equal(await adapter.fill(fields.find(f => f.fact === "education")!, "", null), true);
+  page.operation.finish();
+  assert.equal((page.document.querySelector("select.month") as HTMLSelectElement).value, "6");
+  assert.equal((page.document.querySelector("input.year") as HTMLInputElement).value, "2022");
+  assert.deepEqual(tableProblems({ ...demo, entries: [{ ...demo.entries[0]!, fields: { end: [] } }] }).length, 1);
+  page.close();
+});
+
+test("a control a form names only by its words is found by them", async () => {
+  const demo = {
+    system: "demo", label: "Demo", pages: ["https://demo.example/*"],
+    facts: [{ fact: "city", control: "div.row:has(> label:has-text(\"city\")) input" }],
+    entries: [{ fact: "experience", list: "#jobs > li", add: "button:has-text(\"Add experience\")", fields: { company: "input" } }],
+  };
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body>' +
+    '<div class="row"><label>State</label><input id="state"></div><div class="row"><label>Current  City</label><input id="city"></div>' +
+    '<ul id="jobs"></ul><button>Add education</button><button id="addjob">Add Experience</button></body></html>');
+  page.document.getElementById("addjob")!.addEventListener("click", () => page.document.getElementById("jobs")!.insertAdjacentHTML("beforeend", "<li><input></li>"));
+  page.context.profile = { experience: [{ company: "Acme" }] };
+  const adapter = createTableAdapter(demo, page.context)!;
+  const fields = await adapter.read();
+  assert.equal((fields.find(f => f.fact === "city") as any)._el.id, "city");
+  page.operation.start();
+  assert.equal(await adapter.fill(fields.find(f => f.fact === "experience")!, "", null), true);
+  page.operation.finish();
+  assert.equal((page.document.querySelector("#jobs input") as HTMLInputElement).value, "Acme");
   page.close();
 });

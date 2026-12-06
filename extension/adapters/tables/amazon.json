@@ -1,0 +1,57 @@
+{
+  "system": "amazon",
+  "label": "Amazon",
+  "pages": ["https://*.amazon.jobs/*/*"],
+  "apply": "a[id=\"apply-button\"]",
+  "facts": [
+    { "fact": "resume", "control": "input[type=\"file\"][id=\"resume_file_input\"]" },
+    { "fact": "first_name", "control": "input[id=\"applicant_first_name\"]" },
+    { "fact": "last_name", "control": "input[id=\"applicant_last_name\"]" },
+    { "fact": "email", "control": "input[id=\"applicant_primary_email\"]:not([aria-readonly=\"true\"])" },
+    { "fact": "phone_digits", "control": "input[id=\"applicant_primary_phone_number\"]" },
+    { "fact": "country", "control": "label[id=\"addressCountry-label\"] ~ select[class*=\"country\"]" },
+    { "fact": "state", "control": "label[id=\"addressState-label\"] ~ select[class*=\"state-province\"]" },
+    { "fact": "city", "control": "input[id=\"applicant_address_city\"]" },
+    { "fact": "address", "control": "input[id=\"applicant_address_street_line1\"]" },
+    { "fact": "address_2", "control": "input[id=\"applicant_address_street_line2\"]" },
+    { "fact": "postal_code", "control": "input[id=\"applicant_address_zip\"]" },
+    { "fact": "work_authorized", "choices": "input[type=\"radio\"][name=\"ELIGIBLE_TO_BEGIN_EMPLOYMENT\"]" },
+    { "fact": "needs_sponsorship", "choices": "input[type=\"radio\"][name=\"REQUIRE_SPONSORSHIP\"]" },
+    { "fact": "gender", "choices": "input[type=\"radio\"][name=\"DIVERSITY_GENDER\"]" },
+    { "fact": "ethnicity", "choices": "input[type=\"radio\"][name=\"DIVERSITY_RACE_BACKGROUND\"]" },
+    { "fact": "disability", "choices": "input[type=\"radio\"][name=\"DISABILITY\"]" },
+    { "fact": "veteran", "choices": "input[type=\"radio\"][name=\"ARE_YOU_A_VETERAN\"]" }
+  ],
+  "entries": [
+    {
+      "fact": "education",
+      "list": "div[aria-label=\"Education\"][class*=\"active\"] div[class*=\"question-text\"] *:has(> div[class=\"form-group\"]:has(label:has-text(\"Education level\")))",
+      "add": "div[aria-label=\"Education\"][class*=\"active\"] button[type=\"button\"]:has-text(\"highest education\")",
+      "fields": {
+        "degree": "div[class*=\"question-text\"] div[class*=\"question-text\"]:has(label:has-text(\"Education level\")) ~ div select",
+        "school": "div[class*=\"question-text\"] div[class*=\"question-text\"]:has(label:has-text(\"School name\")) ~ div span[role=\"combobox\"][class*=\"select2-selection\"]",
+        "field": "div[class*=\"question-text\"] div[class*=\"question-text\"]:has(label:has-text(\"Area(s) of study\")) ~ div input[type=\"text\"]",
+        "end": { "control": "input[aria-label*=\"graduation date\" i]", "date": "YYYY-MM" }
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "div[class*=\"text-field\"], div[class*=\"form-group\"], div[class*=\"form-group\"] div[class*=\"question\"]",
+      "label": "div[class*=\"question-label\"] label",
+      "control": "span[class*=\"select2-container\"]"
+    },
+    {
+      "box": "div[class*=\"text-field\"], div[class*=\"form-group\"], div[class*=\"form-group\"] div[class*=\"question\"]",
+      "label": "div[class*=\"question-label\"] label",
+      "control": "input:not([type]), input[type=\"\"], input[type=\"text\"], input[type=\"email\"], input[type=\"tel\"], input[type=\"number\"], input[type=\"date\"], input[type=\"url\"], input[type=\"search\"], textarea"
+    },
+    {
+      "box": "div[class*=\"text-field\"], div[class*=\"form-group\"], div[class*=\"form-group\"] div[class*=\"question\"]",
+      "label": "div[class*=\"question-label\"] label",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]",
+      "choice_label": "ul[class=\"select2-results__options\"] li"
+    }
+  ],
+  "done": ["div[class*=\"submission-complete\"], div[data-react-class=\"ApplicationSuccessExternalScreen\"]"]
+}
