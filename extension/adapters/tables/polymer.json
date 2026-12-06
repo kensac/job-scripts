@@ -1,0 +1,40 @@
+{
+  "system": "polymer",
+  "label": "Polymer",
+  "pages": ["https://jobs.polymer.co/*/*"],
+  "form": "form:has(input#inputEmailaddress)",
+  "facts": [
+    { "fact": "full_name", "control": "input#inputName" },
+    { "fact": "email", "control": "input#inputEmailaddress" },
+    { "fact": "phone", "control": "input#inputPhonenumber" },
+    { "fact": "location", "control": "input#inputLocation" },
+    { "fact": "linkedin", "control": "input#inputLinkedInprofile" },
+    { "fact": "twitter", "control": "input#inputTwitterprofile" },
+    { "fact": "github", "control": "input#inputGitHubprofile" },
+    { "fact": "website", "control": "input#inputWebsiteURL" },
+    { "fact": "resume", "control": "input#file[type=\"file\"]" }
+  ],
+  "questions": [
+    {
+      "box": "form div:has(> div > div > label)",
+      "label": "label",
+      "control": ".form-select-ui__control",
+      "picker": { "option": ".form-select-ui__option", "empty": ".form-select-ui__placeholder" },
+      "required": "[class*=\"FormLabel_RequiredLabel\"]"
+    },
+    {
+      "box": "form div:has(> div > div > label)",
+      "label": "label",
+      "control": "textarea, input[type=\"text\"], input[type=\"number\"], input[type=\"url\"], input[type=\"email\"]",
+      "required": "[class*=\"FormLabel_RequiredLabel\"]"
+    },
+    {
+      "box": "form :is(div, fieldset):has(> div > div > label):has(input[type=\"radio\"], input[type=\"checkbox\"])",
+      "label": "label",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]",
+      "required": "[class*=\"FormLabel_RequiredLabel\"]"
+    }
+  ],
+  "submit": "form:has(input#inputEmailaddress) button:has-text(\"Submit application\")",
+  "done": [{ "text": "Your application has been sent!" }]
+}
