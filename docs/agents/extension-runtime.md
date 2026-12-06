@@ -81,15 +81,24 @@ complete only after every chunk is stored. A completed report keeps its chunks
 as the page's durable copy; list and detail reads must not assemble the whole
 page in the API process. Remove the local copy only after completion succeeds.
 
-## Published recipes
+## Published tables
 
-Fetch a version 2 manifest, then fetch each chunk for its named revision.
+A form table can be published (`tools/publish_tables.py`), and the bundled
+copy is the fallback. Fetch the manifest from `/v1/extension/table`
+(`schema_version=1&system=<id>`), then each chunk for its named revision.
 Reject a missing or changed chunk. Accept only the `chunk-chain-sha256`
 `digest_algorithm`: it chains the SHA-256 of each chunk with its index and
 length. Start with 32 zero bytes. For each chunk, hash the domain
-`recipe-chunk-v2\0`, the previous digest, its 8-byte big-endian index, its
-8-byte big-endian length, and its SHA-256 digest. Verify before parsing the
-table or saving it in local storage. A failed refresh may reuse
-only an unexpired verified copy. Otherwise use the bundled table. The public
-chunk route remains readable by revision after a newer publish so a refresh can
-finish while an administrator changes the current recipe.
+`form-table-chunk-v1\0`, the previous digest, its 8-byte big-endian index,
+its 8-byte big-endian length, and its SHA-256 digest. Verify before parsing
+the table or saving it in local storage, then run `tableProblems` on it: a
+table this build's reader cannot run, a newer format's included, is no
+table. A failed refresh may reuse only an unexpired verified copy.
+Otherwise use the bundled table. The chunk route serves any revision ever
+published, so a refresh can finish while an administrator publishes another.
+
+The format has one definition, `adapters/table-format.js`. The publisher runs
+it through `scripts/table-problems.mjs` before writing; the API checks only
+that a table is published under its own `system`. The retired
+`/v1/extension/recipe` answers 404 until its sunset, which older extensions
+read as "use the bundled table".

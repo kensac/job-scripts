@@ -2,16 +2,19 @@
 // public route and validated to the byte before anything trusts it. Data only:
 // four switches and a per-adapter kill switch. No selector, script, event
 // or navigation ever arrives through the policy; those stay in the reviewed
-// package. The recipe store below is the one deliberate exception, chosen
+// package. The table store below is the one deliberate exception, chosen
 // for developer-mode and self-hosted installs (the maintainer, 2026-09-09): the
-// table a config-driven reader runs from, published by the API and pinned
-// per fill, with the bundled table as the fallback.
+// form table a reader runs from (adapters/tables, format in
+// adapters/table-format.js), published by the API and pinned per fill, with
+// the bundled table as the fallback.
 //
 // One in-flight refresh per adapter, a cache in chrome.storage.local pinned
 // to the fetch time, reuse only while the server's max_age holds, and a
 // failure never turns a cached answer into defaults: with nothing valid to
 // hand the caller gets unavailable and decides (the policy pauses, the
-// recipe falls back to the bundled table).
+// table falls back to the bundled one).
+import { tableProblems } from "../adapters/table-format.js";
+
 const POLICY_SCHEMA = 1;
 const POLICY_FEATURES = ["autofill", "ai_suggestions", "resume_upload", "auto_advance"];
 const POLICY_REASONS = new Set([null, "FEATURE_DISABLED", "ADAPTER_DISABLED"]);
@@ -53,9 +56,11 @@ function validatePolicy(raw, adapter) {
   };
 }
 
+const TABLE_SCHEMA = 1;
+
 async function chunkChainDigest(parts) {
   let previous = new Uint8Array(32);
-  const domain = new TextEncoder().encode("recipe-chunk-v2\0");
+  const domain = new TextEncoder().encode("form-table-chunk-v1\0");
   for (let index = 0; index < parts.length; index++) {
     const chunkDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", parts[index]));
     const header = new Uint8Array(domain.length + 32 + 8 + 8 + 32);
@@ -70,25 +75,26 @@ async function chunkChainDigest(parts) {
   return Array.from(previous, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const MANIFEST_KEYS = "adapter,chunk_count,digest_algorithm,encoding,max_age_seconds,revision,schema_version";
-const CACHED_KEYS = "adapter,chunk_count,chunks,digest_algorithm,encoding,max_age_seconds,revision,schema_version";
+const MANIFEST_KEYS = "chunk_count,digest_algorithm,max_age_seconds,revision,schema_version,system";
+const CACHED_KEYS = "chunk_count,chunks,digest_algorithm,max_age_seconds,revision,schema_version,system";
+const CHUNK_KEYS = "index,payload,revision,schema_version,system";
 
 // The manifest's identity, with or without the chunks a cached copy carries.
-function validManifest(raw, adapter) {
+function validManifest(raw, system) {
   return !!raw && typeof raw === "object" && !Array.isArray(raw) &&
-    raw.schema_version === 2 && raw.encoding === "identity-chunks" &&
-    raw.digest_algorithm === "chunk-chain-sha256" &&
+    raw.schema_version === TABLE_SCHEMA && raw.digest_algorithm === "chunk-chain-sha256" &&
     Number.isSafeInteger(raw.chunk_count) && raw.chunk_count >= 1 &&
     typeof raw.revision === "string" && HEX64.test(raw.revision) &&
-    raw.adapter === adapter && ADAPTER_ID.test(adapter) &&
+    raw.system === system && ADAPTER_ID.test(system) &&
     Number.isInteger(raw.max_age_seconds) && raw.max_age_seconds >= 0 && raw.max_age_seconds <= 86400;
 }
 
-// The recipe is validated by DECODING it: the chunks chain to the revision
-// the server named, and the table inside is the engine's shape for this
-// adapter. Anything else is no recipe, and the bundled table applies.
-// Returns the decoded table beside the identity.
-async function validateRecipe(raw) {
+// A published table is trusted only by DECODING it: the chunks chain to the
+// revision the server named, and the table inside is one this build's reader
+// can run (tableProblems, the check the build runs on the bundled tables)
+// for this system. Anything else is no table, and the bundled one applies;
+// so is a table in a format newer than this build.
+async function validateTable(raw) {
   if (sortedKeys(raw) !== CACHED_KEYS) return null;
   if (!Array.isArray(raw.chunks) || raw.chunks.length !== raw.chunk_count) return null;
   let parts;
@@ -99,14 +105,11 @@ async function validateRecipe(raw) {
   const bytes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let offset = 0;
   for (const part of parts) { bytes.set(part, offset); offset += part.length; }
-  let recipe;
-  try { recipe = JSON.parse(new TextDecoder().decode(bytes)); } catch (_) { return null; }
-  if (!recipe || typeof recipe !== "object" || Array.isArray(recipe)) return null;
-  if (typeof recipe.name !== "string" || recipe.name.toLowerCase() !== raw.adapter) return null;
-  if (!Array.isArray(recipe.matches) || !recipe.matches.length || !recipe.matches.every((m) => typeof m === "string" && m.startsWith("https://"))) return null;
-  if (!Array.isArray(recipe.fields)) return null;
-  return { schema_version: 2, revision: raw.revision, adapter: raw.adapter,
-    max_age_seconds: raw.max_age_seconds, recipe };
+  let table;
+  try { table = JSON.parse(new TextDecoder().decode(bytes)); } catch (_) { return null; }
+  if (tableProblems(table).length || table.system !== raw.system) return null;
+  return { schema_version: TABLE_SCHEMA, revision: raw.revision, system: raw.system,
+    max_age_seconds: raw.max_age_seconds, table };
 }
 
 export class PolicyStore {
@@ -133,6 +136,11 @@ export class PolicyStore {
   }
 
   get schema() { return POLICY_SCHEMA; }
+
+  // The route's query for one adapter.
+  query(adapter) {
+    return `schema_version=${this.schema}&adapter=${encodeURIComponent(adapter)}`;
+  }
 
   // Sync or async; a subclass decodes.
   validate(raw, adapter) {
@@ -169,7 +177,7 @@ export class PolicyStore {
     let raw = null;
     let reason = "UNAVAILABLE";
     try {
-      const url = `${base}?schema_version=${this.schema}&adapter=${encodeURIComponent(adapter)}`;
+      const url = `${base}?${this.query(adapter)}`;
       const res = await this.fetch(url, init);
       if (res.status === 200) {
         raw = await res.json();
@@ -210,29 +218,33 @@ export class PolicyStore {
   }
 }
 
-export class RecipeStore extends PolicyStore {
+export class TableStore extends PolicyStore {
   get prefix() {
-    return "recipe";
+    return "table";
   }
 
-  get schema() { return 2; }
+  get schema() { return TABLE_SCHEMA; }
 
-  async validate(raw, adapter, base, init) {
-    if (!validManifest(raw, adapter)) return null;
+  query(system) {
+    return `schema_version=${this.schema}&system=${encodeURIComponent(system)}`;
+  }
+
+  async validate(raw, system, base, init) {
+    if (!validManifest(raw, system)) return null;
     if (sortedKeys(raw) === MANIFEST_KEYS) {
       const chunks = [];
       for (let index = 0; index < raw.chunk_count; index++) {
-        const url = `${base}?schema_version=2&adapter=${encodeURIComponent(adapter)}&revision=${encodeURIComponent(raw.revision)}&chunk_index=${index}`;
+        const url = `${base}?${this.query(system)}&revision=${encodeURIComponent(raw.revision)}&chunk_index=${index}`;
         const response = await this.fetch(url, init);
         if (response.status !== 200) return null;
         const part = await response.json();
-        if (!part || sortedKeys(part) !== "adapter,index,payload,revision,schema_version" ||
-            part.adapter !== adapter || part.revision !== raw.revision || part.index !== index ||
-            part.schema_version !== 2 || typeof part.payload !== "string") return null;
+        if (!part || sortedKeys(part) !== CHUNK_KEYS ||
+            part.system !== system || part.revision !== raw.revision || part.index !== index ||
+            part.schema_version !== TABLE_SCHEMA || typeof part.payload !== "string") return null;
         chunks.push(part.payload);
       }
       raw.chunks = chunks;
     }
-    return validateRecipe(raw);
+    return validateTable(raw);
   }
 }

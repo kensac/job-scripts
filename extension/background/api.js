@@ -70,5 +70,5 @@ export async function fetchPdf(path, conn) {
   };
 }
 
-/** Where a public extension route (config, recipe) is read, and how. policy.js fetches it. */
+/** Where a public extension route (config, table) is read, and how. policy.js fetches it. */
 export const publicRoute = (conn, name) => ({ url: extensionRoute(conn.url, name), init: requestInit(conn) });

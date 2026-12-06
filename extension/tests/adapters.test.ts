@@ -92,14 +92,12 @@ for (const [name, create, markup, url] of [
   await window.happyDOM.close();
 });
 
-test("recipe factories keep profile context and chosen configuration private", () => {
+test("recipe factories keep profile context private", () => {
   const { context } = dom("", "https://example.com/apply");
   const recipe = { name: "Test", matches: ["https://example.com/*"], fields: [] };
   const first = createRecipeAdapter([recipe], context)!;
   const second = createRecipeAdapter([recipe], context)!;
   assert.equal(first.host, "test");
-  assert.equal(first.useConfig({ ...recipe, name: "Other" }), false);
-  assert.equal(first.useConfig({ ...recipe, fields: [{ name: "one", variants: [] }] }), true);
   assert.equal(second.host, "test");
   assert.equal("__jtReader" in window, false);
   assert.equal("__jtProfile" in window, false);

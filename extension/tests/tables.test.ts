@@ -568,3 +568,21 @@ test("a control a form names only by its words is found by them", async () => {
   assert.equal((page.document.querySelector("#jobs input") as HTMLInputElement).value, "Acme");
   page.close();
 });
+
+// A table the API published for this system replaces the bundled one for
+// the reads that follow; another system's, or one the format check refuses,
+// leaves the bundled one in use.
+test("a published table for the same system takes over from the bundled one", async () => {
+  const bundled = { system: "demo", label: "Demo", pages: ["https://demo.example/*"], facts: [{ fact: "email", control: "#old" }] };
+  const page = jsdomPage("https://demo.example/apply", '<!doctype html><html><body><input id="old"><input id="new"></body></html>');
+  const adapter = createTableAdapter(bundled, page.context)!;
+  const controlOf = async () => ((await adapter.read())[0] as any)._el.id;
+  assert.equal(await controlOf(), "old");
+  assert.equal(adapter.useTable!({ ...bundled, system: "other" }), false);
+  assert.equal(adapter.useTable!({ ...bundled, facts: "no" }), false);
+  assert.equal(adapter.useTable!(null), false);
+  assert.equal(await controlOf(), "old");
+  assert.equal(adapter.useTable!({ ...bundled, facts: [{ fact: "email", control: "#new" }] }), true);
+  assert.equal(await controlOf(), "new");
+  page.close();
+});

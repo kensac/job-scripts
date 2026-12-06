@@ -200,20 +200,18 @@ Never read or write `prefs.views`. A page that cannot reach `/user/views` keeps 
 never in `prefs`. A count of a person's views is the length of
 `GET /user/views` with no `page`.
 
-**A config-driven reader's table can be published, and the bundled copy is
-the fallback.** `tools/publish_recipes.py` publishes a table as 64 KiB byte
-chunks, validates them in order, and publishes only a complete recipe.
-The revision chains the SHA-256 of each chunk with its index and length.
-`GET /v1/extension/recipe?schema_version=2&adapter=<id>` serves the current
-revision, digest algorithm and chunk count. Fetch each chunk with that
-revision and `chunk_index`; verify the named digest before parsing or
-caching them. The extension pins a revision per fill and keeps an unexpired
-verified copy through an outage. Publishing an earlier table again
-re-enables its row. Each published recipe row must point to an
-upload; its bytes live only in stored chunks. The version 1 single-response
-read is kept for older clients. This channel is for a
-developer-mode or self-hosted install: the Chrome Web Store's MV3 policy
-treats a behaviour-driving config as remote logic.
+**A form table can be published, and the bundled copy is the fallback.**
+`tools/publish_tables.py` checks a table with the extension's own format
+check and stores it as one row per publish, at most one enabled per system.
+`GET /v1/extension/table?schema_version=1&system=<id>` serves the current
+revision, digest algorithm and chunk count; each 64 KiB chunk is fetched with
+that revision and `chunk_index`. The revision chains the SHA-256 of each chunk
+with its index and length; the extension verifies it, then checks the table
+against its own format, before parsing, caching or pinning it for a fill
+(docs/agents/extension-runtime.md, "Published tables"). Publishing an earlier
+table again re-enables its row. This channel is for a developer-mode or
+self-hosted install: the Chrome Web Store's MV3 policy treats a
+behaviour-driving config as remote logic.
 
 **Keep the recipe reader split by domain behavior.** In this repository's
 `extension/adapters/`, `recipe.js` owns
@@ -221,9 +219,8 @@ adapter selection, form flow and the public reader contract.
 `recipe-selectors.js` owns XPath expansion and lookup; `recipe-controls.js`
 owns browser control events; `recipe-values.js` owns profile value and date
 mapping; `recipe-actions.js` owns recipe action execution and option matching;
-`recipe-fields.js` owns question discovery. Pass the active recipe through a
-getter where a helper reads it, because `useConfig` can replace it between
-reads. Keep each adapter instance's trace and observed options separate.
+`recipe-fields.js` owns question discovery. Keep each adapter instance's
+trace and observed options separate.
 
 ### Updates and resets
 
