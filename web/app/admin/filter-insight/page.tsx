@@ -1,21 +1,21 @@
-import { redirect } from 'next/navigation'
+'use client'
+
+import { PageHeader } from '@/app/admin/ui/kit'
+import { FilterInsightTab } from '../components/filter-insight-tab'
 
 /**
- * Filter insight merged into the Filters page: a filter and what it rejected
- * are one subject, and the separation read as arbitrary because it
- * was. This route survives as a redirect rather than a deletion because a
- * link someone has already sent is a promise, and `?hash=` deep links open a
- * specific filter version's drawer.
+ * What each filter rejected, one of the Diagnostics pages. `?hash=` opens a
+ * specific filter version's drawer; the Filters page's old insight tab
+ * redirects here with it.
  */
-export default async function FilterInsightRedirect({
-  searchParams,
-}: {
-  searchParams: Promise<{ hash?: string }>
-}) {
-  const { hash } = await searchParams
-  redirect(
-    hash
-      ? `/admin/presets?tab=insight&hash=${encodeURIComponent(hash)}`
-      : '/admin/presets?tab=insight',
+export default function FilterInsightPage() {
+  return (
+    <div>
+      <PageHeader
+        title="Filter insight"
+        description="What each filter does with what it sees: how much it rejects, for what, and the postings it dropped."
+      />
+      <FilterInsightTab />
+    </div>
   )
 }

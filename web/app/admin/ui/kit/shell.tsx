@@ -34,10 +34,10 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Rss,
+  Stethoscope,
   SlidersHorizontal,
   Sun,
   Users,
-  Workflow,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -62,12 +62,6 @@ const RAIL: RailItem[] = [
     group: 'Monitor',
   },
   {
-    href: '/admin/data-flow',
-    label: 'Data flow',
-    icon: Workflow,
-    group: 'Monitor',
-  },
-  {
     href: '/admin',
     label: 'Responses',
     icon: LayoutList,
@@ -78,10 +72,6 @@ const RAIL: RailItem[] = [
     label: 'Mail',
     icon: Mail,
     group: 'Monitor',
-    pages: [
-      { href: '/admin/mail', label: 'Messages' },
-      { href: '/admin/mail/analytics', label: 'Analytics' },
-    ],
   },
   {
     href: '/admin/spend',
@@ -101,20 +91,10 @@ const RAIL: RailItem[] = [
     group: 'AI',
   },
   {
-    href: '/admin/job-profiles',
-    label: 'Job profiles',
-    icon: Layers,
-    group: 'AI',
-  },
-  {
     href: '/admin/catalog',
     label: 'Postings',
     icon: Briefcase,
     group: 'Catalog',
-    pages: [
-      { href: '/admin/catalog', label: 'All postings' },
-      { href: '/admin/jobs', label: 'Checked' },
-    ],
   },
   {
     href: '/admin/sources',
@@ -161,6 +141,22 @@ const RAIL: RailItem[] = [
     label: 'Config',
     icon: SlidersHorizontal,
     group: 'Settings',
+  },
+  // Expert reads that explain the system rather than run it: one entry, its
+  // pages the sub-nav, so the everyday rail above stays short.
+  {
+    href: '/admin/data-flow',
+    label: 'Diagnostics',
+    icon: Stethoscope,
+    group: 'Diagnostics',
+    pages: [
+      { href: '/admin/data-flow', label: 'Data flow' },
+      { href: '/admin/jobs', label: 'Posting inspection' },
+      { href: '/admin/review-gates', label: 'Review gates' },
+      { href: '/admin/mail/analytics', label: 'Mail consistency' },
+      { href: '/admin/filter-insight', label: 'Filter insight' },
+      { href: '/admin/hosts', label: 'Host budgets' },
+    ],
   },
 ]
 

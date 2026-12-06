@@ -12,7 +12,6 @@ import {
 import { SpendView } from '../components/spend-view'
 import { ProviderBalancesPanel } from '../components/provider-balances'
 import { ProviderCostsPanel } from '../components/provider-costs'
-import { ReviewGateReport } from '../components/review-gate-report'
 import type { AdminSpend } from '../lib/api'
 import { BASE_PATH } from '@/lib/base-path'
 
@@ -92,7 +91,6 @@ export default function SpendPage() {
           month to date and runway are fixed spans. */}
       <ProviderBalancesPanel reloadKey={reloadKey} />
       <ProviderCostsPanel days={days} reloadKey={reloadKey} />
-      <ReviewGateReport days={days} revision={reloadKey} />
       {state === 'loading' && (
         // SpendView's two bands (up to three headline metrics, then five
         // ratios, all captioned), then the tables.

@@ -98,8 +98,12 @@ export function WorkersStrip({ tick }: { tick: number }) {
   useEffect(() => {
     fetch(`${BASE_PATH}/admin/api/workers`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d: { rows: AdminWorker[] }) => {
-        setWorkers(Array.isArray(d.rows) ? d.rows : [])
+      .then((d: { rows: AdminWorker[]; fleet_mode?: boolean }) => {
+        // One worker is not a fleet: its chip says nothing the dashboard's
+        // Workers figure does not, so the strip is left out.
+        setWorkers(
+          d.fleet_mode === false ? [] : Array.isArray(d.rows) ? d.rows : [],
+        )
         setFailed(false)
       })
       .catch(() => setFailed(true))

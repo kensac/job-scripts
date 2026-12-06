@@ -27,6 +27,8 @@ export interface AdminOverview {
     busy: number
     /** Distinct releases among live workers; more than one is a roll in progress. */
     releases: string[]
+    /** Whether the instance runs several workers (job-scripts api.fleet_mode). */
+    fleet_mode: boolean
   }
   /** Failing kinds first, then the deepest backlog (server order). */
   kinds: Array<{

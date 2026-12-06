@@ -162,10 +162,18 @@ export interface AdminWorker {
   failed_24h: number | null
 }
 
-/** Live fleet view: heartbeats, current work, 24h throughput. */
-export async function listWorkers(): Promise<{ rows: AdminWorker[] }> {
-  const r = await adminFetch<{ rows?: AdminWorker[] }>('GET', '/admin/workers')
-  return { rows: toArray(r?.rows) }
+/** Live fleet view: heartbeats, current work, 24h throughput.
+ *  `fleet_mode` is whether the instance runs several workers (job-scripts
+ *  api.fleet_mode); on one worker the per-worker views are left out. */
+export async function listWorkers(): Promise<{
+  rows: AdminWorker[]
+  fleet_mode: boolean
+}> {
+  const r = await adminFetch<{ rows?: AdminWorker[]; fleet_mode?: boolean }>(
+    'GET',
+    '/admin/workers',
+  )
+  return { rows: toArray(r?.rows), fleet_mode: r?.fleet_mode !== false }
 }
 
 /** Drop a worker that stopped heartbeating; a live one is refused (409). */
