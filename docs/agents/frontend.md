@@ -1,11 +1,8 @@
 # User-visible surfaces
 
 The frontend is `web/` in this repository: the tracker at `/`, the
-administration at `/admin` and the public lists at `/lists`. A second copy
-runs in the `personal-portfolio` repository, under `app/(jobs)/`, until it is
-retired; a change to a job surface lands in both, and
-[web/SYNC.md](../../web/SYNC.md) says how to check the two agree. These are
-the standards a change to those surfaces must meet.
+administration at `/admin` and the public lists at `/lists`. These are the
+standards a change to those surfaces must meet.
 
 To run `web/` against the generated corpus: start the API over it
 (`make dev-api`), then in `web/` run `npm run dev` with
@@ -15,7 +12,7 @@ Until the API issues sessions, a dev server can act as one corpus user
 through `lib/identity/dev-identity.ts` (its header names the variables); it
 is off in a production build.
 
-They are recorded here rather than there so a feature can be specified
+They are recorded here so a feature can be specified
 completely from this repository: an API change and the surface that consumes
 it are one piece of work, and whoever owns the frontend half needs to be told
 what the whole thing is, not just the endpoint.
@@ -79,13 +76,13 @@ sideways.
   typed from that catalog, so a key it lacks fails the typecheck, and
   `npm run lint` fails on a key no code uses or a catalog out of key order
   (`npm run messages -- fix` sorts it). New code is held to this by
-  `react/jsx-no-literals`; the surfaces copied from the portfolio move over
-  in their own change, and the rule's file list grows as they do.
+  `react/jsx-no-literals`; older surfaces move over in their own change,
+  and the rule's file list grows as they do.
 - **Accessibility.** jsx-a11y's recommended rules apply to every file.
 - **Boundaries.** `web/` never imports another tree of the repository by
   path (`extension/`, `src/`); what they share is a package under
   `packages/`, which imports neither.
-- **The baseline.** A finding in copied code that predates one of these
+- **The baseline.** A finding in older code that predates one of these
   rules is recorded in `web/eslint-suppressions.json`. It may only shrink:
   lint fails when a suppression no longer matches, so a fix removes its
   entry (`npx eslint . --prune-suppressions`). Never add to it for new code.

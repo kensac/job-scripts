@@ -11,7 +11,6 @@
     "lint": "eslint . && node scripts/messages.mjs check",
     "test": "vitest run",
     "format": "prettier --write .",
-    "sync": "node scripts/sync.mjs",
     "messages": "node scripts/messages.mjs"
   },
   "dependencies": {

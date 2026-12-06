@@ -37,13 +37,3 @@ workflows = ["ci.yml", "gitleaks.yml"]
 # A fast-forward made with the workflow token starts no workflow, so the
 # queue dispatches the image build after landing.
 after_land_dispatch = ["build-push-ghcr.yml"]
-
-[admission]
-# A pull request's title and body become its commit message on main, and
-# nothing in this repository may attribute an AI assistant (AGENTS.md).
-reject_patterns = [
-  "(?im)^co-authored-by:",
-  "(?i)generated with \\[?claude",
-  "(?i)claude\\.ai/code",
-  "(?i)\\bclaude code\\b",
-]

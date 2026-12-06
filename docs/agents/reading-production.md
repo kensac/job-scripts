@@ -74,7 +74,7 @@ Read these before writing SQL from table names:
 
 ## Writing as an admin would
 
-When a write is authorised (rule 5 in AGENTS.md), make it through the code the
+When a write is authorised (rule 4 in AGENTS.md), make it through the code the
 admin route runs, inside the api container, so the validation, locks and history
 rows happen. A hand `UPDATE` skips them. A setting goes through `put_config`'s
 transaction ([config-registry.md](config-registry.md)). An off-cycle task goes
