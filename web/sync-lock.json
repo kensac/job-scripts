@@ -10,7 +10,7 @@
     },
     "app/(tracker)/(app)/layout.tsx": {
       "from": "app/(jobs)/job-tracker/(app)/layout.tsx",
-      "sha256": "244d634e81e167526629639b5c1d39a46236b42c560936e2d3f25b66d45e022d"
+      "sha256": "f63517015e54bd93929a8131b0628fbf7b113e623c11bf891596ae444a62f2fc"
     },
     "app/(tracker)/(app)/preferences/page.tsx": {
       "from": "app/(jobs)/job-tracker/(app)/preferences/page.tsx",
@@ -34,7 +34,7 @@
     },
     "app/admin/layout.tsx": {
       "from": "app/(jobs)/job-scripts/layout.tsx",
-      "sha256": "65f36d8d453b555a02c816b7d7fe0bd52c6973350f537028704f6f15f334d1c6"
+      "sha256": "c4f0d49445f2bdbb644512649f8da0fa1587684a2756d3fa4bddcdef2fbbdf01"
     },
     "app/admin/lib/api/client.ts": {
       "from": "app/(jobs)/job-scripts/lib/api/client.ts",
