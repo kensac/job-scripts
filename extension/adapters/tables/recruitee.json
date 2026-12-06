@@ -1,0 +1,39 @@
+{
+  "system": "recruitee",
+  "label": "Recruitee",
+  "pages": ["https://*.recruitee.com/o/*"],
+  "form": "form:has(input[name=\"candidate.email\"])",
+  "apply": "button[data-cy=\"apply-button-nav\"][aria-selected=\"false\"]",
+  "facts": [
+    { "fact": "full_name", "control": "input[name=\"candidate.name\"]" },
+    { "fact": "email", "control": "input[name=\"candidate.email\"]" },
+    {
+      "fact": "phone_country",
+      "control": "button[role=\"combobox\"][id^=\"country-select-input-candidate.phone\"]",
+      "picker": { "option": "[role=\"listbox\"][id^=\"downshift-\"] [role=\"option\"]" }
+    },
+    { "fact": "phone_digits", "control": "input[type=\"tel\"][name=\"candidate.phone\"]" },
+    { "fact": "resume", "control": "input[type=\"file\"][name=\"candidate.cv\"]" },
+    { "fact": "gender", "choices": "input[type=\"radio\"][name=\"eeo.gender\"]" },
+    { "fact": "ethnicity", "choices": "input[type=\"radio\"][name=\"eeo.race\"]" },
+    { "fact": "veteran", "choices": "input[type=\"radio\"][name=\"eeo.veteranStatus\"]" },
+    { "fact": "disability", "choices": "input[type=\"radio\"][name=\"eeo.disabilityStatus\"]" },
+    { "fact": "consent", "control": "input[type=\"checkbox\"][name=\"candidate.agreements.0.consent\"]" }
+  ],
+  "questions": [
+    {
+      "box": "fieldset:has(> legend):not(:has(fieldset))",
+      "label": ":scope > legend",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]",
+      "required": "span[aria-hidden=\"true\"]:has(> span[title])"
+    },
+    {
+      "box": "div:has(> label[for])",
+      "label": ":scope > label",
+      "control": "textarea, input[type=\"text\"], input[type=\"number\"], input[type=\"file\"]:not([name=\"candidate.photo\"]):not([name=\"candidate.coverLetterFile\"])",
+      "required": "span[aria-hidden=\"true\"]:has(> span[title])"
+    }
+  ],
+  "submit": "form:has(input[name=\"candidate.email\"]) button[type=\"submit\"]",
+  "done": [{ "text": "Your application has been successfully submitted" }]
+}

@@ -601,7 +601,12 @@ export function createTableAdapter(bundled, context) {
       return true;
     }
     if (field._picker) return pick(field, el, value);
-    return type(el, alternatives(value)[0] ?? "");
+    const text = alternatives(value)[0] ?? "";
+    // A number typed over the dialing code a phone box was drawn with is
+    // read as one of its own (Recruitee's "+1" and "5550100199" made
+    // "+55 501 001 99", Brazil, 2026-12-06): the code stays in front.
+    const code = el.type === "tel" ? clean(el.value).match(/^\+\d{1,4}$/)?.[0] : null;
+    return type(el, code && !text.startsWith("+") ? `${code} ${text}` : text);
   }
 
   async function fillChoices(field, value) {
@@ -753,6 +758,9 @@ export function createTableAdapter(bundled, context) {
       const text = textOf(el);
       return /[\p{L}\p{N}]/u.test(text) ? text : "";
     }
+    // A phone box the page draws with its dialing code already in it
+    // holds no number yet (Recruitee's "+1", 2026-12-06).
+    if (el.type === "tel" && /^\+\d{1,4}$/.test(el.value.trim())) return "";
     return el.value || "";
   }
 
