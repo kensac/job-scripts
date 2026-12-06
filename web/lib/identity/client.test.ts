@@ -20,6 +20,11 @@ describe('safeNext', () => {
       '/\t/evil.example',
       '/\n/evil.example',
       '/ /evil.example',
+      // Dot-segments that resolve to two leading slashes, another host.
+      '/..//evil.example',
+      '/.//evil.example',
+      '/a/..//evil.example',
+      '/%2e%2e//evil.example',
     ]) {
       expect(safeNext(raw)).toBe('/')
     }
@@ -36,8 +41,23 @@ describe('ssoStartUrl', () => {
           start_path: '/v1/auth/oidc/google/start',
         },
         '/inbox',
+        null,
       ),
     ).toBe('/api/v1/auth/oidc/google/start?return_to=%2Finbox')
+  })
+
+  it('carries an invitation to the provider start', () => {
+    expect(
+      ssoStartUrl(
+        {
+          id: 'google',
+          name: 'Google',
+          start_path: '/v1/auth/oidc/google/start',
+        },
+        '/',
+        'inv-token',
+      ),
+    ).toBe('/api/v1/auth/oidc/google/start?return_to=%2F&invite=inv-token')
   })
 })
 

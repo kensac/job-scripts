@@ -1,4 +1,5 @@
 import type { ManagedBoard, ManagedBoardPatch } from '@/app/admin/lib/api'
+import { errorMessage } from '@/app/admin/lib/format'
 import { BASE_PATH } from '@/lib/base-path'
 
 export class ApiError extends Error {
@@ -15,14 +16,19 @@ export class ApiError extends Error {
 export async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { cache: 'no-store', ...init })
   if (!res.ok) {
+    // The board routes answer {error: message, code}; the admin check in
+    // front of them answers {error: {code, message}}.
     const body = (await res.json().catch(() => null)) as {
-      error?: string
+      error?: string | { code?: string }
       code?: string
     } | null
+    const code =
+      body?.code ??
+      (typeof body?.error === 'object' ? body.error.code : undefined)
     throw new ApiError(
-      body?.error ?? `request failed (${res.status})`,
+      errorMessage(body) ?? `request failed (${res.status})`,
       res.status,
-      body?.code,
+      code,
     )
   }
   if (res.status === 204) return undefined as T

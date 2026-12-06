@@ -306,7 +306,7 @@ export default function ManagedBoardsPage() {
                     {b.published ? (
                       <span onClick={(e) => e.stopPropagation()}>
                         <ExtLink
-                          href={`/lists/${b.slug}`}
+                          href={`${BASE_PATH}/lists/${b.slug}`}
                           className={`${quietLink} tabular-nums`}
                         >
                           {fmtInt(b.jobs_on_board)}

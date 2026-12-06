@@ -49,7 +49,13 @@ export function InvitesPanel() {
 
   useEffect(load, [load])
 
+  // Which invites are out is unknown until the list is read, so no new
+  // one is minted against a list that may already hold it.
+  const unknown = loadFailed && invites === null
   const invite = useCallback(() => {
+    // Enter in the field reaches here too, so a second press while the
+    // first is in flight would mint a second invite.
+    if (busy || unknown) return
     const addr = email.trim().toLowerCase()
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) return
     setBusy(true)
@@ -84,7 +90,7 @@ export function InvitesPanel() {
       })
       .catch((e: Error) => setStatusNote(e.message))
       .finally(() => setBusy(false))
-  }, [email, load])
+  }, [busy, unknown, email, load])
 
   const revoke = useCallback((pk: string) => {
     setRevoking(pk)
@@ -126,7 +132,7 @@ export function InvitesPanel() {
           className="w-72"
           placeholder="person@example.com"
           value={email}
-          disabled={!configured}
+          disabled={!configured || unknown}
           onChange={(e) => setEmail(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') invite()
@@ -134,7 +140,7 @@ export function InvitesPanel() {
         />
         <Btn
           variant="primary"
-          disabled={busy || !configured || !email.trim()}
+          disabled={busy || !configured || unknown || !email.trim()}
           onClick={invite}
         >
           {busy ? 'Inviting…' : 'Invite'}

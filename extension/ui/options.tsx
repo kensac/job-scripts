@@ -27,6 +27,14 @@ export interface OptionsBridge {
 type Row = { name: string; value: string };
 const hostOf = (url: string) => new URL(url).host;
 const rowsOf = (headers: Record<string, string> | undefined): Row[] => Object.entries(headers || {}).map(([name, value]) => ({ name, value }));
+const NO_ROWS: Row[] = [];
+const sameOrigin = (a: string, b: string | null) => {
+  try {
+    return !!b && new URL(a).origin === new URL(b).origin;
+  } catch {
+    return false;
+  }
+};
 
 function HeaderRows({ rows, onChange }: { rows: Row[]; onChange: (rows: Row[]) => void }) {
   const set = (i: number, patch: Partial<Row>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -63,12 +71,18 @@ function Confirm({ bridge, id }: { bridge: OptionsBridge; id: string }) {
   const pair = async () => {
     setBusy(true);
     setError("");
-    const refused = await grant(bridge, url);
-    if (refused) { setError(refused); setBusy(false); return; }
-    const res = await bridge.send({ action: "confirm", id, headers: rows.map((r) => [r.name, r.value]) });
-    if (!res.ok) { setError(res.error || "Could not pair. Nothing changed."); setBusy(false); return; }
-    // The setup page shows the pairing; this window is done.
-    bridge.close();
+    try {
+      const refused = await grant(bridge, url);
+      if (refused) { setError(refused); return; }
+      const res = await bridge.send({ action: "confirm", id, headers: rows.map((r) => [r.name, r.value]) });
+      if (!res.ok) { setError(res.error || "Could not pair. Nothing changed."); return; }
+      // The setup page shows the pairing; this window is done.
+      bridge.close();
+    } catch {
+      setError("Could not reach the extension's background worker. Nothing changed; try again.");
+    } finally {
+      setBusy(false);
+    }
   };
   const cancel = async () => { await bridge.send({ action: "decline", id }); bridge.close(); };
   return <div className="connect-confirm">
@@ -91,15 +105,27 @@ function Manual({ bridge }: { bridge: OptionsBridge }) {
   const [address, setAddress] = useState("");
   const [token, setToken] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
+  // The current connection's headers, which belong to its origin.
+  const [saved, setSaved] = useState<Row[]>(NO_ROWS);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const load = async () => {
     const res = await bridge.send({ action: "get" });
     const next = { url: res.url ?? null, paired: !!res.paired, api: res.api ?? null, preset: res.preset ?? null };
+    const own = rowsOf(res.headers);
     setState(next);
     setAddress(next.url || "");
-    setRows(rowsOf(res.headers));
+    setSaved(own);
+    setRows(own);
+  };
+  // Headers are an authenticating proxy's secrets for one origin. Pairing
+  // another address starts without the current connection's, so they are
+  // never sent to a host they were not made for; headers typed here stay.
+  const changeAddress = (value: string) => {
+    setAddress(value);
+    const ours = state?.url ? sameOrigin(value, state.url) || instanceUrl(value) === null : false;
+    setRows((current) => (current === saved || current === NO_ROWS ? (ours ? saved : NO_ROWS) : current));
   };
   useEffect(() => { void load(); }, [bridge]);
 
@@ -113,10 +139,17 @@ function Manual({ bridge }: { bridge: OptionsBridge }) {
     const headers = instanceHeaders(rows.map((r) => [r.name, r.value]));
     if (headers.error) { setError(headers.error); return; }
     setBusy(true);
-    const refused = await grant(bridge, url);
-    if (refused) { setError(refused); setBusy(false); return; }
-    const res = await bridge.send({ action: "connect", url, token: token.trim(), headers: headers.headers });
-    setBusy(false);
+    let res;
+    try {
+      const refused = await grant(bridge, url);
+      if (refused) { setError(refused); return; }
+      res = await bridge.send({ action: "connect", url, token: token.trim(), headers: headers.headers });
+    } catch {
+      setError("Could not reach the extension's background worker. Nothing changed; try again.");
+      return;
+    } finally {
+      setBusy(false);
+    }
     if (!res.ok) { setError(res.error || "Could not pair. Nothing changed."); return; }
     setToken("");
     setNote(`Paired with ${hostOf(url)}.`);
@@ -150,7 +183,7 @@ function Manual({ bridge }: { bridge: OptionsBridge }) {
       <h4>{state.paired ? "Pair with another Job Tracker" : "Pair by hand"}</h4>
       <label htmlFor="jt-instance-url" className="field-label">Job Tracker address</label>
       <input id="jt-instance-url" type="url" inputMode="url" autoComplete="url" spellCheck={false} placeholder="https://jobs.example.com"
-        value={address} onChange={(e) => setAddress(e.target.value)} />
+        value={address} onChange={(e) => changeAddress(e.target.value)} />
       <label htmlFor="jt-instance-token" className="field-label">Access token</label>
       <input id="jt-instance-token" type="password" autoComplete="off" spellCheck={false}
         value={token} onChange={(e) => setToken(e.target.value)} aria-describedby="jt-token-help" />

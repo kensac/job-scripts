@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import type { ManagedBoard } from '@/app/admin/lib/api'
@@ -91,14 +91,21 @@ export function BoardDrawer({
   const [conflict, setConflict] = useState<string | null>(null)
   const [publishing, setPublishing] = useState(false)
 
+  // The board the drawer shows now. A read of one opened before it
+  // answers late, and must not put that board under this one's id.
+  const current = useRef(boardId)
+  current.current = boardId
   const load = useCallback((id: number) => {
     setLoadFailed(false)
     req<ManagedBoard>(`${BASE_PATH}/admin/api/managed-boards/${id}`)
       .then((b) => {
+        if (current.current !== id) return
         setLoaded(b)
         setDraft(draftFrom(b))
       })
-      .catch(() => setLoadFailed(true))
+      .catch(() => {
+        if (current.current === id) setLoadFailed(true)
+      })
   }, [])
 
   useEffect(() => {
@@ -119,21 +126,24 @@ export function BoardDrawer({
     const changed = diffPatch(loaded, draft)
     if (Object.keys(changed).length === 0) return
     setSaving(true)
-    patch(boardId, { expected_revision: loaded.revision, ...changed })
+    // The revision and the changes are this board's: write to its id.
+    patch(loaded.id, { expected_revision: loaded.revision, ...changed })
       .then((fresh) => {
+        onSaved(fresh)
+        toast.success('Saved.')
+        if (current.current !== fresh.id) return
         setLoaded(fresh)
         setDraft(draftFrom(fresh))
         setConflict(null)
-        toast.success('Saved.')
-        onSaved(fresh)
       })
       .catch((e: ApiError) => {
         if (e.status === 409) {
           // The point of expected_revision: never retry, never overwrite
           // what changed underneath. Reload the truth and say so; the
           // person redoes their edit against the board shown below.
+          if (current.current !== loaded.id) return
           setConflict(conflictNotice(e))
-          load(boardId)
+          load(loaded.id)
         } else {
           toast.error(`could not save: ${e.message}`)
         }
@@ -145,19 +155,24 @@ export function BoardDrawer({
     (next: boolean) => {
       if (!loaded || boardId === null) return
       setPublishing(true)
-      patch(boardId, { expected_revision: loaded.revision, published: next })
+      patch(loaded.id, {
+        expected_revision: loaded.revision,
+        published: next,
+      })
         .then((fresh) => {
+          onSaved(fresh)
+          toast.success(next ? 'Published.' : 'Unpublished.')
+          if (current.current !== fresh.id) return
           // Only `published`/`revision` moved; the rest of the draft is
           // still what the person is mid-editing, so it is left alone.
           setLoaded(fresh)
           setConflict(null)
-          toast.success(next ? 'Published.' : 'Unpublished.')
-          onSaved(fresh)
         })
         .catch((e: ApiError) => {
           if (e.status === 409) {
+            if (current.current !== loaded.id) return
             setConflict(conflictNotice(e))
-            load(boardId)
+            load(loaded.id)
           } else {
             toast.error(
               `could not ${next ? 'publish' : 'unpublish'}: ${e.message}`,
@@ -339,7 +354,9 @@ export function BoardDrawer({
                 <Input
                   id="mb-max-age"
                   type="number"
-                  min={0}
+                  min={1}
+                  max={365}
+                  step={1}
                   className="w-full"
                   value={draft.maxAgeDays}
                   onChange={(e) =>

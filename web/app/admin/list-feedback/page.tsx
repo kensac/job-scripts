@@ -283,7 +283,10 @@ function NoteDetail({
         </blockquote>
         <p className="text-xs text-[var(--x-ash)]">
           {fmtDateTime(note.created_at)} ·{' '}
-          <ExtLink href={`/lists/${note.job_list_slug}`} className={quietLink}>
+          <ExtLink
+            href={`${BASE_PATH}/lists/${note.job_list_slug}`}
+            className={quietLink}
+          >
             {note.job_list_name}
           </ExtLink>
         </p>

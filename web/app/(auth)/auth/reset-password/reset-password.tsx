@@ -10,7 +10,7 @@ import { AuthForm, Heading, PASSWORD_MIN, TextField } from '../../form'
 
 export function ResetPassword() {
   const t = useTranslations('Auth')
-  const token = useMailedToken()
+  const token = useMailedToken('token')
   const [password, setPassword] = useState('')
   const [done, setDone] = useState(false)
   if (!token) {

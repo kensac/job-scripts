@@ -202,7 +202,12 @@ export function createTableAdapter(bundled, context) {
     await commitControl(el, operation, events);
     return true;
   }
+  // A fill never submits a form. A submit or image input submits the form
+  // it sits in on a click whatever the page meant it for (TalNet's "Add
+  // another" posts the half-filled application and reloads), so it is
+  // left for the person, and the step it served goes no further.
   function click(el) {
+    if (el.tagName === "INPUT" && (el.type === "submit" || el.type === "image") && el.form) return false;
     el.dispatchEvent(new MouseEvent("mousedown", events));
     el.dispatchEvent(new MouseEvent("mouseup", events));
     el.click();
@@ -621,8 +626,7 @@ export function createTableAdapter(bundled, context) {
   };
   async function openForm() {
     const opener = table.open ? selectFirst(table.open, document) : null;
-    if (!opener) return;
-    click(opener);
+    if (!opener || !click(opener)) return;
     await until(operation, formShown);
   }
 
@@ -707,8 +711,7 @@ export function createTableAdapter(bundled, context) {
       if (!entry) {
         const before = new Set(entries);
         const add = selectFirst(spec.add, scope);
-        if (!add || add.disabled) break;
-        click(add);
+        if (!add || add.disabled || !click(add)) break;
         if (!(await until(operation, () => !!(entry = selectAll(spec.list, scope).find((e) => !before.has(e))), ENTRY_WAIT_MS))) break;
       }
       used.add(entry);
@@ -723,8 +726,7 @@ export function createTableAdapter(bundled, context) {
       }
       if (spec.save) {
         const save = selectFirst(spec.save, entry);
-        if (save) {
-          click(save);
+        if (save && click(save)) {
           // A save the page refused (a required control it would not take)
           // leaves its editor open for the person. Adding more would only
           // pile up editors; one the page opened itself does not stop the

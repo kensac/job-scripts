@@ -131,6 +131,9 @@ export const signUp = (body: {
   email: string
   password: string
   name?: string
+  /** An invitation's token, which admits this address while signups are
+   *  closed. */
+  invite?: string
 }) => call<SignupResult>('POST', '/signup', body)
 
 export const signIn = (body: { email: string; password: string }) =>
@@ -157,9 +160,16 @@ export const verifyEmail = (token: string) =>
 
 /** Where single sign-on with a provider starts: a full navigation, because
  *  the API answers with a redirect to the provider, and comes back to
- *  `next` in this app once the provider has signed the person in. */
-export function ssoStartUrl(provider: SsoProvider, next: string): string {
+ *  `next` in this app once the provider has signed the person in. An
+ *  invitation's token goes with it, to admit a new account while signups
+ *  are closed. */
+export function ssoStartUrl(
+  provider: SsoProvider,
+  next: string,
+  invite: string | null,
+): string {
   const q = new URLSearchParams({ return_to: next })
+  if (invite) q.set('invite', invite)
   return `${BASE_PATH}/api${provider.start_path}?${q}`
 }
 
@@ -185,5 +195,9 @@ export function safeNext(raw: string | null): string {
     return '/'
   }
   if (url.origin !== here) return '/'
+  // Resolving dot-segments can leave two slashes in front ('/..//evil.example'
+  // resolves to '//evil.example'), which the browser then reads as another
+  // host: the path itself must not start like one.
+  if (url.pathname.startsWith('//')) return '/'
   return `${url.pathname}${url.search}${url.hash}`
 }
