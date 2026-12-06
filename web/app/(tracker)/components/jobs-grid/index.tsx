@@ -949,6 +949,13 @@ export function JobsGrid() {
     showHidden ||
     columnFilters.length > 0 ||
     search !== ''
+  // Nothing in any lens: the board itself is empty, whatever narrows the
+  // view. A new person's board opens on the To apply lens, which is a
+  // filter, so without this they were told the board "still has jobs on
+  // it" before it had held one.
+  const boardEmpty =
+    lensCounts != null &&
+    lensCounts.toApply + lensCounts.inPlay + lensCounts.closed === 0
 
   return (
     <div className="flex h-[calc(100dvh-2.5rem)] min-h-[480px] flex-col overflow-hidden rounded-lg border border-[var(--x-hair)] bg-[var(--x-card)]">
@@ -1230,7 +1237,7 @@ export function JobsGrid() {
         {total === 0 && !loadError && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--x-card)] p-8">
             <div className="max-w-sm text-center">
-              {anyFilter ? (
+              {anyFilter && !boardEmpty ? (
                 <>
                   <p className="text-sm text-[var(--x-ink)]">
                     No jobs match these filters.

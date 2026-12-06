@@ -18,8 +18,9 @@ import { AdminShell } from './ui/kit'
 import { THEME_INIT_SCRIPT } from './ui/theme-init'
 
 export const metadata: Metadata = {
-  title: 'Job AI Audit',
-  description: 'Browse and analyze the AI job-filtering audit log',
+  title: 'Job Tracker admin',
+  description:
+    'Set up and run this Job Tracker: sources, people, models, spend and workers',
   robots: { index: false, follow: false },
 }
 

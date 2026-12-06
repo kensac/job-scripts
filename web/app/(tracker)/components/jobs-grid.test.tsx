@@ -35,7 +35,9 @@ const dom = domTest()
 
 const settle = () => act(() => new Promise((r) => setTimeout(r, 50)))
 
-it('the empty board clears every filter and reads the board again', async () => {
+/** A board whose stats count `onBoard` postings to apply to, opened with
+ *  `filters` saved, every list read answering no rows. */
+function mockBoard(onBoard: number, filters: Record<string, unknown>) {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -48,11 +50,13 @@ it('the empty board clears every filter and reads the board again', async () => 
     statuses: ['Applied'],
     sources: [],
   } as never)
-  vi.mocked(getStats).mockResolvedValue({ by_status: [] } as never)
+  vi.mocked(getStats).mockResolvedValue({
+    by_status: onBoard ? [{ status: null, count: onBoard }] : [],
+  } as never)
   vi.mocked(listViews).mockResolvedValue([])
   vi.mocked(getSettings).mockResolvedValue({
     column_layout: null,
-    prefs: { tracker_filters: { source: 'greenhouse' } },
+    prefs: { tracker_filters: filters },
   } as unknown as TrackerSettings)
   vi.mocked(listJobsWindow).mockResolvedValue({
     rows: [],
@@ -60,6 +64,19 @@ it('the empty board clears every filter and reads the board again', async () => 
     has_more: false,
     total: 0,
   } as never)
+}
+
+it('a board with nothing on it says so, whatever narrows the view', async () => {
+  mockBoard(0, { source: 'greenhouse' })
+
+  await dom.render(<JobsGrid />)
+  await settle()
+  expect(dom.text()).toContain('Nothing on your board yet.')
+  expect(dom.text()).not.toContain('No jobs match these filters.')
+})
+
+it('the empty board clears every filter and reads the board again', async () => {
+  mockBoard(3, { source: 'greenhouse' })
 
   await dom.render(<JobsGrid />)
   await settle()

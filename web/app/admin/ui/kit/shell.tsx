@@ -695,7 +695,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   return (
     <RailShell
       nav={RAIL}
-      brand="Job AI Audit"
+      brand="Job Tracker admin"
       rootHref="/admin"
       exit={{ href: '/', label: 'Tracker' }}
       storageKey="job-scripts:rail"

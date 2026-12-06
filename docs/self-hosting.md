@@ -19,17 +19,22 @@ workers are options for later.
 
 ## Install
 
-1. Download `docker-compose.yml` and `example.env` from the latest release
-   (or from the repository, to run the newest main build) into an empty
+1. Download `docker-compose.yml` and `example.env` from the newest
+   [release](https://github.com/kensac/job-scripts/releases), or, while
+   there is none, from the repository's main branch as the readme does
+   (that copy runs `latest`, which follows main for now), into an empty
    directory, and copy `example.env` to `.env`. `example.env` lists every
    setting, says what each is for, and marks the ones this compose file
    does not pass.
 2. Generate the two required secrets into `.env`:
 
    ```
-   sed -i "s|^APP_ENCRYPTION_KEY=.*|APP_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')|" .env
-   sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+   sed -i.bak "s|^APP_ENCRYPTION_KEY=.*|APP_ENCRYPTION_KEY=$(openssl rand -base64 32 | tr '+/' '-_')|" .env
+   sed -i.bak "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+   rm .env.bak
    ```
+
+   (`-i.bak` is the form both GNU sed and the macOS sed accept.)
 
    Keep `.env` with your backups. `APP_ENCRYPTION_KEY` encrypts the provider
    keys people save: a database restored without it cannot read them.
@@ -44,24 +49,36 @@ workers are options for later.
    `up -d` alone runs whatever image Docker already holds under the tag in
    `JOBTRACKER_VERSION`, and pulls only one it has none of. A release's
    `example.env` pins that release (`JOBTRACKER_VERSION=vX.Y.Z`). One taken
-   from the repository says `latest`, which moves with every build of main,
-   so pull before each start, or set a release there to stay on it.
+   from the repository says `latest`, which moves with every build of main
+   until the project sets `LATEST_FOLLOWS_RELEASES` and it moves to releases
+   only ([releasing.md](releasing.md)); `edge` always follows main. Pull
+   before each start, or set a release there to stay on it.
 
    If `APP_ENCRYPTION_KEY` is empty or still a placeholder, the api and the
    worker each print `Refusing to start:` with what to set, and exit
    (`docker compose logs api`). The api and the worker apply the database
    migrations on start, one at a time, then report healthy. `curl http://localhost:8000/healthz` answers
    once the api is up. `docker compose ps` shows each service's health.
-5. Open http://localhost:3000 (`WEB_PORT`) and create an account: the first
-   account on a new instance is its administrator.
+5. Open http://localhost:3000 and create an account: the first account on
+   a new instance is its administrator. If another program already holds
+   port 3000 or 8000, `docker compose up -d` cannot publish it: set
+   `WEB_PORT` or `API_PORT` in `.env`, run it again, and open that port.
 
 ## First run
 
-A new instance reads no job boards. An administrator adds a starter set of
-public boards of well-known employers with
-`POST /v1/admin/sources/starter-catalog` (`GET` lists them first); calling it
-again adds only what is missing. People then follow the "Starter catalog"
-bundle.
+Creating the first account opens the setup page (`/admin/setup`, under
+Settings in the admin). It lists what the instance needs, says for each item
+whether it is set in `.env`, the admin config or your own account, and how to
+finish it. Most of it is done by the install: the address, a running worker,
+a model key and the weekly spend cap ($20 by default).
+
+A new instance reads no job boards. "Add the starter catalog" on the setup
+page adds a reviewed set of public boards of well-known employers and
+switches them on; adding it again adds only what is missing. The same is
+`POST /v1/admin/sources/starter-catalog` (`GET` lists the boards first).
+Each person then picks boards on their own Sources page, all of the
+"Starter catalog" bundle or single boards from it, and their board fills as
+the workers pull those boards and the model checks each posting.
 
 ## Forgot the admin password
 
@@ -110,9 +127,10 @@ for a working board. Without the others, this is what is missing:
 
 - **No model provider key.** The instance starts and pulls job boards, but
   every board stays empty. A posting reaches a board only once a model has
-  checked that it is still open and, unless the person sets the clearance
-  check aside, that it needs no security clearance
-  (`src/api/board/eligibility.py`, `STRUCTURAL`). Those checks run on the
+  checked that it is still open and, when the instance turns on the
+  clearance check (`clearance_check_enabled`, off by default), that it needs
+  no security clearance (`src/api/board/eligibility.py`, `STRUCTURAL`).
+  Those checks run on the
   instance's own key, so with none they never run. The health check opens a
   `task_model_unkeyed` alert for each background task, critical for the
   "Closed and clearance verification" one, and the task models page shows
@@ -163,7 +181,9 @@ with `APP_ENCRYPTION_KEY` left empty in `.env`.
 ## Upgrading
 
 Set `JOBTRACKER_VERSION` in `.env` to the new release, then
-`docker compose pull && docker compose up -d`. Migrations run on start. An
+`docker compose pull && docker compose up -d`. On a moving tag (`latest`,
+`edge`) leave the version as it is: the same two commands move to the newest
+build. Migrations run on start. An
 older release cannot run against a database a newer one migrated, so take a
 backup before upgrading if you might want to go back.
 
@@ -205,9 +225,10 @@ docker compose start api worker
 
 ## Your own database
 
-Any Postgres that meets the requirements in the readme ("Database
-requirements") works: a managed service or a server of your own. Remove `db`
-from `COMPOSE_PROFILES` in `.env` and set `DATABASE_URL`, including
+Any Postgres that meets the requirements in
+[architecture.md](architecture.md) ("Database requirements") works: a
+managed service or a server of your own. Remove `db` from
+`COMPOSE_PROFILES` in `.env` and set `DATABASE_URL`, including
 `?sslmode=require` when the server expects TLS:
 
 ```
