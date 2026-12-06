@@ -1,0 +1,112 @@
+{
+  "system": "rippling",
+  "label": "Rippling",
+  "pages": [
+    "https://ats.rippling.com/*/jobs/*"
+  ],
+  "form": "form:has(input[data-testid=\"input-resume\"])",
+  "apply": "button:has-text(\"Apply now\")",
+  "facts": [
+    {
+      "fact": "resume",
+      "control": "input[data-testid=\"input-resume\"]",
+      "shown": "[data-testid=\"resume\"] [data-testid=\"chip\"] [id$=\"-content\"]"
+    },
+    {
+      "fact": "first_name",
+      "control": "input[data-input=\"first_name\"]"
+    },
+    {
+      "fact": "last_name",
+      "control": "input[data-input=\"last_name\"]"
+    },
+    {
+      "fact": "email",
+      "control": "input[data-input=\"email\"]"
+    },
+    {
+      "fact": "current_company",
+      "control": "input[data-input=\"current_company\"]"
+    },
+    {
+      "fact": "phone",
+      "control": "input[data-input=\"phone_number\"]"
+    },
+    {
+      "fact": "location",
+      "control": "[data-testid=\"location\"] input",
+      "picker": {
+        "option": "ul[role=\"listbox\"] li[role=\"option\"]",
+        "search": true
+      }
+    },
+    {
+      "fact": "linkedin",
+      "control": "input[data-input=\"linkedin_link\"]"
+    },
+    {
+      "fact": "gender",
+      "control": "[data-testid=\"eeoc.gender\"] [role=\"combobox\"]",
+      "picker": {
+        "option": "ul[role=\"listbox\"] li[role=\"option\"]",
+        "empty": "p"
+      }
+    },
+    {
+      "fact": "hispanic",
+      "control": "[data-testid=\"eeoc.hispanicOrLatino\"] [role=\"combobox\"]",
+      "picker": {
+        "option": "ul[role=\"listbox\"] li[role=\"option\"]",
+        "empty": "p"
+      }
+    },
+    {
+      "fact": "veteran",
+      "control": "[data-testid=\"eeoc.veteranStatus\"] [role=\"combobox\"]",
+      "picker": {
+        "option": "ul[role=\"listbox\"] li[role=\"option\"]",
+        "empty": "p"
+      }
+    },
+    {
+      "fact": "consent",
+      "choices": "[data-testid=\"sms_opt_in\"] [role=\"radio\"]"
+    }
+  ],
+  "questions": [
+    {
+      "box": "[data-testid=\"field\"]:has(> div > span[id$=\"-label\"]):not(:has([data-testid=\"phone_number-code\"]))",
+      "label": "span[id$=\"-label\"]",
+      "control": "[role=\"combobox\"]",
+      "picker": {
+        "option": "ul[role=\"listbox\"] li[role=\"option\"]",
+        "empty": "p"
+      }
+    },
+    {
+      "box": "[data-testid=\"field\"]:has(> div > span[id$=\"-label\"]):not(:has([data-testid=\"phone_number-code\"]))",
+      "label": "span[id$=\"-label\"]",
+      "control": "input[type=\"file\" i]"
+    },
+    {
+      "box": "div:has(> [data-testid=\"field\"] [data-testid^=\"customQuestions.\"])",
+      "label": ":scope > :first-child",
+      "choices": "[role=\"radio\"], [role=\"checkbox\"]"
+    },
+    {
+      "box": "div:has(> [data-testid=\"field\"] [data-testid^=\"customQuestions.\"])",
+      "label": ":scope > :first-child",
+      "control": "[role=\"combobox\"]",
+      "picker": {
+        "option": "ul[role=\"listbox\"] li[role=\"option\"]",
+        "empty": "p"
+      }
+    },
+    {
+      "box": "div:has(> [data-testid=\"field\"] [data-testid^=\"customQuestions.\"])",
+      "label": ":scope > :first-child",
+      "control": "textarea, input:not([type=\"hidden\"]):not([role=\"combobox\"]):not([type=\"radio\"])"
+    }
+  ],
+  "submit": "form button[type=\"submit\"]"
+}
