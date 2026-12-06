@@ -20,7 +20,7 @@ may have missed one. Inside a transaction a failed statement has already
 aborted the caller's work, so there it raises rather than hide that.
 
 Also published to Centrifugo when CENTRIFUGO_API_URL and CENTRIFUGO_API_KEY
-are set, because the portfolio copy of the frontend still subscribes there.
+are set, because a frontend outside this repository may still subscribe there.
 That path is deprecated in favour of the feeds above: remove `_publish`, the
 two variables and every Centrifugo branch here once no deployed frontend
 subscribes to Centrifugo.

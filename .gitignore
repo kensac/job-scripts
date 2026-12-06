@@ -225,7 +225,6 @@ service_account_credentials.json
 !tsconfig.json
 !extension/package-lock.json
 !web/package-lock.json
-!web/sync-lock.json
 !web/.prettierrc.json
 !web/eslint-suppressions.json
 !web/messages/*.json
