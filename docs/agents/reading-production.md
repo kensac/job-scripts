@@ -8,7 +8,7 @@ therefore safe.
 
 `.env` holds production's DSN as `PRODUCTION_DATABASE_URL`, never as
 `DATABASE_URL`. `DATABASE_URL` is what the application connects to, and
-nothing loads `.env` into it: the fleet sets it in its compose files, and
+nothing loads `.env` into it: a deployment sets it in its own configuration, and
 `make dev-api`, `make dev-worker` and `make migrate` set it to the checkout's
 disposable database and refuse any other name. Only the commands that exist to
 read production (`make profile`, `make profile-check`)
@@ -16,7 +16,7 @@ read `PRODUCTION_DATABASE_URL`. Pointing anything else at production is a
 command that says so:
 
 ```
-DATABASE_URL='postgresql:///?service=jobtracker_prod' python tools/publish_tables.py
+DATABASE_URL='postgresql:///?service=<your production service>' python tools/publish_tables.py
 ```
 
 Keep it that way: no module loads `.env` on import. `example.env` lists
@@ -28,33 +28,32 @@ sets a DSN that cannot connect, as `api/export_schema.py` does:
 
 ## Reaching it
 
-The maintainers' production database runs as a container on one of their
-hosts, reachable as described in their ops repository, and listens on a
-private network only, so GitHub's runners cannot reach it. A connection that
-times out from a workstation means that network is down: say so rather than
-probing addresses. Host addresses, ssh users and the fleet's layout live in
-that ops repository. This repository is public, so none of them is copied
-here.
+How a deployment's database is reached (hosts, networks, users, where its
+credentials live) is that deployment's own configuration, kept with it and
+never copied here. This repository is public. A production database usually
+listens on a private network only, so GitHub's runners cannot reach it, and a
+connection that times out from a workstation means that network is down: say
+so rather than probing addresses.
 
 Pick the route by the size of the job:
 
-- **A short lookup from a workstation:** `psql service=jobtracker_prod`
-  (defined in `~/.pg_service.conf`) with
+- **A short lookup from a workstation:** `psql` through a service defined in
+  `~/.pg_service.conf`, with
   `PGOPTIONS='-c default_transaction_read_only=on'`. From Python the DSN is
-  `postgresql:///?service=jobtracker_prod`; a bare `service=` string is not a
-  URL and alembic's env refuses it. Worktree sessions refuse `. ./.env`, so use
-  the service, not the variable.
-- **Anything heavier runs on the database's host**, next to the data: pipe SQL
-  into `docker exec -i <database container> sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`,
-  starting with `SET default_transaction_read_only = on;`, under
-  `systemd-run --collect` when it is long. From a workstation, a scan over
-  `page_fetches` ran past ten minutes, and a 14-minute read held up a
-  migration's `DROP VIEW` during a roll. Cancel the backend of any remote
-  query you abandon.
-- **Repository code against production** runs inside `jobtracker-api`:
-  `docker exec -i jobtracker-api python - < script.py`. That code is the
-  deployed release, so it matches the schema, and its environment already
-  names the database. A local checkout can be ahead of or behind the fleet.
+  `postgresql:///?service=<name>`; a bare `service=` string is not a URL and
+  alembic's env refuses it. Worktree sessions refuse `. ./.env`, so use the
+  service, not the variable.
+- **Anything heavier runs on the database's host**, next to the data: pipe
+  SQL into `psql` inside the database's container, starting with
+  `SET default_transaction_read_only = on;`, under `systemd-run --collect`
+  when it is long. From a workstation, a scan over `page_fetches` ran past
+  ten minutes, and a 14-minute read held up a migration's `DROP VIEW` during
+  a roll. Cancel the backend of any remote query you abandon.
+- **Repository code against production** runs inside the deployment's api
+  container: `docker exec -i <api container> python - < script.py`. That
+  code is the deployed release, so it matches the schema, and its
+  environment already names the database. A local checkout can be ahead of
+  or behind the deployment.
 
 ## Where an answer already lives
 
@@ -76,7 +75,7 @@ Read these before writing SQL from table names:
 ## Writing as an admin would
 
 When a write is authorised (rule 5 in AGENTS.md), make it through the code the
-admin route runs, inside `jobtracker-api`, so the validation, locks and history
+admin route runs, inside the api container, so the validation, locks and history
 rows happen. A hand `UPDATE` skips them. A setting goes through `put_config`'s
 transaction ([config-registry.md](config-registry.md)). An off-cycle task goes
 through `task_admission.enqueue` with a `manual-` cycle, as `trigger_ingest`
