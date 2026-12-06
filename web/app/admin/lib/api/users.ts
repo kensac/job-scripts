@@ -137,6 +137,10 @@ export interface AdminUserDetail {
       group_name: string
       weekly_token_budget: number | null
     }> | null
+    /** The cap is the instance's default_weekly_token_budget, because no
+     *  group of theirs has a budget; granted_by is then empty. Absent from
+     *  an API older than the default. */
+    by_default?: boolean
   }
   /** Last 30 days, one row per (day, key_source). */
   spend_by_day: Array<{
@@ -173,6 +177,27 @@ export interface AdminUserDetail {
     created_at: string | null
     finished_at: string | null
   }>
+}
+
+/** The groups stored for a person after an edit. `overwritten_by` names
+ *  what will replace them: `proxy` (the trusted proxy's groups header at
+ *  their next request) or a sign-in provider's id (its groups claim at
+ *  their next sign-in). Empty: the edit stands. */
+export interface StoredGroups {
+  groups: string[]
+  overwritten_by: string[]
+}
+
+/** Set the groups stored for a person, which decide administration,
+ *  budgets and board access. The API refuses 409 LAST_ADMIN rather than
+ *  leave the instance with no administrator. */
+export function putUserGroups(
+  id: number,
+  groups: string[],
+): Promise<StoredGroups> {
+  return adminFetch<StoredGroups>('PUT', `/admin/users/${id}/groups`, {
+    groups,
+  })
 }
 
 /** Full drill-down for one user: settings, spend, board, activity. */
