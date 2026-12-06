@@ -23,11 +23,8 @@ import { CriteriaEditor } from './criteria'
 import { FilterEditor } from './editor'
 import { PresetsPanel } from './presets'
 import { RunStatus } from './run-status'
-import { useCentrifugoSubscription } from '@/hooks/useCentrifugo'
-import {
-  getUserChannelToken,
-  type TaskEvent,
-} from '@/lib/jobs/tracker/realtime'
+import { useLiveFeed } from '@/hooks/useLiveFeed'
+import { type TaskEvent } from '@/lib/jobs/tracker/realtime'
 import {
   deleteFilter,
   getSettings,
@@ -115,7 +112,7 @@ const QUIET_LINK = `text-xs text-[var(--x-ink)] ${quietLink}`
 /**
  * The user's AI filters. Editing happens inline in the filter's own card.
  * Saving re-evaluates the board in the background; progress comes from the
- * realtime user channel (no polling), with a single fetch to seed state.
+ * person's live feed (no polling), with a single fetch to seed state.
  */
 export default function FiltersPage() {
   const { userId, isAdmin } = useTracker()
@@ -179,12 +176,9 @@ export default function FiltersPage() {
     data: taskEvent,
     state: subState,
     gaps: liveGaps,
-  } = useCentrifugoSubscription<TaskEvent>(
-    userId !== null ? `jobtracker:user.${userId}` : null,
-    { getToken: getUserChannelToken },
-  )
+  } = useLiveFeed<TaskEvent>(userId !== null ? 'own' : null)
   // The done-banner timer lives in a ref, NOT in effect cleanup: the
-  // user channel carries every task of the user's, so any unrelated
+  // person's feed carries every task of the user's, so any unrelated
   // event inside the 2.5s would cancel a cleanup timer and leave the
   // banner (and the disabled Re-run button) up forever.
   const doneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -290,7 +284,7 @@ export default function FiltersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskEvent, task])
 
-  // The channel came back without the gap replayed: the task banner and
+  // The feed came back without the gap replayed: the task banner and
   // the buttons follow the server's task, so read it again rather than
   // trust the last event seen before the drop.
   const gapReloadRef = useRef<() => void>(() => {})
@@ -438,7 +432,7 @@ export default function FiltersPage() {
           <>
             {/* The run-progress banner feeds off this channel; the badge
                 says whether it is actually flowing. */}
-            <LiveBadge live={subState === 'subscribed'} />
+            <LiveBadge live={subState === 'live'} />
             <Btn
               variant="outline"
               disabled={task !== null || runAllAdmission?.allowed === false}

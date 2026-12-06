@@ -1029,7 +1029,7 @@ export function JobsGrid() {
             />
           )
         )}
-        <LiveBadge live={subState === 'subscribed'} />
+        <LiveBadge live={subState === 'live'} />
         <RefreshButton onClick={refreshData} />
         {/* Held invisible until the saved filters restore: they almost
             always set one, and the button arriving then moved the row. */}

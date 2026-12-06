@@ -31,8 +31,8 @@ import {
   ToolbarRow,
 } from '@/app/admin/ui/kit'
 import { errorMessage, fmtInt, humanize } from '@/app/admin/lib/format'
-import { useCentrifugoSubscription } from '@/hooks/useCentrifugo'
-import { getAdminTasksToken, type TaskEvent } from '@/lib/jobs/tracker/realtime'
+import { useLiveFeed } from '@/hooks/useLiveFeed'
+import { type TaskEvent } from '@/lib/jobs/tracker/realtime'
 import { BatchesTab } from './batches-tab'
 import { FailuresTab } from './failures-tab'
 import { OverviewTab } from './overview-tab'
@@ -312,11 +312,9 @@ export default function QueuePage() {
     data: event,
     state: subState,
     gaps: liveGaps,
-  } = useCentrifugoSubscription<TaskEvent>('jobtracker:tasks', {
-    getToken: getAdminTasksToken,
-  })
-  const live = subState === 'subscribed'
-  // The channel came back without the gap replayed: rows upserted from
+  } = useLiveFeed<TaskEvent>('admin')
+  const live = subState === 'live'
+  // The feed came back without the gap replayed: rows upserted from
   // events are behind by whatever happened meanwhile, so reload the list
   // (through a ref: refresh's identity may change, and this must fire on
   // a gap only).

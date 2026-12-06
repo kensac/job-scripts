@@ -347,9 +347,9 @@ box that is not itself a control (`<pre>` with a fixed height) gets
 
 ## Interaction preferences (hard-won; apply to all future UI)
 
-- **No polling, ever.** Server events (Centrifugo `jobtracker:tasks` via
+- **No polling, ever.** Server events (the API's admin feed via
   `ui/live.ts`) drive debounced refetch; a manual `RefreshButton` and
-  `LiveBadge` accompany them. When the socket is down, show what last loaded.
+  `LiveBadge` accompany them. When the feed is down, show what last loaded.
 - Detail requests belong to the selected record. Both admin drawers use
   `lib/use-json-resource.ts` to abort superseded reads and ignore their
   successes and failures; changing records also resets record-specific edits.
