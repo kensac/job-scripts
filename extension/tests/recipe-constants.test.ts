@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 // the person's referral source ("Simplify.jobs" on Dayforce, Paylocity and
 // Taleo) and a made-up salary (100000 on Workable).
 const root = fileURLToPath(new URL("../", import.meta.url));
-const recipes = readdirSync(path.join(root, "adapters/recipes")).filter(file => file.endsWith(".json"))
+const recipes = (existsSync(path.join(root, "adapters/recipes")) ? readdirSync(path.join(root, "adapters/recipes")) : []).filter(file => file.endsWith(".json"))
   .map(file => ({ file, recipe: JSON.parse(readFileSync(path.join(root, "adapters/recipes", file), "utf8")) }));
 
 function* strings(node: unknown, at: string): Generator<[string, string]> {

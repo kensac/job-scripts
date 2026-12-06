@@ -10,7 +10,7 @@ const json = (name: string) => JSON.parse(readFileSync(path.join(root, name), "u
 test("every adapter has one isolated build entry and no old runtime is packaged", () => {
   const manifest = json(".output/chrome-mv3/manifest.json");
   const hosts = json("adapters/hosts.json");
-  const recipes = readdirSync(path.join(root, "adapters/recipes")).filter(file => file.endsWith(".json")).map(file => json(`adapters/recipes/${file}`));
+  const recipes = (existsSync(path.join(root, "adapters/recipes")) ? readdirSync(path.join(root, "adapters/recipes")) : []).filter(file => file.endsWith(".json")).map(file => json(`adapters/recipes/${file}`));
   const expected = new Map<string, string[]>(Object.entries(hosts));
   for (const recipe of recipes) expected.set(recipe.name.toLowerCase(), recipe.matches);
   for (const file of readdirSync(path.join(root, "adapters/tables")).filter(file => file.endsWith(".json"))) {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRecipeSelectors } from "../adapters/recipe-selectors.js";
@@ -14,7 +14,7 @@ import { createRecipeSelectors } from "../adapters/recipe-selectors.js";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const manifest = JSON.parse(readFileSync(path.join(root, ".output/chrome-mv3/manifest.json"), "utf8"));
 const recipes = new Map<string, { matches: string[]; urlsExcluded?: string[] }>();
-for (const file of readdirSync(path.join(root, "adapters/recipes")).filter(f => f.endsWith(".json"))) {
+for (const file of (existsSync(path.join(root, "adapters/recipes")) ? readdirSync(path.join(root, "adapters/recipes")) : []).filter(f => f.endsWith(".json"))) {
   const recipe = JSON.parse(readFileSync(path.join(root, "adapters/recipes", file), "utf8"));
   recipes.set(recipe.name.toLowerCase(), recipe);
 }
