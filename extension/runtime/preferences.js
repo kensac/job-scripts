@@ -29,7 +29,7 @@ export function createApplicationPreferences(api) {
   };
   // The person's copy: user_settings.prefs.apply through the settings
   // endpoints, so the same panel greets them in every browser they sign in
-  // to (Kanishk, 2026-09-08). The account's value wins over the browser's
+  // to (the maintainer, 2026-09-08). The account's value wins over the browser's
   // cache at start; a change goes to both. Merged on write so the other
   // prefs on the row (auto_draft) keep.
   const PREF_KEYS = ["aiAll", "theme", "autoAdvance"];
