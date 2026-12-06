@@ -13,7 +13,7 @@ from api.ai.batch_results import progress_counts
 from api.board.person_state import UNTOUCHED
 from api.task_config import configured_shape
 from api.verdict_equivalence import answering_models
-from core import catalog, routing, verdict_reads
+from core import catalog, providers, routing, verdict_reads
 from core.answers import VERIFICATION_REQUEST
 from core.batch import BatchResult
 from core.shapes import VERIFY_TASK
@@ -286,10 +286,11 @@ async def _reverify_jobs(
         if parent_id:
             update_parent_progress(parent_id)
         return
-    if not routing.server_key("openai"):
-        raise LookupError("no server OpenAI key for reverification")
     # The model and effort verify_new submits with, configured override included.
     model, effort, routed = _submission_model()
+    provider = providers.provider_of(model)
+    if not routing.server_key(provider or ""):
+        raise LookupError(f"no server key for {provider}, which reverification's {model} needs")
     by_url = {r["url"]: r for r in rows}
     hook = batch_event_hook(task_id, "reverify", model, fallback_from=routed)
 

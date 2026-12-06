@@ -238,3 +238,29 @@ async def test_reverification_submits_with_the_configured_verify_model(f, monkey
     task_id = f.make_task("reverify_chunk", {}, status="running")
     await tasks_verify._reverify_jobs(task_id, [{"url": url, "company": "C", "title": "T"}])
     assert [model for model, _ in sent] == ["gpt-6-sol"]
+
+
+@pytest.mark.asyncio
+async def test_reverification_runs_on_an_instance_without_an_openai_key(f, monkeypatch):
+    """It refused unless an OpenAI key was set, whatever model verify ran on."""
+
+    async def fetch(url):
+        return "a long job description " * 40, False
+
+    sent: list[str] = []
+
+    async def submit(task_id, specs, model, *args, **kwargs):
+        sent.append(model)
+        return []
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    monkeypatch.setattr(core_ats, "resolve", lambda url: core_ats.UNSUPPORTED)
+    monkeypatch.setattr(fetching, "fetch_page", fetch)
+    monkeypatch.setattr(reverification, "submit_or_collect", submit)
+    _, url = f.make_ready_job(source=f.make_source("anthropic-src"))
+    age_closed_verdict(url, 30)
+    task_id = f.make_task("reverify_chunk", {}, status="running")
+    await tasks_verify._reverify_jobs(task_id, [{"url": url, "company": "C", "title": "T"}])
+    assert sent == ["claude-haiku-5-5"]

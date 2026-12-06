@@ -23,6 +23,8 @@ from tests.factories import make_batch_result
 from tests.verification_support import BOARD_PROMPT, published_board_for_source
 from tests.verification_support import submitted as submitted
 
+pytestmark = pytest.mark.usefixtures("openai_key")
+
 
 async def _sweep(f) -> None:
     task_id = f.make_task("verify_new", {}, status="running")

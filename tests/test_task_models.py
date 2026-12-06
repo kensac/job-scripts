@@ -13,6 +13,8 @@ import pytest
 from api import db
 from core.shapes import REQUIREMENTS_MODEL, SHAPES
 
+pytestmark = pytest.mark.usefixtures("openai_key")
+
 
 def _get(client, headers, purpose="requirements"):
     r = client.get(f"/v1/admin/task-models/{purpose}", headers=headers)

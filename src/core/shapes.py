@@ -24,6 +24,13 @@ from core.routing import Evidence, TaskShape
 # a day across 6,507 boards).
 ONE_PERSON_PER_CYCLE = 500
 
+# The default of a small structured task where the owner brought no key for its
+# sanctioned model's provider, in preference order (TaskShape.alternates).
+# Haiku first: production has run verification, compensation, requirements and
+# locations on it by override since 2026-11-20. Gemini's cheapest current
+# model after it, which no task here has been measured on.
+SMALL_ALTERNATES = ("claude-haiku-5-5", "gemini-3.5-flash-lite")
+
 # --- compensation extraction ---
 
 # Default for comp_extract_per_cycle.
@@ -45,6 +52,7 @@ COMP_TASK = TaskShape(
     est_prompt_tokens=6500,
     effort="low",
     candidates=("gpt-6-luna",),
+    alternates=SMALL_ALTERNATES,
 )
 
 
@@ -135,6 +143,7 @@ REQUIREMENTS_TASK = TaskShape(
     # pinned effort fails a swapped model's whole batch on a 400 (#179).
     effort_preference=_REQUIREMENTS_EFFORT_PREFERENCE,
     candidates=(REQUIREMENTS_MODEL,),
+    alternates=SMALL_ALTERNATES,
 )
 
 
@@ -162,6 +171,7 @@ LOCATIONS_TASK = TaskShape(
     est_prompt_tokens=260,
     effort_preference=("minimal", "low"),
     candidates=("gpt-6-luna",),
+    alternates=SMALL_ALTERNATES,
 )
 
 
@@ -182,6 +192,7 @@ VERIFY_TASK = TaskShape(
     est_prompt_tokens=5500,
     effort="low",
     candidates=("gpt-6-luna",),
+    alternates=SMALL_ALTERNATES,
 )
 
 
@@ -253,6 +264,7 @@ def _classify_task(model: str, purpose: str, label: str) -> TaskShape:
         est_prompt_tokens=2580,
         effort_preference=_CLASSIFY_EFFORT_PREFERENCE,
         candidates=(model,),
+        alternates=SMALL_ALTERNATES,
     )
 
 
@@ -286,6 +298,9 @@ APPLICATION_TASK = TaskShape(
     est_prompt_tokens=9000,
     effort_preference=("none", "minimal", "low"),
     candidates=("claude-sonnet-5-5",),
+    # The mid-tier of each other provider, for an instance without an
+    # Anthropic key; neither has been judged on these answers.
+    alternates=("gpt-6.2-sol", "gemini-4-hydrogen"),
 )
 
 

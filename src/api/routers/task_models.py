@@ -27,7 +27,7 @@ from api.auth import AuthedUser
 from api.problem import refuse
 from api.routers.admin import require_admin
 from api.task_config import configured_shape
-from core import providers
+from core import providers, routing
 from core.fallback import (
     FILTER_PURPOSE,
     MANAGED_BOARD_PURPOSE,
@@ -122,8 +122,14 @@ def _override(purpose: str) -> str | None:
 
 
 def _running_model(shape: TaskShape, override: str | None) -> str | None:
-    """The override when one is set, else the first sanctioned model."""
-    return override or (shape.candidates[0] if shape.candidates else None)
+    """The override when one is set, else the default the sweep would run on
+    this instance's keys, or None when nothing can run."""
+    if override:
+        return override
+    try:
+        return resolve(shape, keyed=routing.keyed_providers()).model
+    except NoEligibleModel:
+        return None
 
 
 def _known_purpose(purpose: str) -> None:
@@ -340,7 +346,7 @@ def _view(purpose: str, health: dict[str, BatchHealth]) -> TaskModel:
         (c.est_cycle_cost_usd for c in candidacies if c.model == current_model), None
     )
     try:
-        chosen = resolve(shape, override=override)
+        chosen = resolve(shape, override=override, keyed=routing.keyed_providers())
         resolved: ResolvedModel | None = ResolvedModel(
             model=chosen.model,
             provider=chosen.provider,

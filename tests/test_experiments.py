@@ -19,6 +19,8 @@ from tasks import verify as task_verify
 from tasks.derivations import compensation as task_comp
 from tasks.verification import new_postings
 
+pytestmark = pytest.mark.usefixtures("openai_key")
+
 
 def _sample(f, n: int) -> list[str]:
     urls = []

@@ -19,6 +19,8 @@ from tasks import verify as tasks_verify
 from tasks.verification import new_postings
 from tests.config_support import write_config
 
+pytestmark = pytest.mark.usefixtures("openai_key")
+
 
 @pytest.fixture(autouse=True)
 def _every_posting_is_read():

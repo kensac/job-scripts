@@ -8,6 +8,7 @@ from typing import Any
 
 from api import managed_boards, model_fallback
 from api.task_config import configured_model, configured_shape
+from core import routing
 from core.answers import VERIFICATION_REQUEST, VerifyVerdict, joint_verification
 from core.batch import BatchSpec, structured_response_spec
 from core.filters import build_custom_input
@@ -48,7 +49,9 @@ def _submission_model() -> tuple[str, str, str | None]:
     """The model and effort run_batched will submit the new-posting sweep with,
     and the model routing chose when that one is a fallback from it."""
     shape = configured_shape(VERIFY_TASK)
-    chosen = model_fallback.route(shape, override=configured_model(VERIFY_TASK.purpose))
+    chosen = model_fallback.route(
+        shape, override=configured_model(VERIFY_TASK.purpose), keyed=routing.keyed_providers()
+    )
     effort = str(chosen.params.get("reasoning_effort") or shape.resolved_effort() or "")
     return chosen.model, effort, chosen.fallback_from
 

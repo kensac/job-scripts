@@ -11,6 +11,8 @@ from tests.config_support import write_config
 from tests.verification_support import published_board_for_source
 from tests.verification_support import submitted as submitted
 
+pytestmark = pytest.mark.usefixtures("openai_key")
+
 BODY = "We are hiring a store associate.\nYou will stock shelves and help customers.\n" * 5
 
 

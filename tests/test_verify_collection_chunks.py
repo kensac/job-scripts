@@ -29,6 +29,8 @@ from tests.test_batch_collection_chunks import LatencyProxy, _through
 from tests.verification_support import published_board_for_source
 from tests.verification_support import submitted as submitted
 
+pytestmark = pytest.mark.usefixtures("openai_key")
+
 USAGE = {"input_tokens": 2000, "output_tokens": 100, "total_tokens": 2100}
 
 
