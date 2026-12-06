@@ -297,7 +297,9 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            packages/api-client/package-lock.json
       - run: make web
 
   # The typed client in packages/api-client: its types, its tests, and its

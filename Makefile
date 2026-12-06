@@ -21,13 +21,6 @@ check:          ## the static gates CI runs: lint, format, types, compile, prose
 	$(MAKE) web
 	$(MAKE) api-client
 
-web:            ## the web app's gate: install, lint, types, tests, build
-	npm --prefix web ci
-	npm --prefix web run lint
-	npm --prefix web run typecheck
-	npm --prefix web test
-	npm --prefix web run build
-
 API_CLIENT := packages/api-client
 # Touched only once `npm ci` succeeds. The directory itself would not do: a
 # failed install has already recreated it, newer than the lockfile, and the
@@ -40,6 +33,17 @@ API_CLIENT_INSTALLED := $(API_CLIENT)/node_modules/.installed
 $(API_CLIENT_INSTALLED): $(API_CLIENT)/package-lock.json
 	npm --prefix $(API_CLIENT) ci
 	@touch $@
+
+# web/ compiles the typed API client, and `make api-client` holds that
+# client's schema to openapi.json, so web/ typechecks against the client the
+# committed contract generates: a response shape the server changed fails
+# here rather than in a browser.
+web: $(API_CLIENT_INSTALLED) ## the web app's gate: install, lint, types, tests, build
+	npm --prefix web ci
+	npm --prefix web run lint
+	npm --prefix web run typecheck
+	npm --prefix web test
+	npm --prefix web run build
 
 # The client gate: its types and tests, and its generated schema equal to
 # what the committed openapi.json generates. tests/test_openapi_current.py

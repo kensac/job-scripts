@@ -8,6 +8,7 @@
 // built from: the last mock produced five defects it could not catch and
 // three it invented in one night.
 
+import { createApiClient, type ApiClient } from '@jobtracker/api-client'
 import posthog from 'posthog-js'
 import { TrackerApiError } from '../types'
 import { BASE_PATH } from '@/lib/base-path'
@@ -44,31 +45,33 @@ function reportApiFailure(props: Record<string, unknown>): void {
   }
 }
 
-export async function call<T>(
+/**
+ * The browser's fetch for every tracker call: the proxy's URL is the
+ * request's own, and a failure leaves here as a TrackerApiError, so a
+ * response this returns is always a 2xx JSON one.
+ */
+async function trackerFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  const request = new Request(input, init)
+  const url = new URL(request.url)
+  return send(
+    request.method,
+    url.pathname.slice(`${BASE_PATH}/api/v1`.length) + url.search,
+    () => fetch(new Request(request, { cache: 'no-store' })),
+  )
+}
+
+/** One call to the proxy, read the same way whichever client made it. */
+async function send(
   method: string,
   path: string,
-  body?: unknown,
-): Promise<T> {
+  run: () => Promise<Response>,
+): Promise<Response> {
   let res: Response
   try {
-    const binary = body instanceof Blob
-    res = await fetch(`${BASE_PATH}/api/v1${path}`, {
-      method,
-      headers:
-        body !== undefined
-          ? {
-              'content-type': binary
-                ? 'application/octet-stream'
-                : 'application/json',
-            }
-          : undefined,
-      body: binary
-        ? body
-        : body !== undefined
-          ? JSON.stringify(body)
-          : undefined,
-      cache: 'no-store',
-    })
+    res = await run()
   } catch {
     reportApiFailure({ method, path, kind: 'network' })
     throw new TrackerApiError('NETWORK', 'could not reach the tracker API', 0)
@@ -131,6 +134,57 @@ export async function call<T>(
       detail as Record<string, unknown> | undefined,
     )
   }
+  return res
+}
+
+/**
+ * The typed client for the tracker's calls, generated from the API's
+ * contract (packages/api-client), through this origin's proxy with the
+ * browser's own session cookie. A request or response that disagrees with
+ * the contract fails to compile.
+ */
+export const api: ApiClient = createApiClient({
+  baseUrl: `${BASE_PATH}/api`,
+  credentials: { kind: 'cookie' },
+  fetch: trackerFetch,
+})
+
+/**
+ * A typed call's body. trackerFetch has already thrown for anything but a
+ * 2xx JSON answer, so the body is the operation's declared response.
+ */
+export async function data<T>(
+  call: Promise<{ data?: T; response: Response }>,
+): Promise<T> {
+  return (await call).data as T
+}
+
+/** An untyped call, for the modules not yet on the generated client. */
+export async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const binary = body instanceof Blob
+  const res = await send(method, path, () =>
+    fetch(`${BASE_PATH}/api/v1${path}`, {
+      method,
+      headers:
+        body !== undefined
+          ? {
+              'content-type': binary
+                ? 'application/octet-stream'
+                : 'application/json',
+            }
+          : undefined,
+      body: binary
+        ? body
+        : body !== undefined
+          ? JSON.stringify(body)
+          : undefined,
+      cache: 'no-store',
+    }),
+  )
   return res.json() as Promise<T>
 }
 

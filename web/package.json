@@ -15,6 +15,7 @@
     "messages": "node scripts/messages.mjs"
   },
   "dependencies": {
+    "@jobtracker/api-client": "file:../packages/api-client",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.1.2",
     "@opentelemetry/core": "^3.1.2",

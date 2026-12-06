@@ -27,7 +27,7 @@ jobs:
             context: .
             file: deploy/Dockerfile
           - image: ghcr.io/${{ github.repository }}-web
-            context: web
+            context: .
             file: web/Dockerfile
 
     steps:

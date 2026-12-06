@@ -16,6 +16,22 @@
       "from": "app/(jobs)/job-tracker/(app)/preferences/page.tsx",
       "sha256": "504ae4d37dda7b1c0f457c02fcbe8ddebb11f94188cab58000249d85b929382f"
     },
+    "app/(tracker)/(app)/settings/page.tsx": {
+      "from": "app/(jobs)/job-tracker/(app)/settings/page.tsx",
+      "sha256": "dca7634f7537294638c1b30a4f268f73296b7b45570094a9f2fd3e3ee0c5c9ae"
+    },
+    "app/(tracker)/(app)/settings/providers.ts": {
+      "from": "app/(jobs)/job-tracker/(app)/settings/providers.ts",
+      "sha256": "a15862a55f5301fa84a0ded4633c20eb078c03de409582779b73f5b00ea18006"
+    },
+    "app/(tracker)/(app)/settings/usage-section.test.tsx": {
+      "from": "app/(jobs)/job-tracker/(app)/settings/usage-section.test.tsx",
+      "sha256": "7d2b8b3fb1e7d9454fccf2ac8bd886acd2e2efbe9d7366de685701596b7d8aae"
+    },
+    "app/(tracker)/(app)/settings/usage-section.tsx": {
+      "from": "app/(jobs)/job-tracker/(app)/settings/usage-section.tsx",
+      "sha256": "23df6fa9da2824c664f0c01b21bbfb65f0263f1faf64a1411c29f8cde59bb5be"
+    },
     "app/(tracker)/components/message-reader.tsx": {
       "from": "app/(jobs)/job-tracker/components/message-reader.tsx",
       "sha256": "3a5bf337a4141ea7eeb7df2e2796e35bc06bf1b19353783952ba819eac4e2f58"
@@ -79,6 +95,14 @@
     "lib/centrifugo/server.ts": {
       "from": "lib/centrifugo/server.ts",
       "sha256": "b5f2f646b8adb38aac578631e8be90d14d6e8439fc32851a499e006e622dc1cd"
+    },
+    "lib/jobs/tracker/client/request.ts": {
+      "from": "lib/jobs/tracker/client/request.ts",
+      "sha256": "0c206e190dff58cf18d6581809709ddd30fb8171902154c90ee7a5dc99df15ba"
+    },
+    "lib/jobs/tracker/client/settings.ts": {
+      "from": "lib/jobs/tracker/client/settings.ts",
+      "sha256": "933f71ee935b80d984f595c2ec3d70820a09123c1c90f2e1465b779361c8767a"
     },
     "lib/jobs/tracker/realtime.ts": {
       "from": "lib/jobs/tracker/realtime.ts",
