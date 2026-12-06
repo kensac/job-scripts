@@ -325,8 +325,8 @@ async def _get(path: str, headers: dict[str, str], *, events_before_leaving: int
 
 @pytest.mark.asyncio
 async def test_the_feeds_answer_only_the_caller_they_are_for():
-    person = auth_headers("live-person", "p@example.test", ["jobtracker-users-internal"])
-    admin = auth_headers("live-admin", "a@example.test", ["infra-admins"])
+    person = auth_headers("live-person", "p@example.test", ["internal-testers"])
+    admin = auth_headers("live-admin", "a@example.test", ["jobtracker-admins"])
 
     status, headers, got = await _get("/v1/events", person)
     assert status == 200
@@ -345,7 +345,7 @@ async def test_the_feeds_answer_only_the_caller_they_are_for():
 
 @pytest.mark.asyncio
 async def test_a_stream_through_the_application_carries_its_events(monkeypatch):
-    person = auth_headers("live-person", "p@example.test", ["jobtracker-users-internal"])
+    person = auth_headers("live-person", "p@example.test", ["internal-testers"])
     opened = asyncio.Event()
 
     class Watched(Hub):

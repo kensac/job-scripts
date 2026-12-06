@@ -11,16 +11,16 @@ def test_seed_defaults_restores_missing_rows_and_preserves_overrides():
     db.execute("DELETE FROM app_config")
     db.execute("INSERT INTO app_config (key, value) VALUES ('signups_enabled', 'false')")
     db.execute(
-        "INSERT INTO group_budgets (group_name, weekly_token_budget) VALUES ('infra-admins', 123)"
+        "INSERT INTO group_budgets (group_name, weekly_token_budget) VALUES ('jobtracker-admins', 123)"
     )
     db.seed_defaults()
     db.seed_defaults()
     assert db.get_config("signups_enabled") is False
-    assert db.get_config("gmail_connect_groups") == ["infra-admins"]
+    assert db.get_config("gmail_connect_groups") == ["jobtracker-admins"]
     assert db.get_config("requirements_extraction_enabled") is False
     assert db.get_config("mail_classification_enabled") is True
     assert db.query_one(
-        "SELECT weekly_token_budget FROM group_budgets WHERE group_name = 'infra-admins'"
+        "SELECT weekly_token_budget FROM group_budgets WHERE group_name = 'jobtracker-admins'"
     ) == {"weekly_token_budget": 123}
     assert {r["key"] for r in db.query("SELECT key FROM app_config")} == {
         key for key, _ in db._APP_CONFIG_SEED
@@ -43,7 +43,7 @@ def test_seed_defaults_participates_in_caller_transaction():
     with pytest.raises(RuntimeError, match="roll back"), db.transaction():
         db.seed_defaults()
         assert db.query_one(
-            "SELECT weekly_token_budget FROM group_budgets WHERE group_name = 'infra-admins'"
+            "SELECT weekly_token_budget FROM group_budgets WHERE group_name = 'jobtracker-admins'"
         ) == {"weekly_token_budget": None}
         raise RuntimeError("roll back")
     assert db.query("SELECT * FROM group_budgets") == []

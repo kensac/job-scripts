@@ -50,7 +50,7 @@ class TestASubstitutionIsReported:
     def test_an_allowed_choice_reports_no_substitution(self, client, user_headers, f):
         """A correction on a screen where nothing was corrected is its own
         kind of lie."""
-        allowed = budget.owner_allowed_models(["jobtracker-users-internal"])
+        allowed = budget.owner_allowed_models(["internal-testers"])
         assert allowed
         _choose(user_id_for_subject("test-user"), allowed[0])
         body = client.get("/v1/user/settings", headers=user_headers).json()
@@ -86,7 +86,7 @@ class TestItComesFromTheSamePlaceTheWorkDoes:
             sub="test-user",
             email="user@example.com",
             name="test-user",
-            groups=["jobtracker-users-internal"],
+            groups=["internal-testers"],
         )
         cfg = budget.resolve_ai_config(user_id, budget.get_entitlement(user))
         body = client.get("/v1/user/settings", headers=user_headers).json()

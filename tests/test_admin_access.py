@@ -20,7 +20,7 @@ def _headers(sub: str, email: str, groups: list) -> dict:
     }
 
 
-def _bootstrap(client, sub: str, groups=("jobtracker-users-internal",)) -> dict:
+def _bootstrap(client, sub: str, groups=("internal-testers",)) -> dict:
     headers = _headers(sub, f"{sub}@example.com", list(groups))
     resp = client.post("/v1/users/bootstrap", headers=headers)
     assert resp.status_code == 200, resp.text
@@ -100,7 +100,7 @@ def test_admin_signups_toggle_blocks_new_but_not_existing(client, admin_headers,
     )
     assert toggled.status_code == 200
 
-    new_headers = _headers("brand-new-user", "new@example.com", ["jobtracker-users-public"])
+    new_headers = _headers("brand-new-user", "new@example.com", ["members"])
     blocked = client.post("/v1/users/bootstrap", headers=new_headers)
     assert blocked.status_code == 403
     assert blocked.json()["detail"]["code"] == "SIGNUPS_DISABLED"
@@ -122,14 +122,14 @@ def test_closed_signups_admit_the_configured_admin_groups(client, admin_headers,
     assert renamed.status_code == 200
     stale = client.post(
         "/v1/users/bootstrap",
-        headers=_headers("old-admin", "old@example.com", ["infra-admins"]),
+        headers=_headers("old-admin", "old@example.com", ["jobtracker-admins"]),
     )
     assert stale.status_code == 403
 
 
 def test_seeded_defaults_name_the_configured_admin_groups():
     # The seeds are computed at import, so a fresh interpreter reads the
-    # renamed groups. Nothing seeds or allows 'infra-admins' once it is renamed.
+    # renamed groups. Nothing seeds or allows 'jobtracker-admins' once it is renamed.
     probe = (
         "from api import db; from api.config import CONFIG_KEYS; "
         "print(db._GROUP_BUDGET_SEED, CONFIG_KEYS['gmail_connect_groups'].default)"
@@ -146,7 +146,7 @@ def test_seeded_defaults_name_the_configured_admin_groups():
         check=True,
     ).stdout
     assert out.strip() == (
-        "[('ops', None), ('staff', None), ('jobtracker-users-internal', 5000000)] ['ops', 'staff']"
+        "[('ops', None), ('staff', None), ('internal-testers', 5000000)] ['ops', 'staff']"
     )
 
 

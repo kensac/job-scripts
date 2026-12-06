@@ -9,6 +9,10 @@ Unset, the instance has no address to link to. Nothing guesses one: mail that
 would carry a link is skipped and says so, and Gmail connect accepts no
 redirect. A value that is not an absolute http(s) URL stops the process at
 import, because every link built from it would be wrong.
+
+The same-origin check on a cookie-authenticated write derives from it too.
+Unset, there is no public origin, and such a write is accepted only with its
+CSRF token.
 """
 
 from __future__ import annotations
@@ -53,3 +57,18 @@ def link(path: str) -> str | None:
     if PUBLIC_URL is None:
         return None
     return PUBLIC_URL + ("" if path == BOARD else path)
+
+
+def public_origin() -> str | None:
+    """`scheme://host[:port]` of the public URL as a browser sends it in an
+    `Origin` header: host lowercased and IDNA-encoded, the scheme's default
+    port left out, no userinfo. None when the URL is unset or not absolute."""
+    parts = urlsplit(PUBLIC_URL or "")
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    host = parts.hostname.encode("idna").decode("ascii").lower()
+    if ":" in host:
+        host = f"[{host}]"
+    port = parts.port
+    default = {"http": 80, "https": 443}[parts.scheme]
+    return f"{parts.scheme}://{host}" + (f":{port}" if port and port != default else "")
