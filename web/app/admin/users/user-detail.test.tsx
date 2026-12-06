@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { domTest } from '@/tests/dom'
+import { deferred, domTest } from '@/tests/dom'
 import { UserDetail } from './user-detail'
 import { BASE_PATH } from '@/lib/base-path'
 
@@ -81,5 +81,28 @@ describe('user detail groups', () => {
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ groups: ['beta'] })
     expect(dom.text()).toContain('the trusted proxy (next request)')
     expect(dom.text()).not.toContain('In no group.')
+  })
+
+  it('drops a late answer for the person no longer shown', async () => {
+    const first = deferred<unknown>()
+    const second = deferred<unknown>()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.endsWith('/users/1')) return first.promise
+        if (url.endsWith('/users/2')) return second.promise
+        return ok({ groups: [], catalog_models: [] })
+      }),
+    )
+    const named = (id: number, name: string) => {
+      const body = detail([])
+      return ok({ ...body, user: { ...body.user, id, name } })
+    }
+    await dom.render(<UserDetail id={1} onBack={() => {}} />)
+    await dom.render(<UserDetail id={2} onBack={() => {}} />)
+    await act(async () => second.resolve(await named(2, 'Second')))
+    await act(async () => first.resolve(await named(1, 'First')))
+    expect(dom.text()).toContain('Second')
+    expect(dom.text()).not.toContain('First')
   })
 })

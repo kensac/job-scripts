@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -237,19 +237,41 @@ export function UserDetail({ id, onBack }: { id: number; onBack: () => void }) {
   const [failed, setFailed] = useState(false)
   const [allSourceTags, setAllSourceTags] = useState(false)
 
-  const load = useCallback(() => {
-    fetch(`${BASE_PATH}/admin/api/users/${id}`, { cache: 'no-store' })
-      .then((r) =>
-        r.ok ? r.json() : Promise.reject(new Error(String(r.status))),
-      )
-      .then(setDetail)
-      .catch(() => setFailed(true))
+  // The person on screen. A response for anyone else, from a quick switch
+  // between people or a reload after a save, is dropped rather than shown
+  // under this id.
+  const shown = useRef(id)
+  useEffect(() => {
+    shown.current = id
   }, [id])
 
+  const load = useCallback(
+    (signal?: AbortSignal) => {
+      const forId = id
+      const current = () => !signal?.aborted && shown.current === forId
+      fetch(`${BASE_PATH}/admin/api/users/${forId}`, {
+        cache: 'no-store',
+        signal,
+      })
+        .then((r) =>
+          r.ok ? r.json() : Promise.reject(new Error(String(r.status))),
+        )
+        .then((d: AdminUserDetail) => {
+          if (current()) setDetail(d)
+        })
+        .catch(() => {
+          if (current()) setFailed(true)
+        })
+    },
+    [id],
+  )
+
   useEffect(() => {
+    const request = new AbortController()
     setDetail(null)
     setFailed(false)
-    load()
+    load(request.signal)
+    return () => request.abort()
   }, [load])
 
   const spend30d = useMemo(
@@ -426,7 +448,7 @@ export function UserDetail({ id, onBack }: { id: number; onBack: () => void }) {
               <GroupsPanel
                 id={detail.user.id}
                 groups={detail.user.groups}
-                onSaved={load}
+                onSaved={() => load()}
               />
 
               <Panel flush>
