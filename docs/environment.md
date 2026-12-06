@@ -33,6 +33,8 @@ Required.
 | `JOBTRACKER_SERVICE_TOKEN` | No | none | The token an identity proxy in front of the api sends as `X-Service-Token` with the `X-User-*` headers of the person signed in. Unset, every request that identifies a person by those headers is refused. `openssl rand -hex 32` makes one. |
 | `JOBTRACKER_ADMIN_GROUPS` | No | `jobtracker-admins` | Comma-separated identity groups whose members are administrators. Set it to the group your identity provider sends for them. |
 | `JOBTRACKER_INTERNAL_GROUPS` | No | none | Comma-separated identity groups that get in while signups are closed and are seeded a weekly token budget on the instance's own keys. |
+| `JOBTRACKER_ADMIN_EMAIL` | No | none | The email of an unattended install's first administrator, created with a password account only while the instance has no one. Once anyone exists it does nothing, so it can stay set. |
+| `JOBTRACKER_ADMIN_PASSWORD` | With `JOBTRACKER_ADMIN_EMAIL` | none | That administrator's password, at least 8 characters; shorter or unset, the start stops. A secret: give it as `JOBTRACKER_ADMIN_PASSWORD_FILE`, a mounted file, rather than in the environment. |
 | `JOBTRACKER_OWNER_KEY_MODELS` | No | `gpt-5-nano,gpt-5-mini,gpt-6-luna` | Comma-separated models a person on a budgeted tier may run on the instance's own keys. |
 
 ### Model providers
