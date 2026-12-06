@@ -137,7 +137,7 @@ hand-written cell matching a kit component's padding in the same row is
 correct, not a violation). Off-scale vertical margins need a comment
 saying why; migrate old pages whenever you touch them.
 
-**Layout standards** (Kanishk, 2026-09-05, after the same defect recurred
+**Layout standards** (the maintainer, 2026-09-05, after the same defect recurred
 on Usage, AI spend and the insight tab: "use the whole page, don't do two
 columns with half blank"):
 
@@ -405,7 +405,7 @@ box that is not itself a control (`<pre>` with a fixed height) gets
   `rememberAs` keeps a list's rows for coming back to it, and a back
   navigation returns to the same scroll position. No pagination clicks,
   no page numbers, **and no hard caps**: a "showing 200 of 751, narrow
-  the search" notice is a list that cannot be scrolled (Kanishk). A list
+  the search" notice is a list that cannot be scrolled. A list
   the client already holds renders through `useListWindow` (200 rows,
   200 more as the end nears), which feeds the same footer; only a menu
   keeps its render cap, because a menu has type-to-filter.
@@ -674,7 +674,7 @@ what you concluded.
   fails every session's tsc). Fixtures verify LAYOUT, not production
   data: a surface screenshotted from fixtures is "layout verified",
   never just "verified". Major redesigns still run a review loop with
-  the backend session before Kanishk sees them.
+  the backend session before the maintainer sees them.
 - **The capture driver lies in two directions, so assert from inside the
   page before every capture.** `setDeviceMetricsOverride` does not always
   take: a probe read `innerWidth` 405 while the capture clipped to 390,

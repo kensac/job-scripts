@@ -1,7 +1,7 @@
 """Compute board membership in a task and read it from `board_visible`.
 
 `FULL` checks verdicts, filters, location, and date across subscribed postings.
-It previously ran on each read, taking 2 to 7 seconds per sort on Kanishk's
+It previously ran on each read, taking 2 to 7 seconds per sort on the largest
 board and running again for the total. A worker now runs it per person and
 stores the visible job ids. `FAST` reads those ids.
 

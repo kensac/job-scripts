@@ -57,8 +57,8 @@ def _forbidden(monkeypatch) -> None:
 @pytest.mark.asyncio
 async def test_a_403_another_address_does_not_get_goes_to_that_address(monkeypatch, f):
     f.make_source("inova")
-    _worker("oci", ELSEWHERE)
-    _pulled("inova", "oci")
+    _worker("host-b", ELSEWHERE)
+    _pulled("inova", "host-b")
     task = _running("inova")
     _forbidden(monkeypatch)
 
@@ -75,8 +75,8 @@ async def test_a_403_another_address_does_not_get_goes_to_that_address(monkeypat
 async def test_a_403_every_address_gets_is_the_boards_and_fails(monkeypatch, f):
     """No other address has pulled it lately, so nothing says it is up."""
     f.make_source("gone")
-    _worker("oci", ELSEWHERE)
-    _pulled("gone", "oci", days_ago=31)
+    _worker("host-b", ELSEWHERE)
+    _pulled("gone", "host-b", days_ago=31)
     task = _running("gone")
     _forbidden(monkeypatch)
 
@@ -87,8 +87,8 @@ async def test_a_403_every_address_gets_is_the_boards_and_fails(monkeypatch, f):
 @pytest.mark.asyncio
 async def test_an_address_already_refused_on_this_task_does_not_count_as_elsewhere(monkeypatch, f):
     f.make_source("inova")
-    _worker("oci", ELSEWHERE)
-    _pulled("inova", "oci")
+    _worker("host-b", ELSEWHERE)
+    _pulled("inova", "host-b")
     task = _running("inova", refused_by=[ELSEWHERE])
     _forbidden(monkeypatch)
 
@@ -140,9 +140,11 @@ async def test_an_address_with_no_live_worker_left_is_not_elsewhere(monkeypatch,
     """Deferred to an address nobody can claim from, the pull would wait
     forever and no new one would be made while it is pending."""
     f.make_source("inova")
-    _worker("oci", ELSEWHERE)
-    db.execute("UPDATE worker_status SET last_seen = now() - interval '1 hour' WHERE name = 'oci'")
-    _pulled("inova", "oci")
+    _worker("host-b", ELSEWHERE)
+    db.execute(
+        "UPDATE worker_status SET last_seen = now() - interval '1 hour' WHERE name = 'host-b'"
+    )
+    _pulled("inova", "host-b")
     task = _running("inova")
     _forbidden(monkeypatch)
 
@@ -153,11 +155,11 @@ async def test_an_address_with_no_live_worker_left_is_not_elsewhere(monkeypatch,
 @pytest.mark.asyncio
 async def test_an_address_that_no_longer_claims_ingest_is_not_elsewhere(monkeypatch, f):
     f.make_source("inova")
-    _worker("oci", ELSEWHERE)
+    _worker("host-b", ELSEWHERE)
     db.execute(
-        "UPDATE worker_status SET excluded_kinds = ARRAY['ingest_source'] WHERE name = 'oci'"
+        "UPDATE worker_status SET excluded_kinds = ARRAY['ingest_source'] WHERE name = 'host-b'"
     )
-    _pulled("inova", "oci")
+    _pulled("inova", "host-b")
     task = _running("inova")
     _forbidden(monkeypatch)
 
@@ -167,8 +169,8 @@ async def test_an_address_that_no_longer_claims_ingest_is_not_elsewhere(monkeypa
 
 def test_a_task_that_is_no_longer_ours_is_not_written(f):
     f.make_source("inova")
-    _worker("oci", ELSEWHERE)
-    _pulled("inova", "oci")
+    _worker("host-b", ELSEWHERE)
+    _pulled("inova", "host-b")
     task = _running("inova")
     db.execute("UPDATE tasks SET status = 'pending' WHERE id = %s", (task,))
 

@@ -66,8 +66,8 @@ HISTORY_LIMIT = 200
 # argued for and stops the ones nobody would argue for - comp on gpt-5.6-sol is
 # 60x its current cost, hourly.
 #
-# Not a refusal. Kanishk owns this system and may overrule it; what he may not
-# do is spend 60x by accident. The acknowledgement is a second deliberate act
+# Not a refusal. An administrator may overrule it; what they may not do is
+# spend 60x by accident. The acknowledgement is a second deliberate act
 # and it is recorded on the row.
 COST_ACKNOWLEDGEMENT_MULTIPLE = 10
 

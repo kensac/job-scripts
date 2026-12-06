@@ -41,7 +41,7 @@ export function SpendView({ data }: { data: AdminSpend }) {
       {/* The thesis and the two other headline figures as one band, one
           fact per slot, the derivation behind each caption. Three panels
           each holding a number and a sentence left most of every row
-          blank (Kanishk: text that does not occupy the full rows). */}
+          blank: text that does not occupy the full rows. */}
       <Band>
         {b.unrealized_savings_usd > 0 ? (
           <Metric

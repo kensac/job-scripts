@@ -2,18 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { deriveOnboarding } from './onboarding'
 
 // These tests are the feature's ONLY observable on a configured account:
-// a complete checklist renders nothing (Kanishk's explicit choice), so
+// a complete checklist renders nothing (an explicit product choice), so
 // nobody can see it working on a live board. Treat failures here as
 // user-visible breakage, not test debt.
 describe('deriveOnboarding', () => {
   it('renders complete for a user whose setup already exists (the day-one test)', () => {
-    // Kanishk has 10 filters and 5 sources; his checklist must derive
+    // This user has 10 filters and 5 sources; their checklist must derive
     // complete without any flag ever having been written. If this fails,
     // the checklist is measuring a flag instead of reality.
     const r = deriveOnboarding({
       filterCount: 10,
       hasEnabledSource: true,
-      // He has bypass_sponsorship_filter false, which the column's TRUE
+      // They have bypass_sponsorship_filter false, which the column's TRUE
       // default makes unambiguous evidence of a past answer. The step
       // must close on that alone, with no pref written.
       sponsorshipAnswered: false,

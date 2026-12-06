@@ -10,8 +10,8 @@ from tests.mail_match_support import insert_application, insert_event, insert_me
 
 
 def test_a_recruiter_approach_is_never_attached_to_an_application(f):
-    """RippleMatch is a job platform AND a company Kanishk applied to. Its
-    marketing mail extracted company='RippleMatch', matched his real
+    """RippleMatch is a job platform AND a company one person applied to. Its
+    marketing mail extracted company='RippleMatch', matched their real
     RippleMatch application by name, and 27 platform nudges became evidence
     about a job he actually applied for."""
     uid = f.make_user()

@@ -332,7 +332,7 @@ def test_an_idle_worker_beside_only_throttled_or_deferred_work_is_not_stalled(f)
 def test_the_admin_view_carries_the_budgets_and_the_pulls_waiting_per_host(client, admin_headers):
     db.execute(
         "INSERT INTO host_budget (host, egress_group, pace_seconds, next_allowed_at, refused) "
-        "VALUES ('apply.workable.com', 'hetzner', 40, now() + interval '30 seconds', 2)"
+        "VALUES ('apply.workable.com', 'host-a', 40, now() + interval '30 seconds', 2)"
     )
     for name, host, ahead in (
         ("a", "apply.workable.com", 30),
@@ -356,10 +356,10 @@ def test_an_address_refused_with_nothing_accepted_is_blocked_and_alerts():
     assert not hosts.blocked(0, 2) and not hosts.blocked(1, 50) and hosts.blocked(0, 3)
     db.execute(
         "INSERT INTO host_budget (host, egress_group, pace_seconds, ok, refused) VALUES "
-        "('apply.workable.com', 'hetzner', 160, 0, 4), ('apply.workable.com', 'oci', 20, 9, 0), "
-        "('api.lever.co', 'hetzner', 30, 0, 1)"
+        "('apply.workable.com', 'host-a', 160, 0, 4), ('apply.workable.com', 'host-b', 20, 9, 0), "
+        "('api.lever.co', 'host-a', 30, 0, 1)"
     )
     alerts = [a for a in health._detect_fleet() if a["kind"] == "address_blocked_by_host"]
     assert [(a["subject"], a["detail"]["addresses"]) for a in alerts] == [
-        ("apply.workable.com", ["hetzner"])
+        ("apply.workable.com", ["host-a"])
     ]

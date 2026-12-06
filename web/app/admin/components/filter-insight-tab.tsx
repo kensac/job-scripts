@@ -19,8 +19,8 @@ import { BASE_PATH } from '@/lib/base-path'
 /**
  * What the filters actually did, beside the filters themselves.
  *
- * Kanishk: "why are filter presets and insights not one page?" A filter and
- * what it rejected are one subject, and reading them meant visiting two
+ * Why are filter presets and insights not one page? A filter and what it
+ * rejected are one subject, and reading them meant visiting two
  * places. This is the second half, owning its own window and drawer state so
  * the presets ledger next door keeps its own.
  */

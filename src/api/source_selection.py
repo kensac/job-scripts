@@ -9,7 +9,7 @@ fails on one anywhere else, and on a read of `user_sources` too.
 
 A person's sources are the view `user_source_set`: their picks plus every
 active member of every bundle they follow, so a member added to a bundle
-later reaches its followers (Kanishk, 2026-10-10). Readers read the view.
+later reaches its followers (2026-10-10). Readers read the view.
 """
 
 from __future__ import annotations

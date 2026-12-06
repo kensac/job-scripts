@@ -43,9 +43,9 @@ logger = logging.getLogger(__name__)
 # A bundle is read whole to resolve one member, so page bundles stay a few
 # pages wide: a reader of one page reads at most this much. A page averaged
 # 5.5 KB (a 2% sample of production, 2026-11-26), and a 10 KB GET took 4 ms
-# on hetzner and 220 ms from optiplex, latency-bound either way, where 8 MB
-# bundles made 2,000 random held pages take 16 s on hetzner and 153 s from
-# optiplex. 256 KB stays inside that latency on both while a backfill still
+# beside the store and 220 ms from a remote worker, latency-bound either way,
+# where 8 MB bundles made 2,000 random held pages take 16 s beside it and 153 s
+# remotely. 256 KB stays inside that latency on both while a backfill still
 # bundles about 45 pages per PUT, at the 25 to 30 PUTs a second Garage took.
 PAGE_BUNDLE_MAX_BYTES = 256 * 1024
 
@@ -53,7 +53,7 @@ PAGE_BUNDLE_MAX_BYTES = 256 * 1024
 # How long a fetch's write waits on each connect or read of its upload, with
 # no retry: past it the text is stored inline and moved later, so a slow store
 # delays a fetch by this much at most. On 2026-11-26 a 10 KB PUT took 1.1 s
-# from hetzner and 1.4 s from optiplex with 32 in flight at once (Garage
+# beside the store and 1.4 s from a remote worker with 32 in flight at once (Garage
 # took 28 and 23 PUTs a second); this allows several times that.
 WRITE_TIMEOUT_SECONDS = 10.0
 

@@ -38,7 +38,7 @@ KIND = "embed_postings"
 # this bounds one request, not the run.
 TIMEOUT_SECONDS = 300
 
-# A server on the LAN or the tailnet connects, and answers a probe, in
+# A server on the LAN or a private network connects, and answers a probe, in
 # milliseconds; one that has not in this long is not there (a laptop asleep
 # drops packets rather than refusing them).
 CONNECT_SECONDS = 5

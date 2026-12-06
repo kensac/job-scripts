@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 def _worker_could_not_resolve(source: str, exc: BaseException) -> bool:
     """The pull failed because this worker could not look the host up, and the
     board pulled fine within the last two days. That is the worker's network:
-    oci's resolver dropped out in bursts on 2026-11-21 and 22 (12 boards in
+    one worker's resolver dropped out in bursts on 2026-11-21 and 22 (12 boards in
     one minute), and each burst counted a failure against every board caught
     in it toward switching them off. A board with no recent success may have a
     domain that is really gone, so it fails as before."""
@@ -351,8 +351,8 @@ def refused_here(task_id: int, source: str) -> bool:
     everyone is still switched off, and a pull is never left waiting for an
     address with no live worker to take it.
 
-    oracle_inova answered hetzner 403 on every pull from 2026-10-29 while oci
-    and transmission were never refused (host_budget ok 10 and 18, refused 0),
+    oracle_inova answered one address 403 on every pull from 2026-10-29 while
+    two others were never refused (host_budget ok 10 and 18, refused 0),
     and it reached 7 of the 8 failures that switch a board off (2026-11-25).
     The refusal is the address's for this board alone, so it widens no host
     gap: one host key covers every Workday tenant.
@@ -438,7 +438,7 @@ async def _pull(task_id: int, source: dict[str, Any], host: str) -> tuple[list[J
             # cooldown (api.hosts.refused), but the pull itself goes back almost at once, so an
             # address the host is not refusing takes it. Holding the pull
             # until the refused address reopened kept work waiting on the one
-            # address that could not do it (hetzner, 0 for 18, 2026-09-06).
+            # address that could not do it (0 for 18, 2026-09-06).
             hosts.refused(host, retry_after=hosts.retry_after(response))
             raise Deferred(hosts.soon()) from exc
         if getattr(response, "status_code", None) == 403 and refused_here(task_id, source["name"]):

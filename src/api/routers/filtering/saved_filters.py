@@ -84,7 +84,7 @@ def _validate_ambiguous(value: str) -> str:
 
 
 def refuse_second_enabled(user_id: int, except_id: int | None = None) -> None:
-    """One enabled filter per person (Kanishk, 2026-09-08): a new account's
+    """One enabled filter per person (2026-09-08): a new account's
     three filters judged the whole catalog three times over, and one prompt
     can hold every condition. Enabling a second is refused with the name of
     the one that is on, so the person folds the two into one."""
