@@ -73,6 +73,8 @@ IDENTIFYING = frozenset(
         "user_identities.issuer",
         "user_identities.password_hash",
         "user_sessions.token_hash",
+        "invites.email",
+        "invites.token_hash",
         "user_sessions.user_agent",
         "user_sessions.address",
         "auth_attempts.email",

@@ -89,13 +89,18 @@ def _seal(response: Response, flow: oidc.Flow) -> None:
     responses={404: {"description": "no such provider"}},
 )
 def start(
-    provider_id: str, return_to: str = Query(default="/", max_length=2000)
+    provider_id: str,
+    return_to: str = Query(default="/", max_length=2000),
+    invite: str | None = Query(default=None, min_length=1, max_length=200),
 ) -> RedirectResponse:
-    """Leave for the provider to sign in."""
+    """Leave for the provider to sign in. `invite`, a built-in invitation's
+    token from the link, admits a new person while signups are closed."""
     provider = offered().get(provider_id)
     if provider is None:
         raise refuse(404, "NOT_FOUND", "no such sign-in provider")
-    flow = oidc.new_flow(provider, return_to=_safe_return(return_to), link_user_id=None)
+    flow = oidc.new_flow(
+        provider, return_to=_safe_return(return_to), link_user_id=None, invite=invite
+    )
     try:
         target = oidc.authorization_url(provider, flow, redirect_uri(provider.id))
     except oidc.ProviderError:
@@ -184,7 +189,9 @@ def callback(
         logger.exception("OIDC sign-in through %s failed", provider.id)
         return _failed("PROVIDER_UNAVAILABLE")
     try:
-        signed_in = federation.sign_in(provider, claims, link_user_id=flow.link_user_id)
+        signed_in = federation.sign_in(
+            provider, claims, link_user_id=flow.link_user_id, invite=flow.invite
+        )
     except federation.Refused as refused:
         return _failed(refused.code)
     response = RedirectResponse(_to_app(flow.return_to), status_code=303)

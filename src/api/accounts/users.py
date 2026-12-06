@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from api import admin_groups, db, metrics
-from api.accounts import passwords
+from api.accounts import invites, passwords
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +30,11 @@ class SignupsClosed(Exception):
 
 class IdentityTaken(Exception):
     pass
+
+
+class InviteInvalid(Exception):
+    """An invite was offered and was the only way in, but it is used,
+    revoked, expired, unknown, or for another address."""
 
 
 @dataclass(frozen=True)
@@ -46,6 +51,9 @@ class Created:
     user_id: int
     identity_id: int
     first: bool
+    # The address is known to reach the person: the provider or an invite
+    # mailed to it said so.
+    email_verified: bool
 
 
 def instance_is_empty() -> bool:
@@ -60,16 +68,26 @@ def create(
     identity: NewIdentity,
     admitted: bool,
     sub: str | None = None,
+    invite: str | None = None,
 ) -> Created:
     """A new person with one identity. `admitted` says whether they may join
-    when the instance is not empty (signups open, an invite, or a group that
-    always gets in). `sub` is the person's public id, random unless the
-    caller has a subject the trusted proxy also forwards."""
+    when the instance is not empty (signups open, or a group that always gets
+    in); otherwise `invite`, a built-in invitation's token, lets them in and
+    is consumed with the creation. The invite must be for `email`, and
+    verifies it when it was mailed there. `sub` is the person's
+    public id, random unless the caller has a subject the trusted proxy also
+    forwards."""
     with db.transaction():
         db.execute("SELECT pg_advisory_xact_lock(%s)", (_ACCOUNT_CREATION_LOCK,))
         first = instance_is_empty()
-        if not first and not admitted:
+        claimed = None
+        if invite and not first and not admitted:
+            claimed = invites.claim(invite, email=email)
+            if claimed is None:
+                raise InviteInvalid
+        if not first and not admitted and claimed is None:
             raise SignupsClosed
+        email_verified = identity.email_verified or (claimed is not None and claimed.verifies_email)
         taken = db.query_one(
             "SELECT 1 AS taken FROM user_identities "
             "WHERE kind = %s AND issuer = %s AND subject = %s",
@@ -94,10 +112,12 @@ def create(
                 identity.issuer,
                 identity.subject,
                 identity.password_hash,
-                identity.email_verified,
+                email_verified,
             ),
         )
         assert row is not None
+        if claimed is not None:
+            invites.record_use(claimed.id, user["id"])
     metrics.USERS_PROVISIONED.inc()
     logger.warning(
         "created account id=%s kind=%s first=%s groups=%s",
@@ -106,7 +126,9 @@ def create(
         first,
         groups,
     )
-    return Created(user_id=user["id"], identity_id=row["id"], first=first)
+    return Created(
+        user_id=user["id"], identity_id=row["id"], first=first, email_verified=email_verified
+    )
 
 
 def seed_admin_from_env() -> None:

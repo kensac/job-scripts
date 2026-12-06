@@ -110,15 +110,18 @@ can). A directory serves one machine; a fleet of several hosts needs a bucket.
 
 ### Identity provider invites
 
-Inviting people through an Authentik instance. Unset, the people page cannot
-mint invites.
+Invitations are built in: an administrator mints a link under
+`JOBTRACKER_PUBLIC_URL`, so without it the people page cannot mint invites.
+To enroll invited people through an Authentik instance instead, set all four
+variables below. With only some set, invitations stay built in and the start
+logs which are missing.
 
 | Name | Required | Default | Description |
 |---|---|---|---|
 | `AUTHENTIK_URL` | No | none | The Authentik server's URL. |
 | `AUTHENTIK_INVITE_TOKEN` | No | none | An API token allowed to manage invitations only. |
-| `AUTHENTIK_INVITE_FLOW` | No | a built-in flow slug | The enrollment flow's slug an invitation opens. |
-| `AUTHENTIK_INVITE_FLOW_PK` | No | a built-in flow id | That flow's primary key. |
+| `AUTHENTIK_INVITE_FLOW` | With the other three | none | The enrollment flow's slug, which the invitation link opens. |
+| `AUTHENTIK_INVITE_FLOW_PK` | With the other three | none | That flow's UUID. The invite token cannot read flows, so the flow is addressed by id rather than resolved from its slug. |
 
 ### Live updates
 

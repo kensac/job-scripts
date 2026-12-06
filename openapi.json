@@ -889,7 +889,7 @@
     "/v1/auth/oidc/{provider_id}/start": {
       "get": {
         "summary": "Start",
-        "description": "Leave for the provider to sign in.",
+        "description": "Leave for the provider to sign in. `invite`, a built-in invitation's\ntoken from the link, admits a new person while signups are closed.",
         "operationId": "start_v1_auth_oidc__provider_id__start_get",
         "parameters": [
           {
@@ -910,6 +910,24 @@
               "maxLength": 2000,
               "default": "/",
               "title": "Return To"
+            }
+          },
+          {
+            "name": "invite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
             }
           }
         ],
@@ -19607,7 +19625,7 @@
     "/v1/admin/invites": {
       "post": {
         "summary": "Create Invite",
-        "description": "Email-only onboarding: creates a single-use Authentik invitation bound\nto the jobtracker enrollment flow and emails the link. The invitee picks\ntheir own username/name/password during enrollment.",
+        "description": "A single-use invitation for one address, valid for a week, mailed when\nthe instance can send mail.",
         "operationId": "create_invite_v1_admin_invites_post",
         "parameters": [
           {
@@ -19896,6 +19914,7 @@
     "/v1/admin/invites/{pk}": {
       "delete": {
         "summary": "Revoke Invite",
+        "description": "A built-in invite's pk is its numeric id; Authentik's are UUIDs.",
         "operationId": "revoke_invite_v1_admin_invites__pk__delete",
         "parameters": [
           {
@@ -49270,7 +49289,7 @@
           "single_use"
         ],
         "title": "Invite",
-        "description": "An outstanding invitation, as Authentik holds it. `pk` is Authentik's\nid and is what revoking one names."
+        "description": "An outstanding invitation. `pk` is what revoking one names."
       },
       "InviteBody": {
         "properties": {
@@ -49320,7 +49339,7 @@
           "pk"
         ],
         "title": "InviteCreated",
-        "description": "`emailed` is false when the invite was created but delivery failed, so\nthe link is returned either way and somebody can send it by hand."
+        "description": "`emailed` is false when the invite was created but not mailed (no mail\nconfigured, or delivery failed), so the link is returned either way and\nsomebody can send it by hand. It is shown only here."
       },
       "InviteList": {
         "properties": {
@@ -49342,7 +49361,7 @@
           "configured"
         ],
         "title": "InviteList",
-        "description": "`configured` is false when the Authentik environment is missing, which\nis why the list is empty rather than there being nothing outstanding."
+        "description": "`configured` is false when neither built-in invites (no public URL)\nnor Authentik can make one, which is why the list is empty rather than\nthere being nothing outstanding."
       },
       "JobCorrection": {
         "properties": {
@@ -63084,6 +63103,19 @@
             "maxLength": 200,
             "title": "Name",
             "default": ""
+          },
+          "invite": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invite"
           }
         },
         "type": "object",

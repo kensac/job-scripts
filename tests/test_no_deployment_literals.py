@@ -42,8 +42,6 @@ PATTERNS = {
 # a listed file that no longer holds a literal fails below, so the stream that
 # clears it deletes its entry in the same change.
 ALLOWED = {
-    # Accounts stream: built-in invites replace the Authentik ones.
-    "src/api/routers/admin/people_invites.py",
     # Comments naming the owner or a host, in files open pull requests were
     # changing when the rest were cleared.
     "src/api/budget/__init__.py",
