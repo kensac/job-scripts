@@ -31,13 +31,15 @@ ADMIN = {
     "X-User-Sub": "e2e-admin",
     "X-User-Email": "e2e-admin@example.com",
     "X-User-Name": "E2E Admin",
-    "X-User-Groups": "infra-admins",
+    # The default administrators' group (api.admin_groups), which gets in
+    # while signups are closed.
+    "X-User-Groups": "jobtracker-admins",
 }
 MEMBER = {
     "X-User-Sub": "e2e-member",
     "X-User-Email": "e2e-member@example.com",
     "X-User-Name": "E2E Member",
-    "X-User-Groups": "jobtracker-users-internal",
+    "X-User-Groups": "",
 }
 
 
@@ -112,8 +114,13 @@ def check_refusals() -> None:
     expect(status, 401, "no service token", body)
     status, body = call("GET", "/v1/admin/storage", token="not-the-token")  # noqa: S106
     expect(status, 401, "a wrong service token", body)
+    # The first request on an empty instance, so the member gets in while
+    # signups are closed and is refused for not being an admin.
     status, body = call("GET", "/v1/admin/storage", user=MEMBER)
     expect(status, 403, "a signed-in person who is not an admin", body)
+    code = body.get("detail", {}).get("code") if isinstance(body, dict) else None
+    if code != "FORBIDDEN":
+        raise Failed(f"a non-admin: wanted FORBIDDEN, got {body}")
 
 
 def check_storage() -> None:
