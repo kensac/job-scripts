@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from api import clearance_check, db, prompt_screens
 from api.board import criteria as board_criteria
 from api.board import eligibility
 from api.verdict_equivalence import answering_models
-from core import shapes, verdict_reads
+from core import routing, shapes, verdict_reads
 from core.batch import BATCH_CHARS_PER_TOKEN
 from core.filters import build_custom_decision_instructions, build_custom_input
 from core.providers import StructuredOutput
@@ -51,10 +51,16 @@ def _batch_shape(model: str, effort: str | None = None) -> TaskShape:
 
 def starter_model() -> str:
     """The model a new starter board runs on: core.shapes' managed-board
-    model, checked as able to run a managed-board batch. An instance without
-    its provider's key keeps the board as a draft a run refuses as
-    NO_SERVER_KEY until a key is set or the board's model is changed."""
-    return resolve(_batch_shape(shapes.MANAGED_BOARD_MODEL)).model
+    model when this instance holds its provider's key, else the first of the
+    small tasks' alternates whose key it holds, checked as able to run a
+    managed-board batch. With no key at all the board is created on the
+    declared model as a draft a run refuses as NO_SERVER_KEY until a key is
+    set or the board's model is changed."""
+    shape = replace(_batch_shape(shapes.MANAGED_BOARD_MODEL), alternates=shapes.SMALL_ALTERNATES)
+    try:
+        return resolve(shape, keyed=routing.keyed_providers()).model
+    except NoEligibleModel:
+        return resolve(shape).model
 
 
 @dataclass(frozen=True)

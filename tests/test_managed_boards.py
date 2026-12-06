@@ -375,3 +375,29 @@ def test_a_board_that_bypasses_the_clearance_gate_admits_restricted_postings(
     assert response.json()["bypass_sponsorship_filter"] is True
     assert candidate_urls() == {open_url, restricted_url}
     assert closed_url not in candidate_urls()
+
+
+@pytest.mark.parametrize(
+    ("held", "model"),
+    [
+        ({"ANTHROPIC_API_KEY"}, "claude-haiku-5-5"),
+        ({"GEMINI_API_KEY"}, "gemini-3.5-flash-lite"),
+        ({"OPENAI_API_KEY", "ANTHROPIC_API_KEY"}, "gpt-6-luna"),
+    ],
+)
+def test_bootstrap_creates_boards_on_a_provider_the_instance_holds_a_key_for(
+    client, admin_headers, monkeypatch, held, model
+):
+    """Starter boards on an instance without an OpenAI key were created on
+    gpt-6-luna and every run refused NO_SERVER_KEY."""
+    from core import providers
+
+    for provider in providers.PROVIDERS.values():
+        if provider.api_key_env in held:
+            monkeypatch.setenv(provider.api_key_env, "test")
+        else:
+            monkeypatch.delenv(provider.api_key_env, raising=False)
+    _source("active-a")
+    r = client.post("/v1/admin/managed-boards/bootstrap", headers=admin_headers)
+    assert r.status_code == 200, r.text
+    assert {board["requested_model"] for board in r.json()["boards"]} == {model}
