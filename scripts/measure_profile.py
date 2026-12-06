@@ -18,8 +18,10 @@ failing on a shape the generator cannot produce is what makes drift loud.
 
 NOTHING IDENTIFYING IS WRITTEN. A column only has its literal values recorded
 when it is low-cardinality, short, and passes `_identifying` - everything else
-is reduced to lengths and character classes. The profile is committed to the
-repository, so that rule is the whole safety argument.
+is reduced to lengths and character classes. Access group names are written
+as labels (`group-1`, ...), the same label wherever one name appears. The
+profile is committed to the repository, so that rule is the whole safety
+argument.
 """
 
 from __future__ import annotations
@@ -135,6 +137,22 @@ IDENTIFYING = frozenset(
         "page_fetches.worker",
         "tasks.worker",
         "worker_status.name",
+    }
+)
+
+# Columns that hold the names of access groups. A group's name is one
+# deployment's configuration (an identity provider's group, a team, a service
+# the same directory grants), so it is never quoted. Each name is written as a
+# label instead, the same label in every column, because what the corpus
+# needs is the relationship: a user in a group that holds a budget, a setting
+# that names a group users are in. See _group_labels.
+GROUP_VALUED = frozenset(
+    {
+        "users.groups",
+        "group_budgets.group_name",
+        "app_config.value",
+        "app_config_changes.old_value",
+        "app_config_changes.new_value",
     }
 )
 
@@ -401,6 +419,70 @@ def _array_elements(conn: psycopg.Connection, table: str, column: str) -> dict[s
     return {r["v"]: round(r["n"] / total, 6) for r in rows}
 
 
+def _group_labels(conn: psycopg.Connection) -> dict[str, str]:
+    """Every group name the database holds, each mapped to a label: the groups
+    users are in, the groups budgets are set for, and the groups the settings
+    named `*_groups` list now or have listed.
+
+    Labels follow the names' sorted order, so the same database labels the
+    same way on every run and --check compares like with like.
+    """
+    rows = conn.execute(
+        "SELECT g FROM users, unnest(groups) AS g "
+        "UNION SELECT group_name FROM group_budgets "
+        "UNION SELECT jsonb_array_elements_text(v) FROM ("
+        "  SELECT key, value AS v FROM app_config"
+        "  UNION ALL SELECT key, old_value FROM app_config_changes"
+        "  UNION ALL SELECT key, new_value FROM app_config_changes"
+        ") s WHERE key LIKE '%\\_groups' AND jsonb_typeof(v) = 'array'"
+    ).fetchall()
+    names = sorted(r["g"] for r in rows if r["g"] is not None)
+    return {name: f"group-{i}" for i, name in enumerate(names, start=1)}
+
+
+def _relabel(value: Any, labels: dict[str, str]) -> Any:
+    if isinstance(value, str):
+        return labels.get(value, value)
+    if isinstance(value, list):
+        return [_relabel(v, labels) for v in value]
+    if isinstance(value, dict):
+        return {k: _relabel(v, labels) for k, v in value.items()}
+    return value
+
+
+def anonymise_groups(profile: dict[str, Any], labels: dict[str, str]) -> dict[str, Any]:
+    """Replace every group name in the GROUP_VALUED columns with its label.
+
+    A value or element with no label is labelled too, past the known ones,
+    so a group the label query missed is still never quoted. Documents are
+    free-form, so only the strings in them that are known names change.
+    """
+    labels = dict(labels)
+
+    def label(name: str) -> str:
+        if name not in labels:
+            labels[name] = f"group-{len(labels) + 1}"
+        return labels[name]
+
+    for where in sorted(GROUP_VALUED):
+        table, column = where.split(".")
+        shape = profile["tables"].get(table, {}).get("columns", {}).get(column)
+        if not shape:
+            continue
+        for field in ("values", "elements"):
+            if field in shape:
+                merged: dict[str, float] = {}
+                for name, weight in shape[field].items():
+                    merged[label(name)] = round(merged.get(label(name), 0.0) + weight, 6)
+                shape[field] = merged
+        if "documents" in shape:
+            shape["documents"] = sorted(
+                json.dumps(_relabel(json.loads(d), labels), sort_keys=True)
+                for d in shape["documents"]
+            )
+    return profile
+
+
 def _json_documents(conn: psycopg.Connection, table: str, column: str) -> list[str] | None:
     """Every distinct document, when there are few and they are small.
 
@@ -659,7 +741,7 @@ def measure(url: str, only: str | None = None) -> dict[str, Any]:
                 },
             }
             print(f"  {table}: {rows_total} rows, {len(columns)} columns", file=sys.stderr)
-    return profile
+        return anonymise_groups(profile, _group_labels(conn))
 
 
 def drift(recorded: dict[str, Any], current: dict[str, Any]) -> list[str]:

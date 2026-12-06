@@ -505,7 +505,7 @@
     },
     "value": {
      "documents": [
-      "[\"infra-admins\"]",
+      "[\"group-3\"]",
       "true"
      ],
      "keysets": {
@@ -1263,8 +1263,8 @@
      "kind": "categorical",
      "null_rate": 0.0,
      "values": {
-      "infra-admins": 0.5,
-      "jobtracker-users-internal": 0.5
+      "group-3": 0.5,
+      "group-5": 0.5
      }
     },
     "weekly_token_budget": {
@@ -3372,11 +3372,11 @@
     },
     "groups": {
      "elements": {
-      "arr-users": 0.2,
-      "authentik Admins": 0.2,
-      "infra-admins": 0.2,
-      "jellyfin-users": 0.2,
-      "transmission": 0.2
+      "group-1": 0.2,
+      "group-2": 0.2,
+      "group-3": 0.2,
+      "group-4": 0.2,
+      "group-6": 0.2
      },
      "kind": "array",
      "lengths": [

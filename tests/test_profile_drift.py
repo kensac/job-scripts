@@ -176,3 +176,52 @@ def test_the_committed_profile_carries_nothing_identifying():
     ):
         found = re.findall(pattern, text)
         assert not found, f"the profile carries {what}: {sorted(set(found))[:5]}"
+
+
+def test_group_names_become_the_same_label_in_every_column():
+    """A group name is a deployment's configuration, so the profile carries a
+    label for it. The label has to agree across columns, or a corpus user is
+    never in a group that holds a budget and every spend-by-group aggregate
+    over the corpus is empty."""
+    profile = {
+        "tables": {
+            "users": {
+                "columns": {"groups": {"kind": "array", "elements": {"ops": 0.5, "lab": 0.5}}}
+            },
+            "group_budgets": {
+                "columns": {"group_name": {"kind": "categorical", "values": {"lab": 1.0}}}
+            },
+            "app_config": {
+                "columns": {
+                    "value": {"kind": "json", "documents": ['["ops"]', '"ops-ish"', "true"]}
+                }
+            },
+        }
+    }
+    labels = {"lab": "group-1", "ops": "group-2"}
+    out = mp.anonymise_groups(copy.deepcopy(profile), labels)["tables"]
+    assert out["users"]["columns"]["groups"]["elements"] == {"group-2": 0.5, "group-1": 0.5}
+    assert out["group_budgets"]["columns"]["group_name"]["values"] == {"group-1": 1.0}
+    assert out["app_config"]["columns"]["value"]["documents"] == [
+        '"ops-ish"',
+        '["group-2"]',
+        "true",
+    ]
+
+    # A name the label query did not return is still never quoted.
+    unseen = mp.anonymise_groups(copy.deepcopy(profile), {})["tables"]
+    assert set(unseen["users"]["columns"]["groups"]["elements"]) == {"group-1", "group-2"}
+
+
+def test_the_committed_profile_names_no_group(recorded):
+    """Checked against the file, as the identifying check is: every group a
+    user is in and every budgeted group is a label."""
+    import re
+
+    tables = recorded["tables"]
+    names = [
+        *tables["users"]["columns"]["groups"].get("elements", {}),
+        *tables["group_budgets"]["columns"]["group_name"].get("values", {}),
+    ]
+    assert names, "the profile records no groups, so nothing was checked"
+    assert all(re.fullmatch(r"group-\d+", name) for name in names), names
