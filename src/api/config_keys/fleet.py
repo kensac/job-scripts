@@ -13,6 +13,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # api.fleet_mode. auto follows worker_status: on once two workers have
     # run side by side in the last week.
     "fleet_mode": ConfigKey(
+        label="Fleet mode",
+        group="Workers",
         section="Fleet",
         default="auto",
         value_type=str,
@@ -27,6 +29,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # application: ingest and page fetches keep the catalog current, and no
     # model is paid.
     "ai_paused": ConfigKey(
+        label="Pause AI",
+        tier="basic",
+        group="Spend",
         section="Fleet",
         default=False,
         value_type=bool,
@@ -35,6 +40,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "submitted are still collected.",
     ),
     "ai_resume_backlog_days": ConfigKey(
+        label="Backlog read on resume",
+        group="Spend",
+        unit="days",
         section="Fleet",
         default=7,
         value_type=PositiveInt,
@@ -44,7 +52,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # Read by api.model_fallback. Empty: a provider out of credit fails the
     # work, as it did on 2026-10-31, and nothing moves to another model.
     "model_fallback_chains": ConfigKey(
-        tier="advanced",
+        label="Model fallbacks when a provider cannot pay",
+        group="Spend",
         section="Fleet",
         default=FallbackChains().model_dump(mode="json"),
         value_type=FallbackChains,
@@ -63,6 +72,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # The scheduler buckets the hour by this, so it must divide 60 for every
     # bucket to be the same length.
     "ingest_interval_minutes": ConfigKey(
+        label="Scheduler interval",
+        group="Scheduler",
+        unit="minutes",
         section="Fleet",
         default=60,
         value_type=Literal[1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60],
@@ -77,6 +89,10 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # 40,000 messages); a steady week is under $2. The live instance with three
     # people and managed boards spent $5 to $63 a week on its own keys.
     "weekly_spend_cap_usd": ConfigKey(
+        label="Weekly spend cap",
+        tier="basic",
+        group="Spend",
+        unit="usd",
         section="Fleet",
         default=20,
         value_type=NonNegativeInt,
@@ -90,22 +106,26 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # The shared queue load-balances by availability, so fast workers claim
     # more chunks; the size bounds how much work one lost worker takes with it.
     "filter_chunk_size": ConfigKey(
+        label="Checks per live filter chunk",
+        group="Workers",
         section="Fleet",
-        tier="advanced",
         default=100,
         value_type=PositiveInt,
         help="Checks per chunk when a live filter run or a re-verification sweep is split "
         "across the fleet.",
     ),
     "filter_batch_chunk_size": ConfigKey(
+        label="Postings per scheduled filter chunk",
+        group="Workers",
         section="Fleet",
-        tier="advanced",
         default=500,
         value_type=PositiveInt,
         help="Postings per chunk when a scheduled filter run is split across the fleet. "
         "Each chunk submits its own half-price provider batch.",
     ),
     "task_max_attempts": ConfigKey(
+        label="Attempts per task",
+        group="Scheduler",
         section="Fleet",
         default=3,
         value_type=PositiveInt,
@@ -116,6 +136,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # a dead worker, not a slow task. Under two beats a single late beat would
     # requeue a live task under its worker.
     "task_heartbeat_timeout_minutes": ConfigKey(
+        label="Heartbeat timeout",
+        group="Scheduler",
+        unit="minutes",
         section="Fleet",
         default=15,
         value_type=Annotated[int, Field(ge=2)],
@@ -127,6 +150,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # named here. The number is a ceiling; under it the worker's adaptive
     # limit finds its own level from throughput and free memory.
     "worker_task_slots": ConfigKey(
+        label="Task slots per worker",
+        group="Workers",
         section="Fleet",
         fleet=True,
         default={},
@@ -142,6 +167,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # SCRAPE_CONCURRENCY browsers at once (its default is 2; tasks.runtime.limits),
     # where an ingest holds at most one. A kind not listed costs one slot.
     "worker_task_weights": ConfigKey(
+        label="Slots per task kind",
+        group="Workers",
         section="Fleet",
         fleet=True,
         default={
@@ -168,6 +195,9 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # lower). A worker with less free than this does not claim a second task,
     # and one already running several halves its limit.
     "worker_memory_reserve_mb": ConfigKey(
+        label="Memory a worker keeps free",
+        group="Workers",
+        unit="megabytes",
         section="Fleet",
         fleet=True,
         default=512,

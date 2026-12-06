@@ -23,7 +23,15 @@ def test_every_key_is_served_with_its_type_help_and_choices(client, admin_header
         # last; a key naming a section nobody else names makes a heading of
         # one, so the set is asserted whole rather than per key.
         assert spec["section"].strip(), key
-        assert spec["kind"] in {"value", "text", "groups", "hosts", "columns", "json"}, key
+        assert spec["kind"] in {
+            "value",
+            "text",
+            "groups",
+            "hosts",
+            "columns",
+            "json",
+            "policy",
+        }, key
     assert body["keys"]["fetch_engine"]["choices"] == ["chromium", "static_first"]
     assert body["config"]["resume_pdf_uploads_enabled"] is False
     assert body["keys"]["resume_pdf_uploads_enabled"]["type"] == "bool"
@@ -31,12 +39,32 @@ def test_every_key_is_served_with_its_type_help_and_choices(client, admin_header
         "type": "int",
         "kind": "value",
         "section": "Health",
+        "group": "Alerts",
+        "label": "Batch straggling behind its siblings",
         "default": 4,
         "help": CONFIG_KEYS["batch_straggler_hours"].help,
         "choices": [],
+        "number_choices": [],
+        "unit": "hours",
+        "minimum": 1,
+        "maximum": None,
         "fleet": False,
-        "tier": "basic",
+        "tier": "advanced",
     }
+    assert body["keys"]["ingest_interval_minutes"]["number_choices"] == [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        10,
+        12,
+        15,
+        20,
+        30,
+        60,
+    ]
     assert body["keys"]["verify_new_per_cycle"]["tier"] == "advanced"
 
 
@@ -84,6 +112,80 @@ def test_spend_routing_and_provider_billing_are_advanced():
     }
     assert {key for key in advanced if CONFIG_KEYS[key].tier != "advanced"} == set()
     assert CONFIG_KEYS["ai_paused"].tier == "basic"
+
+
+def test_every_key_has_a_label_a_tier_and_bounds_its_default_meets():
+    """What the page shows a person: a name in words rather than the key, a
+    tier, a unit the page knows, and bounds that the seeded default is
+    inside of, since a number box whose default it refuses is a box nobody
+    can reset."""
+    from typing import get_args
+
+    from api.config_types import Unit
+
+    labels = {}
+    for key, spec in CONFIG_KEYS.items():
+        assert spec.label.strip() and spec.label != key, (
+            f'{key} needs a label: add label="<what an admin calls it, in words>" to its '
+            'ConfigKey in api/config_keys/, and unit=, group= and tier="basic" where they '
+            "apply (docs/agents/config-registry.md)"
+        )
+        assert spec.tier in {"basic", "advanced"}, key
+        assert spec.unit is None or spec.unit in get_args(Unit), (
+            f"{key} has unit={spec.unit!r}; use one of {get_args(Unit)} or none"
+        )
+        low, high = spec.bounds()
+        if isinstance(spec.default, int | float) and not isinstance(spec.default, bool):
+            assert low is None or low <= spec.default, key
+            assert high is None or spec.default <= high, key
+        if low is not None and high is not None:
+            assert low <= high, key
+        options = spec.options()
+        assert not options or spec.default in options, key
+        labels.setdefault((spec.section, spec.label), []).append(key)
+    assert not {label: keys for label, keys in labels.items() if len(keys) > 1}
+
+
+def test_the_basic_tier_is_the_handful_most_admins_turn():
+    """Spend, the AI pause, who may sign up and connect, the public lists,
+    the clearance check and the embedding model are what an admin comes to
+    the page for; the rest waits behind the advanced switch."""
+    basic = {key for key, spec in CONFIG_KEYS.items() if spec.tier == "basic"}
+    assert {
+        "weekly_spend_cap_usd",
+        "ai_paused",
+        "public_job_lists_enabled",
+        "clearance_check_enabled",
+        "signups_enabled",
+        "gmail_connect_groups",
+        "embedding_endpoint",
+    } <= basic
+    assert len(basic) <= 20
+
+
+def test_a_key_declared_without_metadata_is_still_served():
+    """Keys are added by people who have not read this test: one declared
+    with only a default, a type and help renders under a readable name, as
+    advanced, with no unit and no bounds."""
+    from api.config_types import ConfigKey
+    from api.routers.admin.config import tunable
+
+    bare = ConfigKey(default=3, value_type=int, help="Something new.", section="Fetching")
+    served = tunable("brand_new_thing_hours", bare)
+    assert served.label == "Brand new thing hours"
+    assert served.tier == "advanced"
+    assert served.unit is None
+    assert (served.minimum, served.maximum) == (None, None)
+    assert served.group is None
+
+
+def test_a_refused_value_says_why_in_words(client, admin_headers):
+    response = client.put(
+        "/v1/admin/config/board_refresh_minutes", json={"value": 0}, headers=admin_headers
+    )
+    assert response.status_code == 400
+    message = response.json()["detail"]["message"]
+    assert message == "board_refresh_minutes: Input should be greater than 0"
 
 
 def test_every_key_is_filed_under_a_named_section():

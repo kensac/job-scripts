@@ -12,6 +12,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # (tasks.derivations.posting_embeddings) and every reader of
     # posting_embeddings, which compares only vectors of this model.
     "embedding_endpoint": ConfigKey(
+        label="Embeddings endpoint and model",
+        tier="basic",
         section="Embeddings",
         default=Endpoint().model_dump(mode="json"),
         value_type=Endpoint,
@@ -35,8 +37,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # minutes on one machine's two llama-servers (0.75 postings a second),
     # half a minute on four rented GPUs (68 a second).
     "embedding_batch": ConfigKey(
+        label="Postings per embedding batch",
         section="Embeddings",
-        tier="advanced",
         default=2000,
         value_type=PositiveInt,
         help="Postings one batch of the embedding sweep takes. A run takes batches until "

@@ -7,6 +7,9 @@ from api.config_types import ConfigKey
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
     "extension_policy": ConfigKey(
+        label="Extension policy",
+        tier="basic",
+        kind="policy",
         section="Extension",
         default=ExtensionPolicy().model_dump(mode="json"),
         value_type=ExtensionPolicy,

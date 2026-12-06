@@ -22,6 +22,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # Read by api.time_zone. UTC by default: a new instance has no place yet,
     # and UTC has no daylight saving to surprise anyone.
     "time_zone": ConfigKey(
+        label="Time zone",
+        tier="basic",
         section="Instance",
         default="UTC",
         value_type=Annotated[str, AfterValidator(_iana_zone)],
@@ -34,6 +36,8 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # Read by api.health.releases. Off by default: the instance contacts
     # nothing it was not configured to, and this check reaches GitHub.
     "update_check": ConfigKey(
+        label="Check for new releases",
+        tier="basic",
         section="Instance",
         default=False,
         value_type=bool,
