@@ -1,0 +1,136 @@
+{
+  "system": "brassring",
+  "label": "BrassRing",
+  "pages": [
+    "https://*/TGnewUI/Search/home/Home*",
+    "https://*/TGnewUI/Search/Home/Home*",
+    "https://*/TGNewUI/Search/home/Home*",
+    "https://*/TGNewUI/Search/Home/Home*",
+    "https://*/TGNewUI/Profile/Home/ProfileBuilder*"
+  ],
+  "open": "button[id=\"applyFromDetailBtn\"]",
+  "facts": [
+    { "fact": "first_name", "control": "input[name*=\"_firstname_\"]" },
+    { "fact": "last_name", "control": "input[name*=\"_lastname_\"]" },
+    { "fact": "preferred_name", "control": "*:has(> label:has-text(\"preferred name\")) input[type=\"text\"]" },
+    {
+      "fact": "country",
+      "control": "input[name*=\"_country_\"][role=\"listbox\"]",
+      "picker": { "option": "ul[id*=\"_country_\"][role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li", "search": true }
+    },
+    {
+      "fact": "state",
+      "control": "input[name*=\"_state_\"][role=\"listbox\"]",
+      "picker": { "option": "ul[id*=\"_state_\"][role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li", "search": true }
+    },
+    { "fact": "city", "control": "input[name*=\"_city_\"]" },
+    { "fact": "address", "control": "input[name*=\"_address1_\"]" },
+    { "fact": "address_2", "control": "input[name*=\"_address2_\"]" },
+    { "fact": "postal_code", "control": "input[name*=\"_zip_\"]" },
+    { "fact": "phone", "control": "input[name*=\"_homephone_\"]" },
+    { "fact": "phone_type", "control": "input[type=\"radio\"][value^=\"mobile\" i]" },
+    { "fact": "website", "control": "input[name*=\"_homepage_\"]" },
+    { "fact": "email", "control": "input[name*=\"_email_\"]" },
+    {
+      "fact": "work_authorized",
+      "control": "*:has(> label:has-text(\"authorized\")) [role=\"listbox\"][class*=\"ui-selectmenu-button\"], *:has(> label:has-text(\"legally eligible\")) [role=\"listbox\"][class*=\"ui-selectmenu-button\"]",
+      "picker": { "option": "ul[role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li" }
+    },
+    {
+      "fact": "needs_sponsorship",
+      "control": "*:has(> label:has-text(\"sponsorship\")) [role=\"listbox\"][class*=\"ui-selectmenu-button\"]",
+      "picker": { "option": "ul[role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li" }
+    },
+    {
+      "fact": "yes",
+      "control": "*:has(> label:has-text(\"18 years\")) [role=\"listbox\"][class*=\"ui-selectmenu-button\"]",
+      "picker": { "option": "ul[role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li" }
+    },
+    {
+      "fact": "gender",
+      "control": "*:has(> label:has-text(\"gender\")) [role=\"listbox\"][class*=\"ui-selectmenu-button\"]",
+      "picker": { "option": "ul[role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li" }
+    },
+    {
+      "fact": "hispanic",
+      "control": "*:has(> label:has-text(\"hispanic\")) [role=\"listbox\"][class*=\"ui-selectmenu-button\"]",
+      "picker": { "option": "ul[role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li" }
+    },
+    {
+      "fact": "ethnicity",
+      "control": "*:has(> label:has-text(\"ethnicity\")) [role=\"listbox\"][class*=\"ui-selectmenu-button\"], *:has(> label:has-text(\"race\")) [role=\"listbox\"][class*=\"ui-selectmenu-button\"]",
+      "picker": { "option": "ul[role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li" }
+    },
+    {
+      "fact": "veteran",
+      "control": "*:has(> label:has-text(\"veteran\")) [role=\"listbox\"][class*=\"ui-selectmenu-button\"]",
+      "picker": { "option": "ul[role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li" }
+    },
+    {
+      "fact": "disability",
+      "control": "*:has(> label:has-text(\"disability\")) [role=\"listbox\"][class*=\"ui-selectmenu-button\"]",
+      "picker": { "option": "ul[role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li" }
+    }
+  ],
+  "entries": [
+    {
+      "fact": "education",
+      "list": "ul[aria-label^=\"Education history \"]:has(input[name*=\"_schoolname_\"][role=\"combobox\"]), ul[aria-label^=\"Education history \"]:has(select[id*=\"_schoolname\"])",
+      "add": "div[aria-label=\"Education history\"]:not(:has(ul[aria-label^=\"Education history \"])) a[id=\"addEdu\"]",
+      "fields": {
+        "school": [
+          {
+            "control": "input[id*=\"_schoolname\"][type=\"search\"]",
+            "picker": { "option": "ul[id*=\"_schoolname\"][role=\"listbox\"]:not([style*=\"display: none\"]) li", "search": true }
+          },
+          {
+            "control": "input[name*=\"_schoolname_\"][role=\"combobox\"]",
+            "picker": { "option": "ul[id*=\"_schoolname_\"][role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li", "search": true }
+          }
+        ],
+        "end": { "control": "input[name^=\"gradyear\"]", "date": "YYYY" },
+        "field": "input[name^=\"edumajor\"]",
+        "degree": [
+          {
+            "control": "input[id*=\"_degree\"][type=\"search\"]",
+            "picker": { "option": "ul[id*=\"_degree\"][role=\"listbox\"]:not([style*=\"display: none\"]) li", "search": true }
+          },
+          {
+            "control": "input[name*=\"_degree_\"][role=\"combobox\"]",
+            "picker": { "option": "ul[id*=\"_degree_\"][role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li", "search": true }
+          }
+        ],
+        "gpa": "input[name^=\"gpa\"]"
+      }
+    },
+    {
+      "fact": "experience",
+      "list": "ul[aria-label^=\"Work experience \"]:has(input[name^=\"empname\"])",
+      "add": "div[aria-label=\"Work experience\"]:not(:has(ul[aria-label^=\"Work experience \"])) a[id=\"addExp\"]",
+      "fields": {
+        "company": "input[name^=\"empname\"]",
+        "title": "input[name^=\"jobtitle\"]",
+        "start": [{ "control": "input[name^=\"startyear\"]", "date": "YYYY" }, { "control": "input[name^=\"monthstartyear\"]", "date": "MMM-YYYY" }],
+        "end": [{ "control": "input[name^=\"endyear\"]", "date": "YYYY" }, { "control": "input[name^=\"monthendyear\"]", "date": "MMM-YYYY" }],
+        "description": "textarea[name^=\"responsibilities\"]"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "div[class*=\"fieldcontain\"]",
+      "label": "label, span[class*=\"textlabel\"]",
+      "control": "select ~ span[role=\"listbox\"]",
+      "picker": { "option": "ul[role=\"listbox\"]:not([style*=\"display: none\"], [aria-hidden*=\"true\"]) li" }
+    },
+    {
+      "box": "div[class*=\"fieldcontain\"]",
+      "label": "label, span[class*=\"textlabel\"]",
+      "control": "input:not([type=\"password\"]):not([role=\"combobox\"]), textarea"
+    },
+    { "box": "div[class*=\"fieldcontain\"]", "label": "label, span[class*=\"textlabel\"]", "choices": "input[type=\"radio\"]", "choice_label": "label" }
+  ],
+  "next": "button[type=\"button\"][id=\"next\"]:not(:has-text(\"previous\")), button[type=\"button\"]:has-text(\"next\"):not(:has-text(\"previous\"))",
+  "submit": "button[type=\"button\"][id=\"save\"]",
+  "done": ["div[aria-label=\"Application Complete\"]:has-text(\"Thank you\")"]
+}

@@ -1,0 +1,33 @@
+{
+  "system": "seek",
+  "label": "SEEK",
+  "pages": ["https://*.seek.com/job/*", "https://*.seek.com.au/job/*", "https://*.seek.co.nz/job/*"],
+  "apply": "a[data-automation=\"job-detail-apply\"]",
+  "facts": [
+    { "fact": "first_name", "control": "input[name=\"firstName\"], input[id=\"firstName\"]" },
+    { "fact": "last_name", "control": "input[name=\"lastName\"], input[id=\"lastName\"]" },
+    { "fact": "location", "control": "input[data-automation=\"current-location2\"], input[id=\"currentLocation2\"]" },
+    { "fact": "phone_country", "control": "select[id=\"countryCallingCode\"]", "picker": { "option": "option" } },
+    { "fact": "phone_digits", "control": "input[data-automation=\"phone-number\"], input[id=\"phoneNumber\"][type=\"tel\"]" },
+    {
+      "fact": "resume",
+      "control": "input[name=\"document-select\"]:not([value=\"dont-include\"]), div[data-testid=\"resumeFileInput\"] input[type=\"file\"]:not(:has(> input[name=\"document-select\"]:not([value=\"dont-include\"])))"
+    }
+  ],
+  "questions": [
+    { "box": "fieldset[id^=\"question-\"][role=\"radiogroup\"]", "label": "legend", "choices": "input[type=\"radio\"]" },
+    {
+      "box": "div:has(> div:has(label[for^=\"question-\"])):has(> div:has([name^=\"questionnaire.\"]:has(select), [name^=\"questionnaire.\"]:has(textarea), [name^=\"questionnaire.\"]:has(input))):not(:has(> div:has(label[for^=\"question-\"]):has([name^=\"questionnaire.\"])))",
+      "label": "label[for^=\"question-\"]",
+      "control": "select[name^=\"questionnaire.\"], textarea[name^=\"questionnaire.\"], input[name^=\"questionnaire.\"]:not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"hidden\"])"
+    },
+    {
+      "box": "div:has(> div:has(strong):not(:has(input))):has(> div:has(input[type=\"checkbox\"][name^=\"questionnaire.\"])):not(:has(> div:has(strong):has(input[name^=\"questionnaire.\"])))",
+      "label": "strong",
+      "choices": "input[type=\"checkbox\"][name^=\"questionnaire.\"]"
+    }
+  ],
+  "next": "button[data-testid=\"continue-button\"]",
+  "submit": "button[data-testid=\"review-submit-application\"]",
+  "done": ["[id=\"applicationSent\"]"]
+}

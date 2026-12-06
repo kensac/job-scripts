@@ -1,0 +1,31 @@
+{
+  "system": "linkedin",
+  "label": "LinkedIn",
+  "pages": ["https://*.linkedin.com/jobs/*currentJobId=*", "https://*.linkedin.com/jobs/view/*"],
+  "facts": [
+    { "fact": "first_name", "control": "*:has(> label[for*=\"easyApplyFormElement\"]:has-text(\"First name\")) > input" },
+    { "fact": "last_name", "control": "*:has(> label[for*=\"easyApplyFormElement\"]:has-text(\"Last name\")) > input" },
+    { "fact": "email", "control": "*:has(> label[for*=\"easyApplyFormElement\"]:has-text(\"Email\")) > select" },
+    { "fact": "phone_country", "control": "*:has(> label[for*=\"easyApplyFormElement\"]:has-text(\"Phone country\")) > select" },
+    {
+      "fact": "phone_digits",
+      "control": "*:has(> label[for*=\"easyApplyFormElement\"]:has-text(\"Phone\")) > input, *:has(> label[for*=\"easyApplyFormElement\"]:has-text(\"Mobile\")) > input"
+    },
+    { "fact": "resume", "control": "input[type=\"file\"][id*=\"file-input-upload-resume\"]" }
+  ],
+  "questions": [
+    {
+      "box": "div[data-test-form-element]:has(label[for*=\"easyApplyFormElement\"][class*=\"label\"]), div[data-test-form-element]:has(fieldset[id*=\"easyApplyFormElement\"])",
+      "label": "label[for*=\"easyApplyFormElement\"][class*=\"label\"], fieldset[id*=\"easyApplyFormElement\"] > legend",
+      "control": "select"
+    },
+    {
+      "box": "div[data-test-form-element]:has(label[for*=\"easyApplyFormElement\"][class*=\"label\"]), div[data-test-form-element]:has(fieldset[id*=\"easyApplyFormElement\"])",
+      "label": "label[for*=\"easyApplyFormElement\"][class*=\"label\"], fieldset[id*=\"easyApplyFormElement\"] > legend",
+      "control": "textarea, input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"password\"])"
+    }
+  ],
+  "next": "button[data-easy-apply-next-button], button[data-live-test-easy-apply-review-button], button[aria-label=\"Continue to next step\"], button[aria-label=\"Review your application\"]",
+  "submit": "button[data-live-test-easy-apply-submit-button]",
+  "done": ["div[data-test-modal] h3:has-text(\"Your application was sent\")"]
+}

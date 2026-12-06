@@ -1,0 +1,106 @@
+{
+  "system": "talnet",
+  "label": "TalNet",
+  "pages": ["https://*.tal.net/*/opp/*", "https://*.tal.net/*/candidate*"],
+  "facts": [
+    {
+      "fact": "first_name",
+      "control": "input[name=\"firstname\"], label[class*=\"eform_field_label\"]:has(> span:has-text(\"First Name\")) ~ div:nth-of-type(1) input"
+    },
+    {
+      "fact": "last_name",
+      "control": "input[name=\"lastname\"], label[class*=\"eform_field_label\"]:has(> span:has-text(\"Last Name\")) ~ div:nth-of-type(1) input"
+    },
+    { "fact": "email", "control": "input[name=\"new_user\"], label[class*=\"eform_field_label\"]:has(> span:has-text(\"Email\")) ~ div:nth-of-type(1) input" },
+    { "fact": "email", "control": "input[name=\"reemail\"]" },
+    { "fact": "phone", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Phone number\")) ~ div:nth-of-type(1) input" },
+    { "fact": "country", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Country\")) ~ div:nth-of-type(1) select" },
+    { "fact": "address", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Address line 1\")) ~ div:nth-of-type(1) input" },
+    { "fact": "address_2", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Address line 2\")) ~ div:nth-of-type(1) input" },
+    { "fact": "city", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"City\")) ~ div:nth-of-type(1) input" },
+    { "fact": "state", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"County / State\")) ~ div:nth-of-type(1) select" },
+    { "fact": "postal_code", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Postcode\")) ~ div:nth-of-type(1) input" },
+    { "fact": "work_authorized", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"authoriz\")) ~ div:nth-of-type(1) select" },
+    { "fact": "needs_sponsorship", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"sponsorship\")) ~ div:nth-of-type(1) select" },
+    {
+      "fact": "referral_source",
+      "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"How did you hear about us\")) ~ div:nth-of-type(1) select, label[class*=\"eform_field_label\"]:has(> span:has-text(\"How did you hear about this\")) ~ div:nth-of-type(1) select"
+    },
+    {
+      "fact": "resume",
+      "control": "*:has(> h2[class=\"eform_page_title\"]:has-text(\"Resume\")) input[type=\"file\"], label[class*=\"eform_field_label\"]:has(> span:has-text(\"CV\")) ~ div:nth-of-type(1) input[type=\"file\"], label[class*=\"eform_field_label\"]:has(> span:has-text(\"Resume\")) ~ div:nth-of-type(1) input[type=\"file\"], label[class*=\"eform_field_label\"]:has(> span:has-text(\"Résumé\")) ~ div:nth-of-type(1) input[type=\"file\"]"
+    },
+    { "fact": "gender", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Gender\")) ~ div:nth-of-type(1) select" },
+    { "fact": "ethnicity", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"What is your race\")) ~ div:nth-of-type(1) select" },
+    { "fact": "veteran", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Are you a veteran\")) ~ div:nth-of-type(1) select" },
+    { "fact": "disability", "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"disability\")) ~ div:nth-of-type(1) select" }
+  ],
+  "entries": [
+    {
+      "fact": "education",
+      "list": "*:has(> h2[class=\"eform_page_title\"]:has-text(\"Education\")) div[data-section_id][class*=\"form_section\"]:not([class*=\"form_root\"]), *:has(> h2[class=\"eform_page_title\"]:has-text(\"Current University\")) div[data-section_id][class*=\"form_section\"]:not([class*=\"form_root\"])",
+      "add": "*:has(> h2[class=\"eform_page_title\"]:has-text(\"Education\")) input[type=\"submit\"][value=\"Add another\"], *:has(> h2[class=\"eform_page_title\"]:has-text(\"Current University\")) input[type=\"submit\"][value=\"Add another\"]",
+      "fields": {
+        "school": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"University\")) ~ div:nth-of-type(1) select",
+        "degree": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Degree Type\")) ~ div:nth-of-type(1) select",
+        "field": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Subject\")) ~ div:nth-of-type(1) select",
+        "start": [
+          { "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Start Date\")) ~ div:nth-of-type(1) select[name*=\"MONTH\"]", "date": "MMMM" },
+          { "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Start Date\")) ~ div:nth-of-type(1) select[name*=\"DAY\"]", "date": "D" },
+          { "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Start Date\")) ~ div:nth-of-type(1) select[name*=\"YEAR\"]", "date": "YYYY" }
+        ],
+        "end": [
+          {
+            "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Graduation date\")) ~ div:nth-of-type(1) select[name*=\"MONTH\"]",
+            "date": "MMMM"
+          },
+          {
+            "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Date degree\")) ~ div:nth-of-type(1) select[name*=\"MONTH\"]",
+            "date": "MMMM"
+          },
+          {
+            "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Graduation date\")) ~ div:nth-of-type(1) select[name*=\"DAY\"], label[class*=\"eform_field_label\"]:has(> span:has-text(\"Date degree\")) ~ div:nth-of-type(1) select[name*=\"DAY\"]",
+            "date": "D"
+          },
+          {
+            "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Graduation date\")) ~ div:nth-of-type(1) select[name*=\"YEAR\"]",
+            "date": "YYYY"
+          },
+          { "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Date degree\")) ~ div:nth-of-type(1) select[name*=\"YEAR\"]", "date": "YYYY" }
+        ]
+      }
+    },
+    {
+      "fact": "experience",
+      "list": "*:has(> h2[class=\"eform_page_title\"]:has-text(\"Employment\")) div[data-section_id][class*=\"form_section\"]:not([class*=\"form_root\"]):has(label[class*=\"eform_field_label\"]:has(> span:has-text(\"Employer\")))",
+      "add": "*:has(> h2[class=\"eform_page_title\"]:has-text(\"Employment\")) input[type=\"submit\"][value=\"Add another\"]",
+      "fields": {
+        "company": [
+          "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Employer\"):has-text(\"Other\")) ~ div:nth-of-type(1) select",
+          "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Employer\")) ~ div:nth-of-type(1) input"
+        ],
+        "title": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Job Title\")) ~ div:nth-of-type(1) input",
+        "description": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"Job Description\")) ~ div:nth-of-type(1) textarea",
+        "start": [
+          { "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"From\")) ~ div:nth-of-type(1) select[name*=\"MONTH\"]", "date": "MMMM" },
+          { "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"From\")) ~ div:nth-of-type(1) select[name*=\"YEAR\"]", "date": "YYYY" }
+        ],
+        "end": [
+          { "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"To\")) ~ div:nth-of-type(1) select[name*=\"MONTH\"]", "date": "MMMM" },
+          { "control": "label[class*=\"eform_field_label\"]:has(> span:has-text(\"To\")) ~ div:nth-of-type(1) select[name*=\"YEAR\"]", "date": "YYYY" }
+        ]
+      }
+    }
+  ],
+  "questions": [
+    { "box": "div[data-field_id]", "label": "label[class*=\"eform_field_label\"]", "control": "select" },
+    { "box": "div[data-field_id]", "label": "label[class*=\"eform_field_label\"]", "choices": "input[type=\"radio\"], input[type=\"checkbox\"]" },
+    {
+      "box": "div[data-field_id]",
+      "label": "label[class*=\"eform_field_label\"]",
+      "control": "textarea, input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"password\"])"
+    }
+  ],
+  "submit": "button[data-test=\"applyResumeBtn\"], button[id=\"submit_button\"]",
+  "done": ["div[class=\"app-status-desc\"]:has-text(\"Thank you\")"]
+}

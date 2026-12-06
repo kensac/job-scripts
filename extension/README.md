@@ -339,11 +339,11 @@ too (Greenhouse's embed is one). An ATS that serves its careers site from
 the employer's own domain (Avature on jobs.siemens.com, Eightfold on
 jobs.northropgrumman.com, JazzHR on careers.<employer>.com) is found by
 the page instead of the host: `runtime/detect.ts` runs on every page no
-reader's pattern covers, looks for the marks a recipe lists in
-`embeddedPaths`, and on a match the background worker puts that recipe's
-content script in the frame. It sends nothing unless a page carries a
-mark. An ATS with no recipe, or whose recipe lists no marks, is still
-reached only on the hosts it names.
+reader's pattern covers, looks for the marks a form table lists in `marks`
+(or a recipe in `embeddedPaths`), and on a match the background worker puts
+that reader's content script in the frame. It sends nothing unless a page
+carries a mark. An ATS whose reader lists no marks is still reached only on
+the hosts it names.
 
 The systems above Workable have readers written in code. Workable and every
 system added after it is a form table under `adapters/tables/`, read by
@@ -356,7 +356,9 @@ refuses a table with a problem. Every table's pull request says which public
 postings it was written from and verified on.
 
 The systems whose forms sit behind a sign-in (Oracle Cloud, Amazon, Google,
-Meta and iCIMS) cannot be read without an account, so their tables are a
+Meta, iCIMS, Apple, LinkedIn, Indeed, SEEK, TikTok, ByteDance, Taleo,
+SuccessFactors, Avature, BrassRing, TalNet, GovernmentJobs and UKG Pro)
+cannot be read without an account, so their tables are a
 one-time baseline from the earlier extension tables, carried over by
 selector. They hold what the format can say: a control a form names only by
 its words is found with `:has-text("…")`, and a fact answered by one of
