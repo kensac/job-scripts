@@ -2,29 +2,60 @@
   "batches": [
     {
       "base": "d0301d1f2d1c21c462f8fe7e90d7a47fe818a6bd",
-      "branch": "merge-queue/batch-169",
+      "branch": "merge-queue/batch-170",
       "commits": {
-        "1873": "db1b58faeb3d816f2ad1a620e05834470d5dc0b5"
+        "1841": "dda3400f78286d49c6e34be94f75384102d2741b",
+        "1884": "b211aad651fffd3f8750976a7d8b5b37d23b27f1",
+        "2015": "918bbaf6f23bcb5ae3035a0472acb68a3c7a16f1"
       },
-      "created_at": "2026-12-06T03:49:51+00:00",
-      "head": "db1b58faeb3d816f2ad1a620e05834470d5dc0b5",
-      "id": 169,
+      "created_at": "2026-12-06T03:53:59+00:00",
+      "head": "918bbaf6f23bcb5ae3035a0472acb68a3c7a16f1",
+      "id": 170,
       "prs": [
-        1873
+        1841,
+        1884,
+        2015
       ]
     }
   ],
   "entries": {
-    "1873": {
+    "1841": {
       "batch_limit": null,
-      "comment_id": 7450760729,
-      "enqueued_at": "2026-12-06T03:44:45+00:00",
-      "head": "4b768803ca27e1d15580fcfd49c43e38b65f0982",
-      "pr": 1873,
+      "comment_id": 7444586313,
+      "enqueued_at": "2026-12-06T03:53:59+00:00",
+      "head": "2ef3012b89af85282332954b81cfd4ce7e916a06",
+      "pr": 1841,
       "priority": 0,
-      "status_digest": "217efd200fc159f0"
+      "status_digest": "8bff0f28d7e618b7"
+    },
+    "1884": {
+      "batch_limit": null,
+      "comment_id": 7451024571,
+      "enqueued_at": "2026-12-06T03:53:59+00:00",
+      "head": "c87b40f874c2bdcb7de14dbe616e5d43990fc39f",
+      "pr": 1884,
+      "priority": 0,
+      "status_digest": "8bff0f28d7e618b7"
+    },
+    "2009": {
+      "batch_limit": null,
+      "comment_id": 7451081548,
+      "enqueued_at": "2026-12-06T03:53:59+00:00",
+      "head": "125b563ca06f94a6d6c20cf67b738c4c7b8de32b",
+      "pr": 2009,
+      "priority": 0,
+      "status_digest": "96ef05d666bd18c1"
+    },
+    "2015": {
+      "batch_limit": null,
+      "comment_id": 7451081215,
+      "enqueued_at": "2026-12-06T03:53:59+00:00",
+      "head": "06b726bb43e3dc20e1cbac2b55ab5f1319300952",
+      "pr": 2015,
+      "priority": 0,
+      "status_digest": "8bff0f28d7e618b7"
     }
   },
-  "next_batch": 170,
+  "next_batch": 171,
   "version": 1
 }
