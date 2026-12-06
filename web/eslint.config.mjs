@@ -18,6 +18,7 @@ const OWN = [
   'lib/identity/**',
   'lib/telemetry/**',
   'app/(tracker)/(app)/preferences/account-panel.tsx',
+  'app/admin/model-prices/**',
 ]
 
 // The lint contract of the portfolio copy of these surfaces (SYNC.md), plus

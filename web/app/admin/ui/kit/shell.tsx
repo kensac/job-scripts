@@ -91,6 +91,7 @@ const RAIL: RailItem[] = [
     pages: [
       { href: '/admin/spend', label: 'Spend' },
       { href: '/admin/models', label: 'Models' },
+      { href: '/admin/model-prices', label: 'Model prices' },
     ],
   },
   {

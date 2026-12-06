@@ -106,6 +106,42 @@
   "Meta": {
     "title": "Job Tracker"
   },
+  "ModelPrices": {
+    "cachedAtInput": "at the input rate",
+    "changes": "{count, plural, one {# price} other {# prices}} so far",
+    "col": {
+      "cached": "Cached input",
+      "input": "Input",
+      "model": "Model",
+      "note": "Note",
+      "output": "Output",
+      "since": "Since"
+    },
+    "datasheet": "datasheet bills it",
+    "description": "Prices, in dollars per million tokens, for models no provider datasheet lists: a local model, an OpenAI-compatible endpoint, the embedding model. A model priced by neither is refused before it is called.",
+    "editRow": "Edit the price of {model}",
+    "empty": "No model has a price set here. A model a provider datasheet lists needs none.",
+    "failed": "The price was not saved (the server answered {status}).",
+    "form": {
+      "body": "A new price applies from now. Calls already made keep the price they were recorded at. Choose a row below to start from its price.",
+      "cached": "Cached input, $ per million",
+      "cachedBad": "A number, zero or more.",
+      "cachedHint": "Empty bills cache hits at the input rate.",
+      "clear": "Clear",
+      "input": "Input, $ per million",
+      "model": "Model",
+      "modelHint": "Exactly as it is configured, such as acme/local-llm-8b: a call is priced by its configured name.",
+      "note": "Note",
+      "output": "Output, $ per million",
+      "save": "Save price",
+      "saving": "Saving price",
+      "title": "Set a price"
+    },
+    "noun": "priced models",
+    "saved": "{model} is priced from now.",
+    "title": "Model prices",
+    "unreachable": "Could not reach the server; the price was not saved."
+  },
   "Session": {
     "notAdmin": {
       "body": "Your account is signed in, and the tracker does not hold it to be an administrator of this instance.",
