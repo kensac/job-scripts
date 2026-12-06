@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { instanceHeaders, instanceUrl, originPattern, setupPage, unencrypted, validToken } from "../background/instance.js";
+import { DIRECT_API, instanceHeaders, instanceUrl, originPattern, setupPage, unencrypted, validToken } from "../background/instance.js";
 
 // The extension's connection page (options.html). It does two things:
 //
@@ -16,7 +16,7 @@ import { instanceHeaders, instanceUrl, originPattern, setupPage, unencrypted, va
 export interface OptionsBridge {
   params: { pairing: string | null };
   /** A {kind: "instance"} message to the background worker. */
-  send(message: Record<string, unknown>): Promise<{ ok: boolean; error?: string; url?: string | null; paired?: boolean; preset?: string | null; headers?: Record<string, string> }>;
+  send(message: Record<string, unknown>): Promise<{ ok: boolean; error?: string; url?: string | null; paired?: boolean; api?: string | null; preset?: string | null; headers?: Record<string, string> }>;
   /** chrome.permissions.request for one origin pattern. */
   requestPermission(pattern: string): Promise<boolean>;
   openTab(url: string): void;
@@ -87,7 +87,7 @@ function Confirm({ bridge, id }: { bridge: OptionsBridge; id: string }) {
 }
 
 function Manual({ bridge }: { bridge: OptionsBridge }) {
-  const [state, setState] = useState<{ url: string | null; paired: boolean; preset: string | null } | null>(null);
+  const [state, setState] = useState<{ url: string | null; paired: boolean; api: string | null; preset: string | null } | null>(null);
   const [address, setAddress] = useState("");
   const [token, setToken] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
@@ -96,7 +96,7 @@ function Manual({ bridge }: { bridge: OptionsBridge }) {
   const [busy, setBusy] = useState(false);
   const load = async () => {
     const res = await bridge.send({ action: "get" });
-    const next = { url: res.url ?? null, paired: !!res.paired, preset: res.preset ?? null };
+    const next = { url: res.url ?? null, paired: !!res.paired, api: res.api ?? null, preset: res.preset ?? null };
     setState(next);
     setAddress(next.url || "");
     setRows(rowsOf(res.headers));
@@ -138,7 +138,8 @@ function Manual({ bridge }: { bridge: OptionsBridge }) {
           <p className="connect-url"><code>{state.url}</code></p>
           {!state.paired && <p className="muted">This build was made for {hostOf(state.url)} and uses your session on that site. Pair it with an access token to stop depending on that session.</p>}
           <div className="connect-actions">
-            <button onClick={() => bridge.openTab(setupPage(state.url!))}>Open its Set up the extension page</button>
+            {/* An API paired directly serves no setup page. */}
+            {state.api !== DIRECT_API && <button onClick={() => bridge.openTab(setupPage(state.url!))}>Open its Set up the extension page</button>}
             {state.paired && <button onClick={forget}>Disconnect</button>}
           </div>
         </>

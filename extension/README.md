@@ -57,7 +57,9 @@ and `Origin`, so those cannot be added.
 
 When your Job Tracker refuses the token (you revoked it, or it expired), the
 panel and the popup say so and link the Set up the extension page to pair
-again; nothing fails silently. Disconnect, on the Options page, forgets the
+again. An API paired directly (at `/v1/`) has no such page, so they send you
+to the extension's own Options page to pair by hand instead. Nothing fails
+silently. Disconnect, on the Options page, forgets the
 token in this browser; revoke it on your Job Tracker too.
 
 **Either address works.** Your Job Tracker's address can be the web app's

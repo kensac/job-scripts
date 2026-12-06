@@ -23,8 +23,10 @@
 // finds which one answers and stores it with the connection; a connection
 // stored without one is the web app's, as every pairing was before. The
 // public feature switches and form tables are the extension routes under
-// that root, and the setup page, where a person pairs and where a revoked
-// token sends them, is `<url>/extension`.
+// that root. The setup page, where a person pairs and where a revoked token
+// sends them, is the web app's `<url>/extension`; an API addressed directly
+// serves no page, so a token it refuses sends the person to the extension's
+// own options page to pair by hand.
 
 export const INSTANCE_KEY = "instance";
 
@@ -58,6 +60,25 @@ const apiPath = (api) => (API_ROOTS.includes(api) ? api : WEB_APP_API);
 export const apiRoot = (conn) => `${conn.url}${apiPath(conn.api)}`;
 export const extensionRoute = (conn, route) => `${apiRoot(conn)}extension/${route}`;
 export const setupPage = (url) => `${url}/extension`;
+
+// The extension's own page, where a person pairs by hand
+// (background/connection.js names it PAIRING_PAGE). Outside the extension, as
+// in a test, it is the bare name.
+const OPTIONS_PAGE = "options.html";
+export const optionsPage = () => globalThis.chrome?.runtime?.getURL?.(OPTIONS_PAGE) ?? OPTIONS_PAGE;
+
+/**
+ * Where a person pairs again after the instance refused the token: its setup
+ * page where the web app serves the API, else the extension's options page.
+ */
+export const reconnectPage = (conn) => (apiPath(conn.api) === DIRECT_API ? optionsPage() : setupPage(conn.url));
+
+/**
+ * Whether a reconnect address is the extension's own page rather than a Job
+ * Tracker's. A page on an employer's site cannot link it (Chrome blocks a web
+ * page opening an extension page), so the panel says where to go instead.
+ */
+export const pairsByHand = (reconnect) => typeof reconnect === "string" && !/^https?:/i.test(reconnect);
 
 /** The match pattern host permission for an instance is asked for: its scheme and host, any port. */
 export const originPattern = (url) => {
@@ -149,10 +170,10 @@ export function requestInit(conn, init = {}) {
 
 /**
  * What a refused request asks the person to do: a paired extension whose
- * token was revoked or expired reconnects on the setup page; a preset one
- * on the cookie path signs in to the site.
+ * token was revoked or expired pairs again (reconnectPage); a preset one on
+ * the cookie path signs in to the site.
  */
-export const refusal = (conn) => (conn.token ? { reconnect: setupPage(conn.url) } : { signin: conn.url });
+export const refusal = (conn) => (conn.token ? { reconnect: reconnectPage(conn) } : { signin: conn.url });
 
 export class InstanceStore {
   // storage: chrome.storage.local-shaped; preset: the build's instance URL, or "".

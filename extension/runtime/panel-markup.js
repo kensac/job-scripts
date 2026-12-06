@@ -2,6 +2,8 @@
 // panel surface paints, so text from the page, the API or the person goes
 // through escapeHtml before it is interpolated.
 
+import { pairsByHand } from "../background/instance.js";
+
 export const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -17,4 +19,10 @@ export const REPORT_BUTTON = `<button id="jt-report-btn">Report an issue</button
 // What the panel says before the extension is connected to a Job Tracker.
 export const UNCONNECTED_COPY = "Choose Pair on your Job Tracker's Set up the extension page, or open the Job Tracker Apply toolbar popup and pair by hand.";
 // What it says when the instance refused the extension's access token.
-export const reconnectCopy = (setup) => `<strong>Job Tracker no longer accepts this extension's access token.</strong> It was revoked or has expired. <a href="${escapeHtml(setup)}" target="_blank" rel="noopener noreferrer">Reconnect on the Set up the extension page</a>, then try again.`;
+// A Job Tracker's setup page is linked; the extension's own options page, for
+// an API paired directly, cannot be opened from this page, so it is named.
+export const reconnectCopy = (reconnect) => `<strong>Job Tracker no longer accepts this extension's access token.</strong> It was revoked or has expired. ${pairsByHand(reconnect)
+  ? `${PAIR_BY_HAND_COPY}, then try again.`
+  : `<a href="${escapeHtml(reconnect)}" target="_blank" rel="noopener noreferrer">Reconnect on the Set up the extension page</a>, then try again.`}`;
+// Where a person pairs again with an API paired directly.
+export const PAIR_BY_HAND_COPY = "Open the Job Tracker Apply toolbar popup, choose Change, and pair with a new access token";

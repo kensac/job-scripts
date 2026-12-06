@@ -225,7 +225,7 @@ export function createConnection(deps) {
     if (!fromExtension(sender)) return { ok: false, error: "not an extension page" };
     if (msg.action === "get") {
       const current = await deps.instances.current();
-      return { ok: true, url: current?.url ?? null, paired: !!current?.token, headers: current?.headers ?? {}, preset: deps.instances.preset?.url ?? null };
+      return { ok: true, url: current?.url ?? null, paired: !!current?.token, headers: current?.headers ?? {}, api: current?.api ?? null, preset: deps.instances.preset?.url ?? null };
     }
     if (msg.action === "pending") {
       const key = PENDING + msg.id;

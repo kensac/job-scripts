@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   DIRECT_API, InstanceStore, INSTANCE_KEY, MAX_HEADERS, WEB_APP_API, apiRoot, bridgedByManifest, connection, extensionRoute, instanceHeaders,
-  instanceUrl, originPattern, refusal, requestInit, setupPage, unencrypted, validToken,
+  instanceUrl, originPattern, pairsByHand, reconnectPage, refusal, requestInit, setupPage, unencrypted, validToken,
 } from "../background/instance.js";
 
 const TOKEN = "aaaaaaaaaaaaaaaaaaaaaaaa";
@@ -128,4 +128,38 @@ test("with no preset and no pairing there is no instance, and a corrupt entry is
   storage.data[INSTANCE_KEY] = { url: "javascript:alert(1)", token: TOKEN };
   assert.equal(await new InstanceStore(storage, "").current(), null);
   assert.equal((await new InstanceStore(storage, "https://preset.example").current())?.url, "https://preset.example");
+});
+
+test("a refused token sends a web app pairing to its setup page and a direct API pairing to the options page", () => {
+  const paired = { url: "https://tracker.example", token: TOKEN, headers: {} };
+  assert.deepEqual(refusal({ ...paired, api: WEB_APP_API }), { reconnect: "https://tracker.example/extension" });
+  // Stored before the API root was: the web app's, as every pairing then was.
+  assert.equal(reconnectPage(paired), "https://tracker.example/extension");
+  // A bare API serves no setup page; the extension's own page pairs by hand.
+  const direct = refusal({ ...paired, url: "http://192.168.1.5:8000", api: DIRECT_API });
+  assert.deepEqual(direct, { reconnect: "options.html" });
+  assert.equal(pairsByHand(direct.reconnect), true);
+  assert.equal(pairsByHand("https://tracker.example/extension"), false);
+  assert.equal(pairsByHand("chrome-extension://abc/options.html"), true);
+  // The preset's cookie path still signs in, whatever the root.
+  assert.deepEqual(refusal({ ...paired, token: null, api: DIRECT_API }), { signin: "https://tracker.example" });
+});
+
+test("in the extension the options page is its own URL", () => {
+  const g = globalThis as { chrome?: unknown };
+  const before = g.chrome;
+  g.chrome = { runtime: { getURL: (path: string) => `chrome-extension://abc/${path}` } };
+  try {
+    assert.equal(reconnectPage({ url: "https://api.example", api: DIRECT_API }), "chrome-extension://abc/options.html");
+  } finally {
+    g.chrome = before;
+  }
+});
+
+test("the panel links a setup page and names the toolbar popup for a direct API", async () => {
+  const { reconnectCopy } = await import("../runtime/panel-markup.js");
+  assert.match(reconnectCopy("https://tracker.example/extension"), /<a href="https:\/\/tracker\.example\/extension"/);
+  const byHand = reconnectCopy("chrome-extension://abc/options.html");
+  assert.doesNotMatch(byHand, /<a /);
+  assert.match(byHand, /toolbar popup/);
 });

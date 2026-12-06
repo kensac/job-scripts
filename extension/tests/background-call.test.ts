@@ -80,3 +80,10 @@ test("only a message naming a path and no kind is an API call", () => {
   assert.equal(isApiCall({ kind: "x", path: "user/settings" }), false);
   assert.equal(isApiCall(null), false);
 });
+
+test("a token refused by an API paired directly asks to pair again on the options page", async () => {
+  globalThis.fetch = (async () => json('{"detail":{"code":"UNAUTHORIZED"}}', 401)) as typeof fetch;
+  const got = await call({ path: "user/apply/context" }, { ...PAIRED, url: "http://192.168.1.5:8000", api: "/v1/" }) as Record<string, unknown>;
+  assert.equal(got.reconnect, "options.html");
+  assert.equal(got.signin, undefined);
+});
