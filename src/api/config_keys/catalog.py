@@ -12,6 +12,7 @@ from core.shapes import (
     EXTRACT_COMP_PER_CYCLE,
     EXTRACT_REQUIREMENTS_PER_CYCLE,
     LOCATIONS_TASK,
+    ONE_PERSON_PER_CYCLE,
 )
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
@@ -72,17 +73,18 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     "classify_locations_max_output_tokens": ConfigKey(
         section="Catalog",
+        tier="advanced",
         default=LOCATIONS_TASK.max_output_tokens,
         value_type=Annotated[int, Field(ge=256, le=64000)],
         help="Output-token ceiling for new location classification batches. Multi-city strings "
         "need room for every place. Incomplete answers remain rejected; existing paid batches "
         "keep their original limit. Actual spend uses tokens emitted, not this ceiling.",
     ),
-    # Distinct location strings classified per hourly cycle. The backlog is
-    # 8,735 strings; set low for a first look at GET /admin/locations, then
-    # raised to clear it in one cycle.
+    # Distinct location strings classified per hourly cycle; the default's
+    # measurement is beside it in core.shapes.
     "classify_locations_per_cycle": ConfigKey(
         section="Catalog",
+        tier="advanced",
         default=CLASSIFY_LOCATIONS_PER_CYCLE,
         value_type=PositiveInt,
         help="Distinct location strings the hourly classification cycle sends to the model.",
@@ -99,12 +101,12 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "consumer is the market table and the deployed arm measured poorly; pick an arm "
         "with an experiment before turning it on.",
     ),
-    # Each per-cycle size below was an environment variable or a literal
-    # until 2026-10-04. None was set on any host in homelab-config, so every
-    # default is the value production ran. A size derived in core.shapes
-    # keeps its derivation there, beside the number.
+    # Each per-cycle size is sized for one person on one machine
+    # (core.shapes.ONE_PERSON_PER_CYCLE, with its measurement); a larger
+    # catalog raises the row.
     "comp_extract_per_cycle": ConfigKey(
         section="Catalog",
+        tier="advanced",
         default=EXTRACT_COMP_PER_CYCLE,
         value_type=PositiveInt,
         help="Postings the hourly compensation extraction sends to the model per cycle. "
@@ -112,6 +114,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     "requirements_extract_per_cycle": ConfigKey(
         section="Catalog",
+        tier="advanced",
         default=EXTRACT_REQUIREMENTS_PER_CYCLE,
         value_type=PositiveInt,
         help="Postings the hourly requirements extraction sends to the model per cycle, "
@@ -132,13 +135,14 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "closed check, so turning this on applies to every posting already verified, with no "
         "new model call. Boards and lists take the change in at their next refresh or run.",
     ),
-    # The newest first, so a backlog cannot starve the day's postings: on
-    # 2026-09-15 214,306 active postings held no closed verdict and 3,440 of
-    # them were posted within three days, so one cycle covers every fresh
-    # posting and the remainder drains behind it.
+    # The newest first, so a backlog cannot starve the day's postings: one
+    # cycle covers the day's fresh postings and the remainder drains behind
+    # it. A catalog the size of production's (3,440 postings posted within
+    # three days on 2026-09-15) runs 4,000.
     "verify_new_per_cycle": ConfigKey(
         section="Catalog",
-        default=4000,
+        tier="advanced",
+        default=ONE_PERSON_PER_CYCLE,
         value_type=PositiveInt,
         help="Postings without a closed or clearance verdict that the hourly verification "
         "sends to the model per cycle, newest first.",
@@ -155,6 +159,7 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     # shows this cap beside it.
     "reverify_per_cycle": ConfigKey(
         section="Catalog",
+        tier="advanced",
         default=0,
         value_type=NonNegativeInt,
         help="Most postings one re-verification cycle re-checks. 0 means no limit.",

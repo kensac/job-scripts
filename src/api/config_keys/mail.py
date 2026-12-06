@@ -19,18 +19,20 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     "mail_classify_per_cycle": ConfigKey(
         section="Mail",
+        tier="advanced",
         default=CLASSIFY_PER_CYCLE,
         value_type=PositiveInt,
         help="Messages one mail classification task sends to the model, for the hourly "
-        "sweep and an archive backfill alike. The default fills every batch wave that runs "
-        "at once; more only waits in the provider's queue. The fleet budget prices a cycle "
-        "at this many.",
+        "sweep and an archive backfill alike. The default holds one person's busiest day "
+        "of mail; raise it to import a large archive faster. The fleet budget prices a "
+        "cycle at this many.",
     ),
     # Gmail's own page size is 500 and a per-message get is one quota unit,
     # so this bounds one task rather than the provider: a sync that cannot
     # finish resumes next cycle from the messages not yet stored.
     "mail_sync_per_cycle": ConfigKey(
         section="Mail",
+        tier="advanced",
         default=500,
         value_type=PositiveInt,
         help="New messages one Gmail or IMAP sync reads per mailbox (an IMAP mailbox shares it "
@@ -38,18 +40,21 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
     ),
     "mail_recent_pages_per_cycle": ConfigKey(
         section="Mail",
+        tier="advanced",
         default=1,
         value_type=PositiveInt,
         help="Recent Gmail list pages to read per mailbox and sync. Full-mailbox reconciliation checks pages outside this bound.",
     ),
     "mail_reconciliation_ranges_per_cycle": ConfigKey(
         section="Mail",
+        tier="advanced",
         default=10,
         value_type=PositiveInt,
         help="Full-mailbox Gmail date ranges to inspect per mailbox and sync. Large ranges split and resume in later cycles.",
     ),
     "mail_reconciliation_messages_per_cycle": ConfigKey(
         section="Mail",
+        tier="advanced",
         default=500,
         value_type=PositiveInt,
         help="Messages to fetch from full-mailbox pages per mailbox and sync, and messages an "

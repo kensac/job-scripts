@@ -33,7 +33,55 @@ def test_every_key_is_served_with_its_type_help_and_choices(client, admin_header
         "help": CONFIG_KEYS["batch_straggler_hours"].help,
         "choices": [],
         "fleet": False,
+        "tier": "basic",
     }
+    assert body["keys"]["verify_new_per_cycle"]["tier"] == "advanced"
+
+
+def test_every_size_is_advanced_and_the_paid_ones_are_sized_for_one_machine():
+    """A size tunes how much work a cycle or a chunk does; its default must
+    already be right for one person on one machine, so the basic page never
+    shows it. A fleet-sized default (production ran 1,100 to 10,000) would
+    spend a fresh instance's first hours draining what nobody asked for."""
+    from core.shapes import ONE_PERSON_PER_CYCLE
+
+    sizes = {key for key in CONFIG_KEYS if key.endswith("_per_cycle")} | {
+        "embedding_batch",
+        "filter_chunk_size",
+        "filter_batch_chunk_size",
+        "classify_locations_max_output_tokens",
+    }
+    assert {"verify_new_per_cycle", "comp_extract_per_cycle"} <= sizes
+    assert {key for key in sizes if CONFIG_KEYS[key].tier != "advanced"} == set()
+    paid = (
+        "verify_new_per_cycle",
+        "classify_locations_per_cycle",
+        "comp_extract_per_cycle",
+        "requirements_extract_per_cycle",
+        "mail_classify_per_cycle",
+    )
+    assert {key: CONFIG_KEYS[key].default for key in paid} == dict.fromkeys(
+        paid, ONE_PERSON_PER_CYCLE
+    )
+
+
+def test_spend_routing_and_provider_billing_are_advanced():
+    """The spend controls a person sees are the weekly dollar cap and the AI
+    pause; how spend is routed and what the provider's billing says sit
+    behind them."""
+    advanced = {
+        "model_fallback_chains",
+        "verdict_model_equivalence",
+        "verification_volume_gate",
+        "managed_board_cache_writes_enabled",
+        "verify_near_copy_reuse",
+        "verify_answers_board_questions",
+        "provider_prepaid_credits",
+        "provider_balance_alert_usd",
+        "provider_runway_alert_days",
+    }
+    assert {key for key in advanced if CONFIG_KEYS[key].tier != "advanced"} == set()
+    assert CONFIG_KEYS["ai_paused"].tier == "basic"
 
 
 def test_every_key_is_filed_under_a_named_section():
