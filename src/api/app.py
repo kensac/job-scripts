@@ -60,6 +60,7 @@ from core.payloads import stores as payload_stores
 # while shipping. Same call the worker makes at startup.
 logging.basicConfig(level=telemetry.log_level())
 telemetry.quiet_request_loggers()
+telemetry.guard_access_log()
 
 
 @asynccontextmanager

@@ -209,6 +209,71 @@ def test_probe_access_lines_are_not_shipped():
     assert telemetry.shipped_form(request) is not None
 
 
+def _access_line(path: str) -> logging.LogRecord:
+    return logging.getLogger("uvicorn.access").makeRecord(
+        "uvicorn.access",
+        logging.INFO,
+        "x",
+        1,
+        '%s - "%s %s HTTP/%s" %d',
+        ("1.2.3.4:5000", "GET", path, "1.1", 200),
+        None,
+    )
+
+
+def test_a_stream_ticket_never_reaches_an_access_line():
+    """A stream ticket opens a person's live feed until it expires, and it
+    travels in the URL, so the request log names the request without it:
+    on stdout and in what ships alike. The api guards its log on import."""
+    import api.app  # noqa: F401
+
+    telemetry.guard_access_log()
+    access = logging.getLogger("uvicorn.access")
+    assert sum(isinstance(f, telemetry.AccessCredentials) for f in access.filters) == 1
+
+    record = _access_line("/v1/stream?ticket=eyJzIjoi.c2lnbmF0dXJl&last_event_id=ab.7")
+    assert access.filter(record)
+    line = record.getMessage()
+    assert "eyJzIjoi" not in line and "c2lnbmF0dXJl" not in line
+    assert "/v1/stream?ticket=[redacted]&last_event_id=ab.7" in line
+    shipped = telemetry.shipped_form(record)
+    assert shipped is not None and "eyJzIjoi" not in shipped.getMessage()
+
+    other = _access_line("/v1/jobs?page=2")
+    assert access.filter(other)
+    assert "/v1/jobs?page=2" in other.getMessage()
+
+
+def test_a_live_feed_is_never_a_span():
+    """Every live feed, the ticket stream included, is a request held open
+    for hours: as a span it is a trace of heartbeats, and the ticket
+    stream's URL carries its credential. Other requests are traced."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+
+    def answer() -> dict[str, str]:
+        return {}
+
+    app = FastAPI()
+    for path in ("/v1/events", "/v1/admin/events", "/v1/stream", "/v1/jobs"):
+        app.add_api_route(path, answer)
+    telemetry.instrument_app(app, tracer_provider=provider)
+    with TestClient(app) as client:
+        for path in ("/v1/events", "/v1/admin/events", "/v1/stream?ticket=secret", "/v1/jobs"):
+            assert client.get(path).status_code == 200
+
+    spans = exporter.get_finished_spans()
+    assert {span.name for span in spans if span.parent is None} == {"GET /v1/jobs"}
+    assert not any("secret" in str(dict(span.attributes or {})) for span in spans)
+
+
 @pytest.fixture
 def request_loggers_unset():
     """The request loggers and the root as a fresh process has them: unset,

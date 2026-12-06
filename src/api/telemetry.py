@@ -28,6 +28,7 @@ import contextlib
 import copy
 import logging
 import os
+import re
 import socket
 from collections.abc import Iterator
 from typing import Any
@@ -89,11 +90,18 @@ DEFAULT_HOST = "https://us.i.posthog.com"
 _UNSHIPPED_LOGGERS = ("opentelemetry", "urllib3", "posthog")
 # Loggers configured with propagate=False by their owner, so a handler on the
 # root never sees them; they get the shipping handler directly.
-_NON_PROPAGATING_LOGGERS = ("uvicorn", "uvicorn.access", "uvicorn.error")
+_ACCESS_LOGGER = "uvicorn.access"
+_NON_PROPAGATING_LOGGERS = ("uvicorn", _ACCESS_LOGGER, "uvicorn.error")
 # The path a prober requests every few seconds; its access lines say only
 # that the prober is alive, which Kener already records. Prometheus scrapes
 # its own listener (api.metrics), which writes no access line.
 _PROBE_PATHS = ("/healthz",)
+# Query parameters that carry a credential, so an access line never names
+# their value. A stream ticket (api.stream_tickets) travels in /v1/stream's
+# URL because a browser's EventSource can send no header, and until it
+# expires it opens its person's live feed to whoever holds it.
+_CREDENTIAL_PARAMS = ("ticket",)
+_CREDENTIAL_VALUE = re.compile(rf"([?&](?:{'|'.join(_CREDENTIAL_PARAMS)})=)[^&#\s]*")
 # Libraries that log every request they send at INFO: the provider SDKs'
 # clients (httpx, and httpx2 under anthropic) polling batches. The calls that
 # matter are recorded where they are made (model_calls, ai_batches), so these
@@ -145,7 +153,7 @@ def shipped_form(record: logging.LogRecord) -> logging.LogRecord | None:
     """
     if record.name == __name__ or record.name.split(".")[0] in _UNSHIPPED_LOGGERS:
         return None
-    if record.name == "uvicorn.access" and _is_probe(record):
+    if record.name == _ACCESS_LOGGER and _is_probe(record):
         return None
     try:
         message = record.getMessage()
@@ -174,6 +182,28 @@ def quiet_request_loggers() -> None:
     up, whether or not telemetry ships."""
     for name in _REQUEST_LOGGERS:
         logging.getLogger(name).setLevel(logging.WARNING)
+
+
+class AccessCredentials(logging.Filter):
+    """Blanks a credential's value in a uvicorn access line's path, on the
+    record itself, so neither stdout nor what ships ever has it."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) > 2 and isinstance(args[2], str):
+            path = _CREDENTIAL_VALUE.sub(r"\1[redacted]", args[2])
+            if path != args[2]:
+                record.args = (*args[:2], path, *args[3:])
+        return True
+
+
+def guard_access_log() -> None:
+    """Keep credentials (_CREDENTIAL_PARAMS) out of the request log, whether
+    or not telemetry ships. A filter on the logger, so every handler sees
+    the redacted line; added once however often this is called."""
+    access = logging.getLogger(_ACCESS_LOGGER)
+    if not any(isinstance(f, AccessCredentials) for f in access.filters):
+        access.addFilter(AccessCredentials())
 
 
 def _is_probe(record: logging.LogRecord) -> bool:
@@ -355,19 +385,21 @@ def init(service: str = "jobtracker", instance: str | None = None) -> None:
     )
 
 
-def instrument_app(app: Any) -> None:
+def instrument_app(app: Any, tracer_provider: Any = None) -> None:
     """One span per HTTP request, named by route, with status and the
     caller's subject. Called at import, before the middleware stack is built
     (Starlette refuses middleware after the first request). The tracer it
     takes is the global proxy, which produces nothing until init() sets a
-    provider and stays a no-op without a key."""
+    provider and stays a no-op without a key; a test passes its own."""
     from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
     FastAPIInstrumentor.instrument_app(
         app,
+        tracer_provider=tracer_provider,
         # A live feed is one request held open for hours: as a span it would
-        # be a trace of heartbeats, one child per write.
-        excluded_urls="healthz,metrics,/v1/(admin/)?events$",
+        # be a trace of heartbeats, one child per write. The ticket stream
+        # is one too, and its URL carries its ticket (guard_access_log).
+        excluded_urls="healthz,metrics,/v1/((admin/)?events|stream)$",
         http_capture_headers_server_request=["X-User-Sub"],
     )
 
