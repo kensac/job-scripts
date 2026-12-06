@@ -1,8 +1,9 @@
-"""Sync live Gmail, import archives and probe credentials.
+"""Sync live Gmail and probe credentials.
 
-`sync_gmail` needs a live credential. `import_archive` reads a file without
-one. `probe_credentials` has its own schedule because revocation is discovered
-only when a token refresh is attempted. A stalled sync cannot detect its own
+`sync_gmail` needs a live credential; an archive file is imported from the
+command line instead (api.mail.archive_import). `probe_credentials` has its
+own schedule because revocation is discovered only when a token refresh is
+attempted. A stalled sync cannot detect its own
 revoked credential. A worker fleet once remained idle for 28 minutes while
 health checks stayed green.
 """
@@ -13,23 +14,16 @@ import asyncio
 import datetime
 import logging
 import os
-from pathlib import Path
 from typing import Any
 
 from api import db, oauth
 from api.mail import gmail
 from api.mail import store as mail_store
 from api.queue import enqueue
-from core.mail.importer import ImportedMessage, read_archive
+from core.mail.importer import ImportedMessage
 from tasks.runtime import set_progress
 
 logger = logging.getLogger(__name__)
-
-# Rows read from an archive before flushing. The archive readers stream, so
-# this bounds memory rather than the file: 38,685 messages at ~6KB of retained
-# body is well over 200MB if accumulated, and these hosts already have
-# "cannot allocate memory" as a named transient failure.
-IMPORT_FLUSH = int(os.environ.get("JOBTRACKER_MAIL_IMPORT_FLUSH", "500"))
 
 # Recent mail gets a quick overlapping search. Full reconciliation covers
 # anything outside this window. Re-read messages dedupe on write.
@@ -264,41 +258,3 @@ def _since(user_id: int) -> str | None:
     # UTC is the one that needs no setting.
     newest = newest.astimezone(datetime.UTC)
     return (newest - datetime.timedelta(days=SYNC_OVERLAP_DAYS)).strftime("%Y/%m/%d")
-
-
-async def handle_import_archive(task_id: int, payload: dict[str, Any]) -> None:
-    """One-off import of a Takeout mbox or an Outlook .olm.
-
-    Path comes from the payload rather than being discovered: pointing this at
-    a directory it scans is how it eventually reads something it should not.
-    These archives are the owner's entire mailbox.
-
-    Threaded for the same reason as the sync, and more so - the Takeout mbox
-    is 4.24GB and each .olm is ~4.4GB, so this occupies its thread for a long
-    time and must not occupy the event loop with it.
-    """
-    await asyncio.to_thread(_import_one, task_id, payload)
-    # Backfill classification is a different model and a different cost
-    # profile from the ongoing trickle, so it is flagged rather than inferred.
-    if db.get_config("mail_classification_enabled"):
-        enqueue("classify_mail", {"backfill": True}, dedupe_key=None)
-
-
-def _import_one(task_id: int, payload: dict[str, Any]) -> None:
-    user_id = int(payload["user_id"])
-    path = Path(payload["path"])
-    if not path.is_file():
-        raise FileNotFoundError(f"archive not found: {path}")
-
-    stored = 0
-    pending: list[Any] = []
-    for message in read_archive(path):
-        pending.append(message)
-        if len(pending) >= IMPORT_FLUSH:
-            stored += mail_store.store_messages(user_id, pending)
-            pending = []
-            set_progress(task_id, stored, 0, f"importing {path.name}")
-    if pending:
-        stored += mail_store.store_messages(user_id, pending)
-    set_progress(task_id, stored, stored, f"imported {path.name}")
-    logger.info(f"archive import: {stored} message(s) from {path.name} for user {user_id}")

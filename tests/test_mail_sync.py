@@ -12,10 +12,12 @@ import datetime
 import pytest
 
 from api import db, oauth
+from api.mail import archive_import
 from api.mail import store as mail_store
 from core.mail.importer import ImportedMessage
 from tasks.mail import sync as mail_sync
 from tests import mail_log
+from tests.config_support import write_config
 
 
 def _connect(user_id: int, *, invalid: bool = False) -> None:
@@ -116,18 +118,23 @@ def test_sync_window_overlaps_rather_than_advancing_to_the_newest(f):
     assert since < newest.strftime("%Y/%m/%d")
 
 
-@pytest.mark.asyncio
-async def test_import_rejects_a_missing_file(f):
+def test_import_rejects_a_missing_file(f, capsys):
     """Fail loudly rather than importing zero messages and reporting success -
     a silent no-op here looks identical to an empty archive."""
-    uid = f.make_user()
-    with pytest.raises(FileNotFoundError):
-        await mail_sync.handle_import_archive(1, {"user_id": uid, "path": "/nope/absent.mbox"})
+    f.make_user(email="owner@example.test")
+    assert archive_import.main(["owner@example.test", "/nope/absent.mbox"]) == 1
+    assert "archive not found" in capsys.readouterr().err
 
 
-@pytest.mark.asyncio
-async def test_import_reads_an_archive_and_queues_backfill(monkeypatch, tmp_path, f):
-    uid = f.make_user()
+def test_import_refuses_an_email_no_account_has(tmp_path, capsys):
+    mbox = tmp_path / "a.mbox"
+    mbox.write_text("")
+    assert archive_import.main(["ghost@example.test", str(mbox)]) == 1
+    assert "ghost@example.test" in capsys.readouterr().err
+
+
+def test_import_reads_an_archive_and_queues_backfill(monkeypatch, tmp_path, f, capsys):
+    uid = f.make_user(email="owner@example.test")
     mbox = tmp_path / "a.mbox"
     mbox.write_text(
         "From b@x Mon Sep  1 10:00:00 2026\n"
@@ -136,9 +143,12 @@ async def test_import_reads_an_archive_and_queues_backfill(monkeypatch, tmp_path
         "Content-Type: text/plain\n\nThanks for applying.\n"
     )
     queued: list[tuple] = []
-    monkeypatch.setattr(mail_sync, "enqueue", lambda k, p, dedupe_key=None: queued.append((k, p)))
-    monkeypatch.setattr(mail_sync, "set_progress", lambda *a, **k: None)
-    await mail_sync.handle_import_archive(1, {"user_id": uid, "path": str(mbox)})
+    monkeypatch.setattr(
+        archive_import, "enqueue", lambda k, p, dedupe_key=None: queued.append((k, p))
+    )
+    write_config("mail_classification_enabled", True)
+    assert archive_import.main([" Owner@Example.test", str(mbox)]) == 0
+    assert "Imported 1 message(s)" in capsys.readouterr().out
 
     row = db.query_one(
         "SELECT * FROM email_messages WHERE user_id = %s AND provider_message_id = %s",
