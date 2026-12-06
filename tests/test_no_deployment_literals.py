@@ -48,6 +48,13 @@ PATTERNS = {
     "one of the reference deployment's hosts or networks": re.compile(
         r"(?i)\b(hetzner|optiplex|gcp-vps|jobtracker-db|homelab|tailnet)\b"
     ),
+    "where the reference deployment runs": re.compile(r"(?i)\bnuremberg\b"),
+    # Cloudflare and Vercel are named legitimately (a board's Cloudflare that
+    # refuses a client, R2 as an S3 service); what is one deployment's is a
+    # claim that this service sits behind or runs on one of them.
+    "the reference deployment's hosting, as a claim about this service": re.compile(
+        r"(?i)\b(behind|on|via)\s+(cloudflare|vercel)\b"
+    ),
 }
 
 
