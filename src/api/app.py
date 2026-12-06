@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from api import ai_pause, db, live_events, metrics, prompt_screens, telemetry, versioning
 from api.ai import access as ai_access
@@ -63,7 +64,6 @@ telemetry.quiet_request_loggers()
 async def _lifespan(app: FastAPI):
     import core.store  # noqa: F401  (creates ai_queries on import)
 
-    environment.refuse_unusable()
     db.init_schema()
     payload_stores.claim()
     # Every person's board membership is recomputed once per process start,
@@ -225,6 +225,33 @@ metrics.instrument(app)
 # lazy tracer that starts producing spans once telemetry.init() sets the
 # provider at startup, and stays a no-op without a key.
 telemetry.instrument_app(app)
+
+
+class _StartCheck:
+    """The process's start check (core.environment.refuse_unusable), run when
+    the server starts the lifespan and before it, so before anything reads
+    the database. Raised inside the lifespan, a refusal reaches the server as
+    Starlette's full traceback of it, a page of frames around three lines
+    that matter. Here the server is told the refusal alone, through the
+    lifespan protocol's own startup.failed message: it logs those lines and
+    exits non-zero, as the worker does."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "lifespan":
+            try:
+                environment.refuse_unusable()
+            except SystemExit as refused:
+                await receive()  # lifespan.startup
+                await send({"type": "lifespan.startup.failed", "message": str(refused)})
+                return
+        await self.app(scope, receive, send)
+
+
+# Added last, so it is outermost: nothing else starts before it.
+app.add_middleware(_StartCheck)
 
 
 @app.get("/healthz")
