@@ -800,17 +800,10 @@ NULL for a held fetch, so the admin ledger rebuilds it from the resolved
 text through the same `core.answer_inputs.sql`, every row of a page in one
 resolve. The admin ledger's search does not match page text.
 
-**Inline text is moved, oldest first.** The `tier_page_text` task
-(`tasks.page_text_tiering`) moves every inline row to object storage until
-none is left, found through `idx_page_fetches_inline_text`, whose predicate
-is the module's `INLINE`. The schedule starts a run only when none is pending
-or running. A move is upload, read back, then clear, and the clear only
-touches rows still inline. Nothing is deleted and ids never change, so every
-`content_row_id` and `page_fetch_id` stays true. Each move is a row update,
-which marks its hours dirty for the ledger rollup (`ledger_dirty_fetches`);
-oldest-first keeps each step inside a few hours. The TOAST space a move frees
-is reused by new rows, and comes back to disk only when the table is
-rewritten (`VACUUM FULL page_fetches`).
+**Inline text stays inline.** A row written while storage was unavailable,
+or before references, keeps its text in `content`; every reader takes both
+shapes through `resolve`. The move that once took every such row to object
+storage is finished and removed.
 
 ## A page that is not its posting is never the posting's text
 
@@ -858,9 +851,8 @@ posting's page comes back the same; the `judge_page_texts` task
 (`tasks.page_text_judging`) walks `page_fetches` in id order, judges every
 text a new fetch carries across all of that text's fetches
 (`idx_page_fetches_content_sha256`), and resumes from the latest run's
-`through`. A fetch whose text is still inline has no stored digest until
-`tier_page_text` moves it, so the walk takes it from the text. It runs only
-beside the database, like `tier_page_text`: it reads the shared texts from
+`through`. A fetch whose text is inline has no stored digest, so the walk takes it from
+the text. It runs only beside the database: it reads the shared texts from
 object storage.
 
 **A wrong rejection backs off like a failed fetch.** The rule's known miss is a

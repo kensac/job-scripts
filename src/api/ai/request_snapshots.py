@@ -22,10 +22,10 @@ OBJECT = (
     "'size', o.size, 'version', o.version)"
 )
 
-# Every reader selects snapshot_ref as REF from FROM. A row holds the bundle's
-# fields itself until tasks.batch_objects removes them, and only where
+# Every reader selects snapshot_ref as REF from FROM. A row written before
+# batch_objects may hold the bundle's fields itself, and only where
 # batch_objects holds the same values, so the composed reference is the one
-# the row was written with before, during and after that task.
+# the row was written with whichever shape it has.
 FROM = "batch_requests q LEFT JOIN batch_objects o ON o.id = q.object_id"
 REF = f"q.snapshot_ref || CASE WHEN o.id IS NULL THEN '{{}}'::jsonb ELSE {OBJECT} END"
 # A task's requests, each with its whole reference.

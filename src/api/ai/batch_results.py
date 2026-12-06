@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from typing import Any
 
-from api import data_level, db, model_calls, queue
+from api import db, model_calls, queue
 from api.ai import request_snapshots
 from core.batch import BatchResult, BatchSpec
 from core.payloads.objects import (
@@ -72,14 +72,10 @@ def snapshot_specs(task_id: int, specs: list[BatchSpec]) -> list[BatchSpec]:
             ref["key"]: request_snapshots.object_id(ref)
             for ref in {ref["key"]: ref for ref in refs.values()}.values()
         }
-        # The bundle's fields stay on the row too while any running image
-        # still reads them there (api.data_level); tasks.batch_objects
-        # removes them once none does.
-        compact = data_level.behind(data_level.LEVEL) == 0
         for spec in specs:
             ref = refs.get(spec.custom_id)
             if ref is not None and spec.custom_id not in written:
-                stored = request_snapshots.member_fields(ref) if compact else ref
+                stored = request_snapshots.member_fields(ref)
                 if db.query_one(
                     "INSERT INTO batch_requests (task_id, custom_id, snapshot_ref, object_id) "
                     "VALUES (%s,%s,%s,%s) ON CONFLICT (task_id,custom_id) DO NOTHING "
@@ -158,9 +154,7 @@ def checkpoint(
     receipt exists; the receipt holds the reference. A storage failure raises PayloadUnavailable
     before any receipt is written or any batch ID is removed, so the batch is
     collected again from the provider once storage is back. The response
-    bundles as read back are left in `cache`, for unconsumed. While an older
-    image runs (api.data_level), the response is written inline instead,
-    which that image reads, and tasks.receipt_responses moves it later.
+    bundles as read back are left in `cache`, for unconsumed.
     """
     if in_transaction():
         raise RuntimeError("Receipt payloads cannot be uploaded inside a database transaction")
@@ -169,7 +163,7 @@ def checkpoint(
             raise ValueError("a collected result must identify its provider batch")
     responses = [_response(result) for result in results]
     links: dict[str, Link] = {}
-    if responses and data_level.behind(data_level.LEVEL) == 0:
+    if responses:
         links = put_values(
             {payload_digest(response): response for response in responses},
             shared_store(),
@@ -177,12 +171,8 @@ def checkpoint(
         )
     with db.transaction():
         for result, response in zip(results, responses, strict=True):
-            link = links.get(payload_digest(response))
-            stored = (
-                (db.jsonb(response), None, None, None)
-                if link is None
-                else (None, bytes.fromhex(payload_digest(response)), *link)
-            )
+            digest = payload_digest(response)
+            stored = (None, bytes.fromhex(digest), *links[digest])
             db.execute(
                 "INSERT INTO batch_result_receipts (provider_batch_id, custom_id, task_id, "
                 "response, response_sha256, response_object, response_object_size, "

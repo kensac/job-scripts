@@ -10,8 +10,7 @@ A fetch's text lives in object storage, as a member of a verified bundle
 (docs/agents/sources-and-boards.md, "A page's text is held by reference"):
 the writer uploads it before the row exists, and the row keeps the
 reference. Text is inline (`content`) only where storage was unavailable at
-write time, or on a row written before references, until
-tasks.page_text_tiering moves it. page_texts carries both shapes:
+write time, or on a row written before references. page_texts carries both shapes:
 `input_content` is NULL on a referenced row and `content_ref` names its
 member. Every reader that wants the text selects `content_ref` beside
 `input_content` and passes the rows through resolve. `chars` is the text's

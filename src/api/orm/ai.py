@@ -269,12 +269,11 @@ class BatchRequest(Base):
     )
     custom_id: Mapped[str] = mapped_column(Text, primary_key=True)
     # The member's own fields of a version 3 bundle member reference
-    # (member, member_sha256, member_size). A row the fleet wrote before
-    # batch_objects still also holds the bundle's fields until
-    # tasks.batch_objects moves them out; request_snapshots.REF composes the
+    # (member, member_sha256, member_size). A row written before batch_objects
+    # may also hold the bundle's fields; request_snapshots.REF composes the
     # whole reference either way (observability.md, request snapshot storage).
     snapshot_ref: Mapped[dict]
-    # NULL only on a row written before batch_objects and not yet backfilled.
+    # NULL only on a row written before batch_objects that was never pointed.
     object_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("batch_objects.id", name="fk_batch_requests_object")
     )
@@ -285,16 +284,16 @@ class BatchResultReceipt(Base):
     (api.ai.batch_results). The response is a member of a verified bundle
     object: `response_sha256` names the member, `response_object` and
     `response_object_size` the bundle, and `response` is NULL. It is inline
-    only on a row written while an older image ran, until
-    tasks.receipt_responses moves it. `finish_reason` and `output_tokens`
+    only on a row written before receipts were held by reference. `finish_reason` and `output_tokens`
     are the response's own, kept on the row for reports that aggregate them
     over every receipt of a kind."""
 
     __tablename__ = "batch_result_receipts"
     __table_args__ = (
         Index("idx_batch_result_receipts_task", "task_id", "consumed_at"),
-        # The rows whose response is still inline, which
-        # tasks.receipt_responses moves, oldest first.
+        # The rows whose response is still inline. It served the finished move
+        # to object storage, which an older image still runs during a roll; it
+        # leaves with the 1.0 baseline.
         Index(
             "idx_batch_result_receipts_inline",
             "received_at",

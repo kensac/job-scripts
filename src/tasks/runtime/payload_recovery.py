@@ -44,8 +44,7 @@ def retry(task_id: int, store: PayloadStore | None = None) -> str:
         parent = db.query_one("SELECT * FROM tasks WHERE id=%s", (parent_id,))
         if not parent or not _recoverable_parent(parent):
             return "conflict"
-    # Composed, so a row tasks.batch_objects compacts between this read and
-    # the locked one compares equal: compaction never changes a reference.
+    # Composed, so a reference compares equal whichever shape its row holds.
     requests = db.query(request_snapshots.ROWS, (task_id,))
     receipts = db.query(
         "SELECT * FROM batch_result_receipts WHERE task_id=%s ORDER BY provider_batch_id,custom_id",
@@ -116,9 +115,7 @@ def retry(task_id: int, store: PayloadStore | None = None) -> str:
 
 def _receipt_states(rows: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
     """What a receipt decides recovery by. Where its response is held is not
-    part of it: tasks.receipt_responses moving a response between the two
-    reads changes no value, as tasks.batch_objects compacting a request
-    reference does not."""
+    part of it."""
     return [
         (r["provider_batch_id"], r["custom_id"], r["task_id"], r["outcome"], r["consumed_at"])
         for r in rows

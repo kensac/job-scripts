@@ -1343,22 +1343,14 @@ lifecycle expiration or garbage collection may remove referenced objects.
 **The checkpoint uploads before the receipt exists.** `checkpoint` bundles
 the responses it is given with `put_values` and reads them back before its
 transaction; a storage failure raises `PayloadUnavailable` before any receipt
-is written or any batch ID removed, so the batch is collected again. While a worker below
-`api.data_level` 3 runs, the response is written inline instead, because that
-image reads the column itself.
+is written or any batch ID removed, so the batch is collected again. A receipt written before
+references holds its response inline, and readers take both shapes.
 
 **Readers resolve.** `unconsumed` and payload recovery pass receipt rows
 through `batch_results.resolve_responses`, which reads each bundle once,
 concurrently, outside any transaction, and refuse a response holding a field
 a response does not (`response_fields`) as a required input that cannot be
 read. Consumed responses are never read back by the replay path.
-
-**Inline responses are moved, oldest first.** `move_receipt_responses`
-(`tasks.receipt_responses`) moves every receipt still inline, found through
-`idx_batch_result_receipts_inline`, once every running worker is at data
-level 3, and stops between steps when `receipt_response_move_enabled` is off.
-A step reads rows through a cursor until they hold a bundle per upload
-connection. A moved row keeps its key, outcome and consumption.
 
 **Resume PDF parts remain available while any resume or revision references
 them.** Do not expire or delete `uploads/v1/` objects or their receipts.
@@ -1433,18 +1425,8 @@ the member's own.** Every row used to repeat its bundle's `bucket`, `key`,
 `snapshot_ref`'s 703 MB (2026-10-11). `batch_requests.object_id` points at
 the object row, and the row keeps `member`, `member_sha256` and
 `member_size`. A writer adds the object row (`request_snapshots.object_id`)
-and the pointer with every new request. It also leaves the bundle's fields on
-the row while `api.data_level.behind` counts a running image older than
-`data_level.LEVEL`, because that image reads them there.
-`tasks.batch_objects` (`consolidate_batch_objects`) moves the rows written
-before: it points each row, waits on the same gate, then removes the fields
-from a row only where its object row holds equal values (`@>`). A row that
-differs keeps them and is counted in the task's progress (`unpointed`,
-`holding`), and the task is not done while one does. The worker offers it
-every ingest cycle until a run reports phase `done`. Its state is in its
-payload, so a requeued run resumes at its last chunk and a new run at the
-last run's. `tests/test_batch_objects.py` holds every phase to the readers
-returning the reference the row was written with.
+and the pointer with every new request. A row written before batch_objects
+may still hold the bundle's fields itself, equal to its object row's.
 
 **Every reader selects the reference as `request_snapshots.REF` from
 `request_snapshots.FROM`** (or `ROWS`, a task's requests), never

@@ -12,7 +12,6 @@ without importing the code that runs it.
 from __future__ import annotations
 
 from tasks.application import handle_application_draft, handle_application_sweep
-from tasks.batch_objects import handle_consolidate_batch_objects
 from tasks.batches import handle_poll_batches
 from tasks.board import handle_recompute_board
 from tasks.content import handle_fetch_missing_content
@@ -44,8 +43,6 @@ from tasks.mail.sync import (
 )
 from tasks.managed_boards import handle_run_managed_board, handle_run_managed_board_batch
 from tasks.page_text_judging import handle_judge_page_texts
-from tasks.page_text_tiering import handle_tier_page_text
-from tasks.receipt_responses import handle_move_receipt_responses
 from tasks.resume_uploads import handle_process_resume_upload
 from tasks.taste import handle_train_taste
 from tasks.tech_scope import handle_score_tech_scope, handle_train_tech_scope
@@ -76,14 +73,12 @@ HANDLERS = {
     "ingest_source": handle_ingest_source,
     "retire_switched_off": handle_retire_switched_off,
     "fold_latest_posting_checks": handle_fold_latest_posting_checks,
-    "tier_page_text": handle_tier_page_text,
     "judge_page_texts": handle_judge_page_texts,
     "train_tech_scope": handle_train_tech_scope,
     "score_tech_scope": handle_score_tech_scope,
     "train_taste": handle_train_taste,
     "rank_for_you": handle_rank_for_you,
     "embed_postings": handle_embed_postings,
-    "move_receipt_responses": handle_move_receipt_responses,
     "reverify_open": handle_reverify_open,
     "reverify_chunk": handle_reverify_chunk,
     "recompute_board": handle_recompute_board,
@@ -98,7 +93,6 @@ HANDLERS = {
     "run_managed_board": handle_run_managed_board,
     "run_managed_board_batch": handle_run_managed_board_batch,
     "backfill_mail_pointers": handle_backfill_mail_pointers,
-    "consolidate_batch_objects": handle_consolidate_batch_objects,
     **{d.kind: d.handle for d in DERIVATIONS},
 }
 
