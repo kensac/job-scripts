@@ -1,0 +1,199 @@
+{
+  "system": "adp",
+  "label": "ADP",
+  "pages": ["https://recruiting.adp.com/srccar/public/*", "https://myjobs.adp.com/*/cx/*"],
+  "form": "div[id=\"theViewNode\"], cx-root",
+  "facts": [
+    { "fact": "email", "control": "input[name^=\"emailAddress\"]" },
+    { "fact": "email", "control": "adp-form-group[data-name=\"emailAddress\"] sdf-input >>> input" },
+    { "fact": "first_name", "control": "input[name^=\"firstName\"]" },
+    { "fact": "first_name", "control": "adp-form-group[data-name=\"firstName\"] sdf-input >>> input" },
+    { "fact": "last_name", "control": "input[name^=\"lastName\"]" },
+    { "fact": "last_name", "control": "adp-form-group[data-name=\"lastName\"] sdf-input >>> input" },
+    { "fact": "middle_name", "control": "adp-form-group[data-name=\"middleName\"] sdf-input >>> input" },
+    { "fact": "preferred_name", "control": "adp-form-group[data-name=\"$$preferredName\"] sdf-input >>> input" },
+    { "fact": "phone_digits", "control": "input[name^=\"phone\"]" },
+    { "fact": "phone_digits", "control": "adp-form-group[data-name=\"phone\"] sdf-phone-number-input >>> input[type=\"tel\"]" },
+    {
+      "fact": "phone_type",
+      "control": "label:has-text(\"Phone Type\") ~ table[class*=\"dijitSelect\"]",
+      "picker": {
+        "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+        "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+      }
+    },
+    {
+      "fact": "phone_type",
+      "control": "adp-form-group[data-name=\"phoneType\"] sdf-select-simple >>> input",
+      "picker": { "option": "adp-form-group[data-name=\"phoneType\"] sdf-select-simple >>> sdf-select-item[role=\"option\"]", "search": true }
+    },
+    {
+      "fact": "country",
+      "control": "table[class*=\"dijitSelect\"][aria-label^=\"Country\"], div:has(> label:has-text(\"Country\")) > table[class*=\"dijitSelect\"]",
+      "picker": {
+        "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+        "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+      }
+    },
+    {
+      "fact": "country",
+      "control": "adp-form-group[data-name=\"country\"] sdf-select-simple >>> input",
+      "picker": { "option": "adp-form-group[data-name=\"country\"] sdf-select-simple >>> sdf-select-item[role=\"option\"]", "search": true }
+    },
+    {
+      "fact": "state",
+      "control": "table[class*=\"dijitSelect\"][aria-label^=\"State\"], div:has(> label:has-text(\"State\")) > table[class*=\"dijitSelect\"]",
+      "picker": {
+        "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+        "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+      }
+    },
+    {
+      "fact": "state",
+      "control": "adp-form-group[data-name=\"state\"] sdf-select-simple >>> input",
+      "picker": { "option": "adp-form-group[data-name=\"state\"] sdf-select-simple >>> sdf-select-item[role=\"option\"]", "search": true }
+    },
+    { "fact": "city", "control": "input[name^=\"city\"]" },
+    { "fact": "city", "control": "adp-form-group[data-name=\"city\"] sdf-input >>> input" },
+    { "fact": "address", "control": "adp-form-group[data-name=\"address1\"] sdf-input >>> input" },
+    { "fact": "address_2", "control": "adp-form-group[data-name=\"address2\"] sdf-input >>> input" },
+    { "fact": "postal_code", "control": "adp-form-group[data-name=\"zip\"] sdf-input >>> input" },
+    { "fact": "resume", "control": "div[name=\"desktopButton\"][id*=\"resume\"] input[type=\"file\"][name*=\"resume\"]" },
+    {
+      "fact": "work_authorized",
+      "control": "[data-dojosite-fld*=\"authorizedtowork\" i] [class*=\"dijitSelect\"]",
+      "picker": {
+        "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+        "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+      }
+    },
+    {
+      "fact": "work_authorized",
+      "choices": "div[class*=\"questionRow\"]:has(> div[class=\"element\"] > label > div:has-text(\"legally authorized\")) input[type=\"radio\"]",
+      "choice_label": "span"
+    },
+    {
+      "fact": "needs_sponsorship",
+      "control": "[data-dojosite-fld*=\"mploymentvisa\" i] [class*=\"dijitSelect\"], [data-dojosite-fld*=\"ponsorship\" i] [class*=\"dijitSelect\"]",
+      "picker": {
+        "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+        "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+      }
+    },
+    {
+      "fact": "needs_sponsorship",
+      "choices": "div[class*=\"questionRow\"]:has(> div[class=\"element\"] > label > div:has-text(\"ponsorship\")) input[type=\"radio\"]",
+      "choice_label": "span"
+    },
+    {
+      "fact": "ethnicity",
+      "control": "[data-dojosite-fld*=\"eeoethnicity\" i] [class*=\"dijitSelect\"]",
+      "picker": {
+        "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+        "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+      }
+    },
+    { "fact": "ethnicity", "choices": "input[type=\"radio\"][name=\"eeoEthnicity\"]" },
+    { "fact": "hispanic", "choices": "input[type=\"radio\"][name=\"_latino\"]" },
+    {
+      "fact": "gender",
+      "control": "[data-dojosite-fld*=\"eeogender\" i] [class*=\"dijitSelect\"]",
+      "picker": {
+        "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+        "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+      }
+    },
+    { "fact": "gender", "choices": "input[type=\"radio\"][name=\"eeoGender\"]" },
+    {
+      "fact": "disability",
+      "control": "[data-dojosite-fld*=\"eeodisability\" i] [class*=\"dijitSelect\"]",
+      "picker": {
+        "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+        "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+      }
+    },
+    { "fact": "disability", "choices": "input[type=\"radio\"][name=\"eeoDisability\"]" },
+    {
+      "fact": "veteran",
+      "control": "[data-dojosite-fld*=\"eeoveteran\" i] [class*=\"dijitSelect\"]",
+      "picker": {
+        "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+        "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+      }
+    },
+    { "fact": "veteran", "choices": "input[type=\"radio\"][name=\"eeoVeteran\"]" },
+    {
+      "fact": "yes",
+      "control": "[data-dojosite-fld*=\"18years\" i] [class*=\"dijitSelect\"]",
+      "picker": {
+        "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+        "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+      }
+    },
+    {
+      "fact": "yes",
+      "choices": "div[class*=\"questionRow\"]:has(> div[class=\"element\"] > label > div:has-text(\"18 years\")) input[type=\"radio\"]",
+      "choice_label": "span"
+    },
+    {
+      "fact": "degree",
+      "choices": "div[class*=\"questionRow\"]:has(> div[class=\"element\"] > label > div:has-text(\"highest\"):has-text(\"education\")) input[type=\"radio\"]",
+      "choice_label": "span"
+    }
+  ],
+  "entries": [
+    {
+      "fact": "experience",
+      "list": "div[id*=\"eformrender_repeat_\"]:has([data-dojosite-fld*=\"employertype\" i])",
+      "add": "div[id=\"theAddRepeatButton\"]:has-text(\"Add\"):has-text(\"Employer\")",
+      "fields": {
+        "company": "input[name*=\"employerName\"]",
+        "title": "input[name*=\"employerEndTitle\"]",
+        "description": "textarea[name*=\"employerJobDuties\"]"
+      }
+    },
+    {
+      "fact": "education",
+      "list": "div[id*=\"eformrender_repeat_\"]:has(input[name*=\"education\"])",
+      "add": "div[id=\"theAddRepeatButton\"]:has-text(\"Add\"):has-text(\"Education\")",
+      "fields": {
+        "school": "input[name*=\"educationSchoolCampus\"], input[name*=\"educationSchoolName\"]",
+        "degree": {
+          "control": "[data-dojosite-fld*=\"educationdegreelevel\" i] [class*=\"dijitSelect\"]",
+          "picker": {
+            "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+            "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+          }
+        },
+        "field": "input[name*=\"educationMajor\"]"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": "div[class*=\"appSideBySide\"] > div[class*=\"element\"], div[class*=\"element\"][class*=\"sourcerow\"], div[class*=\"appPanel\"] > div[class*=\"elements\"], div[class*=\"elements\"] > div[class*=\"element\"]",
+      "label": "label",
+      "control": "table[class*=\"dijitSelect\"]",
+      "picker": {
+        "option": "div[class=\"dijitPopup dijitMenuPopup\"][style*=\"visibility: visible\"] td[class*=\"dijitMenuItemLabel\"]:not(:has-text(\"Please Specify\"))",
+        "empty": "span[class*=\"dijitSelectLabel\"]:has-text(\"Please Specify\")"
+      }
+    },
+    {
+      "box": "div[class*=\"appPanel\"][class*=\"questionRow\"] > div[class*=\"element\"]",
+      "label": "label > div",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]",
+      "choice_label": "span"
+    },
+    { "box": "div[class*=\"appPanel\"][class*=\"questionRow\"] > div[class*=\"element\"]", "label": "label > div", "control": "textarea" },
+    {
+      "box": "div[class*=\"appSideBySide\"] > div[class*=\"element\"], div[class*=\"element\"][class*=\"sourcerow\"], div[class*=\"appPanel\"] > div[class*=\"elements\"], div[class*=\"elements\"] > div[class*=\"element\"]",
+      "label": "label",
+      "control": "input[type=\"text\"]"
+    },
+    { "box": "adp-form-group:has(sdf-input)", "label": "label", "control": "sdf-input >>> input" },
+    { "box": "adp-form-group:has(sdf-textarea)", "label": "label", "control": "sdf-textarea >>> textarea" },
+    { "box": "adp-form-group:has(sdf-radio-group)", "label": "label", "choices": "sdf-radio-button" }
+  ],
+  "done": ["div[id=\"done\"] *:has-text(\"thank you\")", "div[id=\"done\"] *:has-text(\"complete\")"]
+}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { jsdomPage } from "./jsdom-page";
@@ -9,7 +9,7 @@ import { createRecipeAdapter } from "../adapters/recipe.js";
 import { createTableAdapter } from "../adapters/table.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const recipes = readdirSync(path.join(root, "adapters/recipes")).filter(f => f.endsWith(".json"))
+const recipes = (existsSync(path.join(root, "adapters/recipes")) ? readdirSync(path.join(root, "adapters/recipes")) : []).filter(f => f.endsWith(".json"))
   .map(f => JSON.parse(readFileSync(path.join(root, "adapters/recipes", f), "utf8")));
 const tables = readdirSync(path.join(root, "adapters/tables")).filter(f => f.endsWith(".json"))
   .map(f => JSON.parse(readFileSync(path.join(root, "adapters/tables", f), "utf8")));

@@ -1,0 +1,47 @@
+{
+  "system": "tesla",
+  "label": "Tesla",
+  "pages": ["https://*.tesla.com/careers/*"],
+  "form": "form[class*=\"job-application-form\"]",
+  "facts": [
+    { "fact": "first_name", "control": "input[name=\"personal.firstName\"]" },
+    { "fact": "last_name", "control": "input[name=\"personal.lastName\"]" },
+    { "fact": "phone_digits", "control": "input[name=\"personal.phone\"]" },
+    { "fact": "phone_type", "control": "select[name=\"personal.phoneType\"]" },
+    { "fact": "resume", "control": "input[type=\"file\"][name=\"personal.resume\"]" },
+    { "fact": "email", "control": "input[name=\"personal.email\"]" },
+    { "fact": "country", "control": "select[name=\"personal.country\"]" },
+    { "fact": "website", "control": "input[name=\"personal.profileLinks[0].link\"]" },
+    { "fact": "needs_sponsorship", "choices": "input[type=\"radio\"][name=\"legal.legalImmigrationSponsorship\"]" },
+    { "fact": "full_name", "control": "input[name=\"legal.legalAcknowledgmentName\"]" },
+    { "fact": "gender", "control": "select[name=\"eeo.eeoGender\"]" },
+    { "fact": "veteran", "control": "select[name=\"eeo.eeoVeteranStatus\"]" },
+    { "fact": "ethnicity", "control": "select[name=\"eeo.eeoRaceEthnicity\"]" },
+    { "fact": "disability", "control": "select[name=\"eeo.eeoDisabilityStatus\"]" },
+    { "fact": "full_name", "control": "input[name=\"eeo.eeoDisabilityStatusName\"]" }
+  ],
+  "questions": [
+    {
+      "box": "div[variant=\"textarea\"], div[class*=\"tds-form-item\"]:not(div[class*=\"tds-form-item\"] div)",
+      "label": "label",
+      "control": "select"
+    },
+    {
+      "box": "div[variant=\"textarea\"], div[class*=\"tds-form-item\"]:not(div[class*=\"tds-form-item\"] div)",
+      "label": "label",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]",
+      "choice_label": "label"
+    },
+    {
+      "box": "div[variant=\"textarea\"], div[class*=\"tds-form-item\"]:not(div[class*=\"tds-form-item\"] div)",
+      "label": "label",
+      "control": "textarea, input:not([type=\"hidden\"]):not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"password\"])"
+    }
+  ],
+  "submit": "button[type=\"submit\"][data-action-type=\"submit\"]",
+  "done": [
+    "div[class*=\"style_Confirmation\"] svg[class*=\"tds-icon-success\"]",
+    "div[id=\"app\"]:has-text(\"application has been received\")",
+    "div[id=\"app\"]:has-text(\"application was submitted\")"
+  ]
+}

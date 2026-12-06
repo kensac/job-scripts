@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -9,12 +9,8 @@ import { fileURLToPath } from "node:url";
 // the person's referral source ("Simplify.jobs" on Dayforce, Paylocity and
 // Taleo) and a made-up salary (100000 on Workable).
 const root = fileURLToPath(new URL("../", import.meta.url));
-const recipes = readdirSync(path.join(root, "adapters/recipes")).filter(file => file.endsWith(".json"))
+const recipes = (existsSync(path.join(root, "adapters/recipes")) ? readdirSync(path.join(root, "adapters/recipes")) : []).filter(file => file.endsWith(".json"))
   .map(file => ({ file, recipe: JSON.parse(readFileSync(path.join(root, "adapters/recipes", file), "utf8")) }));
-
-// Facts whose constant is the form's spelling of the profile's own default:
-// ADP's phone type select takes the option code of "Mobile".
-const FORM_CODES = new Set(["phone_type"]);
 
 function* strings(node: unknown, at: string): Generator<[string, string]> {
   if (typeof node === "string") yield [at, node];
@@ -31,7 +27,7 @@ test("a field the profile answers is filled with the person's answer, not a cons
   const found: string[] = [];
   for (const { file, recipe } of recipes) {
     for (const field of recipe.fields || []) {
-      if (!field.fact || FORM_CODES.has(field.fact)) continue;
+      if (!field.fact) continue;
       for (const variant of field.variants || []) {
         if (typeof variant.value === "string") found.push(`${file} ${field.name}: ${JSON.stringify(variant.value)}`);
       }
