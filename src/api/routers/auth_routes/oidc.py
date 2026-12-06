@@ -62,7 +62,7 @@ def _to_app(path: str) -> str:
     return f"{instance.PUBLIC_URL}{_safe_return(path)}"
 
 
-def _failed(code: str) -> RedirectResponse:
+def _failed(code: federation.Failure) -> RedirectResponse:
     response = RedirectResponse(
         f"{instance.PUBLIC_URL}/{SIGN_IN_PAGE}?error={quote(code)}", status_code=303
     )
@@ -185,6 +185,9 @@ def callback(
         return _failed("SIGN_IN_EXPIRED")
     try:
         claims = oidc.redeem(provider, flow, code, redirect_uri(provider.id))
+    except oidc.ProviderMisconfigured:
+        logger.exception("OIDC provider %s cannot sign anyone in as configured", provider.id)
+        return _failed("PROVIDER_MISCONFIGURED")
     except oidc.ProviderError:
         logger.exception("OIDC sign-in through %s failed", provider.id)
         return _failed("PROVIDER_UNAVAILABLE")
