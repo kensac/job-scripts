@@ -8,6 +8,8 @@ import json
 
 import pytest
 
+from api import db
+from api.ai import verdicts
 from core.fetching import ats
 from tests.fetching.ats.responses import AtsResponse
 
@@ -124,3 +126,38 @@ def test_only_a_posting_on_googles_careers_site_matches():
 def test_google_adds_no_mail_domain():
     assert not ats.is_ats_email_domain("google.com")
     assert not ats.is_ats_email_domain("careers.google.com")
+
+
+def _no_page(monkeypatch):
+    async def page(url, *args):
+        raise AssertionError("the careers page is the site, not the posting")
+
+    monkeypatch.setattr("api.fetching.fetch_static", page)
+    monkeypatch.setattr("api.fetching.fetch_page", page)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("engine", ["static_first", "chromium"])
+@pytest.mark.parametrize(
+    "text",
+    ["<html><body>How we hire</body></html>", _page([["1", *ROW[1:]]])],
+)
+async def test_a_posting_the_resolver_cannot_read_never_stores_the_site(
+    f, monkeypatch, engine, text
+):
+    db.execute("UPDATE app_config SET value = %s WHERE key = 'fetch_engine'", (db.jsonb(engine),))
+    f.make_job(url=PAGE)
+    _serve(monkeypatch, text)
+    _no_page(monkeypatch)
+    assert await verdicts.refresh_content(PAGE) == (None, None)
+    rows = db.query("SELECT status, method, content FROM page_fetches WHERE url = %s", (PAGE,))
+    assert rows == [{"status": "failed", "method": verdicts.GOOGLE_UNREAD, "content": None}]
+
+
+@pytest.mark.asyncio
+async def test_a_posting_the_resolver_reads_is_stored_as_its_own_text(f, monkeypatch):
+    f.make_job(url=PAGE)
+    _serve(monkeypatch, _page([ROW]))
+    _no_page(monkeypatch)
+    text, closure = await verdicts.refresh_content(PAGE)
+    assert closure is None and text and text.startswith("Software Engineer III")

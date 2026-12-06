@@ -301,6 +301,11 @@ def host_paced(url: str) -> bool:
     return False
 
 
+# The method of the failed fetch of a Google careers posting whose own data
+# the resolver could not read (refresh_page): its page is never fetched.
+GOOGLE_UNREAD = "posting data unread"
+
+
 # The run of fetches that brought back no posting text since the url's last
 # one that did. The failed content rows refresh_content writes are the only
 # memory of an attempt, so the run is read off them rather than kept as state
@@ -458,6 +463,16 @@ async def refresh_page(
             catalog.fill_date_posted(url, ats_res.posted)
         return Page(fetch_id, ats_res.text), None
 
+    if ats.GOOGLE.matches(url):
+        # Google's careers page is the site, its navigation and a search
+        # sidebar of other openings, whether read with a browser or without
+        # (ats.GoogleCareers), so it is never fetched as the posting's text:
+        # 626 such fetches of 280 postings were stored before the resolver
+        # read the posting's own data. One the resolver could not read is a
+        # failed fetch, which waits and gives up like any other
+        # (fetch_parked_sql), and the posting keeps the feed's text.
+        await asyncio.to_thread(page_fetches.record, url, "failed", GOOGLE_UNREAD)
+        return None, None
     if host_paced(url):
         # Deferred, not failed: no row is written, so the next cycle tries
         # again once the host's hour has room. Writing 'failed' here would
@@ -514,7 +529,7 @@ async def _fetch_page_itself(
     # rows. An Eightfold or Phenom page fetched without a browser is a shell
     # that clears the gate (see ats.Eightfold, ats.Phenom), so a posting
     # whose resolver did not answer goes straight to the browser.
-    shell_without_browser = listings_url is not None or ats.EIGHTFOLD.matches(url)
+    shell_without_browser = listings_url is not None or ats.EIGHTFOLD.serves_shell(url)
     if not shell_without_browser and (
         not env.BROWSER_FETCH or db.get_config("fetch_engine") == "static_first"
     ):

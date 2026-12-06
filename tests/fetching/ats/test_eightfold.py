@@ -201,8 +201,15 @@ async def test_an_unanswered_eightfold_posting_skips_the_static_shell(f, monkeyp
 
 
 @pytest.mark.asyncio
-async def test_an_unanswered_posting_on_eightfolds_host_skips_the_static_shell(f, monkeypatch):
-    url = "https://paypal.eightfold.ai/careers/job/274922982814"
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://paypal.eightfold.ai/careers/job/274922982814",
+        # A tenant's listing links this form too, which no resolver reads.
+        "https://elcompanies.eightfold.ai/careers/job/private?pid=1168275524185",
+    ],
+)
+async def test_an_unanswered_posting_on_eightfolds_host_skips_the_static_shell(f, monkeypatch, url):
     db.execute("UPDATE app_config SET value = '\"static_first\"' WHERE key = 'fetch_engine'")
     f.make_job(url=url)
     _serve(monkeypatch, None, 405)
