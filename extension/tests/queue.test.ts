@@ -74,6 +74,8 @@ test("an exhausted queue and an empty one answer differently, and nothing opens"
   assert.deepEqual(await none.next({ tabId: 1, tabUrl: undefined }), { ok: false, empty: true, exhausted: false, total: 0 });
   assert.equal(t.opened.length, 0);
   assert.equal(queueMiss({ exhausted: true }), "You have opened every job in your queue this session.");
+  assert.match(queueMiss({ reconnect: "https://tracker.example/extension" }), /Set up the extension page/);
+  assert.match(queueMiss({ reconnect: "chrome-extension://abc/options.html" }), /extension's options/);
 });
 
 test("a signed-out read passes through so the caller can say sign in", async () => {

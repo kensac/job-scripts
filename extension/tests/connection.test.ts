@@ -140,7 +140,7 @@ test("confirming checks the token with the instance, stores it with the headers,
   ]);
   // The extension's pages see the connection, never the token.
   const shown = await handle({ kind: "instance", action: "get" }, extensionPage);
-  assert.deepEqual(shown, { ok: true, url: "https://tracker.example/app", paired: true, headers: paired.headers, preset: "https://old.example" });
+  assert.deepEqual(shown, { ok: true, url: "https://tracker.example/app", paired: true, headers: paired.headers, api: "/api/v1/", preset: "https://old.example" });
 });
 
 test("a token the instance refuses is not stored, and the request stays open to retry", async () => {

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { queueMiss } from "./queue-copy.js";
+import { pairsByHand } from "../background/instance.js";
 import { formatAge, formatPay, formatPlaces } from "./posting-facts";
 
 // The toolbar popup: what this tab is, and the apply queue. Everything it
@@ -204,7 +205,7 @@ function Queue({ bridge, tab, labels, shortcut }: { bridge: PopupBridge; tab: Ac
     body = <p role="status" className="muted">Reading your apply queue…</p>;
   } else if (page.state === "error") {
     body = page.reply.reconnect
-      ? <div className="notice" role="alert"><p>Your Job Tracker no longer accepts this extension's access token. It was revoked or has expired.</p><button id="jt-popup-reconnect" onClick={() => bridge.openTab(page.reply.reconnect!)}>Reconnect</button></div>
+      ? <div className="notice" role="alert"><p>Your Job Tracker no longer accepts this extension's access token. It was revoked or has expired.</p><button id="jt-popup-reconnect" onClick={() => (pairsByHand(page.reply.reconnect) ? bridge.openOptions() : bridge.openTab(page.reply.reconnect!))}>Reconnect</button></div>
       : page.reply.signin
       ? <div className="notice" role="alert"><p>Your Job Tracker session has ended. Sign in, then reopen this popup.</p><button id="jt-popup-signin" onClick={() => bridge.openTab(page.reply.signin!)}>Sign in to Job Tracker</button></div>
       : <div className="notice" role="alert"><p>Could not read your apply queue{page.reply.status ? ` (${page.reply.status})` : ""}. Your board is unchanged.</p><button onClick={load}>Try again</button></div>;
