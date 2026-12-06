@@ -2,9 +2,10 @@
 
 Job Scripts is a self-hosted job-application tracker: a FastAPI service, a
 worker fleet over one Postgres queue, and a browser extension.
-[readme.md](readme.md) explains how the pieces fit. The engineering rules
-every change follows are in [AGENTS.md](AGENTS.md) and the topic documents
-under [docs/agents/](docs/agents/); read the one for the area you touch.
+[docs/architecture.md](docs/architecture.md) explains how the pieces fit.
+The engineering rules every change follows are in [AGENTS.md](AGENTS.md)
+and the topic documents under [docs/agents/](docs/agents/); read the one for
+the area you touch.
 
 ## Set up
 

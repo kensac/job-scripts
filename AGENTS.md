@@ -50,8 +50,8 @@ These are instructions, not history. Follow them.
 
 ## Repository map
 
-[readme.md](readme.md) says how the system works and which package holds
-what; read it first. Where new code goes:
+[docs/architecture.md](docs/architecture.md) says how the system works and
+which package holds what; read it first. Where new code goes:
 
 - A route domain split into a package under `src/api/routers/`
   (`filtering/`, `source_management/`, `apply_routes/`) is registered by the
