@@ -75,6 +75,7 @@ from api.orm.managed_boards import (
     ManagedBoardSource,
 )
 from api.orm.platform import (
+    AccessToken,
     AccountToken,
     AppConfig,
     AppConfigChange,
@@ -93,6 +94,7 @@ from api.orm.platform import (
 )
 
 __all__ = [
+    "AccessToken",
     "AccountToken",
     "AiBatch",
     "AiBatchError",
