@@ -78,6 +78,7 @@ const PAGES: [string, string | null, string][] = [
   ["https://jobs.dayforcehcm.com/en-US/hightower/CANDIDATEPORTAL/jobs/8864", "dayforcehcm", "dayforce posting"],
   ["https://job-boards.greenhouse.io/embed/job_app?for=roblox&validityToken=x&token=8447875", "greenhouse", "Roblox posting -> Greenhouse's embedded form"],
   ["https://iaziqy.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/UberCareers/jobs/preview/305046/apply/email?mode=location", "oraclecloud", "Uber posting (jobs.uber.com/en/jobs/305046) -> Oracle Cloud application"],
+  ["https://careers.withwaymo.com/jobs/2027-summer-intern-phd-research-multimodal-llm-mountain-view-california-united-states?gh_jid=8418200", "waymo", "waymo posting, its form on the page"],
   ["https://koch.avature.net/en_US/careers/JobDetail/Atlanta-Georgia-Supply-Chain-Rotational-Program/195371", "avature", "avature posting"],
   ["https://starbucks.eightfold.ai/careers/job/481081932056", "eightfold", "eightfold posting"],
   ["https://career4.successfactors.com/sfcareer/jobreqcareer?jobId=131027&company=Hersheys", "successfactors", "successfactors portal posting"],

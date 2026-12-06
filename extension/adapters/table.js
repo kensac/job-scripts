@@ -463,6 +463,14 @@ export function createTableAdapter(bundled, context) {
   // month list and a year box).
   const fieldSpecs = (spec) => (Array.isArray(spec) ? spec : [spec]);
   const controlOf = (spec) => (typeof spec === "string" ? spec : spec.control);
+  // What an entry field's control holds; else what the entry shows for it,
+  // for a list that empties its box once it takes a pick (Waymo's school,
+  // degree and discipline lists, 2026-12-06).
+  const entryHolds = (entry, spec) => {
+    const el = selectFirst(controlOf(spec), entry, true);
+    const held = el && el.type !== "checkbox" ? el.value || "" : "";
+    return held || (typeof spec === "object" && spec.shown ? textOf(selectFirst(spec.shown, entry, true)) : "");
+  };
 
   function factFields(scope) {
     const out = [];
@@ -626,11 +634,7 @@ export function createTableAdapter(bundled, context) {
     const controls = Object.values(spec.fields).flatMap(fieldSpecs).map(controlOf);
     const editable = (entry) => controls.some((c) => selectFirst(c, entry, true));
     // What one of an editor's boxes holds.
-    const box = (key) => spec.fields[key] && (typeof spec.fields[key] === "string" ? spec.fields[key] : spec.fields[key].control);
-    const holding = (entry, key) => {
-      const el = box(key) && selectFirst(box(key), entry, true);
-      return el ? clean(el.value).toLowerCase() : "";
-    };
+    const holding = (entry, key) => (spec.fields[key] ? clean(entryHolds(entry, fieldSpecs(spec.fields[key])[0])).toLowerCase() : "");
     const rows = (context.profile[spec.fact] || []).filter((row) => row && (row.school || row.company));
     const used = new Set();
     let wrote = false;
@@ -665,7 +669,7 @@ export function createTableAdapter(bundled, context) {
           const value = rowValue(key, row, control);
           if (value === null) continue;
           const el = selectFirst(controlOf(control), entry, true);
-          if (!el || ((el.tagName === "INPUT" || el.tagName === "TEXTAREA") && el.type !== "checkbox" && el.value)) continue;
+          if (!el || ((el.tagName === "INPUT" || el.tagName === "TEXTAREA") && el.type !== "checkbox" && entryHolds(entry, control))) continue;
           wrote = (await put({ kind: "text", _picker: typeof control === "string" ? null : control.picker || null }, el, value, null)) || wrote;
         }
       }
@@ -714,9 +718,9 @@ export function createTableAdapter(bundled, context) {
       // waiting on the person for a reason the role ended. A blank editor
       // is not an entry yet.
       const spec = field._entry;
-      const controls = Object.values(spec.fields).map((c) => (typeof c === "string" ? c : c.control));
-      const names = ["school", "company"].map((k) => spec.fields[k]).filter(Boolean).map((c) => (typeof c === "string" ? c : c.control));
-      const counted = (entry) => !controls.some((c) => selectFirst(c, entry, true)) || names.some((c) => clean(selectFirst(c, entry, true)?.value));
+      const controls = Object.values(spec.fields).flatMap(fieldSpecs).map(controlOf);
+      const names = ["school", "company"].map((k) => spec.fields[k]).filter(Boolean).map((c) => fieldSpecs(c)[0]);
+      const counted = (entry) => !controls.some((c) => selectFirst(c, entry, true)) || names.some((c) => clean(entryHolds(entry, c)));
       const n = selectAll(spec.list, root() || document).filter(counted).length;
       return n ? `${n} entries` : "";
     }

@@ -1,0 +1,56 @@
+{
+  "system": "waymo",
+  "label": "Waymo",
+  "pages": ["https://careers.withwaymo.com/jobs/*"],
+  "form": "form.form-template:has(.form-template-field-job-questions)",
+  "facts": [
+    { "fact": "first_name", "control": "input[data-candidate-field=\"candidate_first_name\"]" },
+    { "fact": "last_name", "control": "input[data-candidate-field=\"candidate_last_name\"]" },
+    { "fact": "email", "control": "input[data-candidate-field=\"candidate_email\"]" },
+    { "fact": "phone", "control": "input[data-candidate-field=\"candidate_phone\"]" },
+    { "fact": "resume", "control": ".application-questions.resume input[type=\"file\"]" },
+    { "fact": "location", "control": ".greenhouse-location input[type=\"text\"]" },
+    { "fact": "linkedin", "control": ".application-questions[data-kind=\"string\"]:has(> label:has-text(\"LinkedIn\")) input[type=\"text\"]" },
+    { "fact": "website", "control": ".application-questions[data-kind=\"string\"]:has(> label:has-text(\"Website\")) input[type=\"text\"]" },
+    { "fact": "full_name", "control": ".application-questions[data-kind=\"string\"]:has(> label:has-text(\"full legal name\")) input[type=\"text\"]" },
+    { "fact": "consent", "control": ".form-template-field-consent input[type=\"checkbox\"]" }
+  ],
+  "entries": [
+    {
+      "fact": "education",
+      "list": ".greenhouse-education .education-question-group",
+      "add": ".greenhouse-education button[data-action$=\"#addEducation\"]",
+      "fields": {
+        "school": { "control": ".school input[role=\"combobox\"]", "shown": ".school .ts-control .item", "picker": { "option": ".ts-dropdown [role=\"option\"]", "search": true } },
+        "degree": { "control": ".degree input[role=\"combobox\"]", "shown": ".degree .ts-control .item", "picker": { "option": ".ts-dropdown [role=\"option\"]", "search": true } },
+        "field": { "control": ".discipline input[role=\"combobox\"]", "shown": ".discipline .ts-control .item", "picker": { "option": ".ts-dropdown [role=\"option\"]", "search": true } },
+        "start": [
+          { "control": ".start-date input[placeholder=\"MM\"]", "date": "M" },
+          { "control": ".start-date input[placeholder=\"YYYY\"]", "date": "YYYY" }
+        ],
+        "end": [
+          { "control": ".end-date input[placeholder=\"MM\"]", "date": "M" },
+          { "control": ".end-date input[placeholder=\"YYYY\"]", "date": "YYYY" }
+        ]
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": ".form-template-field-question-set > .application-questions:not(.resume):not(.location):not(.educations)",
+      "label": ":scope > label .ada-label-text",
+      "control": "select, textarea, input[type=\"text\"], input[type=\"file\"]"
+    },
+    {
+      "box": ".form-template-field-question-set > .application-questions[data-kind=\"check_box_set\"]",
+      "label": ":scope > label .ada-label-text",
+      "choices": "input[type=\"checkbox\"]"
+    },
+    {
+      "box": ".form-template-field-job-alert",
+      "label": "label .ada-label-text",
+      "control": "input[type=\"checkbox\"]"
+    }
+  ],
+  "submit": "button[type=\"submit\"][data-action$=\"#sendFormSubmission\"]"
+}
