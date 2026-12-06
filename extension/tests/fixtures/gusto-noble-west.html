@@ -1,0 +1,185 @@
+<form id="job-applicant-form" data-action="submit-&gt;validatable-form#validate" data-controller="referrer validatable-form" data-slug="noble-west-media-planner-ee97c7b0-ffdd-4cbb-8e99-54b54ffe7205" enctype="multipart/form-data" action="/postings/noble-west-media-planner-ee97c7b0-ffdd-4cbb-8e99-54b54ffe7205/applicants" accept-charset="UTF-8" method="post"><input type="hidden" name="authenticity_token" value="x">
+    <input type="hidden" name="job_applicant[job_applicant_attribution_attributes][referring_url]" id="job_applicant_job_applicant_attribution_attributes_referring_url">
+    <input type="hidden" name="job_applicant[job_applicant_attribution_attributes][utm_source]" id="job_applicant_job_applicant_attribution_attributes_utm_source">
+    <input type="hidden" name="job_applicant[job_applicant_attribution_attributes][utm_content]" id="job_applicant_job_applicant_attribution_attributes_utm_content">
+    <input type="hidden" name="job_applicant[job_applicant_attribution_attributes][utm_medium]" id="job_applicant_job_applicant_attribution_attributes_utm_medium">
+    <input type="hidden" name="job_applicant[job_applicant_attribution_attributes][utm_campaign]" id="job_applicant_job_applicant_attribution_attributes_utm_campaign">
+    <input type="hidden" name="job_applicant[job_applicant_attribution_attributes][utm_term]" id="job_applicant_job_applicant_attribution_attributes_utm_term">
+  <div>
+    <div>
+      <div>
+  <h3>
+    Profile
+  </h3>
+  <p>
+    Basic information about you
+  </p>
+</div>
+      <div>
+        <div>
+  <label for="job_applicant_first_name">First name</label>
+  <div>
+    <input type="text" required="required" name="job_applicant[first_name]" id="job_applicant_first_name">
+  </div>
+</div>
+        <div>
+  <label for="job_applicant_middle_name">Middle name</label>
+  <div>
+    <input type="text" name="job_applicant[middle_name]" id="job_applicant_middle_name">
+  </div>
+</div>
+        <div>
+  <label for="job_applicant_last_name">Last name</label>
+  <div>
+    <input type="text" required="required" name="job_applicant[last_name]" id="job_applicant_last_name">
+  </div>
+</div>
+      </div>
+    </div>
+    <div>
+      <div>
+  <h3>
+    Contact Information
+  </h3>
+  <p>
+    Recruiters will respond via these communication methods
+  </p>
+</div>
+      <div>
+        <div>
+  <label for="job_applicant_email">Email</label>
+  <div>
+    <input type="email" required="required" name="job_applicant[email]" id="job_applicant_email">
+  </div>
+</div>
+        <div data-controller="phone-number">
+          <label for="job_applicant_phone">Phone (optional)</label>
+          <div data-action="change-&gt;phone-number#validate">
+            <input data-phone-number-target="phone" type="text" name="job_applicant[phone]" id="job_applicant_phone">
+          </div>
+          <div data-phone-number-target="error"> </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div>
+  <h3>
+    Application Details
+  </h3>
+  <p>
+    Summarize your relevant experience
+  </p>
+</div>
+<div data-controller="text-length" data-text-length-max-bytes-value="65535">
+  <label for="job_applicant_additional_information">Additional information (optional)</label>
+  <div data-action="input-&gt;text-length#validate paste-&gt;text-length#validate">
+    <textarea data-text-length-target="textarea" name="job_applicant[additional_information]" id="job_applicant_additional_information"></textarea>
+  </div>
+    <div data-text-length-target="error"></div>
+</div>
+        <div data-controller="file-upload">
+    <div>
+      <div>
+        <label for="job_applicant_cover_letter">
+          <div data-file-upload-target="fileLabelContainer">
+            <p data-file-upload-target="fileLabel"></p>
+            <p>
+              Click or drag over to replace the file
+            </p>
+          </div>
+          <div data-file-upload-target="fileUploadContainer">
+            <span>Upload your cover letter  </span>
+            <p>
+              PDF, up to 10MB
+            </p>
+          </div>
+          <input required="required" data-file-upload-target="input" data-action="file-upload#inputChanged" type="file" name="job_applicant[cover_letter]" id="job_applicant_cover_letter">
+        </label>
+      </div>
+    </div>
+  </div>
+        <div data-controller="file-upload">
+    <div>
+      <div>
+        <label for="job_applicant_resume">
+          <div data-file-upload-target="fileLabelContainer">
+            <p data-file-upload-target="fileLabel"></p>
+            <p>
+              Click or drag over to replace the file
+            </p>
+          </div>
+          <div data-file-upload-target="fileUploadContainer">
+            <span>Upload your resume  </span>
+            <p>
+              PDF, up to 10MB
+            </p>
+          </div>
+          <input required="required" data-file-upload-target="input" data-action="file-upload#inputChanged" type="file" name="job_applicant[resume]" id="job_applicant_resume">
+        </label>
+      </div>
+    </div>
+  </div>
+    </div>
+    <div>
+      <div>
+  <h3>
+    Applicant details
+  </h3>
+</div>
+          <div>
+  <div>
+    <input value="82db8b79-8d49-486e-af96-e8162acfb11b" type="hidden" name="job_applicant[custom_form_response_attributes][answers_attributes][0][question_uuid]" id="job_applicant_custom_form_response_attributes_answers_attributes_0_question_uuid">
+    <input type="hidden" value="text" name="job_applicant[custom_form_response_attributes][answers_attributes][0][question_type]" id="job_applicant_custom_form_response_attributes_answers_attributes_0_question_type">
+    <label for="job_applicant_custom_form_response_attributes_answers_attributes_0_Provide a link to your LinkedIn profile or personal website">Provide a link to your LinkedIn profile or personal website</label>
+    <div>
+      <input required="required" type="text" name="job_applicant[custom_form_response_attributes][answers_attributes][0][text]" id="job_applicant_custom_form_response_attributes_answers_attributes_0_text">
+    </div>
+  </div>
+</div>
+      <div>
+  <h3>
+    Employer Questions
+  </h3>
+  <p>
+    The following questions were created by the employer posting this job.
+  </p>
+</div>
+          <div>
+  <div>
+    <input value="0bc35050-207e-4ed1-9a33-624f8b4ed608" type="hidden" name="job_applicant[custom_form_response_attributes][answers_attributes][1][question_uuid]" id="job_applicant_custom_form_response_attributes_answers_attributes_1_question_uuid">
+    <input type="hidden" value="single_choice" name="job_applicant[custom_form_response_attributes][answers_attributes][1][question_type]" id="job_applicant_custom_form_response_attributes_answers_attributes_1_question_type">
+    <label for="job_applicant_custom_form_response_attributes_answers_attributes_1_selected_option_uuids">Do you reside or plan to reside (within 25 miles) near one of our 3 Hubs? Noting residence in California or Idaho is an employment requirement.</label>
+    <div>
+      <input type="hidden" name="job_applicant[custom_form_response_attributes][answers_attributes][1][selected_option_uuids][]" value="">
+        <label for="job_applicant_custom_form_response_attributes_answers_attributes_1_selected_option_uuids_5204a3ee-243a-47ab-aacc-89bc21a58fbc">
+          <input name="job_applicant[custom_form_response_attributes][answers_attributes][1][selected_option_uuids][]" multiple="multiple" required="required" type="radio" value="5204a3ee-243a-47ab-aacc-89bc21a58fbc" id="job_applicant_custom_form_response_attributes_answers_attributes_1_selected_option_uuids_5204a3ee-243a-47ab-aacc-89bc21a58fbc"> <span>Yes</span>
+</label>
+        <label for="job_applicant_custom_form_response_attributes_answers_attributes_1_selected_option_uuids_bc943623-ad7c-4519-9937-f5ba3348bfa4">
+          <input name="job_applicant[custom_form_response_attributes][answers_attributes][1][selected_option_uuids][]" multiple="multiple" required="required" type="radio" value="bc943623-ad7c-4519-9937-f5ba3348bfa4" id="job_applicant_custom_form_response_attributes_answers_attributes_1_selected_option_uuids_bc943623-ad7c-4519-9937-f5ba3348bfa4"> <span>No</span>
+</label>    </div>
+  </div>
+</div>
+          <div>
+  <div>
+    <input value="280b2a27-c844-4c4c-ba39-5302eea0ca40" type="hidden" name="job_applicant[custom_form_response_attributes][answers_attributes][2][question_uuid]" id="job_applicant_custom_form_response_attributes_answers_attributes_2_question_uuid">
+    <input type="hidden" value="single_choice" name="job_applicant[custom_form_response_attributes][answers_attributes][2][question_type]" id="job_applicant_custom_form_response_attributes_answers_attributes_2_question_type">
+    <label for="job_applicant_custom_form_response_attributes_answers_attributes_2_selected_option_uuids">Were you referred to this position by a current Noble West employee? If yes, please add the name of the employee below</label>
+    <div>
+      <input type="hidden" name="job_applicant[custom_form_response_attributes][answers_attributes][2][selected_option_uuids][]" value="">
+        <label for="job_applicant_custom_form_response_attributes_answers_attributes_2_selected_option_uuids_6512387c-9a63-472a-bbd0-206cd8a2328e">
+          <input name="job_applicant[custom_form_response_attributes][answers_attributes][2][selected_option_uuids][]" multiple="multiple" required="required" type="radio" value="6512387c-9a63-472a-bbd0-206cd8a2328e" id="job_applicant_custom_form_response_attributes_answers_attributes_2_selected_option_uuids_6512387c-9a63-472a-bbd0-206cd8a2328e"> <span>Yes</span>
+</label>
+        <label for="job_applicant_custom_form_response_attributes_answers_attributes_2_selected_option_uuids_95036016-fd8d-4668-9bf0-6a5f944cf9b8">
+          <input name="job_applicant[custom_form_response_attributes][answers_attributes][2][selected_option_uuids][]" multiple="multiple" required="required" type="radio" value="95036016-fd8d-4668-9bf0-6a5f944cf9b8" id="job_applicant_custom_form_response_attributes_answers_attributes_2_selected_option_uuids_95036016-fd8d-4668-9bf0-6a5f944cf9b8"> <span>No</span>
+</label>        <input placeholder="Add note (optional)" type="text" name="job_applicant[custom_form_response_attributes][answers_attributes][2][text]" id="job_applicant_custom_form_response_attributes_answers_attributes_2_text">
+    </div>
+  </div>
+</div>
+</div>
+    <div>
+      <div>
+        <input type="submit" name="commit" value="Submit your application" data-disable-with="Submit your application">
+      </div>
+    </div>
+  </div>
+</form>
