@@ -39,6 +39,16 @@ a directory the portfolio also has (`app/admin/`, `app/(tracker)/`,
 `app/lists/`, `lib/jobs/`, `lib/centrifugo/`). A file outside those
 directories is this app's own by where it is.
 
+## The typed API client
+
+This app calls the API through the generated client in
+`packages/api-client` (the tracker's `api` in
+`lib/jobs/tracker/client/request.ts`), and its response types are the
+contract's own schemas. The portfolio copy keeps its hand-written fetch
+wrappers and types: it has no generated client to compile against. Every
+file moved onto the client is therefore recorded as adapted, a deliberate
+difference, until the portfolio copy is retired.
+
 ## Checking drift
 
 With a checkout of the portfolio's main branch:

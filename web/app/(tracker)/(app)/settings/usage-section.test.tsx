@@ -59,7 +59,7 @@ it('shows the known cache-write subtotal beside mixed unknown records', async ()
   )
 })
 
-it('keeps cache-write coverage visibly absent for older API rows', async () => {
+it('keeps cache-write coverage visibly absent when no record knows it', async () => {
   vi.mocked(getUsage).mockResolvedValue({
     ...baseUsage,
     spend_by_purpose: [
@@ -69,13 +69,17 @@ it('keeps cache-write coverage visibly absent for older API rows', async () => {
         tokens: 100,
         calls: 1,
         cost_usd: 0.01,
+        cached_tokens: 0,
+        cache_write_tokens: null,
+        cache_write_unknown_calls: 1,
+        unpriced_calls: 0,
       },
     ],
   })
 
   await dom.render(<UsageSection />)
-  expect(dom.text()).toContain('not reported')
-  expect(dom.text()).not.toContain(
+  expect(dom.text()).toContain('1 unknown')
+  expect(dom.text()).toContain(
     'historical premium-model costs may be understated',
   )
 })

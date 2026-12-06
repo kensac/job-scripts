@@ -3,39 +3,33 @@
 import type { ViewRow } from '@/lib/saved-views'
 import {
   TrackerApiError,
-  type AiProvider,
   type BootstrapResponse,
   type GmailStatus,
   type ModelCatalog,
+  type SettingsPut,
   type TrackerSettings,
   type UsageInfo,
 } from '../types'
-import { call, coalesce, toArray } from './request'
+import { api, coalesce, data } from './request'
 
 export function bootstrap(): Promise<BootstrapResponse> {
-  return call('POST', '/users/bootstrap')
+  return data(api.POST('/v1/users/bootstrap'))
 }
 
 const inflightSettings = { p: null as Promise<TrackerSettings> | null }
 
+/** providers legitimately has at most one entry (the user's own provider,
+ *  or openai for owner-grant users) and can be empty for no-key accounts. */
 export function getModels(): Promise<ModelCatalog> {
-  // providers legitimately has at most one entry (the user's own provider,
-  // or openai for owner-grant users) and can be empty for no-key accounts.
-  return call<ModelCatalog>('GET', '/models').then((c) => ({
-    providers: toArray<ModelCatalog['providers'][number]>(c?.providers).map(
-      (p) => ({ ...p, models: toArray(p?.models), params: toArray(p?.params) }),
-    ),
-    owner_key_models: toArray<string>(c?.owner_key_models),
-    addable_providers: toArray<AiProvider>(c?.addable_providers),
-  }))
+  return data(api.GET('/v1/models'))
 }
 
 export function deleteApiKey(): Promise<{ ok: boolean }> {
-  return call('DELETE', '/user/settings/api-key')
+  return data(api.DELETE('/v1/user/settings/api-key'))
 }
 
 export function getSettings(): Promise<TrackerSettings> {
-  return coalesce(inflightSettings, () => call('GET', '/user/settings'))
+  return coalesce(inflightSettings, () => data(api.GET('/v1/user/settings')))
 }
 
 /**
@@ -45,18 +39,24 @@ export function getSettings(): Promise<TrackerSettings> {
  * the canonical shape is lib/saved-views' ViewState.
  */
 export function listViews(page?: string): Promise<ViewRow[]> {
-  return call<{ views?: unknown }>(
-    'GET',
-    page === undefined
-      ? '/user/views'
-      : `/user/views?page=${encodeURIComponent(page)}`,
-  ).then((r) => toArray<ViewRow>(r?.views))
+  return data(api.GET('/v1/user/views', { params: { query: { page } } })).then(
+    (r) => r.views,
+  )
 }
 export function createView(
   page: string,
   body: { name: string; state: unknown; is_default?: boolean },
 ): Promise<ViewRow> {
-  return call('POST', '/user/views', { page, ...body })
+  return data(
+    api.POST('/v1/user/views', {
+      body: {
+        page,
+        name: body.name,
+        state: body.state as Record<string, unknown>,
+        is_default: body.is_default ?? false,
+      },
+    }),
+  )
 }
 export function updateView(
   id: string,
@@ -67,54 +67,39 @@ export function updateView(
     position: number
   }>,
 ): Promise<unknown> {
-  return call('PATCH', `/user/views/${encodeURIComponent(id)}`, patch)
+  return data(
+    api.PATCH('/v1/user/views/{view_id}', {
+      params: { path: { view_id: Number(id) } },
+      body: { ...patch, state: patch.state as Record<string, unknown> },
+    }),
+  )
 }
 export function deleteView(id: string): Promise<unknown> {
-  return call('DELETE', `/user/views/${encodeURIComponent(id)}`)
+  return data(
+    api.DELETE('/v1/user/views/{view_id}', {
+      params: { path: { view_id: Number(id) } },
+    }),
+  )
 }
 
-export function putSettings(
-  patch: Partial<TrackerSettings>,
-): Promise<TrackerSettings> {
-  return call('PUT', '/user/settings', patch)
+export function putSettings(patch: SettingsPut): Promise<TrackerSettings> {
+  return data(api.PUT('/v1/user/settings', { body: patch }))
 }
 
 export function putApiKey(
   apiKey: string,
-  provider: AiProvider,
+  provider: string,
   baseUrl?: string,
-): Promise<{ saved: boolean }> {
-  return call('PUT', '/user/settings/api-key', {
-    api_key: apiKey,
-    provider,
-    base_url: baseUrl,
-  })
+): Promise<{ ok: boolean }> {
+  return data(
+    api.PUT('/v1/user/settings/api-key', {
+      body: { api_key: apiKey, provider, base_url: baseUrl },
+    }),
+  )
 }
 
 export function getUsage(): Promise<UsageInfo> {
-  return call<UsageInfo>('GET', '/user/usage').then((u) => ({
-    owner_key: Boolean(u?.owner_key),
-    has_byo_key: Boolean(u?.has_byo_key),
-    weekly_token_budget: u?.weekly_token_budget ?? null,
-    spent_this_week: u?.spent_this_week ?? 0,
-    key_source: u?.key_source ?? null,
-    owner_key_models: toArray<string>(u?.owner_key_models),
-    spend_by_day: toArray(u?.spend_by_day),
-    spend_by_purpose: toArray(u?.spend_by_purpose),
-    // By presence: the Limits panel renders only where the API says them.
-    ...(u?.limits &&
-    typeof u.limits === 'object' &&
-    typeof u.limits.enabled_filters === 'number' &&
-    (u.limits.max_age_days === null ||
-      typeof u.limits.max_age_days === 'number')
-      ? {
-          limits: {
-            enabled_filters: u.limits.enabled_filters,
-            max_age_days: u.limits.max_age_days,
-          },
-        }
-      : {}),
-  }))
+  return data(api.GET('/v1/user/usage'))
 }
 
 const GMAIL_UNAVAILABLE: GmailStatus = {
@@ -135,22 +120,15 @@ const GMAIL_UNAVAILABLE: GmailStatus = {
  * can say so instead of disappearing as though the account had no Gmail.
  */
 export function getGmailStatus(): Promise<GmailStatus> {
-  return call<Partial<GmailStatus>>('GET', '/user/gmail/status')
-    .then((r) => ({
-      ...GMAIL_UNAVAILABLE,
-      ...r,
-      scopes: toArray<string>(r?.scopes),
-      available: Boolean(r?.available),
-      connected: Boolean(r?.connected),
-      needs_reconnect: Boolean(r?.needs_reconnect),
-    }))
-    .catch((e: unknown) => {
+  return data(api.GET('/v1/user/gmail/status')).catch(
+    (e: unknown): GmailStatus => {
       const missing =
         e instanceof TrackerApiError && (e.status === 404 || e.status === 405)
       return missing
         ? GMAIL_UNAVAILABLE
         : { ...GMAIL_UNAVAILABLE, read_failed: true }
-    })
+    },
+  )
 }
 
 /**
@@ -159,7 +137,7 @@ export function getGmailStatus(): Promise<GmailStatus> {
  * back there (api.oauth.provider.redirect_uris).
  */
 export function authorizeGmail(): Promise<{ authorization_url: string }> {
-  return call('POST', '/user/gmail/authorize', {})
+  return data(api.POST('/v1/user/gmail/authorize', { body: {} }))
 }
 
 /** code and state go through UNCHANGED: state is an authenticated token. */
@@ -167,9 +145,9 @@ export function gmailCallback(
   code: string,
   state: string,
 ): Promise<GmailStatus> {
-  return call('POST', '/user/gmail/callback', { code, state })
+  return data(api.POST('/v1/user/gmail/callback', { body: { code, state } }))
 }
 
 export function disconnectGmail(): Promise<{ ok: boolean }> {
-  return call('DELETE', '/user/gmail')
+  return data(api.DELETE('/v1/user/gmail'))
 }

@@ -27,7 +27,6 @@ import {
 } from '@/lib/jobs/tracker/client'
 import {
   TrackerApiError,
-  type AiProvider,
   type ModelCatalog,
   type TrackerSettings,
 } from '@/lib/jobs/tracker/types'
@@ -47,7 +46,7 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState<TrackerSettings | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [catalog, setCatalog] = useState<ModelCatalog | null>(null)
-  const [provider, setProvider] = useState<AiProvider>('openai')
+  const [provider, setProvider] = useState<string>('openai')
   const [baseUrl, setBaseUrl] = useState('')
   const [keyInput, setKeyInput] = useState('')
   const [customModel, setCustomModel] = useState('')
@@ -218,7 +217,7 @@ export default function SettingsPage() {
     ) ??
     catalog?.providers[0]
   const addableProviders =
-    catalog?.addable_providers ?? (Object.keys(PROVIDER_LABELS) as AiProvider[])
+    catalog?.addable_providers ?? Object.keys(PROVIDER_LABELS)
   const activeEntry = paramsProvider?.models.find(
     (m) => m.model === activeModel,
   )
@@ -325,12 +324,12 @@ export default function SettingsPage() {
                   <Menu
                     required
                     value={provider}
-                    onChange={(v) => setProvider((v as AiProvider) ?? 'openai')}
+                    onChange={(v) => setProvider(v ?? 'openai')}
                     placeholder="OpenAI"
                     label="AI provider"
                     options={addableProviders.map((prov) => ({
                       value: prov,
-                      label: PROVIDER_LABELS[prov],
+                      label: PROVIDER_LABELS[prov] ?? prov,
                     }))}
                   />
                   {provider === 'openai_compatible' && (

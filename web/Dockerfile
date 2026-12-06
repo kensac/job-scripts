@@ -1,13 +1,21 @@
-# The web app as a standalone Next.js server. Build from web/:
-#   docker build -t jobtracker-web web/
+# The web app as a standalone Next.js server. Build from the repository
+# root, which holds the typed API client (packages/api-client) it compiles:
+#   docker build -f web/Dockerfile -t jobtracker-web .
+# web/Dockerfile.dockerignore keeps the context to those two directories.
 # It holds no accounts and no credential: at run time it needs only
 # JOBTRACKER_API_URL (where the API answers, from this container) and
 # JOBTRACKER_PUBLIC_URL (the instance's own URL, base path included).
 FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
-WORKDIR /web
-COPY package.json package-lock.json ./
+# The client's own install first: npm links a `file:` dependency without
+# installing what it depends on (the Makefile's api-client target says why).
+WORKDIR /repo/packages/api-client
+COPY packages/api-client/package.json packages/api-client/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+WORKDIR /repo/web
+COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY . .
+COPY packages/api-client /repo/packages/api-client
+COPY web ./
 
 # Compiled into the routes and the browser bundle, so they are build
 # arguments: a running container cannot change them.
@@ -36,9 +44,10 @@ ENV WEB_BASE_PATH=${WEB_BASE_PATH} \
     HOSTNAME=0.0.0.0 \
     PORT=3000
 # The standalone output is the server and exactly the modules it traced;
-# the static assets and the message catalog sit beside it.
-COPY --from=build --chown=node:node /web/.next/standalone ./
-COPY --from=build --chown=node:node /web/.next/static ./.next/static
+# the static assets and the message catalog sit beside it. Traced from the
+# repository root, so the app's own tree is standalone/web.
+COPY --from=build --chown=node:node /repo/web/.next/standalone/web ./
+COPY --from=build --chown=node:node /repo/web/.next/static ./.next/static
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

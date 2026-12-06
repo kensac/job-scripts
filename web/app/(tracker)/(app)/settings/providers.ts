@@ -1,6 +1,6 @@
-import type { AiProvider } from '@/lib/jobs/tracker/types'
-
-export const PROVIDER_LABELS: Record<AiProvider, string> = {
+/** Words for the providers this app knows; the API serves a provider as a
+ *  string, so a new one shows by its own name until it has words here. */
+export const PROVIDER_LABELS: Readonly<Record<string, string | undefined>> = {
   openai: 'OpenAI',
   anthropic: 'Anthropic (Claude)',
   xai: 'xAI (Grok)',
@@ -9,7 +9,7 @@ export const PROVIDER_LABELS: Record<AiProvider, string> = {
   openai_compatible: 'Custom (OpenAI-compatible)',
 }
 
-export const PROVIDER_HINTS: Record<AiProvider, string> = {
+export const PROVIDER_HINTS: Readonly<Record<string, string | undefined>> = {
   openai: 'Keys from platform.openai.com. Start with sk-.',
   anthropic: 'Keys from console.anthropic.com.',
   xai: 'Keys from console.x.ai.',

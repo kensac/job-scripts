@@ -1,4 +1,7 @@
+import path from 'node:path'
 import createNextIntlPlugin from 'next-intl/plugin'
+
+const repositoryRoot = path.join(import.meta.dirname, '..')
 
 /**
  * WEB_BASE_PATH serves the app under a path ('/jobs') instead of the root
@@ -18,10 +21,12 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   agentRules: false,
-  // Pin the workspace root: the repository root holds other lockfiles, and
-  // Turbopack would otherwise guess it for output file tracing.
-  turbopack: { root: import.meta.dirname },
-  outputFileTracingRoot: import.meta.dirname,
+  // The workspace root is the repository's: the typed API client is
+  // packages/api-client, beside this app, and its sources are compiled in.
+  // Pinned rather than guessed from the lockfiles the repository holds.
+  // The standalone server lands under .next/standalone/web/.
+  turbopack: { root: repositoryRoot },
+  outputFileTracingRoot: repositoryRoot,
   // @opentelemetry/instrumentation-http loads forwarded-parse through
   // createRequire(import.meta.url), which output file tracing cannot
   // follow; without this the standalone server lacks it once traces are on.

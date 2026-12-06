@@ -1,0 +1,13 @@
+# The web image's context is the repository root (web/Dockerfile says why),
+# and it needs only the app and the typed API client.
+*
+!web
+!packages/api-client
+
+**/node_modules
+web/.next
+web/.next-*
+web/out
+web/coverage
+**/*.tsbuildinfo
+web/.env*

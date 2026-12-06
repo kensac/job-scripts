@@ -95,7 +95,10 @@ take three times that in the browser.
 ## The web image
 
 `web/Dockerfile` builds the web app as a standalone Next.js server, published
-beside the API image as `ghcr.io/<repository>-web` with the same tags. It holds
+beside the API image as `ghcr.io/<repository>-web` with the same tags. Its
+context is the repository root (`docker build -f web/Dockerfile .`), because
+the app compiles the typed client in `packages/api-client`;
+`web/Dockerfile.dockerignore` keeps the context to those two directories. It holds
 no accounts and no credential. At run time it reads `JOBTRACKER_API_URL`
 (the API as this container reaches it), `JOBTRACKER_PUBLIC_URL` (the
 instance's URL, base path included), and optionally `POSTHOG_KEY`/`POSTHOG_HOST`

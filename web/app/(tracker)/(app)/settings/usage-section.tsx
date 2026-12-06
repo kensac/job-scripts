@@ -118,7 +118,7 @@ export function UsageSpend({ usage }: { usage: UsageInfo | null }) {
   const [purposeSort, setPurposeSort] = useState<SortState | null>(null)
   const unknownCacheWrites =
     usage?.spend_by_purpose.reduce(
-      (sum, row) => sum + (row.cache_write_unknown_calls ?? 0),
+      (sum, row) => sum + row.cache_write_unknown_calls,
       0,
     ) ?? 0
   if (
@@ -192,16 +192,14 @@ export function UsageSpend({ usage }: { usage: UsageInfo | null }) {
                   <Td num>
                     {r.cache_write_tokens == null ? (
                       <span className="text-[var(--x-warn)]">
-                        {r.cache_write_unknown_calls != null
-                          ? `${fmtInt(r.cache_write_unknown_calls)} unknown`
-                          : 'not reported'}
+                        {fmtInt(r.cache_write_unknown_calls)} unknown
                       </span>
                     ) : (
                       <>
                         {fmtInt(r.cache_write_tokens)} tokens
-                        {(r.cache_write_unknown_calls ?? 0) > 0 && (
+                        {r.cache_write_unknown_calls > 0 && (
                           <span className="block text-[11px] text-[var(--x-warn)]">
-                            {fmtInt(r.cache_write_unknown_calls ?? 0)} records
+                            {fmtInt(r.cache_write_unknown_calls)} records
                             unknown
                           </span>
                         )}
