@@ -1,0 +1,121 @@
+{
+  "system": "trinethire",
+  "label": "TriNet Hire",
+  "pages": [
+    "https://app.trinethire.com/companies/*/jobs/*"
+  ],
+  "form": "form#new_applicant",
+  "facts": [
+    {
+      "fact": "first_name",
+      "control": "#applicant_first_name"
+    },
+    {
+      "fact": "last_name",
+      "control": "#applicant_last_name"
+    },
+    {
+      "fact": "email",
+      "control": "#applicant_email"
+    },
+    {
+      "fact": "address",
+      "control": "#applicant_address"
+    },
+    {
+      "fact": "city",
+      "control": "#applicant_city"
+    },
+    {
+      "fact": "state",
+      "control": "#applicant_state"
+    },
+    {
+      "fact": "postal_code",
+      "control": "#applicant_postal"
+    },
+    {
+      "fact": "phone",
+      "control": "#applicant_phone"
+    },
+    {
+      "fact": "resume",
+      "control": "#applicant_resumes_resume",
+      "shown": "#resume_file_name"
+    },
+    {
+      "fact": "linkedin",
+      "control": "#applicant_linkedin"
+    },
+    {
+      "fact": "desired_salary",
+      "control": "#applicant_desired_salary"
+    },
+    {
+      "fact": "school",
+      "control": "#applicant_university"
+    },
+    {
+      "fact": "work_authorized",
+      "control": "#applicant_authorize_to_work_us_chosen a.chosen-single",
+      "picker": {
+        "option": ".chosen-with-drop .chosen-results li.active-result",
+        "empty": ":scope.chosen-default > span"
+      }
+    },
+    {
+      "fact": "needs_sponsorship",
+      "control": "#applicant_citizen_employment_chosen a.chosen-single",
+      "picker": {
+        "option": ".chosen-with-drop .chosen-results li.active-result",
+        "empty": ":scope.chosen-default > span"
+      }
+    }
+  ],
+  "questions": [
+    {
+      "box": ".canned-questions:has(.chosen-container)",
+      "label": ":scope > label",
+      "required": ":scope > label.required",
+      "control": ".chosen-container a.chosen-single",
+      "picker": {
+        "option": ".chosen-with-drop .chosen-results li.active-result",
+        "empty": ":scope.chosen-default > span"
+      }
+    },
+    {
+      "box": ".canned-questions tr:has(input.work-hour-text)",
+      "label": "td.display",
+      "control": "input.work-hour-text"
+    },
+    {
+      "box": ".canned-questions:not(:has(.chosen-container)):not(:has(input.work-hour-text))",
+      "label": ":scope > label",
+      "required": ":scope > label.required",
+      "control": "input[type=\"text\"], textarea"
+    },
+    {
+      "box": ".questionnaire-questions .form-group",
+      "label": ":scope > label",
+      "required": ":scope > label.required",
+      "choices": "input[type=\"radio\"], input[type=\"checkbox\"]"
+    },
+    {
+      "box": ".questionnaire-questions .form-group",
+      "label": ":scope > label",
+      "required": ":scope > label.required",
+      "control": "textarea, input[type=\"text\"]"
+    },
+    {
+      "box": ".applicant-skills li",
+      "label": "label.skill-name",
+      "choices": "input[type=\"radio\"]"
+    }
+  ],
+  "submit": "#apply_candidate",
+  "done": [
+    {
+      "text": "Thanks for applying"
+    }
+  ]
+}

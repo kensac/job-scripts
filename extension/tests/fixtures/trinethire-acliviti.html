@@ -1,0 +1,182 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>AI Architect - REMOTE USA</title></head><body>
+<form autocomplete="off" class="new_applicant" id="new_applicant" enctype="multipart/form-data" action="/companies/1126610-acliviti-consulting-group-llc/jobs/127080-ai-architect-remote-usa" accept-charset="UTF-8" method="post"><input autocomplete="off" type="hidden" name="_method" value="put"><input autocomplete="off" type="hidden" name="authenticity_token" value="">
+    <input autocomplete="off" type="hidden" name="job_id" id="job_id" value="127080">
+    <input autocomplete="off" type="hidden" name="type" id="type" value="Job Board">
+    <input autocomplete="off" type="hidden" name="applicant[remote_avatar_url]" id="applicant_remote_avatar_url">
+      <input autocomplete="off" value="Our Job Board" type="hidden" name="applicant[source]" id="applicant_source">
+    <div id="error_explanation" class="hide"></div>
+    <div class="form-group">
+      <label class="required" for="first_name">First name</label>
+      <input autocomplete="off" class="form-control" type="text" name="applicant[first_name]" id="applicant_first_name">
+    </div>
+    <div class="form-group">
+      <label class="required" for="last_name">Last name</label>
+      <input autocomplete="off" class="form-control" type="text" name="applicant[last_name]" id="applicant_last_name">
+    </div>
+    <div class="form-group">
+      <label class="required" for="email">Email address</label>
+      <input autocomplete="off" class="form-control" type="email" name="applicant[email]" id="applicant_email">
+    </div>
+    <div class="form-group">
+      <label for="address">Location</label>
+      <input autocomplete="off" placeholder="Address" class="form-control" type="text" name="applicant[address]" id="applicant_address">
+    </div>
+    <div class="row form-group">
+      <div class="form-group-city col-xs-4 col-md-6">
+        <input autocomplete="off" placeholder="City" class="form-control" type="text" name="applicant[city]" id="applicant_city">
+      </div>
+      <div class="form-group-state col-xs-4 col-md-3">
+        <input autocomplete="off" placeholder="State" class="form-control" type="text" name="applicant[state]" id="applicant_state">
+      </div>
+      <div class="form-group-postal col-xs-4 col-md-3">
+        <input autocomplete="off" placeholder="Postal" class="form-control" maxlength="50" size="50" type="text" name="applicant[postal]" id="applicant_postal">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="required" for="phone">Phone number</label>
+      <input autocomplete="off" class="form-control" maxlength="50" size="50" type="text" name="applicant[phone]" id="applicant_phone">
+    </div>
+    
+  <div class="form-group">
+    <label class="required" for="applicant_resumes_resume">Resume</label>
+    <div id="resume_field">
+      <div class="resume-wrap btn btn-default">
+        <input autocomplete="off" type="file" name="applicant_resumes[resume]" id="applicant_resumes_resume">
+        <label>Attach resume</label>
+      </div>
+      <div id="resume_file_name" class="name"></div>
+      <div id="resume_file_size" class="size"></div>
+      <div id="upload-error"></div>
+      <div id="loader">
+        <div class="overlay"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label for="attach_other_files_attach_another_file_label">Attach another file</label>
+    <div id="attach_another_file_field_1">
+      <div class="attach-another-file-wrap btn btn-default">
+        <input autocomplete="off" class="attach-another-files-attach-another-file" type="file" name="attach_other_files[attach_another_file_1]" id="attach_other_files_attach_another_file_1">
+        <label>Attach file</label>
+      </div>
+      <div id="attach_another_file_file_name_1" class="name"></div>
+      <div id="attach_another_file_file_size_1" class="size"></div>
+      <div class="attach-another-file-hr" style="display:none"> <hr> </div>
+      <div id="loader">
+        <div class="overlay"></div>
+      </div>
+    </div>
+    <button type="button" id="add_another_file_btn" class="add-another-file-btn btn btn-link btn-sm" style="display:none">Add another</button>
+  </div>
+
+
+        <div class="form-group canned-questions">
+          <label class="required" for="linkedin">What is your Linkedin Profile URL?</label>
+            <input autocomplete="off" placeholder="What is your Linkedin Profile URL?" class="form-control" maxlength="190" size="190" type="text" name="applicant[linkedin]" id="applicant_linkedin">
+        </div>
+        <div class="form-group canned-questions">
+          <label class="required" for="desired_salary">What are your salary requirements?</label>
+            <div class="checkbox pull-right per-hour-cb">
+              <input autocomplete="off" name="applicant[is_per_hour]" type="hidden" value="0"><label class="control control--checkbox checkbox-small undefined" style="">per hour<input autocomplete="off" checked_value="false" data-label="per hour" type="checkbox" value="1" name="applicant[is_per_hour]" id="applicant_is_per_hour"><div class="control__indicator"></div></label>
+            </div>
+            <input autocomplete="off" placeholder="What are your salary requirements?" class="form-control" maxlength="11" size="11" type="text" value="0.0" name="applicant[desired_salary]" id="applicant_desired_salary">
+        </div>
+        <div class="form-group canned-questions">
+          <label class="required" for="authorize_to_work_us">Are you authorized to work in the United States?</label>
+            <select autocomplete="off" class="form-control chosen-select" data-placeholder="Are you authorized to work in the United States?" data-type="select" name="applicant[authorize_to_work_us]" id="applicant_authorize_to_work_us" style="display: none;"><option value="" label=" "></option>
+<option value="true">Yes</option>
+<option value="false">No</option></select><div class="chosen-container chosen-container-single" title="" id="applicant_authorize_to_work_us_chosen" style="width: 280px;"><a class="chosen-single chosen-default">
+  <span>Are you authorized to work in the United States?</span>
+  <div><b></b></div>
+</a>
+<div class="chosen-drop">
+  <div class="chosen-search">
+    <input class="chosen-search-input" type="text" autocomplete="off">
+  </div>
+  <ul class="chosen-results"></ul>
+</div></div>
+        </div>
+        <div class="form-group canned-questions">
+          <label class="required" for="citizen_employment">Will you now or in the future require sponsorship for employment visa status (e.g. H-1B status)?</label>
+            <select autocomplete="off" class="form-control chosen-select" data-placeholder="Will you now or in the future require sponsorship for employment visa status (e.g. H-1B status)?" data-type="select" name="applicant[citizen_employment]" id="applicant_citizen_employment" style="display: none;"><option value="" label=" "></option>
+<option value="true">Yes</option>
+<option value="false">No</option></select><div class="chosen-container chosen-container-single" title="" id="applicant_citizen_employment_chosen" style="width: 280px;"><a class="chosen-single chosen-default">
+  <span>Will you now or in the future require sponsorship for employment visa status (e.g. H-1B status)?</span>
+  <div><b></b></div>
+</a>
+<div class="chosen-drop">
+  <div class="chosen-search">
+    <input class="chosen-search-input" type="text" autocomplete="off">
+  </div>
+  <ul class="chosen-results"></ul>
+</div></div>
+        </div>
+      <div class="questionnaire-questions">
+    <div class="form-group">
+  <input autocomplete="off" value="yes_no" name="answers[31436][question_type]" class="question-type" type="hidden" id="applicant_question_type">
+  <input autocomplete="off" value="true" class="question-mandatory" type="hidden" name="applicant[mandatory]" id="applicant_mandatory">
+  <label class="required" for="applicant_name">Have you served as the technical lead for an enterprise technology deployment from discovery and solution design through build, testing/UAT, go-live, and stabilization?</label>
+    <div class="radio">
+    <label>
+      <label class="control control--radio radio-small undefined" style="">Yes<input autocomplete="off" type="radio" name="answers[31436][response][]" id="response_yes" value="yes" data-label="Yes"><div class="control__indicator"></div></label>
+    </label>
+  </div>
+  <div class="radio">
+    <label>
+      <label class="control control--radio radio-small undefined" style="">No<input autocomplete="off" type="radio" name="answers[31436][response][]" id="response_no" value="no" data-label="No"><div class="control__indicator"></div></label>
+    </label>
+  </div>
+
+</div>
+
+    <div class="form-group">
+  <input autocomplete="off" value="paragraph" name="answers[31437][question_type]" class="question-type" type="hidden" id="applicant_question_type">
+  <input autocomplete="off" value="true" class="question-mandatory" type="hidden" name="applicant[mandatory]" id="applicant_mandatory">
+  <label class="required" for="applicant_name">Briefly describe a contact center solution you personally architected. What platforms and major technical components were involved?</label>
+  <textarea name="answers[31437][response][]" id="response" class="form-control"></textarea>
+
+</div>
+
+    <div class="form-group">
+  <input autocomplete="off" value="yes_no" name="answers[31438][question_type]" class="question-type" type="hidden" id="applicant_question_type">
+  <input autocomplete="off" value="true" class="question-mandatory" type="hidden" name="applicant[mandatory]" id="applicant_mandatory">
+  <label class="required" for="applicant_name">Do you have hands-on experience designing or implementing conversational AI, LLM/RAG solutions, intelligent virtual agents, agent assist, or agentic workflows?</label>
+    <div class="radio">
+    <label>
+      <label class="control control--radio radio-small undefined" style="">Yes<input autocomplete="off" type="radio" name="answers[31438][response][]" id="response_yes" value="yes" data-label="Yes"><div class="control__indicator"></div></label>
+    </label>
+  </div>
+  <div class="radio">
+    <label>
+      <label class="control control--radio radio-small undefined" style="">No<input autocomplete="off" type="radio" name="answers[31438][response][]" id="response_no" value="no" data-label="No"><div class="control__indicator"></div></label>
+    </label>
+  </div>
+
+</div>
+
+    <div class="form-group">
+  <input autocomplete="off" value="yes_no" name="answers[31439][question_type]" class="question-type" type="hidden" id="applicant_question_type">
+  <input autocomplete="off" value="true" class="question-mandatory" type="hidden" name="applicant[mandatory]" id="applicant_mandatory">
+  <label class="required" for="applicant_name">Have you worked with enterprise customers leading discovery sessions, making architecture decisions, directing engineers, and resolving technical issues?</label>
+    <div class="radio">
+    <label>
+      <label class="control control--radio radio-small undefined" style="">Yes<input autocomplete="off" type="radio" name="answers[31439][response][]" id="response_yes" value="yes" data-label="Yes"><div class="control__indicator"></div></label>
+    </label>
+  </div>
+  <div class="radio">
+    <label>
+      <label class="control control--radio radio-small undefined" style="">No<input autocomplete="off" type="radio" name="answers[31439][response][]" id="response_no" value="no" data-label="No"><div class="control__indicator"></div></label>
+    </label>
+  </div>
+
+</div>
+
+</div>
+
+    <div class="form-group">
+      <input autocomplete="off" type="submit" name="commit" value="Submit Application" id="apply_candidate" class="btn btn-primary col-md-12 col-xs-12" data-questions="{&quot;linkedin&quot;:{&quot;present&quot;:&quot;true&quot;,&quot;required&quot;:&quot;true&quot;},&quot;desired_salary&quot;:{&quot;present&quot;:&quot;true&quot;,&quot;required&quot;:&quot;true&quot;},&quot;authorize_to_work_us&quot;:{&quot;present&quot;:&quot;true&quot;,&quot;required&quot;:&quot;true&quot;},&quot;citizen_employment&quot;:{&quot;present&quot;:&quot;true&quot;,&quot;required&quot;:&quot;true&quot;}}" data-disable-with="Submit Application">
+    </div>
+</form>
+</body></html>
