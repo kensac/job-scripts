@@ -201,7 +201,8 @@ VERIFY_TASK = TaskShape(
 # The model a starter managed board is created on (the admin bootstrap). A
 # board keeps the model it was created on, and an administrator changes it on
 # the board, so this picks only the first one: the model the small structured
-# tasks above run on (api.managed_boards.starter_model).
+# tasks above run on, or their alternates on an instance without its key
+# (api.managed_boards.starter_model).
 MANAGED_BOARD_MODEL = "gpt-6-luna"
 
 
