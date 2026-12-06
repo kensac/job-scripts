@@ -132,6 +132,7 @@ function rec(job_id: number, extra: Partial<Recommendation> = {}) {
     match: 0.99,
     like: null,
     applied_copy: false,
+    filter: null,
     copies: [],
     ...extra,
   } satisfies Recommendation
@@ -145,6 +146,7 @@ function page(
     nodes,
     page_info: { end_cursor: null, has_next_page: false },
     total_count: nodes.length,
+    scope: null,
     model: MODEL,
     training: false,
     ...extra,
