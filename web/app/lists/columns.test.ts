@@ -24,4 +24,16 @@ describe('parseColumnPrefs', () => {
     expect([...prefs.order].sort()).toEqual([...ALL].sort())
     expect(prefs.hidden).toEqual(['comp'])
   })
+
+  it('forgets the Source column a layout saved before it was withdrawn', () => {
+    const prefs = parseColumnPrefs(
+      JSON.stringify({
+        order: ['source', 'title', 'company'],
+        hidden: ['source', 'comp'],
+      }),
+    )
+    expect(prefs.order).not.toContain('source')
+    expect(prefs.order.slice(0, 2)).toEqual(['title', 'company'])
+    expect(prefs.hidden).toEqual(['comp'])
+  })
 })

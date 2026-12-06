@@ -27,7 +27,7 @@ export interface PublicJobCard {
    * MAY NOT HAVE IT YET, not because the contract is unsure.
    *
    * The expanded contract is merged in the API repo and adds `job_id`,
-   * `terms`, `source`, `ats`, `added_at`, `active` and `closed_verdict`.
+   * `terms`, `ats`, `added_at`, `active` and `closed_verdict`.
    * The API serving production was still sending the original six when
    * this was written, and a page that assumes a field it has not seen
    * crashes on the row that lacks it (this one did, on `terms.length`).
@@ -42,7 +42,6 @@ export interface PublicJobCard {
   locations: string[]
   /** Employment terms (internship, full time). */
   terms?: string[]
-  source?: string
   ats?: string
   date_posted: string | null
   /** When the posting entered this list, which is what the list is

@@ -37,7 +37,7 @@ const defaults = (): ColumnPrefs => ({ order: [...ALL], hidden: [] })
  * build has never heard of are dropped.
  */
 export function parseColumnPrefs(raw: string | null | undefined): ColumnPrefs {
-  // Nine keys serialise to well under 300 bytes; anything far past that
+  // Eight keys serialise to well under 300 bytes; anything far past that
   // is not a layout this code wrote.
   if (!raw || raw.length > 1024) return defaults()
   try {
