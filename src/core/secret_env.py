@@ -17,9 +17,9 @@ SSL_CERT_FILE or AWS_SHARED_CREDENTIALS_FILE. tests/test_secret_env.py fails
 when the code reads a variable that looks like a secret and is not listed.
 
 `problems` says why the secrets cannot run a process. core.environment's
-`refuse_unusable`, at process start (api.app's lifespan, api.worker's main),
-stops a process with them, with the command that generates a missing one,
-rather than letting it fail later at the first request that needs it.
+`refuse_unusable`, at process start (api.app's _StartCheck, api.worker's
+main), stops a process with them, with the command that generates a missing
+one, rather than letting it fail later at the first request that needs it.
 """
 
 from __future__ import annotations

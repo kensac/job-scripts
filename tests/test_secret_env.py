@@ -129,3 +129,17 @@ def test_the_worker_refuses_to_start_without_a_key():
     assert result.returncode == 1
     assert "Refusing to start" in result.stderr
     assert "APP_ENCRYPTION_KEY is a placeholder" in result.stderr
+
+
+def test_the_api_refuses_to_start_with_the_refusal_alone():
+    """Through the server the api runs under. The refusal is what it logs,
+    not a traceback around it, and the server exits non-zero rather than
+    serving."""
+    result = _run(
+        "import uvicorn; uvicorn.run('api.app:app', port=0)",
+        {"DATABASE_URL": os.environ["DATABASE_URL"], "APP_ENCRYPTION_KEY": "changeme"},
+    )
+    assert result.returncode != 0
+    assert "Refusing to start:\n- APP_ENCRYPTION_KEY is a placeholder" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert "Application startup complete" not in result.stderr

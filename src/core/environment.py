@@ -19,9 +19,9 @@ secret the _FILE form is renamed and refused with it. For anything else
 NAME_FILE is a different variable, which may well mean a path.
 
 `refuse_unusable` is the one start check: these, and the secrets
-core.secret_env refuses. The api (api.app's lifespan) and the worker
-(api.worker's main), the processes an instance runs, call it before
-anything else reads the database. A command run by hand (alembic, tools/)
+core.secret_env refuses. The api (api.app's _StartCheck, as its lifespan
+starts) and the worker (api.worker's main), the processes an instance runs,
+call it before anything else reads the database. A command run by hand (alembic, tools/)
 applies the renames and skips the check: its person is watching it.
 
 tests/test_environment.py fails when the code still reads a variable listed
