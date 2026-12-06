@@ -135,6 +135,9 @@ logs which are missing.
 
 ### Telemetry and logging
 
+All of it is off unless set. [telemetry.md](telemetry.md) says what an
+instance sends anywhere, and how to turn each destination off.
+
 | Name | Required | Default | Description |
 |---|---|---|---|
 | `JOBTRACKER_LOG_LEVEL` | No | `INFO` | The level a process logs at on stdout. `DEBUG` adds per-item lines. |
