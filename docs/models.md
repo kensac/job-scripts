@@ -11,11 +11,12 @@ Keys in `.env` are the instance's own (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
 `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `XAI_API_KEY`;
 [environment.md](environment.md), "Model providers"). They pay for:
 
-- **The background checks every board depends on**: whether a posting is
-  still open and needs no clearance, and the requirements, pay and
-  locations read from its page. Without a key for one of these, boards stay
-  empty ([self-hosting.md](self-hosting.md), "Running without some
-  services").
+- **The background check every board depends on**: whether a posting is
+  still open (and whether it needs a clearance, which boards use only when
+  the clearance check is on). Without a key for it, boards stay empty
+  ([self-hosting.md](self-hosting.md), "Running without some services").
+  The same keys read pay and locations from a posting's page, and
+  requirements once that extraction is turned on.
 - **Mail classification** for everyone who connects a mailbox.
 - **Each person's own AI work** (their filters, managed boards and
   application drafts), for people the instance chooses to pay for (below).
@@ -54,7 +55,8 @@ the limit's headroom runs low.
 
 To stop all model spending at once, turn on `ai_paused` on the admin config
 page. Board reads and page fetches carry on. Turn it off and the work
-catches up.
+catches up on postings first seen within `ai_resume_backlog_days` (7 by
+default) before the pause ended; older ones are not read.
 
 ## People's own work
 

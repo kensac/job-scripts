@@ -197,8 +197,8 @@ that no board status changed. Nothing infers success from a button click
 alone.
 
 Autofill preferences holds the free-text drafting and automatic page
-advance switches. Filled items shows answer previews and their sources;
-repeated sections still need review on the form. Theme and minimise controls
+advance switches. The "N filled" list shows each answer, searchable and
+editable; repeated sections still need review on the form. Theme and minimise controls
 stay in the header.
 
 ## Server switches
@@ -298,7 +298,8 @@ calls. `localhost` and `127.0.0.1` are for a Job Tracker run on your own
 machine, and `optional_host_permissions` (`http://*/*`) for one served over
 plain http elsewhere, granted only when you pair with it (see Connect it).
 
-`web_accessible_resources` publishes `panel.css` to the shadow root. Every
+`web_accessible_resources` publishes `panel.css` to the shadow root, and
+`worker-check.html`. Every
 match pattern there must have the path `/*` exactly, whatever the content
 script matches: Chrome refuses to load the extension otherwise, with
 "Invalid value for 'web_accessible_resources[0]'. Invalid match pattern."
@@ -325,17 +326,20 @@ deployment does not update it.
   groups and searchable dropdowns), the location search box, and the
   education history widget. Review repeated sections on the form.
 - Greenhouse (`job-boards.greenhouse.io`, `boards.greenhouse.io`, the
-  `.eu` hosts, and the form an employer embeds on its own careers site,
+  `.eu` and `.anz` hosts, and the form an employer embeds on its own careers site,
   which is the same page in an iframe): the fields come from Greenhouse's
   public form API, fetched by the background worker, and are paired with
   the page by id; text, phone, file, checkbox lists, and the react-select
   dropdowns, which open only in a visible tab.
-- Lever (`jobs.lever.co/<company>/<id>/apply`): text, select, radio and
-  checkbox cards, textareas, file.
+- Lever (`jobs.lever.co/<company>/<id>/apply`, and `jobs.eu.lever.co`):
+  text, select, radio and checkbox cards, textareas, file.
+- Workday (`*.myworkdayjobs.com`, `*.myworkdaysite.com`), once you are
+  signed in to the employer's Workday.
 - Every system with a form table under `adapters/tables/` (one file per
   system, named for it): what the table names, from its live public form.
   What each system's form needs beyond that, and how the table meets it, is
-  in the comment that opens its tests, `tests/table-<system>.test.ts`.
+  in the comment that opens its tests, `tests/table-<system>.test.ts`, where
+  it has one.
 
 Forms embedded on an employer's own careers page in an iframe work
 too (Greenhouse's embed is one). An ATS that serves its careers site from
@@ -348,8 +352,8 @@ that reader's content script in the frame. It sends nothing unless a page
 carries a mark. An ATS whose reader lists no marks is still reached only on
 the hosts it names.
 
-The systems above Workable have readers written in code. Workable and every
-system added after it is a form table under `adapters/tables/`, read by
+Ashby, Greenhouse, Lever and Workday have readers written in code. Every
+other system is a form table under `adapters/tables/`, read by
 `adapters/table.js`. A table is written from the system's live public form
 and names only where the reader runs and which control takes which profile
 fact; how a control takes its value (typed, chosen, checked, uploaded,

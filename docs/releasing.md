@@ -3,12 +3,13 @@
 A release is a tag `vX.Y.Z` on a commit of main. Pushing it does three
 things:
 
-- `.github/workflows/build-push-ghcr.yml` builds the image and tags it
-  `vX.Y.Z`; `vX` too when it is the newest release of major X (from v1), and
+- `.github/workflows/build-push-ghcr.yml` builds the api and worker image
+  and the web image (`-web`) and tags both `vX.Y.Z` and `sha-<short>`; `vX` too when it is the newest release of major X (from v1), and
   `latest` when it is the newest release of all and the repository variable
   `LATEST_FOLLOWS_RELEASES` is `true` (the workflow says why that waits). A
-  prerelease (`v1.3.0-rc.1`) gets only its own tag. Every main commit is
-  `sha-<short>` and `edge`.
+  prerelease (`v1.3.0-rc.1`) gets only its own tag and `sha-<short>`. Every
+  main commit is `sha-<short>` and `edge`, and `latest` too until
+  `LATEST_FOLLOWS_RELEASES` is `true`.
 - `.github/workflows/release.yml` drafts the GitHub release with
   `docker-compose.yml` and `example.env` attached, `JOBTRACKER_VERSION`
   pinned to the tag, so an install is those two files and

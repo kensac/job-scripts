@@ -2,8 +2,8 @@
 
 Job Scripts is a product any instance runs; one deployment's domain, identity
 provider objects or people are that deployment's configuration, not values
-in the code (#1836). This scans the tracked files that build and run the
-application for the values one deployment has left in it before, the way
+in the code (#1836). This scans every tracked file, the documentation
+included, for the values one deployment has left in it before, the way
 `tests/test_env_example.py` keeps `example.env` honest.
 
 It also looks in comments, docstrings and test data for the owner's name and
@@ -20,20 +20,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Where the application, its build, its tests and its documentation live.
-SCANNED = (
-    "src",
-    "tools",
-    "scripts",
-    "deploy",
-    "alembic",
-    "extension",
-    "web",
-    "packages",
-    "tests",
-    "docs",
-    "openapi.json",
-)
+# Every tracked file is scanned: the application, its build, its tests, its
+# documentation, the compose file and example.env. These are the exceptions,
+# each the one place a value is meant to be.
+EXEMPT = {
+    # The copyright holder.
+    "LICENSE": None,
+    # The hosted instance the readme sends people to use.
+    "readme.md": re.compile(r"jobs\.kanishksachdev\.com"),
+    # Agent working notes about the maintainer's own deployment.
+    "CLAUDE.md": None,
+}
 # This file names the patterns, so it is the one place they may appear.
 THIS_FILE = Path(__file__).resolve().relative_to(ROOT).as_posix()
 
@@ -49,6 +46,10 @@ PATTERNS = {
         r"(?i)\b(hetzner|optiplex|gcp-vps|jobtracker-db|homelab|tailnet)\b"
     ),
     "where the reference deployment runs": re.compile(r"(?i)\bnuremberg\b"),
+    "the reference deployment's private network or secret store": re.compile(
+        r"(?i)\b(tailscale|infisical)\b|\.ts\.net\b"
+    ),
+    "the reference deployment's other copy of the web app": re.compile(r"(?i)personal-portfolio"),
     # Cloudflare and Vercel are named legitimately (a board's Cloudflare that
     # refuses a client, R2 as an S3 service); what is one deployment's is a
     # claim that this service sits behind or runs on one of them.
@@ -60,7 +61,7 @@ PATTERNS = {
 
 def _tracked() -> list[str]:
     listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", *SCANNED],
+        ["git", "ls-files", "-z"],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -74,10 +75,14 @@ def _literals(path: str) -> list[str]:
         text = (ROOT / path).read_text(encoding="utf-8")
     except UnicodeDecodeError, FileNotFoundError:
         return []
+    if path in EXEMPT and EXEMPT[path] is None:
+        return []
+    allowed = EXEMPT.get(path)
     found = []
     for number, line in enumerate(text.splitlines(), start=1):
+        scanned = allowed.sub("", line) if allowed is not None else line
         for named, pattern in PATTERNS.items():
-            if pattern.search(line):
+            if pattern.search(scanned):
                 found.append(f"{path}:{number}: {named}: {line.strip()}")
     return found
 

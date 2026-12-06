@@ -15,7 +15,7 @@ Docker if you want a local database.
 ```
 uv sync --frozen          # Python and the dev tools, exactly as locked
 source .venv/bin/activate
-make check                # lint, format, types, import contract, em dashes, extension
+make check                # lint, format, types, import contract, em dashes, extension, web, API client
 ```
 
 `make check` is everything CI runs that needs no database, and it must pass
@@ -56,8 +56,9 @@ Never edit `tests/production_profile.json` by hand; see
 - **Schema changes** are alembic migrations generated with
   `make migration m="what changed"`, and additive unless the pull request says
   why not ([docs/agents/migrations.md](docs/agents/migrations.md)).
-- **A new environment variable** goes in `example.env`; a test fails if code
-  reads one that is not there.
+- **A new environment variable** goes in `example.env` and
+  [docs/environment.md](docs/environment.md); a test fails if the code reads
+  one that is not in both.
 - **Route changes** regenerate `openapi.json` with `make schema`.
 - **No em dashes** anywhere in the repository. `make check` fails on one.
 
