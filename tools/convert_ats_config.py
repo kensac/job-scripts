@@ -8,7 +8,8 @@ success paths). The extension build derives one content script per table,
 so a page loads only its own table. An ATS with a hand-written reader
 (extension/adapters/hosts.json) or a form table written here
 (extension/adapters/tables/*.json) is never written as a table, so a rerun
-cannot bring back a table that would run beside it; names after --exclude
+cannot bring back a table that would run beside it; nor is a system whose
+form is another system's (FORM_IS_ELSEWHERE), and names after --exclude
 are skipped as well.
 
 The table is field-first: each selector says which fact it fills. Field
@@ -369,6 +370,13 @@ def convert(ats: dict, name: str) -> dict | None:
 VALUE_MAPS = ("countryAbbreviationsToNames", "stateAbbreviationsToNames")
 
 
+# Systems whose form is another system's, which its own reader fills, so no
+# table of theirs is written: name -> where the form is.
+FORM_IS_ELSEWHERE = {
+    "roblox": "Greenhouse's embedded form (job-boards.greenhouse.io/embed/job_app)",
+}
+
+
 def main(argv: list[str]) -> int:
     source = Path(argv[1])
     rest = argv[2:]
@@ -378,6 +386,7 @@ def main(argv: list[str]) -> int:
         json.loads(path.read_text())["system"]
         for path in (ROOT / "extension" / "adapters" / "tables").glob("*.json")
     }
+    handwritten |= set(FORM_IS_ELSEWHERE)
     wanted = set(rest[: rest.index("--exclude")] if "--exclude" in rest else rest)
     whole = json.loads(source.read_text())
     table = whole["ATS"]

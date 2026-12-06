@@ -76,6 +76,7 @@ const PAGES: [string, string | null, string][] = [
   ["https://armstrongfluidtechnology.bamboohr.com/careers/945", "bamboohr", "bamboohr posting"],
   ["https://ats.rippling.com/rippling/jobs/8abb5fbe-86b0-4fab-a7be-d7c7d15e75d2", "rippling", "rippling posting"],
   ["https://jobs.dayforcehcm.com/en-US/hightower/CANDIDATEPORTAL/jobs/8864", "dayforcehcm", "dayforce posting"],
+  ["https://job-boards.greenhouse.io/embed/job_app?for=roblox&validityToken=x&token=8447875", "greenhouse", "Roblox posting -> Greenhouse's embedded form"],
   ["https://koch.avature.net/en_US/careers/JobDetail/Atlanta-Georgia-Supply-Chain-Rotational-Program/195371", "avature", "avature posting"],
   ["https://starbucks.eightfold.ai/careers/job/481081932056", "eightfold", "eightfold posting"],
   ["https://career4.successfactors.com/sfcareer/jobreqcareer?jobId=131027&company=Hersheys", "successfactors", "successfactors portal posting"],
