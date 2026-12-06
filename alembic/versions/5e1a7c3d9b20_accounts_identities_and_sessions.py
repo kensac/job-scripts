@@ -7,7 +7,7 @@ existing person. The backfill is one INSERT over users (3 rows on production, 20
 idempotent, so a start that died after it can run it again.
 
 Revision ID: 5e1a7c3d9b20
-Revises: c3d9e5f7a812
+Revises: c519499e3609
 Create Date: 2026-12-05 12:00:00.000000
 
 """
@@ -19,7 +19,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "5e1a7c3d9b20"
-down_revision: Union[str, None] = "c3d9e5f7a812"
+down_revision: Union[str, None] = "c519499e3609"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
