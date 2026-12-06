@@ -59,6 +59,7 @@ const data: AdminSpend = {
   spend_cap: {
     enabled: false,
     spent_usd: 0,
+    reserved_usd: 0,
     cap_usd: 0,
     headroom_usd: null,
     used_fraction: null,
