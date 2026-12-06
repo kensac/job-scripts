@@ -225,8 +225,7 @@ table is pinned for the fill, otherwise the bundled table is used. A publish
 package; rollback is a publish of the earlier table. The table arrives as
 base64 chunks of plain JSON; nothing about it is hidden. The Chrome Web
 Store's policy treats such a table as remote logic, so an install from the
-store would run with this route switched off. A converted recipe
-(`adapters/recipes/`) is always the one bundled with the build.
+store would run with this route switched off.
 
 ## What the panel says before it fills
 
@@ -343,8 +342,8 @@ too (Greenhouse's embed is one). An ATS that serves its careers site from
 the employer's own domain (Avature on jobs.siemens.com, Eightfold on
 jobs.northropgrumman.com, JazzHR on careers.<employer>.com) is found by
 the page instead of the host: `runtime/detect.ts` runs on every page no
-reader's pattern covers, looks for the marks a form table lists in `marks`
-(or a recipe in `embeddedPaths`), and on a match the background worker puts
+reader's pattern covers, looks for the marks a form table lists in `marks`,
+and on a match the background worker puts
 that reader's content script in the frame. It sends nothing unless a page
 carries a mark. An ATS whose reader lists no marks is still reached only on
 the hosts it names.
@@ -359,10 +358,11 @@ described in `adapters/table-format.js`, which also checks it: the build
 refuses a table with a problem. Every table's pull request says which public
 postings it was written from and verified on.
 
-The systems whose forms sit behind a sign-in (Oracle Cloud, Amazon, Google,
-Meta, iCIMS, Apple, LinkedIn, Indeed, SEEK, TikTok, ByteDance, Taleo,
-SuccessFactors, Avature, BrassRing, TalNet, GovernmentJobs and UKG Pro)
-cannot be read without an account, so their tables are a
+The systems whose forms cannot be reached (behind a sign-in: Oracle Cloud,
+Amazon, Google, Meta, iCIMS, Apple, LinkedIn, Indeed, SEEK, TikTok,
+ByteDance, Taleo, SuccessFactors, Avature, BrassRing, TalNet,
+GovernmentJobs, UKG Pro, ADP and IBM; behind a one-time code: ADP Workforce
+Now; refused or with no opening: Tesla and Cursor) have tables that are a
 one-time baseline from the earlier extension tables, carried over by
 selector. They hold what the format can say: a control a form names only by
 its words is found with `:has-text("…")`, and a fact answered by one of
@@ -370,10 +370,9 @@ several radios names them as `choices`. Flows the format has no word for
 (sections to expand or save, a step after a fill) did not carry over. A fix
 to one of these tables comes from its live form, as for any other.
 
-Every ATS still under `adapters/recipes/` is filled by `adapters/recipe.js` from
-converted tables that form tables are replacing: fields that know their
-fact, custom questions found by selector, and forms that span pages, advanced page by page up to the one
-that submits. Education and experience sections are filled from the rows on your
+A table names fields that know their fact, custom questions found by
+selector, and the next control of a form that spans pages, advanced page by
+page up to the one that submits. Education and experience sections are filled from the rows on your
 profile, one entry at a time. Consents are filled: the extension relays
 your consent.
 Workday and the other enterprise systems need you signed in first; the
@@ -387,9 +386,9 @@ screen, which is what marks the posting submitted). The public contract is
 factory, never installed on `window`. Shared native-value writes live in
 `adapters/dom.ts`; widget-specific selectors stay with their adapter.
 
-`scripts/entrypoints.mjs` derives one WXT content entry from each form table,
-each recipe and the handwritten host registry. The build includes only that host's table in
+`scripts/entrypoints.mjs` derives one WXT content entry from each form table
+and the handwritten host registry. The build includes only that host's table in
 its content bundle. The generated entries, manifest and output are not source
-files and are not edited or committed. `tools/convert_ats_config.py` produces
-the recipe JSON; `tools/publish_tables.py` publishes the form tables. There is no
+files and are not edited or committed. `tools/publish_tables.py` publishes
+the form tables. There is no
 second global-script adapter runtime or manually maintained manifest.

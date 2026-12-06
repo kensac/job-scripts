@@ -4,30 +4,17 @@
 // (Avature on jobs.siemens.com, Eightfold on jobs.northropgrumman.com,
 // JazzHR on careers.<employer>.com). No match pattern can list those hosts,
 // so this script runs on every page the manifest gives no reader and looks
-// for the marks the ATS's own page carries: the recipe's `embeddedPaths`,
-// the same marks recipe.js uses to choose its table on a host of its own.
-// When one is found it asks the background worker to put that recipe's
+// for the marks the ATS's own page carries: its form table's `marks`, the
+// same marks the table reader checks before it runs on a host of its own.
+// When one is found it asks the background worker to put that table's
 // content script in this frame, which then runs exactly as it would on the
 // ATS's own host. Nothing else happens here: no network, no storage, no
 // message unless a page carries a mark.
 
-// A form table's marks are CSS selectors (`css`); a converted recipe's are
-// XPath (`marks`).
+// A form table's marks are CSS selectors, read as the table reader reads them.
 import { selectAll } from "../adapters/select.js";
 
-export type Detector = { name: string; marks?: string[][]; css?: string[][] };
-
-/** True when every path of any one group finds a node. */
-export function pageCarries(marks: string[][], doc: Document): boolean {
-  return marks.some(group => group.length > 0 && group.every(path => {
-    try {
-      return doc.evaluate(path, doc, null, 7 /* ORDERED_NODE_SNAPSHOT_TYPE */, null).snapshotLength > 0;
-    } catch (_) {
-      // A path this page's XPath engine rejects finds nothing.
-      return false;
-    }
-  }));
-}
+export type Detector = { name: string; css: string[][] };
 
 /** True when every selector of any one group matches, as the table reader matches it. */
 export function pageMatches(groups: string[][], doc: Document): boolean {
@@ -35,7 +22,7 @@ export function pageMatches(groups: string[][], doc: Document): boolean {
 }
 
 export function detectReader(detectors: Detector[], doc: Document): string | null {
-  return detectors.find(d => (d.marks ? pageCarries(d.marks, doc) : false) || (d.css ? pageMatches(d.css, doc) : false))?.name ?? null;
+  return detectors.find(d => pageMatches(d.css, doc))?.name ?? null;
 }
 
 // The marks are page-level (a meta tag, the ATS's script, its form id), so

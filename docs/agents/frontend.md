@@ -213,15 +213,6 @@ table again re-enables its row. This channel is for a developer-mode or
 self-hosted install: the Chrome Web Store's MV3 policy treats a
 behaviour-driving config as remote logic.
 
-**Keep the recipe reader split by domain behavior.** In this repository's
-`extension/adapters/`, `recipe.js` owns
-adapter selection, form flow and the public reader contract.
-`recipe-selectors.js` owns XPath expansion and lookup; `recipe-controls.js`
-owns browser control events; `recipe-values.js` owns profile value and date
-mapping; `recipe-actions.js` owns recipe action execution and option matching;
-`recipe-fields.js` owns question discovery. Keep each adapter instance's
-trace and observed options separate.
-
 ### Updates and resets
 
 Do not infer update semantics from the HTTP verb or a nullable request type.
@@ -370,6 +361,7 @@ with outcomes, not field values. Older extensions without this protocol ignore
 these controls and require a packaged update first.
 
 All selectors, DOM operations, conditions and navigation stay bundled. Never
-serve the current ATS action recipes as remote configuration. New browser
+serve fill steps as remote configuration: a published form table names
+controls and facts, and the bundled reader decides how each is filled. New browser
 operations require a store release; remote answers and feature switches do not
 establish store approval or adapter stability.

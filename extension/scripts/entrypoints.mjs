@@ -1,5 +1,4 @@
 import { readdir, readFile, mkdir, writeFile, unlink } from "node:fs/promises";
-import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { tableProblems } from "../adapters/table-format.js";
@@ -27,11 +26,6 @@ for (const [name, matches] of Object.entries(hosts)) {
     create: "createAdapter",
   }));
 }
-// The recipe files, none once every system reads from a form table: git
-// keeps no empty directory, so an absent one is none.
-const recipeFiles = existsSync(path.join(root, "adapters/recipes"))
-  ? (await readdir(path.join(root, "adapters/recipes"))).filter(f => f.endsWith(".json")).sort()
-  : [];
 // Form tables written here (adapters/tables, format in adapters/table-format.js).
 const tables = [];
 for (const file of (await readdir(path.join(root, "adapters/tables"))).filter(f => f.endsWith(".json")).sort()) {
@@ -46,17 +40,8 @@ for (const file of (await readdir(path.join(root, "adapters/tables"))).filter(f 
     create: "context => createTableAdapter(table, context)",
   }));
 }
-for (const file of recipeFiles) {
-  const config = JSON.parse(await readFile(path.join(root, "adapters/recipes", file), "utf8"));
-  const name = config.name.toLowerCase();
-  if (expected.has(`${name}.content.ts`)) throw new Error(`Duplicate adapter: ${name}`);
-  expected.set(`${name}.content.ts`, content(name, config.matches, {
-    imports: `import { createRecipeAdapter } from "../adapters/recipe.js";\nimport recipe from "../adapters/recipes/${file}";`,
-    create: "context => createRecipeAdapter([recipe], context)",
-  }));
-}
 // The page detector (runtime/detect.ts) runs where no reader's pattern
-// does and looks for the marks a recipe names in `embeddedPaths`. Its table
+// does and looks for the marks a form table names in `marks`. Its list
 // is written beside the adapters so the background worker accepts only
 // those names.
 const detectors = [];
@@ -64,11 +49,6 @@ const covered = Object.values(hosts).flat();
 for (const table of tables) {
   covered.push(...table.pages);
   if (table.marks?.length) detectors.push({ name: table.system, css: table.marks });
-}
-for (const file of recipeFiles) {
-  const config = JSON.parse(await readFile(path.join(root, "adapters/recipes", file), "utf8"));
-  covered.push(...config.matches);
-  if (config.embeddedPaths?.length) detectors.push({ name: config.name.toLowerCase(), marks: config.embeddedPaths });
 }
 await writeFile(path.join(root, "adapters/detectors.generated.json"), JSON.stringify(detectors, null, 2) + "\n");
 expected.set("reader-detector.content.ts", `// Built by scripts/entrypoints.mjs.

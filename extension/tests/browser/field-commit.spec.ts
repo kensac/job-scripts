@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-for (const adapter of ["ashby", "lever", "greenhouse", "recipe"]) {
+for (const adapter of ["ashby", "lever", "greenhouse", "table"]) {
   for (const prefocused of [false, true]) {
     test(`${adapter} commits controlled fields (already focused: ${prefocused})`, async ({ page }) => {
       await page.goto(`/tests/extension/field-commit.html?adapter=${adapter}${prefocused ? "&prefocused=1" : ""}`);

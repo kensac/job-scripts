@@ -3,19 +3,19 @@ import { createRoot } from "react-dom/client";
 import { createAdapter as ashby } from "../../adapters/ashby";
 import { createAdapter as lever } from "../../adapters/lever";
 import { createAdapter as greenhouse } from "../../adapters/greenhouse";
-import { createRecipeAdapter } from "../../adapters/recipe";
+import { createTableAdapter } from "../../adapters/table.js";
 import { Operation } from "../../runtime/operation";
 import { releaseAutomationFocus } from "../../runtime/focus";
 
 const adapterName = new URLSearchParams(location.search).get("adapter") || "ashby";
 const operation = new Operation(() => location.href, () => {});
 const context = { operation, profile: {}, getPublicJson: async () => ({ ok: false }) };
-const adapter = adapterName === "recipe" ? createRecipeAdapter([{
-  name: "Fixture", matches: [`${location.origin}/*`], fields: [
-    { name: "email", fact: "email", variants: [{ paths: ['//*[@id="email"]'] }] },
-    { name: "fullName", fact: "full_name", variants: [{ paths: ['//*[@id="name"]'] }] },
+const adapter = adapterName === "table" ? createTableAdapter({
+  system: "fixture", label: "Fixture", pages: [`${location.origin}/*`], facts: [
+    { fact: "email", control: "#email" },
+    { fact: "full_name", control: "#name" },
   ],
-}], context)! : ({ ashby, lever, greenhouse })[adapterName as "ashby"](context);
+}, context)! : ({ ashby, lever, greenhouse })[adapterName as "ashby"](context);
 
 function Field({ id, type }: { id: string; type: string }) {
   const [value, setValue] = useState("");
