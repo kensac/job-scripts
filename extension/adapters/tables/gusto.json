@@ -1,0 +1,58 @@
+{
+  "system": "gusto",
+  "label": "Gusto",
+  "pages": [
+    "https://jobs.gusto.com/postings/*"
+  ],
+  "form": "form#job-applicant-form",
+  "apply": "a[href$=\"/applicants/new\"]",
+  "facts": [
+    {
+      "fact": "first_name",
+      "control": "input[name=\"job_applicant[first_name]\"]"
+    },
+    {
+      "fact": "middle_name",
+      "control": "input[name=\"job_applicant[middle_name]\"]"
+    },
+    {
+      "fact": "last_name",
+      "control": "input[name=\"job_applicant[last_name]\"]"
+    },
+    {
+      "fact": "email",
+      "control": "input[name=\"job_applicant[email]\"]"
+    },
+    {
+      "fact": "phone",
+      "control": "input[name=\"job_applicant[phone]\"]"
+    },
+    {
+      "fact": "resume",
+      "control": "input[type=\"file\"][name=\"job_applicant[resume]\"]"
+    }
+  ],
+  "questions": [
+    {
+      "box": "div:has(> input[name$=\"[question_type]\"][value=\"text\"])",
+      "label": ":scope > label",
+      "control": "input[name$=\"[text]\"], textarea[name$=\"[text]\"]"
+    },
+    {
+      "box": "div:has(> input[name$=\"[question_type]\"])",
+      "label": ":scope > label",
+      "choices": "input[name$=\"[selected_option_uuids][]\"]:is([type=\"radio\"], [type=\"checkbox\"])"
+    },
+    {
+      "box": "div[data-controller=\"text-length\"]:has(textarea[name=\"job_applicant[additional_information]\"])",
+      "label": ":scope > label",
+      "control": "textarea[name=\"job_applicant[additional_information]\"]"
+    },
+    {
+      "box": "div[data-controller=\"file-upload\"]:has(input[name=\"job_applicant[cover_letter]\"])",
+      "label": "label span",
+      "control": "input[type=\"file\"][name=\"job_applicant[cover_letter]\"]"
+    }
+  ],
+  "submit": "form#job-applicant-form input[type=\"submit\"][name=\"commit\"]"
+}
