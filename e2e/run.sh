@@ -4,10 +4,10 @@
 # stack down with its volumes whatever happened, printing every service's log
 # first when anything failed.
 #
-#   make e2e    (builds the image from the checkout, then runs this)
+#   make e2e    (builds the images from the checkout, then runs this)
 #
-# The image is the one e2e/e2e.env names; this script never builds or pulls
-# it. The project name keeps the stack apart
+# The images are the ones e2e/e2e.env names; this script never builds or pulls
+# them. The project name keeps the stack apart
 # from any other compose project on the machine (E2E_PROJECT changes it).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -38,7 +38,8 @@ service_token=$(openssl rand -hex 32)
   echo "JOBTRACKER_SERVICE_TOKEN=$service_token"
   echo "OPENAI_API_KEY=e2e-$(openssl rand -hex 8)"
 } >"$env_file"
-api_address=$(sed -n 's/^API_PORT=//p' e2e/e2e.env)
+api_port=$(sed -n 's/^API_PORT=//p' e2e/e2e.env)
+web_port=$(sed -n 's/^WEB_PORT=//p' e2e/e2e.env)
 
 "${compose[@]}" up -d --wait --wait-timeout 600
 
@@ -46,10 +47,14 @@ echo "- the worker reaches the model provider it was given"
 "${compose[@]}" exec -T worker python -c \
   "import os, urllib.request; urllib.request.urlopen(os.environ['OPENAI_BASE_URL'] + '/models', timeout=10)"
 
-E2E_API="http://$api_address" E2E_SERVICE_TOKEN="$service_token" python3 e2e/smoke.py
+echo "- the web app serves its sign-up page and the api under /api"
+curl -fsS -o /dev/null "http://127.0.0.1:$web_port/auth/sign-up"
+curl -fsS "http://127.0.0.1:$web_port/api/v1/version" | grep -q '"api_version"'
 
-echo "- the api and the worker are still healthy after the smoke"
-for service in api worker; do
+E2E_API="http://127.0.0.1:$api_port" E2E_SERVICE_TOKEN="$service_token" python3 e2e/smoke.py
+
+echo "- the api, the worker and the web app are still healthy after the smoke"
+for service in api worker web; do
   container=$("${compose[@]}" ps -q "$service")
   health=$(docker inspect -f '{{.State.Health.Status}}' "$container")
   [ "$health" = healthy ] || { echo "$service is $health" >&2; exit 1; }

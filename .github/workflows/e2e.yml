@@ -1,6 +1,6 @@
 name: E2E
 
-# The compose install end to end (e2e/run.sh): the image built from this
+# The compose install end to end (e2e/run.sh): the images built from this
 # commit, run by docker-compose.yml with e2e/compose.yml over it, with the
 # bundled Postgres, a stand-in model provider and a fixture job board, then
 # the smoke checks in e2e/smoke.py. Not a merge queue check: it runs on pull
@@ -45,6 +45,19 @@ jobs:
             type=gha
             type=gha,scope=e2e
           cache-to: type=gha,scope=e2e,mode=max
+
+      # The web app's image, as JOBTRACKER_WEB_IMAGE in e2e/e2e.env names it,
+      # reading the layers build-push-ghcr.yml caches for web/Dockerfile.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: web/Dockerfile
+          load: true
+          tags: job-scripts-e2e-web:local
+          cache-from: |
+            type=gha,scope=web/Dockerfile
+            type=gha,scope=e2e-web
+          cache-to: type=gha,scope=e2e-web,mode=max
 
       # Starts the stack with --wait, runs the smoke checks, prints every
       # service's log on failure and takes the stack down with its volumes.

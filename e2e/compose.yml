@@ -4,7 +4,8 @@
 #
 # The api, the worker, the bundled Postgres and its backups run as the root
 # file defines them, on the image built from the commit under test
-# (JOBTRACKER_IMAGE and JOBTRACKER_VERSION in e2e/e2e.env). Added:
+# (JOBTRACKER_IMAGE and JOBTRACKER_VERSION in e2e/e2e.env), and the web app
+# on the one built from web/ (JOBTRACKER_WEB_IMAGE). Added:
 #   model   an OpenAI-compatible provider (e2e/model.py) the api and worker
 #           reach as OPENAI_BASE_URL, so nothing calls a real provider
 #   boards  nginx serving the fixture job board in e2e/fixtures/
@@ -33,6 +34,9 @@ services:
         condition: service_healthy
       boards:
         condition: service_healthy
+
+  web:
+    pull_policy: never
 
   model:
     image: ${JOBTRACKER_IMAGE}:${JOBTRACKER_VERSION}
