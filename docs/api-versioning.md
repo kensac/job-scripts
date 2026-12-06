@@ -26,7 +26,7 @@ Releases are numbered `MAJOR.MINOR.PATCH` and tagged `vMAJOR.MINOR.PATCH`.
 
 ## What CI checks
 
-Every pull request runs `make api-compat`: it compares the pull request's
+Every pull request runs the check `make api-compat` runs: it compares the pull request's
 `openapi.json` with main's using [oasdiff](https://github.com/oasdiff/oasdiff)'s
 breaking-change rules at error level (`tools/api_compat.py`), and fails on a
 breaking change. Two departures from oasdiff's defaults, both in that file:
@@ -90,8 +90,9 @@ From the release that marks it, every response from the route carries:
 
 The schema marks the operation `deprecated: true`, with `x-sunset` (the same
 day) and `x-replaced-by` (the replacement's path), so a generated client
-flags every call to it. The CI check above fails on removing the route
-before its sunset, and asks for the label on removing it after.
+flags every call to it. The CI check above fails on removing the route,
+before its sunset or after, unless the pull request carries
+`changelog:breaking-change`.
 
 **A deprecated route keeps answering for at least 180 days, and until the
 next major release, whichever is later.** Removing it is a breaking change, so

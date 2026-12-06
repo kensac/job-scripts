@@ -1,7 +1,7 @@
 # Environment reference
 
 Every environment variable the api and the worker read, grouped by area,
-then the ones the compose file reads itself. The processes read their own
+then the web app's, then the ones the compose file reads itself. The processes read their own
 environment and nothing else; with the compose file, `.env` (a copy of
 `example.env`) sets them and [self-hosting.md](self-hosting.md)
 says how to run an instance. Settings an administrator changes while the
@@ -22,8 +22,8 @@ Required.
 
 | Name | Required | Default | Description |
 |---|---|---|---|
-| `DATABASE_URL` | Yes | none | The Postgres connection URL, `postgresql://user:password@host:5432/dbname`. `sslmode` and other parameters in the URL are honoured. The readme's "Database requirements" says what the server must provide; the processes check it at start. |
-| `APP_ENCRYPTION_KEY` | Yes | none | Encrypts the provider keys people save and the Gmail connection's authorization state. Generate it once with `openssl rand -base64 32 \| tr '+/' '-_'` and keep it: a changed key cannot read what the old one encrypted. |
+| `DATABASE_URL` | Yes | none | The Postgres connection URL, `postgresql://user:password@host:5432/dbname`. `sslmode` and other parameters in the URL are honoured. [architecture.md](architecture.md#database-requirements) says what the server must provide; the processes check it at start. |
+| `APP_ENCRYPTION_KEY` | Yes | none | Encrypts the provider keys people save and the Gmail connection's authorization state. Generate it once with `openssl rand -base64 32 \| tr '+/' '-_'` and keep it: a changed key cannot read what the old one encrypted. The api refuses to start without it; a worker without it runs, and leaves the work that decrypts to a worker that holds it. |
 
 ## Optional
 
@@ -186,6 +186,36 @@ Per-host settings. Fleet-wide tunables are on the admin config page.
 | `JOBTRACKER_BATCH_POLL_MINUTES` | No | `1` | Minutes between checks on submitted provider batches. |
 | `JOBTRACKER_BATCH_WAVE_CONCURRENCY` | No | `4` | OpenAI batches one task has queued with the provider at once. |
 
+## The web app
+
+Read by the web container, not by the api or the worker. The compose file
+sets `JOBTRACKER_API_URL`, and passes `JOBTRACKER_PUBLIC_URL` ("Mail and
+Gmail" above), which the web app names in page metadata and in its
+`security.txt`; set the others in a `compose.override.yml`. `PORT` and
+`POSTHOG_HOST` above are read by the web container too: the port it listens
+on (`3000` in its image) and the ingest host of its server error capture.
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `JOBTRACKER_API_URL` | Yes | none (`http://api:8000` in the compose file) | The api as the web container reaches it. The web app proxies `/api/*` there. |
+| `SECURITY_CONTACT` | No | none | Where to report a vulnerability in this instance, a `mailto:` or `https:` URI, several separated by commas, named as the contact in `/.well-known/security.txt`. Unset, that file names the project's advisory form. |
+| `POSTHOG_KEY` | No | none | A PostHog project key for server error capture. Unset, and with no browser key built in, nothing is sent. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | none | An OTLP endpoint for server traces. With neither it nor the next one set, no traces are sent. The exporter reads the other standard `OTEL_*` variables (headers, protocol) itself. |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | No | none | An OTLP endpoint for traces alone, which also turns them on. |
+| `OTEL_SERVICE_NAME` | No | `jobtracker-web` | The service name traces carry. |
+| `OTEL_TRACES_SAMPLER_ARG` | No | `1` | The share of traces sent, 0 to 1. |
+
+These are build arguments of the web image (`web/Dockerfile`), compiled into
+the routes and the browser bundle, so a running container cannot change
+them. The published image sets only `NEXT_PUBLIC_RELEASE`:
+
+| Name | Default | Description |
+|---|---|---|
+| `WEB_BASE_PATH` | none | Serve the app under a path (`/jobs`) instead of the origin's root. [reverse-proxy.md](reverse-proxy.md) says what else it needs. |
+| `NEXT_PUBLIC_POSTHOG_KEY` | none | A PostHog project key for browser analytics ([telemetry.md](telemetry.md), "The web app"). |
+| `NEXT_PUBLIC_POSTHOG_HOST` | none | The browser's ingest host; a path on the same origin, such as `/ingest`, works. |
+| `NEXT_PUBLIC_RELEASE` | `unknown` | The build's name: the image build sets the commit it was built from. |
+
 ## The compose file
 
 Read by `docker compose` from `.env`, not by the api or the worker:
@@ -231,10 +261,15 @@ model each release names.
 
 ## Development
 
-Read only by the Makefile and tests, never by a running instance.
+Read only by the Makefile, tests and a dev server, never by a running
+instance.
 
 | Name | Description |
 |---|---|
 | `PRODUCTION_DATABASE_URL` | Read by the commands that measure a production database (`make profile`). |
 | `TEST_DATABASE_URL` | This checkout's disposable test database. |
 | `JOBTRACKER_DEV_DATABASE_URL` | Where the dev api, dev worker and `make migrate` point; defaults to the test database. |
+| `JOBTRACKER_DEV_SERVICE_TOKEN` | A web app dev server signs in as one person of the generated corpus through the api's proxy headers when this, `JOBTRACKER_DEV_USER_SUB` and `JOBTRACKER_DEV_USER_EMAIL` are set: the api's `JOBTRACKER_SERVICE_TOKEN`. Never in a production build. |
+| `JOBTRACKER_DEV_USER_SUB` | That person's subject. |
+| `JOBTRACKER_DEV_USER_EMAIL` | That person's email. |
+| `JOBTRACKER_DEV_USER_GROUPS` | That person's groups, comma-separated. |

@@ -25,8 +25,8 @@ public interface (see "The api's port" below).
   the exact origin people open, with `https://`, and no trailing slash, for
   example `https://jobs.example.com`. Mail links, the Gmail and sign-in
   callbacks, invites and the extension's pairing all derive from it, and
-  the api refuses a signed-in write whose `Origin` is not this origin (or
-  that lacks the session's CSRF token). A mismatch shows up as signing in
+  the api refuses a signed-in write unless its `Origin` is this origin or
+  it carries the session's CSRF token. A mismatch shows up as signing in
   or saving failing with a 403, `CSRF_REFUSED`.
 - **`JOBTRACKER_API_URL`** on the web container: the api as the web
   container reaches it, `http://api:8000` on the compose network.
@@ -148,9 +148,9 @@ server {
 `proxy_read_timeout` on the events location only has to outlast the gap
 between two writes, which the heartbeat keeps at 15 seconds; the hour is
 headroom. A stream that ends anyway is reopened by the browser on its own.
-The api asks nginx not to buffer the stream (`X-Accel-Buffering: no`), but
-the web app does not pass that header on, so the location turns buffering
-off itself.
+The api asks nginx not to buffer the stream (`X-Accel-Buffering: no`) and
+the web app passes that header on; the location turns buffering off as
+well, so the stream still flows if a proxy between them drops the header.
 
 ## The api's port
 

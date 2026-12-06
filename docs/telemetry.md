@@ -37,7 +37,7 @@ about:
 | A person's filters and managed boards | The posting text and the criteria that person wrote | Removing the filter or board, or `ai_paused` |
 | Mail classification | Each imported message's sender address, subject, date and up to 20,000 characters of its text | The `mail_classification_enabled` setting (admin config page), or importing no mail |
 | Application answers | The question, the posting text, the person's resume and the answer style they wrote | The person's auto-draft preference, or keeping no resume |
-| Embeddings, when an administrator sets an endpoint | Posting text, sent to that endpoint | Leaving `embedding_endpoint` unset |
+| Embeddings, when an administrator sets an embedding model | Posting text, sent to the `embedding_endpoint` url or, without one, to the llama-servers a worker names in `JOBTRACKER_EMBEDDING_URLS` | Leaving the `embedding_endpoint` model unset |
 
 Scheduled work goes through each provider's batch API, live work (a button a
 person presses) through its regular API. Each provider's own terms decide
@@ -53,7 +53,8 @@ a folder that holds only job-search mail keeps the rest from being read.
 ## Integrations you configure
 
 Each of these sends nothing until its settings are present
-([environment.md](environment.md) describes each):
+([environment.md](environment.md) describes the environment variables; the
+admin config page describes its settings):
 
 | Destination | Turned on by | What goes there |
 |---|---|---|
@@ -64,6 +65,7 @@ Each of these sends nothing until its settings are present
 | An S3-compatible store | `JOBTRACKER_S3_*` | Payloads: page text, request snapshots, uploaded resumes |
 | Provider billing APIs | `OPENAI_ADMIN_KEY`, `ANTHROPIC_ADMIN_KEY` | Read-only requests for the organization's costs |
 | Authentik | All four `AUTHENTIK_*` settings | Invitation requests |
+| GitHub's release API | The `update_check` setting on the admin config page, off by default | A request a few times a day for the newest release of Job Scripts, naming no person and no instance |
 | Centrifugo (deprecated) | `CENTRIFUGO_API_URL` | Task and board changes, for a frontend that still subscribes there |
 
 ## Telemetry

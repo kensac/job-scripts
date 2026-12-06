@@ -7,8 +7,10 @@ calls, and where the code for each lives. For running an instance, see
 
 Job Scripts is a multi-user job-application tracker. It pulls job postings
 from hundreds of boards into one shared catalog, asks models which postings
-are still open, which a person can hold without a clearance, and which match
-each person's own filters, then serves each person a board of what is left.
+are still open and which match each person's own filters, then serves each
+person a board of what is left. An instance can also turn on a clearance
+check, which drops postings that need a security clearance or citizenship or
+will not sponsor a visa; it is off by default.
 It also reads their job-search mail to record what they applied to and where
 each application stands, and a browser extension fills application forms
 from their profile.
@@ -22,13 +24,15 @@ extension, and the web app in [web/](../web/) (see
 ### Processes
 
 - **The API** (`uvicorn api.app:app`, [src/api/app.py](../src/api/app.py)) is a
-  FastAPI service. A signed-in request is authenticated one of two ways
+  FastAPI service. A signed-in request is authenticated one of three ways
   ([src/api/auth.py](../src/api/auth.py)): by the `jt_session` cookie of a
-  session the API issued under `/v1/auth`, or, behind an authenticating
-  proxy, by `X-Service-Token` plus the person's identity (`X-User-Sub`,
-  `X-User-Groups`, and `X-User-Email` to provision a new user). The groups
+  session the API issued under `/v1/auth`; by `Authorization: Bearer` with a
+  personal access token, for a device such as the extension; or, behind an
+  authenticating proxy, by `X-Service-Token` plus the person's identity
+  (`X-User-Sub`, `X-User-Groups`, and `X-User-Email` to provision a new
+  user). The groups
   decide who is an administrator (`JOBTRACKER_ADMIN_GROUPS`) and each group's
-  weekly model-token budget. A cookie-authenticated write must come from
+  model-token budget over any seven days. A cookie-authenticated write must come from
   `JOBTRACKER_PUBLIC_URL`'s origin or carry the session's `X-CSRF-Token`.
 - **Workers** (`python -m api.worker`, [src/api/worker.py](../src/api/worker.py))
   run every background job. Any number of them, on any number of hosts, share
@@ -43,7 +47,8 @@ extension, and the web app in [web/](../web/) (see
 - **Postgres** holds everything, including the queue and every setting the
   fleet tunes at run time (the `app_config` table, edited from the admin
   config page). Page text and large payloads go to S3-compatible object
-  storage, referenced from their rows. Both the API and the workers apply
+  storage or a directory (`JOBTRACKER_DATA_DIR`), referenced from their
+  rows. Both the API and the workers apply
   migrations on start.
 
 ### A posting's path to a board
@@ -61,7 +66,9 @@ extension, and the web app in [web/](../web/) (see
    ([src/core/fetching/](../src/core/fetching/)). Ingest calls no model.
 3. **Verification.** The hourly `verify_new` sweep asks a model, through a
    provider batch, whether each new posting is closed and whether it requires
-   a clearance ([src/tasks/verification/](../src/tasks/verification/)). Postings
+   a clearance ([src/tasks/verification/](../src/tasks/verification/)). A
+   board drops a posting for the clearance answer only while the
+   `clearance_check_enabled` setting is on, which it is not by default. Postings
    still open are re-verified on a daily cycle. These verdicts are shared:
    one answer serves every person.
 4. **Boards.** A person subscribes to sources and sets criteria (dates,
@@ -73,12 +80,14 @@ extension, and the web app in [web/](../web/) (see
    and the board routes read that stored set.
 5. **Managed boards** are boards an administrator defines and publishes; the
    fleet runs their filter, and published ones are readable without signing
-   in ([src/api/managed_boards/](../src/api/managed_boards/),
+   in once `public_job_lists_enabled` is turned on, which it is not by default
+   ([src/api/managed_boards/](../src/api/managed_boards/),
    [src/tasks/managed_boards.py](../src/tasks/managed_boards.py)).
-6. **Derivations** extract further facts from a posting's page (pay, job
-   profile, embeddings, locations, requirements), each switchable in
-   `app_config` and run by one shared sweep
-   ([src/tasks/derivations/](../src/tasks/derivations/)).
+6. **Derivations** extract further facts from a posting's page (pay,
+   locations and requirements, the last off until
+   `requirements_extraction_enabled` is turned on), run by one shared sweep
+   ([src/tasks/derivations/](../src/tasks/derivations/)). Embeddings are
+   their own task, `embed_postings`, off until an embedding model is set.
 
 ### The mail pipeline
 
@@ -169,7 +178,7 @@ a production credential.
 ```bash
 git clone https://github.com/kensac/job-scripts && cd job-scripts
 make sync && source .venv/bin/activate   # exactly uv.lock, into .venv
-make check        # the static gates CI runs: lint, format, types, imports, extension
+make check        # the static gates CI runs: lint, format, types, imports, extension, web, API client
 
 # Postgres with pgvector for this checkout. Its name and port derive from the
 # checkout path, so parallel checkouts never share one.

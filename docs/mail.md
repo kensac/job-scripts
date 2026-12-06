@@ -59,9 +59,9 @@ group, the warning is expected: choose Advanced, then continue. An Internal
 app has neither limit.
 
 **Who may connect Gmail.** The `gmail_connect_groups` setting on the admin
-config page lists the groups whose members may. It starts as the
-administrator groups only. Set it to `["*"]` to let everyone connect, or to
-the groups you give people on the admin users page.
+config page lists the groups whose members may. It starts as `["*"]`,
+everyone signed in. Narrow it to the groups you give people on the admin
+users page, for example while the app is in Testing mode.
 
 **If connecting fails**:
 
@@ -70,9 +70,8 @@ the groups you give people on the admin users page.
 - `access_denied`: an External app in Testing, and the person is not on its
   test users list.
 - No Gmail row on the Settings page: the person is not in
-  `gmail_connect_groups`, or `JOBTRACKER_PUBLIC_URL` is unset.
-- `GMAIL_NOT_CONFIGURED`: `GOOGLE_OAUTH_CLIENT_ID` or
-  `GOOGLE_OAUTH_CLIENT_SECRET` is unset.
+  `gmail_connect_groups`, `JOBTRACKER_PUBLIC_URL` is unset, or
+  `GOOGLE_OAUTH_CLIENT_ID` or `GOOGLE_OAUTH_CLIENT_SECRET` is unset.
 
 ## Connecting a mailbox over IMAP
 

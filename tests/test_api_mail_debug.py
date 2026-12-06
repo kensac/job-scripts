@@ -374,8 +374,7 @@ def test_matched_false_is_failures_not_refusals(client, admin_headers, f):
     """A recruiter approach belongs to no application by design, so counting it
     as a matching failure turns correct behaviour into a defect on screen - and
     it is 1,374 rows, which would swamp the real failures in the pile a person
-    goes to when hunting them. Predicted by personal-portfolio-58 from the
-    frontend before it was confirmed here."""
+    goes to when hunting them."""
     uid = f.make_user()
     _msg_with(f, uid, "rejection", "unmatched", "mf-a")
     _msg_with(f, uid, "recruiter_outreach", "not_an_application", "mf-b")
