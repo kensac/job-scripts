@@ -483,7 +483,10 @@ characters in, which the static tier stored over the feed's text on every
 re-check (239 postings on 2026-12-01, #1792); the posting is the row in the
 page's first data block (`ds:0`), and that block is empty for a closed
 posting (6 of 6 gone from the feed, 3 of 3 still in it answered their row),
-which is the resolver's GONE. JazzHR, Jobvite, Pinpoint,
+which is the resolver's GONE. A browser reads the same site, so a Google
+posting the resolver could not read is never fetched as a page: `refresh_page`
+records a failed fetch, which waits and gives up like any other, and the
+posting keeps the feed's text (#1913). JazzHR, Jobvite, Pinpoint,
 Teamtailor, PageUp and Recruitee carry it whole and have no resolver. Workday,
 SmartRecruiters, Oracle Recruiting, Workable, Rippling and Apple list without the text,
 so their postings get it from the matching resolver, one call each, when a
@@ -530,7 +533,9 @@ a shell that clears the static gate: on 2026-10-05 the static tier returned
 title and the site's theme JSON with no part of the description, and a removed
 posting's page is the same shell. So a posting with an Eightfold source, or
 on eightfold.ai, whose resolver did not answer skips the static tier and goes
-to the browser.
+to the browser. On eightfold.ai that holds for any page under `/careers/job/`,
+including `/careers/job/private?pid=<id>`, which a tenant's listing links and
+no resolver reads (`Eightfold.serves_shell`).
 
 **A board whose page is a shell gets a resolver, because the static tier
 cannot tell a shell from a posting.** The static tier accepts any page whose

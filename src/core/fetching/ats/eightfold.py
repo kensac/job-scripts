@@ -56,6 +56,17 @@ class Eightfold(AtsResolver):
             and self._JOB.match(parsed.path) is not None
         )
 
+    def serves_shell(self, url: str) -> bool:
+        """Whether url is a posting page on Eightfold's own host, which a
+        fetch without a browser reads as the shell, in any of its forms. A
+        tenant's listing also links /careers/job/private?pid=<id>, which no
+        detail endpoint here reads: Estee Lauder's linked 16 postings so, and
+        13 of their pages were stored as the shell (2026-11-19)."""
+        parsed = urlparse(url)
+        return (parsed.hostname or "").lower().endswith(".eightfold.ai") and (
+            parsed.path.startswith("/careers/job/")
+        )
+
     def fetch(self, url: str) -> AtsResult:
         """A posting on Eightfold's own host, read from it."""
         if not self.matches(url):
