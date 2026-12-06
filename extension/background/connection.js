@@ -1,4 +1,4 @@
-import { bridgedByManifest, connection, instanceHeaders, instanceUrl, originPattern, validToken } from "./instance.js";
+import { API_ROOTS, bridgedByManifest, connection, instanceHeaders, instanceUrl, originPattern, validToken } from "./instance.js";
 
 // Pairing the extension with a Job Tracker.
 //
@@ -18,6 +18,10 @@ import { bridgedByManifest, connection, instanceHeaders, instanceUrl, originPatt
 // The same page takes a URL and a pasted token, for an instance whose setup
 // page the bridge cannot reach, and the custom headers an instance behind an
 // authenticating proxy needs. It never asks for a password.
+//
+// Before storing anything, pairing asks the instance whether it accepts the
+// token, and so learns where it serves the API: the web app's `/api/v1/`,
+// or `/v1/` on an API the person pointed at directly (instance.js).
 //
 // Host permission for the instance's host is requested by that page at
 // runtime (the click is the gesture Chrome needs), and checked here before
@@ -53,16 +57,32 @@ export function createConnection(deps) {
     }
   }
 
-  // Whether the instance accepts this connection: true, false when it refused
-  // it, null when it could not say (unreachable, an outage).
-  async function accepted(conn) {
+  // The instance's answer to the token probe, or null when there was none:
+  // unreachable, a DNS failure, or a header value fetch would not send.
+  async function probe(conn) {
     try {
-      const res = await deps.call({ path: "user/settings" }, conn);
-      return res.ok ? true : res.reconnect || res.signin ? false : null;
+      return await deps.call({ path: "user/settings" }, conn);
     } catch (_) {
-      // Unreachable, a DNS failure, or a header value fetch would not send.
       return null;
     }
+  }
+
+  // Whether an answer accepts the connection: true, false when it refused
+  // it, null when it could not say (unreachable, an outage).
+  const verdict = (res) => (!res ? null : res.ok ? true : res.reconnect || res.signin ? false : null);
+
+  const accepted = async (conn) => verdict(await probe(conn));
+
+  // Where the instance serves its API, and whether it accepts the token
+  // there. The web app's root is tried first; a 404 there means nothing is
+  // routed at that path, as on an API served directly, so the API's own root
+  // is tried next. Any other answer settles it at the root that gave it.
+  async function locate(conn) {
+    for (const api of API_ROOTS) {
+      const res = await probe({ ...conn, api });
+      if (res?.status !== 404) return { api, verdict: verdict(res) };
+    }
+    return { api: null, verdict: null };
   }
 
   async function status(url) {
@@ -134,14 +154,15 @@ export function createConnection(deps) {
     if (!(await deps.permissions.contains({ origins: [originPattern(conn.url)] }))) {
       return { ok: false, error: `Chrome has not allowed the extension to reach ${host}.` };
     }
-    const verdict = await accepted(conn);
-    if (verdict === false) return { ok: false, error: `${host} refused this access token. Create a new one on its Set up the extension page.` };
-    if (verdict === null) return { ok: false, error: `Could not reach Job Tracker at ${conn.url}. Check the address and any headers it needs.` };
+    const found = await locate(conn);
+    if (found.verdict === false) return { ok: false, error: `${host} refused this access token. Create a new one on its Set up the extension page.` };
+    if (found.verdict === null) return { ok: false, error: `Could not reach Job Tracker at ${conn.url}. Check the address and any headers it needs.` };
+    const paired = { ...conn, api: found.api };
     const previous = await deps.instances.current();
     await deps.beforeSwitch(previous);
-    await deps.instances.pair(conn);
+    await deps.instances.pair(paired);
     await registerBridge(conn.url);
-    await deps.afterSwitch(conn);
+    await deps.afterSwitch(paired);
     await notify([previous?.url, conn.url]).catch(() => {});
     return { ok: true, url: conn.url };
   }

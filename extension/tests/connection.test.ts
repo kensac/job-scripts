@@ -1,14 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { InstanceStore } from "../background/instance.js";
+import { DIRECT_API, InstanceStore, WEB_APP_API } from "../background/instance.js";
 import { BRIDGE_ID, BRIDGE_SCRIPT, createConnection } from "../background/connection.js";
 
 const EXT = "chrome-extension://abc/";
 const TOKEN = "aaaaaaaaaaaaaaaaaaaaaaaa";
-type Conn = { url: string; token: string | null; headers: Record<string, string> };
+type Conn = { url: string; token: string | null; headers: Record<string, string>; api: string };
 
 // Chrome's answer for a host: every https host is in the manifest; others only when granted.
-function harness({ preset = "", granted = [] as string[], accepts = (_c: Conn) => true as boolean | null | "throw", closed = [] as number[] } = {}) {
+// `serves` is the API root the instance routes; any other answers 404.
+function harness({ preset = "", granted = [] as string[], accepts = (_c: Conn) => true as boolean | null | "throw", closed = [] as number[], serves = WEB_APP_API as string | null } = {}) {
   const local: Record<string, unknown> = {};
   const session: Record<string, unknown> = {};
   const store = (data: Record<string, unknown>) => ({
@@ -28,6 +29,7 @@ function harness({ preset = "", granted = [] as string[], accepts = (_c: Conn) =
       log.push(["call", msg.path, conn]);
       const verdict = accepts(conn);
       if (verdict === "throw") throw new TypeError("Failed to fetch");
+      if (conn.api !== serves) return { ok: false, status: 404, error: "not JSON (text/html)" };
       return verdict === true ? { ok: true, json: {} } : verdict === false ? { ok: false, status: 401, reconnect: `${conn.url}/extension` } : { ok: false, status: 502 };
     },
     permissions: { contains: async ({ origins }: { origins: string[] }) => origins.every((o) => o.startsWith("https://") || granted.includes(o)) },
@@ -123,7 +125,7 @@ test("confirming checks the token with the instance, stores it with the headers,
   log.length = 0;
   const got = await handle({ kind: "instance", action: "confirm", id: "id1", headers: [["CF-Access-Client-Id", "id.access"]] }, extensionPage);
   assert.deepEqual(got, { ok: true, url: "https://tracker.example/app" });
-  const paired = { url: "https://tracker.example/app", token: TOKEN, headers: { "CF-Access-Client-Id": "id.access" } };
+  const paired = { url: "https://tracker.example/app", token: TOKEN, headers: { "CF-Access-Client-Id": "id.access" }, api: WEB_APP_API };
   assert.deepEqual(await instances.current(), paired);
   assert.equal(registered.size, 0, "the manifest bridge already covers https");
   assert.deepEqual(session, {});
@@ -220,4 +222,44 @@ test("disconnecting addresses waiting reports to the instance they were captured
   await handle({ kind: "instance", action: "forget" }, extensionPage);
   assert.deepEqual(log[0], ["before", "https://tracker.example"]);
   assert.deepEqual(log[1], ["after", "https://preset.example"]);
+});
+
+const connect = (url: string) => ({ kind: "instance", action: "connect", url, token: TOKEN, headers: {} });
+const probed = (log: unknown[][]) => log.filter((e) => e[0] === "call").map((e) => (e[2] as Conn).api);
+
+test("an API served directly answers at /v1/ once the web app's /api/v1/ 404s, and that root is stored", async () => {
+  const { handle, instances, log } = harness({ serves: DIRECT_API, granted: ["http://192.168.1.20/*"] });
+  assert.deepEqual(await handle(connect("http://192.168.1.20:8611"), extensionPage), { ok: true, url: "http://192.168.1.20:8611" });
+  assert.deepEqual(probed(log), [WEB_APP_API, DIRECT_API], "the web app's root first, then the API's own");
+  assert.deepEqual(await instances.current(), { url: "http://192.168.1.20:8611", token: TOKEN, headers: {}, api: DIRECT_API });
+  // Later calls, the status probe among them, go to the stored root alone.
+  log.length = 0;
+  const got = await handle(status("http://192.168.1.20:8611"), page("http://192.168.1.20:8611/extension"));
+  assert.equal(got.signedIn, true);
+  assert.deepEqual(probed(log), [DIRECT_API]);
+});
+
+test("a web app that answers at /api/v1/ is stored there without trying the API's root", async () => {
+  const { handle, instances, log } = harness();
+  assert.equal((await handle(connect("https://tracker.example"), extensionPage)).ok, true);
+  assert.deepEqual(probed(log), [WEB_APP_API]);
+  assert.equal((await instances.current())?.api, WEB_APP_API);
+});
+
+test("only a 404 moves the probe on: a refusal or an outage at /api/v1/ settles it there", async () => {
+  for (const [verdict, error] of [[false, /refused this access token/], [null, /Could not reach/], ["throw", /Could not reach/]] as const) {
+    const { handle, instances, log } = harness({ accepts: () => verdict });
+    const got = await handle(connect("https://tracker.example"), extensionPage);
+    assert.match(got.error!, error);
+    assert.deepEqual(probed(log), [WEB_APP_API]);
+    assert.equal(await instances.current(), null);
+  }
+});
+
+test("an address where neither root is routed cannot be reached, and nothing is stored", async () => {
+  const { handle, instances, log } = harness({ serves: null });
+  const got = await handle(connect("https://tracker.example"), extensionPage);
+  assert.match(got.error!, /Could not reach Job Tracker at https:\/\/tracker.example/);
+  assert.deepEqual(probed(log), [WEB_APP_API, DIRECT_API]);
+  assert.equal(await instances.current(), null);
 });

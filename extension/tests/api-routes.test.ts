@@ -3,22 +3,24 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { apiRoot, extensionRoute } from "../background/instance.js";
+import { API_ROOTS, DIRECT_API, WEB_APP_API, apiRoot, extensionRoute } from "../background/instance.js";
 
-// Every path the extension asks for has to land on a route the API serves.
-// The extension addresses the web app: `<url>/api/<path>` there forwards
-// unchanged to the API's `/<path>` (web/app/api/[...path]/route.ts), and
-// the API's routes are the paths in openapi.json.
+// Every path the extension asks for has to land on a route the API serves,
+// at either root an instance can serve it from. At the web app,
+// `<url>/api/<path>` forwards unchanged to the API's `/<path>`
+// (web/app/api/[...path]/route.ts); an API addressed directly is `<url>`
+// itself. The API's routes are the paths in openapi.json.
 
 const ROOT = join(import.meta.dirname, "..", "..");
 const EXTENSION = join(ROOT, "extension");
 const ROUTES = Object.keys(JSON.parse(readFileSync(join(ROOT, "openapi.json"), "utf8")).paths);
 const INSTANCE = "https://tracker.example/app";
+const AT = { [WEB_APP_API]: "the web app", [DIRECT_API]: "the API itself" } as Record<string, string>;
 
-/** What the web app's proxy sends to the API for a URL under the instance. */
-function forwarded(url: string): string {
-  const prefix = `${INSTANCE}/api/`;
-  assert.ok(url.startsWith(prefix), `${url} is not under the web app's /api/`);
+/** The path the API sees for a URL under the instance, as served at an API root. */
+function forwarded(url: string, api: string): string {
+  const prefix = api === WEB_APP_API ? `${INSTANCE}/api/` : `${INSTANCE}/`;
+  assert.ok(url.startsWith(prefix), `${url} is not under ${prefix}`);
   return `/${url.slice(prefix.length).split("?")[0]}`;
 }
 
@@ -51,22 +53,30 @@ function sourcePaths(): Map<string, string> {
   return found;
 }
 
-test("every API path in the extension's source reaches an API route through the web app", () => {
+test("every API path in the extension's source reaches an API route at either root", () => {
   const paths = sourcePaths();
   assert.ok(paths.has("user/settings"), "the pairing probe is among the paths found");
   assert.ok(paths.size >= 10, `found only ${paths.size} paths`);
-  for (const [path, file] of paths) {
-    const target = forwarded(apiRoot(INSTANCE) + path);
-    assert.ok(route(target), `${file}: ${path} goes to ${target}, which the API does not serve`);
+  assert.deepEqual(Object.keys(AT), API_ROOTS);
+  for (const api of API_ROOTS) {
+    const conn = { url: INSTANCE, api };
+    for (const [path, file] of paths) {
+      const target = forwarded(apiRoot(conn) + path, api);
+      assert.ok(route(target), `${file}: ${path} through ${AT[api]} goes to ${target}, which the API does not serve`);
+    }
   }
 });
 
-test("the pairing probe, the report chunks, and the public switches and tables reach their routes", () => {
-  assert.equal(route(forwarded(apiRoot(INSTANCE) + "user/settings")), "/v1/user/settings");
-  assert.equal(route(forwarded(apiRoot(INSTANCE) + "user/apply/report-uploads/abc/chunks/0")),
-    "/v1/user/apply/report-uploads/{upload_id}/chunks/{chunk_index}");
-  assert.equal(route(forwarded(apiRoot(INSTANCE) + "user/apply/report-uploads/abc/complete")),
-    "/v1/user/apply/report-uploads/{upload_id}/complete");
-  assert.equal(route(forwarded(extensionRoute(INSTANCE, "config"))), "/v1/extension/config");
-  assert.equal(route(forwarded(extensionRoute(INSTANCE, "table"))), "/v1/extension/table");
+test("the pairing probe, the report chunks, and the public switches and tables reach their routes at either root", () => {
+  for (const api of API_ROOTS) {
+    const conn = { url: INSTANCE, api };
+    const at = (url: string) => route(forwarded(url, api));
+    assert.equal(at(apiRoot(conn) + "user/settings"), "/v1/user/settings", api);
+    assert.equal(at(apiRoot(conn) + "user/apply/report-uploads/abc/chunks/0"),
+      "/v1/user/apply/report-uploads/{upload_id}/chunks/{chunk_index}", api);
+    assert.equal(at(apiRoot(conn) + "user/apply/report-uploads/abc/complete"),
+      "/v1/user/apply/report-uploads/{upload_id}/complete", api);
+    assert.equal(at(extensionRoute(conn, "config")), "/v1/extension/config", api);
+    assert.equal(at(extensionRoute(conn, "table")), "/v1/extension/table", api);
+  }
 });

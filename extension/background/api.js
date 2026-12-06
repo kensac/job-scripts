@@ -28,7 +28,7 @@ export const isApiCall = (msg) => !!msg && msg.kind === undefined && typeof msg.
 export async function call({ path, method = "GET", body = undefined }, conn) {
   if (!conn) return UNCONNECTED;
   const binary = body instanceof Uint8Array;
-  const res = await fetch(apiRoot(conn.url) + path, requestInit(conn, {
+  const res = await fetch(apiRoot(conn) + path, requestInit(conn, {
     method,
     headers: body ? { "content-type": binary ? "application/octet-stream" : "application/json" } : {},
     body: binary ? body : body ? JSON.stringify(body) : undefined,
@@ -58,7 +58,7 @@ export function callRecorded(msg, url, conn) {
 
 /** A resume PDF, as bytes the content script can turn back into a File. */
 export async function fetchPdf(path, conn) {
-  const res = await fetch(apiRoot(conn.url) + path, requestInit(conn, { redirect: "manual" }));
+  const res = await fetch(apiRoot(conn) + path, requestInit(conn, { redirect: "manual" }));
   if (!res.ok || !(res.headers.get("content-type") || "").includes("pdf")) {
     return { ok: false, status: res.status };
   }
@@ -71,4 +71,4 @@ export async function fetchPdf(path, conn) {
 }
 
 /** Where a public extension route (config, table) is read, and how. policy.js fetches it. */
-export const publicRoute = (conn, name) => ({ url: extensionRoute(conn.url, name), init: requestInit(conn) });
+export const publicRoute = (conn, name) => ({ url: extensionRoute(conn, name), init: requestInit(conn) });
