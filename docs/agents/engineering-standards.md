@@ -9,7 +9,7 @@ Keep OAuth consent state and authorization URL construction in
 provider request and persist a rejected grant before raising. Routes and
 workers continue to import the public OAuth API from `api.oauth`.
 When moving or renaming an environment reader, keep
-`tests/test_env_example.py` able to discover its reads so `.env.example`
+`tests/test_env_example.py` able to discover its reads so `example.env`
 stays checked in both directions.
 
 Every module logs through `logging.getLogger(__name__)`

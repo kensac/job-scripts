@@ -204,15 +204,18 @@ named like a disposable one.
 
 ## Environment
 
-`.env.example` lists every variable the code reads, and
+[example.env](example.env) lists every variable the code reads, and the
+ones [docker-compose.yml](docker-compose.yml) reads itself, and
 [docs/environment.md](docs/environment.md) describes each: whether it is
-required, its default, and what it does.
+required, its default, and what it does. The first sections of example.env
+are what the compose file passes to the api and the worker; the rest are
+read by the code but must be given some other way, such as a
+`compose.override.yml`.
 
-- The API and the worker read their process environment only. Nothing loads
-  `.env` into them. In a deployment, [docker-compose.yml](docker-compose.yml) sets
-  `DATABASE_URL`, `JOBTRACKER_SERVICE_TOKEN`, `APP_ENCRYPTION_KEY`,
-  `OPENAI_API_KEY` and the rest. Locally the Makefile's dev targets set
-  `DATABASE_URL`.
+- The API and the worker read their process environment only. With the
+  compose file, `docker compose` reads `.env` (a copy of example.env) and
+  passes the settings it names to them; the processes never read `.env`
+  themselves. Locally the Makefile's dev targets set `DATABASE_URL`.
 - Production's DSN is never `DATABASE_URL`. See
   [docs/agents/reading-production.md](docs/agents/reading-production.md).
 - Sources, source groups, filters and fleet-wide tunables (cycle cadence,

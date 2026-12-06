@@ -1,5 +1,6 @@
-"""docs/environment.md describes exactly the variables `.env.example` lists,
-which tests/test_env_example.py holds to what the code reads. The page is
+"""docs/environment.md describes exactly the variables `example.env` lists,
+which tests/test_env_example.py holds to what the code and the compose file
+read. The page is
 written by hand, because a default's meaning and the area a variable belongs
 to are not in the code; this keeps it from drifting from the list."""
 

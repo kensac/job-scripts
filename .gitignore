@@ -134,12 +134,12 @@ celerybeat.pid
 # stage it: that happened, and only the gitleaks pre-commit hook stopped three
 # live OpenAI keys from being committed.
 #
-# One exception, .env.example, which holds names and no values.
-# .env.template used to be one too, and it drifted: it named three variables
-# the application does not read from the environment at all. The example is
-# kept in step by tests/test_env_example.py instead of by memory.
+# The example of it is example.env, which this does not match and which
+# holds names and no values. .env.template used to be one too, and it
+# drifted: it named three variables the application does not read from the
+# environment at all. The example is kept in step by tests/test_env_example.py
+# instead of by memory.
 .env.*
-!.env.example
 .venv
 env/
 venv/
