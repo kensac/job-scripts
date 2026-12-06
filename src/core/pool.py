@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import atexit
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
+import psycopg
 from psycopg import Connection
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
@@ -70,6 +71,35 @@ def connection() -> Iterator[Connection[dict[str, Any]]]:
             yield conn
 
 
+def is_stale_plan(exc: BaseException) -> bool:
+    """A prepared statement whose result columns changed under it.
+
+    psycopg prepares a statement on a connection once it has run
+    prepare_threshold (5) times. A migration that adds a column to a table
+    such a statement reads with `*` then makes every later run of it fail
+    with this error (SQLSTATE 0A000). On 2026-12-06 one roll added three
+    columns to sources, and a worker started before the migration failed
+    253 pulls in 50 seconds on `SELECT * FROM sources`, until it restarted.
+    0A000 also covers features Postgres lacks, which are real defects, so the
+    message is matched as well as the type."""
+    return isinstance(exc, psycopg.errors.FeatureNotSupported) and (
+        "cached plan must not change result type" in str(exc)
+    )
+
+
+def _forget_prepared(conn: Connection[dict[str, Any]]) -> None:
+    """Drop every statement this connection prepared, on the server and in
+    psycopg's cache: psycopg reads a DEALLOCATE ALL it runs and clears its own
+    names, so the next run of each statement plans afresh.
+
+    Only for a connection in autocommit. In a transaction the error has
+    aborted it, and the rollback that follows clears the same state (psycopg
+    does that on every rollback). In autocommit nothing does: psycopg keeps
+    the stale name, and the same statement fails on that connection for as
+    long as the connection lives, which is what held the 253 pulls."""
+    conn.execute("DEALLOCATE ALL")
+
+
 @contextmanager
 def statement() -> Iterator[Connection[dict[str, Any]]]:
     """A connection for exactly one statement: the open transaction's when
@@ -93,9 +123,36 @@ def statement() -> Iterator[Connection[dict[str, Any]]]:
         conn.autocommit = True
         try:
             yield conn
+        except psycopg.errors.FeatureNotSupported as exc:
+            # The caller's statement cannot be rerun from here; the
+            # connection is healed so the next one on it succeeds.
+            if is_stale_plan(exc) and not conn.closed:
+                _forget_prepared(conn)
+            raise
         finally:
             if not conn.closed:
                 conn.autocommit = False
+
+
+def run_statement[T](work: Callable[[Connection[dict[str, Any]]], T]) -> T:
+    """`work` run on statement()'s connection, run once more on the same
+    connection when it fails on a stale prepared statement (is_stale_plan).
+
+    `work` must be one statement and reading its result, so running it again
+    is the same as running it once: the failed run did nothing, because the
+    error is raised before the statement executes. In the open transaction()
+    it is not retried. The error has aborted the transaction, so only
+    rerunning the whole unit of work from its start would be correct; the
+    worker does that by requeuing the task (api.worker_lifecycle.execution)."""
+    retry = _transaction_connection.get() is None
+    with statement() as conn:
+        try:
+            return work(conn)
+        except psycopg.errors.FeatureNotSupported as exc:
+            if not (retry and is_stale_plan(exc)) or conn.closed:
+                raise
+        _forget_prepared(conn)
+        return work(conn)
 
 
 @contextmanager
