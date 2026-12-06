@@ -81,8 +81,57 @@ def test_an_unknown_person_is_404(client):
     assert resp.status_code == 404
 
 
+def _follow_identity_provider() -> None:
+    db.execute(
+        "INSERT INTO app_config (key, value) "
+        "VALUES ('groups_follow_identity_provider', 'true'::jsonb) "
+        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+    )
+
+
+def test_the_proxy_header_gives_a_new_account_its_groups(client):
+    _signed_up("owner@example.test")
+    proxied = auth_headers("proxied-sub", "proxied@example.test", ["internal-testers", "staff"])
+    me = client.get("/v1/auth/session", headers=proxied).json()["user"]
+    assert sorted(me["groups"]) == ["internal-testers", "staff"]
+
+
+def test_the_proxy_header_leaves_an_administrators_edit(client):
+    owner, owner_csrf = _signed_up("owner@example.test")
+    proxied = auth_headers("proxied-sub", "proxied@example.test", ["internal-testers"])
+    assert client.get("/v1/auth/session", headers=proxied).status_code == 200
+    resp = owner.put(
+        f"/v1/admin/users/{_user_id('proxied@example.test')}/groups",
+        json={"groups": ["family"]},
+        headers=owner_csrf,
+    )
+    assert resp.json() == {"groups": ["family"], "overwritten_by": []}
+    me = client.get("/v1/auth/session", headers=proxied).json()["user"]
+    assert me["groups"] == ["family"]
+    # Nor does the header make anyone an administrator after creation.
+    promoted = auth_headers(
+        "proxied-sub", "proxied@example.test", [admin_groups.GRANTED_ADMIN_GROUP]
+    )
+    assert client.get("/v1/auth/session", headers=promoted).json()["user"]["is_admin"] is False
+
+
+def test_with_groups_following_the_proxy_its_header_replaces_them(client):
+    """The proxy is the deployment's own and holds the service token, so with
+    groups following it, its admin groups are trusted as sent."""
+    _signed_up("owner@example.test")
+    _follow_identity_provider()
+    proxied = auth_headers("proxied-sub", "proxied@example.test", ["internal-testers"])
+    assert client.get("/v1/auth/session", headers=proxied).status_code == 200
+    promoted = auth_headers(
+        "proxied-sub", "proxied@example.test", [admin_groups.GRANTED_ADMIN_GROUP]
+    )
+    me = client.get("/v1/auth/session", headers=promoted).json()["user"]
+    assert me["groups"] == [admin_groups.GRANTED_ADMIN_GROUP] and me["is_admin"] is True
+
+
 def test_the_answer_says_the_proxy_will_replace_a_proxied_persons_groups(client):
     owner, owner_csrf = _signed_up("owner@example.test")
+    _follow_identity_provider()
     proxied = auth_headers("proxied-sub", "proxied@example.test", ["internal-testers"])
     assert client.get("/v1/auth/session", headers=proxied).status_code == 200
     resp = owner.put(

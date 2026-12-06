@@ -20089,7 +20089,7 @@
     "/v1/admin/users/{user_id}/groups": {
       "put": {
         "summary": "Put User Groups",
-        "description": "Set the groups stored for a person, which decide administration,\nbudgets and board access for their sessions and access tokens. Where an\nidentity provider owns them the edit lasts until it speaks again; the\nanswer's `overwritten_by` says whether one does. This edit cannot demote\nthe last person stored as an administrator; a proxy or provider removing\nadmin groups at sign-in is the identity provider's decision and is not\nchecked here.",
+        "description": "Set the groups stored for a person, which decide administration,\nbudgets and board access for their sessions and access tokens. The edit\nstands unless `groups_follow_identity_provider` is on, when an identity\nprovider that sends groups replaces it at its next word; the answer's\n`overwritten_by` says whether one will. This edit cannot demote\nthe last person stored as an administrator; a proxy or provider removing\nadmin groups at sign-in is the identity provider's decision and is not\nchecked here.",
         "operationId": "put_user_groups_v1_admin_users__user_id__groups_put",
         "parameters": [
           {
@@ -66514,7 +66514,7 @@
           "overwritten_by"
         ],
         "title": "StoredGroups",
-        "description": "`overwritten_by` names what will replace this edit, when anything\nwill: `proxy`, the trusted proxy's `X-User-Groups` at the person's next\nproxied request; or a provider id, whose groups claim replaces them at\nthe next sign-in through it (admin groups only when that provider maps an\n`ADMIN_GROUP`). Empty: the edit stands."
+        "description": "`overwritten_by` names what will replace this edit, when anything\nwill, which is only while `groups_follow_identity_provider` is on:\n`proxy`, the trusted proxy's `X-User-Groups` at the person's next proxied\nrequest; or a provider id, whose groups claim replaces them at the next\nsign-in through it (admin groups only when that provider maps an\n`ADMIN_GROUP`). Empty: the edit stands."
       },
       "StreamTicket": {
         "properties": {

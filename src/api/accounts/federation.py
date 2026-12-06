@@ -15,12 +15,15 @@ An email address never decides any of these.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Literal
 
 from api import admin_groups, auth, db
 from api.accounts import users as accounts
 from api.accounts.oidc import Claims, Provider
+
+logger = logging.getLogger(__name__)
 
 # Every code a sign-in through a provider sends the person back to the
 # sign-in page with, as `?error=` (api.routers.auth_routes.oidc). The web app
@@ -51,23 +54,51 @@ class SignedIn:
     created: bool
 
 
-def _groups(provider: Provider, claims: Claims, current: list[str]) -> list[str] | None:
-    """The groups to store after this sign-in, or None to leave them as an
-    administrator set them. The groups claim, when the provider sends it,
-    replaces them. With an admin group mapped, the claim also decides
-    administration: the instance's admin group is added when the claim holds
-    the mapped one and removed when it does not. Without a mapping the claim
-    cannot take administration away, so the first account keeps the admin
-    group the instance gave it."""
+# Providers whose claim has already been warned about, so a collision is
+# logged once per process rather than at every sign-in.
+_warned_collisions: set[str] = set()
+
+
+def _from_claim(provider: Provider, claimed: list[str]) -> set[str]:
+    """The groups a provider's claim gives a person. A provider's groups never
+    make anyone an administrator by name: on a provider where people create
+    their own groups, anyone could create one named like an admin group. The
+    instance's admin groups are dropped from the claim, and the one way in is
+    the provider's explicit `ADMIN_GROUP` mapping, which adds the instance's
+    admin group when the claim holds the mapped one."""
+    groups = set(claimed)
+    dropped = (groups & auth.ADMIN_GROUPS) - {provider.admin_group}
+    if dropped and provider.id not in _warned_collisions:
+        _warned_collisions.add(provider.id)
+        logger.warning(
+            "provider %s sent groups named like this instance's admin groups (%s); "
+            "they are dropped, and only its ADMIN_GROUP mapping grants administration",
+            provider.id,
+            ", ".join(sorted(dropped)),
+        )
+    groups -= auth.ADMIN_GROUPS
+    if provider.admin_group and provider.admin_group in claimed:
+        groups.add(admin_groups.GRANTED_ADMIN_GROUP)
+    return groups
+
+
+def _groups(provider: Provider, claims: Claims, current: list[str] | None) -> list[str] | None:
+    """The groups to store after this sign-in, or None to leave them as they
+    are. `current` is None for an account this sign-in creates.
+
+    The claim, when the provider sends it, gives a new account its groups.
+    After that the instance owns them and an administrator edits them, unless
+    `groups_follow_identity_provider` is on: then the claim replaces them at
+    every sign-in. With an admin group mapped the claim then also takes
+    administration away; without one it cannot, so an administrator the
+    instance made keeps the admin group."""
     if claims.groups is None:
         return None
-    groups = set(claims.groups)
-    if provider.admin_group:
-        groups -= admin_groups.ADMIN_GROUPS
-        if provider.admin_group in claims.groups:
-            groups.add(admin_groups.GRANTED_ADMIN_GROUP)
-    else:
-        groups |= admin_groups.ADMIN_GROUPS.intersection(current)
+    if current is not None and not auth.groups_follow_identity_provider():
+        return None
+    groups = _from_claim(provider, claims.groups)
+    if current is not None and not provider.admin_group:
+        groups |= auth.ADMIN_GROUPS.intersection(current)
     return sorted(groups)
 
 
@@ -115,7 +146,7 @@ def sign_in(
 
 
 def _create(provider: Provider, claims: Claims, *, invite: str | None) -> SignedIn:
-    groups = _groups(provider, claims, []) or []
+    groups = _groups(provider, claims, None) or []
     admitted = (
         bool(db.get_config("signups_enabled"))
         or bool(provider.user_group)

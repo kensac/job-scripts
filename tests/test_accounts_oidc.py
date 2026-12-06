@@ -236,6 +236,7 @@ def test_the_return_path_stays_inside_the_app(idp):
 def test_the_admin_group_claim_decides_administration(idp, monkeypatch):
     _configure(monkeypatch, groups_claim="groups", admin_group="ops")
     _set("signups_enabled", True)
+    _set("groups_follow_identity_provider", True)
     f_first = _browser()
     idp.claims = {"sub": "first", "groups": []}
     _sign_in(f_first, idp)  # the first account, made admin by the instance
@@ -342,6 +343,7 @@ def test_linking_from_another_site_is_refused(web_owner, idp):
 
 def test_a_groups_claim_without_a_mapping_keeps_the_first_administrator(idp, monkeypatch):
     _configure(monkeypatch, groups_claim="groups")
+    _set("groups_follow_identity_provider", True)
     browser = _browser()
     idp.claims = {"groups": ["staff"]}
     _sign_in(browser, idp)
@@ -526,3 +528,76 @@ def test_a_provider_publishing_no_keys_says_it_is_misconfigured(idp, monkeypatch
     assert _error(_sign_in(_browser(), idp)) == "PROVIDER_MISCONFIGURED"
     assert "did not contain any keys" in caplog.text
     assert "HS256" in caplog.text
+
+
+def _member(idp, groups: list[str]) -> TestClient:
+    """A second person, created by signing in with these groups after the
+    first account (the administrator the instance makes) exists."""
+    _sign_in(_browser(), idp)
+    _set("signups_enabled", True)
+    idp.claims = {"sub": "member", "email": "member@example.test", "groups": groups}
+    browser = _browser()
+    _sign_in(browser, idp)
+    return browser
+
+
+def _stored_groups(email: str) -> list[str]:
+    return db.query_one("SELECT groups FROM users WHERE email = %s", (email,))["groups"]
+
+
+def test_the_claim_gives_a_new_account_its_groups(idp, monkeypatch):
+    _configure(monkeypatch, groups_claim="groups")
+    member = _member(idp, ["staff", "family"])
+    assert member.get("/v1/auth/session").json()["user"]["groups"] == ["family", "staff"]
+
+
+def test_after_creation_the_claim_leaves_an_administrators_edit(idp, monkeypatch):
+    _configure(monkeypatch, groups_claim="groups")
+    _member(idp, ["staff"])
+    db.execute("UPDATE users SET groups = %s WHERE email = 'member@example.test'", (["family"],))
+    idp.claims = {"sub": "member", "email": "member@example.test", "groups": ["other"]}
+    _sign_in(_browser(), idp)
+    assert _stored_groups("member@example.test") == ["family"]
+
+
+def test_with_groups_following_the_provider_the_claim_replaces_them(idp, monkeypatch):
+    _configure(monkeypatch, groups_claim="groups")
+    _member(idp, ["staff"])
+    _set("groups_follow_identity_provider", True)
+    db.execute("UPDATE users SET groups = %s WHERE email = 'member@example.test'", (["family"],))
+    idp.claims = {"sub": "member", "email": "member@example.test", "groups": ["other"]}
+    _sign_in(_browser(), idp)
+    assert _stored_groups("member@example.test") == ["other"]
+
+
+def test_the_admin_group_mapping_makes_a_new_account_an_administrator(idp, monkeypatch):
+    _configure(monkeypatch, groups_claim="groups", admin_group="ops")
+    member = _member(idp, ["ops"])
+    me = member.get("/v1/auth/session").json()["user"]
+    assert me["groups"] == sorted(["ops", admin_groups.GRANTED_ADMIN_GROUP])
+    assert me["is_admin"] is True
+
+
+@pytest.mark.parametrize("follow", [False, True])
+def test_a_claim_group_named_like_an_admin_group_grants_nothing(idp, monkeypatch, caplog, follow):
+    """Without an ADMIN_GROUP mapping, a provider group that shares an admin
+    group's name is dropped, at creation and at every later sign-in, and the
+    collision is logged once."""
+    monkeypatch.setattr(federation, "_warned_collisions", set())
+    _configure(monkeypatch, groups_claim="groups")
+    _set("groups_follow_identity_provider", follow)
+    admin = admin_groups.GRANTED_ADMIN_GROUP
+    member = _member(idp, [admin, "staff"])
+    me = member.get("/v1/auth/session").json()["user"]
+    assert me["groups"] == ["staff"] and me["is_admin"] is False
+    _sign_in(member, idp)
+    me = member.get("/v1/auth/session").json()["user"]
+    assert me["groups"] == ["staff"] and me["is_admin"] is False
+    assert caplog.text.count("named like this instance's admin groups") == 1
+
+
+def test_a_mapped_provider_still_drops_an_admin_named_group(idp, monkeypatch):
+    _configure(monkeypatch, groups_claim="groups", admin_group="ops")
+    member = _member(idp, [admin_groups.GRANTED_ADMIN_GROUP, "staff"])
+    me = member.get("/v1/auth/session").json()["user"]
+    assert me["groups"] == ["staff"] and me["is_admin"] is False
