@@ -171,7 +171,8 @@ export interface paths {
         };
         /**
          * Start
-         * @description Leave for the provider to sign in.
+         * @description Leave for the provider to sign in. `invite`, a built-in invitation's
+         *     token from the link, admits a new person while signups are closed.
          */
         get: operations["start_v1_auth_oidc__provider_id__start_get"];
         put?: never;
@@ -2298,9 +2299,8 @@ export interface paths {
         put?: never;
         /**
          * Create Invite
-         * @description Email-only onboarding: creates a single-use Authentik invitation bound
-         *     to the jobtracker enrollment flow and emails the link. The invitee picks
-         *     their own username/name/password during enrollment.
+         * @description A single-use invitation for one address, valid for a week, mailed when
+         *     the instance can send mail.
          */
         post: operations["create_invite_v1_admin_invites_post"];
         delete?: never;
@@ -2319,7 +2319,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Revoke Invite */
+        /**
+         * Revoke Invite
+         * @description A built-in invite's pk is its numeric id; Authentik's are UUIDs.
+         */
         delete: operations["revoke_invite_v1_admin_invites__pk__delete"];
         options?: never;
         head?: never;
@@ -8580,8 +8583,7 @@ export interface components {
         };
         /**
          * Invite
-         * @description An outstanding invitation, as Authentik holds it. `pk` is Authentik's
-         *     id and is what revoking one names.
+         * @description An outstanding invitation. `pk` is what revoking one names.
          */
         Invite: {
             /** Pk */
@@ -8600,8 +8602,9 @@ export interface components {
         };
         /**
          * InviteCreated
-         * @description `emailed` is false when the invite was created but delivery failed, so
-         *     the link is returned either way and somebody can send it by hand.
+         * @description `emailed` is false when the invite was created but not mailed (no mail
+         *     configured, or delivery failed), so the link is returned either way and
+         *     somebody can send it by hand. It is shown only here.
          */
         InviteCreated: {
             /** Ok */
@@ -8617,8 +8620,9 @@ export interface components {
         };
         /**
          * InviteList
-         * @description `configured` is false when the Authentik environment is missing, which
-         *     is why the list is empty rather than there being nothing outstanding.
+         * @description `configured` is false when neither built-in invites (no public URL)
+         *     nor Authentik can make one, which is why the list is empty rather than
+         *     there being nothing outstanding.
          */
         InviteList: {
             /** Rows */
@@ -13591,6 +13595,8 @@ export interface components {
              * @default
              */
             name: string;
+            /** Invite */
+            invite?: string | null;
         };
         /**
          * SignupResult
@@ -16489,6 +16495,7 @@ export interface operations {
         parameters: {
             query?: {
                 return_to?: string;
+                invite?: string | null;
             };
             header?: never;
             path: {
@@ -27598,14 +27605,12 @@ export interface operations {
                     "application/json": components["schemas"]["ProblemResponse"];
                 };
             };
-            /** @description Not Found */
+            /** @description no such invitation */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ProblemResponse"];
-                };
+                content?: never;
             };
             /** @description Conflict */
             409: {
