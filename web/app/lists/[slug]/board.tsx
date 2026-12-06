@@ -46,7 +46,7 @@ import { ColumnsMenu } from '../columns-menu'
 import { FeedbackModal, type FeedbackTarget } from '../feedback'
 import { JobDrawer } from '../job-drawer'
 import { CopyLinkButton } from '../copy-link'
-import { PortfolioLink } from '../portfolio-link'
+import { ListsCredit } from '../lists-credit'
 
 /**
  * The board.
@@ -375,7 +375,7 @@ export function Board({
                 Send feedback
               </Btn>
             )}
-            <PortfolioLink />
+            <ListsCredit credit={initial.credit} />
           </span>
         }
       />

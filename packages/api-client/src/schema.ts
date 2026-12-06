@@ -11993,11 +11993,13 @@ export interface components {
             facets?: components["schemas"]["PublicFacets"] | null;
             /** Accepts Feedback */
             accepts_feedback: boolean;
+            credit: components["schemas"]["PublicListsCredit"] | null;
         };
         /** PublicJobListIndex */
         PublicJobListIndex: {
             /** Job Lists */
             job_lists: components["schemas"]["PublicJobListLink"][];
+            credit: components["schemas"]["PublicListsCredit"] | null;
         };
         /** PublicJobListLink */
         PublicJobListLink: {
@@ -12023,6 +12025,17 @@ export interface components {
             message: string;
             /** Contact */
             contact?: string | null;
+        };
+        /**
+         * PublicListsCredit
+         * @description The instance's footer credit (`public_lists_credit` and its url), served
+         *     with every public page so the page needs no request of its own for it.
+         */
+        PublicListsCredit: {
+            /** Text */
+            text: string;
+            /** Url */
+            url: string;
         };
         /**
          * PublicReportKind

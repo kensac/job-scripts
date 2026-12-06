@@ -107,8 +107,30 @@ class PublicJobListLink(BaseModel):
     updated_at: datetime.datetime | None
 
 
+class PublicListsCredit(BaseModel):
+    """The instance's footer credit (`public_lists_credit` and its url), served
+    with every public page so the page needs no request of its own for it."""
+
+    text: str
+    url: str
+
+
+def _credit() -> PublicListsCredit | None:
+    """None unless both halves are set: a credit with nowhere to lead, or an
+    address with nothing to say, is not shown."""
+    text = db.get_config("public_lists_credit")
+    url = db.get_config("public_lists_credit_url")
+    return PublicListsCredit(text=text, url=url) if text and url else None
+
+
+def _credit_part(credit: PublicListsCredit | None) -> str:
+    """The credit's place in an ETag, so changing it is not answered with a 304."""
+    return "" if credit is None else f"{credit.text}\0{credit.url}"
+
+
 class PublicJobListIndex(BaseModel):
     job_lists: list[PublicJobListLink]
+    credit: PublicListsCredit | None
 
 
 class PublicCompensation(BaseModel):
@@ -168,6 +190,7 @@ class PublicJobList(BaseModel):
     has_more: bool
     facets: PublicFacets | None = None
     accepts_feedback: bool
+    credit: PublicListsCredit | None
 
 
 class PublicJobDetail(BaseModel):
@@ -320,12 +343,14 @@ def list_public_job_lists(
     response: Response, if_none_match: str | None = Header(default=None)
 ) -> PublicJobListIndex | Response:
     rows = db.query_as(_IndexRow, _INDEX_SQL)
-    etag = _etag([f"{row.slug}:{row.public_revision}" for row in rows])
+    credit = _credit()
+    etag = _etag([f"{row.slug}:{row.public_revision}" for row in rows] + [_credit_part(credit)])
     unchanged = _not_modified(if_none_match, etag, response)
     if unchanged is not None:
         return unchanged
     return PublicJobListIndex(
-        job_lists=[PublicJobListLink.model_validate(row, from_attributes=True) for row in rows]
+        job_lists=[PublicJobListLink.model_validate(row, from_attributes=True) for row in rows],
+        credit=credit,
     )
 
 
@@ -575,6 +600,7 @@ def _public_list_etag(
     next_cursor: str | None,
     cards: list[PublicJobCard],
     accepts_feedback: bool,
+    credit: PublicListsCredit | None,
 ) -> str:
     # Projection revisions identify membership, but posting facts and closure
     # evidence can change between projection runs. Hash the rendered page so a
@@ -602,6 +628,7 @@ def _public_list_etag(
             read.facets.model_dump_json() if read.facets else "",
             *(card.model_dump_json() for card in cards),
             str(accepts_feedback),
+            _credit_part(credit),
         ]
     )
 
@@ -683,8 +710,14 @@ def get_public_job_list(
     )
     cards = [_card(row) for row in page]
     accepts_feedback = db.get_config("public_feedback_hourly_limit") > 0
+    credit = _credit()
     etag = _public_list_etag(
-        request, read, next_cursor=next_cursor, cards=cards, accepts_feedback=accepts_feedback
+        request,
+        read,
+        next_cursor=next_cursor,
+        cards=cards,
+        accepts_feedback=accepts_feedback,
+        credit=credit,
     )
     unchanged = _not_modified(if_none_match, etag, response)
     if unchanged is not None:
@@ -702,6 +735,7 @@ def get_public_job_list(
         has_more=has_more,
         facets=read.facets,
         accepts_feedback=accepts_feedback,
+        credit=credit,
     )
 
 
