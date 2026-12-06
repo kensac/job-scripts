@@ -86,13 +86,6 @@ class AuthedUser:
     via: Literal["proxy", "session", "token"] = "proxy"
 
 
-def require_service(x_service_token: str = Header(default="")) -> None:
-    """Proxy-level auth only, for routes that identify their subject by a
-    token in the request (e.g. one-click unsubscribe) rather than headers."""
-    if not SERVICE_TOKEN or not equal(x_service_token, SERVICE_TOKEN):
-        raise refuse(401, "UNAUTHORIZED", "invalid service token")
-
-
 def require_user(
     request: Request,
     x_service_token: str = Header(default=""),
