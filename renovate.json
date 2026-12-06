@@ -20,7 +20,7 @@
       "enabled": false
     },
     {
-      "description": "TypeScript 7 waits for the tools that check and lint with it: typescript-eslint peers typescript <6.1.0 and openapi-typescript peers ^5.x. Remove this once both accept 7",
+      "description": "TypeScript 7 waits for the tools that check and lint with it: typescript-eslint peers typescript <6.1.0, and openapi-typescript peers ^5.x (packages/api-client overrides that peer for 6; make api-client proves the generated schema is unchanged). Remove this once both accept 7",
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<7.0.0"
     },
