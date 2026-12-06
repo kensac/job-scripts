@@ -1,16 +1,6 @@
 {
   "batches": [],
-  "entries": {
-    "2055": {
-      "batch_limit": null,
-      "comment_id": 7452122632,
-      "enqueued_at": "2026-12-06T05:14:13+00:00",
-      "head": "9c3c66b693ff1354b38bd145ce8cf392f8aa49b9",
-      "pr": 2055,
-      "priority": 0,
-      "status_digest": "0e7f39cdd189ec14"
-    }
-  },
+  "entries": {},
   "next_batch": 196,
   "version": 1
 }
