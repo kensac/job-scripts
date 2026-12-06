@@ -154,19 +154,12 @@ export function getGmailStatus(): Promise<GmailStatus> {
 }
 
 /**
- * Starts the OAuth flow. The redirect URI is a binary choice between the
- * two registered values (production default vs localhost dev), never built
- * from window.location: the server holds an allowlist and refuses anything
- * else.
+ * Starts the OAuth flow. Sends no redirect URI: the instance has one
+ * callback, under its JOBTRACKER_PUBLIC_URL, and the server sends consent
+ * back there (api.oauth.provider.redirect_uris).
  */
-export function authorizeGmail(
-  redirectUri?: string,
-): Promise<{ authorization_url: string }> {
-  return call(
-    'POST',
-    '/user/gmail/authorize',
-    redirectUri ? { redirect_uri: redirectUri } : {},
-  )
+export function authorizeGmail(): Promise<{ authorization_url: string }> {
+  return call('POST', '/user/gmail/authorize', {})
 }
 
 /** code and state go through UNCHANGED: state is an authenticated token. */

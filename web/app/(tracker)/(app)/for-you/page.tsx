@@ -70,11 +70,22 @@ function factsLine(p: {
     .join(' · ')
 }
 
+/** Why nothing is ranked while the instance embeds no postings: the list
+ * says so in `unavailable`, its other reads refuse with 409 EMBEDDINGS_OFF. */
+const EMBEDDINGS_OFF =
+  'Embeddings are off on this instance, so there is nothing to rank. An administrator can turn them on.'
+
+function isEmbeddingsOff(e: unknown): boolean {
+  return e instanceof TrackerApiError && e.code === 'EMBEDDINGS_OFF'
+}
+
 /** "More like this": its own read, with its own four states. */
 function SimilarList({ jobId }: { jobId: number }) {
   const [nodes, setNodes] = useState<SimilarPosting[]>([])
   const [pageInfo, setPageInfo] = useState<ConnectionPageInfo | null>(null)
-  const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
+  const [state, setState] = useState<'loading' | 'ok' | 'off' | 'error'>(
+    'loading',
+  )
   const [error, setError] = useState<string | null>(null)
   const [after, setAfter] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -92,6 +103,10 @@ function SimilarList({ jobId }: { jobId: number }) {
       })
       .catch((e: unknown) => {
         if (stale) return
+        if (isEmbeddingsOff(e)) {
+          setState('off')
+          return
+        }
         setError(e instanceof Error ? e.message : null)
         setState('error')
       })
@@ -125,6 +140,7 @@ function SimilarList({ jobId }: { jobId: number }) {
           No other recent posting you have not touched is close to this one.
         </SubLine>
       )}
+      {state === 'off' && <SubLine className="mt-2">{EMBEDDINGS_OFF}</SubLine>}
       {state === 'error' && (
         <div className="mt-2 flex flex-wrap items-center gap-2" role="alert">
           <SubLine tone="danger">
@@ -593,8 +609,13 @@ export default function ForYouPage() {
     setRebuilding(true)
     rebuildRecommendations()
       .catch((e: unknown) => {
-        // One already under way is the state the page wants anyway.
-        if (!(e instanceof TrackerApiError && e.code === 'FIT_RUNNING'))
+        // One already under way is the state the page wants anyway, and
+        // embeddings switched off since the list was read is said by the
+        // list read again below, not as a failed rebuild.
+        if (
+          !(e instanceof TrackerApiError && e.code === 'FIT_RUNNING') &&
+          !isEmbeddingsOff(e)
+        )
           toast.error(
             `Could not rebuild your ranking${e instanceof Error && e.message ? `: ${e.message}` : '.'}`,
           )
@@ -612,12 +633,17 @@ export default function ForYouPage() {
   const training = envelope?.training ?? false
   const fitFailed = envelope?.fit_failed ?? null
   const ready = list.status === 'ready'
+  // Nothing is fitted or ranked, so none of the states below applies.
+  const embeddingsOff = ready && !!envelope?.unavailable
   // Nothing to show yet because work is under way: a model being fitted,
   // or, with a model, the ranking being computed after a fit.
-  const computing = ready && !fitFailed && training && list.nodes.length === 0
-  const noModel = ready && model === null && !training && !fitFailed
+  const computing =
+    ready && !embeddingsOff && !fitFailed && training && list.nodes.length === 0
+  const noModel =
+    ready && !embeddingsOff && model === null && !training && !fitFailed
   const failedWithoutModel = ready && model === null && !!fitFailed
-  const listed = !forbidden && (!ready || (model !== null && !computing))
+  const listed =
+    !forbidden && !embeddingsOff && (!ready || (model !== null && !computing))
   const total = list.total === null ? null : Math.max(0, list.total - removed)
 
   // While a fit or the ranking after it is under way, ask the server how it
@@ -674,7 +700,9 @@ export default function ForYouPage() {
         </Notice>
       )}
 
-      {!forbidden && ready && (
+      {!forbidden && embeddingsOff && <Notice>{EMBEDDINGS_OFF}</Notice>}
+
+      {!forbidden && ready && !embeddingsOff && (
         <RankingStatus
           model={model}
           training={training}

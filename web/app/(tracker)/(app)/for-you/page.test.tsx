@@ -196,6 +196,43 @@ it('says the model is being fitted, above the list, and holds Rebuild', async ()
   expect(rebuildButton().disabled).toBe(true)
 })
 
+it('says embeddings are off when the instance cannot rank', async () => {
+  withOptions()
+  vi.mocked(listRecommendations).mockResolvedValue(
+    page([], {
+      model: null,
+      total_count: 0,
+      unavailable: 'no embedding model is set',
+    }),
+  )
+  await dom.render(<ForYouPage />)
+  expect(dom.text()).toContain('Embeddings are off on this instance')
+  expect(dom.text()).toContain('An administrator can turn them on.')
+  expect(dom.text()).not.toContain('No ranking yet')
+  expect(dom.text()).not.toContain('Could not load')
+  expect(
+    Array.from(document.querySelectorAll('button')).some((b) =>
+      b.textContent?.includes('Rebuild ranking'),
+    ),
+  ).toBe(false)
+})
+
+it('reads embeddings switched off under a rebuild as the list says, not as a failure', async () => {
+  withOptions()
+  vi.mocked(listRecommendations)
+    .mockResolvedValueOnce(page([rec(1)]))
+    .mockResolvedValueOnce(
+      page([], { model: null, total_count: 0, unavailable: 'no worker' }),
+    )
+  vi.mocked(rebuildRecommendations).mockRejectedValue(
+    new TrackerApiError('EMBEDDINGS_OFF', 'no worker', 409),
+  )
+  await dom.render(<ForYouPage />)
+  await dom.click('Rebuild ranking')
+  expect(toast.error).not.toHaveBeenCalled()
+  expect(dom.text()).toContain('Embeddings are off on this instance')
+})
+
 it('rebuilds on request and reads the list again', async () => {
   withOptions()
   vi.mocked(listRecommendations).mockResolvedValue(page([rec(1)]))
@@ -450,6 +487,23 @@ it('expands more like this with its own error state', async () => {
   await dom.click('Retry')
   expect(dom.text()).toContain('Nearby Role')
   expect(dom.text()).toContain('87.4% similar')
+})
+
+it('says embeddings are off in more like this, without a retry', async () => {
+  withOptions()
+  vi.mocked(listRecommendations).mockResolvedValue(page([rec(1)]))
+  vi.mocked(listSimilarPostings).mockRejectedValue(
+    new TrackerApiError('EMBEDDINGS_OFF', 'no worker', 409),
+  )
+  await dom.render(<ForYouPage />)
+  await dom.click('Similar')
+  expect(dom.text()).toContain('Embeddings are off on this instance')
+  expect(dom.text()).not.toContain('Could not load similar postings')
+  expect(
+    Array.from(document.querySelectorAll('button')).some(
+      (b) => b.textContent === 'Retry',
+    ),
+  ).toBe(false)
 })
 
 it('writes the served Not For Me status from its own button', async () => {
