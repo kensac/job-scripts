@@ -255,7 +255,7 @@ async def test_a_429_from_the_board_defers_the_pull_and_teaches_the_budget(monke
     resp = requests.Response()
     resp.status_code = 429
 
-    def refuse(url, company):
+    def refuse(url, company, **_):
         raise requests.HTTPError("429 Client Error", response=resp)
 
     from core.fetching import boards
@@ -290,7 +290,7 @@ async def test_a_waf_challenge_is_a_refusal_not_a_failed_pull(monkeypatch, f):
     resp.status_code = 405
     resp.headers["x-amzn-waf-action"] = "captcha"
 
-    def challenge(url, company):
+    def challenge(url, company, **_):
         raise requests.HTTPError("405 Client Error", response=resp)
 
     from core.fetching import boards

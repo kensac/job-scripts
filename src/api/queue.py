@@ -9,11 +9,10 @@ the write boundaries.
 from __future__ import annotations
 
 import datetime
-import zoneinfo
 from collections.abc import Sequence
 from typing import Any, LiteralString
 
-from api import db, events
+from api import db, events, time_zone
 
 # The retry budget, which is not the claim count. Every claim increments
 # attempts, because (worker, attempts) is the generation stamp a claim's
@@ -144,19 +143,19 @@ def failure_runs(sources: list[str] | None = None, at_least: int = 1) -> dict[st
     return {r["name"]: r for r in rows}
 
 
-DAILY_PULL_ZONE = zoneinfo.ZoneInfo("America/New_York")
-
-
 def daily_pull_anchor(now: datetime.datetime) -> datetime.datetime:
-    """The latest daily_ingest_hour_eastern at or before `now`. A board whose
-    interval is a whole number of days is due once no pull has started since
-    this, less the days beyond the first, so it is pulled at that hour rather
-    than whenever its first pull happened to land."""
-    local = now.astimezone(DAILY_PULL_ZONE)
+    """The latest daily_ingest_hour, in the instance's time_zone, at or
+    before `now`. A board whose interval is a whole number of days is due
+    once no pull has started since this, less the days beyond the first, so
+    it is pulled at that hour rather than whenever its first pull happened to
+    land."""
+    local = now.astimezone(time_zone.zone())
     anchor = local.replace(
-        hour=int(db.get_config("daily_ingest_hour_eastern")), minute=0, second=0, microsecond=0
+        hour=int(db.get_config("daily_ingest_hour")), minute=0, second=0, microsecond=0
     )
-    if anchor > local:
+    # Compared as instants: two times in one zone compare by their wall
+    # clocks, which is wrong for an hour that a DST change skips or repeats.
+    if anchor.astimezone(datetime.UTC) > now:
         # Aware arithmetic in one zone keeps the wall-clock hour across DST.
         anchor -= datetime.timedelta(days=1)
     return anchor

@@ -191,7 +191,7 @@ def test_ingest_counts_a_page_left_for_the_browser_apart_from_a_failure(
         raw_url="",
     )
     static["page"] = SHELL
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None: [posting])
+    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None, **_: [posting])
     task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
 
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "acme"}))

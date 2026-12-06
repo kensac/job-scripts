@@ -21,7 +21,17 @@ import time
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
-from api import ai_pause, db, filter_runs, hosts, metrics, queue, telemetry, user_settings
+from api import (
+    ai_pause,
+    db,
+    filter_runs,
+    hosts,
+    metrics,
+    queue,
+    telemetry,
+    time_zone,
+    user_settings,
+)
 from api.ai import verdicts
 from api.health.evidence import WORKER_FRESH
 from core import env, page_fetches
@@ -402,9 +412,11 @@ async def _pull(task_id: int, source: dict[str, Any], host: str) -> tuple[list[J
     defers the task; any other failure is recorded and raised."""
     from core.fetching import boards, client
 
+    zone = time_zone.name()
+
     def read() -> list[JobPosting]:
         with client.on_request(_PullProgress(task_id, source["name"])):
-            return boards.fetch_listings(source["listings_url"], source["company"])
+            return boards.fetch_listings(source["listings_url"], source["company"], time_zone=zone)
 
     try:
         listed = await asyncio.to_thread(read)

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import datetime
+import zoneinfo
 
 from api import db
 from api.mail import applications
+from tests.config_support import write_config
 from tests.factories import subscribe, user_id_for_subject
 from tests.job_board_support import insert_job, pass_closed_check
 
@@ -42,11 +44,30 @@ def test_patch_status_autofills_date_applied(client, user_headers):
         f"/v1/user/jobs/{jid}", json={"status": "Application Submitted"}, headers=user_headers
     )
     assert resp.status_code == 200
-    # UTC, matching the server: the container's local date is an arbitrary
-    # timezone to decide a user's "today" in.
+    # The instance's time zone, UTC by default; never the container's.
     today = datetime.datetime.now(datetime.UTC).date()
     assert resp.json()["autofilled"] == {"date_applied": today.isoformat()}
     assert _applied_day(uid, jid) == today
+
+
+def test_the_autofilled_date_is_today_in_the_instance_time_zone(client, user_headers):
+    """26 hours separate these two zones, so at any moment one of them is on a
+    different date from UTC; the instance is put in that one."""
+    utc_today = datetime.datetime.now(datetime.UTC).date()
+    zone = next(
+        name
+        for name in ("Pacific/Kiritimati", "Etc/GMT+12")
+        if datetime.datetime.now(zoneinfo.ZoneInfo(name)).date() != utc_today
+    )
+    write_config("time_zone", zone)
+    jid = insert_job("src-af", "https://x.test/af-zone")
+    before = datetime.datetime.now(zoneinfo.ZoneInfo(zone)).date()
+    resp = client.patch(
+        f"/v1/user/jobs/{jid}", json={"status": "Application Submitted"}, headers=user_headers
+    )
+    after = datetime.datetime.now(zoneinfo.ZoneInfo(zone)).date()
+    # Either side of a midnight the request may have crossed there.
+    assert resp.json()["autofilled"]["date_applied"] in {before.isoformat(), after.isoformat()}
 
 
 def test_patch_withdrawn_status_gets_no_applied_day(client, user_headers):

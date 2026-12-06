@@ -14,6 +14,7 @@ from api.config_keys import (
     fetching,
     fleet,
     health,
+    instance,
     mail,
 )
 from api.config_types import ConfigKey as ConfigKey
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 ALL_GROUPS = "*"
 
 _CONFIG_KEYS_BY_SECTION: dict[str, dict[str, ConfigKey]] = {
+    "Instance": instance.CONFIG_KEYS,
     "Boards": boards.CONFIG_KEYS,
     "Extension": extension.CONFIG_KEYS,
     "Access": access.CONFIG_KEYS,

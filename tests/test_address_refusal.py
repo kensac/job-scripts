@@ -46,7 +46,7 @@ def _forbidden(monkeypatch) -> None:
     resp = requests.Response()
     resp.status_code = 403
 
-    def refuse(url, company):
+    def refuse(url, company, **_):
         raise requests.HTTPError("403 Client Error: Forbidden", response=resp)
 
     from core.fetching import boards

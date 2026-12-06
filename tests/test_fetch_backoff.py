@@ -121,7 +121,7 @@ def test_ingest_does_not_fetch_a_given_up_posting(monkeypatch, f):
         fetched.append(url)
         return None, False
 
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None: [posting])
+    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None, **_: [posting])
     monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
     task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
