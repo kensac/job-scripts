@@ -47,7 +47,6 @@ ALLOWED = {
     # Comments naming the owner or a host, in files open pull requests were
     # changing when the rest were cleared.
     "src/api/budget/__init__.py",
-    "src/api/config_keys/catalog.py",
     "src/api/config_keys/fetching.py",
     "src/api/orm/platform.py",
     "src/api/routers/filtering/run_controls.py",
