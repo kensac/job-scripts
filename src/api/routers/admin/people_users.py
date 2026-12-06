@@ -196,13 +196,16 @@ class UserBudget(BaseModel):
     invited the reading that an uncapped owner was over budget.
 
     `owner_key` is whether they spend on the shared key at all; somebody on
-    their own key has no cap to be under.
+    their own key has no cap to be under. `by_default` says the cap is the
+    instance's `default_weekly_token_budget`, since no group of theirs has a
+    budget; `granted_by` is then empty.
     """
 
     owner_key: bool
     weekly_token_budget: int | None
     spent_this_week: int
     granted_by: list[GroupGrant]
+    by_default: bool
 
 
 class SpendDay(BaseModel):
@@ -321,6 +324,7 @@ def user_detail(user_id: int, user: AuthedUser = Depends(require_admin)) -> User
                 "WHERE group_name = ANY(%s) ORDER BY group_name",
                 (member_groups,),
             ),
+            by_default=budget.by_default(member_groups),
         ),
         spend_by_day=[SpendDay(**r) for r in model_calls.user_spend_by_day(user_id)],
         spend_by_purpose=[SpendPurpose(**r) for r in model_calls.user_spend_by_purpose(user_id)],

@@ -67638,6 +67638,10 @@
             },
             "type": "array",
             "title": "Granted By"
+          },
+          "by_default": {
+            "type": "boolean",
+            "title": "By Default"
           }
         },
         "type": "object",
@@ -67645,10 +67649,11 @@
           "owner_key",
           "weekly_token_budget",
           "spent_this_week",
-          "granted_by"
+          "granted_by",
+          "by_default"
         ],
         "title": "UserBudget",
-        "description": "Which cap applies to this person, resolved here rather than left to the\npage. The Users page showed a weekly total one click from a page showing a\n5,000,000 budget with nothing saying which cap applied to whom, which\ninvited the reading that an uncapped owner was over budget.\n\n`owner_key` is whether they spend on the shared key at all; somebody on\ntheir own key has no cap to be under."
+        "description": "Which cap applies to this person, resolved here rather than left to the\npage. The Users page showed a weekly total one click from a page showing a\n5,000,000 budget with nothing saying which cap applied to whom, which\ninvited the reading that an uncapped owner was over budget.\n\n`owner_key` is whether they spend on the shared key at all; somebody on\ntheir own key has no cap to be under. `by_default` says the cap is the\ninstance's `default_weekly_token_budget`, since no group of theirs has a\nbudget; `granted_by` is then empty."
       },
       "UserDetail": {
         "properties": {

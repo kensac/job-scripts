@@ -67,6 +67,21 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         kind="groups",
         help="Groups whose members may connect a mailbox.",
     ),
+    # Every account may use the instance's own model keys out of the box,
+    # within this weekly cap per person, so a new account works without the
+    # administrator first putting it in a budgeted group. A judgment, not a
+    # measurement: a fifth of the internal tier's seed (api.db). Group
+    # budgets replace it for their members; the weekly dollar cap bounds the
+    # instance whatever it is.
+    "default_weekly_token_budget": ConfigKey(
+        section="Access",
+        default=1_000_000,
+        value_type=NonNegativeInt,
+        help="Tokens a week each person may spend on the instance's model keys when no group "
+        "of theirs has a budget, on the models allowed to capped budgets. Zero gives such "
+        "people no shared access: they add their own key, or an administrator puts them in "
+        "a budgeted group.",
+    ),
     # Off on a new instance: nothing is served to the open web until its
     # owner says so, and while it is off nobody reads a published board's
     # list. Publishing a board stays its own choice either way.

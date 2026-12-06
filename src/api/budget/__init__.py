@@ -34,6 +34,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "BUDGET_EXCEEDED",
+    "DEFAULT_BUDGET_KEY",
     "AIAccessError",
     "AIBudgetExceeded",
     "AIConfigUnavailable",
@@ -44,6 +45,7 @@ __all__ = [
     "access_failure",
     "access_message",
     "book_live",
+    "by_default",
     "check_spend_cap",
     "get_entitlement",
     "instance_spend_this_week",
@@ -137,17 +139,45 @@ def access_failure(user: AuthedUser) -> AIAccessError | None:
     return None
 
 
-def owner_budget(groups: list[str]) -> tuple[bool, int | None]:
-    """Whether these groups have server credits and their shared weekly cap."""
+DEFAULT_BUDGET_KEY = "default_weekly_token_budget"
+
+
+def _group_grants(groups: list[str]) -> list[dict]:
+    """The group_budgets rows these groups hold."""
     if not groups:
-        return False, None
-    rows = db.query(
-        "SELECT weekly_token_budget FROM group_budgets WHERE group_name = ANY(%s)",
+        return []
+    return db.query(
+        "SELECT weekly_token_budget, allowed_models FROM group_budgets WHERE group_name = ANY(%s)",
         (groups,),
     )
-    if not rows:
+
+
+def _default_grant() -> list[dict]:
+    """The instance default (`default_weekly_token_budget`) as one capped
+    grant on the default model policy, or none when it is zero."""
+    default = int(db.get_config(DEFAULT_BUDGET_KEY) or 0)
+    return [{"weekly_token_budget": default, "allowed_models": None}] if default > 0 else []
+
+
+def _grants(groups: list[str]) -> list[dict]:
+    """What gives these groups the shared key: their group budgets, or, when
+    no group of theirs has one, the instance default. A person in no
+    budgeted group on an instance whose default is zero needs their own key."""
+    return _group_grants(groups) or _default_grant()
+
+
+def by_default(groups: list[str]) -> bool:
+    """Whether these groups reach the shared key only through the instance
+    default rather than a group budget."""
+    return not _group_grants(groups) and bool(_default_grant())
+
+
+def owner_budget(groups: list[str]) -> tuple[bool, int | None]:
+    """Whether these groups have server credits and their shared weekly cap."""
+    grants = _grants(groups)
+    if not grants:
         return False, None
-    budgets = [r["weekly_token_budget"] for r in rows]
+    budgets = [g["weekly_token_budget"] for g in grants]
     if any(b is None for b in budgets):
         return True, None
     return True, max(budgets)
@@ -182,12 +212,7 @@ def owner_allowed_models(groups: list[str]) -> list[str]:
     intersected with what the server actually has keys for."""
     from api import ai
 
-    if not groups:
-        return []
-    rows = db.query(
-        "SELECT weekly_token_budget, allowed_models FROM group_budgets WHERE group_name = ANY(%s)",
-        (groups,),
-    )
+    rows = _grants(groups)
     allowed: set[str] = set()
     for r in rows:
         if r["allowed_models"] is not None:
