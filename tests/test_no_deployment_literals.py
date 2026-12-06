@@ -21,7 +21,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # Where the application, its build, its tests and its documentation live.
-SCANNED = ("src", "tools", "deploy", "alembic", "extension", "web", "tests", "docs")
+SCANNED = (
+    "src",
+    "tools",
+    "scripts",
+    "deploy",
+    "alembic",
+    "extension",
+    "web",
+    "packages",
+    "tests",
+    "docs",
+    "openapi.json",
+)
 # This file names the patterns, so it is the one place they may appear.
 THIS_FILE = Path(__file__).resolve().relative_to(ROOT).as_posix()
 
@@ -36,32 +48,6 @@ PATTERNS = {
     "one of the reference deployment's hosts or networks": re.compile(
         r"(?i)\b(hetzner|optiplex|gcp-vps|jobtracker-db|homelab|tailnet)\b"
     ),
-}
-
-# Files other workstreams of #1836 are still clearing. This list only shrinks:
-# a listed file that no longer holds a literal fails below, so the stream that
-# clears it deletes its entry in the same change.
-ALLOWED = {
-    # Comments naming the owner or a host, in files open pull requests were
-    # changing when the rest were cleared.
-    "src/api/budget/__init__.py",
-    "src/api/config_keys/fetching.py",
-    "src/api/orm/platform.py",
-    "src/api/routers/filtering/run_controls.py",
-    "src/api/routers/users_routes/settings.py",
-    "tests/test_admin_checks.py",
-    "tests/test_api_settings.py",
-    "web/app/(tracker)/(app)/apply/page.test.tsx",
-    "web/app/(tracker)/(app)/filters/criteria.tsx",
-    "web/app/(tracker)/(app)/stats/page.tsx",
-    "web/app/(tracker)/components/application-panel.tsx",
-    "web/app/(tracker)/components/html-mail-body.tsx",
-    "web/app/(tracker)/components/jobs-grid/columns.tsx",
-    "web/app/(tracker)/components/jobs-grid/index.tsx",
-    "web/app/(tracker)/components/message-assign-modal.tsx",
-    "web/app/(tracker)/components/resolve-item-card.tsx",
-    "web/app/(tracker)/components/shell.tsx",
-    "web/app/(tracker)/components/status-select.tsx",
 }
 
 
@@ -93,18 +79,8 @@ def test_no_file_names_a_deployment():
     tracked = _tracked()
     assert "src/api/app.py" in tracked  # the scan itself works
     assert THIS_FILE in tracked
-    found = [
-        hit
-        for path in tracked
-        if path not in ALLOWED and path != THIS_FILE
-        for hit in _literals(path)
-    ]
+    found = [hit for path in tracked if path != THIS_FILE for hit in _literals(path)]
     assert not found, (
         "a deployment's value is in the code; read it from configuration "
         "(see example.env) instead:\n" + "\n".join(found)
     )
-
-
-def test_every_allowed_file_still_needs_its_exemption():
-    cleared = sorted(path for path in ALLOWED if not _literals(path))
-    assert not cleared, f"no longer holds a deployment literal; delete it from ALLOWED: {cleared}"

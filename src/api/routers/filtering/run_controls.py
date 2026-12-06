@@ -62,8 +62,8 @@ def _refuse_unpermitted_run(user: AuthedUser) -> None:
 
 def _enqueue_on_change(user: AuthedUser, filter_id: int) -> tuple[int | None, _BLOCKED | None]:
     """A save that would run the filter: runs it when the person's group
-    re-judges on change, otherwise says the sweep will (Kanishk, 2026-09-09:
-    stop recomputing whenever a filter changes, behind a flag)."""
+    re-judges on change, otherwise says the sweep will (the maintainer,
+    2026-09-09: stop recomputing whenever a filter changes, behind a flag)."""
     if not _rejudge_on_change(user):
         return None, "DEFERRED"
     return _enqueue_filter_run(user, filter_id, defer_conflict=True)

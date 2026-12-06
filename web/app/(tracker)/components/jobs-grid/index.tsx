@@ -744,8 +744,9 @@ export function JobsGrid() {
         filtersRef.current = { ...filtersRef.current, statuses }
       } else {
         // No deep link: open on the To-apply lens, the intake half of the
-        // search (Kanishk, 2026-09-08; it opened on In play before, which
-        // he reached less often than the queue of postings to apply to).
+        // search (the maintainer, 2026-09-08; it opened on In play before,
+        // which they reached less often than the queue of postings to
+        // apply to).
         // The saved status filter does not win here, since a saved filter
         // once trapped the board on one lens forever; the dropdown and the
         // lens buttons still handle any combination per session. The

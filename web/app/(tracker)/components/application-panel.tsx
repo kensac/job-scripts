@@ -50,7 +50,7 @@ import { useTracker } from './shell'
  * (404) shows nothing.
  *
  * The draft runs as a task, and the rule for every view that is the
- * product of one (Kanishk, job-scripts #402): "running" and the disabled
+ * product of one (the maintainer, job-scripts #402): "running" and the disabled
  * buttons come from the view's own `task` field, on first load included;
  * a second request is refused by the API (409 IN_PROGRESS) and shown as a
  * sentence; the view reloads on the task event matched by SUBJECT (kind

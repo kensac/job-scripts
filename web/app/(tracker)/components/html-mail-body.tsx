@@ -19,7 +19,7 @@ function readMode(): MailMode {
  * reader, the thread, the decision drawer): the sanitised document by
  * default, with a switch to the plain text that is remembered across
  * messages. A thread that rendered text beside a reader that rendered
- * markup was the inconsistency Kanishk named; a body with no markup
+ * markup was the inconsistency the maintainer named; a body with no markup
  * renders its text and offers no switch.
  */
 export function MailBody({

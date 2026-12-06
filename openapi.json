@@ -68468,7 +68468,7 @@
           "default_style"
         ],
         "title": "UserSettingsSaved",
-        "description": "The write's answer: the settings as GET serves them, and that it took.\n\nThe deployed page read criteria off this response to decide whether a\ncriterion was supported, found no criteria in {\"ok\": true}, and told\nKanishk his include list was unsupported by an API that had just stored\nit."
+        "description": "The write's answer: the settings as GET serves them, and that it took.\n\nThe deployed page read criteria off this response to decide whether a\ncriterion was supported, found no criteria in {\"ok\": true}, and told\na person their include list was unsupported by an API that had just\nstored it."
       },
       "UserSpendDay": {
         "properties": {

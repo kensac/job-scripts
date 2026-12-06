@@ -213,7 +213,7 @@ function metaLine(item: ResolveItem): string {
  * of still renders its heading, its rank reason and its verbs. That is the
  * same promise the choices array makes, applied to the row.
  *
- * Compact on purpose (Kanishk: the card version was "too uncondensed"):
+ * Compact on purpose (the maintainer: the card version was "too uncondensed"):
  * the title, one meta line and the rank reason on the left, the verbs on
  * the right, and everything else (the message, the thread, the whole
  * application record, the matcher's rationale in full) behind the chevron

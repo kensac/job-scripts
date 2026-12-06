@@ -50,12 +50,12 @@ it('renders a capture whose cells are objects, and reads resolved and filled by 
           label: 'Name',
           kind: 'text',
           options: [],
-          current: 'Kanishk Sachdev',
+          current: 'Ada Lovelace',
           control: { tag: 'INPUT', type: 'text', id: '_systemfield_name' },
         },
       ],
-      resolved: { fields: [{ key: '_systemfield_name', value: 'Kanishk S' }] },
-      filled: { _systemfield_name: { ok: true, value: 'Kanishk Sachdev' } },
+      resolved: { fields: [{ key: '_systemfield_name', value: 'Ada L' }] },
+      filled: { _systemfield_name: { ok: true, value: 'Ada Lovelace' } },
     },
   })
 
@@ -63,6 +63,6 @@ it('renders a capture whose cells are objects, and reads resolved and filled by 
 
   const text = dom.text()
   expect(text).toContain('"tag":"INPUT"')
-  expect(text).toContain('Kanishk S')
+  expect(text).toContain('Ada L')
   expect(text).not.toContain('Something went wrong')
 })

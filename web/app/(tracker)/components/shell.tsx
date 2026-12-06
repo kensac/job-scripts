@@ -217,7 +217,8 @@ export function TrackerShell({
         </h1>
         <p className="max-w-sm text-sm text-[var(--x-slate)]">
           The job tracker is not taking new accounts right now. If you were
-          invited, ask Kanishk to open signups and then reload this page.
+          invited, ask an administrator to open signups and then reload this
+          page.
         </p>
       </div>
     )

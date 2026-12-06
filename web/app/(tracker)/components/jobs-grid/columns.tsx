@@ -366,7 +366,7 @@ export function boardColumns({
     {
       // The board's own date, distinct from Date Added (when we first
       // saw it). Served on every row and sortable since the start; the
-      // grid never defined the column (Kanishk: "I still don't see a
+      // grid never defined the column (the maintainer: "I still don't see a
       // column on my jobs for date posted"). Blank when the board gave
       // no date, never a dash that reads as a measurement.
       field: 'date_posted',
