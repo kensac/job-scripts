@@ -19622,6 +19622,156 @@
         }
       }
     },
+    "/v1/admin/users/{user_id}/groups": {
+      "put": {
+        "summary": "Put User Groups",
+        "description": "Set the groups stored for a person, which decide administration,\nbudgets and board access for their sessions and access tokens. Where an\nidentity provider owns them the edit lasts until it speaks again; the\nanswer's `overwritten_by` says whether one does. This edit cannot demote\nthe last person stored as an administrator; a proxy or provider removing\nadmin groups at sign-in is the identity provider's decision and is not\nchecked here.",
+        "operationId": "put_user_groups_v1_admin_users__user_id__groups_put",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredGroups"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/invites": {
       "post": {
         "summary": "Create Invite",
@@ -48358,6 +48508,25 @@
         "title": "GroupGrant",
         "description": "A group this person is in that carries a budget. A null budget is\nuncapped, which is a real answer and not a missing one."
       },
+      "GroupsBody": {
+        "properties": {
+          "groups": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups"
+        ],
+        "title": "GroupsBody"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -64970,6 +65139,31 @@
           "count"
         ],
         "title": "StatusTotals"
+      },
+      "StoredGroups": {
+        "properties": {
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "overwritten_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Overwritten By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups",
+          "overwritten_by"
+        ],
+        "title": "StoredGroups",
+        "description": "`overwritten_by` names what will replace this edit, when anything\nwill: `proxy`, the trusted proxy's `X-User-Groups` at the person's next\nproxied request; or a provider id, whose groups claim replaces them at\nthe next sign-in through it (admin groups only when that provider maps an\n`ADMIN_GROUP`). Empty: the edit stands."
       },
       "StructuredOutput": {
         "type": "string",

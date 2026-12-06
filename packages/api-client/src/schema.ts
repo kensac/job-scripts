@@ -2287,6 +2287,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/{user_id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put User Groups
+         * @description Set the groups stored for a person, which decide administration,
+         *     budgets and board access for their sessions and access tokens. Where an
+         *     identity provider owns them the edit lasts until it speaks again; the
+         *     answer's `overwritten_by` says whether one does. This edit cannot demote
+         *     the last person stored as an administrator; a proxy or provider removing
+         *     admin groups at sign-in is the identity provider's decision and is not
+         *     checked here.
+         */
+        put: operations["put_user_groups_v1_admin_users__user_id__groups_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/invites": {
         parameters: {
             query?: never;
@@ -8222,6 +8248,11 @@ export interface components {
             group_name: string;
             /** Weekly Token Budget */
             weekly_token_budget: number | null;
+        };
+        /** GroupsBody */
+        GroupsBody: {
+            /** Groups */
+            groups: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -14284,6 +14315,20 @@ export interface components {
             status: string | null;
             /** Count */
             count: number;
+        };
+        /**
+         * StoredGroups
+         * @description `overwritten_by` names what will replace this edit, when anything
+         *     will: `proxy`, the trusted proxy's `X-User-Groups` at the person's next
+         *     proxied request; or a provider id, whose groups claim replaces them at
+         *     the next sign-in through it (admin groups only when that provider maps an
+         *     `ADMIN_GROUP`). Empty: the edit stands.
+         */
+        StoredGroups: {
+            /** Groups */
+            groups: string[];
+            /** Overwritten By */
+            overwritten_by: string[];
         };
         /**
          * StructuredOutput
@@ -27312,6 +27357,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_user_groups_v1_admin_users__user_id__groups_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredGroups"];
                 };
             };
             /** @description Bad Request */

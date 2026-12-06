@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import datetime
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 
-from api import budget, db, model_calls, scoping, sorting, user_settings
+from api import auth, budget, db, model_calls, scoping, sorting, user_settings
+from api.accounts import oidc
 from api.auth import AuthedUser
 from api.board import populations
 from api.connections import MAX_FIRST, PageInfo, SortKey, SortStack, decode_cursor, page_of
@@ -354,3 +355,68 @@ def user_detail(user_id: int, user: AuthedUser = Depends(require_admin)) -> User
             (str(user_id),),
         ),
     )
+
+
+# Any constant both sides agree on; this one is used for nothing else.
+_GROUP_EDIT_LOCK = 7_301_446_118_920_355
+
+
+class GroupsBody(BaseModel):
+    groups: list[
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    ] = Field(max_length=100)
+
+
+class StoredGroups(BaseModel):
+    """`overwritten_by` names what will replace this edit, when anything
+    will: `proxy`, the trusted proxy's `X-User-Groups` at the person's next
+    proxied request; or a provider id, whose groups claim replaces them at
+    the next sign-in through it (admin groups only when that provider maps an
+    `ADMIN_GROUP`). Empty: the edit stands."""
+
+    groups: list[str]
+    overwritten_by: list[str]
+
+
+def _overwritten_by(user_id: int) -> list[str]:
+    rows = db.query(
+        "SELECT kind, issuer FROM user_identities WHERE user_id = %s AND kind IN ('proxy', 'oidc')",
+        (user_id,),
+    )
+    found: list[str] = []
+    # Every account the proxy has seen holds a proxy identity, and the proxy
+    # may forward that person again.
+    if any(r["kind"] == "proxy" for r in rows):
+        found.append("proxy")
+    issuers = {r["issuer"] for r in rows if r["kind"] == "oidc"}
+    found += sorted(p.id for p in oidc.PROVIDERS.values() if p.groups_claim and p.issuer in issuers)
+    return found
+
+
+@router.put("/users/{user_id}/groups")
+def put_user_groups(
+    user_id: int, body: GroupsBody, user: AuthedUser = Depends(require_admin)
+) -> StoredGroups:
+    """Set the groups stored for a person, which decide administration,
+    budgets and board access for their sessions and access tokens. Where an
+    identity provider owns them the edit lasts until it speaks again; the
+    answer's `overwritten_by` says whether one does. This edit cannot demote
+    the last person stored as an administrator; a proxy or provider removing
+    admin groups at sign-in is the identity provider's decision and is not
+    checked here."""
+    groups = sorted(set(body.groups))
+    admin = sorted(auth.ADMIN_GROUPS)
+    with db.transaction():
+        # Serialise these edits so two administrators demoting each other at
+        # once cannot both pass the check below.
+        db.execute("SELECT pg_advisory_xact_lock(%s)", (_GROUP_EDIT_LOCK,))
+        before = db.query_one("SELECT groups FROM users WHERE id = %s FOR UPDATE", (user_id,))
+        if before is None:
+            raise refuse(404, "NOT_FOUND", "unknown user")
+        db.execute("UPDATE users SET groups = %s WHERE id = %s", (groups, user_id))
+        remaining = db.query_one(
+            "SELECT EXISTS (SELECT 1 FROM users WHERE groups && %s) AS any", (admin,)
+        )
+        if auth.is_admin(before["groups"] or []) and not (remaining and remaining["any"]):
+            raise refuse(409, "LAST_ADMIN", "the instance must keep an administrator")
+    return StoredGroups(groups=groups, overwritten_by=_overwritten_by(user_id))
