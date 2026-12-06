@@ -1,0 +1,64 @@
+{
+  "system": "okta",
+  "label": "Okta",
+  "pages": [
+    "https://www.okta.com/company/careers/*"
+  ],
+  "form": "form#okta-careers-job-form",
+  "facts": [
+    {
+      "fact": "first_name",
+      "control": "input[name=\"first_name\"]"
+    },
+    {
+      "fact": "last_name",
+      "control": "input[name=\"last_name\"]"
+    },
+    {
+      "fact": "email",
+      "control": "input[name=\"email\"]"
+    },
+    {
+      "fact": "phone",
+      "control": "input[name=\"phone\"]"
+    },
+    {
+      "fact": "resume",
+      "control": "input[type=\"file\"][name=\"files[resume]\"]"
+    },
+    {
+      "fact": "linkedin",
+      "control": "div.js-form-item:has(> label:has-text(\"LinkedIn Profile\")) input[type=\"text\"]"
+    },
+    {
+      "fact": "website",
+      "control": "div.js-form-item:has(> label:has-text(\"Website\")) input[type=\"text\"]"
+    },
+    {
+      "fact": "veteran",
+      "control": "select[name=\"compliance_section[veteran_status][0]\"]"
+    },
+    {
+      "fact": "ethnicity",
+      "control": "select[name=\"compliance_section[race][0]\"]"
+    },
+    {
+      "fact": "gender",
+      "control": "select[name=\"compliance_section[gender][0]\"]"
+    }
+  ],
+  "questions": [
+    {
+      "box": "div.js-form-item:has(> label)",
+      "label": ":scope > label",
+      "control": "select, textarea:not([name=\"resume_text\"]):not([name=\"cover_letter_text\"]), input[type=\"text\"], input[type=\"email\"], input[type=\"tel\"], input[type=\"number\"], input[type=\"file\"]:not([name=\"files[cover_letter]\"])"
+    },
+    {
+      "box": "fieldset.form-composite",
+      "label": ":scope > legend",
+      "choices": "input[type=\"checkbox\"]",
+      "required": "[required]"
+    }
+  ],
+  "submit": "input[type=\"submit\"]#edit-submit-button"
+}
