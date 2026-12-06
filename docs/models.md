@@ -1,0 +1,82 @@
+# Model keys and spending
+
+The instance uses language models to decide which postings reach a board,
+to read job mail, and to draft application answers. This page says whose
+key pays for what, and how to keep the bill bounded. What each model call
+receives is in [telemetry.md](telemetry.md), "Model providers".
+
+## The instance's keys
+
+Keys in `.env` are the instance's own (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
+`GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `XAI_API_KEY`;
+[environment.md](environment.md), "Model providers"). They pay for:
+
+- **The background checks every board depends on**: whether a posting is
+  still open and needs no clearance, and the requirements, pay and
+  locations read from its page. Without a key for one of these, boards stay
+  empty ([self-hosting.md](self-hosting.md), "Running without some
+  services").
+- **Mail classification** for everyone who connects a mailbox.
+- **Each person's own AI work** (their filters, managed boards and
+  application drafts), for people the instance chooses to pay for (below).
+
+Each background task runs on its own default model when that provider's key
+is set, and otherwise on a declared alternate whose key is. OpenAI is the
+default for most, so it is the one key to start with. The admin task models
+page shows the model each task runs on, lets you choose another, and names
+the key a task is missing.
+
+After changing a key in `.env`, run `docker compose up -d` to recreate the
+containers with it.
+
+## The weekly spend cap
+
+`weekly_spend_cap_usd`, on the admin config page, caps what the instance's
+keys spend in a UTC week, from Monday. It counts everything paid with
+those keys, and nothing paid with a person's own key. Once the week's
+recorded spend would pass it, new model requests stop until the week turns.
+Batches already submitted are still collected. It starts at **$20**.
+
+As a guide, measured on one person's instance: the first week reads the
+whole starter catalog (about $6) and a mailbox backfill (about $12 for
+40,000 messages), and a steady week after that is under $2. More people,
+more boards and managed boards cost more. The admin spend page shows what
+was spent, by task and by person. `0` turns the cap off, for a deliberate
+backfill.
+
+Also set a limit with the provider itself (OpenAI's project budget,
+Anthropic's spend limit). The cap counts what the instance recorded, at the
+listed prices, and only a provider's own limit holds whatever happens. With
+`OPENAI_ADMIN_KEY` or `ANTHROPIC_ADMIN_KEY` set, the spend page also reads
+the provider's own figures, and the health check warns when the balance or
+the limit's headroom runs low.
+
+To stop all model spending at once, turn on `ai_paused` on the admin config
+page. Board reads and page fetches carry on. Turn it off and the work
+catches up.
+
+## People's own work
+
+A person's filters, managed boards and application drafts run on:
+
+1. **Their own key**, when they have saved one under AI & keys on their
+   Settings page. It is billed to them, has no cap here, and is not counted
+   against the instance's cap. Any of the five providers works, or any
+   OpenAI-compatible endpoint (a local server, a gateway).
+2. **Otherwise, the instance's keys**, if one of their groups has a budget
+   on the Budgets tab of the admin users page. A budget is how many tokens each person in
+   that group may use over any seven days (empty for no limit) and,
+   optionally, the models they may use. Without a list, a group with a limit
+   gets the models in `JOBTRACKER_OWNER_KEY_MODELS`, and a group without one
+   gets every model the instance has a key for.
+
+   A person's groups come from their sign-in provider's groups claim
+   (`JOBTRACKER_OIDC_<ID>_GROUPS_CLAIM`), or are set by an administrator
+   with `PUT /api/v1/admin/users/{id}/groups` and a body such as
+   `{"groups": ["family"]}`. The admin users page shows each person's groups
+   and id. Administrators are in the administrator group, so a budget for
+   that group covers them.
+3. **Otherwise, nothing.** They are asked to add their own key.
+
+Everything on the instance's keys, budgets included, stays inside the
+weekly spend cap.

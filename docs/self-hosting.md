@@ -14,7 +14,8 @@ workers are options for later.
 - A model provider key. The instance pays for its own background work with
   it. The checks that put postings on boards run on an OpenAI model by
   default, so start with an OpenAI key, or see "Running without some
-  services" for another provider's.
+  services" for another provider's. [models.md](models.md) says what it
+  pays for and how to cap the spend.
 
 ## Install
 
@@ -96,6 +97,9 @@ each):
   (`GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`) with
   `JOBTRACKER_PUBLIC_URL` followed by `/settings/gmail/callback` registered
   as its redirect URI. A mailbox can be read over IMAP with neither.
+
+[mail.md](mail.md) sets up the Google OAuth client step by step and
+connects a mailbox over IMAP.
 
 ## Running without some services
 
