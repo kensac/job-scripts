@@ -374,6 +374,7 @@ VALUE_MAPS = ("countryAbbreviationsToNames", "stateAbbreviationsToNames")
 # table of theirs is written: name -> where the form is.
 FORM_IS_ELSEWHERE = {
     "roblox": "Greenhouse's embedded form (job-boards.greenhouse.io/embed/job_app)",
+    "uber": "Oracle Cloud's Candidate Experience (iaziqy.fa.ocs.oraclecloud.com)",
 }
 
 
