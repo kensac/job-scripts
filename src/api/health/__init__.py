@@ -1,7 +1,7 @@
 """Data-health detectors, their shared vocabulary, and alert recording.
 
 `detect` runs the source, board, queue, fleet, silent-task, mail, task model
-key, and provider money detectors separately. The fleet section reports only
+key, provider money and newer-release detectors separately. The fleet section reports only
 in fleet mode (api.fleet_mode). A failure in one detector becomes its own
 finding and does not stop the others. This package re-exports the health API used by callers.
 """
@@ -20,6 +20,7 @@ from api.health.evidence import WORKER_FRESH
 from api.health.fleet import _detect_fleet
 from api.health.mail import _detect_mail
 from api.health.queue import _detect_queue
+from api.health.releases import _detect_release
 from api.health.silent import _detect_silent
 from api.health.sources import _detect_sources
 from api.health.subjects import (
@@ -124,6 +125,7 @@ _OWNERS = {
     "task_model_unkeyed": "_detect_task_models",
     "openai_balance_low": "_detect_openai_money",
     "anthropic_balance_low": "_detect_anthropic_money",
+    "release_available": "_detect_release",
 }
 
 
@@ -159,6 +161,7 @@ def detect() -> DetectionRun:
         # never hides the other's money running out.
         ("_detect_openai_money", lambda: detect_provider_money("openai")),
         ("_detect_anthropic_money", lambda: detect_provider_money("anthropic")),
+        ("_detect_release", _detect_release),
     )
     for name, section in sections:
         try:
