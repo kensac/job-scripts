@@ -131,8 +131,8 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   // The server's switches, pinned per fill (docs/agents/frontend.md, #494):
   // refreshed before each Autofill, held for that fill, nothing without it.
   let policy = null;
-  // Which recipe table this fill ran from: the published revision, or "bundled".
-  let recipeRevision = "bundled";
+  // Which form table this fill ran from: the published revision, or "bundled".
+  let tableRevision = "bundled";
   const featureAllowed = (name) => !!(policy && policy.features && policy.features[name] && policy.features[name].allowed);
   const VERSION = (() => { try { return chrome.runtime.getManifest().version; } catch (_) { return "unknown"; } })();
   let mountedFor = null;
@@ -481,7 +481,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   const { queueReport, autoReport } = createApplicationReportCapture({
     reader, fieldContainer, apiField, fillTraces, send, VERSION, BUILD,
     getFields: () => fields, getFill: () => fill, getReviewState: () => reviewState, getFilled: () => filled,
-    getLastError: () => lastError, getPolicy: () => policy, getRecipeRevision: () => recipeRevision,
+    getLastError: () => lastError, getPolicy: () => policy, getTableRevision: () => tableRevision,
   });
 
   const reportPanel = createReportPanel({ on, surface, reader, readFields, getFields: () => fields, queueReport });
@@ -491,7 +491,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     state: {
       get visibleView() { return visibleView; }, set visibleView(value) { visibleView = value; },
       get policy() { return policy; }, set policy(value) { policy = value; },
-      get recipeRevision() { return recipeRevision; }, set recipeRevision(value) { recipeRevision = value; },
+      get tableRevision() { return tableRevision; }, set tableRevision(value) { tableRevision = value; },
       get fields() { return fields; }, set fields(value) { fields = value; },
       get step() { return step; }, set step(value) { step = value; },
       get fill() { return fill; }, set fill(value) { fill = value; },

@@ -18,7 +18,7 @@
 // origin, `<url>/api/<path>` forwarding unchanged to the API's `/<path>`
 // (web/app/api/[...path]/route.ts), and the API mounts every route under
 // `/v1`. So the API is `<url>/api/v1/`, its public feature switches and
-// recipes are under `<url>/api/v1/extension/`, and the setup page, where a
+// form tables are under `<url>/api/v1/extension/`, and the setup page, where a
 // person pairs and where a revoked token sends them, is `<url>/extension`.
 
 export const INSTANCE_KEY = "instance";

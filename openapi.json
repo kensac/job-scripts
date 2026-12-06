@@ -11315,11 +11315,154 @@
         }
       }
     },
+    "/v1/extension/table": {
+      "get": {
+        "summary": "Extension Table",
+        "description": "The published form table for a system: its manifest, or with\n`revision` and `chunk_index` one chunk of it; 404 when only the bundled\ncopy exists. Same public terms as /extension/config: no profile, answers\nor credentials. The extension verifies the chunks against the revision,\nchecks the table against its own format, pins it per fill and keeps the\nbundled table as its fallback (api.apply.tables).",
+        "operationId": "extension_table_v1_extension_table_get",
+        "parameters": [
+          {
+            "name": "system",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+$",
+              "title": "System"
+            }
+          },
+          {
+            "name": "schema_version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Schema Version"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
+            }
+          },
+          {
+            "name": "chunk_index",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chunk Index"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TableManifest"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TableChunk"
+                    }
+                  ],
+                  "title": "Response Extension Table V1 Extension Table Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/extension/recipe": {
       "get": {
         "summary": "Extension Recipe",
-        "description": "The published table for a config-driven reader, or 404 when only the\nbundled copy exists. Same public terms as /extension/config: no profile,\nanswers or credentials; the extension pins a revision per fill and keeps\nthe bundled table as its fallback (api.apply.recipes).",
+        "description": "Retired: no recipe is published, so the bundled table applies. Form\ntables are published through /extension/table.",
         "operationId": "extension_recipe_v1_extension_recipe_get",
+        "deprecated": true,
         "parameters": [
           {
             "name": "adapter",
@@ -11457,7 +11600,10 @@
               }
             }
           }
-        }
+        },
+        "x-deprecated-since": "2026-12-05",
+        "x-sunset": "2027-06-03",
+        "x-replaced-by": "/v1/extension/table"
       }
     },
     "/v1/user/profile": {
@@ -59644,8 +59790,7 @@
           "payload",
           "digest"
         ],
-        "title": "RecipeConfig",
-        "description": "What the extension fetches: the identity and the encoded table."
+        "title": "RecipeConfig"
       },
       "Reclassification": {
         "properties": {
@@ -65433,6 +65578,79 @@
           "total"
         ],
         "title": "Suggestions"
+      },
+      "TableChunk": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "title": "Schema Version",
+            "default": 1
+          },
+          "system": {
+            "type": "string",
+            "title": "System"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "payload": {
+            "type": "string",
+            "title": "Payload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "system",
+          "revision",
+          "index",
+          "payload"
+        ],
+        "title": "TableChunk",
+        "description": "One part of a published table's canonical bytes, base64-encoded."
+      },
+      "TableManifest": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "title": "Schema Version",
+            "default": 1
+          },
+          "system": {
+            "type": "string",
+            "title": "System"
+          },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
+          "max_age_seconds": {
+            "type": "integer",
+            "title": "Max Age Seconds"
+          },
+          "digest_algorithm": {
+            "type": "string",
+            "title": "Digest Algorithm",
+            "default": "chunk-chain-sha256"
+          },
+          "chunk_count": {
+            "type": "integer",
+            "title": "Chunk Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "system",
+          "revision",
+          "max_age_seconds",
+          "chunk_count"
+        ],
+        "title": "TableManifest",
+        "description": "What the extension fetches first: the published revision and how many\nchunks carry it."
       },
       "TaskModel": {
         "properties": {
