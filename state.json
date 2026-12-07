@@ -1,16 +1,6 @@
 {
   "batches": [],
-  "entries": {
-    "2256": {
-      "batch_limit": null,
-      "comment_id": 7493217721,
-      "enqueued_at": "2026-12-07T19:10:39+00:00",
-      "head": "8e2c9e2b89fac154f45483ff52be8a2e83ffd254",
-      "pr": 2256,
-      "priority": 0,
-      "status_digest": "0e7f39cdd189ec14"
-    }
-  },
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -27,6 +17,13 @@
       "kind": "landed",
       "pr": 2254,
       "queued_at": "2026-12-07T18:11:17+00:00"
+    },
+    {
+      "at": "2026-12-07T21:11:05+00:00",
+      "kind": "withdrawn",
+      "pr": 2256,
+      "queued_at": "2026-12-07T19:10:39+00:00",
+      "reason": "new commits were pushed after it was queued; label it again to requeue"
     }
   ],
   "landed": [
