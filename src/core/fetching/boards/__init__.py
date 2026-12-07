@@ -22,7 +22,14 @@ import logging
 import requests
 
 from core.fetching.boards.apple import _APPLE_PAGE
-from core.fetching.boards.common import PartialPull, _session, _stdlib_session
+from core.fetching.boards.common import (
+    BOARD_NOT_FOUND,
+    BoardNotFound,
+    PartialPull,
+    _session,
+    _stdlib_session,
+    is_board_not_found,
+)
 from core.fetching.boards.common import posting_from_listing as _posting
 from core.fetching.boards.dates import posted_ts
 from core.fetching.boards.formats import FORMATS, BoardFormat, format_for_url
@@ -33,12 +40,14 @@ from core.fetching.posting import JobPosting
 
 __all__ = [
     "AUTHORITATIVE",
+    "BOARD_NOT_FOUND",
     "NEEDS_COMPANY",
     "TEXT_NEEDS_BROWSER",
     "_APPLE_PAGE",
     "_WORKDAY_PAGE",
     "_WORKDAY_WINDOW",
     "BoardFormat",
+    "BoardNotFound",
     "PartialPull",
     "_posting",
     "_session",
@@ -46,6 +55,7 @@ __all__ = [
     "_workday_locations",
     "fetch_listings",
     "format_for_url",
+    "is_board_not_found",
     "kind",
     "parse_markdown",
     "posted_ts",
@@ -77,7 +87,8 @@ def fetch_listings(
 ) -> list[JobPosting]:
     """Every posting a source's listings URL lists, read by its format's
     reader. Raises `PartialPull` when the reader could not prove it saw
-    every posting. `time_zone` is the instance's, for the fallback readers
+    every posting, and `BoardNotFound` when the platform says the board does
+    not exist. `time_zone` is the instance's, for the fallback readers
     of sites that format dates in the reader's zone."""
     board_format = format_for_url(url)
     if board_format.reader is None:

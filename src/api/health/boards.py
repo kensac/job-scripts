@@ -33,7 +33,9 @@ FORMAT_SURPRISE = 1e-3
 def _streaks_reached(days: int) -> list[dict[str, Any]]:
     """Every failed pull of the last `days` that was the
     INGEST_FAILURE_STREAK-th of its run: the pulls before it, back to the
-    start of the run, failed, and the one before those did not."""
+    start of the run, failed, and the one before those did not. A pull the
+    platform answered that the board does not exist is left out: it is a
+    board leaving, which _formats_failing_together does not count either."""
     rows = db.query(
         """
         SELECT f.payload->>'source' AS source, f.created_at,
@@ -46,9 +48,15 @@ def _streaks_reached(days: int) -> list[dict[str, Any]]:
         FROM tasks f
         WHERE f.kind = 'ingest_source' AND f.status = 'failed'
           AND f.error IS DISTINCT FROM %(inactive)s
+          AND COALESCE(f.error, '') NOT LIKE %(not_found)s
           AND f.created_at > now() - make_interval(days => %(days)s)
         """,
-        {"inactive": queue.INACTIVE_SOURCE_ERROR, "days": days, "streak": INGEST_FAILURE_STREAK},
+        {
+            "inactive": queue.INACTIVE_SOURCE_ERROR,
+            "not_found": f"{boards.BOARD_NOT_FOUND}:%",
+            "days": days,
+            "streak": INGEST_FAILURE_STREAK,
+        },
     )
     leading = INGEST_FAILURE_STREAK - 1
     return [
@@ -68,6 +76,25 @@ def _poisson_tail(at_least: int, mean: float) -> float:
     return max(0.0, 1.0 - below)
 
 
+def _format_answered_since(
+    sources: list[str], since: datetime.datetime
+) -> datetime.datetime | None:
+    """When the latest pull of any of these sources succeeded, if after
+    `since`. It walks idx_tasks_ingest_finished back from now and stops at
+    the first: 10 ms for Greenhouse's 1,611 boards over 20 days on
+    production (2026-12-06)."""
+    row = db.query_one(
+        """
+        SELECT finished_at FROM tasks
+        WHERE kind = 'ingest_source' AND status = 'done' AND finished_at > %(since)s
+          AND payload->>'source' = ANY(%(sources)s)
+        ORDER BY finished_at DESC LIMIT 1
+        """,
+        {"sources": sources, "since": since},
+    )
+    return row["finished_at"] if row else None
+
+
 def _formats_failing_together(runs: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     # Boards of one format failing together: the format's reader or the
     # platform behind it broke, not each board. On 2026-11-13 and 11-14, 327
@@ -76,9 +103,9 @@ def _formats_failing_together(runs: dict[str, dict[str, Any]]) -> list[dict[str,
     # and the host check saw none of it, because every tenant is its own host.
     #
     # Judged against the format's own churn. Its boards reach
-    # INGEST_FAILURE_STREAK failures in a row every so often (a company
-    # leaves the system, a board's URL moves), at a daily rate read from the
-    # last FORMAT_BASELINE_DAYS and smoothed by one, so a format that has not
+    # INGEST_FAILURE_STREAK failures in a row every so often (a board's URL
+    # moves, a feed stops parsing), at a daily rate read from the last
+    # FORMAT_BASELINE_DAYS and smoothed by one, so a format that has not
     # failed lately is not read as one that cannot. The boards counted are
     # those failing now, each from the moment it reached the streak: the bar
     # a single board's alert uses, so a pull that fails once and recovers
@@ -102,10 +129,30 @@ def _formats_failing_together(runs: dict[str, dict[str, Any]]) -> list[dict[str,
         if r["source"] in format_of:
             daily[format_of[r["source"]]] += 1
     failing: dict[str, list[tuple[datetime.datetime, str]]] = {}
+    not_found: dict[str, list[tuple[datetime.datetime, datetime.datetime, str]]] = {}
     for name, r in runs.items():
         if r["active"] and name in format_of:
             reached = r["failed_at"][INGEST_FAILURE_STREAK - 1]
-            failing.setdefault(format_of[name], []).append((reached, name))
+            if boards.is_board_not_found(r["last_error"]):
+                not_found.setdefault(format_of[name], []).append((r["failed_at"][0], reached, name))
+            else:
+                failing.setdefault(format_of[name], []).append((reached, name))
+    # A board the platform says does not exist is a company leaving it, not
+    # the format breaking, once another board of the format pulled fine after
+    # this one began failing. Eight Greenhouse boards answering 404 raised
+    # this alert on 2026-12-06 among 1,419 switched-on ones that pulled
+    # fine. Left out here, they are left out of the rate too
+    # (_streaks_reached), so the rate is of the failures this counts. If
+    # nothing of the format has answered since, the not-found answers are
+    # the break itself (an API that moved answers 404 for every board) and
+    # count.
+    for board_format, gone in not_found.items():
+        answered = _format_answered_since(
+            [n for n, f in format_of.items() if f == board_format], min(g[0] for g in gone)
+        )
+        for began, reached, name in gone:
+            if answered is None or answered <= began:
+                failing.setdefault(board_format, []).append((reached, name))
     found: list[dict[str, Any]] = []
     for board_format, began in sorted(failing.items()):
         rate = (daily[board_format] + 1) / FORMAT_BASELINE_DAYS

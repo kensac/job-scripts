@@ -1638,6 +1638,23 @@ reached the streak, and the format fires below one chance in a thousand
 this way on 2026-11-14; the listings URL's host cannot see it, because every
 tenant is its own host.
 
+**A board the platform says it does not have is that board leaving, not its
+format failing.** Greenhouse, Ashby and Lever answer 404 for a board token
+nobody has and 200 with no postings for a board with no openings, so their
+readers raise `boards.BoardNotFound` on the 404 (`common.raise_for_board`),
+and the failed task's error starts `board not found:`. The pull still fails
+and still counts toward switching the board off, because the answer is often
+not final: of Greenhouse's 404 runs, all nine of one or two pulls came back on
+the same token, cleargov came back after three daily 404s and shein after
+four over six days, and two boards switched off on it in September pulled fine
+when switched back on on 2026-11-29. Switching off sooner would have retired
+those boards' postings until someone noticed. The format alert leaves such a
+board out once another board of the format pulled fine after it began failing,
+and leaves those runs out of the format's churn rate as well. With nothing of
+the format answering since, the 404s are the break (an API that moved) and
+count. On 2026-12-06 eight Greenhouse boards answering 404 raised the format
+alert while 2,611 Greenhouse pulls succeeded in the next 16 hours.
+
 A board that pulls fine and lists nothing is not switched off. An empty board
 may be a company with no open roles, and the pull costs about one request a
 day. Switching it off would miss the day it posts a role. Instead, one
