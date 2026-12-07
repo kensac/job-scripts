@@ -73,7 +73,16 @@ the password is sent only after implicit TLS or STARTTLS.
   `apply`, written by an extension submit whose posting is not on the board
   (the fill's `application_id` names it, and a submit on a board posting
   names that posting's application); and `email`, written by the matcher. A
-  posting has at most one application per person (a unique index). The
+  posting has at most one application per person (a unique index).
+  **Every application names its employer.** A linked one copies its
+  posting's company and title, and a trigger on `jobs` copies them in when a
+  posting it was written against blank (an upload before extraction, a feed
+  that listed no company) gains them; it never replaces a name already
+  there. One without a posting is not written unless something names the
+  employer: an `apply` submit whose form url names none stays an unlinked
+  fill, and its confirmation mail gives the matcher the application. A
+  submit made without Autofill carries the page the form was opened from,
+  so the posting lookup sees what Autofill's would. The
   board's applied day is that application's `applied_at` as a UTC date
   (`applications.applied_on`); a board patch that sets or clears
   `date_applied` writes the application, and a row moving into an applied

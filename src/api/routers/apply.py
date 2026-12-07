@@ -262,7 +262,8 @@ def _link_submitted_application(
     fill: dict[str, Any],
     submitted_at: datetime.datetime,
 ) -> int | None:
-    """Record the submitted application on the board (when touchable) or from the form URL."""
+    """Record the submitted application on the board (when touchable) or from the
+    form URL. A form url that names no employer records none (from_form)."""
     # Re-check visibility so an older fill naming another person's private
     # upload cannot create a board row on submit.
     job_id = fill["job_id"]
@@ -273,10 +274,11 @@ def _link_submitted_application(
         application_id = applications.from_board(user_id, job_id, None, set_date=False)
     else:
         application_id = applications.from_form(user_id, forms.board_of(fill["url"]), submitted_at)
-    db.execute(
-        "UPDATE application_fills SET application_id = %s WHERE id = %s",
-        (application_id, fill_id),
-    )
+    if application_id is not None:
+        db.execute(
+            "UPDATE application_fills SET application_id = %s WHERE id = %s",
+            (application_id, fill_id),
+        )
     return job_id
 
 
