@@ -1033,6 +1033,14 @@ applicant-tracking system) owns a broken resolver, and `ats_text_collapse`
 skips a source whose recent postings mostly go through it: Workday's break
 of 2026-11-16 otherwise mailed 140 critical alerts, one per board.
 
+**A share is compared site by site.** Both detectors carry each site's share
+from the prior week into today's count of that site's postings (a system's own
+domain is one site, so a new tenant inherits its share), and a site with no
+postings last week is left out. Pooled over an aggregator's sites, a day's
+mix read as a collapse: the internships list's 83% to 3% on 2026-12-06 was 61
+postings on SuccessFactors career sites, which have no resolver, while both
+postings on sites with one came through it.
+
 Each section of `health.detect()` runs on its own. One that raises opens
 `detector_failed` for itself, rather than taking the hour's run down and
 letting every open alert auto-resolve.

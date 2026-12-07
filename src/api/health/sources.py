@@ -73,10 +73,9 @@ def _bypassed_resolvers() -> list[dict[str, Any]]:
         HAVING {_ATS_BY_URL} IS NOT NULL
         """
     ):
-        domain = _ATS_DOMAINS[r["ats"]]
-        host = r["host"] or ""
-        site = domain if host == domain or host.endswith("." + domain) else host
-        counts = sites.setdefault((r["ats"], site), dict.fromkeys(_SITE_COUNTS, 0))
+        counts = sites.setdefault(
+            (r["ats"], _site(r["ats"], r["host"])), dict.fromkeys(_SITE_COUNTS, 0)
+        )
         for key in _SITE_COUNTS:
             counts[key] += r[key]
     served: dict[str, list[tuple[str, dict[str, int]]]] = {}
@@ -123,6 +122,16 @@ def _bypassed_resolvers() -> list[dict[str, Any]]:
     return found
 
 
+def _site(ats: str | None, host: str | None) -> str:
+    """The site one resolver serves a posting from: the system's own domain
+    for every tenant or board on it, otherwise the posting's host."""
+    host = host or ""
+    domain = _ATS_DOMAINS.get(ats or "")
+    if domain and (host == domain or host.endswith("." + domain)):
+        return domain
+    return host
+
+
 def _ats_text_collapses(bypassed: set[str]) -> list[dict[str, Any]]:
     # The ATS text path silently breaking for one source. When a resolver
     # stops returning usable text we fall back to chromium, so the share
@@ -133,10 +142,23 @@ def _ats_text_collapses(bypassed: set[str]) -> list[dict[str, Any]]:
     # Workday's break of 2026-11-16 opened 142 critical collapses on
     # 2026-11-20 and 11-21, 138 of them boards with 99% Workday postings,
     # each mailed, beside the one alert that named the cause.
-    found: list[dict[str, Any]] = []
+    #
+    # Each site carries its own share from last week into today's count, as
+    # in _bypassed_resolvers. An aggregator links many systems, and pooled
+    # over them a day's mix read as a collapse: on 2026-12-06 the internships
+    # list added 61 postings on three SuccessFactors career sites (Skyworks,
+    # Colgate, TE), which have no resolver and were read without the browser
+    # as always, and the pooled share fell from 83% to 3% while the two
+    # postings on sites with a resolver came through it. A site with no
+    # postings last week has no share to expect, so it is left out of today's
+    # count; a new tenant of a system with a resolver is on that system's
+    # domain, which has one.
+    sources: dict[str, dict[str, dict[str, int]]] = {}
     for r in db.query(
         f"""
-        SELECT j.source,
+        SELECT j.source, {_ATS_BY_URL.replace("url", "q.url")} AS ats,
+               regexp_replace(substring(lower(q.url) from '://([^/?#:]+)'), '^www[.]', '')
+                   AS host,
                COUNT(*) FILTER (WHERE q.created_at > now() - interval '24 hours') AS recent_total,
                -- The board's own API text, whether the listing call carried
                -- it ("listing text", since #331) or the resolver fetched it
@@ -149,10 +171,7 @@ def _ats_text_collapses(bypassed: set[str]) -> list[dict[str, Any]]:
                                 AND now() - interval '24 hours') AS base_total,
                COUNT(*) FILTER (WHERE q.created_at BETWEEN now() - interval '8 days'
                                 AND now() - interval '24 hours'
-                                AND q.method IN ('ats text', 'listing text')) AS base_ats,
-               COUNT(*) FILTER (WHERE q.created_at > now() - interval '24 hours'
-                                AND {_ATS_BY_URL.replace("url", "q.url")} = ANY(%(bypassed)s))
-                   AS recent_bypassed
+                                AND q.method IN ('ats text', 'listing text')) AS base_ats
         FROM page_fetches q JOIN jobs j ON j.url = q.url
         -- Only rows that record where the text CAME from. Other writers
         -- (pittcsc's, labelled 'unknown') log a fetch with no origin,
@@ -168,30 +187,57 @@ def _ats_text_collapses(bypassed: set[str]) -> list[dict[str, Any]]:
           -- backfilled jobs resolve to ATS text MORE often, not less).
           -- Excluding them beats suppressing the detector wholesale.
           AND q.created_at - j.created_at < %(fresh_window)s::interval
-        GROUP BY j.source
+        GROUP BY 1, 2, 3
         """,
-        {"fresh_window": FRESH_CHECK_WINDOW, "bypassed": sorted(bypassed)},
+        {"fresh_window": FRESH_CHECK_WINDOW},
     ):
-        if r["recent_total"] < MIN_CONTENT_SAMPLES or r["base_total"] < MIN_CONTENT_SAMPLES:
+        sites = sources.setdefault(r["source"], {})
+        counts = sites.setdefault(
+            _site(r["ats"], r["host"]), dict.fromkeys((*_SITE_COUNTS, "recent_bypassed"), 0)
+        )
+        for key in _SITE_COUNTS:
+            counts[key] += r[key]
+        if r["ats"] in bypassed:
+            counts["recent_bypassed"] += r["recent_total"]
+    found: list[dict[str, Any]] = []
+    for source, sites in sources.items():
+        total = {
+            key: sum(c[key] for c in sites.values()) for key in (*_SITE_COUNTS, "recent_bypassed")
+        }
+        if total["recent_bypassed"] * 2 > total["recent_total"]:
             continue
-        if r["recent_bypassed"] * 2 > r["recent_total"]:
+        known = [c for c in sites.values() if c["base_total"]]
+        recent_total = sum(c["recent_total"] for c in known)
+        if recent_total < MIN_CONTENT_SAMPLES or total["base_total"] < MIN_CONTENT_SAMPLES:
             continue
-        recent = _pct(r["recent_ats"], r["recent_total"])
-        base = _pct(r["base_ats"], r["base_total"])
         # Only meaningful if the source actually relied on ATS text before.
-        if base >= 0.30 and recent < base * 0.5:
-            found.append(
-                {
-                    "kind": "ats_text_collapse",
-                    "subject": r["source"],
-                    "severity": "critical",
-                    "message": (
-                        f"ATS text share for {r['source']} fell from {base:.0%} to {recent:.0%}. "
-                        "The resolver is probably broken and we're paying to scrape instead."
-                    ),
-                    "detail": dict(r),
-                }
-            )
+        if _pct(total["base_ats"], total["base_total"]) < 0.30:
+            continue
+        recent_ats = sum(c["recent_ats"] for c in known)
+        expected_ats = sum(c["recent_total"] * c["base_ats"] / c["base_total"] for c in known)
+        recent = _pct(recent_ats, recent_total)
+        base = expected_ats / recent_total
+        if recent >= base * 0.5:
+            continue
+        found.append(
+            {
+                "kind": "ats_text_collapse",
+                "subject": source,
+                "severity": "critical",
+                "message": (
+                    f"ATS text share for {source} fell from {base:.0%} to {recent:.0%} "
+                    f"on the sites it came through last week ({recent_total} postings). "
+                    "The resolver is probably broken and we're paying to scrape instead."
+                ),
+                "detail": {
+                    "source": source,
+                    **total,
+                    "recent_known_total": recent_total,
+                    "recent_known_ats": recent_ats,
+                    "expected_ats": round(expected_ats, 1),
+                },
+            }
+        )
     return found
 
 
