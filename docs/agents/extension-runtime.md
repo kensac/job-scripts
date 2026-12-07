@@ -71,6 +71,25 @@ pairing is stored from the extension's own page after the person confirms
 the host (`background/connection.js`). Cover a change here with
 `tests/connection.test.ts` and `tests/instance-bridge.test.ts`.
 
+## Places and the person's view
+
+A place search (Greenhouse's, Lever's and Ashby's location box, a table
+picker for the location or city fact) takes its result through
+`adapters/places.ts`: the result named for the place typed whose state,
+province or country is the person's, never the first the geocoder listed.
+A reader that names the location fact for its location control gets the
+profile's place, not an answer banked from an earlier form. The submit
+compares each final value with what the fill showed, so the fill's own pick
+is never banked as the person's.
+
+A reader focuses a control with `preventScroll`: the fill does not move the
+page to a control it only types into. A widget that scrolls itself when it
+opens (react-select's menu, a table picker brought under the pointer) still
+does. The panel's corner is checked when it paints or changes size and chosen
+afresh when the window does, never on a scroll, and it leaves a corner only
+for one that covers fewer of the page's actions. It tucks off a field the
+person moved focus to, not one the fill focused.
+
 ## Page reports
 
 Keep all captured non-script markup without a length cap. The background worker saves a report in

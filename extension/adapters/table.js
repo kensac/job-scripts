@@ -1,6 +1,7 @@
 import { isStopped } from "../runtime/operation";
 import { alternatives } from "./alternatives";
 import { commitControl, until } from "./dom";
+import { placeMatcher } from "./places";
 import { selectAll } from "./select.js";
 import { tableProblems } from "./table-format.js";
 // The reader for a form table (adapters/tables/<system>.json, format in
@@ -16,6 +17,8 @@ const ENTRY_WAIT_MS = 5000;
 const PICKER_WAIT_MS = 3000;
 // How long a searching list's options hold still before one is clicked.
 const SETTLE_MS = 400;
+// The facts whose list is a place search, matched as places.
+const PLACE_FACTS = new Set(["location", "city"]);
 // Enter presses for a list that opens only from the keyboard: BambooHR's
 // takes two on a freshly drawn page (2026-12-06).
 const KEYBOARD_PRESSES = 2;
@@ -378,7 +381,17 @@ export function createTableAdapter(bundled, context) {
       // ("Jersey City, NJ" for "Jersey").
       return need.length > 1 || (named.length === 1 && all.length > 1);
     };
-    const match = (options, want) => matchOption(options, want, label, !picker.search) || (picker.search ? matchOption(options.filter((o) => leads(o, want)), want, label) : null);
+    const named = (options, want) => matchOption(options, want, label, !picker.search) || (picker.search ? matchOption(options.filter((o) => leads(o, want)), want, label) : null);
+    // A place search offers places of the same name in other states and
+    // countries: the person's own is taken, wherever the list put it, and a
+    // place in another region never is. A list that is not of places (a
+    // country after its dialing code) is matched by name.
+    const match = PLACE_FACTS.has(field.fact)
+      ? (options, want) => {
+          const place = placeMatcher(value, want, context.profile);
+          return place.best(options, label) || named(options.filter((o) => !place.elsewhere(label(o))), want);
+        }
+      : named;
     // A searching list may still show what it offered for the text before,
     // and redraws as its search answers: an option clicked before then is
     // gone, and the pick with it (SmartRecruiters offers the typed text at

@@ -49,3 +49,20 @@ test("a place the geocoder does not know leaves the field as it was", async ({ p
   await expect(page.getByRole("combobox")).toHaveValue("");
   expect(await saves(page)).toEqual([]);
 });
+
+test("the person's place is chosen whatever order the geocoder lists it in", async ({ page }) => {
+  // Listed last, after "Jersey, Arkansas", "Jersey" and the state itself.
+  await page.goto(`${fixture}?reverse=1`);
+  await page.getByRole("button", { name: "Fill fixture" }).click();
+  await expect(page.locator("#result")).toHaveText("true", { timeout: 20000 });
+  await expect(page.getByRole("combobox")).toHaveValue(jerseyCity.text);
+  expect(await saves(page)).toEqual([jerseyCity]);
+});
+
+test("filling the location does not scroll the page to it", async ({ page }) => {
+  await page.goto(fixture);
+  await page.evaluate(() => document.querySelector("form")!.insertAdjacentHTML("afterbegin", '<div style="height:3000px"></div>'));
+  await page.getByRole("button", { name: "Fill fixture" }).evaluate((button: HTMLElement) => button.click());
+  await expect(page.locator("#result")).toHaveText("true", { timeout: 20000 });
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});

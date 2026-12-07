@@ -2,6 +2,7 @@ import { commitControl, setNative, until } from "./dom";
 import { alternatives } from "./alternatives";
 import { confirmAshbySave } from "./ashby-save";
 import { searchAshby } from "./ashby-search";
+import { bestPlace } from "./places";
 // Ashby's hosted application form (jobs.ashbyhq.com/<org>/<id>/application).
 //
 // Field shapes observed on live forms on 2026-09-07: a labelled wrapper
@@ -72,7 +73,7 @@ export function createAdapter(context) {
 
   // The dropdown's full list, read once at read time: open, collect, close.
   async function listOptions(ctl) {
-    ctl.focus();
+    ctl.focus({ preventScroll: true });
     keydown(ctl, "ArrowDown", 40);
     await sleep(350);
     const texts = results().map((o) => o.innerText.trim()).filter(Boolean);
@@ -218,11 +219,11 @@ export function createAdapter(context) {
       const school = schoolBox(entry);
       // The school list is a search over institutions: only a result that
       // is the school, never the first thing offered.
-      if (school && !school.value) await pickFromList(school, row.school, true);
+      if (school && !school.value) await pickFromList(school, row.school, { strict: true });
       const degree = entry.querySelector('input[id*="education_history-degree"], select[id*="education_history-degree"]');
       if (degree && row.degree) {
         if (degree.tagName === "SELECT") chooseSelect(degree, [row.degree]);
-        else if (isAuto(degree)) await pickFromList(degree, row.degree, false);
+        else if (isAuto(degree)) await pickFromList(degree, row.degree);
         else setNative(degree, firstAlt(row.degree));
       }
       const major = entry.querySelector('input[id*="education_history-major"]');
@@ -258,18 +259,20 @@ export function createAdapter(context) {
   // one produces a result; a fixed list wants the exact option text. With
   // strict set, only a result that is the text or starts with it is taken.
   // The next alternative is typed over the last one: emptying the input
-  // saves no value for the field.
-  async function pickFromList(ctl, value, strict = false) {
+  // saves no value for the field. The location takes the person's place
+  // among the geocoder's results, never whichever it listed first.
+  async function pickFromList(ctl, value, { strict = false, place = false } = {}) {
     for (const want of alternatives(value)) {
       const found = await searchAshby(ctl, want, context.operation, () => {
-        ctl.focus();
+        ctl.focus({ preventScroll: true });
         setNative(ctl, want);
       }, results);
       const low = want.toLowerCase();
-      const hit =
-        found.find((o) => o.innerText.trim().toLowerCase() === low) ||
-        found.find((o) => o.innerText.trim().toLowerCase().startsWith(low)) ||
-        (strict ? null : found[0]);
+      const hit = place
+        ? bestPlace(found, (o) => o.innerText, value, want, context.profile)
+        : found.find((o) => o.innerText.trim().toLowerCase() === low) ||
+          found.find((o) => o.innerText.trim().toLowerCase().startsWith(low)) ||
+          (strict ? null : found[0]);
       if (!hit) continue;
       pointer(hit);
       // Choosing a result closes the popup. The input shows the chosen name
@@ -332,8 +335,8 @@ export function createAdapter(context) {
       ctl.dispatchEvent(new Event("change", { bubbles: true }));
       return true;
     }
-    if (isAuto(ctl)) return pickFromList(ctl, value);
-    ctl.focus();
+    if (isAuto(ctl)) return pickFromList(ctl, value, { place: field.fact === "location" });
+    ctl.focus({ preventScroll: true });
     setNative(ctl, value);
     await commitControl(ctl, context.operation);
     return true;

@@ -15,6 +15,7 @@ const latency = Number(params.get("latency") || 150);
 const PLACES: Record<string, string[]> = {
   "Jersey City, NJ, United States": ["Jersey City, NJ, USA"],
   "Jersey City": ["Jersey City, NJ, USA", "Jersey City, Jersey City, USA"],
+  Portland: ["Portland, OR, USA", "Portland, ME, USA"],
   NJ: ["NJ, USA"],
 };
 
@@ -41,7 +42,9 @@ function search() {
   document.body.dataset.searches = String(Number(document.body.dataset.searches || 0) + 1);
   setTimeout(() => {
     display(".dropdown-loading-results", false);
-    searched = (PLACES[text] || []).map(name => ({ name }));
+    // The geocoder's own order, which says nothing of where the person lives.
+    const found = PLACES[text] || [];
+    searched = (params.has("reverse") ? [...found].reverse() : found).map(name => ({ name }));
     searched.forEach((place, index) => results.insertAdjacentHTML("beforeend", `<div class="dropdown-location" id="location-${index}">${place.name}</div>`));
     if (!searched.length) display(".dropdown-no-results", true);
   }, latency);
