@@ -410,6 +410,61 @@ def test_a_format_that_often_loses_boards_takes_more_to_be_a_break(f):
     assert _kinds() == {("ingest_failing", "new_0"), ("ingest_failing", "new_1")}
 
 
+def _not_found(token):
+    return f"board not found: https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true answered 404"
+
+
+def test_boards_the_platform_no_longer_has_are_not_the_format_failing(f):
+    """2026-12-06: eight Greenhouse boards answered 404 three pulls in a row
+    within a day, and raised the format alert, while the format's other
+    boards pulled fine. Each is its own board's warning."""
+    gone = [f"gh_gone_{i}" for i in range(8)]
+    for name in gone:
+        _board(f, name, f"https://boards-api.greenhouse.io/v1/boards/{name}/jobs")
+        for h in (5, 4, 3):
+            _ingest(name, "failed", age_hours=h, error=_not_found(name))
+    # The rest of the format pulls fine, so its host is not failing either.
+    for i in range(30):
+        _board(f, f"gh_fine_{i}", f"https://boards-api.greenhouse.io/v1/boards/fine{i}/jobs")
+        for h in (5, 3, 1):
+            _ingest(f"gh_fine_{i}", "done", age_hours=h, fetched=5, kept=5)
+
+    assert _kinds() == {("ingest_failing", name) for name in gone}
+
+
+def test_every_board_not_found_with_nothing_answering_is_the_format_failing(f):
+    """An API that moved answers 404 for every board: with no board of the
+    format pulling fine since, the not-found answers are the break."""
+    gone = [f"gh_gone_{i}" for i in range(8)]
+    for name in gone:
+        _board(f, name, f"https://boards-api.greenhouse.io/v1/boards/{name}/jobs")
+        _ingest(name, "done", age_hours=6, fetched=5, kept=5)
+        for h in (5, 4, 3):
+            _ingest(name, "failed", age_hours=h, error=_not_found(name))
+
+    assert _kinds() == {
+        ("ingest_format_failing", "greenhouse"),
+        ("ingest_host_failing", "boards-api.greenhouse.io"),
+    }
+
+
+def test_boards_leaving_a_format_are_not_its_churn(f):
+    """The rate a format is judged against is of the failures it counts, so
+    boards that left it do not raise the bar for a real break."""
+    for i in range(60):
+        _board(f, f"old_{i}", f"https://boards-api.greenhouse.io/v1/boards/old{i}/jobs")
+        age = 24 * (1 + i // 2)
+        for h in (age + 2, age + 1, age):
+            _ingest(f"old_{i}", "failed", age_hours=h, error=_not_found(f"old{i}"))
+        _ingest(f"old_{i}", "done", age_hours=age - 1, fetched=5, kept=5)
+    for i in range(3):
+        _board(f, f"new_{i}", f"https://boards-api.greenhouse.io/v1/boards/new{i}/jobs")
+        for h in (3, 2, 1):
+            _ingest(f"new_{i}", "failed", age_hours=h, error="500 Server Error")
+
+    assert _kinds() == {("ingest_format_failing", "greenhouse")}
+
+
 def test_poisson_tail():
     from api.health.boards import _poisson_tail
 

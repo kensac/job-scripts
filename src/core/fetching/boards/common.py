@@ -185,6 +185,44 @@ class PartialPull(Exception):
         self.postings = postings
 
 
+# How a pull the platform answered "no such board" begins its error, which is
+# all a failed task keeps of it (tasks.error).
+BOARD_NOT_FOUND = "board not found"
+
+
+class BoardNotFound(requests.HTTPError):
+    """The platform answered that the board the listings URL names does not
+    exist: the company unpublished it, renamed its token, or left.
+
+    Still a failed pull, and one that counts toward switching the board off,
+    because on Greenhouse the answer is often not final: cleargov answered
+    404 on three daily pulls and has pulled fine since (2026-11-06 to 11-12),
+    shein on four over six days and came back, and two boards switched off
+    on it in September pulled fine when switched back on on 2026-11-29. What
+    it is not is the format failing, and `api.health.boards` does not read it
+    as one while the format still answers for other boards."""
+
+    def __init__(self, response: requests.Response):
+        super().__init__(
+            f"{BOARD_NOT_FOUND}: {response.url} answered {response.status_code}",
+            response=response,
+        )
+
+
+def is_board_not_found(error: str | None) -> bool:
+    """Whether a failed pull's recorded error is a `BoardNotFound`."""
+    return bool(error and error.startswith(f"{BOARD_NOT_FOUND}:"))
+
+
+def raise_for_board(resp: requests.Response) -> None:
+    """`raise_for_status` for a reader whose platform answers 404 for a board
+    that does not exist and 200 for one with no openings, so its 404 is
+    `BoardNotFound`."""
+    if resp.status_code == 404:
+        raise BoardNotFound(resp)
+    resp.raise_for_status()
+
+
 def iso_posted_timestamp(value: str | None) -> int:
     """An ISO 8601 posting time as epoch seconds; 0 when the row has none."""
     if not value:
