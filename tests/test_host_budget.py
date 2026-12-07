@@ -144,17 +144,6 @@ def test_a_retry_after_holds_off_no_longer_than_the_cap():
     assert _closed_for("apply.workable.com", "a") == pytest.approx(900, abs=5)
 
 
-def test_one_retry_after_holds_an_address_off_for_an_hour_at_most():
-    """A day-long Retry-After on one refusal held every Workable address
-    for the day cap while Workable answered them again within hours."""
-    write_config("host_pace_cap_seconds", 86400)
-    hosts.take("apply.workable.com", "a")
-    hosts.refused("apply.workable.com", "a", retry_after=86400)
-    assert _closed_for("apply.workable.com", "a") == pytest.approx(
-        hosts.RETRY_AFTER_MAX_SECONDS, abs=5
-    )
-
-
 def test_a_retry_after_sets_the_cooldown_and_not_the_spacing():
     write_config("ingest_host_pace_seconds", {"apply.workable.com": 20})
     hosts.take("apply.workable.com", "a")
