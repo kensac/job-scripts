@@ -21,7 +21,10 @@ measured. Due pulls are taken overdue first (no pull within the source's cap,
 or the ceiling), each group in an order shuffled afresh each cycle, so the
 same sources do not always wait. The shuffle is seeded by the cycle, so every
 worker running the pass in one cycle takes the same pulls in the same order
-and the dedupe keys keep them to one each.
+and the dedupe keys keep them to one each. A host with a request rate
+(host_requests_per_hour) takes no more than its addresses can make at that
+rate over the cycle, less what its waiting pulls will make (api.hosts.room):
+boards on it are pulled as often as the host allows, never queued past it.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ from typing import Any
 
 from api import db
 from core.fetching import boards
+from core.fetching.hosts import pace_key
 
 # What a new image writes into sources.ingest_interval_hours for a source
 # with no cap, so an image from before the computed interval, which reads
@@ -177,14 +181,23 @@ def spent(cycle: str, cycle_start: Any) -> int:
     return int(row["spent"]) if row else 0
 
 
-def take(due: Sequence[dict[str, Any]], budget: int, seed: str) -> list[tuple[dict[str, Any], int]]:
+def take(
+    due: Sequence[dict[str, Any]],
+    budget: int,
+    seed: str,
+    room: dict[str, int] | None = None,
+) -> list[tuple[dict[str, Any], int]]:
     """The due sources to enqueue this cycle, each with its estimate.
 
     Overdue ones first, then the rest, each group in an order shuffled by
     `seed`. Taken while the running total is under `budget`, so the last
     one may carry it over, and a pull larger than a whole cycle's budget
-    still runs when it comes first."""
+    still runs when it comes first. A source whose host has a request rate
+    is taken only while the host has `room` left (api.hosts.room), by the
+    same rule; the rest of its host's boards wait, and other hosts' boards
+    still fill the budget."""
     shuffle = random.Random(seed)  # noqa: S311 - an order, not a secret
+    left = dict(room or {})
     groups: list[list[dict[str, Any]]] = [[], []]
     for source in sorted(due, key=lambda row: row["name"]):
         groups[0 if source["overdue"] else 1].append(source)
@@ -195,7 +208,12 @@ def take(due: Sequence[dict[str, Any]], budget: int, seed: str) -> list[tuple[di
         for source in group:
             if total >= budget:
                 return taken
+            host = pace_key(source["listings_url"])
+            if host in left and left[host] <= 0:
+                continue
             requests = estimate(source["listings_url"], source["pull_requests"])
             taken.append((source, requests))
             total += requests
+            if host in left:
+                left[host] -= requests
     return taken

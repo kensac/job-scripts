@@ -44,11 +44,14 @@ def _ingest_pulls_overdue() -> list[dict[str, Any]]:
                EXTRACT(EPOCH FROM now() - MIN(o.due)) / 3600 AS oldest_hours,
                (SELECT COALESCE(jsonb_agg(jsonb_build_object(
                           'address', b.egress_group,
-                          'held_until', b.next_allowed_at,
+                          'held_until', b.held_until,
                           'refused_streak', b.refused_streak)
                         ORDER BY b.egress_group), '[]'::jsonb)
                   FROM host_budget b
-                 WHERE b.host = o.paced_as AND b.next_allowed_at > now()) AS held
+                 WHERE b.host = o.paced_as AND b.held_until > now()) AS held,
+               EXISTS (SELECT 1 FROM host_budget b
+                        WHERE b.host = o.paced_as AND b.pulls_open_at > now()
+                          AND NOT COALESCE(b.held_until > now(), false)) AS pacing
         FROM overdue o
         GROUP BY o.host, o.paced_as
         ORDER BY 2 DESC
@@ -67,6 +70,10 @@ def _ingest_pulls_overdue() -> list[dict[str, Any]]:
             )
             + "."
             if held
+            else "No address is held off it, and its addresses are spacing their requests "
+            "to the host's rate (host_requests_per_hour): the queue holds more than that "
+            "rate makes in the overdue window."
+            if r["pacing"]
             else "No address is held off it: no live worker that claims ingest is taking it."
         )
         found.append(

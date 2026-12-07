@@ -38,6 +38,19 @@ streak, so an address the host is answering is never held for a day.
 Each cooldown the streak sets is shortened by up to `JITTER` at random, so
 addresses held off together do not all probe the host in the same second.
 
+A host can also be given a request rate (`host_requests_per_hour`, per
+address). A pull of it then takes the address's time for every request it
+makes: `take` pushes `pulls_open_at` out by its estimated requests, `settle`
+corrects that to what it made, and no pull starts on that address before
+then (the claim reads it beside `next_allowed_at`). Posting reads keep to
+`next_allowed_at` alone, the gap above, so a pull booked an hour ahead does
+not starve the reads that fill in what it found. `room` keeps the scheduler
+from queueing more pulls than the addresses can make at that rate. Until
+2026-12-07 a slot was one take whatever it carried: a Workday pull of a
+thousand pages cost the address the same second as a pull of one, so the
+computed cadence (#2190) asked Workable and Workday several times what
+either had served (Workable refused every address within eight hours).
+
 An unconfigured host starts without a gap. The host key comes from
 `core.fetching.hosts.pace_key`; `JOBTRACKER_EGRESS_GROUP` names the shared
 address, with the worker name as fallback.
@@ -98,10 +111,23 @@ _PULL_WAITING = """
         AND NOT ('ingest_source' = ANY(w.excluded_kinds)))"""
 
 
-def take(host: str, egress: str | None = None) -> datetime.datetime | None:
-    """Take this address's next slot for the host. None when taken; otherwise
-    the moment the slot opens, for the caller to wait until."""
-    return _take(host, egress or EGRESS_GROUP, read=False)
+def request_seconds(host: str) -> float:
+    """Seconds of this host's time one request costs an address: an hour
+    over the host's `host_requests_per_hour`, or 0 for a host with no rate."""
+    rates = db.get_config("host_requests_per_hour") or {}
+    try:
+        rate = float(rates.get(host) or 0)
+    except TypeError, ValueError:
+        return 0.0
+    return 3600.0 / rate if rate > 0 else 0.0
+
+
+def take(host: str, egress: str | None = None, requests: int = 1) -> datetime.datetime | None:
+    """Take this address's next slot for the host, for a pull expected to
+    make `requests` requests (a host with a rate books that much of the
+    address's time). None when taken; otherwise the moment the slot opens,
+    for the caller to wait until."""
+    return _take(host, egress or EGRESS_GROUP, read=False, requests=requests)
 
 
 def take_read(host: str, egress: str | None = None) -> datetime.datetime | None:
@@ -110,10 +136,10 @@ def take_read(host: str, egress: str | None = None) -> datetime.datetime | None:
     host instead (_PULL_WAITING): a pull is what discovers new postings, a
     read only fills in one already found. None when taken; otherwise when
     to ask again. A read that is refused a slot must not ask the host."""
-    return _take(host, egress or EGRESS_GROUP, read=True)
+    return _take(host, egress or EGRESS_GROUP, read=True, requests=1)
 
 
-def _take(host: str, egress: str, *, read: bool) -> datetime.datetime | None:
+def _take(host: str, egress: str, *, read: bool, requests: int) -> datetime.datetime | None:
     from api.health.evidence import WORKER_FRESH
 
     floor = floor_for(host)
@@ -126,26 +152,130 @@ def _take(host: str, egress: str, *, read: bool) -> datetime.datetime | None:
         """,
         {"h": host, "e": egress, "floor": floor},
     )
+    per_request = request_seconds(host)
+    # A pull of a host with a rate also waits for, and books, the address's
+    # time for its requests; a read keeps to the gap alone.
+    rated = not read and per_request > 0
     taken = db.query_one(
         f"""
         UPDATE host_budget
-           SET next_allowed_at = now() + make_interval(secs => pace_seconds), updated_at = now()
+           SET next_allowed_at = now() + make_interval(secs => pace_seconds),
+               pulls_open_at = CASE WHEN %(rated)s
+                   THEN now() + make_interval(secs => %(requests)s * %(per_request)s)
+                   ELSE pulls_open_at END,
+               updated_at = now()
          WHERE host = %(h)s AND egress_group = %(e)s AND next_allowed_at <= now()
-           AND NOT (%(read)s AND {_PULL_WAITING})
+           AND NOT (%(rated)s AND COALESCE(pulls_open_at > now(), false))
+           -- A read yields to a waiting pull only when this address could
+           -- start one now; a pull still waiting for its time here takes nothing.
+           AND NOT (%(read)s AND COALESCE(pulls_open_at <= now(), true) AND {_PULL_WAITING})
         RETURNING next_allowed_at
         """,
-        {"h": host, "e": egress, "read": read, "fresh": WORKER_FRESH},
+        {
+            "h": host,
+            "e": egress,
+            "read": read,
+            "rated": rated,
+            "fresh": WORKER_FRESH,
+            "requests": max(1, requests),
+            "per_request": per_request,
+        },
     )
     if taken:
         return None
     row = db.query_one(
-        "SELECT next_allowed_at FROM host_budget WHERE host = %s AND egress_group = %s",
-        (host, egress),
+        "SELECT GREATEST(next_allowed_at, CASE WHEN %s THEN pulls_open_at END) AS opens "
+        "FROM host_budget WHERE host = %s AND egress_group = %s",
+        (rated, host, egress),
     )
-    if row and row["next_allowed_at"] > datetime.datetime.now(datetime.UTC):
-        return row["next_allowed_at"]
+    if row and row["opens"] > datetime.datetime.now(datetime.UTC):
+        return row["opens"]
     # Open, but a pull waiting on the host has it.
     return soon()
+
+
+def settle(host: str, charged: int, made: int, egress: str | None = None) -> None:
+    """Book this address's time for what a pull really asked a host with a
+    rate: its slot was taken for `charged` requests (the estimate), and it
+    made `made`. More pushes the next pull back by the difference; fewer
+    gives it back, never before now."""
+    per_request = request_seconds(host)
+    if not per_request or made == max(1, charged):
+        return
+    db.execute(
+        """
+        UPDATE host_budget
+           SET pulls_open_at = GREATEST(
+                   LEAST(now(), pulls_open_at),
+                   pulls_open_at + make_interval(secs => %(delta)s)),
+               updated_at = now()
+         WHERE host = %(h)s AND egress_group = %(e)s AND pulls_open_at IS NOT NULL
+        """,
+        {"h": host, "e": egress or EGRESS_GROUP, "delta": (made - max(1, charged)) * per_request},
+    )
+
+
+def room(cycle_minutes: int) -> dict[str, int]:
+    """For each host with a request rate, the requests the scheduler may
+    still queue for it this cycle: what its addresses can make at that rate
+    over the cycle, less what pulls already waiting for it are estimated to
+    make. An address counts while a live worker on it claims ingest and the
+    host is not holding it off; one held off drains nothing.
+
+    The queue then never holds much more than a cycle of a host's requests,
+    so a pull waits for the host's rate about a cycle at most, and a board
+    the rate cannot reach as often as its interval asks is pulled less often
+    rather than queued for days. Before, all 738 Workday boards could be
+    queued at once (790 pulls waiting on 2026-12-07)."""
+    from api.health.evidence import WORKER_FRESH
+
+    rates = db.get_config("host_requests_per_hour") or {}
+    rated = {str(h): float(r) for h, r in rates.items() if r}
+    if not rated:
+        return {}
+    from api import pull_cadence
+
+    open_addresses = db.query(
+        """
+        WITH addresses AS (
+            SELECT DISTINCT COALESCE(w.egress_group, w.name) AS egress
+            FROM worker_status w
+            WHERE w.last_seen > now() - %(fresh)s::interval
+              AND (cardinality(w.kinds) = 0 OR 'ingest_source' = ANY(w.kinds))
+              AND NOT ('ingest_source' = ANY(w.excluded_kinds)))
+        SELECT h.host,
+               (SELECT count(*) FROM addresses a
+                 WHERE NOT EXISTS (
+                     SELECT 1 FROM host_budget b
+                     WHERE b.host = h.host AND b.egress_group = a.egress
+                       AND b.held_until > now())) AS open
+        FROM unnest(%(hosts)s::text[]) AS h(host)
+        """,
+        {"fresh": WORKER_FRESH, "hosts": list(rated)},
+    )
+    # What each waiting pull will make: its scheduler's estimate, or, for a
+    # pull someone asked for (or one queued before estimates rode in the
+    # payload), its source's own, as the pull itself will be charged.
+    queued: dict[str, int] = dict.fromkeys(rated, 0)
+    for t in db.query(
+        """
+        SELECT t.payload->>'host' AS host, (t.payload->>'requests')::int AS requests,
+               s.listings_url, s.pull_requests
+        FROM tasks t LEFT JOIN sources s ON s.name = t.payload->>'source'
+        WHERE t.status = 'pending' AND t.kind = 'ingest_source'
+          AND t.payload->>'host' = ANY(%s)
+        """,
+        (list(rated),),
+    ):
+        queued[t["host"]] += t["requests"] or (
+            pull_cadence.estimate(t["listings_url"], t["pull_requests"]) if t["listings_url"] else 1
+        )
+    return {
+        r["host"]: max(
+            0, int(rated[r["host"]] * r["open"] * cycle_minutes / 60) - queued[r["host"]]
+        )
+        for r in open_addresses
+    }
 
 
 def retry_after(response: Any) -> float | None:

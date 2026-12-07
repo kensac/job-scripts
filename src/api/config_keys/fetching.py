@@ -206,6 +206,35 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "host and address from refusals (GET /admin/host-budgets); this is the "
         "floor it never goes under, not a ceiling.",
     ),
+    # Host -> requests one address's pulls may make to it an hour
+    # (api.hosts.take, settle, room). Posting reads are not in it: they keep
+    # to the gap, and the seeds leave room for them. Both seeds are what the
+    # host served before the computed cadence (#2190) multiplied its load,
+    # spread over the hour instead of in bursts. "myworkdayjobs.com": about
+    # 1,450 requests an hour across the fleet before the 2026-12-01 stall,
+    # 1,264 of them listing requests (#2161) and the rest posting reads; 300
+    # an hour on each of the four addresses that pull is 1,200 listing
+    # requests. The stall followed one hour of about 8,000 listing requests
+    # and 2,841 reads from two addresses. "apply.workable.com": about 42
+    # listing requests an hour across the fleet before 2026-12-06; it
+    # refused every address within eight hours of the cadence's 140 an hour
+    # from one. 15 on each of four is 60 pulls an hour, each one request
+    # (boards.workable). Raise a seed one step at a time while GET
+    # /admin/host-budgets shows no refusal streaks.
+    "host_requests_per_hour": ConfigKey(
+        label="Pull requests per host an hour, per address",
+        group="Board pulls",
+        unit="per_hour",
+        section="Fetching",
+        default={"apply.workable.com": 15, "myworkdayjobs.com": 300},
+        value_type=dict[str, PositiveInt],
+        kind="hosts",
+        help="Host to the requests one egress address's board pulls may make to it an "
+        "hour. A pull takes the address's time for every request it makes, and the "
+        "scheduler queues no more pulls than the addresses can make at this rate, so a "
+        "host's boards are pulled as often as it allows. Posting reads are not counted "
+        "here; they keep to the gap. A host not listed is limited only by its gap.",
+    ),
     # Each refusal doubles a host's gap for that address, up to this. 900 s
     # held every Workday address at one refused pull per 15 minutes from
     # 2026-11-16 with no success between them; a host that refuses that far
