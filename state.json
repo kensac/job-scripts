@@ -1,30 +1,39 @@
 {
   "batches": [
     {
-      "base": "5c98e2cc2d05555785df2887d14bdf159ab806cf",
-      "branch": "merge-queue/batch-275",
+      "base": "fe877dccf1e2cd52109d5394238efe3fa636a4b1",
+      "branch": "merge-queue/batch-276",
       "commits": {
-        "2240": "fe877dccf1e2cd52109d5394238efe3fa636a4b1"
+        "2011": "5eb490c9f0db9aeafcdbcaac17bb6820eb3e60cb"
       },
-      "created_at": "2026-12-07T06:12:46+00:00",
-      "head": "fe877dccf1e2cd52109d5394238efe3fa636a4b1",
-      "id": 275,
+      "created_at": "2026-12-07T06:16:02+00:00",
+      "head": "5eb490c9f0db9aeafcdbcaac17bb6820eb3e60cb",
+      "id": 276,
       "prs": [
-        2240
+        2011
       ]
     }
   ],
   "entries": {
-    "2240": {
+    "2011": {
       "batch_limit": null,
-      "comment_id": 7472781065,
-      "enqueued_at": "2026-12-07T06:12:46+00:00",
-      "head": "66e722aaff7ffe28c8037863c751e68ef541b5fd",
-      "pr": 2240,
+      "comment_id": 7473627825,
+      "enqueued_at": "2026-12-07T06:16:02+00:00",
+      "head": "a74cd64464a42325ac7c461ec61e9c8e90cf707f",
+      "pr": 2011,
       "priority": 0,
-      "status_digest": "f8745062ab38b311"
+      "status_digest": "30717789edb99aa9"
+    },
+    "2235": {
+      "batch_limit": null,
+      "comment_id": 7472418216,
+      "enqueued_at": "2026-12-07T06:16:02+00:00",
+      "head": "38aaa5cfe8096c4f7d1b5d1adb1d6deea550c293",
+      "pr": 2235,
+      "priority": 0,
+      "status_digest": "21143fe6aefaf17a"
     }
   },
-  "next_batch": 276,
+  "next_batch": 277,
   "version": 1
 }
