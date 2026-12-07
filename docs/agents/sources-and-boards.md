@@ -698,8 +698,13 @@ the next pull, and ingest stores the carried text as the posting's content
 instead of fetching the page.
 
 Scraping is the action that gets the fleet blocked, so a backtest or a
-backfill reads this table rather than asking a board twice. Nothing downstream
-reads it.
+backfill reads this table rather than asking a board twice. The content
+backfill (`tasks.content`) stores a listing's carried text as the posting's
+`listing text` before it fetches any page: ingest caches only the postings it
+dates, and a backfill that ran between a pull's upsert and its caching read
+the page of a posting whose text was on record (3,911 such first reads in the
+8 days to 2026-12-07, Amazon's and Allianz's ATS text collapse alerts among
+them). Nothing else downstream reads it.
 
 ## A listing's text and raw record can be held by reference
 

@@ -12,7 +12,9 @@ from typing import Any
 
 from api import db, prompt_screens, verification_candidates
 from api.ai import verdicts
-from core import catalog, screening, verdict_reads
+from core import catalog, page_fetches, screening, verdict_reads
+from core.payloads import listings
+from core.payloads.objects import BundleCache, PayloadUnavailable
 from core.store import MIN_CONTENT_CHARS, SUBSCRIBED_SOURCE
 from tasks.board import fetch_retry_interval
 from tasks.runtime import SCRAPE_CONCURRENCY, AdaptiveLimiter, cancelled, set_progress
@@ -70,15 +72,60 @@ def _backlog(cap: int) -> list[dict[str, Any]]:
     )
 
 
+def _store_listed_texts(urls: list[str]) -> set[str]:
+    """Store, as 'listing text', the text a board's listing carried for each
+    of these postings, and return the urls stored.
+
+    Ingest stores a listing's text only for the postings it caches, so a
+    posting it left to this backfill (undated, or upserted while another
+    worker's backfill ran before the pull reached its own caching) had its
+    text on record and was fetched from the page anyway. On 2026-12-05 that
+    was 20 Amazon postings fetched 9 minutes after their pull upserted them,
+    and every undated Allianz posting, the whole of both sources' ATS text
+    collapses that day. Over the 8 days to 2026-12-07, 3,911 postings were
+    first read from their page although their listing carried the text.
+
+    A text too short to clear the backlog is not stored: it would bring the
+    posting back once the retry window passed, and the page is the next
+    thing to try."""
+    rows = db.query(
+        f"SELECT url, {listings.COLUMNS} FROM listings "
+        "WHERE url = ANY(%s) AND (description <> '' OR description_object IS NOT NULL)",
+        (urls,),
+    )
+    cache: BundleCache = {}
+    listed: list[page_fetches.Fetch] = []
+    for row in rows:
+        try:
+            text = listings.resolve([row], cache=cache)[0]["description"]
+        except PayloadUnavailable:
+            # The page is still there to fetch; a bundle that cannot be read
+            # now is not a reason to leave the posting without text.
+            logger.warning(f"content backfill: listing text unreadable for {row['url']}")
+            continue
+        if len(text) > MIN_CONTENT_CHARS:
+            listed.append(page_fetches.Fetch(row["url"], "passed", "listing text", text))
+    if listed:
+        page_fetches.record_many(listed)
+    return {f.url for f in listed}
+
+
 async def handle_fetch_missing_content(task_id: int, payload: dict[str, Any]) -> None:
     """Walks the backlog of postings nobody ever scraped and caches their
-    pages, so the verification, filter and pay sweeps reach them.
+    pages, so the verification, filter and pay sweeps reach them. A posting
+    whose board's listing carried its text gets that text, as ingest would
+    have stored it, and its page is not fetched.
     Self-limiting: once every posting has content it finds nothing and costs
     nothing."""
     cap = max(1, payload.get("limit") or db.get_config("content_backfill_per_cycle"))
     rows = _backlog(cap)
     if not rows:
         set_progress(task_id, 0, 0, "no content gaps")
+        return
+    listed = await asyncio.to_thread(_store_listed_texts, [r["url"] for r in rows])
+    rows = [r for r in rows if r["url"] not in listed]
+    if not rows:
+        set_progress(task_id, len(listed), len(listed), f"stored {len(listed)} listing texts")
         return
     total = len(rows)
     done = fetched = 0
@@ -120,4 +167,9 @@ async def handle_fetch_missing_content(task_id: int, payload: dict[str, Any]) ->
             for fetching in pending:
                 fetching.cancel()
             return
-    set_progress(task_id, total, total, f"cached {fetched} of {total} pages")
+    set_progress(
+        task_id,
+        total,
+        total,
+        f"cached {fetched} of {total} pages and {len(listed)} listing texts",
+    )
