@@ -1,5 +1,6 @@
 import { commitControl, setNative, until } from "./dom";
 import { alternatives } from "./alternatives";
+import { bestPlace } from "./places";
 // Hosted and embedded Greenhouse forms use the same field reader. The
 // background worker fetches board questions because the page's content
 // security policy blocks the boards API. API field names match DOM control
@@ -149,6 +150,9 @@ export function createAdapter(context) {
       const options = listed || (groupKey ? boxes(groupKey).map(boxLabel) : isReactSelect(ctl) && name !== "location" ? await menuTexts(ctl) : []);
       out.push({
         key: f ? f.name : name,
+        // The location question is the person's location whatever its
+        // label says ("Location (City)" read as the city alone).
+        ...(name === "location" ? { fact: "location" } : {}),
         label: f ? f.label : text,
         kind,
         required: f ? f.required : /\*\s*$/.test(lab.innerText) || ctl.required,
@@ -219,20 +223,6 @@ export function createAdapter(context) {
   const searchLoading = (shell) =>
     !!shell.querySelector('[class*="loading-indicator"]') ||
     [...document.querySelectorAll('[class*="select__menu-notice"]')].some((n) => /loading/i.test(n.innerText));
-  // A search result must name the place; "NY" typed into the world's places
-  // brought Nyala, Sudan (Gusto, 2026-09-08). The result that also carries
-  // the state or country the person gave comes first.
-  function placeHit(opts, wants, want) {
-    const low = want.toLowerCase();
-    const texts = opts.map((o) => o.innerText.trim().toLowerCase());
-    const parts = wants.map((w) => w.toLowerCase()).flatMap((w) => w.split(",").map((s) => s.trim())).filter((s) => s && s !== low);
-    // The place itself: the first part of the fullest alternative.
-    const place = (wants[0] || "").split(",")[0].trim().toLowerCase();
-    return opts.find((o, i) => texts[i] === low) ||
-      opts.find((o, i) => texts[i].includes(place) && parts.some((part) => texts[i].includes(part))) ||
-      opts.find((o, i) => texts[i].includes(place));
-  }
-
   // The location question (job-boards bundle, component za, read
   // 2026-11-29). Typing sets react-select's text, and a debounced geocoder
   // search (api-geocode-earth-proxy, layers=locality) starts a moment later
@@ -260,7 +250,7 @@ export function createAdapter(context) {
         // A press on the control toggles react-select's menu, so it is
         // pressed only to open a closed one; typing reopens it as well.
         if (ctl.getAttribute("aria-expanded") !== "true") gesture(valueBox);
-        ctl.focus();
+        ctl.focus({ preventScroll: true });
         setNative(ctl, want);
         const searched = await until(context.operation, () => searching && !searchLoading(shell));
         trace.push(`${want}: ${searched ? "searched" : "no search"}`);
@@ -269,7 +259,7 @@ export function createAdapter(context) {
         observer.disconnect();
       }
       const opts = optionsOf(ctl, shell);
-      const hit = placeHit(opts, wants, want);
+      const hit = bestPlace(opts, (o) => o.innerText, value, want, context.profile);
       trace.push(`options:${opts.length}${hit ? "" : " none match"}`);
       if (!hit) continue;
       const chosen = hit.innerText.trim();
@@ -425,7 +415,7 @@ export function createAdapter(context) {
       ctl.dispatchEvent(new Event("change", { bubbles: true }));
       return true;
     }
-    ctl.focus();
+    ctl.focus({ preventScroll: true });
     setNative(ctl, value);
     await commitControl(ctl, context.operation);
     return true;

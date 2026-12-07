@@ -92,7 +92,15 @@ for (const theme of ["light", "dark"]) test(`${theme}: the panel tucks aside fro
   const name = (await page.locator("#name").boundingBox())!;
   const start = await box(page);
   await dragBy(page, name.x + 40 - start.x, name.y - 40 - start.y);
-  await page.locator("#email").focus();
+  // The person tabs into the next field and straight back, both under the
+  // panel, the pointer away. The second press lands while the panel is still
+  // sliding aside.
+  await page.mouse.move(1270, 710);
+  await page.locator("#name").evaluate((el: HTMLElement) => el.focus());
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#email")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("#name")).toBeFocused();
   await expect(panel(page)).toHaveClass(/tucked/);
   await expect(page.locator(".jt-sr")).toContainText("Panel tucked aside");
   await expect.poll(async () => { const b = await box(page); return b.x + b.width; }).toBeLessThanOrEqual(40);
@@ -110,4 +118,18 @@ test("the minimised pill drags by the same grip", async ({ page }) => {
   const after = await box(page);
   expect(Math.round(after.x - before.x)).toBe(-300);
   expect(Math.round(after.y - before.y)).toBe(300);
+});
+
+test("the fill focusing a field under the panel does not tuck it", async ({ page }) => {
+  await page.goto(preview);
+  await expect(page.locator("#jt-autofill")).toBeVisible();
+  const name = (await page.locator("#name").boundingBox())!;
+  const start = await box(page);
+  await dragBy(page, name.x + 40 - start.x, name.y - 40 - start.y);
+  await page.mouse.move(1270, 710);
+  await page.waitForTimeout(600);
+  // A reader focuses each control it types into, with no press or key of the person's.
+  await page.locator("#email").evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+  await page.waitForTimeout(300);
+  await expect(panel(page)).not.toHaveClass(/tucked/);
 });

@@ -73,7 +73,7 @@ export function panelSurface() {
           // Where the panel sits is this frame's own business.
           if (el.id === "jt-drag") return;
           if (el.id === "jt-reset-pos") {
-            if (type === "click") { mover.reset(); place(); }
+            if (type === "click") { mover.reset(); place({ anew: true }); }
             return;
           }
           onEvent({ type, id: el.id, values: values(panel) });
@@ -82,26 +82,32 @@ export function panelSurface() {
       attach();
       mover = createMover({ panel, root, host });
       void mover.load();
-      // The corner is chosen again whenever what it is chosen from moves: the
-      // page scrolls or resizes, or the panel's own size changes with what it
-      // shows. One measure per frame at most.
+      // The corner is checked when the panel paints or changes size, and
+      // chosen afresh when the window does. Never on a scroll: the page's
+      // buttons pass under a corner as it scrolls, and choosing again then
+      // sent the panel across the window and back over and over (a long
+      // form with a Continue down each side). One measure per frame at most.
       let queued = false;
-      place = () => {
+      let fresh = false;
+      const measure = () => {
+        queued = false;
+        const again = fresh;
+        fresh = false;
+        // A panel the person placed stays placed, clamped to the window;
+        // until then, the corner that covers fewer of the page's actions.
+        if (mover.placed) mover.applyAnchor();
+        else placePanel(panel, host, { fresh: again });
+      };
+      place = ({ anew = false } = {}) => {
+        fresh ||= anew;
         if (queued) return;
         queued = true;
-        requestAnimationFrame(() => {
-          queued = false;
-          // A panel the person placed stays placed, clamped to the window;
-          // until then, the corner that covers fewer of the page's actions.
-          if (mover.placed) mover.applyAnchor();
-          else placePanel(panel, host);
-        });
+        requestAnimationFrame(measure);
       };
-      addEventListener("scroll", place, { passive: true, capture: true });
-      addEventListener("resize", place, { passive: true });
-      new ResizeObserver(place).observe(panel);
+      addEventListener("resize", () => place({ anew: true }), { passive: true });
+      new ResizeObserver(() => place()).observe(panel);
     };
-    let place = () => {};
+    let place = (_options = {}) => {};
     let mover = null;
 
     // By id without a selector: a field's key is its own, and keys carry

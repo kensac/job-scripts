@@ -29,7 +29,9 @@ window.fetch = async (_input, init) => {
   const request = JSON.parse(String(init?.body));
   await new Promise(resolve => setTimeout(resolve, request.operationName === "ApiAutocompleteGeoLocation" ? latency : 200));
   if (request.operationName === "ApiAutocompleteGeoLocation") {
-    const names = GEO[request.variables.text] || [];
+    const found = GEO[request.variables.text] || [];
+    // The geocoder's own order, which says nothing of where the person lives.
+    const names = params.has("reverse") ? [...found].reverse() : found;
     document.body.dataset.searches = String(Number(document.body.dataset.searches || 0) + 1);
     return Response.json({ data: { result: { suggestions: names.map(name => ({ name, geoLocationPath: [{ name, type: "City", providerLocationId: providerId(name) }] })) } } });
   }

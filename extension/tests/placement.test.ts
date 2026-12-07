@@ -14,3 +14,14 @@ test("the panel stays right unless the left covers fewer of the page's actions",
   // An action below the panel is not covered.
   assert.equal(chooseSide({ ...panel, actions: [rect(1100, 600, 100, 40)] }), "right");
 });
+
+test("a corner held is kept unless the other covers fewer actions", () => {
+  const under = (left: number) => [rect(left, 100, 40, 40)];
+  // Nothing under either: the left corner it holds stays, no return trip.
+  assert.equal(chooseSide({ ...panel, actions: [], current: "left" }), "left");
+  // Covered either way: it stays.
+  assert.equal(chooseSide({ ...panel, actions: [...under(100), ...under(1100)], current: "left" }), "left");
+  // Covered where it is and clear across: it moves.
+  assert.equal(chooseSide({ ...panel, actions: under(100), current: "left" }), "right");
+  assert.equal(chooseSide({ ...panel, actions: under(1100), current: "right" }), "left");
+});

@@ -94,3 +94,30 @@ test("entries the page added before the first fill are filled, not kept", async 
   await expect(page.getByText("Saved to your board. Existing status and application date preserved.", { exact: true })).toBeVisible();
   await expect(page.locator("#experience")).toHaveValue("2 entries");
 });
+
+// A place search shows one place of the answer's alternatives. Compared
+// with the whole answer, that read as the person's own typing, and the
+// bank learned the fill's pick under the label for every later form.
+test("the place a fill chose is not remembered as the person's answer", async ({ page }) => {
+  await page.goto("/tests/extension/panel-preview.html?reset=1&place=1");
+  await page.locator("#jt-autofill").click();
+  await expect(page.getByText("Saved to your board. Existing status and application date preserved.", { exact: true })).toBeVisible();
+  await expect(page.locator("#place")).toHaveValue("Jersey City, New Jersey, United States");
+  await page.locator("#demo-submit").click();
+  await expect(page).toHaveURL(/state=confirmed/);
+  await expect(page.locator("body")).toHaveAttribute("data-submitted", /./);
+  const { fields } = JSON.parse((await page.locator("body").getAttribute("data-submitted"))!);
+  expect(fields.find((f: { key: string }) => f.key === "place")).toEqual({ key: "place", final: "Jersey City, New Jersey, United States", remember: false });
+});
+
+test("a place the person changed after the fill is remembered", async ({ page }) => {
+  await page.goto("/tests/extension/panel-preview.html?reset=1&place=1");
+  await page.locator("#jt-autofill").click();
+  await expect(page.getByText("Saved to your board. Existing status and application date preserved.", { exact: true })).toBeVisible();
+  await page.locator("#place").fill("Hoboken, New Jersey, United States");
+  await page.locator("#demo-submit").click();
+  await expect(page).toHaveURL(/state=confirmed/);
+  await expect(page.locator("body")).toHaveAttribute("data-submitted", /./);
+  const { fields } = JSON.parse((await page.locator("body").getAttribute("data-submitted"))!);
+  expect(fields.find((f: { key: string }) => f.key === "place")).toMatchObject({ final: "Hoboken, New Jersey, United States", remember: true });
+});

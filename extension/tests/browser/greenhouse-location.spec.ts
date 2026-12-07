@@ -31,3 +31,18 @@ test("a place the geocoder does not know is reported unfilled", async ({ page })
   await expect(page.locator("#result")).toHaveText("false", { timeout: 20000 });
   await expect(value(page)).toHaveCount(0);
 });
+
+test("the person's state is chosen whatever order the geocoder lists its places in", async ({ page }) => {
+  // The geocoder lists Jersey City, Wisconsin first; the person is in New Jersey.
+  await page.goto(`${fixture}?reverse=1`);
+  await page.getByRole("button", { name: "Fill fixture" }).click();
+  await expect(page.locator("#result")).toHaveText("true", { timeout: 20000 });
+  await expect(value(page)).toHaveText("Jersey City, New Jersey, United States");
+});
+
+test("a city alone takes the profile's state among the places of that name", async ({ page }) => {
+  await page.goto(`${fixture}?answer=Portland&profile=${encodeURIComponent("Portland,ME,US")}`);
+  await page.getByRole("button", { name: "Fill fixture" }).click();
+  await expect(page.locator("#result")).toHaveText("true", { timeout: 20000 });
+  await expect(value(page)).toHaveText("Portland, Maine, United States");
+});

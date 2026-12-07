@@ -453,7 +453,7 @@ export function createAdapter(context) {
         trace.push("no search input");
         return false;
       }
-      input.focus();
+      input.focus({ preventScroll: true });
       input.click();
       // The prompt opens a moment after the click, and keys typed before it
       // is open search nothing.
@@ -561,7 +561,7 @@ export function createAdapter(context) {
         ok = false;
         continue;
       }
-      input.focus();
+      input.focus({ preventScroll: true });
       setNative(input, String(n));
       await commitControl(input, context.operation);
       const took = Number(section(box, part)?.value) === n;
@@ -644,7 +644,7 @@ export function createAdapter(context) {
         // for a text box, and a role description may hold a "|" of its own.
         const text = String(value ?? "");
         if (!text.trim()) return false;
-        w.ctl.focus();
+        w.ctl.focus({ preventScroll: true });
         setNative(w.ctl, text);
         await commitControl(w.ctl, context.operation);
         const took = (widgetOf(boxOf(field) || box)?.ctl.value ?? "") === text;

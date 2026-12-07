@@ -28,7 +28,7 @@ export function createSubmissionTracker({ on, reader, surface, lifecycle, send, 
     return getFill().fields.map((entry) => {
       const field = fieldByKey(entry.key);
       const value = field ? reader.current(field) : null;
-      const typed = (value || "") !== (entry.value || "");
+      const typed = (value || "") !== (entry.shown ?? entry.value ?? "");
       return {
         key: entry.key,
         final: value,

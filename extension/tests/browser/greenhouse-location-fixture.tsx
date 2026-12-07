@@ -20,6 +20,7 @@ const PLACES: Record<string, string[]> = {
   "Jersey City": ["Jersey City, New Jersey, United States", "Jersey City, Wisconsin, United States"],
   "Jersey City, New Jersey, United States": ["Jersey City, New Jersey, United States", "Jersey City, Wisconsin, United States"],
   NJ: ["Njeru, Buikwe, Uganda", "Njombe, Tanzania"],
+  Portland: ["Portland, Oregon, United States", "Portland, Maine, United States", "Portland, Victoria, Australia"],
 };
 type Place = { label: string; value: string };
 
@@ -29,7 +30,10 @@ function results(text: string): Promise<Place[]> {
   return new Promise(resolve => {
     timer = window.setTimeout(() => {
       document.body.dataset.searches = String(Number(document.body.dataset.searches || 0) + 1);
-      setTimeout(() => resolve((PLACES[text] || []).map(label => ({ label, value: label }))), latency);
+      const found = PLACES[text] || [];
+      // The geocoder's own order, which says nothing of where the person lives.
+      const ordered = params.has("reverse") ? [...found].reverse() : found;
+      setTimeout(() => resolve(ordered.map(label => ({ label, value: label }))), latency);
     }, 300);
   });
 }
@@ -79,7 +83,10 @@ function LocationSelect() {
 }
 
 const operation = new Operation(() => location.href, () => {});
-const adapter = createAdapter({ operation, profile: {}, getPublicJson: async () => ({ ok: false }) });
+// The profile the fill carries, when the test gives one ("Jersey City,NJ,US").
+const home = params.get("profile")?.split(",") || [];
+const profile: Record<string, string> = home.length ? { city: home[0]!, state: home[1] || "", country: home[2] || "" } : {};
+const adapter = createAdapter({ operation, profile, getPublicJson: async () => ({ ok: false }) });
 async function fill() {
   operation.start();
   try {
