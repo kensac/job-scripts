@@ -147,7 +147,7 @@ def list_locations(
     params: dict[str, Any] = {}
     if search:
         where.append("text ILIKE %(q)s")
-        params["q"] = f"%{search}%"
+        params["q"] = db.contains_pattern(search)
     if unplaced:
         where.append(_UNPLACED)
     clause = " AND ".join(where)

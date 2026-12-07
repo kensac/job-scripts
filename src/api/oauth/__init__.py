@@ -58,6 +58,7 @@ __all__ = [
     "get_access_token",
     "issue_state",
     "redirect_uris",
+    "revoke",
     "status",
     "verify_state",
 ]
@@ -350,11 +351,22 @@ def disconnect(user_id: int, provider: str = GOOGLE) -> bool:
     if row is None:
         return False
     try:
-        requests.post(
-            REVOKE_ENDPOINT,
-            data={"token": crypto.decrypt(row["refresh_token_enc"])},
-            timeout=HTTP_TIMEOUT,
-        )
+        revoke(row["refresh_token_enc"])
     except requests.RequestException:
         logger.warning("provider revoke failed for user %s; row already deleted", user_id)
     return True
+
+
+def revoke(refresh_token_enc: bytes) -> None:
+    """Ask the provider to drop a grant, given its refresh token as the row
+    stored it. Raises when the provider could not be reached or failed on
+    its side, so a caller that must see it done can try again. Any other
+    answer is final: Google answers 400 for a token that is already invalid,
+    which is the state asked for."""
+    resp = requests.post(
+        REVOKE_ENDPOINT,
+        data={"token": crypto.decrypt(refresh_token_enc)},
+        timeout=HTTP_TIMEOUT,
+    )
+    if resp.status_code >= 500:
+        resp.raise_for_status()

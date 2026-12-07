@@ -26,3 +26,9 @@ ADMIN_GROUPS = frozenset(env_list("JOBTRACKER_ADMIN_GROUPS") or ["jobtracker-adm
 GRANTED_ADMIN_GROUP = min(ADMIN_GROUPS)
 
 INTERNAL_GROUPS = frozenset(env_list("JOBTRACKER_INTERNAL_GROUPS"))
+
+# Held by every change that can leave the instance without an administrator
+# (a group edit, an account's deletion), so two administrators demoting or
+# deleting each other at once cannot both pass the check that one remains.
+# Any constant every side agrees on; this one is used for nothing else.
+MEMBERSHIP_LOCK = 7_301_446_118_920_355

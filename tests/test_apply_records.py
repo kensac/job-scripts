@@ -135,10 +135,17 @@ def test_a_submit_moves_the_board_row_without_a_reload(client, user_headers, mon
     does, and an open board hears about it on the person's channel, since a
     status written at submit time is not a task and the task events never
     carried it."""
+    import json
+
     from api import events
 
-    published: list[tuple[str, dict]] = []
-    monkeypatch.setattr(events, "_publish", lambda channel, data: published.append((channel, data)))
+    sent: list[dict] = []
+    notify = events._notify
+    monkeypatch.setattr(
+        events,
+        "_notify",
+        lambda payloads: (sent.extend(map(json.loads, payloads)), notify(payloads)),
+    )
     uid = user_id_for_subject("test-user")
     job_id = insert_job("src-rt", "https://jobs.ashbyhq.com/rt/abc")
     fill = client.post(
@@ -154,11 +161,13 @@ def test_a_submit_moves_the_board_row_without_a_reload(client, user_headers, mon
         json={"fields": []},
         headers=user_headers,
     )
-    rows = [
-        d for c, d in published if c == f"jobtracker:user.{uid}" and d.get("type") == "board_row"
-    ]
-    assert rows and rows[-1]["job_id"] == job_id and rows[-1]["status"] == "Application Submitted"
-    assert rows[-1]["date_applied"] and rows[-1]["hidden"] is False
+    assert {"kind": "board_row", "user_id": uid, "job_id": job_id} in sent
+    # What the feed then serves for it: the row as the submit left it.
+    from api.board.person_state import board_row
+
+    row = board_row(uid, job_id)
+    assert row["status"] == "Application Submitted"
+    assert row["date_applied"] and row["hidden"] is False
 
 
 def test_submission_retry_keeps_original_receipt_and_later_board_status(client, user_headers):

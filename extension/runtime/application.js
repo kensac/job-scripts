@@ -364,6 +364,11 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     }
     if (field._trace && field._trace.length) fillTraces.set(entry.key, field._trace);
     filled.set(entry.key, { ok, value: file ? file.name : value, ...(error ? { error } : {}) });
+    // What the control shows for the answer: one place of "Jersey City, NJ,
+    // United States | Jersey City | NJ", the option a list took. The submit
+    // compares against it, so the fill's own choice is never banked as one
+    // the person typed.
+    if (ok && !file) entry.shown = reader.current(field);
     return ok;
   }
 

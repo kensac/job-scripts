@@ -12,10 +12,15 @@ provider ids; for an id `acme`, `JOBTRACKER_OIDC_ACME_` prefixes:
 - `NAME`: the button's label, default the id.
 - `SCOPES`: default `openid email profile`.
 - `GROUPS_CLAIM`: a claim holding the person's groups. When set and present
-  in the ID token, the person's stored groups are replaced by it at every
-  sign-in; otherwise an administrator edits them.
+  in the ID token, it gives an account the sign-in creates its groups; from
+  then on an administrator edits them, unless the `groups_follow_identity_provider`
+  setting is on, when the claim replaces them at every sign-in. A group
+  named like one of the instance's admin groups (`JOBTRACKER_ADMIN_GROUPS`)
+  is dropped from the claim and logged, because on a provider where people
+  make their own groups anyone could make that one.
 - `ADMIN_GROUP`: a value of the groups claim that makes the person an
-  administrator; without it at a sign-in, they are not one.
+  administrator, and the only way a provider's groups do. With groups
+  following the provider, a sign-in without it takes administration away.
 - `USER_GROUP`: a value of the groups claim a person needs to sign in at all.
   Holding it also admits a new person while signups are closed.
 - `PROXY_SUBJECTS`: `true` when this provider issues the same `sub` the

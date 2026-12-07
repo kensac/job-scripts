@@ -6,14 +6,14 @@
 narrowed by AI to the roles you want, with your applications tracked from
 your inbox.**
 
-**[Use it at jobs.kanishksachdev.com](https://jobs.kanishksachdev.com)**
+**[See the public job boards at jobs.kanishksachdev.com](https://jobs.kanishksachdev.com/lists)**
 
 [![CI](https://github.com/kensac/job-scripts/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kensac/job-scripts/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-architecture-informational.svg)](docs/architecture.md)
 [![Container image](https://img.shields.io/badge/image-ghcr.io-2496ED.svg?logo=docker&logoColor=white)](https://github.com/kensac/job-scripts/pkgs/container/job-scripts)
 
-[Use it](https://jobs.kanishksachdev.com) ·
+[Public boards](https://jobs.kanishksachdev.com/lists) ·
 [How it works](docs/architecture.md) ·
 [Contributing](CONTRIBUTING.md) ·
 [Running your own](#running-your-own)
@@ -38,8 +38,10 @@ of what is left. It reads your job mail to see what you applied to and where
 each application stands. A browser extension fills application forms from
 your profile, and you check and submit them yourself.
 
-The way to use it is the hosted version at
-[jobs.kanishksachdev.com](https://jobs.kanishksachdev.com). The project is
+The hosted version runs at
+[jobs.kanishksachdev.com](https://jobs.kanishksachdev.com), where anyone can
+browse the [public job boards](https://jobs.kanishksachdev.com/lists);
+accounts there are by invite. The project is
 open source and built in public: all the code is here, and if you would
 rather run your own copy you can ([Running your own](#running-your-own)).
 
@@ -118,6 +120,7 @@ nightly database backup. Keep `.env` with your backups: its
 
 | Guide | What it covers |
 |---|---|
+| [Your account](docs/accounts.md) | Deleting your account, and what that removes and keeps |
 | [Self-hosting](docs/self-hosting.md) | Install, first run, upgrades, backups, your own database or storage, running several workers |
 | [Reverse proxy](docs/reverse-proxy.md) | Serving an instance on your own domain over HTTPS with Caddy, Traefik or nginx |
 | [Mail](docs/mail.md) | Connecting Gmail with your own OAuth client, or any mailbox over IMAP |

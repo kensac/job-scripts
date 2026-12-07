@@ -11,6 +11,7 @@ without importing the code that runs it.
 
 from __future__ import annotations
 
+from tasks.account_deletion import handle_delete_account
 from tasks.application import handle_application_draft, handle_application_sweep
 from tasks.batches import handle_poll_batches
 from tasks.board import handle_recompute_board
@@ -91,6 +92,7 @@ HANDLERS = {
     "run_managed_board": handle_run_managed_board,
     "run_managed_board_batch": handle_run_managed_board_batch,
     "backfill_mail_pointers": handle_backfill_mail_pointers,
+    "delete_account": handle_delete_account,
     **{d.kind: d.handle for d in DERIVATIONS},
 }
 

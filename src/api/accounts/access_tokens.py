@@ -4,9 +4,10 @@ A person mints one per device from a signed-in browser, names it, sees it
 once, and revokes it from the same list. The table holds the token's sha256.
 A token does not expire on its own; revoking it, a password change or
 reset, or deleting the account ends it. It acts as its person for everything except administration
-(api.routers.admin.shared.require_admin), minting further tokens, and
-changing how the account signs in (the password, a linked provider), so a
-token lifted from a device cannot widen itself.
+(api.routers.admin.shared.require_admin), minting further tokens,
+revoking any token but itself, and changing how the account signs in (the
+password, a linked provider), so a token lifted from a device cannot widen
+itself or sign its person out elsewhere.
 
 The `jt_` prefix lets secret scanners recognise a leaked token.
 """
@@ -58,7 +59,8 @@ def resolve(token: str) -> TokenUser | None:
             WHERE token_hash = %s AND revoked_at IS NULL
             RETURNING id, user_id
         )
-        UPDATE users u SET last_seen_at = now() FROM t WHERE u.id = t.user_id
+        UPDATE users u SET last_seen_at = now() FROM t
+        WHERE u.id = t.user_id AND u.deleting_at IS NULL
         RETURNING t.id AS token_id, u.id, u.sub, u.email, u.name, u.groups
         """,
         (_hash(token),),

@@ -7,14 +7,14 @@ one database connection, not a thousand. A notification names a kind and ids
 (api.events); the listener reads the rows once per batch, only for a feed
 someone is watching, and every matching stream gets the same frame.
 
-Two feeds, exactly the two Centrifugo channels they replace:
+Two feeds:
 - a person's own (`user:<id>`): their tasks and their board rows, at
   /v1/events;
 - the admin feed (`admin`): every task, at /v1/admin/events.
 
 What a client reads (the contract every frontend builds against):
-- A message (no `event:` line) carries one event as JSON, the same object
-  Centrifugo published: `{"type": "task", "task": {...}}`,
+- A message (no `event:` line) carries one event as JSON:
+  `{"type": "task", "task": {...}}`,
   `{"type": "board_row", ...}` or `{"type": "board_rows", ...}`.
 - `event: ready` is sent once on every connection, after any replayed
   events, with `{"resumed": true|false}`. `resumed: false` means events may

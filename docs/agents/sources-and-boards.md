@@ -426,6 +426,26 @@ written and it does not go on to the browser, which would ask the same host
 again. A read the board answers ends the address's refusal streak, as an
 accepted pull does.
 
+**A host with a request rate books each address's time for every request a
+pull makes.** `host_requests_per_hour` names a rate per address for a pace
+key (seeded for `myworkdayjobs.com` and `apply.workable.com`). A pull of it
+takes the slot for its estimated requests (the scheduler's, in the task's
+payload) and pushes `host_budget.pulls_open_at` that many request intervals
+out; `hosts.settle` corrects that to the requests it made once it ends. The
+claim starts no pull of the host on that address before `pulls_open_at`, so
+a backlog drains at the rate however long it is, and a thousand-page Workday
+tenant costs the address a thousand requests' time, not one slot. Posting
+reads keep to `next_allowed_at` alone and yield only to a pull the address
+could start now, so a pull booked far ahead does not starve the reads that
+fill in what it found. The scheduler takes a rated host's boards only while
+the host has room (`hosts.room`): its open addresses (a live worker that
+claims ingest, not held off) times the rate over the cycle, less what its
+waiting pulls are estimated to make. A board the rate cannot reach as often
+as its interval asks is pulled less often instead of queued: before the
+rate, the computed cadence (#2190) asked Workday for about 140,000 requests
+a day against the roughly 35,000 it had served, and Workable refused every
+address within eight hours of the cadence's first cycle.
+
 **A refusal holds an address off once per streak step, never again while
 the hold lasts.** A refusal sets a hold (`host_budget.held_until`): the
 host's `Retry-After` when it sends one, else 30 seconds doubled by each
@@ -533,8 +553,9 @@ which is the resolver's GONE. A browser reads the same site, so a Google
 posting the resolver could not read is never fetched as a page: `refresh_page`
 records a failed fetch, which waits and gives up like any other, and the
 posting keeps the feed's text (#1913). JazzHR, Jobvite, Pinpoint,
-Teamtailor, PageUp and Recruitee carry it whole and have no resolver. Workday,
-SmartRecruiters, Oracle Recruiting, Workable, Rippling and Apple list without the text,
+Teamtailor, PageUp and Recruitee carry it whole and have no resolver. Workable
+carries it (below), and its resolver reads the same text back. Workday,
+SmartRecruiters, Oracle Recruiting, Rippling and Apple list without the text,
 so their postings get it from the matching resolver, one call each, when a
 check needs it. An iCIMS portal card holds a snippet, which is not
 the text and is not stored; the iCIMS resolver reads the text from the
@@ -554,6 +575,22 @@ A Phenom search
 row carries a teaser, which is not stored, and the Phenom resolver reads the
 text from the site's `jobDetail` widget. A SuccessFactors Career Portal export
 carries each requisition's whole description.
+
+**A Workable board is read from its widget feed, one request a pull.** The
+listings URL keeps the paged search's form
+(`https://apply.workable.com/api/v3/accounts/<account>/jobs`), which names the
+account; `read_workable` asks
+`/api/v1/widget/accounts/<account>?details=true` for it. That one unpaged reply
+holds every published posting with its whole text: the description,
+requirements and benefits the resolver's detail call (`/api/v2/.../jobs/<id>`)
+returns as three fields, as one body with a heading before the last two. It
+lists a posting once per place, and the rows fold by shortcode. Its postings
+matched the search's one for one on three boards (26, 10 and 232) on
+2026-12-07. The search answers ten postings a reply and no text, so a pull was
+a request per ten postings and each new posting one more read: from 2026-12-06,
+with every board due at once under the computed cadence, that was about 1,000
+requests in three hours, and Workable refused every fleet address with
+"Access is temporarily blocked" and a Retry-After of about eight hours.
 
 **A board on its employers' own domains is known by its sources, never by a
 URL's shape.** An Eightfold tenant posts on its own host
@@ -698,8 +735,13 @@ the next pull, and ingest stores the carried text as the posting's content
 instead of fetching the page.
 
 Scraping is the action that gets the fleet blocked, so a backtest or a
-backfill reads this table rather than asking a board twice. Nothing downstream
-reads it.
+backfill reads this table rather than asking a board twice. The content
+backfill (`tasks.content`) stores a listing's carried text as the posting's
+`listing text` before it fetches any page: ingest caches only the postings it
+dates, and a backfill that ran between a pull's upsert and its caching read
+the page of a posting whose text was on record (3,911 such first reads in the
+8 days to 2026-12-07, Amazon's and Allianz's ATS text collapse alerts among
+them). Nothing else downstream reads it.
 
 ## A listing's text and raw record can be held by reference
 
@@ -1543,6 +1585,10 @@ watch for a day:
 2. Set the ceiling to 3 h.
 3. Set the target to 1 h, and raise `ingest_requests_per_minute` as the
    hosts allow.
+
+A host with a request rate (`host_requests_per_hour`) is held to it
+whatever the target asks; its boards are pulled as often as the rate
+reaches.
 
 Before each step, check two signals: that `ingest_pulls_overdue` stays
 quiet, and that the refusal streaks in GET `/admin/host-budgets` stay low.

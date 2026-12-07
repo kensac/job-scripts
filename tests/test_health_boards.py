@@ -300,6 +300,45 @@ def test_text_from_the_listing_call_is_ats_text_not_a_collapse(f):
     assert found == {("ats_text_collapse", "moved_to_scraper")}
 
 
+def test_an_aggregator_linking_a_site_with_no_resolver_is_not_a_collapse(f):
+    """2026-12-06: the internships list added 61 postings on SuccessFactors
+    career sites, which have no resolver and were read without the browser as
+    always, and the pooled share fell from 83% to 3% while the two postings on
+    sites with a resolver came through it. A list whose own ATS sites stop
+    coming through still alerts, however its new sites are read."""
+    f.make_source("new_site")
+    f.make_source("broken_site")
+    for name in ("new_site", "broken_site"):
+        for i in range(20):
+            _job_content(name, f"https://jobs.lever.co/{name}/{i}", "ats text", 40)
+            _job_content(
+                name, f"https://{name}.wd1.myworkdayjobs.com/en-US/x/job/{i}", "ats text", 40
+            )
+        for i in range(3):
+            _job_content(name, f"https://careers.{name}.test/old/{i}", "static", 40)
+        # Today's postings are mostly on a site this list never linked before.
+        for i in range(30):
+            _job_content(name, f"https://careers.sf-{name}.test/job/{i}", "static", 2)
+    # A tenant first seen today is on Workday's domain, which has a share.
+    for i in range(6):
+        _job_content("new_site", f"https://fresh.wd5.myworkdayjobs.com/x/job/{i}", "ats text", 2)
+        _job_content("new_site", f"https://jobs.lever.co/new_site/t{i}", "ats text", 2)
+    for i in range(6):
+        _job_content("broken_site", f"https://fresh.wd5.myworkdayjobs.com/b/job/{i}", "static", 2)
+        _job_content("broken_site", f"https://jobs.lever.co/broken_site/t{i}", "static", 2)
+    # Workday and Lever are serving everyone else, so neither resolver is bypassed.
+    for i in range(40):
+        _content(f"https://other.wd1.myworkdayjobs.com/x/job/t{i}", "ats text", 2)
+        _content(f"https://jobs.lever.co/other/t{i}", "ats text", 2)
+
+    found = {
+        (a["kind"], a["subject"])
+        for a in health._detect_sources()
+        if a["kind"] in ("ats_text_collapse", "resolver_bypassed")
+    }
+    assert found == {("ats_text_collapse", "broken_site")}
+
+
 def test_boards_on_a_bypassed_resolver_are_its_alert_not_their_own(f):
     """Workday's resolver broke on 2026-11-16, and on 11-20 and 11-21 each of
     138 Workday boards opened its own critical collapse beside the one

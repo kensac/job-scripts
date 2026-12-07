@@ -30,19 +30,31 @@ export function pageActions(doc, host) {
 
 const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-/** "right" unless the left corner covers fewer actions. */
-export function chooseSide({ width, height, viewport, actions }) {
+/**
+ * The corner to take. With no corner yet, "right" unless the left covers
+ * fewer actions. Holding one, it stays unless the other covers fewer: a
+ * corner is left for a reason, never for a tie, so the panel does not cross
+ * the window and back as the page under it changes.
+ * @param {{ width: number, height: number, viewport: number, actions: { left: number, right: number, top: number, bottom: number }[], current?: string }} at
+ */
+export function chooseSide({ width, height, viewport, actions, current }) {
   const box = (left) => ({ left, right: left + width, top: INSET, bottom: INSET + height });
-  const right = box(viewport - INSET - width);
-  const left = box(INSET);
-  const count = (rect) => actions.filter((a) => overlaps(rect, a)).length;
-  return count(left) < count(right) ? "left" : "right";
+  const corners = { left: box(INSET), right: box(viewport - INSET - width) };
+  const covered = (side) => actions.filter((a) => overlaps(corners[side], a)).length;
+  const held = current === "left" ? "left" : "right";
+  const other = held === "left" ? "right" : "left";
+  return covered(other) < covered(held) ? other : held;
 }
 
-/** Keeps the panel in the corner that covers fewer of the page's actions. */
-export function placePanel(panel, host) {
+/**
+ * Puts the panel in the corner that covers fewer of the page's actions.
+ * `fresh` chooses again from nothing (the window changed shape); otherwise
+ * the corner it holds is kept unless the other is clearer.
+ */
+export function placePanel(panel, host, { fresh = false } = {}) {
   if (!panel?.isConnected) return;
   const { width, height } = panel.getBoundingClientRect();
-  const side = chooseSide({ width, height, viewport: document.documentElement.clientWidth, actions: pageActions(document, host) });
+  const current = fresh ? undefined : panel.dataset.jtSide;
+  const side = chooseSide({ width, height, viewport: document.documentElement.clientWidth, actions: pageActions(document, host), current });
   if (panel.dataset.jtSide !== side) panel.dataset.jtSide = side;
 }

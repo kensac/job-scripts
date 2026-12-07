@@ -146,6 +146,19 @@ export const changePassword = (body: {
   new_password: string
 }) => call<{ ok: boolean }>('POST', '/password', body)
 
+/** The ways this account signs in; only their kinds are read here. */
+export const identities = () =>
+  call<{ nodes: { kind: string }[] }>('GET', '/identities?first=500')
+
+/** Delete the signed-in account and everything in it. The address is the
+ *  typed confirmation; an account with a password also gives it. */
+export const deleteAccount = (body: { email: string; password: string }) =>
+  call<{ already: boolean; cancelled_tasks: number }>(
+    'POST',
+    '/account/delete',
+    body,
+  )
+
 export const requestPasswordReset = (email: string) =>
   call<{ ok: boolean }>('POST', '/password-reset', { email })
 

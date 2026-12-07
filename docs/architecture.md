@@ -32,7 +32,12 @@ extension, and the web app in [web/](../web/) (see
   (`X-User-Sub`, `X-User-Groups`, and `X-User-Email` to provision a new
   user). The groups
   decide who is an administrator (`JOBTRACKER_ADMIN_GROUPS`) and each group's
-  model-token budget over any seven days. A cookie-authenticated write must come from
+  model-token budget over any seven days. The instance owns them: the proxy's
+  header or a provider's groups claim gives a new account its groups, and
+  after that only an administrator changes them, unless the
+  `groups_follow_identity_provider` setting is on. A provider's claim grants
+  administration only through its `ADMIN_GROUP` mapping; the proxy, holding
+  the service token, is trusted as sent. A cookie-authenticated write must come from
   `JOBTRACKER_PUBLIC_URL`'s origin or carry the session's `X-CSRF-Token`.
 - **Workers** (`python -m api.worker`, [src/api/worker.py](../src/api/worker.py))
   run every background job. Any number of them, on any number of hosts, share

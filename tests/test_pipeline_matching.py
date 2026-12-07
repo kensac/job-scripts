@@ -6,6 +6,7 @@ import datetime
 
 from api import db
 from tests import mail_log
+from tests.job_board_support import LIKE_LITERALS
 from tests.pipeline_data import (
     insert_application,
     insert_board_job,
@@ -228,3 +229,15 @@ def test_the_mention_says_when_the_company_is_not_in_the_body(client, user_heade
     assert ev["mention"]["text"] == "Thanks for applying."
     assert ev["mention"]["start"] is None, "say the company is not in the body, do not imply it"
     assert ev["mention"]["term"] is None
+
+
+def test_candidate_board_jobs_match_like_wildcards_literally(client, user_headers):
+    uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
+    mid = insert_takeout_message(uid)
+    for search, literal, decoy in LIKE_LITERALS:
+        insert_board_job(uid, "Initech", literal)
+        insert_board_job(uid, "Initech", decoy)
+        body = client.get(
+            f"/v1/user/messages/{mid}/candidates", params={"q": search}, headers=user_headers
+        ).json()
+        assert [j["title"] for j in body["board_jobs"]] == [literal], search

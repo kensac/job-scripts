@@ -96,7 +96,7 @@ def _user_mail_predicate(
         params["kinds"] = params_.csv(kind)
     if q:
         where.append("(m.subject ILIKE %(q)s OR m.from_email ILIKE %(q)s)")
-        params["q"] = f"%{q}%"
+        params["q"] = db.contains_pattern(q)
     if classified is not None:
         # The backlog, reachable by its own name. Excluded from the unmatched
         # queue because nothing has looked at it yet, which is a different

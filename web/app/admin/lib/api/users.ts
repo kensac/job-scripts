@@ -90,9 +90,10 @@ export function getAdminUserDetail(id: number): Promise<AdminUserDetail> {
 }
 
 /** The groups stored for a person after an edit. `overwritten_by` names
- *  what will replace them: `proxy` (the trusted proxy's groups header at
- *  their next request) or a sign-in provider's id (its groups claim at
- *  their next sign-in). Empty: the edit stands. */
+ *  what will replace them, which happens only while the instance's
+ *  `groups_follow_identity_provider` setting is on: `proxy` (the trusted
+ *  proxy's groups header at their next request) or a sign-in provider's id
+ *  (its groups claim at their next sign-in). Empty: the edit stands. */
 export type StoredGroups = Schema<'StoredGroups'>
 
 /** Set the groups stored for a person, which decide administration,
@@ -106,6 +107,21 @@ export function putUserGroups(
     adminApi().PUT('/v1/admin/users/{user_id}/groups', {
       params: { path: { user_id: id } },
       body: { groups },
+    }),
+  )
+}
+
+/** What asking for a person's deletion touched. `already`: an earlier
+ *  request had asked, and nothing changed. */
+export type DeletedUser = Schema<'DeletedUser'>
+
+/** Delete a person and everything that is theirs. Their account stops
+ *  working at once and a worker removes their rows. The API refuses 409
+ *  LAST_ADMIN and DELETE_OWN_ACCOUNT. */
+export function deleteUser(id: number): Promise<DeletedUser> {
+  return data(
+    adminApi().DELETE('/v1/admin/users/{user_id}', {
+      params: { path: { user_id: id } },
     }),
   )
 }

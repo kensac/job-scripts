@@ -3,7 +3,7 @@
 The helpers run hand-written SQL and return rows as dicts (or as a named row
 type, with query_as); they never build a query. Each runs in the open
 transaction() when there is one and otherwise as one autocommit statement
-(core.pool.statement). init_schema migrates to head and seeds defaults, and
+(core.pool.run_statement). init_schema migrates to head and seeds defaults, and
 get_config reads a setting with its registered default as the fallback.
 """
 
@@ -25,7 +25,7 @@ from api.config import CONFIG_KEYS
 
 # The pool and its instrumentation live in core.pool, shared by store and
 # catalog writes.
-from core.pool import DATABASE_URL, pool, statement, transaction
+from core.pool import DATABASE_URL, pool, run_statement, transaction
 from core.pool import connection as _connection
 
 # Weekly owner-key token budgets by group. Seeded once with ON CONFLICT DO
@@ -129,14 +129,14 @@ def _as_query(sql: str) -> LiteralString:
 
 def query(sql: str, params: Any = None) -> list[dict[str, Any]]:
     """Every row the statement returns."""
-    with statement() as conn:
-        return [dict(r) for r in conn.execute(_as_query(sql), params).fetchall()]
+    return run_statement(
+        lambda conn: [dict(r) for r in conn.execute(_as_query(sql), params).fetchall()]
+    )
 
 
 def query_one(sql: str, params: Any = None) -> dict[str, Any] | None:
     """The statement's first row, or None."""
-    with statement() as conn:
-        row = conn.execute(_as_query(sql), params).fetchone()
+    row = run_statement(lambda conn: conn.execute(_as_query(sql), params).fetchone())
     return dict(row) if row else None
 
 
@@ -146,21 +146,20 @@ def query_as[Row](row: type[Row], sql: str, params: Any = None) -> list[Row]:
     Not an ORM and must not become one: hot-path SQL carries query plans measured
     against production, and a query builder would hide them.
     """
-    with statement() as conn:
-        return [row(**r) for r in conn.execute(_as_query(sql), params).fetchall()]
+    return run_statement(
+        lambda conn: [row(**r) for r in conn.execute(_as_query(sql), params).fetchall()]
+    )
 
 
 def query_one_as[Row](row: type[Row], sql: str, params: Any = None) -> Row | None:
     """query_as for the first row, or None."""
-    with statement() as conn:
-        got = conn.execute(_as_query(sql), params).fetchone()
+    got = run_statement(lambda conn: conn.execute(_as_query(sql), params).fetchone())
     return row(**got) if got else None
 
 
 def execute(sql: str, params: Any = None) -> None:
     """Run a statement whose result is not read."""
-    with statement() as conn:
-        conn.execute(_as_query(sql), params)
+    run_statement(lambda conn: conn.execute(_as_query(sql), params))
 
 
 @contextmanager
@@ -172,8 +171,7 @@ def pipeline() -> Iterator[None]:
 
 def execute_count(sql: str, params: Any = None) -> int:
     """Execute a statement and return its affected rowcount."""
-    with statement() as conn:
-        return conn.execute(_as_query(sql), params).rowcount
+    return run_statement(lambda conn: conn.execute(_as_query(sql), params).rowcount)
 
 
 def _json_default(value: Any) -> Any:
@@ -189,6 +187,17 @@ def jsonb(value: Any) -> Jsonb:
     """A value to bind as jsonb, with the SQL types json.dumps rejects
     coerced (_json_default)."""
     return Jsonb(value, dumps=lambda v: json.dumps(v, default=_json_default))
+
+
+def contains_pattern(text: str) -> str:
+    """A LIKE/ILIKE pattern matching any value that contains `text` literally.
+
+    `%`, `_` and the backslash are escaped, so a search for `100%` or
+    `c_level` matches those characters and nothing else. Postgres's default
+    LIKE escape character is the backslash, so the SQL needs no ESCAPE clause.
+    """
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
 
 
 def executemany(sql: str, params: Any) -> None:

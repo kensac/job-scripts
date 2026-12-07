@@ -32,7 +32,7 @@ Required.
 | Name | Required | Default | Description |
 |---|---|---|---|
 | `JOBTRACKER_SERVICE_TOKEN` | No | none | The token an identity proxy in front of the api sends as `X-Service-Token` with the `X-User-*` headers of the person signed in. Unset, every request that identifies a person by those headers is refused. `openssl rand -hex 32` makes one. |
-| `JOBTRACKER_ADMIN_GROUPS` | No | `jobtracker-admins` | Comma-separated identity groups whose members are administrators. Set it to the group your identity provider sends for them. |
+| `JOBTRACKER_ADMIN_GROUPS` | No | `jobtracker-admins` | Comma-separated groups whose members are administrators. A trusted proxy's `X-User-Groups` may carry one as sent. A sign-in provider's groups claim never grants one by name: a claim group with one of these names is dropped, and a provider makes administrators only through its `ADMIN_GROUP` mapping. |
 | `JOBTRACKER_INTERNAL_GROUPS` | No | none | Comma-separated identity groups that get in while signups are closed and are seeded a weekly token budget on the instance's own keys. |
 | `JOBTRACKER_ADMIN_EMAIL` | No | none | The email of an unattended install's first administrator, created with a password account only while the instance has no one. Once anyone exists it does nothing, so it can stay set. |
 | `JOBTRACKER_ADMIN_PASSWORD` | With `JOBTRACKER_ADMIN_EMAIL` | none | That administrator's password, at least 8 characters; shorter or unset, the start stops. A secret: give it as `JOBTRACKER_ADMIN_PASSWORD_FILE`, a mounted file, rather than in the environment. It is read only to seed the first account, so changing it later changes nothing: reset a forgotten password with `python -m api.accounts.reset_password <email>` (self-hosting.md, "Forgot the admin password"). |
@@ -136,8 +136,6 @@ between processes through Postgres. Nothing else needs to run;
 |---|---|---|---|
 | `JOBTRACKER_LISTEN_DATABASE_URL` | No | `DATABASE_URL` | A direct database URL for the api's one connection that listens for live events, needed only when `DATABASE_URL` goes through a transaction-mode pooler (listening needs a session). |
 | `JOBTRACKER_STREAM_ORIGINS` | No | none | Origins, comma-separated (`https://example.com`), whose pages may read the live feeds straight from the api at `/v1/stream`, with a ticket their own server mints at `POST /v1/stream/tickets`. Only that path answers cross-origin, and without credentials. The web app reads the feeds through its own origin and needs nothing here. |
-| `CENTRIFUGO_API_URL` | No | none | Deprecated. A Centrifugo server's API URL, for a frontend that still subscribes there; the web app reads the api's own feeds and needs no Centrifugo. Set, the api also publishes every task and board change to it. |
-| `CENTRIFUGO_API_KEY` | No | none | Deprecated, with `CENTRIFUGO_API_URL`: its API key. |
 
 ### Telemetry and logging
 

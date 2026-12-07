@@ -216,8 +216,11 @@ class AiBatch(Base):
             postgresql_where=text("settled_at IS NULL AND reserved_until IS NOT NULL"),
         ),
         CheckConstraint(
+            # A 'user' payer may have no id: the person was deleted and their
+            # batches kept (api.accounts.deletion).
             "payer IN ('fleet', 'user', 'managed_board') "
-            "AND (payer = 'fleet') = (payer_id IS NULL)",
+            "AND (payer <> 'fleet' OR payer_id IS NULL) "
+            "AND (payer <> 'managed_board' OR payer_id IS NOT NULL)",
             name="ck_ai_batches_payer",
         ),
     )
@@ -438,11 +441,14 @@ class ModelCall(Base):
     purpose: Mapped[str] = mapped_column(Text)
     model: Mapped[str | None] = mapped_column(Text)
     # Who pays: 'fleet', 'user' or 'managed_board'. NULL is a backfilled call
-    # whose payer nothing recorded, which is not the fleet. A person's removal
-    # deletes their calls; a managed board with calls cannot be deleted.
+    # whose payer nothing recorded, which is not the fleet. A managed board
+    # with calls cannot be deleted.
     payer: Mapped[str | None] = mapped_column(Text)
+    # Cleared, not deleted, with the person (api.accounts.deletion): the row
+    # holds no content, only what was spent, so spend already counted toward
+    # the week's cap and the spend history stays counted.
     user_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("users.id", ondelete="CASCADE")
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL")
     )
     managed_board_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("managed_boards.id", ondelete="RESTRICT")

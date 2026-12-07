@@ -7,6 +7,7 @@ import {
   Band,
   BandSkeleton,
   Btn,
+  ConfirmBtn,
   EmptyText,
   Input,
   Ledger,
@@ -30,7 +31,11 @@ import {
   fmtInt,
   humanize,
 } from '@/app/admin/lib/format'
-import type { AdminUserDetail, StoredGroups } from '@/app/admin/lib/api'
+import type {
+  AdminUserDetail,
+  DeletedUser,
+  StoredGroups,
+} from '@/app/admin/lib/api'
 import { SpendSparkline } from './spend-sparkline'
 import { BASE_PATH } from '@/lib/base-path'
 
@@ -85,8 +90,9 @@ function overwrittenText(by: string[]): string {
 /**
  * The groups stored for a person: administration, group budgets and board
  * access all read them. Built-in accounts start in none, and this is the
- * one screen that sets them; a proxy or sign-in provider that sends groups
- * replaces an edit here, which the save says.
+ * one screen that sets them. Only while the instance has groups follow the
+ * identity provider does a proxy or sign-in provider replace an edit here,
+ * which the save says.
  */
 function GroupsPanel({
   id,
@@ -217,6 +223,65 @@ function GroupsPanel({
   )
 }
 
+/**
+ * Deleting the person. Their account stops working the moment this is
+ * confirmed, and a worker removes everything that is theirs; the page then
+ * shows them as being deleted until it has. The instance's last
+ * administrator, and the administrator's own account, are refused by the
+ * API, whose words the toast shows.
+ */
+function DeletePanel({
+  id,
+  who,
+  onDeleted,
+}: {
+  id: number
+  who: string
+  onDeleted: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const remove = useCallback(() => {
+    setBusy(true)
+    fetch(`${BASE_PATH}/admin/api/users/${id}`, { method: 'DELETE' })
+      .then(async (r) => {
+        if (r.ok) return (await r.json()) as DeletedUser
+        const payload = (await r.json().catch(() => null)) as unknown
+        throw new Error(
+          errorMessage(payload) ?? `could not delete (${r.status})`,
+        )
+      })
+      .then((done) => {
+        toast.success(
+          done.boards_moved > 0
+            ? `Deleting ${who}. Their ${done.boards_moved} managed board(s) moved to you.`
+            : `Deleting ${who}.`,
+        )
+        onDeleted()
+      })
+      .catch((e: Error) => toast.error(e.message || 'could not delete'))
+      .finally(() => setBusy(false))
+  }, [id, onDeleted, who])
+
+  return (
+    <Panel>
+      <PanelHead title="Delete account" className="mb-2" />
+      <p className="mb-3 text-xs text-[var(--x-slate)]">
+        Signs {who} out everywhere at once and removes their board,
+        applications, mail, resumes, settings and keys. Spend already made stays
+        counted. This cannot be undone.
+      </p>
+      <ConfirmBtn
+        variant="outline"
+        disabled={busy}
+        confirm={`Really delete ${who}?`}
+        onConfirm={remove}
+      >
+        {busy ? 'Deleting' : 'Delete account'}
+      </ConfirmBtn>
+    </Panel>
+  )
+}
+
 // Mirrors UserDetail's loaded order: the tag row, the six-metric band,
 // then the two panel columns.
 function DetailSkeleton() {
@@ -303,6 +368,11 @@ export function UserDetail({ id, onBack }: { id: number; onBack: () => void }) {
       {detail !== null && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-1.5">
+            {detail.user.deleting_at && (
+              <Tag tone="danger">
+                being deleted since {fmtDateTime(detail.user.deleting_at)}
+              </Tag>
+            )}
             <KeyTag
               hasByo={detail.user.has_byo_key}
               provider={detail.user.ai_provider}
@@ -450,6 +520,14 @@ export function UserDetail({ id, onBack }: { id: number; onBack: () => void }) {
                 groups={detail.user.groups}
                 onSaved={() => load()}
               />
+
+              {!detail.user.deleting_at && (
+                <DeletePanel
+                  id={detail.user.id}
+                  who={detail.user.email || detail.user.name || `user ${id}`}
+                  onDeleted={() => load()}
+                />
+              )}
 
               <Panel flush>
                 <PanelHead title="Board breakdown" flush />

@@ -28,3 +28,20 @@ test("the panel goes back when the page's button is gone and the window changes"
   await page.setViewportSize({ width: 1280, height: 700 });
   await expect(page.locator("#jt-apply")).toHaveAttribute("data-jt-side", "right");
 });
+
+test("the panel holds its corner while the page scrolls buttons past it", async ({ page }) => {
+  await page.goto(preview + "&fields=40");
+  await expect(page.locator("#jt-autofill")).toBeVisible();
+  // A long form with a Continue down each side, as section actions are.
+  await page.evaluate(() => {
+    for (let i = 0; i < 12; i++) document.body.insertAdjacentHTML("beforeend", `<button style="position:absolute;top:${300 + i * 260}px;${i % 2 ? "left" : "right"}:40px">Continue</button>`);
+  });
+  const sides = new Set<string | null>();
+  for (let y = 0; y < 3200; y += 80) {
+    await page.evaluate((top) => scrollTo(0, top), y);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    sides.add(await page.locator("#jt-apply").getAttribute("data-jt-side"));
+  }
+  expect([...sides]).toEqual(["right"]);
+});

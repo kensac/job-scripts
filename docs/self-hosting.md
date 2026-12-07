@@ -102,6 +102,42 @@ A signed-in administrator can do the same for anyone with
 once, and hands it to the person. A person who asks for a reset on an
 instance without mail is told both ways.
 
+## Deleting a person
+
+A person deletes their own account from their preferences
+([Your account](accounts.md)). An administrator deletes anyone else from
+their page under Admin, Users, or with `DELETE /v1/admin/users/{user_id}`.
+Either way the account stops working at once: one short transaction marks it
+(`users.deleting_at`), which refuses its sign-ins, sessions, access tokens
+and proxied requests, removes its sessions, tokens and mail credentials,
+cancels its queued and running tasks, and queues a `delete_account` task.
+The answer is 202, and asking again changes nothing. The worker then deletes
+the rows in short batches of 10,000, the person's row last; a crash or a
+restart picks up where it stopped, and an unfinished deletion is taken up
+again every cycle. After the rows it deletes the files their resume uploads
+put in [payload storage](#payload-storage) and asks Google to revoke their
+Gmail grant (which needs `APP_ENCRYPTION_KEY` on the worker, as Gmail sync
+does), retrying until both are done.
+
+- The instance keeps one administrator. The last one cannot be deleted, by
+  anyone, and an administrator deletes their own account from their
+  preferences rather than the admin page.
+- Model calls made for them keep their cost with the person cleared, so
+  deleting someone does not lower the week's spend against
+  `weekly_spend_cap_usd` or change the spend history's totals.
+- Managed boards they sponsored move to the administrator who deleted them,
+  or, when they deleted themselves, to the longest-standing administrator.
+- Postings, sources and boards are shared and stay.
+- Each deletion is a row in the `account_deletions` table: the deleted
+  account's id, the id of whoever deleted it, and when it was asked for.
+  `rows_deleted_at` is set once their rows are gone and `finished_at` once
+  the storage and Gmail cleanup is done. Nothing else of theirs is kept
+  there.
+
+Behind a proxy that signs people in, the proxy's requests for a person are
+refused while their account is being deleted. Once it is gone, a person who
+comes back through the proxy gets a new, empty account, as anyone new does.
+
 ## Mail and Gmail
 
 Both are optional, and both are settings in `.env` (example.env describes

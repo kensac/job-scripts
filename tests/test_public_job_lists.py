@@ -6,6 +6,7 @@ import json
 import pytest
 
 from api import db
+from tests.job_board_support import LIKE_LITERALS
 from tests.managed_board_support import published_board
 
 
@@ -560,3 +561,14 @@ def test_public_requirement_picks_change_the_etag(client):
         "/v1/public/job-lists/engineering", params={"sponsorship": "unstated"}
     ).headers["etag"]
     assert plain != picked
+
+
+@pytest.mark.parametrize("search,literal,decoy", LIKE_LITERALS)
+def test_public_search_matches_like_wildcards_literally(client, search, literal, decoy):
+    board = published_board()
+    now = datetime.datetime.now(datetime.UTC)
+    hit = _job(board, 1, now, title=literal)
+    _job(board, 2, now, title=decoy)
+    body = client.get("/v1/public/job-lists/engineering", params={"q": search}).json()
+    assert [j["job_id"] for j in body["jobs"]] == [hit]
+    assert body["matched_count"] == 1

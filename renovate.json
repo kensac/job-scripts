@@ -39,6 +39,13 @@
       "description": "Actions are pinned by commit with the version in a comment. An update changes .github/workflows, which the merge queue cannot push, so it is its own pull request, merged directly once check is green"
     },
     {
+      "description": "The merge queue is our own action (kensac/merge-queue): take its releases as soon as they are cut rather than after the three-day wait for third-party code, in a pull request of its own so a queue change is never batched with other action updates. Both jobs in merge-queue.yml move together, which check enforces",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["kensac/merge-queue"],
+      "minimumReleaseAge": "0 days",
+      "groupName": "merge queue action"
+    },
+    {
       "description": "Generates packages/api-client/src/schema.ts, so a new version can change that file and fail the api-client job. Not queued: run `make schema` on the branch, commit, then label it ready-to-merge",
       "matchPackageNames": ["openapi-typescript"],
       "groupName": "API client generator"

@@ -86,6 +86,39 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         help="How many days a sign-in lasts before the person is asked to sign in again. "
         "Applies to sessions started after a change.",
     ),
+    # Off by default: the instance owns a person's groups, and the proxy's
+    # groups header or a provider's groups claim only gives a new account its
+    # first ones, so an administrator's edit is never undone by a sign-in. On
+    # is for a deployment whose identity provider is where groups are managed.
+    "groups_follow_identity_provider": ConfigKey(
+        label="Groups follow the identity provider",
+        group="Sign-in",
+        section="Access",
+        default=False,
+        value_type=bool,
+        tier="advanced",
+        help="Whether the trusted proxy's groups header and each sign-in provider's groups "
+        "claim replace a person's groups at every request or sign-in. Off, they set a "
+        "person's groups only when the account is created, and from then on groups change "
+        "only on the admin users page. Either way, a provider's groups make a person an "
+        "administrator only through its ADMIN_GROUP mapping.",
+    ),
+    # A person without a password confirms deleting their account by typing
+    # their address, which anyone at an unlocked browser could do, so the
+    # sign-in must also be this recent. A judgment: long enough to sign in
+    # again through the provider and reach the settings page, short enough
+    # that a browser left signed in since yesterday does not qualify.
+    "account_deletion_sign_in_minutes": ConfigKey(
+        label="Recent sign-in to delete an account",
+        group="Sign-in",
+        unit="minutes",
+        section="Access",
+        default=15,
+        value_type=PositiveInt,
+        tier="advanced",
+        help="How recent a sign-in must be for a person without a password to delete "
+        "their own account. Older, they are asked to sign in again first.",
+    ),
     # Open to every signed-in person: on an instance whose owner has set up a
     # Google OAuth client, connecting is the point of it. Connecting is still
     # offered only while that client is configured (api.routers.gmail). An

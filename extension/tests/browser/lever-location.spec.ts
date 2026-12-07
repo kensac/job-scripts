@@ -25,3 +25,18 @@ test("a place Lever does not know is reported unfilled, not left as typed text",
   await expect(page.locator("#result")).toHaveText("false", { timeout: 20000 });
   await expect(page.locator("#selected-location")).toHaveValue("");
 });
+
+test("the person's place is chosen among Lever's results, not the first one", async ({ page }) => {
+  await page.goto(`${fixture}?answer=${encodeURIComponent("Portland, ME, United States | Portland | ME")}`);
+  await page.getByRole("button", { name: "Fill fixture" }).click();
+  await expect(page.locator("#result")).toHaveText("true", { timeout: 20000 });
+  await expect(page.locator("#selected-location")).toHaveValue(JSON.stringify({ name: "Portland, ME, USA" }));
+});
+
+test("filling the location does not scroll the page to it", async ({ page }) => {
+  await page.goto(fixture);
+  await page.evaluate(() => document.querySelector("#application-form")!.insertAdjacentHTML("afterbegin", '<div style="height:3000px"></div>'));
+  await page.getByRole("button", { name: "Fill fixture" }).evaluate((button: HTMLElement) => button.click());
+  await expect(page.locator("#result")).toHaveText("true", { timeout: 20000 });
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});

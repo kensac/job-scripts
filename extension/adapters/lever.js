@@ -1,5 +1,6 @@
 import { commitControl, setNative, until } from "./dom";
 import { alternatives } from "./alternatives";
+import { bestPlace } from "./places";
 // Lever's hosted application form (jobs.lever.co/<company>/<id>/apply).
 // Plain HTML, measured 2026-09-07: one .application-question per field
 // with a .application-label; text and email inputs by name (name, email,
@@ -43,6 +44,8 @@ export function createAdapter(context) {
     "eeo[disability]": "disability",
     "eeo[disabilitySignature]": "full_name",
     "eeo[disabilitySignatureDate]": "today",
+    // The person's location, whatever the label calls it.
+    location: "location",
   };
   const LOCATION = "#location-input";
 
@@ -216,14 +219,15 @@ export function createAdapter(context) {
       const observer = new MutationObserver(() => { searching ||= shown(".dropdown-loading-results"); });
       observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
       try {
-        ctl.focus();
+        ctl.focus({ preventScroll: true });
         setNative(ctl, want);
         ctl.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
         if (!await until(context.operation, () => searching && !shown(".dropdown-loading-results"))) continue;
       } finally {
         observer.disconnect();
       }
-      const hit = root.querySelector(".dropdown-results .dropdown-location");
+      // The person's place among the results, never just the first.
+      const hit = bestPlace([...root.querySelectorAll(".dropdown-results .dropdown-location")], (o) => o.textContent || "", value, want, context.profile);
       if (!hit) continue;
       hit.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
       return until(context.operation, () => !!selected?.value);
@@ -267,7 +271,7 @@ export function createAdapter(context) {
     if (first.matches(LOCATION)) return pickLocation(first, value);
     // The disability signature date wants MM/DD/YYYY; the today fact is ISO.
     const text = first.name === "eeo[disabilitySignatureDate]" ? mmddyyyy(value) : value;
-    first.focus();
+    first.focus({ preventScroll: true });
     setNative(first, text);
     await commitControl(first, context.operation);
     return true;

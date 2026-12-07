@@ -16,6 +16,7 @@ from api import (
     ai_pause,
     db,
     embedding_settings,
+    hosts,
     managed_boards,
     pull_cadence,
     queue,
@@ -157,8 +158,9 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     Asked in a second query of only the sources this one selects, because
     over every source it is 0.68 s, every minute, on every worker.
 
-    Of what is due, the cycle takes what fits its request budget, overdue
-    sources first (pull_cadence.take); the rest are due again next cycle.
+    Of what is due, the cycle takes what fits its request budget and each
+    rated host's room (api.hosts.room), overdue sources first
+    (pull_cadence.take); the rest are due again next cycle.
     Each pull carries its estimate, which is how a later pass in the same
     cycle counts what this one spent."""
     current = pull_cadence.cadence()
@@ -203,7 +205,8 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     minutes = int(db.get_config("ingest_interval_minutes"))
     start = now.replace(minute=(now.minute // minutes) * minutes, second=0, microsecond=0)
     remaining = pull_cadence.cycle_budget(minutes) - pull_cadence.spent(cycle, start)
-    for source, requests in pull_cadence.take(due, remaining, seed=cycle):
+    room = hosts.room(minutes)
+    for source, requests in pull_cadence.take(due, remaining, seed=cycle, room=room):
         enqueue(
             "ingest_source",
             {
@@ -237,6 +240,19 @@ def _schedule_storage_upkeep(cycle: str) -> None:
     # reads.
     if not _task_in_flight("backfill_mail_pointers"):
         enqueue("backfill_mail_pointers", {"cycle": cycle}, dedupe_key=f"mail-pointers:{cycle}")
+    # Account deletions that a crash, an older worker or an unreachable
+    # store or provider left unfinished, taken up again each cycle
+    # (tasks.account_deletion). The partial index makes the check a probe of
+    # an index that is empty while nothing is waiting.
+    if not _task_in_flight("delete_account"):
+        for row in db.query(
+            "SELECT DISTINCT user_id FROM account_deletions WHERE finished_at IS NULL"
+        ):
+            enqueue(
+                "delete_account",
+                {"user_id": row["user_id"]},
+                dedupe_key=f"delete-account:{row['user_id']}:{cycle}",
+            )
 
 
 def _schedule_board_recomputes(now: datetime.datetime) -> None:

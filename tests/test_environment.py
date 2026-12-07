@@ -123,6 +123,19 @@ def test_the_start_refuses_a_removed_variable_with_the_secrets(table, caplog):
     assert "OLD_NAME was renamed NEW_NAME" in caplog.text
 
 
+def test_a_variable_nothing_reads_or_lists_is_ignored_at_start():
+    """What an env file written for an older release may still hold: the
+    settings of an integration the program dropped, a secret among them.
+    The real table is used, and nothing in it or in the secrets names these."""
+    environ = {
+        "APP_ENCRYPTION_KEY": KEY,
+        "RETIRED_SERVICE_URL": "http://retired:8000/api",
+        "RETIRED_SERVICE_API_KEY": "changeme",
+    }
+    assert environment.problems(environ) == []
+    environment.refuse_unusable(environ, renamed=[])
+
+
 def test_what_the_import_carried_is_warned_at_start(table, monkeypatch, caplog):
     monkeypatch.setenv("OLD_NAME", "v")
     monkeypatch.delenv("NEW_NAME", raising=False)

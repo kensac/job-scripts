@@ -108,13 +108,15 @@ def claim_task(worker_name: str, too_heavy: list[str] | None = None) -> dict[str
         WHERE id = (SELECT id FROM tasks WHERE status = 'pending'
                       AND kind = ANY(%(known)s) {kinds_clause}
                       -- Not before its time, and not against a host whose
-                      -- slot for this address is still closed (api.hosts).
+                      -- slot for this address is still closed, or whose
+                      -- request rate has this address's pulls booked
+                      -- (api.hosts).
                       AND (not_before IS NULL OR not_before <= now())
                       AND NOT EXISTS (
                           SELECT 1 FROM host_budget b
                           WHERE b.host = tasks.payload->>'host'
                             AND b.egress_group = %(egress)s
-                            AND b.next_allowed_at > now())
+                            AND (b.next_allowed_at > now() OR b.pulls_open_at > now()))
                       -- Nor a pull this address was refused, which another
                       -- address can make (tasks.ingest.refused_here).
                       AND NOT (COALESCE(tasks.payload->'refused_by', '[]'::jsonb)

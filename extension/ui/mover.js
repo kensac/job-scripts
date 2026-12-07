@@ -25,6 +25,8 @@ export const STEP = 10;
 export const STRIDE = 60;
 // What a tucked panel leaves on screen: enough to see and to grab.
 export const TUCK_STRIP = 28;
+// How soon after the person's press or key a focus is theirs.
+const GESTURE_MS = 500;
 
 const TAB_KEY = "jt-panel-position";
 const siteKey = (host) => `jt-pos:${host}`;
@@ -204,13 +206,27 @@ export function createMover({ panel, root, host }) {
     panel.classList.remove("tucked");
     delete panel.dataset.jtTuck;
   }
-  function avoid() {
+  // Focus the person moved: a press or a key just before it. The fill
+  // focuses each control it types into, and tucking for those slid the
+  // panel out and back field after field while the person only watched.
+  let gesture = -Infinity;
+  const person = (ev) => {
+    if (ev.isTrusted && !host.contains(ev.target)) gesture = ev.timeStamp;
+  };
+  document.addEventListener("pointerdown", person, true);
+  document.addEventListener("keydown", person, true);
+  function avoid(ev) {
+    if (ev && !(ev.timeStamp - gesture <= GESTURE_MS)) return;
     const el = document.activeElement;
     if (!el || el === document.body || el === host || host.contains(el) || el.tagName === "IFRAME") return untuck();
     const field = el.getBoundingClientRect();
     if (field.width === 0 && field.height === 0) return;
-    // Judged against where the panel sits, not the strip a tucked one shows.
-    const shift = panel.classList.contains("tucked") ? Number.parseFloat(panel.style.getPropertyValue("--jt-tuck")) || 0 : 0;
+    // Judged against where the panel sits, not the strip a tucked one shows:
+    // its offset as drawn now, partway through its slide included. The slide's
+    // end, read while it ran, put the panel's home off the field and sent it
+    // back over the field the person had tabbed into.
+    const transform = getComputedStyle(panel).transform;
+    const shift = transform && transform !== "none" ? new DOMMatrixReadOnly(transform).m41 : 0;
     const r = panel.getBoundingClientRect();
     const home = { left: r.left - shift, right: r.right - shift, top: r.top, bottom: r.bottom };
     if (overlaps(home, field)) tuck();

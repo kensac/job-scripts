@@ -5,7 +5,13 @@ A request carrying `X-Service-Token` is a proxied one: a proxy in front
 authenticated the person and forwards their subject, email, name and groups
 as headers with the shared service token. require_user trusts those headers
 only with the token, and provisions the users row on a person's first
-request.
+request. The groups header gives that new row its groups; after that the
+instance owns them and an administrator edits them, unless
+`groups_follow_identity_provider` is on, when the header replaces them at
+every request. The proxy is the deployment's own and holds the service
+token, so its groups are trusted as sent, admin groups included: unlike a
+sign-in provider's claim (api.accounts.federation), it needs no mapping to
+grant administration.
 
 A request without it is authenticated by its `jt_session` cookie
 (api.accounts.sessions), and the person's groups are the ones stored on their
@@ -69,6 +75,14 @@ def administers(user: AuthedUser) -> bool:
     return user.via != "token" and is_admin(user.groups)
 
 
+def groups_follow_identity_provider() -> bool:
+    """Whether the proxy's `X-User-Groups` and a provider's groups claim
+    replace a person's stored groups at every request or sign-in. Off, they
+    give an account its groups when it is created, and from then on only an
+    administrator changes them."""
+    return bool(db.get_config("groups_follow_identity_provider"))
+
+
 def may_enter_while_closed(groups: list[str] | None) -> bool:
     """Whether these groups get an account while signups are closed."""
     return is_admin(groups) or not admin_groups.INTERNAL_GROUPS.isdisjoint(groups or ())
@@ -84,6 +98,8 @@ class AuthedUser:
     # How the request proved who it is. A personal access token is a
     # device's credential: it may not administer or mint more tokens.
     via: Literal["proxy", "session", "token"] = "proxy"
+    # The access token that authenticated the request, when via is "token".
+    token_id: int | None = None
 
 
 def require_user(
@@ -125,6 +141,7 @@ def _bearer(request: Request, token: str) -> AuthedUser:
         name=found.name,
         groups=found.groups,
         via="token",
+        token_id=found.token_id,
     )
 
 
@@ -198,7 +215,11 @@ def _proxied(
     if not x_user_sub:
         raise refuse(401, "UNAUTHORIZED", "missing user subject")
     groups = params.csv(x_user_groups)
-    existing = db.query_one("SELECT id FROM users WHERE sub = %s", (x_user_sub,))
+    existing = db.query_one("SELECT id, deleting_at FROM users WHERE sub = %s", (x_user_sub,))
+    if existing is not None and existing["deleting_at"] is not None:
+        # The proxy may keep forwarding a deleted person's subject: refused,
+        # not given their account back (api.accounts.deletion).
+        raise refuse(403, "ACCOUNT_DELETED", "this account has been deleted")
     if existing is None and not db.get_config("signups_enabled"):
         if not may_enter_while_closed(groups) and not accounts_users.instance_is_empty():
             raise refuse(403, "SIGNUPS_DISABLED", "new signups are currently disabled")
@@ -210,7 +231,9 @@ def _proxied(
         raise refuse(400, "IDENTITY_INCOMPLETE", "cannot provision a user without an email")
     # The proxy identity is written with the row and kept on every request: a
     # conflicting insert writes nothing, and a row an older image created
-    # without one gains it on the person's next request.
+    # without one gains it on the person's next request. The header's groups
+    # are the new row's; an existing row keeps its own unless the identity
+    # provider owns them (groups_follow_identity_provider).
     row = db.query_one(
         """
         WITH u AS (
@@ -219,7 +242,7 @@ def _proxied(
             ON CONFLICT (sub) DO UPDATE SET
                 email = COALESCE(NULLIF(EXCLUDED.email, ''), users.email),
                 name = COALESCE(NULLIF(EXCLUDED.name, ''), users.name),
-                groups = EXCLUDED.groups,
+                groups = CASE WHEN %(sync)s THEN EXCLUDED.groups ELSE users.groups END,
                 last_seen_at = now()
             RETURNING id, sub, email, name, groups, (xmax = 0) AS is_new
         ), identity AS (
@@ -229,7 +252,13 @@ def _proxied(
         )
         SELECT * FROM u
         """,
-        {"sub": x_user_sub, "email": x_user_email, "name": x_user_name, "groups": groups},
+        {
+            "sub": x_user_sub,
+            "email": x_user_email,
+            "name": x_user_name,
+            "groups": groups,
+            "sync": groups_follow_identity_provider(),
+        },
     )
     assert row is not None
     if row["is_new"]:

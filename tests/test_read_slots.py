@@ -23,6 +23,9 @@ TEXT = "Senior engineer. " * 40
 @pytest.fixture(autouse=True)
 def _no_jitter(monkeypatch):
     monkeypatch.setattr(hosts, "JITTER", 0.0)
+    # The gap alone: a host's request rate books pulls apart from it
+    # (tests/test_host_request_rate.py).
+    write_config("host_requests_per_hour", {})
 
 
 def _open_slot(pace_seconds: float = 60.0) -> None:

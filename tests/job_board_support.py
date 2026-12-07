@@ -10,6 +10,15 @@ from api import db
 from core.store import add_ai_result
 from tests import factories
 
+# Searches whose text must match literally: (search, a title that contains it,
+# a decoy title the search would match if `%`, `_` or the backslash kept their
+# LIKE meanings).
+LIKE_LITERALS = [
+    ("100%", "Pay 100% remote", "Pay 1000 remote"),
+    ("c_level", "c_level advisor", "cxlevel advisor"),
+    ("a\\b", "a\\b tester", "ab tester"),
+]
+
 
 def insert_job(
     source: str,

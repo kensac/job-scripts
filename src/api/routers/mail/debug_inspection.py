@@ -120,7 +120,7 @@ def _mail_filters(
         params["prefilter"] = prefilter
     if q:
         clauses.append("(m.subject ILIKE %(q)s OR m.from_email ILIKE %(q)s)")
-        params["q"] = f"%{q}%"
+        params["q"] = db.contains_pattern(q)
     return (" AND " + " AND ".join(clauses)) if clauses else "", params
 
 
