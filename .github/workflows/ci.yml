@@ -246,8 +246,6 @@ jobs:
         with:
           go-version-file: ${{ runner.temp }}/merge-queue/go.mod
           cache: false
-      # Built from the clone rather than `go run module@sha`, which the module
-      # proxy refuses for v2.0.0 (a test file name it will not zip).
       - name: Merge queue wiring
         run: |
           go build -C "$RUNNER_TEMP/merge-queue" -trimpath -o "$RUNNER_TEMP/merge-queue-bin" ./cmd/merge-queue
