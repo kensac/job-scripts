@@ -32,7 +32,7 @@ start that cannot have the lock fails and retries rather than holding
 writers. Additive: an older image neither reads nor writes anything new.
 
 Revision ID: c3a7e91d5b20
-Revises: 7fc7ed056bc5
+Revises: 32088f03876a
 Create Date: 2026-12-07
 """
 
@@ -41,7 +41,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "c3a7e91d5b20"
-down_revision: str | None = "7fc7ed056bc5"
+down_revision: str | None = "32088f03876a"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
