@@ -34,7 +34,7 @@ export class SubmissionStore {
     if (message.action === "arm") {
       if (new URL(message.url).origin !== origin) return { ok: false, error: "Application origin changed" };
       if (state && message.fillId && state.fillId === message.fillId && state.status === "recorded") return { ok: true, state };
-      state = { url: message.url, title: message.title, fillId: message.fillId, fields: message.fields || [], status: "watching", startedAt: Date.now(), instance: await this.current() };
+      state = { url: message.url, openedFrom: message.openedFrom || null, title: message.title, fillId: message.fillId, fields: message.fields || [], status: "watching", startedAt: Date.now(), instance: await this.current() };
       await save();
       return { ok: true, state };
     }
@@ -47,7 +47,10 @@ export class SubmissionStore {
     let response;
     try {
       if (!state.fillId) {
-        const resolved = await this.request({ path: "user/apply/resolve", method: "POST", body: { url: state.url, fields: [] } }, state.instance);
+        // A form submitted without Autofill opens its fill here. The opener
+        // lets the API find the posting when the form's own url names none,
+        // as Autofill's resolve does; without it the submit had no posting.
+        const resolved = await this.request({ path: "user/apply/resolve", method: "POST", body: { url: state.url, opened_from: state.openedFrom || null, fields: [] } }, state.instance);
         if (!resolved.ok) {
           state.result = resolved;
           await save();

@@ -85,12 +85,13 @@ def _target_application(message_id: int, body: Assignment, user_id: int) -> int:
         if job is None:
             raise refuse(404, "NOT_FOUND", "job not on your board")
         return applications.from_board(user_id, body.job_id, None, set_date=False)
-    if body.company_name:
+    company = (body.company_name or "").strip()
+    if company:
         created = db.query_one(
             "INSERT INTO applications (user_id, job_id, company_name, title, "
             "source_provenance, applied_at) VALUES (%s, NULL, %s, %s, 'manual', "
             "(SELECT sent_at FROM email_messages WHERE id = %s)) RETURNING id",
-            (user_id, body.company_name, body.title, message_id),
+            (user_id, company, (body.title or "").strip() or None, message_id),
         )
         assert created is not None
         return created["id"]
