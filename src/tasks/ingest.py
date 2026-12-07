@@ -115,7 +115,13 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
     host = pace_key(source["listings_url"])
     # This address's slot for the host, or the task waits for it: the claim
     # checks the same row, so this is the race of two workers on one address.
-    opens = hosts.take(host)
+    # The slot is charged for the requests the pull is expected to make (the
+    # scheduler's estimate, or the source's own for a pull someone asked
+    # for), and settled against what it made once it ends (api.hosts).
+    expected = payload.get("requests") or pull_cadence.estimate(
+        source["listings_url"], source.get("pull_requests")
+    )
+    opens = hosts.take(host, requests=expected)
     if opens is not None:
         raise Deferred(opens)
     try:
@@ -123,6 +129,7 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
     except PullStopped:
         logger.info(f"Ingest {source['name']}: stopped mid-pull, the task is no longer ours")
         return
+    hosts.settle(host, expected, requests)
     hosts.succeeded(host)
     listed, moved = await asyncio.to_thread(_resolve_redirects, listed)
     pull = _record_pull(task_id, source, listed, moved, complete)

@@ -426,6 +426,26 @@ written and it does not go on to the browser, which would ask the same host
 again. A read the board answers ends the address's refusal streak, as an
 accepted pull does.
 
+**A host with a request rate books each address's time for every request a
+pull makes.** `host_requests_per_hour` names a rate per address for a pace
+key (seeded for `myworkdayjobs.com` and `apply.workable.com`). A pull of it
+takes the slot for its estimated requests (the scheduler's, in the task's
+payload) and pushes `host_budget.pulls_open_at` that many request intervals
+out; `hosts.settle` corrects that to the requests it made once it ends. The
+claim starts no pull of the host on that address before `pulls_open_at`, so
+a backlog drains at the rate however long it is, and a thousand-page Workday
+tenant costs the address a thousand requests' time, not one slot. Posting
+reads keep to `next_allowed_at` alone and yield only to a pull the address
+could start now, so a pull booked far ahead does not starve the reads that
+fill in what it found. The scheduler takes a rated host's boards only while
+the host has room (`hosts.room`): its open addresses (a live worker that
+claims ingest, not held off) times the rate over the cycle, less what its
+waiting pulls are estimated to make. A board the rate cannot reach as often
+as its interval asks is pulled less often instead of queued: before the
+rate, the computed cadence (#2190) asked Workday for about 140,000 requests
+a day against the roughly 35,000 it had served, and Workable refused every
+address within eight hours of the cadence's first cycle.
+
 **A refusal holds an address off once per streak step, never again while
 the hold lasts.** A refusal sets a hold (`host_budget.held_until`): the
 host's `Retry-After` when it sends one, else 30 seconds doubled by each
@@ -1543,6 +1563,10 @@ watch for a day:
 2. Set the ceiling to 3 h.
 3. Set the target to 1 h, and raise `ingest_requests_per_minute` as the
    hosts allow.
+
+A host with a request rate (`host_requests_per_hour`) is held to it
+whatever the target asks; its boards are pulled as often as the rate
+reaches.
 
 Before each step, check two signals: that `ingest_pulls_overdue` stays
 quiet, and that the refusal streaks in GET `/admin/host-budgets` stay low.

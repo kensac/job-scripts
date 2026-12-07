@@ -291,6 +291,10 @@ class HostBudget(Base):
     # neither the hold nor the streak (api.hosts.refused); next_allowed_at
     # cannot say this, because taking a slot moves it too.
     held_until: Mapped[datetime.datetime | None] = mapped_column()
+    # When this address may next start a pull of a host with a request rate
+    # (host_requests_per_hour): each pull pushes it out by the requests it
+    # makes. Posting reads keep to next_allowed_at alone (api.hosts.take).
+    pulls_open_at: Mapped[datetime.datetime | None] = mapped_column()
     updated_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
 
 

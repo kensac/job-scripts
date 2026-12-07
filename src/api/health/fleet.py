@@ -122,7 +122,7 @@ def _stalled_workers() -> list[dict[str, Any]]:
                   SELECT 1 FROM host_budget b
                   WHERE b.host = t.payload->>'host'
                     AND b.egress_group = COALESCE(w.egress_group, w.name)
-                    AND b.next_allowed_at > now())
+                    AND (b.next_allowed_at > now() OR b.pulls_open_at > now()))
               AND NOT (COALESCE(t.payload->'refused_by', '[]'::jsonb)
                        ? COALESCE(w.egress_group, w.name))
         ) o
