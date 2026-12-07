@@ -114,10 +114,18 @@ def test_reassigning_moves_the_message_and_keeps_the_old_row(client, user_header
 def test_assigning_needs_a_target(client, user_headers):
     uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
     mid = insert_takeout_message(uid)
-    assert (
-        client.post(f"/v1/user/messages/{mid}/assign", headers=user_headers, json={}).status_code
-        == 400
-    )
+    for body in ({}, {"company_name": "   ", "title": "Engineer"}):
+        assert (
+            client.post(
+                f"/v1/user/messages/{mid}/assign", headers=user_headers, json=body
+            ).status_code
+            == 400
+        ), body
+    # A blank company is no target: nothing was written that the tracker
+    # would show as "Unknown company".
+    assert db.query_one("SELECT count(*) AS n FROM applications WHERE user_id = %s", (uid,)) == {
+        "n": 0
+    }
 
 
 def test_another_users_message_cannot_be_assigned(client, user_headers, other_user_headers):

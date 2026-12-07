@@ -521,7 +521,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   });
 
   const submissionTracker = createSubmissionTracker({
-    on, reader, surface, lifecycle, send, render, mount, fieldByKey,
+    on, reader, surface, lifecycle, send, render, mount, fieldByKey, openedFrom,
     getFill: () => fill, getSubmission: () => submission,
     setSubmission: (value) => { submission = value; },
     setVisibleView: (value) => { visibleView = value; },

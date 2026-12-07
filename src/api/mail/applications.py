@@ -5,6 +5,13 @@ into an applied status), the extension's submit (`apply`, for a form whose
 posting is not on the board), and the mail matcher (`email`, in
 `tasks.mail.matching.derived.seed_from_mail`). The board and the submit write it in the
 transaction that records the act, so there is no sweep that catches up.
+
+Every application names its employer. One linked to a posting takes the
+posting's company and title, and a posting still being read (a person's
+upload before extraction) has neither yet: the trigger from migration
+c3a7e91d5b20 copies them in when the posting learns them, so a linked
+application is never left naming less than its posting. One without a
+posting is not written at all unless something names the employer.
 """
 
 from __future__ import annotations
@@ -75,7 +82,8 @@ def from_board(user_id: int, job_id: int, applied: datetime.date | None, *, set_
         WITH created AS (
             INSERT INTO applications (user_id, job_id, company_name, title,
                                       source_provenance, applied_at)
-            SELECT %(user)s, j.id, j.company, j.title, %(tracker)s,
+            SELECT %(user)s, j.id, NULLIF(btrim(j.company), ''),
+                   NULLIF(btrim(j.title), ''), %(tracker)s,
                    %(applied)s::date::timestamp AT TIME ZONE 'UTC'
             FROM jobs j WHERE j.id = %(job)s
             ON CONFLICT (user_id, job_id) WHERE job_id IS NOT NULL {on_conflict}
@@ -92,11 +100,20 @@ def from_board(user_id: int, job_id: int, applied: datetime.date | None, *, set_
     return row["id"]
 
 
-def from_form(user_id: int, board: str | None, submitted_at: datetime.datetime) -> int:
-    """An application for a submitted form whose posting is not on the board.
-    `board` is the employer's board name from the form url, the best name the
-    submit has; the matcher compares names loosely enough that 'stripe' meets
-    'Stripe, Inc.'."""
+def from_form(user_id: int, board: str | None, submitted_at: datetime.datetime) -> int | None:
+    """An application for a submitted form whose posting is not on the board,
+    or None when nothing names the employer. `board` is the employer's board
+    name from the form url, the best name the submit has; the matcher compares
+    names loosely enough that 'stripe' meets 'Stripe, Inc.'.
+
+    A form on a host whose url names no employer (a company's own careers
+    site, an iCIMS or Google form the posting lookup did not match) writes
+    nothing: a row naming no one is an "Unknown company" the person cannot
+    act on. The submitted fill stays on the ledger, and the confirmation
+    mail, which names the employer, gives the matcher its application."""
+    board = (board or "").strip()
+    if not board:
+        return None
     row = db.query_one(
         "INSERT INTO applications (user_id, job_id, company_name, source_provenance, "
         "applied_at) VALUES (%s, NULL, %s, %s, %s) RETURNING id",

@@ -16,7 +16,7 @@ const CONFIRMED = /thanks? (you )?for (applying|your application)|application (h
 
 // The person's submission attempt: armed by their own click or form submit,
 // watched until the ATS confirms it, then recorded by the background worker.
-export function createSubmissionTracker({ on, reader, surface, lifecycle, send, render, mount, fieldByKey, getFill, getSubmission, setSubmission, setVisibleView, setPanelUp, setMountedFor }) {
+export function createSubmissionTracker({ on, reader, surface, lifecycle, send, render, mount, fieldByKey, openedFrom = () => null, getFill, getSubmission, setSubmission, setVisibleView, setPanelUp, setMountedFor }) {
   let submission = getSubmission();
   let submissionBusy = false;
   let submissionView = null;
@@ -135,7 +135,10 @@ export function createSubmissionTracker({ on, reader, surface, lifecycle, send, 
   const armSubmission = async () => {
     if (submissionBusy) return;
     submissionBusy = true;
-    const res = await send({ kind: "submission", action: "arm", fillId: getFill()?.fill_id || null, url: location.href, title: document.title, fields: getFill() ? finalFieldValues() : [] });
+    // The opener goes with the attempt: a form submitted without Autofill has
+    // no fill, and the worker's lookup needs it to find the posting behind a
+    // form url that names none (Google's apply/<uuid>).
+    const res = await send({ kind: "submission", action: "arm", fillId: getFill()?.fill_id || null, url: location.href, openedFrom: openedFrom(), title: document.title, fields: getFill() ? finalFieldValues() : [] });
     submissionBusy = false;
     if (res.ok) {
       adoptSubmission(res.state);
