@@ -13,6 +13,7 @@ from core.fetching.boards.common import (
     paced_get,
     posting_from_listing,
     query_value,
+    raise_for_board,
     url_segments,
     with_query_parameters,
 )
@@ -26,7 +27,7 @@ def read_greenhouse(url: str, company: str) -> list[JobPosting]:
     nothing downstream has to fetch the posting to read it.
     """
     resp = paced_get(with_query_parameters(url, content="true"))
-    resp.raise_for_status()
+    raise_for_board(resp)
     out = []
     for j in resp.json().get("jobs", []):
         location = (j.get("location") or {}).get("name") or ""

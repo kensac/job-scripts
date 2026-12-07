@@ -70,6 +70,8 @@ def test_every_board_format_waits_out_its_hosts_floor(monkeypatch):
     monkeypatch.setattr(client, "_last_call", {})
 
     class Empty:
+        status_code = 200
+
         def raise_for_status(self):
             pass
 

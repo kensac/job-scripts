@@ -12,6 +12,7 @@ from core.fetching.boards.common import (
     iso_posted_timestamp,
     paced_get,
     posting_from_listing,
+    raise_for_board,
     url_segments,
     with_query_parameters,
 )
@@ -26,7 +27,7 @@ def read_ashby(url: str, company: str) -> list[JobPosting]:
     assembles. A posting the board marks unlisted is skipped.
     """
     resp = paced_get(with_query_parameters(url, includeCompensation="true"))
-    resp.raise_for_status()
+    raise_for_board(resp)
     out = []
     for j in resp.json().get("jobs", []):
         if not j.get("isListed", True):
