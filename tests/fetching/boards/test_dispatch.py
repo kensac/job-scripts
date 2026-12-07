@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 
 import pytest
+import requests
 
 from core.fetching import boards, client
 from core.fetching.boards import common as board_common
@@ -505,6 +506,45 @@ def test_unknown_urls_fall_through_to_the_sheet_era_fetcher(monkeypatch):
         ("https://airtable.com/appX/shrY", "UTC"),
         ("https://airtable.com/appX/shrY", "Europe/Berlin"),
     ]
+
+
+def _answer(url: str, status: int, body: bytes) -> requests.Response:
+    resp = requests.Response()
+    resp.status_code, resp.url, resp._content = status, url, body
+    return resp
+
+
+# What each platform answered for a board token nobody has (2026-12-07).
+_NO_BOARD = [
+    (
+        "https://boards-api.greenhouse.io/v1/boards/zzqqnotaboard9183/jobs",
+        b'{"status":404,"error":"Job not found"}',
+    ),
+    ("https://api.ashbyhq.com/posting-api/job-board/zzqqnotaboard9183", b"Not Found"),
+    (
+        "https://api.lever.co/v0/postings/zzqqnotaboard9183?mode=json",
+        b'{"ok":false,"error":"Document not found"}',
+    ),
+]
+
+
+@pytest.mark.parametrize("url, body", _NO_BOARD)
+def test_a_board_the_platform_does_not_have_is_not_found(monkeypatch, url, body):
+    monkeypatch.setattr(boards._session, "get", lambda asked, **kw: _answer(asked, 404, body))
+    with pytest.raises(boards.BoardNotFound) as raised:
+        boards.fetch_listings(url, "Acme")
+    # The failed task keeps only the text, and the format detector reads it.
+    assert boards.is_board_not_found(str(raised.value))
+    assert raised.value.response is not None and raised.value.response.status_code == 404
+
+
+@pytest.mark.parametrize("url, body", _NO_BOARD)
+def test_any_other_refusal_is_not_a_missing_board(monkeypatch, url, body):
+    monkeypatch.setattr(boards._session, "get", lambda asked, **kw: _answer(asked, 500, body))
+    with pytest.raises(requests.HTTPError) as raised:
+        boards.fetch_listings(url, "Acme")
+    assert not isinstance(raised.value, boards.BoardNotFound)
+    assert not boards.is_board_not_found(str(raised.value))
 
 
 def test_an_airtable_share_is_read_in_the_zone_it_is_given(monkeypatch):
