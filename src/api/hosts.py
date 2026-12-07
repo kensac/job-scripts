@@ -5,11 +5,16 @@ reserves its next slot, `refused` holds the address off after a 429, and
 `succeeded` reduces the gap toward the `ingest_host_pace_seconds` floor in
 app_config.
 
-A refusal answers two questions, kept apart. How long to hold off: the
-host's Retry-After when it says one, else a cooldown that doubles with each
-refusal since the last success (`refused_streak`), up to
-host_pace_cap_seconds, so an address shut out of a host is probed about
-daily. And how far apart to space pulls: a refusal right after the host
+A refusal answers two questions, kept apart. How long to hold off: a
+cooldown that doubles with each refusal since the last success
+(`refused_streak`), up to host_pace_cap_seconds, so an address shut out of a
+host is probed about daily; or the host's Retry-After when it asks for longer,
+honoured up to `RETRY_AFTER_MAX_SECONDS`. A Retry-After is one refusal's
+word, and a day-long one parked every address: on 2026-12-06 Workable
+refused each of four addresses once, each was held for the 24-hour cap from
+that single refusal, and 123 Workable pulls waited behind addresses Workable
+was answering again within hours. Past an hour, only further refusals (the
+streak) hold an address off for longer. And how far apart to space pulls: a refusal right after the host
 answered (streak 0) says the address went too fast, so the spacing doubles;
 a refusal while it is already held off says nothing more about the rate and
 leaves the spacing alone. Until 2026-11-30 one number did both: Workable's
@@ -64,6 +69,9 @@ EGRESS_GROUP = (
 # The first refusal's cooldown, doubled by each further one before a success.
 # No cooldown grows past host_pace_cap_seconds in app_config.
 REFUSED_MIN_SECONDS = 30.0
+# The longest hold a host's Retry-After sets by itself. A longer hold is
+# earned by the streak, one refusal at a time.
+RETRY_AFTER_MAX_SECONDS = 3600.0
 # The share of a streak's cooldown taken off at random: a cooldown is
 # between (1 - JITTER) and 1 times what the streak sets.
 JITTER = 0.2
@@ -172,14 +180,15 @@ def retry_after(response: Any) -> float | None:
 def refused(
     host: str, egress: str | None = None, retry_after: float | None = None
 ) -> datetime.datetime:
-    """The host said too many: hold this address off for the host's
-    Retry-After, or else for a cooldown doubled by each refusal since the
-    last success, neither past the cap; and double the spacing of later
+    """The host said too many: hold this address off for a cooldown
+    doubled by each refusal since the last success, or for the host's
+    Retry-After (at most RETRY_AFTER_MAX_SECONDS) when longer, neither past
+    the cap; and double the spacing of later
     pulls when the host had been answering. A refusal while the address is
     already held off changes nothing but the count, unless its Retry-After
     asks to wait past the hold. The expressions read the row as it was
     before this refusal. Returns when the address opens again."""
-    asked = "LEAST(%(cap)s, COALESCE(%(retry)s, 0))"
+    asked = "LEAST(%(cap)s, %(retry_max)s, COALESCE(%(retry)s, 0))"
     cooldown = f"""GREATEST({asked},
                      LEAST(%(cap)s, %(min)s * power(2, LEAST(refused_streak, 30))) * %(jitter)s)"""
     held = "COALESCE(held_until > now(), false)"
@@ -207,6 +216,7 @@ def refused(
             "cap": float(db.get_config("host_pace_cap_seconds")),
             "min": REFUSED_MIN_SECONDS,
             "retry": retry_after,
+            "retry_max": RETRY_AFTER_MAX_SECONDS,
             "jitter": 1.0 - random.uniform(0.0, JITTER),  # noqa: S311 - probe jitter
         },
     )
@@ -214,7 +224,10 @@ def refused(
         return row["next_allowed_at"]
     cap_seconds = float(db.get_config("host_pace_cap_seconds"))
     return datetime.datetime.now(datetime.UTC) + datetime.timedelta(
-        seconds=min(cap_seconds, max(retry_after or 0.0, REFUSED_MIN_SECONDS))
+        seconds=min(
+            cap_seconds,
+            max(min(retry_after or 0.0, RETRY_AFTER_MAX_SECONDS), REFUSED_MIN_SECONDS),
+        )
     )
 
 
