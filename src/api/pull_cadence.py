@@ -66,12 +66,13 @@ OVERDUE_SQL = "LEAST(%(cadence_ceiling)s, s.pull_cap_hours)"
 
 # Requests a pull of each format makes, until a source's own pull is
 # measured. From #2161's capacity table: average listings per pull over each
-# format's page size on production, 2026-12-04 (Workday 2026-11-29).
+# format's page size on production, 2026-12-04 (Workday 2026-11-29). A
+# Workable board is one request: its widget feed is unpaged (boards.workable).
 DEFAULT_REQUESTS = {
     "greenhouse": 1,
     "ashby": 1,
     "lever": 1,
-    "workable": 3,
+    "workable": 1,
     "smartrecruiters": 10,
     "workday": 28,
     "eightfold": 185,

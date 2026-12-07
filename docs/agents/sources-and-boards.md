@@ -533,8 +533,9 @@ which is the resolver's GONE. A browser reads the same site, so a Google
 posting the resolver could not read is never fetched as a page: `refresh_page`
 records a failed fetch, which waits and gives up like any other, and the
 posting keeps the feed's text (#1913). JazzHR, Jobvite, Pinpoint,
-Teamtailor, PageUp and Recruitee carry it whole and have no resolver. Workday,
-SmartRecruiters, Oracle Recruiting, Workable, Rippling and Apple list without the text,
+Teamtailor, PageUp and Recruitee carry it whole and have no resolver. Workable
+carries it (below), and its resolver reads the same text back. Workday,
+SmartRecruiters, Oracle Recruiting, Rippling and Apple list without the text,
 so their postings get it from the matching resolver, one call each, when a
 check needs it. An iCIMS portal card holds a snippet, which is not
 the text and is not stored; the iCIMS resolver reads the text from the
@@ -554,6 +555,22 @@ A Phenom search
 row carries a teaser, which is not stored, and the Phenom resolver reads the
 text from the site's `jobDetail` widget. A SuccessFactors Career Portal export
 carries each requisition's whole description.
+
+**A Workable board is read from its widget feed, one request a pull.** The
+listings URL keeps the paged search's form
+(`https://apply.workable.com/api/v3/accounts/<account>/jobs`), which names the
+account; `read_workable` asks
+`/api/v1/widget/accounts/<account>?details=true` for it. That one unpaged reply
+holds every published posting with its whole text: the description,
+requirements and benefits the resolver's detail call (`/api/v2/.../jobs/<id>`)
+returns as three fields, as one body with a heading before the last two. It
+lists a posting once per place, and the rows fold by shortcode. Its postings
+matched the search's one for one on three boards (26, 10 and 232) on
+2026-12-07. The search answers ten postings a reply and no text, so a pull was
+a request per ten postings and each new posting one more read: from 2026-12-06,
+with every board due at once under the computed cadence, that was about 1,000
+requests in three hours, and Workable refused every fleet address with
+"Access is temporarily blocked" and a Retry-After of about eight hours.
 
 **A board on its employers' own domains is known by its sources, never by a
 URL's shape.** An Eightfold tenant posts on its own host
