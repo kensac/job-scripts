@@ -49,6 +49,7 @@ PATTERNS = {
     "the reference deployment's private network or secret store": re.compile(
         r"(?i)\b(tailscale|infisical)\b|\.ts\.net\b"
     ),
+    "the reference deployment's uptime monitor": re.compile(r"(?i)\bkener\b"),
     "the reference deployment's other copy of the web app": re.compile(r"(?i)personal-portfolio"),
     # Cloudflare and Vercel are named legitimately (a board's Cloudflare that
     # refuses a client, R2 as an S3 service); what is one deployment's is a

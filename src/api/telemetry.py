@@ -93,8 +93,9 @@ _UNSHIPPED_LOGGERS = ("opentelemetry", "urllib3", "posthog")
 _ACCESS_LOGGER = "uvicorn.access"
 _NON_PROPAGATING_LOGGERS = ("uvicorn", _ACCESS_LOGGER, "uvicorn.error")
 # The path a prober requests every few seconds; its access lines say only
-# that the prober is alive, which Kener already records. Prometheus scrapes
-# its own listener (api.metrics), which writes no access line.
+# that the prober is alive, which the uptime monitor already records.
+# Prometheus scrapes its own listener (api.metrics), which writes no access
+# line.
 _PROBE_PATHS = ("/healthz",)
 # Query parameters that carry a credential, so an access line never names
 # their value. A stream ticket (api.stream_tickets) travels in /v1/stream's
