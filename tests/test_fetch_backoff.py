@@ -304,3 +304,59 @@ def test_the_admin_jobs_list_and_timeline_say_a_posting_is_unfetchable(client, a
     ).json()
     assert timeline["unfetchable"] is True
     assert timeline["content_failures"] == 3
+
+
+@pytest.mark.asyncio
+async def test_the_content_backfill_stores_a_listings_text_instead_of_the_page(monkeypatch, f):
+    """A posting ingest left uncached whose board listing carried its text
+    gets that text; its page is not fetched. A text too short to count is
+    not stored, and that posting's page is fetched as before."""
+    from core import catalog, page_fetches
+    from core.fetching.posting import JobPosting
+    from tasks import content
+
+    source = f.make_source("bf-src")
+    f.subscribe(f.make_user(), source)
+    body = "Build the trading platform. " * 20
+
+    def listed(url: str, description: str) -> JobPosting:
+        return JobPosting(
+            company="Acme",
+            locations=["Remote"],
+            title="Engineer",
+            url=url,
+            terms=[],
+            active=True,
+            date_posted=1_700_000_000,
+            raw_url="",
+            description=description,
+        )
+
+    for url in ("https://b.test/listed", "https://b.test/teaser", "https://b.test/bare"):
+        f.make_job(url=url, source=source)
+    catalog.record_listings(
+        [
+            listed("https://b.test/listed", body),
+            listed("https://b.test/teaser", "Apply now."),
+            listed("https://b.test/bare", ""),
+        ],
+        source,
+        "",
+        set(),
+        24,
+    )
+    fetched = []
+
+    async def no_page(url):
+        fetched.append(url)
+        return None, False
+
+    monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
+    monkeypatch.setattr(fetching, "fetch_page", no_page)
+
+    await content.handle_fetch_missing_content(f.make_task("fetch_missing_content"), {})
+
+    assert sorted(fetched) == ["https://b.test/bare", "https://b.test/teaser"]
+    stored = db.query("SELECT url, method FROM page_fetches WHERE url = 'https://b.test/listed'")
+    assert [(r["url"], r["method"]) for r in stored] == [("https://b.test/listed", "listing text")]
+    assert page_fetches.text_of(page_fetches.latest_id("https://b.test/listed")) == body
