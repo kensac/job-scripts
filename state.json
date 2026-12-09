@@ -1,34 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "0297cbc8ba4b87f06fbbb1e9b161d09128bb7072",
-      "branch": "merge-queue/batch-295",
-      "commits": {
-        "2279": "4df181eb7e3a34159d2ac5bb80276ded887a2102"
-      },
-      "created_at": "2026-12-09T23:13:07+00:00",
-      "head": "4df181eb7e3a34159d2ac5bb80276ded887a2102",
-      "id": 295,
-      "prs": [
-        2279
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "d0ba3dba24c994bb",
-  "dashboard_times_digest": "ed8605136c02e5c3",
-  "dashboard_written_at": "2026-12-09T23:13:07+00:00",
-  "entries": {
-    "2279": {
-      "batch_limit": null,
-      "comment_id": 7568941729,
-      "enqueued_at": "2026-12-09T23:10:51+00:00",
-      "head": "37d1c542894a189c2a87965d28885c16f936b3af",
-      "pr": 2279,
-      "priority": 0,
-      "status_digest": "0bda5330a0c38c8d"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "cb89a43083def2be",
+  "dashboard_times_digest": "e6308182f1e1b00c",
+  "dashboard_written_at": "2026-12-09T23:15:54+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -167,6 +142,17 @@
       "queued_at": "2026-12-09T16:12:27+00:00",
       "tested_since": "2026-12-09T16:15:11+00:00",
       "title": "Update dependency pypdf to v7.3.0"
+    },
+    {
+      "at": "2026-12-09T23:15:54+00:00",
+      "author": "renovate-hetzner",
+      "batch": 295,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2279,
+      "queued_at": "2026-12-09T23:10:51+00:00",
+      "tested_since": "2026-12-09T23:13:07+00:00",
+      "title": "Update dependency @radix-ui/react-popover to v1.3.3"
     }
   ],
   "landed": [
@@ -213,6 +199,10 @@
     {
       "head": "70d84525ab21ed53d634ee35e579cb898585b87b",
       "pr": 2277
+    },
+    {
+      "head": "37d1c542894a189c2a87965d28885c16f936b3af",
+      "pr": 2279
     }
   ],
   "next_batch": 296,
