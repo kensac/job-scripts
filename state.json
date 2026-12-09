@@ -1,32 +1,7 @@
 {
-  "batches": [
-    {
-      "base": "efa79a51e9052f414432ec68e5dc1cbed8cdef32",
-      "branch": "merge-queue/batch-286",
-      "commits": {
-        "2256": "907cbc78cea2e998b8e3d8c31ae23bed39545e15"
-      },
-      "created_at": "2026-12-09T02:43:59+00:00",
-      "head": "907cbc78cea2e998b8e3d8c31ae23bed39545e15",
-      "id": 286,
-      "prs": [
-        2256
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "0947662f79ea68b8",
-  "entries": {
-    "2256": {
-      "batch_limit": null,
-      "comment_id": 7493217721,
-      "enqueued_at": "2026-12-09T02:43:59+00:00",
-      "head": "3df737b3304d15b4f61271a6f2a852bb3685b57b",
-      "pr": 2256,
-      "priority": 0,
-      "status_digest": "7dfe28faf12b77ab"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "c35e31af69ec74d6",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -73,6 +48,14 @@
       "kind": "landed",
       "pr": 2261,
       "queued_at": "2026-12-09T02:41:12+00:00"
+    },
+    {
+      "at": "2026-12-09T02:46:26+00:00",
+      "batch": 286,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2256,
+      "queued_at": "2026-12-09T02:43:59+00:00"
     }
   ],
   "landed": [
@@ -91,6 +74,10 @@
     {
       "head": "ec3d3fc71a5ddf5227cd6923adc16233f0c2d15b",
       "pr": 2261
+    },
+    {
+      "head": "3df737b3304d15b4f61271a6f2a852bb3685b57b",
+      "pr": 2256
     }
   ],
   "next_batch": 287,
