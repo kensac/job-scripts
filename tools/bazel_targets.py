@@ -177,6 +177,12 @@ def discover() -> dict[str, Module]:
     return modules
 
 
+# Python files a module executes from a directory rather than importing:
+# db.init_schema() runs alembic/env.py and every migration, and what those
+# import is what api.db needs at run time.
+EXECUTES = {"api.db": ["alembic"]}
+
+
 def imported_names(module: Module) -> set[str]:
     """Every dotted name an import statement in the module can load.
 
@@ -201,6 +207,10 @@ def imported_names(module: Module) -> set[str]:
                 base = node.module or ""
             names.add(base)
             names.update(f"{base}.{alias.name}" for alias in node.names if alias.name != "*")
+    for directory in EXECUTES.get(module.name, ()):
+        for path in sorted((ROOT / directory).rglob("*.py")):
+            executed = Module(module_name(path, ROOT), path, directory, False)
+            names |= imported_names(executed)
     return names | set(RUNS_BY_NAME.get(module.name, ()))
 
 

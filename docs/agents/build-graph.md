@@ -71,6 +71,11 @@ modules in all four directories made 792 targets.
 A target per package instead of per module does not work here: 38 of the 49
 packages under `src/` are one cycle once a package depends on its parents.
 
+A module that executes files rather than importing them depends on what
+those files import: `api.db` runs `alembic/env.py` and every migration, so
+a migration that imports `core.migration_locks` makes it a dependency of
+`api.db` (`EXECUTES` in the generator).
+
 Third-party imports resolve through the files each installed distribution
 owns, so `opentelemetry.sdk` and `opentelemetry.instrumentation` resolve to
 different wheels. An import no module and no distribution provides fails the
