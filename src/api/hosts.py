@@ -34,7 +34,7 @@ Until 2026-12-09 a refusal doubled `pace_seconds` itself, and each success
 took a tenth off it. A success comes one gap after the last, so the way
 back from a gap of hours took about a hundred gaps: Workable's reached
 77,760 s on two addresses it was answering (2026-11-30, about nine days
-back to 20 s), and Workday's 11,769 s on optiplex (2026-12-09), on top of
+back to 20 s), and Workday's 11,769 s on one address (2026-12-09), on top of
 the request rate that already spaced its pulls, so 20 of 770 due Workday
 pulls ran in 40 hours. Until 2026-11-30 the same number also set the hold.
 

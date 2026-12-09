@@ -154,7 +154,7 @@ def _slowdown(egress: str) -> float:
 def test_a_refusal_slows_a_rated_hosts_pulls_through_the_rate_alone():
     """Refused right after an answer, the address books each request at
     half the rate, and the gap a pull keeps stays the floor: one slowing,
-    not a doubled gap on top of the rate (optiplex's 11,769 s, 2026-12-09)."""
+    not a doubled gap on top of the rate (11,769 s on one address, 2026-12-09)."""
     assert hosts.take(WORKDAY, "a", requests=1) is None
     hosts.succeeded(WORKDAY, "a")
     hosts.refused(WORKDAY, "a")
@@ -198,7 +198,7 @@ def test_a_slowed_rate_is_back_to_the_configured_one_within_the_hour():
 
 
 def test_a_blocked_address_is_held_as_before_and_slowed_once():
-    """Refused and never answered (hetzner and oci against Workday): the
+    """Refused and never answered (two datacenter addresses against Workday): the
     hold climbs with the streak to the cap, so the address is probed about
     daily; the refusals after the first say nothing about its rate."""
     write_config("host_pace_cap_seconds", 86400)

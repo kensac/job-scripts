@@ -2,7 +2,7 @@
 
 A refusal right after the host answered used to double pace_seconds, and
 each success took a tenth off it. A success comes one gap after the last,
-so a gap of hours took about a day to come back (optiplex's Workday gap
+so a gap of hours took about a day to come back (one address's Workday gap
 was 11,769 s on 2026-12-09). The slowdown is now a factor the refusal
 doubles and the clock halves every api.hosts.RECOVERY_HALF_LIFE seconds
 after slowed_at; pace_seconds is the gap it gives, kept for the admin views.
