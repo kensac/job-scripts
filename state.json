@@ -1,34 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "038efc1c136ea4bddfb3a9ca841d1ed7af5df2c1",
-      "branch": "merge-queue/batch-291",
-      "commits": {
-        "2274": "abde9a91a180a68cebc4aaf5c00f6b4ccd56fa6f"
-      },
-      "created_at": "2026-12-09T05:37:32+00:00",
-      "head": "abde9a91a180a68cebc4aaf5c00f6b4ccd56fa6f",
-      "id": 291,
-      "prs": [
-        2274
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "4d88ae666214d2ad",
-  "dashboard_times_digest": "475164756b2f198e",
-  "dashboard_written_at": "2026-12-09T05:37:32+00:00",
-  "entries": {
-    "2274": {
-      "batch_limit": null,
-      "comment_id": 7541572891,
-      "enqueued_at": "2026-12-09T05:37:32+00:00",
-      "head": "d5b133ca2c0a8a4327887bf568b1b5729a18bda9",
-      "pr": 2274,
-      "priority": 0,
-      "status_digest": "18f63869f3ac203b"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "dd4904c7f234d299",
+  "dashboard_times_digest": "54538ee859ef845c",
+  "dashboard_written_at": "2026-12-09T05:40:20+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -125,6 +100,17 @@
       "queued_at": "2026-12-09T04:52:04+00:00",
       "tested_since": "2026-12-09T04:52:04+00:00",
       "title": "Collect payload objects no row references"
+    },
+    {
+      "at": "2026-12-09T05:40:20+00:00",
+      "author": "kensac",
+      "batch": 291,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2274,
+      "queued_at": "2026-12-09T05:37:32+00:00",
+      "tested_since": "2026-12-09T05:37:32+00:00",
+      "title": "Take no lock on busy tables for payload claims, and retry migration locks"
     }
   ],
   "landed": [
@@ -159,6 +145,10 @@
     {
       "head": "e4ed0353c08185034ce8f37bc34776177469be1d",
       "pr": 2271
+    },
+    {
+      "head": "d5b133ca2c0a8a4327887bf568b1b5729a18bda9",
+      "pr": 2274
     }
   ],
   "next_batch": 292,
