@@ -1,31 +1,6 @@
 {
-  "batches": [
-    {
-      "base": "5a64938d4010e38d9668be3065083c629dda681d",
-      "branch": "merge-queue/batch-283",
-      "commits": {
-        "2257": "b0231a369fe127c67254f58edbb5aa274eb7bdda"
-      },
-      "created_at": "2026-12-09T01:58:27+00:00",
-      "head": "b0231a369fe127c67254f58edbb5aa274eb7bdda",
-      "id": 283,
-      "prs": [
-        2257
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "entries": {
-    "2257": {
-      "batch_limit": null,
-      "comment_id": 7537642662,
-      "enqueued_at": "2026-12-09T01:58:27+00:00",
-      "head": "9ec4cff0bbbb2f88f26ebcd4f6d4058715f4c6f6",
-      "pr": 2257,
-      "priority": 0,
-      "status_digest": "1cf7ee386cf48ee8"
-    }
-  },
+  "batches": [],
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -49,6 +24,14 @@
       "pr": 2256,
       "queued_at": "2026-12-07T19:10:39+00:00",
       "reason": "new commits were pushed after it was queued; label it again to requeue"
+    },
+    {
+      "at": "2026-12-09T02:00:42+00:00",
+      "batch": 283,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2257,
+      "queued_at": "2026-12-09T01:58:27+00:00"
     }
   ],
   "landed": [
@@ -59,6 +42,10 @@
     {
       "head": "e43ef0a52b94fe90b2c6ca151feda2564c149bda",
       "pr": 2254
+    },
+    {
+      "head": "9ec4cff0bbbb2f88f26ebcd4f6d4058715f4c6f6",
+      "pr": 2257
     }
   ],
   "next_batch": 284,
