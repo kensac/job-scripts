@@ -128,6 +128,15 @@ UNCACHEABLE = {
     "test_tracked_files": "asks git ls-files what is tracked",
 }
 
+# Tests that read state the whole Postgres server shares, not just their own
+# database: another target's open transaction changes their answer. Tagged
+# `exclusive`, so Bazel runs each with no other test beside it.
+EXCLUSIVE = {
+    "test_payload_collection": (
+        "the sweep waits for pg_snapshot_xmin, which any open transaction on the server holds back"
+    ),
+}
+
 # Every test runs under pytest, which loads tests/conftest.py, and conftest
 # provisions a Postgres database before the first test: there is no test
 # here that runs without one. pytest-asyncio is a plugin, loaded by entry
@@ -431,6 +440,9 @@ def render(modules: dict[str, Module]) -> dict[str, str]:
         if key in UNCACHEABLE:
             tags = sorted({*tags, "external"})
         note = f"# Never cached: {UNCACHEABLE[key]}.\n" if key in UNCACHEABLE else ""
+        if key in EXCLUSIVE:
+            tags = sorted({*tags, "exclusive"})
+            note += f"# Runs alone: {EXCLUSIVE[key]}.\n"
         if module.name in imported:
             # Another test imports this one, so it is a library as well, and
             # the test runs from the library rather than owning the file twice.

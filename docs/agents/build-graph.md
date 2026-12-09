@@ -122,6 +122,12 @@ shared memory for that many backends: CI starts it with
 server fails a third of the way through a run with `DiskFull` on
 `/dev/shm`, which reads as a test failure.
 
+A database of its own does not isolate what the whole server shares. A test
+that reads cluster-wide state, such as `pg_snapshot_xmin`, which any open
+transaction on the server holds back, gets a different answer while other
+targets run; it is listed in `EXCLUSIVE` in the generator and tagged
+`exclusive`, so Bazel runs it with nothing beside it.
+
 `TEST_DATABASE_URL` and `TEST_POSTGRES_IMAGE` are part of every test's cache
 key. CI sets the image to the digest it runs, so a new Postgres reruns every
 test instead of reusing results from the old one.

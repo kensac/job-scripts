@@ -9002,6 +9002,7 @@ py_test(
     ],
 )
 
+# Runs alone: the sweep waits for pg_snapshot_xmin, which any open transaction on the server holds back.
 py_test(
     name = "test_payload_collection",
     srcs = ["test_payload_collection.py"],
@@ -9010,6 +9011,7 @@ py_test(
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
+        "exclusive",
         "requires-network",
         "requires-postgres",
     ],
