@@ -42,8 +42,11 @@ the code and run
 uv run --frozen python -m tools.bazel_targets
 ```
 
-The Bazel workflow regenerates them and fails, after building, when the
-committed ones differ. The files outside those four directories
+The Bazel workflow regenerates them, warns when the committed ones differ,
+and builds and tests from the regenerated ones. It does not fail on drift:
+while no required check holds main's BUILD files to the imports, a merged
+change that moves an import leaves them stale for every pull request after
+it. The files outside those four directories
 (`MODULE.bazel`, the root, `extension/`, `web/` and `packages/api-client/`
 BUILD files) are written by hand.
 
@@ -138,7 +141,9 @@ they are tagged `external`, run every time, and read the checkout through
 A change can affect exactly the tests whose inputs it changes. On a pull
 request the workflow asks target-determinator, which compares the build graph
 at the base and at the head and lists the test targets whose inputs differ,
-and runs those. On main it runs everything and saves Bazel's disk cache for
+and runs those. It reads the graph the code implies at each revision, not the
+committed BUILD files: the workflow hands it a `bazel` that regenerates them
+before every call. On main it runs everything and saves Bazel's disk cache for
 the next pull request, so a test whose inputs did not change is a cache hit
 rather than a run.
 

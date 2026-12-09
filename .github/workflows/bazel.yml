@@ -57,19 +57,16 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      # Reported, then the build goes on with the regenerated files, so a
-      # forgotten regeneration still gets a comparable run. The last step
-      # fails the job if this one found drift.
+      # Reported, not failed: no required check keeps the committed BUILD
+      # files fresh, so main drifts whenever a merged change moves an import,
+      # and every pull request after it would fail for drift it did not
+      # cause. Everything below uses the regenerated files.
       - name: BUILD files match the imports
-        id: drift
         run: |
           uv run --frozen python -m tools.bazel_targets
-          if git diff --quiet -- '*BUILD.bazel'; then
-            echo "stale=false" >> "$GITHUB_OUTPUT"
-          else
+          if ! git diff --quiet -- '*BUILD.bazel'; then
             git diff --stat -- '*BUILD.bazel'
             echo "::warning::BUILD files are stale: run uv run --frozen python -m tools.bazel_targets"
-            echo "stale=true" >> "$GITHUB_OUTPUT"
           fi
       # The disk cache main's last run left. Saved only from main, so a pull
       # request reads the shared cache and never fills it with its own.
@@ -102,13 +99,21 @@ jobs:
             "https://github.com/bazel-contrib/target-determinator/releases/download/$TARGET_DETERMINATOR_VERSION/target-determinator.linux.amd64"
           echo "$TARGET_DETERMINATOR_SHA256  $RUNNER_TEMP/td" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/td"
-          # The regenerated BUILD files are uncommitted; the drift step
-          # reports them, and the comparison is of the committed revisions.
+          # Compare the graphs the code at each revision implies, not the
+          # committed BUILD files: nothing requires those to be fresh, so on
+          # main they lag behind the imports, and a stale graph misses edges.
+          # target-determinator runs this in its checkout of each revision.
+          cat > "$RUNNER_TEMP/bazel" <<EOF
+          #!/bin/sh
+          "$GITHUB_WORKSPACE/.venv/bin/python" -m tools.bazel_targets >/dev/null 2>&1 || true
+          exec bazel "\$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/bazel"
           git checkout -- '*BUILD.bazel'
           # Manual targets are left out, as `bazel test //...` leaves them out.
           query='tests(//...) except attr(tags, manual, //...)'
           if git cat-file -e "$BASE:MODULE.bazel" 2>/dev/null; then
-            "$RUNNER_TEMP/td" -targets "$query" "$BASE" > affected.txt
+            "$RUNNER_TEMP/td" -bazel "$RUNNER_TEMP/bazel" -targets "$query" "$BASE" > affected.txt
           else
             # A base without Bazel has no graph to compare with: everything.
             bazel query "$query" > affected.txt
@@ -150,8 +155,3 @@ jobs:
             ~/.cache/bazel-disk
             ~/.cache/bazel-repo
           key: bazel-${{ github.sha }}
-      - name: Fail on stale BUILD files
-        if: steps.drift.outputs.stale == 'true'
-        run: |
-          echo "::error::BUILD files are stale: run uv run --frozen python -m tools.bazel_targets and commit them"
-          exit 1
