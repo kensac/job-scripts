@@ -202,9 +202,11 @@ class BoardNotFound(requests.HTTPError):
     it is not is the format failing, and `api.health.boards` does not read it
     as one while the format still answers for other boards."""
 
-    def __init__(self, response: requests.Response):
+    def __init__(self, response: requests.Response, answer: str | None = None):
+        """`answer` says how the platform said so where the status does not
+        (a redirect away from the board); by default, the URL and status."""
         super().__init__(
-            f"{BOARD_NOT_FOUND}: {response.url} answered {response.status_code}",
+            f"{BOARD_NOT_FOUND}: {answer or f'{response.url} answered {response.status_code}'}",
             response=response,
         )
 
@@ -249,4 +251,33 @@ def parse_board_xml(raw: bytes) -> ET.Element:
     root = _ROOT_TAG.search(raw)
     if b"<!DOCTYPE" in raw[: root.start() if root else len(raw)].upper():
         raise ValueError("refusing an XML document with a DOCTYPE")
-    return ET.fromstring(raw)  # noqa: S314 - DOCTYPE refused above
+    return ET.fromstring(_drop_unusable_references(raw))  # noqa: S314 - DOCTYPE refused above
+
+
+# A character reference to a code point XML 1.0 has no character for: the C0
+# controls but tab, newline and carriage return, a surrogate, U+FFFE and
+# U+FFFF. A posting's text pasted from a document can carry one, and the
+# parser refuses the whole feed for it: Nutanix's Jobvite feed of 7 MB failed
+# four pulls on 2026-12-07 and 08 on one `&#x2;` inside "Pre&#x2;sales".
+_CHARACTER_REFERENCE = re.compile(rb"&#(?:x([0-9A-Fa-f]+)|([0-9]+));")
+
+
+def _xml_character(code: int) -> bool:
+    return (
+        code in (0x9, 0xA, 0xD)
+        or 0x20 <= code <= 0xD7FF
+        or 0xE000 <= code <= 0xFFFD
+        or 0x10000 <= code <= 0x10FFFF
+    )
+
+
+def _drop_unusable_references(raw: bytes) -> bytes:
+    """`raw` without the character references no XML character answers to,
+    which stand for nothing a reader keeps; every other byte unchanged."""
+
+    def keep(found: re.Match[bytes]) -> bytes:
+        hexadecimal, decimal = found.groups()
+        code = int(hexadecimal, 16) if hexadecimal else int(decimal)
+        return found.group() if _xml_character(code) else b""
+
+    return _CHARACTER_REFERENCE.sub(keep, raw)

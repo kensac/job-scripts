@@ -164,6 +164,12 @@ request with HTTP 200, `errors` and no data; Goldman's roleSearch does so for a
 `pageSize` above 250. Read as a page, that is an empty board. `read_goldman`
 raises on `errors`.
 
+**An XML feed is read through `boards.parse_board_xml`.** It refuses a
+DOCTYPE, and it drops a character reference to a code point XML 1.0 has no
+character for (`&#x2;`, a surrogate), which a posting's text pasted from a
+document can carry and which otherwise fails the whole feed: Nutanix's Jobvite
+feed failed four pulls on one such reference (2026-12-08).
+
 **A board that lists a posting once per place is held to its rows, then
 folded.** Rippling's board API
 (`https://ats.rippling.com/api/v2/board/<board>/jobs`) returns one row per
@@ -202,7 +208,9 @@ feed, never the careers page, except for Jobvite:
 Jobvite's XML feed (`app.jobvite.com/CompanyJobs/Xml.aspx?c=<company id>`) is
 keyed by a company id that only the careers page names, and its rows link
 app.jobvite.com, so `read_jobvite` reads the id off the page and builds
-`jobs.jobvite.com/<slug>/job/<id>` from the listings URL's slug. A Jobvite
+`jobs.jobvite.com/<slug>/job/<id>` from the listings URL's slug. A slug
+Jobvite does not know redirects to www.jobvite.com's job seeker support page
+(`?invalid=1`), which is `BoardNotFound`. A Jobvite
 posting open in several places is one feed row per place, `<id>-<suffix>`
 with a `parentId`; the rows fold into one posting with every place. The feed
 also names each posting's hiring team, which is not stored. app.jobvite.com
@@ -240,7 +248,7 @@ the employer) and is authoritative (2026-11-28):
 | `freshteam` | `https://<tenant>.freshteam.com/hire/widgets/jobs.json` | nothing | one unpaged reply | listing |
 | `paycor` | `https://recruitingbypaycor.com/career/CareerAtomFeed.action?clientId=<client id>` | nothing | one Atom feed | listing |
 | `talentlyft` | `https://<tenant>.talentlyft.com/` | the layout and theme the site names | one card fragment | page |
-| `join` | `https://join.com/companies/<slug>` | nothing | the page data's `total` | page |
+| `join` | `https://join.com/companies/<slug>` | nothing | the `island-page-data` script's `total` | page |
 | `curately` | `https://careers.curately.ai/<short name>/find-jobs` | the client id behind the short name | `total`, to the search's 1,000 window | listing |
 
 APS's career portal is CareerPlug's under another domain, and every
@@ -1270,7 +1278,9 @@ feed returns the same 20 items at any offset, and the sitemap lists no postings
 on some tenants (Two Sigma), so neither is a listings source. Some templates
 state the count ("1-12 of 348 results"), others none (Two Sigma, Koch) or
 "999+" (Siemens). A search serves no row past offset 2,000 (Koch answers 406,
-Siemens an empty page). A pull is complete when it reaches the stated count,
+Siemens an empty page and, from 2026-12, a 500 that its own next link leads
+to), so the walk stops once it has read 2,000 rows and never asks past them.
+A pull is complete when it reaches the stated count,
 or, with no count, ends under that window; meeting a posting it already read
 (the list moved or wrapped) or an article it cannot parse is partial too.
 Results are `article--result` elements, or rows of a `table--jobs` table

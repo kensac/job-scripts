@@ -1,6 +1,7 @@
 """JOIN board behavior over the company page data Lightly's page
 (join.com/companies/lightly) served on 2026-11-28, trimmed to the keys
-read: six postings, five on the first page and one on the second."""
+read: six postings, five on the first page and one on the second, in the
+island page data the page has carried them in since 2026-12."""
 
 from __future__ import annotations
 
@@ -52,26 +53,25 @@ _SECOND = [_job(16890285, "16940478-senior-fp-and-a-expert", "Senior FP&A Expert
 
 def _page(items: list[dict], page: int, total: int = 6) -> str:
     data = {
-        "props": {
-            "pageProps": {
-                "pageData": {
-                    "jobs": {
-                        "items": items,
-                        "pagination": {
-                            "page": page,
-                            "pageCount": 2,
-                            "pageSize": 5,
-                            "perPage": 5,
-                            "total": total,
-                        },
-                    },
-                    "company": {"id": 19460, "name": "Lightly AG", "domain": "lightly"},
-                }
-            }
-        }
+        "pageData": {
+            "jobs": {
+                "items": items,
+                "pagination": {
+                    "page": page,
+                    "pageCount": 2,
+                    "pageSize": 5,
+                    "perPage": 5,
+                    "total": total,
+                },
+            },
+            "company": {"id": 19460, "name": "Lightly AG", "domain": "lightly"},
+        },
+        "intl": {},
     }
     return (
-        '<html><body><script id="__NEXT_DATA__" type="application/json">'
+        '<html><body><script type="application/json" data-island-props="i2">'
+        '{"withLinks": true}</script>'
+        '<script type="application/json" id="island-page-data">'
         f"{json.dumps(data)}</script></body></html>"
     )
 
@@ -122,8 +122,17 @@ def test_join_short_of_its_total_is_a_partial_pull(monkeypatch):
     assert len(pulled.value.postings) == 6
 
 
-def test_join_page_without_its_data_fails_the_pull(monkeypatch):
-    _serve(monkeypatch, "<html><body>Not found</body></html>")
+@pytest.mark.parametrize(
+    "page",
+    [
+        "<html><body>Not found</body></html>",
+        # The Next.js page data the company page carried before 2026-12.
+        '<html><body><script id="__NEXT_DATA__" type="application/json">'
+        '{"props": {}}</script></body></html>',
+    ],
+)
+def test_join_page_without_its_data_fails_the_pull(monkeypatch, page):
+    _serve(monkeypatch, page)
     with pytest.raises(ValueError):
         read_join(_URL, "Lightly")
 
