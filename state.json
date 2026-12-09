@@ -1,34 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "84a4147fe60f3f943caef8e3b8dff4be9018fdd7",
-      "branch": "merge-queue/batch-288",
-      "commits": {
-        "2266": "ac5faf9cb15f4ab6526628a8a6eb0015341379fe"
-      },
-      "created_at": "2026-12-09T03:33:48+00:00",
-      "head": "ac5faf9cb15f4ab6526628a8a6eb0015341379fe",
-      "id": 288,
-      "prs": [
-        2266
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "6898d9bd8ea1051e",
-  "dashboard_times_digest": "46fcff8fbf015707",
-  "dashboard_written_at": "2026-12-09T03:33:48+00:00",
-  "entries": {
-    "2266": {
-      "batch_limit": null,
-      "comment_id": 7539391070,
-      "enqueued_at": "2026-12-09T03:33:48+00:00",
-      "head": "f97d391f505d4e5228edbd426c4d67f4d559228e",
-      "pr": 2266,
-      "priority": 0,
-      "status_digest": "6095981cc5c484b6"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "7727947f981375dc",
+  "dashboard_times_digest": "501be43ee3fd0505",
+  "dashboard_written_at": "2026-12-09T03:36:06+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -92,6 +67,17 @@
       "queued_at": "2026-12-09T03:29:16+00:00",
       "reason": "its batch failed and it failed again when tested on its own",
       "title": "Ease a refused address back with the clock, and slow a rated host once"
+    },
+    {
+      "at": "2026-12-09T03:36:06+00:00",
+      "author": "kensac",
+      "batch": 288,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2266,
+      "queued_at": "2026-12-09T03:33:48+00:00",
+      "tested_since": "2026-12-09T03:33:48+00:00",
+      "title": "Fill an Ashby form without waiting on what can run beside it"
     }
   ],
   "landed": [
@@ -114,6 +100,10 @@
     {
       "head": "3df737b3304d15b4f61271a6f2a852bb3685b57b",
       "pr": 2256
+    },
+    {
+      "head": "f97d391f505d4e5228edbd426c4d67f4d559228e",
+      "pr": 2266
     }
   ],
   "next_batch": 289,
