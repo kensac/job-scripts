@@ -578,6 +578,25 @@ class PayloadStoreRecord(Base):
     moved_at: Mapped[datetime.datetime | None]
 
 
+class PayloadCollectionMark(Base):
+    """A payload object the collector found unreferenced and will delete
+    once it has stood `settle` and the transactions open when it was armed
+    have ended (core.payloads.collection). A writer that references the key
+    first removes the mark (payload_reference_claim); one whose mark is
+    deleting is refused."""
+
+    __tablename__ = "payload_collection_marks"
+
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    size: Mapped[int] = mapped_column(BigInteger)
+    last_modified: Mapped[datetime.datetime]
+    marked_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    # pg_snapshot_xmax when armed: no transaction id below it had not yet
+    # been handed out.
+    armed_xmax: Mapped[int | None] = mapped_column(BigInteger)
+    deleting_since: Mapped[datetime.datetime | None]
+
+
 class HealthAlert(Base):
     """A condition a health detector found (api.health), open until
     resolved_at is set; at most one is open per kind and subject."""

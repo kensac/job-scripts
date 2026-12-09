@@ -266,9 +266,16 @@ async def run_task(task: dict[str, Any]) -> bool:
 # scored pool and folds copies with numpy. On the main loop the fit a
 # person's For you page asks for waited behind a whole verify_new run on
 # 2026-11-27, with slots free.
+#
+# collect_payloads, audited 2026-12-09: no model client or loop-bound
+# global. It is one to_thread over the thread-safe pool and its own payload
+# store, and a run that deletes a backlog holds the worker for as long as the
+# deletes take (a thousand a minute or so), which on the main loop would keep
+# every other main-loop kind off the host.
 THREADED_KINDS = frozenset(
     {
         "ingest_source",
+        "collect_payloads",
         "embed_postings",
         "judge_page_texts",
         "train_tech_scope",

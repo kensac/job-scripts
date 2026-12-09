@@ -160,6 +160,18 @@ BOARD_ROWS = Counter(
     "Automatic board row changes",
     ["action"],  # materialized | demoted
 )
+# What payload collection did (tasks.payload_collection); a dry run counts
+# nothing. Bytes are the objects' sizes as the store listed them.
+PAYLOAD_COLLECTION_OBJECTS = Counter(
+    "jobtracker_payload_collection_objects_total",
+    "Payload objects the collector marked, released, deleted or failed to delete",
+    ["outcome"],  # marked | released | deleted | failed
+)
+PAYLOAD_COLLECTION_BYTES = Counter(
+    "jobtracker_payload_collection_bytes_total",
+    "Bytes of payload objects the collector marked, released or deleted",
+    ["outcome"],  # marked | released | deleted
+)
 
 
 def _queue_depth() -> float:

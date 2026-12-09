@@ -5,7 +5,7 @@ from __future__ import annotations
 import zoneinfo
 from typing import Annotated
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, PositiveInt
 
 from api.config_types import ConfigKey
 
@@ -45,5 +45,50 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "a release_available alert for administrators while this instance runs an older "
         "one. The request names no person and no instance, but GitHub sees the address it "
         "comes from. A build of main has no release to compare and is never flagged.",
+    ),
+    # Read by tasks.payload_collection, which says how a run decides. A dry
+    # run by default: a new instance has nothing to collect, and an
+    # administrator turns deletion on after reading what a dry run reports.
+    "payload_collection_mode": ConfigKey(
+        label="Payload collection",
+        group="Payload collection",
+        section="Instance",
+        default="dry_run",
+        value_type=str,
+        choices=("off", "dry_run", "collect"),
+        help="Payload objects no row references (replaced listing values, uploads whose "
+        "write lost a race, request bundles superseded by newer ones) are found once a day. "
+        "dry_run reports what would be deleted and writes nothing; collect marks them and "
+        "deletes them on a later run; off skips the run. Referenced objects and uploaded "
+        "resume files are never touched.",
+    ),
+    # An object written this recently is never marked, however unreferenced:
+    # a writer uploads before its row exists. Seven days is longer than any
+    # task has run (ingest_source's longest in the 30 days to 2026-12-09 was
+    # 4.2 hours) and than a provider batch's 24-hour completion window.
+    "payload_collection_grace_days": ConfigKey(
+        label="Keep unreferenced payloads for",
+        group="Payload collection",
+        section="Instance",
+        default=7,
+        value_type=PositiveInt,
+        unit="days",
+        help="An unreferenced payload object is marked only once it was last written at "
+        "least this long ago.",
+    ),
+    # How long a mark stands before a run may delete its object. It bounds
+    # the one case the claims cannot see: a writer that read a reference, or
+    # uploaded, before the mark existed and commits after the sweep looks.
+    # A day is one run of the daily schedule and several times the longest
+    # task (4.2 hours, ingest_source, 30 days to 2026-12-09).
+    "payload_collection_settle_hours": ConfigKey(
+        label="Wait before deleting a marked payload",
+        group="Payload collection",
+        section="Instance",
+        default=24,
+        value_type=PositiveInt,
+        unit="hours",
+        help="A marked object is deleted by the first run at least this long after it was "
+        "marked, if nothing references it by then. Longer than any task runs.",
     ),
 }

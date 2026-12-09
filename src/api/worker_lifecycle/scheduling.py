@@ -240,6 +240,14 @@ def _schedule_storage_upkeep(cycle: str) -> None:
     # reads.
     if not _task_in_flight("backfill_mail_pointers"):
         enqueue("backfill_mail_pointers", {"cycle": cycle}, dedupe_key=f"mail-pointers:{cycle}")
+    # Payload objects no row references (tasks.payload_collection), once a
+    # day: a run lists the whole store, about 3 minutes for 582,000 objects
+    # on production (2026-12-09), and a mark waits a day before its delete.
+    if db.get_config("payload_collection_mode") != "off" and not _task_in_flight(
+        "collect_payloads"
+    ):
+        day = cycle[:10]
+        enqueue("collect_payloads", {"cycle": day}, dedupe_key=f"collect-payloads:{day}")
     # Account deletions that a crash, an older worker or an unreachable
     # store or provider left unfinished, taken up again each cycle
     # (tasks.account_deletion). The partial index makes the check a probe of

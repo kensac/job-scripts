@@ -89,6 +89,9 @@ What the rule does not cover:
 - Rebuilding a derived projection (`board_visible`, `user_job_working_set`,
   `managed_board_jobs`, a `job_skills` re-derive), which removes no fact.
 - Removing an exact duplicate of a stored row.
+- Deleting a payload object no row names (`core.payloads.collection`): an
+  upload whose insert lost its race, a bundle a newer one superseded. What a
+  row names is never collected, however old.
 
 **Because nothing is deleted, existence is not currency.** A reader that
 means "true now" says so with a predicate on the row's own timestamps, never
