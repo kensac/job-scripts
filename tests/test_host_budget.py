@@ -437,3 +437,38 @@ def test_an_address_refused_with_nothing_accepted_is_blocked_and_alerts():
     assert [(a["subject"], a["detail"]["addresses"]) for a in alerts] == [
         ("apply.workable.com", ["host-a"])
     ]
+
+
+def test_a_take_that_waited_on_another_reads_the_slot_by_the_clock():
+    """Two reads of a host with no gap race for its row. The one that waits
+    re-reads the slot the other opened, which is later than its own
+    statement's now(): compared with now() it was refused, and the content
+    backfill read one of its two pages."""
+    import threading
+    import time
+
+    from core.pool import pool
+
+    assert hosts.take_read("gapless.test", "a") is None
+    got: list[object] = []
+    reader = threading.Thread(target=lambda: got.append(hosts.take_read("gapless.test", "a")))
+    with pool.connection() as holder:
+        holder.execute(
+            "SELECT 1 FROM host_budget WHERE host = 'gapless.test' AND egress_group = 'a' "
+            "FOR UPDATE"
+        )
+        reader.start()
+        deadline = time.monotonic() + 10
+        while not db.query_one(
+            "SELECT 1 FROM pg_stat_activity WHERE %s = ANY(pg_blocking_pids(pid))",
+            (holder.info.backend_pid,),
+        ):
+            assert reader.is_alive() and time.monotonic() < deadline
+            time.sleep(0.02)
+        # The other take opens the slot now, after the waiting one began.
+        holder.execute(
+            "UPDATE host_budget SET next_allowed_at = clock_timestamp() "
+            "WHERE host = 'gapless.test' AND egress_group = 'a'"
+        )
+    reader.join(10)
+    assert got == [None]

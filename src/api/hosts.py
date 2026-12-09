@@ -200,19 +200,24 @@ def _take(host: str, egress: str, *, read: bool, requests: int) -> datetime.date
     # for its requests at the slowed rate, and keeps only the floor as its
     # gap; a read keeps to the slowed gap alone.
     rated = not read and per_request > 0
+    # The slot is read and moved by the clock, not by now(): two takes of
+    # one row race for its lock, and the one that waits re-reads the row the
+    # other wrote. now() is when its own statement began, which can be
+    # before the time the other opened the slot at, so a host with no gap
+    # refused the second of two concurrent reads.
     taken = db.query_one(
         f"""
         UPDATE host_budget
-           SET next_allowed_at = now() + make_interval(secs => CASE WHEN %(rated)s
+           SET next_allowed_at = clock_timestamp() + make_interval(secs => CASE WHEN %(rated)s
                    THEN %(floor)s ELSE {_GAP} END),
                pulls_open_at = CASE WHEN %(rated)s
-                   THEN now() + make_interval(
+                   THEN clock_timestamp() + make_interval(
                        secs => %(requests)s * %(per_request)s * {_eased()})
                    ELSE pulls_open_at END,
                pace_seconds = {_GAP},
                updated_at = now()
-         WHERE host = %(h)s AND egress_group = %(e)s AND next_allowed_at <= now()
-           AND NOT (%(rated)s AND COALESCE(pulls_open_at > now(), false))
+         WHERE host = %(h)s AND egress_group = %(e)s AND next_allowed_at <= clock_timestamp()
+           AND NOT (%(rated)s AND COALESCE(pulls_open_at > clock_timestamp(), false))
            -- A read yields to a waiting pull only when this address could
            -- start one now; a pull still waiting for its time here takes nothing.
            AND NOT (%(read)s AND COALESCE(pulls_open_at <= now(), true) AND {_PULL_WAITING})
