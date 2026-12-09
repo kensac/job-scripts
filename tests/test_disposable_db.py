@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +17,15 @@ class DevApiGuardTests(unittest.TestCase):
             launcher = Path(directory) / "uvicorn"
             launcher.write_text('#!/bin/sh\nprintf "API_STARTED\\n"\n')
             launcher.chmod(0o755)
+            # The recipes run `python`: make it the interpreter running this
+            # test, with this test's import path, rather than whichever one
+            # PATH finds first (under Bazel, one without the dependencies).
+            import_path = os.pathsep.join(entry for entry in sys.path if entry)
+            interpreter = Path(directory) / "python"
+            interpreter.write_text(
+                f'#!/bin/sh\nPYTHONPATH="$PYTHONPATH:{import_path}" exec {shlex.quote(sys.executable)} "$@"\n'
+            )
+            interpreter.chmod(0o755)
             return subprocess.run(
                 ["make", "--no-print-directory", target],
                 cwd=ROOT,
