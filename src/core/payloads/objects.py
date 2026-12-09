@@ -11,12 +11,14 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from typing import Any
 
+import psycopg
+
 from core.payloads import backends, stores
 
 # Re-exported: callers bound their upload concurrency by it.
 from core.payloads.backends import MAX_CONNECTIONS as MAX_CONNECTIONS
 from core.payloads.backends import Objects
-from core.pool import in_transaction
+from core.pool import in_transaction, statement
 
 # A bundle is read whole to resolve one member, so it stays the size of the
 # largest objects this store already serves: managed-board candidate lists of
@@ -168,6 +170,15 @@ class PayloadStore:
             raise PayloadUnavailable("Payload storage configuration unavailable") from exc
 
     def _put(self, raw: bytes, key: str) -> None:
+        # Claimed before the upload, so the collector cannot delete the
+        # object this writer is about to reference (core.payloads.collection).
+        try:
+            with statement() as conn:
+                conn.execute("SELECT payload_reference_claim(ARRAY[%s])", (key,))
+        except psycopg.errors.ObjectInUse as exc:
+            raise PayloadUnavailable("Payload object is being collected") from exc
+        except Exception as exc:
+            raise PayloadUnavailable("Payload object could not be claimed") from exc
         try:
             self.objects.put(key, raw, "application/json")
         except Exception as exc:

@@ -18,10 +18,12 @@ uses is chosen once, from its environment, by `from_env`:
 
 from __future__ import annotations
 
+import datetime
 import os
 import re
 import tempfile
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -29,6 +31,13 @@ lazy import boto3
 lazy from botocore.config import Config
 
 type Kind = Literal["s3", "filesystem"]
+
+# One object as a listing reports it: key, size in bytes, and when it was last
+# written. A put of a key that exists replaces it, so the time moves.
+type Listed = tuple[str, int, datetime.datetime]
+
+# Objects per page of a listing: the most one S3 ListObjectsV2 call returns.
+LIST_PAGE = 1000
 
 
 class Objects(Protocol):
@@ -51,6 +60,11 @@ class Objects(Protocol):
 
     def inventory(self) -> list[tuple[str, int]]:
         """Every object's key and size."""
+        ...
+
+    def listing(self) -> Iterator[list[Listed]]:
+        """Every object, a page at a time, so a caller walking a large store
+        holds one page rather than the whole store."""
         ...
 
     def describe(self) -> str:
@@ -85,6 +99,13 @@ class S3Objects:
         for page in self.client.get_paginator("list_objects_v2").paginate(Bucket=self.bucket):
             found.extend((o["Key"], o["Size"]) for o in page.get("Contents", ()))
         return found
+
+    def listing(self) -> Iterator[list[Listed]]:
+        pages = self.client.get_paginator("list_objects_v2").paginate(
+            Bucket=self.bucket, PaginationConfig={"PageSize": LIST_PAGE}
+        )
+        for page in pages:
+            yield [(o["Key"], o["Size"], o["LastModified"]) for o in page.get("Contents", ())]
 
     def describe(self) -> str:
         return f"bucket {self.bucket} at {self.endpoint or 'AWS S3'}"
@@ -179,7 +200,10 @@ class FilesystemObjects:
         _sync_dir(path.parent)
 
     def inventory(self) -> list[tuple[str, int]]:
-        found = []
+        return [(key, size) for page in self.listing() for key, size, _ in page]
+
+    def listing(self) -> Iterator[list[Listed]]:
+        page: list[Listed] = []
         for directory, dirs, files in os.walk(self.root):
             top = directory == str(self.root)
             if top:
@@ -188,8 +212,19 @@ class FilesystemObjects:
                 if top and name == MARKER:
                     continue
                 path = Path(directory, name)
-                found.append((path.relative_to(self.root).as_posix(), path.stat().st_size))
-        return found
+                stat = path.stat()
+                page.append(
+                    (
+                        path.relative_to(self.root).as_posix(),
+                        stat.st_size,
+                        datetime.datetime.fromtimestamp(stat.st_mtime, datetime.UTC),
+                    )
+                )
+                if len(page) == LIST_PAGE:
+                    yield page
+                    page = []
+        if page:
+            yield page
 
     def describe(self) -> str:
         return f"directory {self.root}"

@@ -783,6 +783,22 @@ store uses `tests.payload_store_support`.
 `core.payloads.listings` owns listing fields stored inline or by reference.
 Keep listing readers and writers on that module so both shapes resolve to the same value.
 
+**An object no row names is collected; a writer claims a key before it names
+it.** `core.payloads.collection` lists the store once a day
+(`collect_payloads`, `payload_collection_mode`: `dry_run` by default,
+`collect` to delete), marks every `payloads/` object no row in its
+`REFERENCES` names and last written more than `payload_collection_grace_days`
+ago, and deletes it on a run at least `payload_collection_settle_hours`
+later if still nothing names it. A bundle stays while any row names any
+member. `uploads/v1/` is never touched. `PayloadStore._put` and a trigger on
+every table in `REFERENCES` call `payload_reference_claim`, which removes the
+key's mark, or refuses a key whose object is being deleted (an upload then
+raises `PayloadUnavailable`). A new column or payload key that names an
+object goes into `REFERENCES` and gets the trigger in the same change;
+`tests/test_payload_collection.py` fails otherwise. The module docstring
+holds the protocol and why no reference loses its object. By hand:
+`python -m tasks.payload_collection [--collect]`.
+
 Each field of `description` and `raw` can be a
 member of a verified bundle object: `<field>_sha256` is the SHA-256 of
 `encode_payload(value)` and names the member, `<field>_object` is the bundle's
