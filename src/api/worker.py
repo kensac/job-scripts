@@ -272,10 +272,15 @@ async def run_task(task: dict[str, Any]) -> bool:
 # store, and a run that deletes a backlog holds the worker for as long as the
 # deletes take (a thousand a minute or so), which on the main loop would keep
 # every other main-loop kind off the host.
+#
+# compress_payloads, audited 2026-12-09: the same shape, one to_thread over
+# the pool and its own store; a run reads, compresses and puts objects for
+# up to an hour.
 THREADED_KINDS = frozenset(
     {
         "ingest_source",
         "collect_payloads",
+        "compress_payloads",
         "embed_postings",
         "judge_page_texts",
         "train_tech_scope",

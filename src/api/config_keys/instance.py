@@ -91,4 +91,23 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         help="A marked object is deleted by the first run at least this long after it was "
         "marked, if nothing references it by then. Longer than any task runs.",
     ),
+    # Read by core.payloads.objects (COMPRESSING, which repeats this default
+    # because core cannot import the registry) on every payload upload, and
+    # by tasks.payload_compression. Off by default because a process from
+    # before compressed objects existed refuses one as corrupt: turn it on
+    # once every host runs a release that reads them.
+    "payload_compression_mode": ConfigKey(
+        label="Payload compression",
+        group="Payload storage",
+        section="Instance",
+        default="off",
+        value_type=str,
+        choices=("off", "write", "migrate"),
+        help="How payload objects are stored. off writes new objects as plain JSON; write "
+        "stores new objects compressed (zstd), a fifth to a third of their size; migrate "
+        "does that and also rewrites the objects already stored as plain JSON, a bounded "
+        "run each cycle until none is left. Every object is read either way, and turning "
+        "this back to off changes no object already written. Every host must run a "
+        "release that reads compressed objects before this leaves off.",
+    ),
 }

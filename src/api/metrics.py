@@ -172,6 +172,18 @@ PAYLOAD_COLLECTION_BYTES = Counter(
     "Bytes of payload objects the collector marked, released or deleted",
     ["outcome"],  # marked | released | deleted
 )
+# What payload compression rewrote (tasks.payload_compression). Bytes are of
+# the objects' JSON, except `stored`, what the rewritten objects take now.
+PAYLOAD_COMPRESSION_OBJECTS = Counter(
+    "jobtracker_payload_compression_objects_total",
+    "Payload objects rewritten compressed, left as JSON, failed or mismatched",
+    ["outcome"],  # rewritten | incompressible | failed | mismatched
+)
+PAYLOAD_COMPRESSION_BYTES = Counter(
+    "jobtracker_payload_compression_bytes_total",
+    "Bytes of payload objects rewritten compressed or left as JSON",
+    ["outcome"],  # rewritten | incompressible | stored
+)
 
 
 def _queue_depth() -> float:

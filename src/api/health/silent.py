@@ -33,6 +33,7 @@ SWEEP_KINDS = frozenset(
         "embed_postings",
         "fetch_missing_content",
         "backfill_mail_pointers",
+        "compress_payloads",
     }
 )
 

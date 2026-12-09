@@ -9,7 +9,8 @@ import threading
 from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import Any, LiteralString
+lazy from compression import zstd
 
 import psycopg
 
@@ -22,8 +23,28 @@ from core.pool import in_transaction, statement
 
 # A bundle is read whole to resolve one member, so it stays the size of the
 # largest objects this store already serves: managed-board candidate lists of
-# 7.9 to 8.6 MB per run (observability.md).
+# 7.9 to 8.6 MB per run (observability.md). It bounds the canonical JSON, the
+# bytes a reader holds once the object is decoded, and not the bytes stored:
+# a compressed bundle is a fraction of it on disk and the whole of it in memory.
 BUNDLE_MAX_BYTES = 8 * 1024 * 1024
+
+# How an object's bytes are stored. A reference never says: it names the
+# canonical JSON (digest and size), and the stored bytes say how they encode
+# it. Canonical JSON is ASCII (encode_payload), so its first byte is never
+# 0x28 followed by 0xB5, the start of a zstd frame; anything else is the JSON
+# itself. A store can therefore hold either form of any object, change one
+# into the other in place, and no row has to know. Version 1 put the encoding
+# in the reference (a .json.gz key and version 1), which is why leaving it took
+# a rewrite of every reference to it (#908) before its reader could go (#919).
+ZSTD_FRAME = b"\x28\xb5\x2f\xfd"
+JSON_TYPE = "application/json"
+ZSTD_TYPE = "application/zstd"
+# zstd level 6: on payload-shaped JSON (2026-12-09) it stored request bundles
+# in 1/5.8 of their size where gzip's best took 1/4.5, page text in 1/3.6
+# against 1/3.2, and job lists in 1/7.1 against 1/7.9, compressing 2 to 4
+# times faster than gzip level 6 and decoding about 3 times faster. Levels
+# above it bought a few percent at half the speed or less.
+ZSTD_LEVEL = 6
 
 
 # A SHA-256 as every reference spells it: lowercase hex.
@@ -35,8 +56,12 @@ class PayloadUnavailable(RuntimeError):
 
 
 def encode_payload(value: Any) -> bytes:
+    # ensure_ascii is json's default, named because stored_form relies on it:
+    # canonical JSON never begins like a zstd frame.
     try:
-        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        return json.dumps(
+            value, sort_keys=True, separators=(",", ":"), allow_nan=False, ensure_ascii=True
+        ).encode()
     except (TypeError, ValueError) as exc:
         raise PayloadUnavailable("Payload is not finite JSON") from exc
 
@@ -48,27 +73,85 @@ def payload_digest(value: Any) -> str:
     return hashlib.sha256(encode_payload(value)).hexdigest()
 
 
+def stored_form(raw: bytes) -> tuple[bytes, str]:
+    """The bytes to store for canonical JSON `raw`, and their content type:
+    a zstd frame when that is smaller, else `raw` itself. Stored bytes are
+    therefore never longer than the canonical JSON a reference sizes."""
+    packed = zstd.compress(raw, ZSTD_LEVEL)
+    if len(packed) >= len(raw):
+        return raw, JSON_TYPE
+    return packed, ZSTD_TYPE
+
+
+def is_compressed(stored: bytes) -> bool:
+    return stored.startswith(ZSTD_FRAME)
+
+
+def canonical_bytes(stored: bytes, limit: int) -> bytes:
+    """The canonical JSON stored bytes encode, decoding at most `limit`
+    bytes: a frame that decodes past it, is cut short, or trails other
+    bytes is refused, so a damaged or hostile object cannot expand without
+    bound. The caller still checks the size and digest of what this returns."""
+    if not is_compressed(stored):
+        return stored
+    decompressor = zstd.ZstdDecompressor()
+    try:
+        raw = decompressor.decompress(stored, max_length=limit)
+    except zstd.ZstdError as exc:
+        raise PayloadUnavailable("Payload integrity check failed") from exc
+    if not decompressor.eof or decompressor.unused_data:
+        raise PayloadUnavailable("Payload integrity check failed")
+    return raw
+
+
+def verified_bytes(stored: bytes, size: int, sha256: str) -> bytes:
+    """The canonical JSON of an object read as `stored`, checked against
+    the size and digest its reference names."""
+    raw = canonical_bytes(stored, size + 1)
+    if len(raw) != size or hashlib.sha256(raw).hexdigest() != sha256:
+        raise PayloadUnavailable("Payload integrity check failed")
+    return raw
+
+
+# The app_config key that decides how new objects are stored, read in the
+# claim's own statement so a write costs no extra round trip. core cannot
+# import api's registry (api.config_keys.instance), so the default is
+# repeated here and pinned to it by tests/test_payload_compression.py.
+COMPRESSING: LiteralString = (
+    "(COALESCE((SELECT c.value FROM app_config c"
+    " WHERE c.key = 'payload_compression_mode'), '\"off\"') <> '\"off\"')"
+)
+
+
 def bundle_key(sha256: str) -> str:
     return f"payloads/v3/sha256/{sha256}.json"
 
 
-def claim(keys: Iterable[str]) -> None:
+def claim(keys: Iterable[str]) -> bool:
     """Keep the objects at `keys` from the collector (core.payloads.collection)
     before a row names them: removes their marks, or raises
     PayloadUnavailable for one already being deleted, which a writer treats
     as storage being down. Every upload claims its key; a writer that names
     an object it did not upload in this call (a reference read from another
-    row) claims it itself, before its write."""
+    row) claims it itself, before its write.
+
+    Returns whether new objects are stored compressed
+    (payload_compression_mode), read in the same statement so an upload
+    costs no extra round trip."""
     wanted = sorted(set(keys))
     if not wanted:
-        return
+        return False
     try:
         with statement() as conn:
-            conn.execute("SELECT payload_reference_claim(%s::text[])", (wanted,))
+            row = conn.execute(
+                "SELECT payload_reference_claim(%s::text[]), " + COMPRESSING + " AS compress",
+                (wanted,),
+            ).fetchone()
     except psycopg.errors.ObjectInUse as exc:
         raise PayloadUnavailable("Payload object is being collected") from exc
     except Exception as exc:
         raise PayloadUnavailable("Payload object could not be claimed") from exc
+    return bool(row and row["compress"])
 
 
 @dataclass(frozen=True)
@@ -195,9 +278,9 @@ class PayloadStore:
     def _put(self, raw: bytes, key: str) -> None:
         # Claimed before the upload, so the collector cannot delete the
         # object this writer is about to reference.
-        claim([key])
+        stored, content_type = stored_form(raw) if claim([key]) else (raw, JSON_TYPE)
         try:
-            self.objects.put(key, raw, "application/json")
+            self.objects.put(key, stored, content_type)
         except Exception as exc:
             raise PayloadUnavailable("Payload upload failed") from exc
 
@@ -252,10 +335,8 @@ class PayloadStore:
             if not moved_here:
                 raise PayloadUnavailable("Payload reference belongs to a different bucket")
         try:
-            raw = self.objects.read(key, size + 1)
-            if len(raw) != size or hashlib.sha256(raw).hexdigest() != sha256:
-                raise PayloadUnavailable("Payload integrity check failed")
-            return json.loads(raw)
+            # Stored bytes are never longer than the canonical JSON (stored_form).
+            return json.loads(verified_bytes(self.objects.read(key, size + 1), size, sha256))
         except PayloadUnavailable:
             raise
         except Exception as exc:

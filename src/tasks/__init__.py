@@ -44,6 +44,7 @@ from tasks.mail.sync import (
 from tasks.managed_boards import handle_run_managed_board, handle_run_managed_board_batch
 from tasks.page_text_judging import handle_judge_page_texts
 from tasks.payload_collection import handle_collect_payloads
+from tasks.payload_compression import handle_compress_payloads
 from tasks.resume_uploads import handle_process_resume_upload
 from tasks.taste import handle_train_taste
 from tasks.tech_scope import handle_score_tech_scope, handle_train_tech_scope
@@ -75,6 +76,7 @@ HANDLERS = {
     "fold_latest_posting_checks": handle_fold_latest_posting_checks,
     "judge_page_texts": handle_judge_page_texts,
     "collect_payloads": handle_collect_payloads,
+    "compress_payloads": handle_compress_payloads,
     "train_tech_scope": handle_train_tech_scope,
     "score_tech_scope": handle_score_tech_scope,
     "train_taste": handle_train_taste,

@@ -9,7 +9,9 @@ Both stores are named by the environment the processes use: the directory by
 JOBTRACKER_DATA_DIR, the bucket by JOBTRACKER_S3_*. A copy is resumable: an
 object already in the target at its size is skipped, so a run that stops
 part way is finished by running it again. Every object copied is checked
-against the digest its key names, then read back from the target.
+against the digest its key names, then read back from the target. An object
+is copied as it is stored, compressed or not (core.payloads.objects says how
+a store holds one); its digest is checked on the JSON it decodes to.
 
 The copy can run while the instance runs, to move the bulk. Processes keep
 writing to the source until they are restarted on the target, so the last
@@ -32,8 +34,20 @@ from concurrent.futures import ThreadPoolExecutor
 
 from core.payloads import backends, stores
 from core.payloads.backends import MAX_CONNECTIONS, Objects
+from core.payloads.objects import (
+    JSON_TYPE,
+    ZSTD_TYPE,
+    PayloadUnavailable,
+    canonical_bytes,
+    is_compressed,
+)
 
 logger = logging.getLogger(__name__)
+
+# The most a copied object may decode to. A reference sizes its object, but a
+# copy walks the store without the references, so the bound is one no payload
+# approaches (the largest, a managed board's job list, is about 9 MB).
+_DECODED_MAX = 1 << 32
 
 # The digest every key names: payloads/v2|v3/sha256/<hex>.json and
 # uploads/v1/<upload>/<index>/<hex>.
@@ -50,9 +64,17 @@ def _copy_one(source: Objects, target: Objects, key: str, size: int) -> None:
         raise CopyFailed(f"{key}: not a payload key")
     digest = match.group(1) or match.group(2)
     raw = source.read(key, size + 1)
-    if len(raw) != size or hashlib.sha256(raw).hexdigest() != digest:
+    payload = key.endswith(".json")
+    try:
+        named = canonical_bytes(raw, _DECODED_MAX) if payload else raw
+    except PayloadUnavailable:
+        named = b""
+    if len(raw) != size or hashlib.sha256(named).hexdigest() != digest:
         raise CopyFailed(f"{key}: the source's bytes do not match the digest their key names")
-    content_type = "application/json" if key.endswith(".json") else "application/octet-stream"
+    if not payload:
+        content_type = "application/octet-stream"
+    else:
+        content_type = ZSTD_TYPE if is_compressed(raw) else JSON_TYPE
     target.put(key, raw, content_type)
     if target.read(key, size + 1) != raw:
         raise CopyFailed(f"{key}: read back from the target differs")

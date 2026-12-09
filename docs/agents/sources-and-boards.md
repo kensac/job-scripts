@@ -804,11 +804,30 @@ created behind a long upsert and stopped a roll on 2026-12-09. The module docstr
 holds the protocol and why no reference loses its object. By hand:
 `python -m tasks.payload_collection [--collect]`.
 
+**A reference names an object's canonical JSON, never how it is stored.**
+Every digest and size a row holds is of `encode_payload(value)`; the bytes
+under the key are either that JSON or a zstd frame of it
+(`core.payloads.objects.stored_form`), and say which by their first bytes
+(canonical JSON is ASCII, so it never opens like a frame). Every reader
+decodes at most the referenced size plus one byte, then checks size and
+digest (`verified_bytes`). `payload_compression_mode` decides what an upload
+stores: `off` (the default) plain JSON, `write` the frame whenever it is
+smaller, `migrate` that plus `compress_payloads`, which rewrites each
+referenced object still stored as JSON at its own key. Never put the
+encoding in a reference or a key: version 1 did (`.json.gz`, version 1), and
+leaving it meant rewriting every row that named one (#908) before its reader
+could go (#919). With the encoding in the bytes, a store can hold both forms
+of any object, change one into the other in place, and no row knows.
+`BUNDLE_MAX_BYTES` bounds a bundle's canonical JSON, which is what a reader
+holds once it decodes one. The rewrite, why it works with the bucket at its
+quota and how it cooperates with the collector are in
+`core.payloads.compression`; the rollout is in observability.md.
+
 Each field of `description` and `raw` can be a
 member of a verified bundle object: `<field>_sha256` is the SHA-256 of
 `encode_payload(value)` and names the member, `<field>_object` is the bundle's
 SHA-256 (the key is `payloads/v3/sha256/<hex>.json` in the configured bucket)
-and `<field>_object_size` its length. The three are set together or not at all
+and `<field>_object_size` the length of its canonical JSON. The three are set together or not at all
 (`ck_listings_<field>_reference`). A referenced field's inline column holds its
 default, `''` or `'{}'`, which is not the value. An empty description is never
 referenced: `''` with no reference is "the board never carried the text".
