@@ -5198,6 +5198,17 @@ py_library(
 )
 
 py_library(
+    name = "core.payloads.collection",
+    srcs = ["core/payloads/collection.py"],
+    imports = ["."],
+    deps = [
+        ":core.payloads",
+        ":core.payloads.backends",
+        ":core.pool",
+    ],
+)
+
+py_library(
     name = "core.payloads.listings",
     srcs = ["core/payloads/listings.py"],
     imports = ["."],
@@ -5218,6 +5229,7 @@ py_library(
         ":core.payloads.backends",
         ":core.payloads.stores",
         ":core.pool",
+        "@py_deps//psycopg",
     ],
 )
 
@@ -5486,12 +5498,13 @@ py_library(
 # tasks.mail.imap_sync, tasks.mail.matching, tasks.mail.matching.derived,
 # tasks.mail.matching.handler, tasks.mail.matching.sweep, tasks.mail.pointers,
 # tasks.mail.sync, tasks.managed_boards, tasks.page_text_judging,
-# tasks.rescrape, tasks.resume_uploads, tasks.runtime, tasks.runtime.batching,
-# tasks.runtime.lifecycle, tasks.runtime.limits, tasks.taste,
-# tasks.tech_scope, tasks.uploads, tasks.verification,
-# tasks.verification.near_copies, tasks.verification.new_postings,
-# tasks.verification.questions, tasks.verification.reverification,
-# tasks.verification.selection, tasks.verify.
+# tasks.payload_collection, tasks.rescrape, tasks.resume_uploads,
+# tasks.runtime, tasks.runtime.batching, tasks.runtime.lifecycle,
+# tasks.runtime.limits, tasks.taste, tasks.tech_scope, tasks.uploads,
+# tasks.verification, tasks.verification.near_copies,
+# tasks.verification.new_postings, tasks.verification.questions,
+# tasks.verification.reverification, tasks.verification.selection,
+# tasks.verify.
 py_library(
     name = "tasks",
     srcs = [
@@ -5538,6 +5551,7 @@ py_library(
         "tasks/mail/sync.py",
         "tasks/managed_boards.py",
         "tasks/page_text_judging.py",
+        "tasks/payload_collection.py",
         "tasks/rescrape.py",
         "tasks/resume_uploads.py",
         "tasks/runtime/__init__.py",
@@ -5637,6 +5651,7 @@ py_library(
         ":core.pay_screen",
         ":core.payloads",
         ":core.payloads.blob_parts",
+        ":core.payloads.collection",
         ":core.payloads.listings",
         ":core.payloads.objects",
         ":core.pool",
@@ -5862,6 +5877,11 @@ alias(
 
 alias(
     name = "tasks.page_text_judging",
+    actual = ":tasks",
+)
+
+alias(
+    name = "tasks.payload_collection",
     actual = ":tasks",
 )
 
