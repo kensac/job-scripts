@@ -5,6 +5,7 @@ from __future__ import annotations
 from api import apply, db
 from tests.apply_support import ada_profile
 from tests.factories import user_id_for_subject
+from tests.resume_support import seed_text_resume
 
 
 def test_form_label_phrasings_map_to_profile_fields():
@@ -130,6 +131,29 @@ def test_apply_context_includes_every_saved_answer(client, user_headers):
     assert len(response.json()["answers"]) == 201
 
 
+def test_the_context_names_the_resume_the_fill_attaches(client, user_headers):
+    """The panel's context names the default resume, so the extension can
+    download it while the form is resolved; it is the one the resolve
+    attaches, and nothing before a default is chosen."""
+    uid = user_id_for_subject("test-user")
+    client.put("/v1/user/profile", json=ada_profile(), headers=user_headers)
+    params = {"url": "https://example.test/apply"}
+    assert (
+        client.get("/v1/user/apply/context", params=params, headers=user_headers).json()["resume"]
+        is None
+    )
+    rid = seed_text_resume(uid, "CV", "A resume.")
+    client.put(
+        "/v1/user/profile", json={**ada_profile(), "default_resume_id": rid}, headers=user_headers
+    )
+    context = client.get("/v1/user/apply/context", params=params, headers=user_headers).json()
+    resolved = client.post(
+        "/v1/user/apply/resolve", json={"url": params["url"], "fields": []}, headers=user_headers
+    ).json()
+    assert context["resume"] == resolved["resume"]
+    assert context["resume"]["id"] == rid and context["resume"]["has_pdf"] is False
+
+
 def test_a_yes_no_question_about_a_place_is_not_answered_with_the_place(client, user_headers):
     """ "Are you located within 45 miles of a hub?" names a location, and the
     location rule used to answer it with the city, which no yes/no option
@@ -195,6 +219,47 @@ def test_a_yes_no_question_about_a_place_is_not_answered_with_the_place(client, 
     assert got["office"] == ("profile", "London Office", None)
     assert got["where"] == ("profile", "London, United Kingdom", None)
     assert got["prev"] == ("", None, None)
+
+
+def test_a_yes_no_question_in_a_text_box_is_answered_from_the_profile(client, user_headers):
+    """MatX's Ashby form asks the sponsorship question in a text box
+    (2026-12-08); the profile says No, and the field went to the model,
+    which took about four seconds to say the same. A text box whose label
+    is the yes/no question takes the profile's answer as the word; one that
+    asks for more than a yes or no stays blank."""
+    client.put(
+        "/v1/user/profile",
+        json={**ada_profile(), "willing_to_relocate": "yes"},
+        headers=user_headers,
+    )
+    fields = [
+        {
+            "key": "sponsor",
+            "label": "Will you now or in the future require MatX to sponsor an immigration "
+            "case in order to employ you (for example, H-1B or other employment-based "
+            "immigration case)?",
+            "kind": "text",
+        },
+        {"key": "authorized", "label": "Are you authorized to work in the US?*", "kind": "text"},
+        {"key": "which", "label": "Do you require sponsorship? If so, which visa?", "kind": "text"},
+        {"key": "explain", "label": "Are you open to relocation? Please explain.", "kind": "text"},
+        {"key": "statement", "label": "Sponsorship", "kind": "text"},
+    ]
+    got = {
+        f["key"]: (f["rung"], f["value"])
+        for f in client.post(
+            "/v1/user/apply/resolve",
+            json={"url": "https://x.test/a", "fields": fields},
+            headers=user_headers,
+        ).json()["fields"]
+    }
+    assert got == {
+        "sponsor": ("profile", "No"),
+        "authorized": ("profile", "Yes"),
+        "which": ("", None),
+        "explain": ("", None),
+        "statement": ("", None),
+    }
 
 
 def test_a_fact_the_reader_names_is_the_profile_not_an_earlier_forms_answer(client, user_headers):

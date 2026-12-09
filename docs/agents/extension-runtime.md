@@ -83,7 +83,8 @@ compares each final value with what the fill showed, so the fill's own pick
 is never banked as the person's.
 
 A reader focuses a control with `preventScroll`: the fill does not move the
-page to a control it only types into. A widget that scrolls itself when it
+page to a control it only types into. A label's click focuses its radio, so
+a reader that clicks a label focuses the radio first, without scrolling. A widget that scrolls itself when it
 opens (react-select's menu, a table picker brought under the pointer) still
 does. The panel's corner is checked when it paints or changes size and chosen
 afresh when the window does, never on a scroll, and it leaves a corner only

@@ -3,6 +3,15 @@ export const SAVE_PROBE = "job-tracker:ashby-save-probe";
 export const SEARCH_EVENT = "job-tracker:ashby-search";
 export const SEARCH_PROBE = "job-tracker:ashby-search-probe";
 
+// The mutations that save one form path, and the field their response names
+// the saved form under: a typed or chosen answer, and an uploaded file once
+// its upload has finished. Checked against Ashby's frontend bundle on
+// 2026-12-08.
+const SAVES: Record<string, string> = {
+  ApiSetFormValue: "setFormValue",
+  ApiSetFormValueToFile: "setFormValueToFile",
+};
+
 // The searches behind Ashby's autocomplete inputs, by operation: the
 // variable holding the typed text and where the response lists its results.
 // Checked against Ashby's frontend bundle on 2026-11-29.
@@ -27,15 +36,16 @@ export function observeAshbySaves(): void {
   const original = window.fetch;
   let sequence = 0;
   window.fetch = function (input, init) {
-    let tracked: { id: number; path: string } | undefined;
+    let tracked: { id: number; path: string; saved: string } | undefined;
     let search: { text: string; names: (data: any) => unknown } | undefined;
     try {
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
       if (url.origin === location.origin && url.pathname === "/api/non-user-graphql" && typeof init?.body === "string") {
         const body = JSON.parse(init.body);
-        if (body.operationName === "ApiSetFormValue" && typeof body.variables?.path === "string") {
-          tracked = { id: ++sequence, path: body.variables.path };
-          emit(SAVE_EVENT, { ...tracked, phase: "started" });
+        const saved = SAVES[body.operationName];
+        if (saved && typeof body.variables?.path === "string") {
+          tracked = { id: ++sequence, path: body.variables.path, saved };
+          emit(SAVE_EVENT, { id: tracked.id, path: tracked.path, phase: "started" });
         }
         const shape = SEARCHES[body.operationName];
         const text = shape && body.variables?.[shape.text];
@@ -44,11 +54,11 @@ export function observeAshbySaves(): void {
     } catch { /* An unrelated request must retain its original behavior. */ }
     const pending = original.call(this, input, init);
     if (tracked) {
-      const receipt = tracked;
+      const { saved, ...receipt } = tracked;
       void pending.then(async response => {
         try {
           const body = await response.clone().json();
-          const accepted = response.ok && !body.errors?.length && body.data?.setFormValue != null;
+          const accepted = response.ok && !body.errors?.length && body.data?.[saved] != null;
           emit(SAVE_EVENT, { ...receipt, phase: accepted ? "accepted" : "failed" });
         } catch { emit(SAVE_EVENT, { ...receipt, phase: "failed" }); }
       }, () => emit(SAVE_EVENT, { ...receipt, phase: "failed" }));

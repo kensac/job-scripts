@@ -17,7 +17,15 @@ from api.apply.profile import (
     load_profile,
     profile_value,
 )
-from api.apply.rules import YESNO_FACTS, normalize, posting_specific, rule_for
+from api.apply.rules import (
+    NO,
+    YES,
+    YESNO_FACTS,
+    asks_yes_or_no,
+    normalize,
+    posting_specific,
+    rule_for,
+)
 
 _CHOICE_KINDS = ("select", "yesno", "multiselect")
 
@@ -177,17 +185,24 @@ def _stored_answer(
         else:
             answer = None
         return ("profile", answer) if answer else ("", None)
+    # A yes/no fact goes in a choice, or in a text box whose label is a
+    # question a bare yes or no answers, as the word itself.
+    typed_yes_no = (
+        fact in YESNO_FACTS and form_field.kind == "text" and asks_yes_or_no(form_field.label)
+    )
     profile_answer = (
         profile_value(profile, fact)
         if fact
         and (form_field.kind != "yesno" or fact in YESNO_FACTS)
-        and (fact not in YESNO_FACTS or form_field.kind in _CHOICE_KINDS)
+        and (fact not in YESNO_FACTS or form_field.kind in _CHOICE_KINDS or typed_yes_no)
         and (form_field.kind != "long" or fact in _LONG_FACTS)
         # A question about the posting is not one about the person; what
         # pay they ask for is the one such answer the profile holds.
         and (fact == "desired_salary" or not posting_specific(form_field.label))
         else ""
     )
+    if typed_yes_no:
+        profile_answer = _yes_or_no(profile_answer)
     # An answer about the posting (pay, which location or team) is not
     # carried from an earlier form: a banked "$200,000" filled a junior role
     # paying CAD 65-85k (2026-11-29).
@@ -205,6 +220,16 @@ def _stored_answer(
     if profile_answer:
         return "profile", profile_answer
     return "", None
+
+
+def _yes_or_no(answer: str) -> str:
+    """The profile's yes/no answer as the word a form expects, or "" when it
+    is not one."""
+    if YES.match(answer):
+        return "Yes"
+    if NO.match(answer):
+        return "No"
+    return ""
 
 
 def _more_specific(profile_answer: str, banked: str) -> bool:

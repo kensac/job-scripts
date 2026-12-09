@@ -16,6 +16,7 @@ from api.routers.apply_routes.models import (
     ContextDraft,
     MatchedPosting,
     RememberedAnswer,
+    ResumeFile,
 )
 from core import verdict_reads
 from core.fetching.forms import posting_candidates
@@ -49,6 +50,18 @@ def put_profile(body: ProfilePut, user: AuthedUser = Depends(require_user)) -> a
         body.default_resume_id = None
     user_settings.save_profile(user.id, body.model_dump())
     return body
+
+
+def default_resume(user_id: int, profile: apply.Profile) -> ResumeFile | None:
+    """The person's default resume, the one a fill attaches."""
+    if not profile.default_resume_id:
+        return None
+    return db.query_one_as(
+        ResumeFile,
+        "SELECT id, name, filename, (pdf_upload_id IS NOT NULL) AS has_pdf "
+        "FROM user_resumes WHERE id = %s AND user_id = %s",
+        (profile.default_resume_id, user_id),
+    )
 
 
 @router.get("/user/apply/context")
@@ -85,16 +98,16 @@ def apply_context(
     )
     # Only the facts that are set. A blank fact fills nothing, so listing it
     # would be a row that says the profile has something it does not.
+    profile = apply.load_profile(user.id)
     facts = {
         key: value
-        for key, value in apply.load_profile(user.id)
-        .model_dump(exclude={"default_resume_id", "notes"})
-        .items()
+        for key, value in profile.model_dump(exclude={"default_resume_id", "notes"}).items()
         if value not in ("", None, [], {})
     }
     return ApplyContext(
         job=job,
         profile=facts,
+        resume=default_resume(user.id, profile),
         answers=db.query_as(
             RememberedAnswer,
             f"SELECT {_BANK_COLS} FROM application_answer_bank WHERE user_id = %s "

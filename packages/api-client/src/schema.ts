@@ -5502,6 +5502,7 @@ export interface components {
             answers: components["schemas"]["RememberedAnswer"][];
             /** Drafts */
             drafts: components["schemas"]["ContextDraft"][];
+            resume?: components["schemas"]["ResumeFile"] | null;
         };
         /** ApplyGroupBody */
         ApplyGroupBody: {

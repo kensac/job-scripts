@@ -128,6 +128,16 @@ class ContextDraft(BaseModel):
     draft: str
 
 
+class ResumeFile(BaseModel):
+    """The resume a fill would attach. `has_pdf` false means there is text to
+    draft from and no file to upload."""
+
+    id: int
+    name: str
+    filename: str | None
+    has_pdf: bool
+
+
 class ApplyContext(BaseModel):
     """The three sources a fill draws from, before anything is filled.
 
@@ -140,16 +150,9 @@ class ApplyContext(BaseModel):
     profile: dict[str, Any]
     answers: list[RememberedAnswer]
     drafts: list[ContextDraft]
-
-
-class ResumeFile(BaseModel):
-    """The resume a fill would attach. `has_pdf` false means there is text to
-    draft from and no file to upload."""
-
-    id: int
-    name: str
-    filename: str | None
-    has_pdf: bool
+    # The resume a fill would attach, so the extension can download it while
+    # the form is resolved rather than after.
+    resume: ResumeFile | None = None
 
 
 class ResolvedForm(BaseModel):

@@ -136,7 +136,9 @@ async function fill() {
   try {
     const [field] = await adapter.read();
     const ok = await releaseAutomationFocus(document, () => adapter.fill(field!, params.get("answer") || "Jersey City, NJ, United States | Jersey City | NJ", null));
-    document.querySelector("#result")!.textContent = String(ok);
+    // The fill is done once the site confirmed the save, as the runtime waits.
+    const unconfirmed = await adapter.settle!();
+    document.querySelector("#result")!.textContent = unconfirmed.length ? `unconfirmed: ${unconfirmed[0]!.error}` : String(ok);
   } catch (error) {
     document.querySelector("#result")!.textContent = `error: ${String(error)}`;
   } finally { operation.finish(); }

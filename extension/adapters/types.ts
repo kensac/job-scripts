@@ -39,6 +39,10 @@ export interface Adapter {
   applyButton?(): Element | null | undefined;
   nextButton?(): Element | null | undefined;
   errors?(): string[];
+  // Waits for the site's saves of what fill() wrote and names the fields it
+  // did not confirm. A reader whose fill returns only once its write is
+  // saved, or whose site saves nothing before submit, has none.
+  settle?(): Promise<{ key: string; error: string }[]>;
   // Swaps in a published form table for this reader's system; false when
   // it is not one (background/policy.js fetches and verifies it).
   useTable?(value: unknown): boolean;

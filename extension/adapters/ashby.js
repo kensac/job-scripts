@@ -1,6 +1,6 @@
 import { commitControl, setNative, until } from "./dom";
 import { alternatives } from "./alternatives";
-import { confirmAshbySave } from "./ashby-save";
+import { AshbySaves } from "./ashby-save";
 import { searchAshby } from "./ashby-search";
 import { bestPlace } from "./places";
 // Ashby's hosted application form (jobs.ashbyhq.com/<org>/<id>/application).
@@ -284,13 +284,15 @@ export function createAdapter(context) {
     return false;
   }
 
+  // Each field's save is confirmed by settle(), not before the next field
+  // is written (ashby-save.ts says why that is safe). A file's save is the
+  // one that follows its upload, so settle() is also the end of the upload.
+  const saves = new AshbySaves(context.operation);
   async function fill(field, value, file) {
     const path = field._box.closest("[data-field-path]")?.getAttribute("data-field-path");
-    if (path && field.kind !== "file" && !field._edu) {
-      field._trace = ["Awaiting site save confirmation"];
-      const accepted = await confirmAshbySave(path, context.operation, () => fillControl(field, value, file));
-      field._trace = ["Site accepted field save"];
-      return accepted;
+    if (path && !field._edu) {
+      field._trace = ["Written; the site's save is confirmed once the page is filled"];
+      return saves.save(field.key, path, () => fillControl(field, value, file));
     }
     return fillControl(field, value, file);
   }
@@ -305,7 +307,13 @@ export function createAdapter(context) {
       for (const part of alternatives(want)) {
         const opt = choices(box).find((o) => o.text.toLowerCase() === part);
         if (!opt) continue;
-        if (!opt.input.checked) (box.querySelector(`label[for="${CSS.escape(opt.input.id)}"]`) || opt.input).click();
+        if (!opt.input.checked) {
+          // A label's click focuses its radio, and focusing scrolls the page
+          // to it unless the radio already has focus: focused first without
+          // scrolling, the page stays where the person left it.
+          opt.input.focus({ preventScroll: true });
+          (box.querySelector(`label[for="${CSS.escape(opt.input.id)}"]`) || opt.input).click();
+        }
         took = true;
         if (field.kind !== "multiselect") break;
       }
@@ -370,6 +378,7 @@ export function createAdapter(context) {
     ready: () => !!document.querySelector(`${WRAP}, fieldset`),
     read,
     fill,
+    settle: () => saves.settle(),
     current,
     submitButton,
     applyButton,

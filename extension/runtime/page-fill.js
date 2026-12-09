@@ -11,14 +11,25 @@ const REFUSALS_SHOWN = 6;
 
 // One page of autofill: confirm the server allows it, resolve every field,
 // fill, ask the model for what is still blank, and decide whether to advance.
-export function createPageFill({ openedFrom, state, render, operation, send, reader, featureAllowed, readFields, apiInOperation, apiField, on, runAutofill, fieldByKey, adapterContext, fetchPdf, fillEntry, waitForQuietForm, fillRevealedFields, isFilled, isModelAnswerable, askModel, refillLostValues, trackFilledJob, showFillResult, autoReport, pageSignature, prefs, formFingerprint, clickLikeAPerson, sleep }) {
+export function createPageFill({ openedFrom, state, render, operation, send, reader, featureAllowed, readFields, apiInOperation, apiField, on, runAutofill, fieldByKey, adapterContext, fetchPdf, fillEntry, waitForQuietForm, fillRevealedFields, isFilled, isModelAnswerable, askModel, applyModelAnswers, refillLostValues, settleForm, settleSaves, trackFilledJob, showFillResult, autoReport, pageSignature, prefs, formFingerprint, clickLikeAPerson, sleep, timing, knownResume }) {
+  // The resume download started at the click, when the panel's context
+  // already named the resume, so it runs beside the policy and resolve calls.
+  let prefetched = null;
+
   async function runPage() {
     state.visibleView = "flow";
+    timing.start();
+    const resume = knownResume();
+    prefetched = resume?.has_pdf ? { id: resume.id, pdf: downloadResume(resume.id) } : null;
     if (!(await confirmAutofillAllowed())) return;
+    timing.mark("policy");
     await pinTable();
     await readFields();
+    timing.mark("read");
     if (!(await resolvePage())) return;
+    timing.mark("resolved");
     await fillResolvedFields();
+    timing.mark("done");
     showFillResult();
     await autoReport(`filled page ${state.step + 1}`);
     state.filledPageSignature = pageSignature();
@@ -115,29 +126,58 @@ export function createPageFill({ openedFrom, state, render, operation, send, rea
     on("click", "jt-autofill", runAutofill);
   }
 
+  // The resume's bytes, fetched while the page is filled. Never rejects: a
+  // resume that cannot be fetched is a resume not attached.
+  const downloadResume = (id) => fetchPdf(`user/resumes/${id}/pdf`).catch(() => ({ ok: false }));
   async function fetchResumeFile() {
-    if (!(state.fill.resume && state.fill.resume.has_pdf && featureAllowed("resume_upload"))) return null;
-    const pdfResult = await operation.wait(fetchPdf(`user/resumes/${state.fill.resume.id}/pdf`));
+    const resume = state.fill.resume;
+    if (!(resume && resume.has_pdf && featureAllowed("resume_upload"))) return null;
+    const pdfResult = await (prefetched?.id === resume.id ? prefetched.pdf : downloadResume(resume.id));
     return pdfResult.ok ? new File([new Uint8Array(pdfResult.bytes)], pdfResult.name, { type: "application/pdf" }) : null;
   }
 
+  // What the model is asked, once per field: the rules' blanks as soon as
+  // the page is resolved, so it drafts while the rest fills, and after the
+  // fill only what is new (a field the form revealed, an answer it refused).
+  function askModelOnce(asked, blank) {
+    if (!featureAllowed("ai_suggestions")) return null;
+    const entries = state.fill.fields.filter((e) => !asked.has(e.key) && blank(e) && isModelAnswerable(e));
+    for (const e of entries) asked.add(e.key);
+    return askModel(entries);
+  }
+
+  // Everything independent starts at once: the resume download and the
+  // model's call go out the moment the page is resolved, and the rules'
+  // answers fill while they are in flight.
   async function fillResolvedFields() {
-    const file = await fetchResumeFile();
+    const resume = fetchResumeFile();
+    const asked = new Set();
+    const early = askModelOnce(asked, (e) => e.value == null && e.rung !== "resume" && !isFilled(e));
     // Upload before filling text and reread controls after DOM activity.
     // Never clear populated fields to force a save: an async form may save
     // the blank and skip restoring a value it still considers persisted.
-    let attached = false;
-    for (const entry of state.fill.fields) {
-      if (entry.rung === "resume") attached = (await fillEntry(entry, null, file)) || attached;
-    }
-    if (attached) {
-      await waitForQuietForm();
-      await readFields();
+    let file = null;
+    if (state.fill.fields.some((entry) => entry.rung === "resume")) {
+      file = await operation.wait(resume);
+      let attached = false;
+      for (const entry of state.fill.fields) {
+        if (entry.rung === "resume") attached = (await fillEntry(entry, null, file)) || attached;
+      }
+      if (attached) {
+        // A site that confirms its saves says when the upload is done; any
+        // other is given a still form.
+        if (reader.settle) await settleForm();
+        else await waitForQuietForm();
+        await readFields();
+      }
+      timing.mark("resume");
     }
     for (const entry of state.fill.fields) {
       if (entry.rung !== "resume" && entry.value != null && !state.filled.get(entry.key)?.kept) await fillEntry(entry, entry.value, null);
     }
+    timing.mark("written");
     await fillRevealedFields(file);
+    timing.mark("saved");
     // A search-backed picker that showed options nothing matched: the
     // model chooses among what was on offer, with the profile's value as
     // the hint, and its pick goes back through the reader as an exact.
@@ -149,7 +189,13 @@ export function createPageFill({ openedFrom, state, render, operation, send, rea
         if (entry.kind === "text") entry.kind = "select";
       }
     }
-    if (featureAllowed("ai_suggestions")) await askModel(state.fill.fields.filter((e) => !isFilled(e) && isModelAnswerable(e)));
+    const late = askModelOnce(asked, (e) => !isFilled(e));
+    await applyModelAnswers(early);
+    await applyModelAnswers(late);
+    if (early || late) {
+      await settleSaves();
+      timing.mark("model");
+    }
     await refillLostValues();
     if (state.fill.fields.some(isFilled)) await trackFilledJob();
   }

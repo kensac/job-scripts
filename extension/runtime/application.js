@@ -10,23 +10,25 @@ import { createPageFill } from "./page-fill";
 import { createOpenedFrom } from "./opened-from";
 import { createReportPanel } from "./report-panel";
 import { createPanelShell } from "./panel-shell";
+import { createFillTiming } from "./fill-timing.js";
 import { escapeHtml, workingStatus } from "./panel-markup.js";
 
 // The model is asked about these; free text has the drafts, and a file
 // or a date picker is the person's.
 const MODEL_ANSWERABLE_KINDS = new Set(["text", "number", "select", "yesno", "multiselect"]);
-// The form is quiet when its fingerprint holds for QUIET_CHECKS checks in a
-// row, read every QUIET_CHECK_MS, giving up after QUIET_MAX_CHECKS (eight
-// seconds) on a form that never stops changing.
-const QUIET_CHECK_MS = 500;
-const QUIET_CHECKS = 3;
-const QUIET_MAX_CHECKS = 16;
+// The form is quiet when its fingerprint holds for `checks` reads in a row,
+// one every QUIET_CHECK_MS, giving up after QUIET_MAX_MS on a form that
+// never stops changing. After an upload the site gives no receipt for, the
+// form is given 1.5 seconds of stillness (an upload is several requests with
+// still moments between them); once the site has confirmed the saves of
+// what was written (reader.settle), only the render they cause is left.
+const QUIET_CHECK_MS = 50;
+const QUIET_AFTER_UPLOAD = 30;
+const QUIET_AFTER_SAVES = 3;
+const QUIET_MAX_MS = 8000;
 // A field answered can reveal another, which can reveal another; the form is
 // read again for new fields this many times after a fill pass.
 const REVEAL_ROUNDS = 3;
-const REVEAL_RENDER_MS = 300;
-// Time for a form to reset a value it rejected before the fill is checked.
-const RESET_CHECK_MS = 400;
 
 // The generic half of the extension. It runs on every page of an ATS
 // host, watches for the application form to appear (the ATS is a single-
@@ -107,6 +109,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   }
   if (!adapter && !submission) return;
   const sleep = (ms) => operation.sleep(ms);
+  const timing = createFillTiming();
   const { prefs, savePref, load: loadPreferences } = createApplicationPreferences(api);
   await loadPreferences();
   if (lifecycle.isInvalid) return;
@@ -376,20 +379,44 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     return runOperation(runPage);
   }
 
+  // Waits for the site's saves of everything written so far (a reader whose
+  // site confirms saves, reader.settle) and marks each field it did not
+  // confirm, the way a fill that threw is marked.
+  async function settleSaves() {
+    if (!reader.settle) return;
+    for (const { key, error } of await reader.settle()) {
+      lastError = error;
+      filled.set(key, { ok: false, value: filled.get(key)?.value ?? null, error });
+      fillTraces.set(key, [...(fillTraces.get(key) || []), `unconfirmed: ${error}`]);
+    }
+  }
+  // A fill the person asked for in the review is done once the site saved it.
+  async function fillAndSettle(entry, value, file, explicit) {
+    const ok = await fillEntry(entry, value, file, explicit);
+    await settleSaves();
+    return ok && !filled.get(entry.key)?.error;
+  }
+
   // DOM quiet is only a rendering heuristic, not a server-save receipt.
   const formFingerprint = () =>
     [...document.querySelectorAll("input, textarea, select, button[aria-pressed]")]
       .map((e) => (e.value || "") + (e.getAttribute("aria-pressed") || ""))
       .join("") + document.querySelectorAll("*").length;
-  async function waitForQuietForm() {
+  async function waitForQuietForm(checks = QUIET_AFTER_UPLOAD) {
     let last = formFingerprint();
     let quiet = 0;
-    for (let i = 0; i < QUIET_MAX_CHECKS && quiet < QUIET_CHECKS; i++) {
+    for (let waited = 0; waited < QUIET_MAX_MS && quiet < checks; waited += QUIET_CHECK_MS) {
       await sleep(QUIET_CHECK_MS);
       const now = formFingerprint();
       quiet = now === last ? quiet + 1 : 0;
       last = now;
     }
+  }
+  // The site's saves settled, then the render they cause: the page as it
+  // now stands.
+  async function settleForm() {
+    await settleSaves();
+    await waitForQuietForm(QUIET_AFTER_SAVES);
   }
 
   // What the page holds after everything: a field the page reset is filled
@@ -400,7 +427,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
   // the same ledger row and filled.
   async function fillRevealedFields(file) {
     for (let round = 0; round < REVEAL_ROUNDS; round++) {
-      await sleep(REVEAL_RENDER_MS);
+      await settleForm();
       await readFields();
       const fresh = fields.filter((f) => !entryByKey(f.key));
       if (!fresh.length) return;
@@ -426,7 +453,7 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     return !!(f && f.ok && f.value != null && f.value !== "");
   };
   async function refillLostValues() {
-    await sleep(RESET_CHECK_MS);
+    await settleForm();
     const lost = fill.fields.filter((e) => {
       const field = fieldByKey(e.key);
       return field && e.value != null && e.rung !== "resume" && isFilled(e) && !reader.current(field);
@@ -434,18 +461,29 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     if (!lost.length) return;
     await readFields();
     for (const entry of lost) await fillEntry(entry, entry.value, null);
+    await settleSaves();
   }
 
-  // One call for everything still blank. The answers land in the form
-  // like any other rung, marked "ai" so the panel and the ledger say so.
-  async function askModel(entries) {
-    if (!entries.length) return;
-    render(workingStatus("Preparing answers", `Working through ${entries.length} unanswered form items…`));
-    const res = await apiInOperation("user/apply/suggest", "POST", {
-      job_id: fill.job_id,
-      fill_id: fill.fill_id,
-      fields: entries.map((e) => ({ key: e.key, label: e.label || e.key, kind: e.kind, options: e.options, hint: e.hint })),
-    });
+  // One call for what the rules left blank, sent as soon as the API has
+  // resolved the page (page-fill.js), so the model drafts while the rest is
+  // filled. Null when there is nothing to ask.
+  function askModel(entries) {
+    if (!entries.length) return null;
+    return {
+      count: entries.length,
+      reply: api("user/apply/suggest", "POST", {
+        job_id: fill.job_id,
+        fill_id: fill.fill_id,
+        fields: entries.map((e) => ({ key: e.key, label: e.label || e.key, kind: e.kind, options: e.options, hint: e.hint })),
+      }),
+    };
+  }
+  // Once the rest is filled: the answers land in the form like any other
+  // rung, marked "ai" so the panel and the ledger say so.
+  async function applyModelAnswers(asked) {
+    if (!asked) return;
+    render(workingStatus("Preparing answers", `Working through ${asked.count} unanswered form item${asked.count === 1 ? "" : "s"}…`));
+    const res = await operation.wait(asked.reply);
     if (!res.ok) {
       lastError = res;
       fill.ai_error = res.stale ? "extension updated, reload this page" : res.json?.detail?.code || res.status;
@@ -488,13 +526,13 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
       editedByPerson,
     },
     render, on, api, surface, operation, fieldByKey, reader, fieldContainer, featureAllowed,
-    isModelAnswerable, entryByKey, runOperation, apiInOperation, fillEntry, trackFilledJob, runAutofill,
+    isModelAnswerable, entryByKey, runOperation, apiInOperation, fillEntry: fillAndSettle, trackFilledJob, runAutofill,
   });
 
   const { queueReport, autoReport } = createApplicationReportCapture({
     reader, fieldContainer, apiField, fillTraces, send, VERSION, BUILD,
     getFields: () => fields, getFill: () => fill, getReviewState: () => reviewState, getFilled: () => filled,
-    getLastError: () => lastError, getPolicy: () => policy, getTableRevision: () => tableRevision,
+    getLastError: () => lastError, getPolicy: () => policy, getTableRevision: () => tableRevision, getTiming: () => timing.phases,
   });
 
   const reportPanel = createReportPanel({ on, surface, reader, readFields, getFields: () => fields, queueReport });
@@ -516,8 +554,9 @@ export async function startApplication(adapter, adapterContext, lifecycle) {
     },
     render, operation, send, reader, featureAllowed, readFields, apiInOperation, apiField,
     on, runAutofill, fieldByKey, adapterContext, fetchPdf, fillEntry, waitForQuietForm, fillRevealedFields, isFilled,
-    isModelAnswerable, askModel, refillLostValues, trackFilledJob, showFillResult, autoReport, pageSignature,
-    prefs, formFingerprint, clickLikeAPerson, sleep,
+    isModelAnswerable, askModel, applyModelAnswers, refillLostValues, settleForm, settleSaves, trackFilledJob, showFillResult, autoReport, pageSignature,
+    prefs, formFingerprint, clickLikeAPerson, sleep, timing,
+    knownResume: () => applicationContext.current?.resume || null,
   });
 
   const submissionTracker = createSubmissionTracker({
