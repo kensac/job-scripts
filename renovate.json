@@ -33,6 +33,18 @@
       "addLabels": ["ready-to-merge"]
     },
     {
+      "description": "The OpenTelemetry SDK and its contrib instrumentation release together and pin one opentelemetry-semantic-conventions between them, so they move in one pull request of their own or uv.lock cannot resolve",
+      "matchDatasources": ["pypi"],
+      "matchPackageNames": ["opentelemetry-**"],
+      "groupName": "opentelemetry (python)"
+    },
+    {
+      "description": "Every contrib release is a beta (0.67b1). With ignoreUnstable on, Renovate moves a beta only within its own major.minor.patch, so it never offered 0.67b1 from 0.66b3 and the SDK went ahead alone",
+      "matchDatasources": ["pypi"],
+      "matchPackageNames": ["opentelemetry-instrumentation**"],
+      "ignoreUnstable": false
+    },
+    {
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pin"],
       "groupName": "GitHub Actions",
