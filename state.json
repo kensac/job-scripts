@@ -1,9 +1,19 @@
 {
   "batches": [],
-  "dashboard_digest": "00e5503976ab288a",
-  "dashboard_times_digest": "a8a2739267c8405a",
-  "dashboard_written_at": "2026-12-09T19:17:52+00:00",
-  "entries": {},
+  "dashboard_digest": "381c1ef5afb4e556",
+  "dashboard_times_digest": "3c9074b5966c5a1c",
+  "dashboard_written_at": "2026-12-09T23:10:51+00:00",
+  "entries": {
+    "2279": {
+      "batch_limit": null,
+      "comment_id": 7568941729,
+      "enqueued_at": "2026-12-09T23:10:51+00:00",
+      "head": "37d1c542894a189c2a87965d28885c16f936b3af",
+      "pr": 2279,
+      "priority": 0,
+      "status_digest": "0e7f39cdd189ec14"
+    }
+  },
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
