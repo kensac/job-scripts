@@ -14,7 +14,7 @@ import pytest
 from core import catalog
 from tests.factories import f as f
 
-_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
+_SRC = pathlib.Path(__file__).absolute().parent.parent / "src"
 _OWNERS = {
     _SRC / "core" / "catalog" / "jobs.py",
     _SRC / "core" / "catalog" / "observations.py",

@@ -28,7 +28,7 @@ import psycopg
 import pytest
 from cryptography.fernet import Fernet
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).absolute().parents[1]
 SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
@@ -43,16 +43,17 @@ os.environ.setdefault("JOBTRACKER_INTERNAL_GROUPS", "internal-testers")
 from core.disposable_db import require_disposable_dsn  # noqa: E402
 from tests import database_bootstrap  # noqa: E402
 
-# gw0, gw1 ... under xdist; unset in a serial run. A scratch server is already
-# one per process, so only a shared TEST_DATABASE_URL needs splitting.
-_XDIST_WORKER = os.environ.get("PYTEST_XDIST_WORKER")
+# An xdist worker or a Bazel test target; None in a serial run. A scratch
+# server is already one per process, so only a shared TEST_DATABASE_URL needs
+# splitting.
+_WORKER = database_bootstrap.parallel_worker()
 
 if os.environ.get("TEST_DATABASE_URL"):
     # The per-test reset empties tables, so validate before opening the pool.
     _dsn = os.environ["TEST_DATABASE_URL"]
     require_disposable_dsn(_dsn)
     os.environ["DATABASE_URL"] = (
-        database_bootstrap.worker_database(_dsn, _XDIST_WORKER) if _XDIST_WORKER else _dsn
+        database_bootstrap.worker_database(_dsn, _WORKER) if _WORKER else _dsn
     )
 else:
     os.environ["DATABASE_URL"] = database_bootstrap.start_scratch_postgres()

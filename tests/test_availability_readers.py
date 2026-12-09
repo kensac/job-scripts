@@ -12,7 +12,7 @@ from __future__ import annotations
 import pathlib
 import re
 
-_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
+_SRC = pathlib.Path(__file__).absolute().parent.parent / "src"
 _READ = re.compile(r"\bj\.active\b")
 
 # Files that read the feed's own flag on purpose.

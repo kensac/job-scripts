@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from api import db, versioning
 from api.app import app
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).absolute().parent.parent
 
 
 def _refuse(*_args, **_kwargs):

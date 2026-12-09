@@ -14,7 +14,7 @@ import re
 from api import db, source_selection
 from tests.factories import f as f
 
-_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
+_SRC = pathlib.Path(__file__).absolute().parent.parent / "src"
 _OWNER = _SRC / "api" / "source_selection.py"
 _STORE = _SRC / "core" / "store.py"
 

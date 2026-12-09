@@ -1,0 +1,6 @@
+# Read by rules_js (MODULE.bazel), which runs no package's install script
+# unless it is allowed here. npm ignores this file. None is needed: each
+# native binary arrives as a platform package instead.
+allowBuilds:
+  esbuild: false
+  fsevents: false

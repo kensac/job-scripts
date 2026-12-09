@@ -138,7 +138,7 @@ def test_seeded_defaults_name_the_configured_admin_groups():
         env={
             **os.environ,
             "JOBTRACKER_ADMIN_GROUPS": "staff,ops",
-            "PYTHONPATH": str(Path(__file__).resolve().parent.parent / "src"),
+            "PYTHONPATH": str(Path(__file__).absolute().parent.parent / "src"),
         },
         capture_output=True,
         text=True,

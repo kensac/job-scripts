@@ -17,8 +17,8 @@ import re
 
 from api import problem
 
-_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
-_OPENAPI = pathlib.Path(__file__).resolve().parent.parent / "openapi.json"
+_SRC = pathlib.Path(__file__).absolute().parent.parent / "src"
+_OPENAPI = pathlib.Path(__file__).absolute().parent.parent / "openapi.json"
 
 # A 500 is a bug, not a refusal. It has no code a client can act on and
 # declaring one would invite a client to handle it as an outcome.

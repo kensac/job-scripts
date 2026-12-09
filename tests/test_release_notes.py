@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 _spec = importlib.util.spec_from_file_location(
-    "release_notes", Path(__file__).resolve().parents[1] / "tools" / "release_notes.py"
+    "release_notes", Path(__file__).absolute().parents[1] / "tools" / "release_notes.py"
 )
 assert _spec and _spec.loader
 release_notes = importlib.util.module_from_spec(_spec)

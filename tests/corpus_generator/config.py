@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-PROFILE_PATH = Path(__file__).resolve().parent.parent / "production_profile.json"
+PROFILE_PATH = Path(__file__).absolute().parent.parent / "production_profile.json"
 
 # Jobs is the anchor: every other table is scaled by the ratio production has
 # to it, so the corpus keeps production's proportions. 2000 clears the >1000

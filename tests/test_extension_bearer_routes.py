@@ -20,7 +20,7 @@ from api.accounts import access_tokens
 from tests.client_support import client as client
 from tests.factories import f as f
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).absolute().parents[1]
 EXTENSION = ROOT / "extension"
 SKIPPED_DIRS = {"node_modules", "tests", ".output", ".wxt"}
 # The same literal extension/tests/api-routes.test.ts finds: a quoted or
