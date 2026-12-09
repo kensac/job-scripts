@@ -65,7 +65,7 @@ jobs:
         run: |
           uv run --frozen python -m tools.bazel_targets
           if ! git diff --quiet -- '*BUILD.bazel'; then
-            git diff --stat -- '*BUILD.bazel'
+            git diff -- '*BUILD.bazel'
             echo "::warning::BUILD files are stale: run uv run --frozen python -m tools.bazel_targets"
           fi
       # The disk cache main's last run left. Saved only from main, so a pull
