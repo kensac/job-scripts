@@ -9063,6 +9063,40 @@ py_test(
 )
 
 py_test(
+    name = "test_payload_compression",
+    srcs = ["test_payload_compression.py"],
+    args = ["tests/test_payload_compression.py"],
+    data = ["//:pyproject.toml"],
+    imports = [".."],
+    main_module = "tests.pytest_main",
+    tags = [
+        "requires-network",
+        "requires-postgres",
+    ],
+    deps = [
+        ":__init__",
+        ":conftest",
+        ":payload_store_support",
+        ":pytest_main",
+        "//src:api",
+        "//src:api.apply",
+        "//src:api.payload_moves",
+        "//src:api.worker_lifecycle",
+        "//src:api.worker_lifecycle.scheduling",
+        "//src:core",
+        "//src:core.page_fetches",
+        "//src:core.payloads",
+        "//src:core.payloads.backends",
+        "//src:core.payloads.collection",
+        "//src:core.payloads.compression",
+        "//src:core.payloads.objects",
+        "//src:tasks",
+        "@py_deps//pytest",
+        "@py_deps//pytest_asyncio",
+    ],
+)
+
+py_test(
     name = "test_payload_moves",
     srcs = ["test_payload_moves.py"],
     args = ["tests/test_payload_moves.py"],
@@ -11209,7 +11243,7 @@ py_test(
         "//src:tasks",
         "@py_deps//fastapi",
         "@py_deps//opentelemetry_api",
-        "@py_deps//opentelemetry_instrumentation_dbapi",
+        "@py_deps//opentelemetry_instrumentation",
         "@py_deps//opentelemetry_sdk",
         "@py_deps//pytest",
         "@py_deps//pytest_asyncio",

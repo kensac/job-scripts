@@ -1702,6 +1702,7 @@ py_library(
         ":api.apply",
         ":core.payloads",
         ":core.payloads.backends",
+        ":core.payloads.objects",
         ":core.payloads.stores",
         ":core.pool",
     ],
@@ -3928,8 +3929,8 @@ py_library(
         "@py_deps//opentelemetry_api",
         "@py_deps//opentelemetry_exporter_otlp_proto_http",
         "@py_deps//opentelemetry_instrumentation",
-        "@py_deps//opentelemetry_instrumentation_dbapi",
         "@py_deps//opentelemetry_instrumentation_fastapi",
+        "@py_deps//opentelemetry_instrumentation_logging",
         "@py_deps//opentelemetry_instrumentation_requests",
         "@py_deps//opentelemetry_instrumentation_threading",
         "@py_deps//opentelemetry_sdk",
@@ -5234,6 +5235,19 @@ py_library(
 )
 
 py_library(
+    name = "core.payloads.compression",
+    srcs = ["core/payloads/compression.py"],
+    imports = ["."],
+    deps = [
+        ":core.payloads",
+        ":core.payloads.backends",
+        ":core.payloads.collection",
+        ":core.payloads.objects",
+        ":core.pool",
+    ],
+)
+
+py_library(
     name = "core.payloads.listings",
     srcs = ["core/payloads/listings.py"],
     imports = ["."],
@@ -5524,13 +5538,13 @@ py_library(
 # tasks.mail.imap_sync, tasks.mail.matching, tasks.mail.matching.derived,
 # tasks.mail.matching.handler, tasks.mail.matching.sweep, tasks.mail.pointers,
 # tasks.mail.sync, tasks.managed_boards, tasks.page_text_judging,
-# tasks.payload_collection, tasks.rescrape, tasks.resume_uploads,
-# tasks.runtime, tasks.runtime.batching, tasks.runtime.lifecycle,
-# tasks.runtime.limits, tasks.taste, tasks.tech_scope, tasks.uploads,
-# tasks.verification, tasks.verification.near_copies,
-# tasks.verification.new_postings, tasks.verification.questions,
-# tasks.verification.reverification, tasks.verification.selection,
-# tasks.verify.
+# tasks.payload_collection, tasks.payload_compression, tasks.rescrape,
+# tasks.resume_uploads, tasks.runtime, tasks.runtime.batching,
+# tasks.runtime.lifecycle, tasks.runtime.limits, tasks.taste,
+# tasks.tech_scope, tasks.uploads, tasks.verification,
+# tasks.verification.near_copies, tasks.verification.new_postings,
+# tasks.verification.questions, tasks.verification.reverification,
+# tasks.verification.selection, tasks.verify.
 py_library(
     name = "tasks",
     srcs = [
@@ -5578,6 +5592,7 @@ py_library(
         "tasks/managed_boards.py",
         "tasks/page_text_judging.py",
         "tasks/payload_collection.py",
+        "tasks/payload_compression.py",
         "tasks/rescrape.py",
         "tasks/resume_uploads.py",
         "tasks/runtime/__init__.py",
@@ -5678,6 +5693,7 @@ py_library(
         ":core.payloads",
         ":core.payloads.blob_parts",
         ":core.payloads.collection",
+        ":core.payloads.compression",
         ":core.payloads.listings",
         ":core.payloads.objects",
         ":core.pool",
@@ -5908,6 +5924,11 @@ alias(
 
 alias(
     name = "tasks.payload_collection",
+    actual = ":tasks",
+)
+
+alias(
+    name = "tasks.payload_compression",
     actual = ":tasks",
 )
 
