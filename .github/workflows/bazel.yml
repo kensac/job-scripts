@@ -107,7 +107,12 @@ jobs:
           git checkout -- '*BUILD.bazel'
           # Manual targets are left out, as `bazel test //...` leaves them out.
           query='tests(//...) except attr(tags, manual, //...)'
-          "$RUNNER_TEMP/td" -targets "$query" "$BASE" > affected.txt
+          if git cat-file -e "$BASE:MODULE.bazel" 2>/dev/null; then
+            "$RUNNER_TEMP/td" -targets "$query" "$BASE" > affected.txt
+          else
+            # A base without Bazel has no graph to compare with: everything.
+            bazel query "$query" > affected.txt
+          fi
           uv run --frozen python -m tools.bazel_targets
           total=$(bazel query "$query" 2>/dev/null | wc -l)
           {
