@@ -14,7 +14,13 @@ from api import db
 from api.worker_lifecycle import scheduling
 from core.payloads import collection
 from core.payloads.collection import REFERENCES, collect
-from core.payloads.objects import PayloadStore, PayloadUnavailable, payload_digest, put_values
+from core.payloads.objects import (
+    PayloadStore,
+    PayloadUnavailable,
+    claim,
+    payload_digest,
+    put_values,
+)
 from tasks import payload_collection
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
@@ -73,11 +79,29 @@ def _bundle(store: PayloadStore, *values) -> tuple[str, int]:
     return digest.hex(), size
 
 
-def _name_in_batch_objects(store: PayloadStore, digest: str, size: int) -> None:
+def _listing_naming(digest: str, size: int, value: str, url: str = "https://a.test/1") -> None:
+    """A stored listing whose description is `value`, held as a member of
+    bundle `digest`, as a pull leaves it."""
+    from core.catalog.listings import title_pattern_id
+
     db.execute(
-        "INSERT INTO batch_objects (bucket, key, sha256, size, version) VALUES (%s, %s, %s, %s, 3)",
-        (store.bucket, _v3(digest), digest, size),
+        "INSERT INTO listings (url, source, pattern_id, description, description_sha256, "
+        "description_object, description_object_size) VALUES (%s, 'acme', %s, '', %s, %s, %s)",
+        (
+            url,
+            title_pattern_id(".*"),
+            bytes.fromhex(payload_digest(value)),
+            bytes.fromhex(digest),
+            size,
+        ),
     )
+
+
+def _reuse(value: str, url: str = "https://a.test/1") -> tuple[list, int]:
+    """What a pull listing `url` with `value` again would write."""
+    from core.payloads import listings
+
+    return listings.reference_columns([(url, value, {})])
 
 
 def test_an_unreferenced_object_is_deleted_by_the_run_after_the_one_that_marked_it(f, objects):
@@ -177,45 +201,61 @@ def test_uploading_a_marked_object_again_keeps_it(objects):
     assert store.get(store.put_verified(value)) == value
 
 
-def test_a_row_naming_a_marked_object_keeps_it(objects):
-    """A reference copied from another row, with no upload, is claimed by
-    the trigger on the table it is written to."""
+def test_a_pull_reusing_a_stored_reference_claims_it(f, objects):
+    """A pull that finds its value already held by the stored row names that
+    bundle again without uploading it. It claims the key first, which
+    removes a mark the collector made meanwhile."""
     store = objects
-    digest, size = _bundle(store, "a request")
-    listed = store.put_verified([{"url": "https://a.test/1"}])
-    _age(store)
-    _run(store)
-    assert set(_marks()) == {_v3(digest), listed.key}
-
-    _name_in_batch_objects(store, digest, size)
+    f.make_source("acme")
+    value = "a description the board still lists"
+    digest, size = _bundle(store, value)
+    _listing_naming(digest, size, value)
     db.execute(
-        "INSERT INTO tasks (kind, payload) VALUES ('run_managed_board_batch', %s)",
-        (db.jsonb({"jobs_ref": {"sha256": listed.sha256}}),),
+        "INSERT INTO payload_collection_marks (key, size, last_modified) VALUES (%s, %s, now())",
+        (_v3(digest), size),
     )
+    written = memory(store).written[_v3(digest)]
+    [columns], inline = _reuse(value)
+    assert inline == 0 and columns[2] == bytes.fromhex(digest)
+    assert memory(store).written[_v3(digest)] == written, "reused, not uploaded again"
     assert _marks() == {}
-    assert _run(store).deleted.objects == 0
-    assert {_v3(digest), listed.key} <= set(memory(store).stored)
 
 
-def test_an_object_being_deleted_cannot_be_named_or_uploaded(objects):
+def test_a_pull_whose_reused_object_is_being_deleted_uploads_it_afresh(f, objects):
+    store = objects
+    f.make_source("acme")
+    value = "a description whose bundle is being deleted"
+    digest, size = _bundle(store, value)
+    _listing_naming(digest, size, value)
+    db.execute(
+        "INSERT INTO payload_collection_marks (key, size, last_modified, deleting_since) "
+        "VALUES (%s, %s, now(), now())",
+        (_v3(digest), size),
+    )
+    # The state the race leaves: a stored row names a bundle the sweep has
+    # already taken. The reused key is refused, so the pull uploads the
+    # value again, in a bundle of this pull's own, and names that one.
+    [columns], inline = _reuse(value)
+    assert inline == 0 and columns[2] not in (None, bytes.fromhex(digest))
+    new = columns[2].hex()
+    assert store.get_digest_member(new, columns[3], payload_digest(value), {}) == value
+    with pytest.raises(PayloadUnavailable, match="being collected"):
+        claim([_v3(digest)])
+
+
+def test_an_object_being_deleted_cannot_be_uploaded_until_its_delete_is_done(objects):
     store = objects
     value = ["about to go"]
     ref = store.put_verified(value)
-    digest, size = _bundle(store, "a bundle about to go")
     _age(store)
     _run(store)
     # The sweep's state between moving a batch to deleting and its deletes.
     db.execute("UPDATE payload_collection_marks SET deleting_since = now()")
-
     with pytest.raises(PayloadUnavailable, match="being collected"):
         store.put_verified(value)
-    with pytest.raises(psycopg.errors.ObjectInUse):
-        _name_in_batch_objects(store, digest, size)
-    assert db.query_one("SELECT count(*) AS n FROM batch_objects")["n"] == 0
-    assert set(_marks()) == {ref.key, _v3(digest)}
-
-    # The next run finishes the deletes, after which the value uploads afresh.
-    assert _run(store).deleted.objects == 2
+    assert set(_marks()) == {ref.key}
+    # The next run finishes the delete, after which the value uploads afresh.
+    assert _run(store).deleted.objects == 1
     assert store.get(store.put_verified(value)) == value
 
 
@@ -316,10 +356,11 @@ def test_a_directory_store_lists_its_objects_with_when_they_were_written(tmp_pat
     assert abs(written - week_ago) < datetime.timedelta(seconds=1)
 
 
-def test_every_payload_column_and_every_claimed_table_is_covered():
+def test_every_payload_column_is_read_by_the_collector():
     """A new place a row names a payload object must be read by the
-    collector and claimed by a trigger, or the collector deletes what it
-    names. Column names are the convention every reference holder uses."""
+    collector, or the collector deletes what it names. Column names are the
+    convention every reference holder uses."""
+    tables = {t["tablename"] for t in db.query("SELECT tablename FROM pg_tables")}
     columns = {
         (r["table_name"], r["column_name"])
         for r in db.query(
@@ -327,23 +368,9 @@ def test_every_payload_column_and_every_claimed_table_is_covered():
             "WHERE table_schema = 'public' AND data_type = 'bytea' "
             "AND column_name LIKE '%\\_object'"
         )
-        if r["table_name"] in {t["tablename"] for t in db.query("SELECT tablename FROM pg_tables")}
+        if r["table_name"] in tables
     }
-    read = {(r.table, r.digest) for r in REFERENCES}
-    assert columns <= read
-    triggers = {
-        (r["table"], r["name"])
-        for r in db.query(
-            "SELECT tgrelid::regclass::text AS table, tgname AS name FROM pg_trigger "
-            "WHERE tgname LIKE 'payload_references_%'"
-        )
-    }
-    for reference in REFERENCES:
-        expected = {
-            (reference.table, "payload_references_insert"),
-            (reference.table, "payload_references_update"),
-        }
-        assert (expected <= triggers) == reference.claimed, reference.table
+    assert columns and columns <= {(r.table, r.digest) for r in REFERENCES}
 
 
 def test_collection_is_scheduled_daily_unless_off(set_config):

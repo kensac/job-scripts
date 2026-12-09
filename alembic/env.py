@@ -27,7 +27,11 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    engine = create_engine(_url())
+    from core.connection_settings import connect_kwargs
+
+    # The same keepalives as the application's pool, so a migration whose
+    # host vanished does not hold its locks for the kernel's two hours.
+    engine = create_engine(_url(), connect_args=connect_kwargs())
     with engine.connect() as connection:
         context.configure(
             connection=connection,

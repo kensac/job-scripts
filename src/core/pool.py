@@ -20,6 +20,8 @@ from psycopg import Connection
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
+from core.connection_settings import connect_kwargs
+
 # The process environment only, never .env. When this module loaded .env, every
 # local command that imported it (make api, make migrate, a tool's --help)
 # connected to production, because .env held production's DSN under this name.
@@ -50,7 +52,7 @@ pool = ConnectionPool(
     DATABASE_URL,
     min_size=1,
     max_size=MAX_SIZE,
-    kwargs={"row_factory": dict_row},
+    kwargs={"row_factory": dict_row, **connect_kwargs()},
     open=True,
 )
 atexit.register(pool.close)

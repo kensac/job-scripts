@@ -27,25 +27,29 @@ cannot lose its object:
    referenced, moves the rest to deleting in one short transaction, deletes
    their objects, then their marks.
 
-A writer never loses an object to a mark it could not see, because both ways
-a key comes to be referenced claim it first (payload_reference_claim, created
-by migration 5b1e7c9d2f40):
+A writer never loses an object to a mark it could not see, because it
+claims every key before a row names it (core.payloads.objects.claim, over
+payload_reference_claim from migration 5b1e7c9d2f40). A claim removes the
+key's mark, so the sweep leaves the object alone; a key whose mark is
+already deleting is refused, and the writer gets PayloadUnavailable, which
+every writer already treats as storage being down.
 
-- PayloadStore._put claims the key before it uploads. A claim removes the
-  key's mark, so the sweep leaves the object alone; a key whose mark is
-  already deleting refuses the claim, and the upload raises
-  PayloadUnavailable, which every writer already treats as storage being
-  down.
-- A trigger on every table in REFERENCES claims each key a written row
-  names, in the writer's own transaction. That covers a writer that reuses a
-  reference it read from another row without uploading
-  (core.payloads.listings.reference_columns). A key already deleting fails
-  the transaction, so no row names an object being deleted.
+- PayloadStore._put claims its key before every upload.
+- A writer that names an object it did not upload in the same call claims
+  it itself before its write: core.payloads.listings.reference_columns,
+  which reuses a reference read from a stored listing. No other writer
+  reuses one: page fetches, receipts, request bundles and task job lists
+  always upload what they name.
 
-What remains is a writer that read a reference outside its transaction, or
-uploaded, before the mark was made, and commits after the sweep read the
-references again. That window is at least `settle`, which is longer than any
-task runs.
+What remains is a writer that claimed before the mark was made and commits
+after the sweep read the references again. That window is at least
+`settle`, which is longer than any task runs; the arming horizon makes it
+exact for a transaction that was already open.
+
+There are no triggers. The first version of this had them on every
+reference table; the one on listings could not be created behind a long
+upsert and stopped a roll (migration 5b1e7c9d2f40), and the claims above
+cover every writer without a lock on any busy table.
 """
 
 from __future__ import annotations
@@ -74,20 +78,18 @@ _COLLECTABLE = re.compile(
 @dataclass(frozen=True)
 class Reference:
     """One place a row names a payload object: a digest expression over a
-    table, and the version of key it names. `claimed` says whether a trigger
-    claims the keys its rows write (migration 5b1e7c9d2f40)."""
+    table, and the version of key it names."""
 
     table: LiteralString
     digest: LiteralString
     version: int
     where: LiteralString
-    claimed: bool = True
 
 
 # Every reference to a payload object a row can hold. A new reference shape
-# is added here and claimed by a trigger in the same change;
-# tests/test_payload_collection.py holds every bytea `*_object` column and
-# every trigger to this list.
+# is added here, and its writer claims what it names, in the same change;
+# tests/test_payload_collection.py holds every bytea `*_object` column to
+# this list.
 REFERENCES: tuple[Reference, ...] = (
     Reference("listings", "description_object", 3, "description_object IS NOT NULL"),
     Reference("listings", "raw_object", 3, "raw_object IS NOT NULL"),
@@ -96,14 +98,12 @@ REFERENCES: tuple[Reference, ...] = (
     Reference("batch_objects", "decode(sha256, 'hex')", 3, "TRUE"),
     # A request row written before batch_objects names its bundle itself
     # (observability.md). None was left on production on 2026-12-09 and no
-    # writer makes one, so no trigger watches the shape; it is read here so
-    # an old row still holds its object.
+    # writer makes one; it is read here so an old row still holds its object.
     Reference(
         "batch_requests",
         "decode(snapshot_ref->>'sha256', 'hex')",
         3,
         "object_id IS NULL AND snapshot_ref ? 'sha256'",
-        claimed=False,
     ),
     # A frozen job list (api.task_jobs), a version 2 object.
     Reference("tasks", "decode(payload->'jobs_ref'->>'sha256', 'hex')", 2, "payload ? 'jobs_ref'"),

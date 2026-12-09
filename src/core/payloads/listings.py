@@ -25,6 +25,8 @@ from core.payloads.objects import (
     Link,
     PayloadStore,
     PayloadUnavailable,
+    bundle_key,
+    claim,
     encode_payload,
     payload_digest,
     put_values,
@@ -96,6 +98,15 @@ def reference_columns(
         (None if description == "" else _reference_digest(description), _reference_digest(raw))
         for _, description, raw in listed
     ]
+    # A reference reused from a stored row names an object this pull did not
+    # upload, so it is claimed before the upsert names it again: the row it
+    # came from may have dropped it since, leaving it to the collector. A
+    # key already being deleted is uploaded afresh instead.
+    reused = {d for pair in digests for d in pair if d is not None and d in links}
+    try:
+        claim(bundle_key(links[d][0].hex()) for d in reused)
+    except PayloadUnavailable:
+        links = {}
     missing = {
         digest: value
         for (_, description, raw), pair in zip(listed, digests, strict=True)

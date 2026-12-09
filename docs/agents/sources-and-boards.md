@@ -790,12 +790,17 @@ it.** `core.payloads.collection` lists the store once a day
 `REFERENCES` names and last written more than `payload_collection_grace_days`
 ago, and deletes it on a run at least `payload_collection_settle_hours`
 later if still nothing names it. A bundle stays while any row names any
-member. `uploads/v1/` is never touched. `PayloadStore._put` and a trigger on
-every table in `REFERENCES` call `payload_reference_claim`, which removes the
-key's mark, or refuses a key whose object is being deleted (an upload then
-raises `PayloadUnavailable`). A new column or payload key that names an
-object goes into `REFERENCES` and gets the trigger in the same change;
-`tests/test_payload_collection.py` fails otherwise. The module docstring
+member. `uploads/v1/` is never touched. A writer claims every key before a
+row names it (`core.payloads.objects.claim`, over `payload_reference_claim`),
+which removes the key's mark, or refuses a key whose object is being deleted
+with `PayloadUnavailable`. Every upload claims its key; a writer that names
+an object it did not upload in the same call claims it itself before its
+write, as `core.payloads.listings.reference_columns` does for a reference
+reused from a stored listing. A new column or payload key that names an
+object goes into `REFERENCES`, and its writer claims, in the same change;
+`tests/test_payload_collection.py` fails on a bytea `*_object` column the
+collector does not read. There are no triggers: one on listings could not be
+created behind a long upsert and stopped a roll on 2026-12-09. The module docstring
 holds the protocol and why no reference loses its object. By hand:
 `python -m tasks.payload_collection [--collect]`.
 
