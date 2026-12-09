@@ -26,12 +26,20 @@ def _feed(*jobs: bytes) -> bytes:
     return b'<?xml version="1.0" encoding="UTF-8"?><result>' + b"".join(jobs) + b"</result>"
 
 
-def _serve(monkeypatch, page: str, feed: bytes):
+class _Reply(BoardResponse):
+    def __init__(self, body, url: str):
+        super().__init__(body)
+        self.url = url
+
+
+def _serve(monkeypatch, page: str, feed: bytes, landed: str = _URL):
+    """GET answered with the careers page, which redirected to `landed`, or
+    the feed; every url asked recorded."""
     asked: list[str] = []
 
     def get(url, **kw):
         asked.append(url)
-        return BoardResponse(page if url == _URL else feed)
+        return _Reply(page, landed) if url == _URL else _Reply(feed, url)
 
     monkeypatch.setattr(boards._session, "get", get)
     return asked
@@ -72,10 +80,33 @@ def test_jobvite_board_with_no_openings_is_empty(monkeypatch):
 
 
 def test_jobvite_page_without_a_company_id_fails_the_pull(monkeypatch):
-    # An unknown slug lands on Jobvite's job seeker support page.
-    _serve(monkeypatch, "<html><title>Job Seeker Support</title></html>", _feed(_OTHER))
-    with pytest.raises(ValueError, match="company id"):
+    _serve(monkeypatch, "<html><title>Careers</title></html>", _feed(_OTHER))
+    with pytest.raises(ValueError, match="company id") as raised:
         boards.fetch_listings(_URL, "Nutanix")
+    assert not isinstance(raised.value, boards.BoardNotFound)
+
+
+def test_jobvite_slug_redirected_off_the_careers_host_is_board_not_found(monkeypatch):
+    """Point of Rental's slug on 2026-12-08: Jobvite redirects a slug it does
+    not know to its job seeker support page, which answers 200."""
+    support = "https://www.jobvite.com/support/job-seeker-support?invalid=1"
+    asked = _serve(monkeypatch, "<html><title>Job Seeker Support</title></html>", b"", support)
+    with pytest.raises(boards.BoardNotFound) as raised:
+        boards.fetch_listings(_URL, "Nutanix")
+    assert asked == [_URL]
+    assert boards.is_board_not_found(str(raised.value))
+    assert str(raised.value) == f"board not found: {_URL} redirected to {support}"
+
+
+def test_jobvite_feed_with_a_reference_to_no_character_is_read(monkeypatch):
+    """Nutanix's feed on 2026-12-08 carried `&#x2;` in one posting's text,
+    which XML 1.0 has no character for, and the parser refused the feed."""
+    posting = _OTHER.replace(
+        b"<description>", b"<description>Solution Architect Pre&#x2;sales, &#233;quipe "
+    )
+    _serve(monkeypatch, _PAGE, _feed(posting))
+    (only,) = boards.fetch_listings(_URL, "Nutanix")
+    assert "Solution Architect Presales, \u00e9quipe" in only.description
 
 
 def test_jobvite_reply_that_is_not_the_feed_fails_the_pull(monkeypatch):

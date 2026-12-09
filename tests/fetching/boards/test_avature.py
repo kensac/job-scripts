@@ -240,23 +240,35 @@ def test_an_avature_next_link_back_to_a_page_already_read_is_partial(monkeypatch
     assert [p.title for p in raised.value.postings] == ["Role 1", "Role 2"]
 
 
-def test_an_avature_walk_into_the_window_is_partial(monkeypatch):
-    """Koch states no count and answers 406 from offset 2,000; Siemens answers
-    an empty page there. Either way the rows past it are unseen."""
+@pytest.mark.parametrize(
+    "past_window",
+    [
+        # Koch from offset 2,000 (2026-10-05).
+        (406, "<html>406 Not Acceptable</html>"),
+        # Siemens at offset 2,004, the next link its page at 1,998 gave (2026-12-08).
+        (500, "<html>Internal Server Error</html>"),
+    ],
+)
+def test_an_avature_walk_into_the_window_is_partial(monkeypatch, past_window):
+    """A tenant with no count to check against answers an error past the
+    window. The walk stops at the window without asking for that page, and
+    the rows past it are unseen, not closed."""
     monkeypatch.setattr(board_avature, "_AVATURE_WINDOW", 2)
     search = "https://koch.avature.net/en_US/careers/SearchJobs"
+    status, text = past_window
 
     def koch(url):
         if "jobOffset=2" in url:
-            return _AvResp(url, "<html>406 Not Acceptable</html>", 406)
+            return _AvResp(url, text, status)
         following = f'<a class="paginationNextLink" href="{search}/?jobOffset=2"> Next </a>'
         body = "".join(_av_article(AV_KOCH, n) for n in (1, 2))
         return _AvResp(url, _av_page(body, following))
 
-    _av_serve(monkeypatch, koch)
+    asked = _av_serve(monkeypatch, koch)
     with pytest.raises(boards.PartialPull) as raised:
         boards.fetch_listings(search, "Koch")
     assert [p.locations for p in raised.value.postings] == [["Hanoi, Hanoi"]] * 2
+    assert asked == [search]
 
     # An empty page at the window ends the walk as the end of the list would.
     body = "".join(_av_article(AV_TWO_SIGMA, n) for n in (1, 2))

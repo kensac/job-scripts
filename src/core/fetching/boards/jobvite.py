@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 from core.fetching.ats import clean_html, join
 from core.fetching.boards.common import (
     Board,
+    BoardNotFound,
     paced_get,
     parse_board_xml,
     posting_from_listing,
@@ -59,6 +60,9 @@ def read_jobvite(url: str, company: str) -> list[JobPosting]:
     Nutanix on 2026-11-01 that was 392 rows and 270 ids, and the site's
     search listed the same 270 ids, as it listed MTA's 322.
 
+    A slug Jobvite does not know redirects off jobs.jobvite.com, which is
+    `BoardNotFound`.
+
     app.jobvite.com answered 429 after seven feeds read two seconds apart
     (2026-11-01). Every Jobvite listings URL is on jobs.jobvite.com, so the
     one pace key backs all of them off together.
@@ -68,6 +72,11 @@ def read_jobvite(url: str, company: str) -> list[JobPosting]:
         raise ValueError(f"not a Jobvite careers page: {url}")
     page = paced_get(url, headers={"Accept": "text/html"})
     page.raise_for_status()
+    if urlparse(page.url).netloc.lower() != JOBVITE_HOST:
+        # A slug Jobvite does not know redirects to its job seeker support
+        # page, www.jobvite.com/support/job-seeker-support?invalid=1: Point of
+        # Rental's, which had pulled until 2026-12-01 (2026-12-08).
+        raise BoardNotFound(page, f"{url} redirected to {page.url}")
     company_id = _JOBVITE_COMPANY_ID.search(page.text)
     if not company_id:
         raise ValueError(f"no Jobvite company id on {url}")

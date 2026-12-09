@@ -37,12 +37,10 @@ def read_avature(url: str, company: str) -> list[JobPosting]:
     seen: dict[str, JobPosting] = {}
     stated: int | None = None
     incomplete = False
+    read = 0
     page_url: str | None = url
     while page_url:
         resp = paced_get(page_url)
-        if resp.status_code == 406 and seen:
-            # Past the window (below); the rest are unseen, not closed.
-            raise PartialPull(list(seen.values()))
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
         if not seen:
@@ -57,9 +55,15 @@ def read_avature(url: str, company: str) -> list[JobPosting]:
         # evidence of a closure.
         incomplete |= len(fresh) < len(articles)
         seen.update((p.url, p) for p in fresh)
+        read += len(articles)
         # The class is on the anchor at most tenants and on its <li> at Siemens.
         following = soup.select_one("a.paginationNextLink[href], .paginationNextLink a[href]")
-        page_url = urljoin(resp.url, str(following["href"])) if fresh and following else None
+        # The page past the window is never asked for (below): the tenant's
+        # own next link points there, and what it answers is not a page.
+        within = read < _AVATURE_WINDOW
+        page_url = (
+            urljoin(resp.url, str(following["href"])) if fresh and following and within else None
+        )
     postings = list(seen.values())
     if (
         incomplete
@@ -72,8 +76,11 @@ def read_avature(url: str, company: str) -> list[JobPosting]:
 
 # A search serves no row past offset 2,000. Measured 2026-10-05: Koch answers
 # 406 from offset 2,000 on, and Siemens, which states only "999+ results",
-# answers an empty page from 2,001. A walk that long with no count to check
-# it against cannot tell the end of the list from the end of the window.
+# answers an empty page from 2,001; on 2026-12-08 Siemens answered 500 at
+# offset 2,004, the next link of its page at 1,998, and failed every pull.
+# So the walk stops once it has read 2,000 rows rather than asking past
+# them, and a walk that long with no count to check it against cannot tell
+# the end of the list from the end of the window.
 _AVATURE_WINDOW = 2000
 
 _AVATURE_RESULT = "article.article--result, table.table--jobs tbody tr"

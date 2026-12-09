@@ -20,10 +20,12 @@ from core.fetching.posting import JobPosting
 # each posting a page under it.
 JOIN_HOST = "join.com"
 JOIN_COMPANIES = "companies"
-# The company page carries its postings in the Next.js page data, five to a
-# page, with the page count and total; `?page=` walks the rest (Lightly,
-# six postings on two pages, 2026-11-28).
-_JOIN_DATA = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.DOTALL)
+# The company page carries its postings in its page data, five to a page,
+# with the page count and total; `?page=` walks the rest (Lightly, six
+# postings on two pages, 2026-11-28). The data was Next.js `__NEXT_DATA__`
+# until JOIN moved the page to islands, whose data is the
+# `island-page-data` script with the same `pageData` (2026-12-08).
+_JOIN_DATA = re.compile(r'<script[^>]*\bid="island-page-data"[^>]*>(.*?)</script>', re.DOTALL)
 # A posting open anywhere: JOIN's `workplaceType` on a remote posting.
 _JOIN_REMOTE = "REMOTE"
 
@@ -46,7 +48,7 @@ def _join_page(url: str, page: int) -> dict:
     found = _JOIN_DATA.search(resp.text)
     if not found:
         raise ValueError(f"not a JOIN company page: {url}")
-    jobs = json.loads(found.group(1))["props"]["pageProps"]["pageData"]["jobs"]
+    jobs = json.loads(found.group(1))["pageData"]["jobs"]
     if not isinstance(jobs.get("items"), list):
         raise ValueError(f"no postings on the JOIN company page: {url}")
     return jobs
