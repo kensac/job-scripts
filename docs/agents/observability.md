@@ -1555,10 +1555,37 @@ unconfigured or failing is the refusal `STORAGE_UNAVAILABLE` (503 from the
 run route): no task is queued and nothing is paid, and the scheduler tries
 again next cycle. Objects are content-addressed and never deleted; candidate
 lists rarely repeat across runs, so each run adds its list to the bucket.
-A verified object (`PayloadStore.put_verified`) is version 2 uncompressed
-JSON, and the reader verifies the canonical JSON byte size and SHA-256.
-Version 1 (gzip) is not read and none remain. Do not write another format
-beside it without a reader for it first.
+A verified object (`PayloadStore.put_verified`) is version 2: its reference
+names the canonical JSON's byte size and SHA-256, and the object is stored
+as that JSON or compressed (sources-and-boards.md says how a reader tells).
+Version 1 (gzip, encoding in the reference) is not read and none remain. Do
+not write another stored form without a reader for it on every host first.
+
+**Payload compression is rolled out in this order.** A host from before
+compressed objects refuses one as corrupt (`PayloadUnavailable`, the task
+takes the payload recovery path), so nothing is compressed until every host
+reads it:
+
+1. Roll the release that reads both forms to every host, with
+   `payload_compression_mode` at its default, `off`. Nothing changes.
+2. Set `payload_compression_mode` to `migrate` (`write` only compresses new
+   objects). Uploads store the zstd frame, and each cycle schedules one
+   `compress_payloads` run, which rewrites up to 10,000 objects or 4 GB of
+   JSON (`core.payloads.compression.RUN_OBJECTS`, `RUN_BYTES`) at their own
+   keys. A rewrite is a put that replaces an object with a smaller one, which
+   Garage admits at the quota, so this needs no free space and frees each
+   object's difference as it goes; with the bucket full, uploads succeed again
+   after the first run's first objects.
+3. Watch the task's progress label (rewritten, already compressed, left) and
+   `jobtracker_payload_compression_{objects,bytes}_total`. A run that finds
+   nothing left reports `finished`, and the next waits a day. Then set the
+   mode to `write`.
+4. `payload_collection_mode` is independent: collection deletes unreferenced
+   objects in either form, and the rewrite claims each key, so neither
+   deletes what the other rewrites.
+
+Turning the mode back to `off` changes no stored object; every host still
+reads both forms.
 
 **A filter run writes each batch chunk's list the same way.** `_run_filters`
 uploads every batch unit's list with `put_verified` outside any transaction,

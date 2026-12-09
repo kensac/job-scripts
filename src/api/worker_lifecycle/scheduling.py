@@ -248,6 +248,21 @@ def _schedule_storage_upkeep(cycle: str) -> None:
     ):
         day = cycle[:10]
         enqueue("collect_payloads", {"cycle": day}, dedupe_key=f"collect-payloads:{day}")
+    # Payload objects still stored as plain JSON, compressed in place
+    # (tasks.payload_compression), a bounded run a cycle while the mode is
+    # migrate. Once a run finds none left, the next waits a day: a run with
+    # nothing to do still lists the store and reads every reference.
+    if (
+        db.get_config("payload_compression_mode") == "migrate"
+        and not _task_in_flight("compress_payloads")
+        and db.query_one(
+            "SELECT 1 FROM tasks WHERE kind = 'compress_payloads' AND status = 'done' "
+            "AND finished_at > now() - interval '1 day' "
+            "AND (progress->>'finished')::boolean LIMIT 1"
+        )
+        is None
+    ):
+        enqueue("compress_payloads", {"cycle": cycle}, dedupe_key=f"compress-payloads:{cycle}")
     # Account deletions that a crash, an older worker or an unreachable
     # store or provider left unfinished, taken up again each cycle
     # (tasks.account_deletion). The partial index makes the check a probe of

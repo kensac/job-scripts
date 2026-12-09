@@ -78,10 +78,13 @@ _COLLECTABLE = re.compile(
 @dataclass(frozen=True)
 class Reference:
     """One place a row names a payload object: a digest expression over a
-    table, and the version of key it names."""
+    table, the size of the canonical JSON it names, and the version of key it
+    names. Compression (core.payloads.compression) walks the same list, so
+    the objects it rewrites are the ones collection keeps."""
 
     table: LiteralString
     digest: LiteralString
+    size: LiteralString
     version: int
     where: LiteralString
 
@@ -91,22 +94,43 @@ class Reference:
 # tests/test_payload_collection.py holds every bytea `*_object` column to
 # this list.
 REFERENCES: tuple[Reference, ...] = (
-    Reference("listings", "description_object", 3, "description_object IS NOT NULL"),
-    Reference("listings", "raw_object", 3, "raw_object IS NOT NULL"),
-    Reference("page_fetches", "content_object", 3, "content_object IS NOT NULL"),
-    Reference("batch_result_receipts", "response_object", 3, "response_object IS NOT NULL"),
-    Reference("batch_objects", "decode(sha256, 'hex')", 3, "TRUE"),
+    Reference(
+        "listings",
+        "description_object",
+        "description_object_size",
+        3,
+        "description_object IS NOT NULL",
+    ),
+    Reference("listings", "raw_object", "raw_object_size", 3, "raw_object IS NOT NULL"),
+    Reference(
+        "page_fetches", "content_object", "content_object_size", 3, "content_object IS NOT NULL"
+    ),
+    Reference(
+        "batch_result_receipts",
+        "response_object",
+        "response_object_size",
+        3,
+        "response_object IS NOT NULL",
+    ),
+    Reference("batch_objects", "decode(sha256, 'hex')", "size", 3, "TRUE"),
     # A request row written before batch_objects names its bundle itself
     # (observability.md). None was left on production on 2026-12-09 and no
     # writer makes one; it is read here so an old row still holds its object.
     Reference(
         "batch_requests",
         "decode(snapshot_ref->>'sha256', 'hex')",
+        "(snapshot_ref->>'size')::bigint",
         3,
         "object_id IS NULL AND snapshot_ref ? 'sha256'",
     ),
     # A frozen job list (api.task_jobs), a version 2 object.
-    Reference("tasks", "decode(payload->'jobs_ref'->>'sha256', 'hex')", 2, "payload ? 'jobs_ref'"),
+    Reference(
+        "tasks",
+        "decode(payload->'jobs_ref'->>'sha256', 'hex')",
+        "(payload->'jobs_ref'->>'size')::bigint",
+        2,
+        "payload ? 'jobs_ref'",
+    ),
 )
 
 _VERSION: dict[int, LiteralString] = {2: "2", 3: "3"}
@@ -176,6 +200,41 @@ def referenced() -> dict[int, set[bytes]]:
     with statement() as conn:
         for row in conn.execute(_REFERENCED):
             found[row["version"]].add(bytes(row["digest"]))
+    return found
+
+
+# The same references with the canonical size each row names, for
+# compression (core.payloads.compression), which needs a size to tell an
+# object stored as its JSON from one stored compressed without reading it.
+_REFERENCED_SIZES: LiteralString = " UNION ".join(
+    "SELECT "
+    + _VERSION[r.version]
+    + " AS version, "
+    + r.digest
+    + " AS digest, "
+    + r.size
+    + " AS size FROM "
+    + r.table
+    + " WHERE "
+    + r.where
+    for r in REFERENCES
+)
+
+
+def key_of(version: int, digest: bytes) -> str:
+    return f"payloads/v{version}/sha256/{digest.hex()}.json"
+
+
+def referenced_sizes() -> dict[str, int | None]:
+    """Every key a row names, with the size of the canonical JSON the rows
+    say it holds, or None where rows name it with different sizes (every
+    reader of such a row but one fails already; nothing here guesses which)."""
+    found: dict[str, int | None] = {}
+    with statement() as conn:
+        for row in conn.execute(_REFERENCED_SIZES):
+            key = key_of(row["version"], bytes(row["digest"]))
+            size = None if row["size"] is None else int(row["size"])
+            found[key] = size if found.get(key, size) == size else None
     return found
 
 
