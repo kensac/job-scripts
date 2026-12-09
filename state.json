@@ -1,34 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "abde9a91a180a68cebc4aaf5c00f6b4ccd56fa6f",
-      "branch": "merge-queue/batch-293",
-      "commits": {
-        "2273": "6e41fff1e352a653b8b99fb9667b805d4f1d9d6b"
-      },
-      "created_at": "2026-12-09T06:16:54+00:00",
-      "head": "6e41fff1e352a653b8b99fb9667b805d4f1d9d6b",
-      "id": 293,
-      "prs": [
-        2273
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "ee10ea374df0ca04",
-  "dashboard_times_digest": "66c85e544e43580c",
-  "dashboard_written_at": "2026-12-09T06:16:54+00:00",
-  "entries": {
-    "2273": {
-      "batch_limit": null,
-      "comment_id": 7541706227,
-      "enqueued_at": "2026-12-09T06:14:37+00:00",
-      "head": "e8abeace35130e2d5b78c1fd0183b1c5520e6230",
-      "pr": 2273,
-      "priority": 0,
-      "status_digest": "7e40b9325165ef0f"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "87beab1c0feb298e",
+  "dashboard_times_digest": "7e3f6091fefd8297",
+  "dashboard_written_at": "2026-12-09T06:19:09+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -145,6 +120,17 @@
       "queued_at": "2026-12-09T05:44:41+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Store payload objects compressed, and compress the ones already stored"
+    },
+    {
+      "at": "2026-12-09T06:19:09+00:00",
+      "author": "kensac",
+      "batch": 293,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2273,
+      "queued_at": "2026-12-09T06:14:37+00:00",
+      "tested_since": "2026-12-09T06:16:54+00:00",
+      "title": "Store payload objects compressed, and compress the ones already stored"
     }
   ],
   "landed": [
@@ -183,6 +169,10 @@
     {
       "head": "d5b133ca2c0a8a4327887bf568b1b5729a18bda9",
       "pr": 2274
+    },
+    {
+      "head": "e8abeace35130e2d5b78c1fd0183b1c5520e6230",
+      "pr": 2273
     }
   ],
   "next_batch": 294,
