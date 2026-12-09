@@ -1,34 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "84a4147fe60f3f943caef8e3b8dff4be9018fdd7",
-      "branch": "merge-queue/batch-287",
-      "commits": {
-        "2260": "0ef10135fd47571c5a8b580a96881e618c9f53d7"
-      },
-      "created_at": "2026-12-09T03:29:16+00:00",
-      "head": "0ef10135fd47571c5a8b580a96881e618c9f53d7",
-      "id": 287,
-      "prs": [
-        2260
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "73986ab4d643ab86",
-  "dashboard_times_digest": "1c503c347e0e6b0b",
-  "dashboard_written_at": "2026-12-09T03:29:16+00:00",
-  "entries": {
-    "2260": {
-      "batch_limit": null,
-      "comment_id": 7537964069,
-      "enqueued_at": "2026-12-09T03:29:16+00:00",
-      "head": "fbc85ac8d9fcd34a02ba50ad80292370c7c5a2ae",
-      "pr": 2260,
-      "priority": 0,
-      "status_digest": "562780a54ae3462d"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "5558d82107e5eb9a",
+  "dashboard_times_digest": "a97dd2fba2f9fc83",
+  "dashboard_written_at": "2026-12-09T03:31:30+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -83,6 +58,15 @@
       "kind": "landed",
       "pr": 2256,
       "queued_at": "2026-12-09T02:43:59+00:00"
+    },
+    {
+      "at": "2026-12-09T03:31:30+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2260,
+      "queued_at": "2026-12-09T03:29:16+00:00",
+      "reason": "its batch failed and it failed again when tested on its own",
+      "title": "Ease a refused address back with the clock, and slow a rated host once"
     }
   ],
   "landed": [
