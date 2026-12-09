@@ -235,18 +235,20 @@ CONFIG_KEYS: dict[str, ConfigKey] = {
         "host's boards are pulled as often as it allows. Posting reads are not counted "
         "here; they keep to the gap. A host not listed is limited only by its gap.",
     ),
-    # Each refusal doubles a host's gap for that address, up to this. 900 s
+    # Each refusal in a streak doubles the address's hold off the host, up
+    # to this (api.hosts.refused); the gap itself is slowed at most
+    # api.hosts.SLOWEST times and eases back within the hour. 900 s
     # held every Workday address at one refused pull per 15 minutes from
     # 2026-11-16 with no success between them; a host that refuses that far
     # apart should be probed about daily, not four times an hour.
     "host_pace_cap_seconds": ConfigKey(
-        label="Longest gap refusals can add",
+        label="Longest hold refusals can add",
         group="Board pulls",
         unit="seconds",
         section="Fetching",
         default=86400,
         value_type=PositiveInt,
-        help="Longest gap in seconds that refusals can push one address's pulls "
+        help="Longest hold in seconds that refusals can push one address's pulls "
         "from one host to. A refused host is retried at this interval at worst.",
     ),
     # Which engine fetches a posting page after the ATS resolvers decline.

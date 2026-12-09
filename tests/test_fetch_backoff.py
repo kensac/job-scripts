@@ -149,7 +149,9 @@ async def test_the_content_backfill_does_not_fetch_a_given_up_posting(monkeypatc
     monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
 
-    await content.handle_fetch_missing_content(f.make_task("fetch_missing_content"), {})
+    await content.handle_fetch_missing_content(
+        f.make_task("fetch_missing_content", status="running"), {}
+    )
 
     assert fetched == ["https://b.test/bf-new"]
 
@@ -176,7 +178,9 @@ async def test_the_content_backfill_reads_the_latest_closed_answer(monkeypatch, 
     monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
 
-    await content.handle_fetch_missing_content(f.make_task("fetch_missing_content"), {})
+    await content.handle_fetch_missing_content(
+        f.make_task("fetch_missing_content", status="running"), {}
+    )
 
     assert fetched == ["https://b.test/reopened"]
 
@@ -354,7 +358,12 @@ async def test_the_content_backfill_stores_a_listings_text_instead_of_the_page(m
     monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
 
-    await content.handle_fetch_missing_content(f.make_task("fetch_missing_content"), {})
+    # Running, as a claimed task is: the handler stops once its task is not
+    # (tasks.runtime.cancelled), and a pending one cancelled whichever read
+    # was still in flight when the other finished.
+    await content.handle_fetch_missing_content(
+        f.make_task("fetch_missing_content", status="running"), {}
+    )
 
     assert sorted(fetched) == ["https://b.test/bare", "https://b.test/teaser"]
     stored = db.query("SELECT url, method FROM page_fetches WHERE url = 'https://b.test/listed'")

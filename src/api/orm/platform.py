@@ -280,7 +280,14 @@ class HostBudget(Base):
 
     host: Mapped[str] = mapped_column(Text, primary_key=True)
     egress_group: Mapped[str] = mapped_column(Text, primary_key=True)
+    # The gap between takes as of the last take or refusal (api.hosts._GAP),
+    # kept for the admin views; slowdown and slowed_at are what set it.
     pace_seconds: Mapped[float] = mapped_column(Float, server_default=text("0"))
+    # How much slower than its configured pace the last refusal after an
+    # answer made this address, and when: it halves every
+    # api.hosts.RECOVERY_HALF_LIFE seconds after slowed_at, never under 1.
+    slowdown: Mapped[float] = mapped_column(Float, server_default=text("1"))
+    slowed_at: Mapped[datetime.datetime | None] = mapped_column()
     next_allowed_at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
     ok: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
     refused: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
