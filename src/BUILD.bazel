@@ -1256,6 +1256,7 @@ py_library(
         ":api.board.person_state",
         ":api.events",
         ":core",
+        ":core.connection_settings",
         ":core.pool",
         "@py_deps//psycopg",
         "@py_deps//starlette",
@@ -4261,6 +4262,13 @@ py_library(
 )
 
 py_library(
+    name = "core.connection_settings",
+    srcs = ["core/connection_settings.py"],
+    imports = ["."],
+    deps = [":core"],
+)
+
+py_library(
     name = "core.derivations",
     srcs = ["core/derivations/__init__.py"],
     imports = ["."],
@@ -5126,6 +5134,16 @@ py_library(
 )
 
 py_library(
+    name = "core.migration_locks",
+    srcs = ["core/migration_locks.py"],
+    imports = ["."],
+    deps = [
+        ":core",
+        "@py_deps//psycopg",
+    ],
+)
+
+py_library(
     name = "core.near_copy",
     srcs = ["core/near_copy.py"],
     imports = ["."],
@@ -5250,6 +5268,7 @@ py_library(
     imports = ["."],
     deps = [
         ":core",
+        ":core.connection_settings",
         "@py_deps//opentelemetry_instrumentation_psycopg",
         "@py_deps//psycopg",
         "@py_deps//psycopg_pool",

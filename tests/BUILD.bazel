@@ -8605,6 +8605,29 @@ py_test(
 )
 
 py_test(
+    name = "test_migration_locks",
+    srcs = ["test_migration_locks.py"],
+    args = ["tests/test_migration_locks.py"],
+    data = ["//:pyproject.toml"],
+    imports = [".."],
+    main_module = "tests.pytest_main",
+    tags = [
+        "requires-network",
+        "requires-postgres",
+    ],
+    deps = [
+        ":__init__",
+        ":conftest",
+        ":pytest_main",
+        "//src:core.migration_locks",
+        "@py_deps//alembic",
+        "@py_deps//psycopg",
+        "@py_deps//pytest",
+        "@py_deps//pytest_asyncio",
+    ],
+)
+
+py_test(
     name = "test_model_calls",
     srcs = ["test_model_calls.py"],
     args = ["tests/test_model_calls.py"],
@@ -9025,10 +9048,12 @@ py_test(
         "//src:api.worker_lifecycle",
         "//src:api.worker_lifecycle.scheduling",
         "//src:core",
+        "//src:core.catalog",
         "//src:core.page_fetches",
         "//src:core.payloads",
         "//src:core.payloads.backends",
         "//src:core.payloads.collection",
+        "//src:core.payloads.listings",
         "//src:core.payloads.objects",
         "//src:tasks",
         "@py_deps//psycopg",
