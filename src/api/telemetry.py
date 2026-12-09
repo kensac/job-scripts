@@ -300,10 +300,10 @@ def init(service: str = "jobtracker", instance: str | None = None) -> None:
         return
     host = os.environ.get("POSTHOG_HOST", DEFAULT_HOST).rstrip("/")
     from opentelemetry import trace
-    from opentelemetry.logs import set_logger_provider
     from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
     from opentelemetry.instrumentation.requests import RequestsInstrumentor
+    from opentelemetry.logs import set_logger_provider
     from opentelemetry.sdk.logs import LoggerProvider
     from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
     from opentelemetry.sdk.resources import Resource
