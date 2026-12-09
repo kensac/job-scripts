@@ -1,34 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "6e41fff1e352a653b8b99fb9667b805d4f1d9d6b",
-      "branch": "merge-queue/batch-294",
-      "commits": {
-        "2277": "0297cbc8ba4b87f06fbbb1e9b161d09128bb7072"
-      },
-      "created_at": "2026-12-09T16:15:11+00:00",
-      "head": "0297cbc8ba4b87f06fbbb1e9b161d09128bb7072",
-      "id": 294,
-      "prs": [
-        2277
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "60940c058683fcfb",
-  "dashboard_times_digest": "d0054a47ffd3452c",
-  "dashboard_written_at": "2026-12-09T16:15:11+00:00",
-  "entries": {
-    "2277": {
-      "batch_limit": null,
-      "comment_id": 7557662573,
-      "enqueued_at": "2026-12-09T16:12:27+00:00",
-      "head": "70d84525ab21ed53d634ee35e579cb898585b87b",
-      "pr": 2277,
-      "priority": 0,
-      "status_digest": "3de600ccb82c7842"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "00e5503976ab288a",
+  "dashboard_times_digest": "b0f2221a0f8e90ff",
+  "dashboard_written_at": "2026-12-09T16:17:28+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -156,6 +131,17 @@
       "queued_at": "2026-12-09T06:14:37+00:00",
       "tested_since": "2026-12-09T06:16:54+00:00",
       "title": "Store payload objects compressed, and compress the ones already stored"
+    },
+    {
+      "at": "2026-12-09T16:17:28+00:00",
+      "author": "renovate-hetzner",
+      "batch": 294,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2277,
+      "queued_at": "2026-12-09T16:12:27+00:00",
+      "tested_since": "2026-12-09T16:15:11+00:00",
+      "title": "Update dependency pypdf to v7.3.0"
     }
   ],
   "landed": [
@@ -198,6 +184,10 @@
     {
       "head": "e8abeace35130e2d5b78c1fd0183b1c5520e6230",
       "pr": 2273
+    },
+    {
+      "head": "70d84525ab21ed53d634ee35e579cb898585b87b",
+      "pr": 2277
     }
   ],
   "next_batch": 295,
