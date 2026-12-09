@@ -60,6 +60,7 @@ from starlette.types import Receive, Scope, Send
 from api import db, events, metrics
 from api.board.person_state import board_rows
 from core import pool
+from core.connection_settings import connect_kwargs
 
 logger = logging.getLogger(__name__)
 
@@ -443,7 +444,10 @@ class Listener:
 
     async def _session(self) -> None:
         async with await psycopg.AsyncConnection.connect(
-            self.url, autocommit=True, connect_timeout=int(HEARTBEAT_SECONDS)
+            self.url,
+            autocommit=True,
+            connect_timeout=int(HEARTBEAT_SECONDS),
+            **connect_kwargs(),
         ) as conn:
             await conn.execute(sql.SQL("LISTEN {}").format(sql.Identifier(events.CHANNEL)))
             self.hub.restart()

@@ -48,6 +48,29 @@ def payload_digest(value: Any) -> str:
     return hashlib.sha256(encode_payload(value)).hexdigest()
 
 
+def bundle_key(sha256: str) -> str:
+    return f"payloads/v3/sha256/{sha256}.json"
+
+
+def claim(keys: Iterable[str]) -> None:
+    """Keep the objects at `keys` from the collector (core.payloads.collection)
+    before a row names them: removes their marks, or raises
+    PayloadUnavailable for one already being deleted, which a writer treats
+    as storage being down. Every upload claims its key; a writer that names
+    an object it did not upload in this call (a reference read from another
+    row) claims it itself, before its write."""
+    wanted = sorted(set(keys))
+    if not wanted:
+        return
+    try:
+        with statement() as conn:
+            conn.execute("SELECT payload_reference_claim(%s::text[])", (wanted,))
+    except psycopg.errors.ObjectInUse as exc:
+        raise PayloadUnavailable("Payload object is being collected") from exc
+    except Exception as exc:
+        raise PayloadUnavailable("Payload object could not be claimed") from exc
+
+
 @dataclass(frozen=True)
 class PayloadRef:
     bucket: str
@@ -171,14 +194,8 @@ class PayloadStore:
 
     def _put(self, raw: bytes, key: str) -> None:
         # Claimed before the upload, so the collector cannot delete the
-        # object this writer is about to reference (core.payloads.collection).
-        try:
-            with statement() as conn:
-                conn.execute("SELECT payload_reference_claim(ARRAY[%s])", (key,))
-        except psycopg.errors.ObjectInUse as exc:
-            raise PayloadUnavailable("Payload object is being collected") from exc
-        except Exception as exc:
-            raise PayloadUnavailable("Payload object could not be claimed") from exc
+        # object this writer is about to reference.
+        claim([key])
         try:
             self.objects.put(key, raw, "application/json")
         except Exception as exc:

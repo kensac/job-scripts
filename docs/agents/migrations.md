@@ -52,6 +52,21 @@ hides a real conflict.
 **Re-parenting is safe only when nothing has applied the migration yet.** Once
 a host has recorded a revision, its parent cannot change.
 
+**A lock on a busy table is taken in short, retried attempts.** Every
+container migrates at start, so a statement that waits for a table lock
+(`ALTER TABLE`, `CREATE TRIGGER`, a plain index, a constraint) queues every
+later writer of the table behind it, and one that times out stops the roll:
+on 2026-12-09 a `CREATE TRIGGER` on listings waited on an orphaned upsert and
+the site was down for 21 minutes. A migration that locks a table in
+`core.migration_locks.HOT_TABLES` does it through `run_locked` inside
+`autocommit_block()`: one short transaction per table, each attempt under a
+2 s `lock_timeout`, retried with backoff for a bounded budget and logging
+who holds the table, then failing with their names. Its statements are
+idempotent, because an attempt is retried whole and a start that failed
+part way runs the migration again. Prefer a design that takes no lock on a
+busy table at all. `tests/test_migration_locks.py` fails on a new migration
+that locks one any other way.
+
 **An index on a large live table is built `CONCURRENTLY`.** A plain build
 holds SHARE on the table for the whole build, and on `tasks` every heartbeat
 and claim waits behind it. Build inside `op.get_context().autocommit_block()`,

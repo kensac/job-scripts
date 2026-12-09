@@ -1,27 +1,29 @@
-"""payload_collection_marks, and the claim every payload reference makes
+"""payload_collection_marks, and the claim a writer makes before naming a payload
 
 core.payloads.collection deletes payload objects no row names, two runs
 apart: a run marks what is unreferenced, a later run deletes what is still
 unreferenced. payload_reference_claim(keys) is how a writer keeps the object
-it is about to reference: it removes the keys' marks, and refuses (SQLSTATE
+it is about to name: it removes the keys' marks, and refuses (SQLSTATE
 55006, object_in_use) a key whose mark the collector has already moved to
-deleting. PayloadStore._put calls it before every upload, and the triggers
-here call it for every key a written row names, in the writer's transaction,
-so a reference copied from another row without an upload is claimed too.
+deleting. The application calls it (core.payloads.objects.claim) before
+every upload and before reusing a reference read from another row.
 
 The marks are locked in key order (COLLATE "C"), as the collector takes
 them, so two claims or a claim and the collector never wait on each other
 in a cycle. While no mark exists every claim is one probe of an empty table.
 
-Statement-level triggers with transition tables: one claim per statement,
-not per row. The tasks triggers are per row with a WHEN, so the payload of
-a task with no job list is never read. CREATE TRIGGER takes SHARE ROW
-EXCLUSIVE for a moment, so it runs under a lock_timeout.
+This revision first shipped with triggers on listings, page_fetches,
+batch_result_receipts, batch_objects and tasks. Its CREATE TRIGGER on
+listings queued behind an orphaned upsert on 2026-12-09, timed out, and no
+container of the roll could start; it never applied anywhere that kept it
+(production stayed at 60bcde04560f), so it is replaced in place rather than
+superseded. It now takes no lock on any existing table. A database that did
+apply the first version keeps triggers that call the same function, which
+is harmless; downgrade removes them.
 
-Additive: a new table, a function and triggers. An image older than this
-one uploads without claiming; the collector deletes nothing until
-payload_collection_mode is set to collect, which is for after every host
-runs this release.
+Additive: a new table and a function. An image older than this one uploads
+without claiming; the collector deletes nothing until payload_collection_mode
+is set to collect, which is for after every host runs this release.
 
 Revision ID: 5b1e7c9d2f40
 Revises: 60bcde04560f
@@ -34,14 +36,12 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
+from core.migration_locks import run_locked
+
 revision: str = "5b1e7c9d2f40"
 down_revision: str | None = "60bcde04560f"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
-
-
-def _v3(column: str) -> str:
-    return f"'payloads/v3/sha256/' || encode({column}, 'hex') || '.json'"
 
 
 _CLAIM = """
@@ -66,54 +66,6 @@ BEGIN
 END $$;
 """
 
-# The keys each table's rows name, as core.payloads.collection.REFERENCES
-# reads them. batch_requests is not claimed: no writer gives a request row
-# its own bundle reference any more (observability.md).
-_STATEMENT_TABLES = {
-    "listings": (
-        f"SELECT {_v3('o')} FROM new_rows, "
-        "LATERAL (VALUES (description_object), (raw_object)) v(o) WHERE o IS NOT NULL"
-    ),
-    "page_fetches": (
-        f"SELECT {_v3('content_object')} FROM new_rows WHERE content_object IS NOT NULL"
-    ),
-    "batch_result_receipts": (
-        f"SELECT {_v3('response_object')} FROM new_rows WHERE response_object IS NOT NULL"
-    ),
-    "batch_objects": "SELECT 'payloads/v3/sha256/' || sha256 || '.json' FROM new_rows",
-}
-
-
-def _statement_function(table: str, keys: str) -> str:
-    return f"""
-CREATE OR REPLACE FUNCTION payload_references_{table}() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM payload_collection_marks) THEN
-    PERFORM payload_reference_claim(ARRAY({keys}));
-  END IF;
-  RETURN NULL;
-END $$;
-"""
-
-
-_TASKS = """
-CREATE OR REPLACE FUNCTION payload_references_tasks() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  PERFORM payload_reference_claim(
-    ARRAY['payloads/v2/sha256/' || (NEW.payload->'jobs_ref'->>'sha256') || '.json']);
-  RETURN NULL;
-END $$;
-CREATE TRIGGER payload_references_insert AFTER INSERT ON tasks
-  FOR EACH ROW WHEN (NEW.payload ? 'jobs_ref')
-  EXECUTE FUNCTION payload_references_tasks();
-CREATE TRIGGER payload_references_update AFTER UPDATE OF payload ON tasks
-  FOR EACH ROW WHEN (NEW.payload ? 'jobs_ref'
-    AND NEW.payload->'jobs_ref' IS DISTINCT FROM OLD.payload->'jobs_ref')
-  EXECUTE FUNCTION payload_references_tasks();
-"""
-
 
 def upgrade() -> None:
     op.create_table(
@@ -131,28 +83,32 @@ def upgrade() -> None:
         sa.Column("deleting_since", postgresql.TIMESTAMP(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("key"),
     )
-    op.execute("SET LOCAL lock_timeout = '10s'")
     op.execute(_CLAIM)
-    for table, keys in _STATEMENT_TABLES.items():
-        op.execute(_statement_function(table, keys))
-        op.execute(
-            f"CREATE TRIGGER payload_references_insert AFTER INSERT ON {table} "
-            "REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT "
-            f"EXECUTE FUNCTION payload_references_{table}()"
-        )
-        op.execute(
-            f"CREATE TRIGGER payload_references_update AFTER UPDATE ON {table} "
-            "REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT "
-            f"EXECUTE FUNCTION payload_references_{table}()"
-        )
-    op.execute(_TASKS)
+
+
+# The first version's triggers, on a database that applied it.
+_FIRST_VERSION_TABLES = (
+    "listings",
+    "page_fetches",
+    "batch_result_receipts",
+    "batch_objects",
+    "tasks",
+)
 
 
 def downgrade() -> None:
-    op.execute("SET LOCAL lock_timeout = '10s'")
-    for table in (*_STATEMENT_TABLES, "tasks"):
-        for event in ("insert", "update"):
-            op.execute(f"DROP TRIGGER IF EXISTS payload_references_{event} ON {table}")
+    with op.get_context().autocommit_block():
+        conn = op.get_bind().connection.driver_connection
+        for table in _FIRST_VERSION_TABLES:
+            run_locked(
+                conn,
+                [
+                    f"DROP TRIGGER IF EXISTS payload_references_insert ON {table}",
+                    f"DROP TRIGGER IF EXISTS payload_references_update ON {table}",
+                ],
+                tables=[table],
+            )
+    for table in _FIRST_VERSION_TABLES:
         op.execute(f"DROP FUNCTION IF EXISTS payload_references_{table}()")
     op.execute("DROP FUNCTION IF EXISTS payload_reference_claim(text[])")
     op.drop_table("payload_collection_marks")
