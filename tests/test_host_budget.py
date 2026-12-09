@@ -17,15 +17,27 @@ from tests.config_support import write_config
 
 @pytest.fixture(autouse=True)
 def _no_jitter(monkeypatch):
-    """Cooldowns at exactly what the streak sets; the jitter has its own test."""
+    """Cooldowns at exactly what the streak sets; the jitter has its own test.
+    The gap alone: a host's request rate spaces its pulls apart from it
+    (tests/test_host_request_rate.py)."""
     monkeypatch.setattr(hosts, "JITTER", 0.0)
+    write_config("host_requests_per_hour", {})
 
 
 def _budget(host, egress):
     return db.query_one(
-        "SELECT pace_seconds, next_allowed_at, ok, refused, refused_streak, held_until "
-        "FROM host_budget WHERE host = %s AND egress_group = %s",
+        "SELECT pace_seconds, next_allowed_at, ok, refused, refused_streak, held_until, "
+        "slowdown FROM host_budget WHERE host = %s AND egress_group = %s",
         (host, egress),
+    )
+
+
+def _clock_passes(host, egress, seconds):
+    """`seconds` go by since the address was last slowed, and its gap ends."""
+    db.execute(
+        "UPDATE host_budget SET slowed_at = slowed_at - make_interval(secs => %s), "
+        "next_allowed_at = now() - interval '1 second' WHERE host = %s AND egress_group = %s",
+        (seconds, host, egress),
     )
 
 
@@ -75,14 +87,17 @@ def test_a_slot_is_taken_once_per_gap_and_the_gap_learns():
     assert opens is not None and opens > datetime.datetime.now(datetime.UTC)
     # Another address has its own clock.
     assert hosts.take("apply.workable.com", "b") is None
-    # A refusal after an answer doubles the gap and holds the address off; a
-    # success narrows it, never below the floor.
+    # A refusal after an answer doubles the gap and holds the address off.
+    # Answers alone do not narrow it; the clock does, never below the floor.
     hosts.refused("apply.workable.com", "a")
     assert _budget("apply.workable.com", "a")["pace_seconds"] == 40
     for _ in range(30):
         hosts.succeeded("apply.workable.com", "a")
+    _clock_passes("apply.workable.com", "a", 2 * 3600)
+    assert hosts.take("apply.workable.com", "a") is None
     b = _budget("apply.workable.com", "a")
     assert b["pace_seconds"] == 20 and b["ok"] == 30 and b["refused"] == 1
+    assert _closed_for("apply.workable.com", "a") == pytest.approx(20, abs=2)
     # An unpaced host that gets refused starts at the minimum gap, capped.
     hosts.refused("api.ashbyhq.com", "a")
     assert _budget("api.ashbyhq.com", "a")["pace_seconds"] == hosts.REFUSED_MIN_SECONDS
@@ -114,27 +129,67 @@ def test_refusals_without_a_success_climb_to_the_cap_and_a_success_resets_them()
         hosts.refused("apply.workable.com", "a")
         expected = min(86400, hosts.REFUSED_MIN_SECONDS * 2 ** (n - 1))
         assert _closed_for("apply.workable.com", "a") == pytest.approx(expected, abs=5)
-    assert _budget("apply.workable.com", "a")["pace_seconds"] == 40
+    blocked = _budget("apply.workable.com", "a")
+    assert blocked["pace_seconds"] == 40 and blocked["slowdown"] == 2
+    assert blocked["refused_streak"] == 19 and hosts.blocked(blocked["ok"], blocked["refused"])
 
     hosts.succeeded("apply.workable.com", "a")
-    assert _budget("apply.workable.com", "a")["pace_seconds"] == 36
+    assert _budget("apply.workable.com", "a")["refused_streak"] == 0
     _hold_ends("apply.workable.com", "a")
     hosts.refused("apply.workable.com", "a")
     assert _closed_for("apply.workable.com", "a") == pytest.approx(hosts.REFUSED_MIN_SECONDS, abs=5)
 
 
 def test_a_host_that_wants_wider_spacing_gets_it():
-    """Refused after answering, again and again: the spacing keeps doubling
-    until the host stops refusing."""
+    """Refused after answering, again and again: the spacing keeps doubling,
+    up to SLOWEST times the floor, until the host stops refusing."""
     write_config("ingest_host_pace_seconds", {"apply.workable.com": 20})
     hosts.take("apply.workable.com", "a")
-    paces = []
-    for _ in range(4):
+    paces, expected, slowdown = [], [], 1.0
+    for _ in range(6):
         hosts.succeeded("apply.workable.com", "a")
         hosts.refused("apply.workable.com", "a")
         paces.append(_budget("apply.workable.com", "a")["pace_seconds"])
-    # Each round gives back a tenth on the success and doubles on the refusal.
-    assert paces == pytest.approx([40, 72, 129.6, 233.28])
+        _clock_passes("apply.workable.com", "a", 60)
+        slowdown = min(hosts.SLOWEST, slowdown * 2)
+        expected.append(max(20 * slowdown, hosts.REFUSED_MIN_SECONDS * (slowdown - 1)))
+        # A minute eases each slowdown a little before the next refusal.
+        slowdown *= 2 ** (-60 / hosts.RECOVERY_HALF_LIFE)
+    assert paces == pytest.approx(expected, rel=1e-3)
+    # Sixteen floors, or fifteen first-refusal gaps where that is longer.
+    assert paces[-1] == pytest.approx(450)
+
+
+def test_refusals_of_requests_in_flight_slow_an_address_once():
+    """A burst of refusals from one address's workers, an answer between
+    them ending each hold, is one signal that the address went too fast."""
+    write_config("ingest_host_pace_seconds", {"apply.workable.com": 20})
+    hosts.take("apply.workable.com", "a")
+    for _ in range(5):
+        hosts.refused("apply.workable.com", "a")
+        hosts.succeeded("apply.workable.com", "a")
+    b = _budget("apply.workable.com", "a")
+    assert b["slowdown"] == 2 and b["pace_seconds"] == 40 and b["refused"] == 5
+
+
+def test_an_address_slowed_as_far_as_it_goes_is_back_at_its_pace_within_the_hour():
+    """The 2026-12-09 shape: a gap of hours on an address the host answers.
+    The way back is the clock's, not one step per success a gap apart."""
+    write_config("ingest_host_pace_seconds", {"apply.workable.com": 20})
+    db.execute(
+        "INSERT INTO host_budget (host, egress_group, pace_seconds, slowdown, slowed_at, ok) "
+        "VALUES ('apply.workable.com', 'a', 11769, %s, now(), 500)",
+        (hosts.SLOWEST,),
+    )
+    gaps = []
+    for minutes in (0, 15, 30, 45, 60):
+        _clock_passes("apply.workable.com", "a", 0 if minutes == 0 else 15 * 60)
+        assert hosts.take("apply.workable.com", "a") is None
+        gaps.append(_closed_for("apply.workable.com", "a"))
+    # The slowdown halves every quarter hour, 16 to 1, and the gap with it:
+    # REFUSED_MIN_SECONDS * (slowdown - 1) while that is over the floor's
+    # multiple, and the floor itself at the hour.
+    assert gaps == pytest.approx([450, 210, 90, 40, 20], abs=2)
 
 
 def test_a_retry_after_holds_off_no_longer_than_the_cap():

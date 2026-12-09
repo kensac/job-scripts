@@ -365,10 +365,9 @@ takes the host's next slot for its address before a pull (`api.hosts`), and
 the claim query skips pulls whose slot is closed, so the queue is a buffer the
 host's own rate drains.
 
-A 429 doubles the gap and defers the pull (`Deferred`: back to pending with
-`not_before`, no attempt spent); a good pull narrows it toward the floor in
-`ingest_host_pace_seconds`. The gap never passes `host_pace_cap_seconds`
-(a day). A deferred pull is claimed by when it is due again, not by when it
+A 429 holds the address off and defers the pull (`Deferred`: back to
+pending with `not_before`, no attempt spent); the first after an answer also
+slows the address (below). A deferred pull is claimed by when it is due again, not by when it
 was made (`CLAIM_ORDER`), so a refused tenant goes behind the host's other
 pulls instead of taking every slot the host opens. A 429 is per host and
 address, but a host can refuse one tenant and serve the rest: on 2026-11-17
@@ -428,8 +427,8 @@ holds were made to end, reads kept asking Workday while every address was
 held, their 429s renewed each hold as it lapsed, and 735 due Workday pulls
 started none in 20 minutes.
 
-A posting read the board answers 429 (`ats.Status.REFUSED`) widens the
-host's gap like a refused pull and is deferred like `host_paced`: no row is
+A posting read the board answers 429 (`ats.Status.REFUSED`) is a refusal
+like a refused pull's and is deferred like `host_paced`: no row is
 written and it does not go on to the browser, which would ask the same host
 again. A read the board answers ends the address's refusal streak, as an
 accepted pull does.
@@ -439,7 +438,9 @@ pull makes.** `host_requests_per_hour` names a rate per address for a pace
 key (seeded for `myworkdayjobs.com` and `apply.workable.com`). A pull of it
 takes the slot for its estimated requests (the scheduler's, in the task's
 payload) and pushes `host_budget.pulls_open_at` that many request intervals
-out; `hosts.settle` corrects that to the requests it made once it ends. The
+out, times the address's slowdown; `hosts.settle` corrects that to the
+requests it made once it ends. A pull of it keeps only the floor as its gap,
+so the rate is the one thing spacing a rated host's pulls. The
 claim starts no pull of the host on that address before `pulls_open_at`, so
 a backlog drains at the rate however long it is, and a thousand-page Workday
 tenant costs the address a thousand requests' time, not one slot. Posting
@@ -447,7 +448,7 @@ reads keep to `next_allowed_at` alone and yield only to a pull the address
 could start now, so a pull booked far ahead does not starve the reads that
 fill in what it found. The scheduler takes a rated host's boards only while
 the host has room (`hosts.room`): its open addresses (a live worker that
-claims ingest, not held off) times the rate over the cycle, less what its
+claims ingest, not held off) at their slowed rates over the cycle, less what its
 waiting pulls are estimated to make. A board the rate cannot reach as often
 as its interval asks is pulled less often instead of queued: before the
 rate, the computed cadence (#2190) asked Workday for about 140,000 requests
@@ -461,10 +462,23 @@ refusal since the last answer, capped at `host_pace_cap_seconds` and
 shortened by up to a fifth at random so held addresses do not probe
 together. A refusal before `held_until` came from a request already in
 flight when the hold began; it raises neither the
-hold nor the streak, and only a longer `Retry-After` extends it. The first
-refusal after an answer also doubles the spacing, which each answer then
-narrows by a tenth toward the floor. Every row is per address, so a block on
-one address leaves the others pulling. Until 2026-12-06 every refusal
+hold nor the streak, and only a longer `Retry-After` extends it. Every row
+is per address, so a block on one address leaves the others pulling.
+
+**The first refusal after an answer slows the address, and the clock
+undoes it.** It doubles `host_budget.slowdown` (at most `hosts.SLOWEST`,
+16, and once per 30 seconds, so one burst of in-flight refusals slows it
+once), and the slowdown halves every `hosts.RECOVERY_HALF_LIFE` (15
+minutes) after `slowed_at`, so the most slowed address is back at its
+configured pace in an hour whether or not it made a request meanwhile. It
+divides a rated host's rate for pulls, and multiplies the gap posting reads
+and unrated hosts keep: the floor unslowed, then the longer of the floor
+times the slowdown and 30 seconds times one less. `pace_seconds` is that gap
+as of the last take or refusal. Until 2026-12-09 the refusal doubled the gap
+itself and each answer took a tenth off: an answer comes one gap after the
+last, so a gap of hours took a day back, and Workday's reached 11,769 s on
+an address it was answering while its request rate already spaced the
+pulls (20 of 770 due Workday pulls ran in 40 hours). Until 2026-12-06 every refusal
 restarted the hold: posting reads, which take no slot, kept each Workday
 address held for a day at a time from 2026-12-01 (streaks up to 1,873), and
 739 Workday pulls, the only requests that could end a streak, waited five

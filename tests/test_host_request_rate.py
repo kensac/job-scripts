@@ -132,6 +132,100 @@ def test_a_settlement_never_gives_back_a_refusals_hold():
     assert hosts.take(WORKDAY, "a") is not None
 
 
+def _clock_passes(egress: str, seconds: float) -> None:
+    """`seconds` go by since the address was last slowed, and what it booked
+    and its hold run out."""
+    db.execute(
+        "UPDATE host_budget SET slowed_at = slowed_at - make_interval(secs => %s), "
+        "next_allowed_at = now() - interval '1 second', "
+        "pulls_open_at = now() - interval '1 second', held_until = NULL "
+        "WHERE host = %s AND egress_group = %s",
+        (seconds, WORKDAY, egress),
+    )
+
+
+def _slowdown(egress: str) -> float:
+    return db.query_one(
+        "SELECT slowdown FROM host_budget WHERE host = %s AND egress_group = %s",
+        (WORKDAY, egress),
+    )["slowdown"]
+
+
+def test_a_refusal_slows_a_rated_hosts_pulls_through_the_rate_alone():
+    """Refused right after an answer, the address books each request at
+    half the rate, and the gap a pull keeps stays the floor: one slowing,
+    not a doubled gap on top of the rate (optiplex's 11,769 s, 2026-12-09)."""
+    assert hosts.take(WORKDAY, "a", requests=1) is None
+    hosts.succeeded(WORKDAY, "a")
+    hosts.refused(WORKDAY, "a")
+    assert _slowdown("a") == 2
+    _clock_passes("a", 0)
+    assert hosts.take(WORKDAY, "a", requests=10) is None
+    assert _in("pulls_open_at", "a") == pytest.approx(200, abs=2)
+    assert _in("next_allowed_at", "a") == pytest.approx(1, abs=1)
+    # A posting read keeps the slowed gap: twice the floor, or the first
+    # refusal's 30 s where that is longer.
+    db.execute("UPDATE host_budget SET next_allowed_at = now() - interval '1 second'")
+    assert hosts.take_read(WORKDAY, "a") is None
+    assert _in("next_allowed_at", "a") == pytest.approx(30, abs=2)
+    # An answer, then a refusal of a request already in flight: no second slowing.
+    hosts.succeeded(WORKDAY, "a")
+    hosts.refused(WORKDAY, "a")
+    assert _slowdown("a") == 2
+    # Another address keeps the configured rate.
+    assert hosts.take(WORKDAY, "b", requests=10) is None
+    assert _in("pulls_open_at", "b") == pytest.approx(100, abs=2)
+
+
+def test_a_slowed_rate_is_back_to_the_configured_one_within_the_hour():
+    db.execute(
+        "INSERT INTO host_budget (host, egress_group, pace_seconds, slowdown, slowed_at, ok) "
+        "VALUES (%s, 'a', 11769, %s, now(), 200)",
+        (WORKDAY, hosts.SLOWEST),
+    )
+    booked = []
+    for minutes in (0, 15, 30, 45, 60):
+        _clock_passes("a", 0 if minutes == 0 else 15 * 60)
+        assert hosts.take(WORKDAY, "a", requests=10) is None
+        booked.append(_in("pulls_open_at", "a"))
+        # The gap a pull keeps is the floor throughout.
+        assert _in("next_allowed_at", "a") == pytest.approx(1, abs=1)
+    assert booked == pytest.approx([1600, 800, 400, 200, 100], abs=2)
+    # A settlement books what the pull made beyond its estimate at the
+    # rate the address has now.
+    hosts.settle(WORKDAY, 10, 20, "a")
+    assert _in("pulls_open_at", "a") == pytest.approx(200, abs=2)
+
+
+def test_a_blocked_address_is_held_as_before_and_slowed_once():
+    """Refused and never answered (hetzner and oci against Workday): the
+    hold climbs with the streak to the cap, so the address is probed about
+    daily; the refusals after the first say nothing about its rate."""
+    write_config("host_pace_cap_seconds", 86400)
+    hosts.take(WORKDAY, "dc")
+    holds = []
+    for _ in range(15):
+        db.execute(
+            "UPDATE host_budget SET next_allowed_at = now() - interval '1 second', "
+            "held_until = now() - interval '1 second' WHERE host = %s AND egress_group = 'dc'",
+            (WORKDAY,),
+        )
+        hosts.refused(WORKDAY, "dc")
+        holds.append(_in("held_until", "dc"))
+    assert holds == pytest.approx(
+        [min(86400, hosts.REFUSED_MIN_SECONDS * 2**n) for n in range(15)], abs=5
+    )
+    row = db.query_one(
+        "SELECT ok, refused, refused_streak, slowdown FROM host_budget "
+        "WHERE host = %s AND egress_group = 'dc'",
+        (WORKDAY,),
+    )
+    assert row["refused_streak"] == 15 and hosts.blocked(row["ok"], row["refused"])
+    # Only the first refusal could say the address went too fast.
+    assert row["slowdown"] == 2
+    assert hosts.take(WORKDAY, "dc") is not None
+
+
 def _live_worker(name: str, egress: str, excluded: list[str] | None = None) -> None:
     db.execute(
         "INSERT INTO worker_status (name, last_seen, egress_group, excluded_kinds) "
@@ -165,6 +259,15 @@ def test_room_is_what_open_addresses_make_in_a_cycle_less_what_waits():
     # Two open addresses at 360 an hour over a 60-minute cycle, less 101.
     assert hosts.room(60) == {WORKDAY: 2 * 360 - 101}
     assert hosts.room(30) == {WORKDAY: 360 - 101}
+    # An address slowed to half the rate drains half as much.
+    hosts.take(WORKDAY, "b")
+    db.execute(
+        "UPDATE host_budget SET slowdown = 2, slowed_at = now() "
+        "WHERE host = %s AND egress_group = 'b'",
+        (WORKDAY,),
+    )
+    assert hosts.room(60) == {WORKDAY: 360 + 180 - 101}
+    db.execute("UPDATE host_budget SET slowdown = 1 WHERE egress_group = 'b'")
     _pending("wd_big", 5000)
     assert hosts.room(60) == {WORKDAY: 0}
     write_config("host_requests_per_hour", {})
