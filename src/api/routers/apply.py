@@ -31,7 +31,8 @@ from api.routers.apply_routes import (
     suggestions,
 )
 from api.routers.apply_routes.events import record_apply_event
-from api.routers.apply_routes.models import ResolvedForm, ResumeFile, Submitted
+from api.routers.apply_routes.models import ResolvedForm, Submitted
+from api.routers.apply_routes.profile import default_resume
 from core.fetching import forms
 from core.fetching.forms import posting_candidates
 
@@ -169,17 +170,7 @@ def resolve_form(body: ResolveBody, user: AuthedUser = Depends(require_user)) ->
     fields = apply.resolve(user.id, job_id, body.fields)
     fill_id, reused_fill = _upsert_open_fill(user.id, body, job_id, fields)
     profile = apply.load_profile(user.id)
-    resume = (
-        db.query_one_as(
-            ResumeFile,
-            "SELECT id, name, filename, "
-            "(pdf_upload_id IS NOT NULL) AS has_pdf FROM user_resumes "
-            "WHERE id = %s AND user_id = %s",
-            (profile.default_resume_id, user.id),
-        )
-        if profile.default_resume_id
-        else None
-    )
+    resume = default_resume(user.id, profile)
     record_apply_event(
         "apply_form_resolved",
         user,

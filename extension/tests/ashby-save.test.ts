@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 import { observeAshbySaves } from "../runtime/ashby-save-events";
-import { confirmAshbySave } from "../adapters/ashby-save";
+import { AshbySaves } from "../adapters/ashby-save";
 import { Operation } from "../runtime/operation";
 
 function setup() {
@@ -12,53 +12,109 @@ function setup() {
   }
   const operation = new Operation(() => window.location.href, () => {});
   operation.start();
-  const write = () => window.fetch("/api/non-user-graphql?op=ApiSetFormValue", {
-    method: "POST", body: JSON.stringify({ operationName: "ApiSetFormValue", variables: { path: "name", value: "Example Person" } }),
+  const write = (path = "name", value = "Example Person") => window.fetch("/api/non-user-graphql?op=ApiSetFormValue", {
+    method: "POST", body: JSON.stringify({ operationName: "ApiSetFormValue", variables: { path, value } }),
   });
-  return { window, operation, write };
+  return { window, operation, write, saves: new AshbySaves(operation) };
 }
 
-test("field completion waits for the site's receipt, not its visible value", async () => {
-  const { window, operation, write } = setup();
+test("a field's save is confirmed by its receipt, not its visible value", async () => {
+  const { window, operation, write, saves } = setup();
   let respond: (response: Awaited<ReturnType<typeof window.fetch>>) => void = () => {};
   window.fetch = (() => new Promise(resolve => { respond = resolve; })) as typeof window.fetch;
   observeAshbySaves();
-  let completed = false;
-  const saving = confirmAshbySave("name", operation, async () => { void write(); return true; }).then(result => { completed = true; return result; });
+  assert.equal(await saves.save("name", "name", async () => { void write(); return true; }), true);
+  let settled = false;
+  const settling = saves.settle().then(result => { settled = true; return result; });
   await new Promise(resolve => setTimeout(resolve, 0));
-  assert.equal(completed, false);
+  assert.equal(settled, false);
   respond(window.Response.json({ data: { setFormValue: { id: "form" } } }));
-  assert.equal(await saving, true);
+  assert.deepEqual(await settling, []);
+  operation.finish();
+  await window.happyDOM.close();
+});
+
+test("saves of different fields overlap, and each receipt is collected", async () => {
+  const { window, operation, write, saves } = setup();
+  const responders: ((response: Awaited<ReturnType<typeof window.fetch>>) => void)[] = [];
+  window.fetch = (() => new Promise(resolve => { responders.push(resolve); })) as typeof window.fetch;
+  observeAshbySaves();
+  await saves.save("name", "name", async () => { void write("name"); return true; });
+  await saves.save("email", "email", async () => { void write("email"); return true; });
+  assert.equal(responders.length, 2);
+  const settling = saves.settle();
+  // Answered out of order, the second refused.
+  responders[1]!(window.Response.json({ errors: [{ message: "Save refused" }] }));
+  responders[0]!(window.Response.json({ data: { setFormValue: { id: "form" } } }));
+  const unconfirmed = await settling;
+  assert.deepEqual(unconfirmed.map(u => u.key), ["email"]);
+  assert.match(unconfirmed[0]!.error, /did not confirm/);
+  operation.finish();
+  await window.happyDOM.close();
+});
+
+test("a second save of one field waits for the first one's receipt", async () => {
+  const { window, operation, write, saves } = setup();
+  const responders: ((response: Awaited<ReturnType<typeof window.fetch>>) => void)[] = [];
+  window.fetch = (() => new Promise(resolve => { responders.push(resolve); })) as typeof window.fetch;
+  observeAshbySaves();
+  await saves.save("name", "name", async () => { void write("name", "First"); return true; });
+  const second = saves.save("name", "name", async () => { void write("name", "Second"); return true; });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(responders.length, 1);
+  responders[0]!(window.Response.json({ data: { setFormValue: { id: "form" } } }));
+  assert.equal(await second, true);
+  assert.equal(responders.length, 2);
+  responders[1]!(window.Response.json({ data: { setFormValue: { id: "form" } } }));
+  assert.deepEqual(await saves.settle(), []);
+  operation.finish();
+  await window.happyDOM.close();
+});
+
+test("an uploaded file's save is the one that confirms it", async () => {
+  const { window, operation, saves } = setup();
+  window.fetch = async () => window.Response.json({ data: { setFormValueToFile: { id: "form" } } });
+  observeAshbySaves();
+  await saves.save("resume", "_systemfield_resume", async () => {
+    void window.fetch("/api/non-user-graphql?op=ApiSetFormValueToFile", {
+      method: "POST", body: JSON.stringify({ operationName: "ApiSetFormValueToFile", variables: { path: "_systemfield_resume", fileHandle: "h" } }),
+    });
+    return true;
+  });
+  assert.deepEqual(await saves.settle(), []);
   operation.finish();
   await window.happyDOM.close();
 });
 
 for (const body of [{ errors: [{ message: "Save refused" }] }, { data: { setFormValue: null } }]) {
   test(`a successful HTTP response with no saved field is not completion: ${JSON.stringify(body)}`, async () => {
-    const { window, operation, write } = setup();
+    const { window, operation, write, saves } = setup();
     window.fetch = async () => window.Response.json(body);
     observeAshbySaves();
-    await assert.rejects(confirmAshbySave("name", operation, async () => { void write(); return true; }), /did not confirm/);
+    await saves.save("name", "name", async () => { void write(); return true; });
+    const [unconfirmed] = await saves.settle();
+    assert.match(unconfirmed!.error, /did not confirm/);
     operation.finish();
     await window.happyDOM.close();
   });
 }
 
 test("missing observation requires reload before writing any field", async () => {
-  const { window, operation } = setup();
+  const { window, operation, saves } = setup();
   let written = false;
-  await assert.rejects(confirmAshbySave("name", operation, async () => { written = true; return true; }), /Reload/);
+  await assert.rejects(saves.save("name", "name", async () => { written = true; return true; }), /Reload/);
   assert.equal(written, false);
   operation.finish();
   await window.happyDOM.close();
 });
 
 test("stop interrupts waiting for a field save without retrying it", async () => {
-  const { window, operation, write } = setup();
+  const { window, operation, write, saves } = setup();
   let requests = 0;
   window.fetch = (() => { requests++; return new Promise(() => {}); }) as typeof window.fetch;
   observeAshbySaves();
-  const saving = confirmAshbySave("name", operation, async () => { void write(); return true; });
+  await saves.save("name", "name", async () => { void write(); return true; });
+  const saving = saves.settle();
   operation.stop();
   await assert.rejects(saving, { name: "AbortError" });
   assert.equal(requests, 1);

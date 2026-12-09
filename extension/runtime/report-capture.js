@@ -1,6 +1,6 @@
 import { storePageReport } from "../report-queue.js";
 
-export function createApplicationReportCapture({ reader, fieldContainer, apiField, fillTraces, send, VERSION, BUILD, getFields, getFill, getReviewState, getFilled, getLastError, getPolicy, getTableRevision }) {
+export function createApplicationReportCapture({ reader, fieldContainer, apiField, fillTraces, send, VERSION, BUILD, getFields, getFill, getReviewState, getFilled, getLastError, getPolicy, getTableRevision, getTiming }) {
   // Everything the extension saw, for triage: the fields as read with the
   // markup around each, what the API resolved, what took, the person's note.
   function capture() {
@@ -30,6 +30,7 @@ export function createApplicationReportCapture({ reader, fieldContainer, apiFiel
       answer_review: getReviewState(),
       filled: Object.fromEntries(getFilled()),
       error: getLastError(),
+      timing: getTiming(),
       html: clean((root || document.body).outerHTML),
     };
   }

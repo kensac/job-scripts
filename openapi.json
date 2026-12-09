@@ -41947,6 +41947,16 @@
             },
             "type": "array",
             "title": "Drafts"
+          },
+          "resume": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResumeFile"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

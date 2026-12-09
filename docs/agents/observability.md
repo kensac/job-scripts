@@ -731,7 +731,9 @@ keyed by the normalised label). Profile: a regex table maps the label to a
 fact on `user_settings.profile` (`api.apply.Profile`: identity, contact,
 address, work authorisation, sponsorship, EEO answers defaulting to
 declining, links, the default resume, and structured experience and
-education). Draft: the label is a question with a draft in
+education). A yes/no fact fills a choice, or a text box whose label is
+a question a bare yes or no answers (`rules.asks_yes_or_no`), as Yes or No.
+Draft: the label is a question with a draft in
 `application_answers`, matched by the ATS field key or the question text.
 Otherwise the field is left blank and listed for the person. The rules are
 a table rather than a model call on purpose: the ledger shows which
@@ -775,15 +777,33 @@ fill ledger to 2026-11-29).
 rebuild its form, and a field wrapper read before the attach is a detached
 copy a moment later: a click on it still flips the widget on screen, on a
 node the form no longer owns. The content
-script attaches files first, waits until the page's inputs and element
-count have been still for 1.5 seconds, re-reads every field, fills the
-rest, and then checks what the page holds, filling once more anything it
-dropped. Any ATS that rewrites its form after an upload is covered by the
-same wait.
+script attaches files first, waits for the upload to finish, re-reads every
+field, fills the rest, and then checks what the page holds, filling once
+more anything it dropped. A reader whose site confirms its saves
+(`reader.settle`, Ashby) says when the upload is done: the save that follows
+it is answered, and the page is given 150 ms of stillness for the render.
+Any other ATS that rewrites its form after an upload is given 1.5 seconds of
+still inputs and element count, since an upload is several requests with
+still moments between them.
 
-**What the rules leave blank, the model fills in one call.** After the
-deterministic pass the extension sends every field still blank (except
-free text, files and dates) to `POST /user/apply/suggest`, one live call
+**Nothing waits that does not have to.** At the click the extension asks
+for the server's switches (`/extension/config`) and, when the panel's
+context (`/user/apply/context`, `resume`) named the person's resume, starts
+downloading it; the resolve follows the switches, and the model's call for
+the fields the rules left blank goes out the moment the resolve answers, so
+it drafts while the rest is filled. Ashby saves each answer on a request of
+its own: the fill writes the next control while the last one's save is in
+flight and collects every receipt before it reads the page again
+(`adapters/ashby-save.ts`; two saves of one path never overlap). Every page
+capture carries `timing`, each phase's end in milliseconds from the click,
+and each phase is a User Timing mark `jt:<phase>`, so a slow fill is read
+from its automatic report rather than reproduced.
+
+**What the rules leave blank, the model fills in one call.** Beside the
+deterministic pass the extension sends every field the rules left blank
+(except free text, files and dates) to `POST /user/apply/suggest`; after
+the pass it asks again only about what is new (a field the form revealed,
+an answer the form refused). Each is one live call
 on the person's own model settings booked to the `application` purpose:
 the fields with their options, the profile's answer as a hint where the
 option wording was not recognised ("South Asian | Asian" against

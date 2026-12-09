@@ -54,7 +54,7 @@ test("capture keeps full field and page markup", () => {
       apiField: () => ({ key: "name" }), fillTraces: new Map(), send: async () => ({ ok: true }),
       VERSION: "1", BUILD: "1", getFields: () => [{}], getFill: () => null,
       getReviewState: () => null, getFilled: () => new Map(), getLastError: () => null,
-      getPolicy: () => null, getTableRevision: () => "none",
+      getPolicy: () => null, getTableRevision: () => "none", getTiming: () => ({ click: 0 }),
     }).capture();
     assert.equal(report.fields[0].html, box.outerHTML);
     assert.equal(report.html, body.outerHTML);

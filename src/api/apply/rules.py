@@ -217,6 +217,30 @@ _POSTING_SPECIFIC = re.compile(
 )
 
 
+# A question a yes or a no answers in full. A text box asks one when its
+# label opens with a verb that asks it and ends on the one question mark,
+# with nothing outside its brackets asking for more: "Will you now or in the
+# future require MatX to sponsor an immigration case (for example, H-1B)?"
+# (Ashby, 2026-12-08, answered by the model from a profile that said No) is
+# one; "Are you open to relocation? Please explain." is not.
+_ASKS_YES_OR_NO = re.compile(
+    r"^(are|is|was|were|will|would|do|does|did|have|has|had|can|could|should|shall|may)\b"
+)
+_ASKS_MORE = re.compile(
+    r"\b(if (so|yes|no|not)|explain|describe|elaborate|specify|details?|list|provide|share"
+    r"|which|what|when|where|how|why|who)\b"
+)
+
+
+def asks_yes_or_no(label: str) -> bool:
+    """Whether the label is a question a bare yes or no answers."""
+    text = re.sub(r"\([^()]*\)", " ", label).strip().rstrip("*").strip()
+    if not text.endswith("?") or text.count("?") != 1:
+        return False
+    norm = normalize(text)
+    return bool(_ASKS_YES_OR_NO.search(norm)) and not _ASKS_MORE.search(norm)
+
+
 def posting_specific(label: str) -> bool:
     """Whether an answer to this label is about the posting rather than the
     person, so the bank neither keeps nor reuses it."""
