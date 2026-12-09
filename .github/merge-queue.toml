@@ -37,3 +37,8 @@ workflows = ["ci.yml", "gitleaks.yml"]
 # A fast-forward made with the workflow token starts no workflow, so the
 # queue dispatches the image build after landing.
 after_land_dispatch = ["build-push-ghcr.yml"]
+
+# An issue the queue keeps up to date: what is queued, the batches testing,
+# and a week of analytics.
+[dashboard]
+issue = true
