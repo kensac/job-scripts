@@ -249,7 +249,7 @@ def _root_sampler(ratio: float) -> Any:
 
 def _shipping_handler(level: int, logger_provider: Any) -> logging.Handler:
     """The OTLP log handler, shipping each record in its shipped_form."""
-    from opentelemetry.sdk._logs import LoggingHandler
+    from opentelemetry.instrumentation.logging.handler import LoggingHandler
 
     class ShippingHandler(LoggingHandler):
         def emit(self, record: logging.LogRecord) -> None:
@@ -257,7 +257,9 @@ def _shipping_handler(level: int, logger_provider: Any) -> logging.Handler:
             if shipped is not None:
                 super().emit(shipped)
 
-    return ShippingHandler(level=level, logger_provider=logger_provider)
+    # code.* attributes say which line logged; the handler leaves them off
+    # unless asked.
+    return ShippingHandler(level=level, logger_provider=logger_provider, log_code_attributes=True)
 
 
 def _counted(exporter: Any, kind: str) -> Any:
@@ -298,12 +300,12 @@ def init(service: str = "jobtracker", instance: str | None = None) -> None:
         return
     host = os.environ.get("POSTHOG_HOST", DEFAULT_HOST).rstrip("/")
     from opentelemetry import trace
-    from opentelemetry._logs import set_logger_provider
-    from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+    from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
     from opentelemetry.instrumentation.requests import RequestsInstrumentor
-    from opentelemetry.sdk._logs import LoggerProvider
-    from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+    from opentelemetry.logs import set_logger_provider
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
     from opentelemetry.sdk.resources import Resource
     from opentelemetry.sdk.trace import TracerProvider
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
