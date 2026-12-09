@@ -1,8 +1,8 @@
 {
   "batches": [],
-  "dashboard_digest": "dd4904c7f234d299",
-  "dashboard_times_digest": "54538ee859ef845c",
-  "dashboard_written_at": "2026-12-09T05:40:20+00:00",
+  "dashboard_digest": "401d0cf55facbe67",
+  "dashboard_times_digest": "6736cd74dc3e9fa0",
+  "dashboard_written_at": "2026-12-09T05:44:41+00:00",
   "entries": {},
   "history": [
     {
@@ -111,6 +111,15 @@
       "queued_at": "2026-12-09T05:37:32+00:00",
       "tested_since": "2026-12-09T05:37:32+00:00",
       "title": "Take no lock on busy tables for payload claims, and retry migration locks"
+    },
+    {
+      "at": "2026-12-09T05:44:41+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2273,
+      "queued_at": "2026-12-09T05:44:41+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Store payload objects compressed, and compress the ones already stored"
     }
   ],
   "landed": [
@@ -151,6 +160,6 @@
       "pr": 2274
     }
   ],
-  "next_batch": 292,
+  "next_batch": 293,
   "version": 1
 }
