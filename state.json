@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "8f0adf963a4891e8365d16a1d992708820157610",
-      "branch": "merge-queue/batch-329",
-      "commits": {
-        "2334": "2f873560917909eba74357db176d0528d3983672"
-      },
-      "created_at": "2026-12-10T09:11:08+00:00",
-      "head": "2f873560917909eba74357db176d0528d3983672",
-      "id": 329,
-      "prs": [
-        2334
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "bcf93221445917e5",
-  "dashboard_times_digest": "cff377c1e82b8ce9",
-  "dashboard_written_at": "2026-12-10T09:11:08+00:00",
-  "entries": {
-    "2334": {
-      "batch_limit": null,
-      "comment_id": 7581003967,
-      "enqueued_at": "2026-12-10T09:11:08+00:00",
-      "head": "eab6505075abd8d1daab9d4604cb17d962623de2",
-      "own_checks_superseded": true,
-      "pr": 2334,
-      "priority": 0,
-      "status_digest": "06d1acdf68348ea6"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "9f9f26f752461ef0",
+  "dashboard_times_digest": "89622224dbbfd778",
+  "dashboard_written_at": "2026-12-10T09:13:18+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -607,6 +581,17 @@
       "queued_at": "2026-12-10T08:33:22+00:00",
       "tested_since": "2026-12-10T08:33:22+00:00",
       "title": "Fail on a deferred first-party import that does not say why"
+    },
+    {
+      "at": "2026-12-10T09:13:18+00:00",
+      "author": "renovate-hetzner",
+      "batch": 329,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2334,
+      "queued_at": "2026-12-10T09:11:08+00:00",
+      "tested_since": "2026-12-10T09:11:08+00:00",
+      "title": "Update dependency posthog-js to v1.457.12"
     }
   ],
   "landed": [
@@ -757,6 +742,10 @@
     {
       "head": "1bb2debfb71c98403f79a8ecfd49bd13b788140c",
       "pr": 2332
+    },
+    {
+      "head": "eab6505075abd8d1daab9d4604cb17d962623de2",
+      "pr": 2334
     }
   ],
   "next_batch": 330,
