@@ -1,41 +1,17 @@
 {
-  "batches": [
-    {
-      "base": "2bcada0a324859bb7a51e3f853e80bf5005a0c03",
-      "branch": "merge-queue/batch-305",
-      "commits": {
-        "2298": "4fa97cc0d1ccdefc499bc4dd04a6cb47e0fbaa62"
-      },
-      "created_at": "2026-12-10T06:44:45+00:00",
-      "head": "4fa97cc0d1ccdefc499bc4dd04a6cb47e0fbaa62",
-      "id": 305,
-      "prs": [
-        2298
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "2520ecdc1a919298",
-  "dashboard_times_digest": "248b7087ae899ca5",
-  "dashboard_written_at": "2026-12-10T06:44:45+00:00",
+  "batches": [],
+  "dashboard_digest": "aa0d9186a03c0355",
+  "dashboard_times_digest": "6f2a7cab042990ac",
+  "dashboard_written_at": "2026-12-10T06:47:01+00:00",
   "entries": {
-    "2295": {
+    "2292": {
       "batch_limit": null,
-      "comment_id": 7577716955,
-      "enqueued_at": "2026-12-10T06:43:07+00:00",
-      "head": "7bae3488669f672b8716512e54f76e38b2c5e2b0",
-      "pr": 2295,
+      "comment_id": 7577518165,
+      "enqueued_at": "2026-12-10T06:47:01+00:00",
+      "head": "eaa27e3384fb25a9f3a22c2e9fc14c6537c8b065",
+      "pr": 2292,
       "priority": 0,
-      "status_digest": "21143fe6aefaf17a"
-    },
-    "2298": {
-      "batch_limit": null,
-      "comment_id": 7577750341,
-      "enqueued_at": "2026-12-10T06:44:45+00:00",
-      "head": "b1f022a8c008b82aa630891c8edfa6ae6a0f8a95",
-      "pr": 2298,
-      "priority": 0,
-      "status_digest": "1d6eb42aebb047ed"
+      "status_digest": "0e7f39cdd189ec14"
     }
   },
   "history": [
@@ -289,6 +265,26 @@
       "queued_at": "2026-12-10T06:36:49+00:00",
       "tested_since": "2026-12-10T06:39:10+00:00",
       "title": "Let the draft request reserve its answers, so admission names no kind's follow-up"
+    },
+    {
+      "at": "2026-12-10T06:47:01+00:00",
+      "author": "kensac",
+      "batch": 305,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2298,
+      "queued_at": "2026-12-10T06:44:45+00:00",
+      "tested_since": "2026-12-10T06:44:45+00:00",
+      "title": "Take the board formats and resolvers out of their package initializers"
+    },
+    {
+      "at": "2026-12-10T06:47:01+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2295,
+      "queued_at": "2026-12-10T06:43:07+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Keep worker liveness with the fleet, as api.fleet"
     }
   ],
   "landed": [
@@ -363,8 +359,12 @@
     {
       "head": "5c30afad379ea21efd64c5027aefd6b516bcce66",
       "pr": 2293
+    },
+    {
+      "head": "b1f022a8c008b82aa630891c8edfa6ae6a0f8a95",
+      "pr": 2298
     }
   ],
-  "next_batch": 306,
+  "next_batch": 307,
   "version": 1
 }
