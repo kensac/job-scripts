@@ -1,32 +1,32 @@
 {
   "batches": [
     {
-      "base": "4df181eb7e3a34159d2ac5bb80276ded887a2102",
-      "branch": "merge-queue/batch-296",
+      "base": "a6f8cdd3ed2aad64e2d1552ce367646ca7618749",
+      "branch": "merge-queue/batch-297",
       "commits": {
-        "2281": "a6f8cdd3ed2aad64e2d1552ce367646ca7618749"
+        "2282": "da55f5be986cf93b7ba59b89b7b6f6d8874b6c1b"
       },
-      "created_at": "2026-12-10T06:04:37+00:00",
-      "head": "a6f8cdd3ed2aad64e2d1552ce367646ca7618749",
-      "id": 296,
+      "created_at": "2026-12-10T06:07:24+00:00",
+      "head": "da55f5be986cf93b7ba59b89b7b6f6d8874b6c1b",
+      "id": 297,
       "prs": [
-        2281
+        2282
       ],
       "why": "the only ready entry"
     }
   ],
-  "dashboard_digest": "9aba043d7396f282",
-  "dashboard_times_digest": "15810bcb95e7efec",
-  "dashboard_written_at": "2026-12-10T06:04:37+00:00",
+  "dashboard_digest": "82583e04121dc2af",
+  "dashboard_times_digest": "055a54efaa4cb913",
+  "dashboard_written_at": "2026-12-10T06:07:24+00:00",
   "entries": {
-    "2281": {
+    "2282": {
       "batch_limit": null,
-      "comment_id": 7576845543,
-      "enqueued_at": "2026-12-10T06:04:37+00:00",
-      "head": "03633620865d4c2f6061e87873358750c0837c70",
-      "pr": 2281,
+      "comment_id": 7576916221,
+      "enqueued_at": "2026-12-10T06:07:24+00:00",
+      "head": "8aecd9fdb64cb3264e4c875923ec8ee779554c0d",
+      "pr": 2282,
       "priority": 0,
-      "status_digest": "cfe7e6c9c1e584e2"
+      "status_digest": "edb5a8bfadd6b298"
     }
   },
   "history": [
@@ -178,6 +178,17 @@
       "queued_at": "2026-12-09T23:10:51+00:00",
       "tested_since": "2026-12-09T23:13:07+00:00",
       "title": "Update dependency @radix-ui/react-popover to v1.3.3"
+    },
+    {
+      "at": "2026-12-10T06:07:24+00:00",
+      "author": "kensac",
+      "batch": 296,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2281,
+      "queued_at": "2026-12-10T06:04:37+00:00",
+      "tested_since": "2026-12-10T06:04:37+00:00",
+      "title": "Keep the app out of conftest, so a test that never calls it does not depend on it"
     }
   ],
   "landed": [
@@ -228,8 +239,12 @@
     {
       "head": "37d1c542894a189c2a87965d28885c16f936b3af",
       "pr": 2279
+    },
+    {
+      "head": "03633620865d4c2f6061e87873358750c0837c70",
+      "pr": 2281
     }
   ],
-  "next_batch": 297,
+  "next_batch": 298,
   "version": 1
 }
