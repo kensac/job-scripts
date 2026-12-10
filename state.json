@@ -1,32 +1,17 @@
 {
-  "batches": [
-    {
-      "base": "8fede14706a2b075e4ee41bcc5f64a21ea542a76",
-      "branch": "merge-queue/batch-312",
-      "commits": {
-        "2303": "aa4c455a9ec11d4496e2c00bde9e73f39160c093"
-      },
-      "created_at": "2026-12-10T07:05:45+00:00",
-      "head": "aa4c455a9ec11d4496e2c00bde9e73f39160c093",
-      "id": 312,
-      "prs": [
-        2303
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "096778943649080d",
-  "dashboard_times_digest": "6fdbb5febfee2f80",
-  "dashboard_written_at": "2026-12-10T07:05:45+00:00",
+  "batches": [],
+  "dashboard_digest": "46f8d1946785dd37",
+  "dashboard_times_digest": "0bbba5c93782a01b",
+  "dashboard_written_at": "2026-12-10T07:07:59+00:00",
   "entries": {
-    "2303": {
+    "2290": {
       "batch_limit": null,
-      "comment_id": 7578137500,
-      "enqueued_at": "2026-12-10T07:03:57+00:00",
-      "head": "6cad6483b502b84d94623d5690e5fa8e35fffd12",
-      "pr": 2303,
+      "comment_id": 7578155047,
+      "enqueued_at": "2026-12-10T07:07:59+00:00",
+      "head": "cfd6a19c5c17cf606448c5829a6fb23870368863",
+      "pr": 2290,
       "priority": 0,
-      "status_digest": "d7304acff5c4fe42"
+      "status_digest": "0e7f39cdd189ec14"
     }
   },
   "history": [
@@ -358,6 +343,26 @@
       "queued_at": "2026-12-10T07:04:49+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Bring the database to the release from api.schema, not the session module"
+    },
+    {
+      "at": "2026-12-10T07:07:59+00:00",
+      "author": "kensac",
+      "batch": 312,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2303,
+      "queued_at": "2026-12-10T07:03:57+00:00",
+      "tested_since": "2026-12-10T07:05:45+00:00",
+      "title": "Give the model-call vocabulary a module of its own, below the AI call and the budget"
+    },
+    {
+      "at": "2026-12-10T07:07:59+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2301,
+      "queued_at": "2026-12-10T07:07:59+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Send mail from api.outbound_mail and keep applications as their own record"
     }
   ],
   "landed": [
@@ -444,8 +449,12 @@
     {
       "head": "31043413abdebf97568fd3be0e260879dca23696",
       "pr": 2295
+    },
+    {
+      "head": "6cad6483b502b84d94623d5690e5fa8e35fffd12",
+      "pr": 2303
     }
   ],
-  "next_batch": 313,
+  "next_batch": 314,
   "version": 1
 }
