@@ -1,34 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "90480114f02b77f6ee78ff5775a00b1b172ed935",
-      "branch": "merge-queue/batch-300",
-      "commits": {
-        "2289": "cb107b174b6a307dfc498e4664da10898006da40"
-      },
-      "created_at": "2026-12-10T06:26:23+00:00",
-      "head": "cb107b174b6a307dfc498e4664da10898006da40",
-      "id": 300,
-      "prs": [
-        2289
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "59a3245436ad9b18",
-  "dashboard_times_digest": "5a6c0adfcfdf65a0",
-  "dashboard_written_at": "2026-12-10T06:26:23+00:00",
-  "entries": {
-    "2289": {
-      "batch_limit": null,
-      "comment_id": 7577387571,
-      "enqueued_at": "2026-12-10T06:26:23+00:00",
-      "head": "527c94d6ce5c990fa4b3c314f5de1b0f1b0bc74e",
-      "pr": 2289,
-      "priority": 0,
-      "status_digest": "34db0ed3338cd507"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "f2b06bd6880d433d",
+  "dashboard_times_digest": "4a3489e718fb6259",
+  "dashboard_written_at": "2026-12-10T06:28:37+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -220,6 +195,17 @@
       "queued_at": "2026-12-10T06:13:12+00:00",
       "tested_since": "2026-12-10T06:13:12+00:00",
       "title": "Write down the layers and hold the imports to them"
+    },
+    {
+      "at": "2026-12-10T06:28:37+00:00",
+      "author": "kensac",
+      "batch": 300,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2289,
+      "queued_at": "2026-12-10T06:26:23+00:00",
+      "tested_since": "2026-12-10T06:26:23+00:00",
+      "title": "Keep the extension policy with its setting, so the registry reaches no feature"
     }
   ],
   "landed": [
@@ -282,6 +268,10 @@
     {
       "head": "59a3e1d1fbef9c84dcd89b8c0e62b923b2e43c07",
       "pr": 2285
+    },
+    {
+      "head": "527c94d6ce5c990fa4b3c314f5de1b0f1b0bc74e",
+      "pr": 2289
     }
   ],
   "next_batch": 301,
