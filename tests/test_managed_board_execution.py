@@ -18,7 +18,7 @@ from tests.managed_board_support import allow_managed_board_runs, bootstrapped_b
 
 
 def test_worker_registry_declares_managed_board_handler():
-    from tasks import HANDLERS
+    from tasks.registry import HANDLERS
 
     assert HANDLERS["run_managed_board"] is managed_task.handle_run_managed_board
     assert HANDLERS["run_managed_board_batch"] is managed_task.handle_run_managed_board_batch

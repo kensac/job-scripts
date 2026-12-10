@@ -2,8 +2,8 @@
 
 Each `Derivation` supplies candidate selection, requests, storage, routing
 and an optional app_config switch. The worker schedules every registration in
-`tasks.DERIVATIONS`. A disabled switch prevents new submissions, including
-at handoff. Already submitted batches are still collected.
+`tasks.registry.DERIVATIONS`. A disabled switch prevents new submissions,
+including at handoff. Already submitted batches are still collected.
 
 `jobs.near_copy_key` stays outside this sweep. It is computed without a model
 and records the text verification read. Recomputing it from a newer page could

@@ -131,10 +131,11 @@ From the `core layers` contract, highest first:
 
 ### Inside `tasks`
 
-Handlers above `tasks.runtime`. The runtime claims, checkpoints, batches and
-finalises work for any kind and knows no kind by name; what a kind does when
-its chunks finish is declared with the kind, where the handlers are
-registered.
+`tasks.registry` above the handlers, and the handlers above
+`tasks.runtime`. The runtime claims, checkpoints, batches and finalises work
+for any kind and knows no kind by name; what a kind does when its chunks
+finish is declared with the kind in the registry, and the worker hands that
+declaration to the runtime.
 
 ## Where code goes when unsure
 
@@ -209,8 +210,6 @@ paragraph here when its tag has no lines left.
 - **admission**: `api.task_admission` reserves answers for one kind
   (`application_draft`) by calling into `api.apply`; the apply side does its
   reservation after admitting.
-- **runtime-hooks**: `tasks.runtime.lifecycle` runs two board follow-ups by
-  parent kind; each kind declares its follow-up where it is registered.
 
 The worker's imports of `tasks` in `the services do not reach into the
 handlers` are the design (layer 1 above layer 2), not violations, and are not

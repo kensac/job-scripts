@@ -392,7 +392,7 @@ facts about its host.
 **Kind lists.** Both lists can be set; the allowlist narrows and the
 denylist then removes. Prefer the denylist for a host limited by hardware: a
 kind added in a later release then runs there by default, where an allowlist
-would silently never run it. Task kinds are the keys of `tasks.HANDLERS`, and
+would silently never run it. Task kinds are the keys of `tasks.registry.HANDLERS`, and
 the admin tasks page lists the ones the instance has run.
 
 **Egress groups.** Board sites pace and refuse requests per address, so the

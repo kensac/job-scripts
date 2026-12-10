@@ -15,7 +15,7 @@ from core import needs
 from core.needs import NEEDS
 from core.payloads.objects import PayloadUnavailable
 from core.pool import is_stale_plan
-from tasks import HANDLERS
+from tasks.registry import CHUNKS_FINISHED, HANDLERS
 from tasks.runtime import (
     CHUNK_KINDS,
     AwaitingBatch,
@@ -277,7 +277,7 @@ async def run_held(
     metrics.TASK_DURATION.labels(task["kind"]).observe(time.monotonic() - task_start)
     if task["kind"] in CHUNK_KINDS:
         try:
-            maybe_finalize_parent(task["payload"]["parent_id"])
+            maybe_finalize_parent(task["payload"]["parent_id"], CHUNKS_FINISHED)
         except Exception:
             logger.exception("parent finalize failed")
     return host_exhausted

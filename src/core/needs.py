@@ -74,7 +74,7 @@ NEEDS: dict[str, frozenset[Need]] = {
     "poll_batches": _OWNER_MODEL,
     "run_managed_board": _OWNER_MODEL,
     "run_managed_board_batch": _OWNER_MODEL,
-    # The derived facts (tasks.DERIVATIONS).
+    # The derived facts (tasks.registry.DERIVATIONS).
     "extract_comp": _OWNER_MODEL,
     "extract_requirements": _OWNER_MODEL,
     "classify_locations": _OWNER_MODEL,

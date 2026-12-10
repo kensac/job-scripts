@@ -159,7 +159,7 @@ in [pyproject.toml](../pyproject.toml), checked by `make check`).
 |---|---|
 | `src/core/` | The bottom layer, shared by the API and the tasks: board and page fetching, the catalog writers, provider datasheets, pricing, routing, task shapes, the batch transport |
 | `src/api/` | The FastAPI application and the services behind it: routes in `routers/`, the ORM models in `orm/`, the worker loop and scheduler, boards, mail, budgets, health |
-| `src/tasks/` | The handlers the worker runs, one module or package per workflow, listed in `tasks.HANDLERS`, and the runtime they run inside (`tasks/runtime/`) |
+| `src/tasks/` | The handlers the worker runs, one module or package per workflow, listed in `tasks.registry.HANDLERS`, and the runtime they run inside (`tasks/runtime/`) |
 | `alembic/` | Schema migrations |
 | `tests/` | Integration tests against a real Postgres, including a generated corpus shaped like production |
 | `extension/` | The browser extension that fills application forms |
@@ -170,7 +170,7 @@ in [pyproject.toml](../pyproject.toml), checked by `make check`).
 | `docs/agents/` | The project's rules, one document per topic, indexed from [AGENTS.md](../AGENTS.md) |
 
 To find the code for a background job, look its kind up in `HANDLERS` in
-[src/tasks/__init__.py](../src/tasks/__init__.py). To find what schedules it,
+[src/tasks/registry.py](../src/tasks/registry.py). To find what schedules it,
 search for the kind in
 [src/api/worker_lifecycle/scheduling.py](../src/api/worker_lifecycle/scheduling.py).
 

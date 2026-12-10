@@ -77,7 +77,7 @@ admission paths it lists with their reasons.
 **A worker claims only kinds its own image has a handler for.** A roll goes
 host by host, so for a minute an old image and a new one share the queue. A
 kind the new image added must wait for a host that can run it, rather than be
-claimed and failed as unknown by one that cannot. The registry in `src/tasks/__init__.py` is what the worker
+claimed and failed as unknown by one that cannot. The registry in `src/tasks/registry.py` is what the worker
 can do, and the claim reads it; the kind allow and exclude lists narrow from
 there.
 

@@ -210,7 +210,7 @@ and conversion, embedding dimensions, requirement vocabularies, and skill normal
 ORM readers. A migration freezes its own schema values and does not import a
 live contract.
 
-**A derived fact is one registration.** `tasks.DERIVATIONS` lists every
+**A derived fact is one registration.** `tasks.registry.DERIVATIONS` lists every
 answer a model derives from data already held (pay, requirements,
 embeddings, locations), each a `tasks.derivations.sweep.Derivation`
 naming its table, its input (page text cut to `input_chars`, or not page

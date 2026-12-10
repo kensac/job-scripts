@@ -4,8 +4,8 @@ import pytest
 
 from core import pricing, providers, shapes
 from core.routing import resolve
-from tasks import HANDLERS
 from tasks.mail.classification import handler as mail_classify
+from tasks.registry import HANDLERS
 from tests.factories import f as f
 from tests.mail_classify_support import store_one_message
 

@@ -5,10 +5,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from api import db, events
+from api import db, events, task_jobs
 from api.ai import batch_results, request_snapshots
 from core.payloads.objects import BundleCache, PayloadStore, PayloadUnavailable
 from core.pool import in_transaction
+from tasks.runtime.lifecycle import CHUNK_KINDS
 
 MARKER = "payload_recovery"
 
@@ -26,10 +27,6 @@ def retry(task_id: int, store: PayloadStore | None = None) -> str:
     """
     if in_transaction():
         raise RuntimeError("Payload recovery cannot run inside a database transaction")
-    # Import lazily: runtime lifecycle itself records this marker on failure.
-    from api import task_jobs
-    from tasks.runtime.lifecycle import CHUNK_KINDS
-
     source = db.query_one("SELECT * FROM tasks WHERE id=%s", (task_id,))
     if not source or source["status"] != "failed":
         return "conflict"

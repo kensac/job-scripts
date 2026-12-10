@@ -2,9 +2,9 @@
 schedules and dispatches, switched-off ones included."""
 
 from api import db
-from tasks import DERIVATIONS, HANDLERS
 from tasks.derivations import sweep as derive
 from tasks.derivations.requirements import REQUIREMENTS
+from tasks.registry import DERIVATIONS, HANDLERS
 
 
 def _kinds() -> list[str]:

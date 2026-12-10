@@ -31,7 +31,7 @@ from core.derivations.embeddings import KIND as EMBED
 from core.env import WORKER_NAME
 from core.fetching.hosts import pace_key
 from core.needs import Need
-from tasks import DERIVATIONS
+from tasks.registry import DERIVATIONS
 
 logger = logging.getLogger(__name__)
 

@@ -189,21 +189,22 @@ forbidden_modules = ["api", "tasks"]
 #
 # The worker process (`python -m api.worker`, a published command) is the task
 # runner and sits above the handlers by definition. Its entry point and the
-# claim, scheduling and execution modules load the handler registry or runtime
-# to dispatch work. These edges are the design, not debt, and are the only
-# service-to-handler imports this contract allows.
+# claim, scheduling and execution modules load the handler registry
+# (`tasks.registry`) or the runtime to dispatch work. These edges are the
+# design, not debt, and are the only service-to-handler imports this contract
+# allows.
 [[tool.importlinter.contracts]]
 name = "the services do not reach into the handlers"
 type = "forbidden"
 source_modules = ["api"]
 forbidden_modules = ["tasks"]
 ignore_imports = [
-    "api.worker -> tasks",
+    "api.worker -> tasks.registry",
     "api.worker -> tasks.runtime",
-    "api.worker_lifecycle.claims -> tasks",
-    "api.worker_lifecycle.execution -> tasks",
+    "api.worker_lifecycle.claims -> tasks.registry",
+    "api.worker_lifecycle.execution -> tasks.registry",
     "api.worker_lifecycle.execution -> tasks.runtime",
-    "api.worker_lifecycle.scheduling -> tasks",
+    "api.worker_lifecycle.scheduling -> tasks.registry",
 ]
 
 # The two interfaces are siblings: a handler never calls a route or the
@@ -310,12 +311,10 @@ type = "layers"
 containers = ["tasks"]
 exhaustive = true
 layers = [
+    # What the worker dispatches: every kind and its follow-ups.
+    "registry",
     "account_deletion : application : application_forms : batch_policy : batches : board : content : derivations : digests : filtering : for_you : health : ingest : latest_posting_checks : ledger_rollup : mail : managed_boards : page_text_judging : payload_collection : payload_compression : rescrape : resume_uploads : retry_payload_task : taste : tech_scope : uploads : verification : verify",
     "runtime",
-]
-ignore_imports = [
-    # [runtime-hooks] The runtime names two handlers' follow-ups by kind.
-    "tasks.runtime.lifecycle -> tasks.board",
 ]
 
 # No two siblings import each other, at any depth.
@@ -337,8 +336,6 @@ ignore_imports = [
     "api.hosts -> api.health.evidence",
     # [admission]
     "api.task_admission -> api.apply.writes",
-    # [runtime-hooks]
-    "tasks.runtime.lifecycle -> tasks.board",
 ]
 
 # The ignores above only shrink: this fails while the number of ignored
@@ -348,4 +345,4 @@ ignore_imports = [
 name = "import ignores only shrink"
 type = "ignore_ceiling"
 contracts = ["api layers", "task layers", "no import cycles"]
-ceiling = 22
+ceiling = 20

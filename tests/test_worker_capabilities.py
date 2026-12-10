@@ -9,8 +9,8 @@ from api import db, worker
 from api.worker_lifecycle import capabilities
 from core import needs
 from core.needs import NEEDS, Need
-from tasks import DERIVATIONS, HANDLERS
 from tasks import runtime as tasks_runtime
+from tasks.registry import DERIVATIONS, HANDLERS
 from tests.worker_queue_support import _clear_claim as _clear_claim
 
 MODEL_KINDS = sorted(kind for kind, needed in NEEDS.items() if Need.MODEL in needed)
