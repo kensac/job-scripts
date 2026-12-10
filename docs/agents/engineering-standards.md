@@ -353,7 +353,7 @@ which is the point: what ran in CI is what the image carries. Do not pin
 
 A heavy SDK is imported with `lazy import` / `lazy from` (PEP 810), so a
 process pays for it only once it uses it: anthropic, openai, boto3, botocore,
-pypdf, and fastapi outside the API's own modules. Our own modules stay eager.
+pypdf, selenium, and fastapi outside the API's own modules. Our own modules stay eager.
 Measured 2026-10-31, `import api.worker` loaded 4,673 modules in about 200 MB
 before and 941 in 79 MB after. One worker host has a 400 MB worker cap and never uses
 anthropic. `tests/test_lazy_imports.py` fails if a fresh worker loads any of
