@@ -1,19 +1,9 @@
 {
   "batches": [],
-  "dashboard_digest": "46f8d1946785dd37",
-  "dashboard_times_digest": "0bbba5c93782a01b",
-  "dashboard_written_at": "2026-12-10T07:07:59+00:00",
-  "entries": {
-    "2290": {
-      "batch_limit": null,
-      "comment_id": 7578155047,
-      "enqueued_at": "2026-12-10T07:07:59+00:00",
-      "head": "cfd6a19c5c17cf606448c5829a6fb23870368863",
-      "pr": 2290,
-      "priority": 0,
-      "status_digest": "0e7f39cdd189ec14"
-    }
-  },
+  "dashboard_digest": "1b150c3303e7545b",
+  "dashboard_times_digest": "b6f237b17721d61d",
+  "dashboard_written_at": "2026-12-10T07:09:23+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -363,6 +353,15 @@
       "queued_at": "2026-12-10T07:07:59+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Send mail from api.outbound_mail and keep applications as their own record"
+    },
+    {
+      "at": "2026-12-10T07:09:23+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2290,
+      "queued_at": "2026-12-10T07:07:59+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Bring the database to the release from api.schema, not the session module"
     }
   ],
   "landed": [
@@ -455,6 +454,6 @@
       "pr": 2303
     }
   ],
-  "next_batch": 314,
+  "next_batch": 315,
   "version": 1
 }
