@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
 from api.health import alerts, detectors, subjects
 from api.identity import AuthedUser
 from api.routers.admin.shared import require_admin
@@ -97,7 +97,7 @@ _content_mix = Stale(
         GROUP BY j.source ORDER BY total DESC
         """,
     ),
-    lambda: int(legacy_get_config("admin_stats_cache_seconds")),
+    ADMIN_STATS_CACHE_SECONDS.read,
 )
 
 

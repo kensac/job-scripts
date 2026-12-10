@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from api import clearance_check, db
 from api.auth import require_user
-from api.config import legacy_get_config
+from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.filtering.saved_filters import (
@@ -186,7 +186,7 @@ def _preset_coverage_rows(
 # served stale per set of presets, as the admin pages are
 # (docs/agents/admin-query-reads.md).
 _coverage: StaleByKey[tuple[tuple[str, ...], ...], tuple[int, dict[str, dict]]] = StaleByKey(
-    lambda: int(legacy_get_config("admin_stats_cache_seconds"))
+    ADMIN_STATS_CACHE_SECONDS.read
 )
 
 

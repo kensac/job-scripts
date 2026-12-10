@@ -22,7 +22,12 @@ from pydantic import BaseModel
 from api import clearance_check, db
 from api.board import column_filters as column_filters_
 from api.board.ats import ATS_SQL, AtsName
-from api.config import legacy_get_config
+from api.config_keys.access import (
+    PUBLIC_FEEDBACK_HOURLY_LIMIT,
+    PUBLIC_JOB_LISTS_ENABLED,
+    PUBLIC_LISTS_CREDIT,
+    PUBLIC_LISTS_CREDIT_URL,
+)
 from api.params import csv
 from api.problem import refuse
 from api.reports import PublicReportKind, public_report_kinds
@@ -35,7 +40,7 @@ def require_public_lists() -> None:
     """Refuse every public list route while the instance serves none
     (`public_job_lists_enabled`). The code tells a visitor's page that the
     instance publishes nothing, which an unknown slug's NOT_FOUND does not."""
-    if not legacy_get_config("public_job_lists_enabled"):
+    if not PUBLIC_JOB_LISTS_ENABLED.read():
         # Not cached, like the unknown-list refusals: turning lists on must
         # serve them at once.
         raise refuse(
@@ -119,8 +124,8 @@ class PublicListsCredit(BaseModel):
 def _credit() -> PublicListsCredit | None:
     """None unless both halves are set: a credit with nowhere to lead, or an
     address with nothing to say, is not shown."""
-    text = legacy_get_config("public_lists_credit")
-    url = legacy_get_config("public_lists_credit_url")
+    text = PUBLIC_LISTS_CREDIT.read()
+    url = PUBLIC_LISTS_CREDIT_URL.read()
     return PublicListsCredit(text=text, url=url) if text and url else None
 
 
@@ -709,7 +714,7 @@ def get_public_job_list(
         _encode_cursor(order, dir, page[-1].sort_value, page[-1].job_id) if has_more else None
     )
     cards = [_card(row) for row in page]
-    accepts_feedback = legacy_get_config("public_feedback_hourly_limit") > 0
+    accepts_feedback = PUBLIC_FEEDBACK_HOURLY_LIMIT.read() > 0
     credit = _credit()
     etag = _public_list_etag(
         request,

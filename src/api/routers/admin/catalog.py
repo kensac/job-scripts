@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from api import db, pagination, scoping, task_admission
 from api import params as params_
 from api.ai import verdicts
-from api.config import legacy_get_config
+from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.identity import AuthedUser
 from api.locations import LocationExtract, Place, store
@@ -103,9 +103,7 @@ def _count_open_postings() -> dict[str, int]:
     return {r["text"]: r["n"] for r in db.query(_OPEN_POSTINGS_SQL)}
 
 
-open_postings: Stale[dict[str, int]] = Stale(
-    _count_open_postings, lambda: int(legacy_get_config("admin_stats_cache_seconds"))
-)
+open_postings: Stale[dict[str, int]] = Stale(_count_open_postings, ADMIN_STATS_CACHE_SECONDS.read)
 
 _UNPLACED = "country IS NULL AND NOT remote"
 
