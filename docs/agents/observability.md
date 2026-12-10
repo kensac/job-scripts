@@ -971,13 +971,57 @@ reports the boards it skipped for that reason and refuses only when every
 board named is in flight, and a reparse of a posting already being parsed
 is refused.
 
-How much goes is a measurement, not a guess. Everything ships first
-(`POSTHOG_TRACE_SAMPLE=1.0`, `POSTHOG_LOG_LEVEL=INFO`), the daily volume is
-read in PostHog, and the two knobs come down if the bill or the noise says so.
-Errors and events are never sampled. The volume by kind and worker is
-`sum by (instance, kind) (increase(jobtracker_telemetry_exports_total{result="ok"}[7d]))`
-in Prometheus; the week to 2026-11-26 shipped 16.0M spans and 0.59M log
-records.
+How much goes is a measurement, not a guess, and two environment variables
+turn it, read once at startup: `POSTHOG_TRACE_SAMPLE` (the share of tasks and
+requests whose whole trace is sent) and `POSTHOG_LOG_LEVEL` (the lowest level
+shipped as a log record). Their defaults are in code
+(`telemetry.DEFAULT_TRACE_SAMPLE`, 0.1, and `DEFAULT_LOG_LEVEL`, WARNING), so
+every host gets them without setting anything, and no host compose file sets
+either. Errors and events are never sampled. INFO stays on each host's stdout
+either way.
+
+PostHog bills spans and log records as one product, "logs ingested" in MB;
+there is no tracing line on the bill. Its free tier is 10,000 MB a month. In
+the cycle from 2026-11-16, at a ratio of 1.0 and INFO, the fleet used 10,046
+MB by 2026-11-25, and PostHog dropped everything after. Prometheus counted
+19.73M spans and 0.72M log records from 2026-11-16 to 2026-11-25, so a
+stored record averaged about 490 bytes; with a log record at about 1.5 KB
+(its code location, trace ids and resource run to some five times its body)
+a span is about 450 bytes. A span is stored with its resource attributes on
+every row: an OTLP-encoded statement span with its resource is 712 bytes of
+protobuf, against 270 bytes amortised over a batch on the wire. The planning
+figures are 0.5 KB a span and 1.5 KB a log record.
+
+On 2026-12-10, at 1.0 and INFO, the fleet shipped 1.86M spans and 23k log
+records a day (spans fell to 0.75M a day once client roots were dropped on
+2026-11-26 and climbed back from 2026-12-06). About one shipped log line in
+nine is a WARNING or worse (2.6k a day of the hosts Loki reads). Unsampled
+that is 1.86M x 30 x 0.5 KB = 28 GB a month of spans. At the defaults:
+
+| | a month | at | MB |
+|---|---|---|---|
+| spans, 0.1 of 1.86M a day | 5.6M | 0.5 KB | 2,800 |
+| log records, WARNING and up | 78k | 1.5 KB | 120 |
+| total | | | about 2,900 |
+
+That leaves spans room to grow 1.7 times before 5 GB, and 3.5 times before
+the allowance. Lower the ratio again before either.
+
+The sampler decides at a trace's root, before anything knows how the task or
+request will end, so a trace that ends in an error is kept at the ratio like
+any other; keeping every failed trace would take a tail-sampling collector,
+which this fleet does not run. The exception and the event are always sent,
+each carrying its trace id, which names a stored trace one time in ten at the
+default.
+
+The volume by kind is
+`sum by (kind) (increase(jobtracker_telemetry_exports_total{result="ok"}[1d]))`
+in Prometheus (by worker: `sum by (instance, kind)`), and a month's ingest in
+MB at the planning figures is
+`(sum(increase(jobtracker_telemetry_exports_total{kind="traces",result="ok"}[30d])) * 500 + sum(increase(jobtracker_telemetry_exports_total{kind="logs",result="ok"}[30d])) * 1500) / 1e6`.
+`ok` means PostHog answered 200, which it does past the allowance too, so the
+counter is what was sent; what was billed and what was dropped is PostHog's
+billing page.
 
 **What a log line is for.** INFO is for a fact a person reads that no row,
 span or event already holds: a pull's summary, a decision the code made, a

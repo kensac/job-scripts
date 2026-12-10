@@ -82,6 +82,14 @@ INSTANCE = HOST
 # build arg), so a regression is dated to a release rather than to a day.
 RELEASE = os.environ.get("JOBTRACKER_REVISION", "unknown")
 DEFAULT_HOST = "https://us.i.posthog.com"
+# How much ships unless the host's environment says otherwise
+# (POSTHOG_TRACE_SAMPLE, POSTHOG_LOG_LEVEL). Sized against PostHog's free
+# allowance, which bills spans and log records together as 10,000 MB a month
+# of "logs ingested": on 2026-12-10 the fleet shipped 1.86M spans a day at
+# about 0.5 KB each, 28 GB a month unsampled, and a tenth of the traces with
+# WARNING logs is about 2.9 GB (observability.md, "How much goes").
+DEFAULT_TRACE_SAMPLE = 0.1
+DEFAULT_LOG_LEVEL = "WARNING"
 
 
 # Loggers whose records must never be shipped: the exporter's own, so a
@@ -215,6 +223,15 @@ def _is_probe(record: logging.LogRecord) -> bool:
     return path in _PROBE_PATHS
 
 
+def volume() -> tuple[float, int]:
+    """The share of traces started and the lowest log level shipped:
+    POSTHOG_TRACE_SAMPLE and POSTHOG_LOG_LEVEL, read once at startup, each
+    the default above when unset."""
+    ratio = float(os.environ.get("POSTHOG_TRACE_SAMPLE", DEFAULT_TRACE_SAMPLE))
+    level = logging.getLevelName(os.environ.get("POSTHOG_LOG_LEVEL", DEFAULT_LOG_LEVEL).upper())
+    return ratio, level
+
+
 def _root_sampler(ratio: float) -> Any:
     """Which traces start. A root span of kind CLIENT is a database statement
     or an outbound request made outside any task or request: the worker's
@@ -222,7 +239,12 @@ def _root_sampler(ratio: float) -> Any:
     work. The fleet shipped 16.0M spans against 0.59M log records in the week
     to 2026-11-26, and a worker running little shipped 3.8 spans a
     second. They are dropped; a task's or request's own statements and calls
-    are its children and follow its decision (ParentBased)."""
+    are its children and follow its decision (ParentBased).
+
+    Every other root is kept at `ratio`, by trace id. The decision is made
+    when the root starts, before anything knows how it will end, so a trace
+    that ends in an error is kept at the same rate as any other; the
+    exception and event are always sent, with the trace id."""
     from opentelemetry.sdk.trace.sampling import (
         Decision,
         Sampler,
@@ -339,8 +361,7 @@ def init(service: str = "jobtracker", instance: str | None = None) -> None:
     # before the database is open.
     from opentelemetry.sdk.trace.sampling import ParentBased
 
-    ratio = float(os.environ.get("POSTHOG_TRACE_SAMPLE", "1.0"))
-    log_level = logging.getLevelName(os.environ.get("POSTHOG_LOG_LEVEL", "INFO").upper())
+    ratio, log_level = volume()
     # PostHog is a generic OTLP receiver over HTTP; the full /i/v1/* paths are
     # required, the base-endpoint convention is not honoured.
     _tracer_provider = TracerProvider(resource=resource, sampler=ParentBased(_root_sampler(ratio)))
@@ -371,8 +392,8 @@ def init(service: str = "jobtracker", instance: str | None = None) -> None:
         )
     )
     set_logger_provider(_logger_provider)
-    # Every record the service logs, at INFO and above, with the active trace
-    # attached by the SDK. The root logger, so a module needs no registration.
+    # Every record the service logs from POSTHOG_LOG_LEVEL up, with the active
+    # trace attached by the SDK. The root logger, so a module needs no registration.
     handler = _shipping_handler(log_level, _logger_provider)
     logging.getLogger().addHandler(handler)
     # uvicorn's loggers do not propagate to the root, so its request log
