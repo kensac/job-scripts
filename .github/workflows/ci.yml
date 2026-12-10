@@ -192,7 +192,11 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --frozen
+      # --locked, not --frozen: it fails when uv.lock no longer matches
+      # pyproject.toml. --frozen installs the lock without looking, so a pin
+      # moved without a fresh lock passed every job while installing the old
+      # versions.
+      - run: uv sync --locked
       - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: Type check
         run: pyright
