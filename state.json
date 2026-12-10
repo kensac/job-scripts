@@ -1,34 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "dd02ae55fbbae09da32cf58a1ecc1dcc9630cdb9",
-      "branch": "merge-queue/batch-319",
-      "commits": {
-        "2309": "13c9b9911969436f7dadab3f6d188f4e4e472bd6"
-      },
-      "created_at": "2026-12-10T07:42:14+00:00",
-      "head": "13c9b9911969436f7dadab3f6d188f4e4e472bd6",
-      "id": 319,
-      "prs": [
-        2309
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "e758b6e2478cfd2c",
-  "dashboard_times_digest": "9c2ae0dcde1fd871",
-  "dashboard_written_at": "2026-12-10T07:42:14+00:00",
-  "entries": {
-    "2309": {
-      "batch_limit": null,
-      "comment_id": 7578978064,
-      "enqueued_at": "2026-12-10T07:42:14+00:00",
-      "head": "a7939a5b65b5ce15af9a52c54e64d27fadc9d146",
-      "pr": 2309,
-      "priority": 0,
-      "status_digest": "7b72895bb993d736"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "4d27952b0f93a5c4",
+  "dashboard_times_digest": "810571013d16eab5",
+  "dashboard_written_at": "2026-12-10T07:44:59+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -447,6 +422,17 @@
       "queued_at": "2026-12-10T07:24:03+00:00",
       "tested_since": "2026-12-10T07:24:03+00:00",
       "title": "Bring the database to the release from api.schema, not the session module"
+    },
+    {
+      "at": "2026-12-10T07:44:59+00:00",
+      "author": "kensac",
+      "batch": 319,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2309,
+      "queued_at": "2026-12-10T07:42:14+00:00",
+      "tested_since": "2026-12-10T07:42:14+00:00",
+      "title": "Read a setting through its typed registry constant, not db.get_config"
     }
   ],
   "landed": [
@@ -549,6 +535,10 @@
     {
       "head": "3e9b1fbc21665d1447746a50e35f23611764ba7a",
       "pr": 2290
+    },
+    {
+      "head": "a7939a5b65b5ce15af9a52c54e64d27fadc9d146",
+      "pr": 2309
     }
   ],
   "next_batch": 320,
