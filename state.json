@@ -1,9 +1,18 @@
 {
   "batches": [],
-  "dashboard_digest": "aafff2d3040e4051",
-  "dashboard_times_digest": "3ec9e200f4ff22a6",
-  "dashboard_written_at": "2026-12-10T06:36:49+00:00",
+  "dashboard_digest": "576eb4cec5843b52",
+  "dashboard_times_digest": "e8f8f42e2bf73ac9",
+  "dashboard_written_at": "2026-12-10T06:37:08+00:00",
   "entries": {
+    "2292": {
+      "batch_limit": null,
+      "comment_id": 7577518165,
+      "enqueued_at": "2026-12-10T06:37:08+00:00",
+      "head": "dd86a14e523877ba84c89b45fbb5763d9b8eb33f",
+      "pr": 2292,
+      "priority": 0,
+      "status_digest": "4bdd52d2c6daa8e4"
+    },
     "2293": {
       "batch_limit": null,
       "comment_id": 7577571750,
@@ -11,7 +20,7 @@
       "head": "5c30afad379ea21efd64c5027aefd6b516bcce66",
       "pr": 2293,
       "priority": 0,
-      "status_digest": "0e7f39cdd189ec14"
+      "status_digest": "01be75096c1a0c3a"
     }
   },
   "history": [
