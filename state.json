@@ -2,26 +2,24 @@
   "batches": [
     {
       "base": "4950108d366e84e58e6fb6058474a108e724655a",
-      "branch": "merge-queue/batch-322",
+      "branch": "merge-queue/batch-323",
       "commits": {
-        "2312": "4693b3856d758457626137a3b78cc32e6b792ba1",
-        "2316": "450ff7afaceb97ff6c3cbf0178a620ccf866d0a5",
-        "2317": "f50f51e6d3fb1afc62172cf6d6fd6549630a0c03"
+        "2312": "b33b0bdbb18be95d97b05b15545fae2dd98d9e04",
+        "2316": "4f283aad134feb63340662dc7c42c18a1c51025a"
       },
-      "created_at": "2026-12-10T07:57:06+00:00",
-      "head": "4693b3856d758457626137a3b78cc32e6b792ba1",
-      "id": 322,
+      "created_at": "2026-12-10T08:01:36+00:00",
+      "head": "b33b0bdbb18be95d97b05b15545fae2dd98d9e04",
+      "id": 323,
       "prs": [
         2316,
-        2317,
         2312
       ],
-      "why": "all 3 ready entries"
+      "why": "both ready entries"
     }
   ],
-  "dashboard_digest": "32b160b657c8fafc",
-  "dashboard_times_digest": "25cfe4069c048193",
-  "dashboard_written_at": "2026-12-10T07:57:06+00:00",
+  "dashboard_digest": "34964eac8e0c885a",
+  "dashboard_times_digest": "6cb86e870908e4e6",
+  "dashboard_written_at": "2026-12-10T08:01:36+00:00",
   "entries": {
     "2312": {
       "batch_limit": null,
@@ -30,7 +28,7 @@
       "head": "ac8739a229c94762031abdead6b969a50ce02735",
       "pr": 2312,
       "priority": 0,
-      "status_digest": "5e2218a98b287126"
+      "status_digest": "01af8b01e3fd0e5e"
     },
     "2316": {
       "batch_limit": null,
@@ -39,25 +37,7 @@
       "head": "77da6bfe1f26a7ec18edf3a98229dc5e7309b3d1",
       "pr": 2316,
       "priority": 0,
-      "status_digest": "5e2218a98b287126"
-    },
-    "2317": {
-      "batch_limit": null,
-      "comment_id": 7579199348,
-      "enqueued_at": "2026-12-10T07:52:54+00:00",
-      "head": "81d4c49c142bc396474a7ff53c0921937a499d8d",
-      "pr": 2317,
-      "priority": 0,
-      "status_digest": "5e2218a98b287126"
-    },
-    "2318": {
-      "batch_limit": null,
-      "comment_id": 7579199835,
-      "enqueued_at": "2026-12-10T07:52:54+00:00",
-      "head": "fde0fb8ad517b794f9b16da677c9dd53a1f3705e",
-      "pr": 2318,
-      "priority": 0,
-      "status_digest": "96ef05d666bd18c1"
+      "status_digest": "01af8b01e3fd0e5e"
     }
   },
   "history": [
@@ -520,6 +500,24 @@
       "queued_at": "2026-12-10T07:47:02+00:00",
       "tested_since": "2026-12-10T07:54:10+00:00",
       "title": "Read task, mail, health and sign-in settings through their typed constants"
+    },
+    {
+      "at": "2026-12-10T08:01:36+00:00",
+      "author": "kensac",
+      "kind": "withdrawn",
+      "pr": 2317,
+      "queued_at": "2026-12-10T07:52:54+00:00",
+      "reason": "new commits were pushed after it was queued; label it again to requeue",
+      "title": "Read the worker, queue, fleet and pull settings through their typed constants"
+    },
+    {
+      "at": "2026-12-10T08:01:36+00:00",
+      "author": "kensac",
+      "kind": "withdrawn",
+      "pr": 2318,
+      "queued_at": "2026-12-10T07:52:54+00:00",
+      "reason": "new commits were pushed after it was queued; label it again to requeue",
+      "title": "Read model call, spend, judging and apply settings through their constants"
     }
   ],
   "landed": [
@@ -636,6 +634,6 @@
       "pr": 2314
     }
   ],
-  "next_batch": 323,
+  "next_batch": 324,
   "version": 1
 }
