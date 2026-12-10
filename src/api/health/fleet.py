@@ -4,7 +4,7 @@ address by address.
 Every check here judges one worker or one address apart from the rest: its
 release against theirs, its idle time beside work it could claim, its fetch
 failures against its own week, a host refusing it while others carry the
-boards. They run only in fleet mode (api.fleet_mode). On one worker a release cannot
+boards. They run only in fleet mode (api.fleet). On one worker a release cannot
 be mixed and an address cannot be told apart from another; a worker that
 stops claiming leaves pulls pending, which ingest_backlog reports, and a
 refused address leaves its boards failing, which the board detectors report.
@@ -18,8 +18,8 @@ import logging
 from collections import Counter
 from typing import Any
 
-from api import db, fleet_mode
-from api.health.evidence import WORKER_FRESH, _int_from, _pct
+from api import db, fleet
+from api.health.evidence import _int_from, _pct
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ MIN_FETCH_SAMPLES = 20
 
 
 def _detect_fleet() -> list[dict[str, Any]]:
-    if not fleet_mode.active():
+    if not fleet.active():
         return []
     return [
         *_mixed_releases(),
@@ -63,7 +63,7 @@ def _mixed_releases() -> list[dict[str, Any]]:
           AND release IS DISTINCT FROM 'unknown'
         ORDER BY name
         """,
-        {"fresh": WORKER_FRESH, "roll": roll_minutes},
+        {"fresh": fleet.WORKER_FRESH, "roll": roll_minutes},
     )
     counts = Counter(r["release"] for r in settled if r["release"])
     if not counts:
@@ -130,7 +130,7 @@ def _stalled_workers() -> list[dict[str, Any]]:
           AND w.last_seen > now() - %(fresh)s::interval
           AND o.at < now() - make_interval(mins => %(stall)s)
         """,
-        {"fresh": WORKER_FRESH, "stall": stall_minutes},
+        {"fresh": fleet.WORKER_FRESH, "stall": stall_minutes},
     ):
         found.append(
             {

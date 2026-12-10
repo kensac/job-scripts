@@ -35,7 +35,7 @@ from api import (
     time_zone,
 )
 from api.ai import verdicts
-from api.health.evidence import WORKER_FRESH
+from api.fleet import WORKER_FRESH
 from core import env, page_fetches
 from core.fetching.boards import formats
 from core.fetching.boards.common import PartialPull

@@ -250,7 +250,7 @@ layers = [
     # Model calls and what they cost.
     "ai : ai_pause : budget : ledger_rollup : model_calls : model_fallback : prompt_screens : spend : task_config : verdict_equivalence",
     # Platform services every context uses.
-    "crypto : events : fetching : fleet_mode : hosts : instance : metrics : pull_budget : pull_cadence : queue : run_configs : ssrf : task_admission : task_jobs : telemetry : time_zone : user_settings",
+    "crypto : events : fetching : fleet : hosts : instance : metrics : pull_budget : pull_cadence : queue : run_configs : ssrf : task_admission : task_jobs : telemetry : time_zone : user_settings",
     # Persistence, settings and identity.
     "config : config_keys : config_types : database_requirements : db : identity : orm",
     # Request and response vocabulary with no state.
@@ -263,10 +263,6 @@ ignore_imports = [
     "api.board.column_filters -> api.mail.applications",
     "api.board.person_state -> api.mail.applications",
     "api.board.visibility -> api.mail.applications",
-    # [fleet-liveness] Worker freshness is a fleet fact, not a health one.
-    "api.embedding_settings -> api.health.evidence",
-    "api.fetching -> api.health.evidence",
-    "api.hosts -> api.health.evidence",
 ]
 
 [[tool.importlinter.contracts]]
@@ -321,8 +317,6 @@ ignore_imports = [
     "api.model_calls -> api.ai",
     # [settings] The setting registry and the raw SQL import each other.
     "api.db -> api.config",
-    # [fleet-liveness]
-    "api.hosts -> api.health.evidence",
 ]
 
 # The ignores above only shrink: this fails while the number of ignored
@@ -332,4 +326,4 @@ ignore_imports = [
 name = "import ignores only shrink"
 type = "ignore_ceiling"
 contracts = ["api layers", "task layers", "no import cycles"]
-ceiling = 12
+ceiling = 8

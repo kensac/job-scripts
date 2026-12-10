@@ -68,7 +68,7 @@ class ConfigKey:
     section: str = "General"
     choices: tuple[str, ...] = ()
     kind: Literal["value", "text", "groups", "hosts", "columns", "json", "policy"] = "value"
-    # Meaningful only where several workers share the queue (api.fleet_mode).
+    # Meaningful only where several workers share the queue (api.fleet).
     # The admin config page leaves the key out until fleet mode is on; a value
     # already stored is honoured either way.
     fleet: bool = False

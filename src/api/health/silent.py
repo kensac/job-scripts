@@ -7,10 +7,8 @@ from datetime import timedelta
 from typing import Any
 
 from api import budget, db
-from api.health.evidence import (
-    WORKER_FRESH,
-    _int_from,
-)
+from api.fleet import WORKER_FRESH
+from api.health.evidence import _int_from
 from api.queue import RETRIES_SPENT
 
 logger = logging.getLogger(__name__)

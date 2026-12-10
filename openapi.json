@@ -48801,7 +48801,7 @@
           "fleet_mode"
         ],
         "title": "FleetOverview",
-        "description": "`alive` is a heartbeat younger than the health detectors' freshness\nwindow. `releases` is the distinct releases the live workers report, so\nmore than one means a roll is half done. `fleet_mode` is\napi.fleet_mode.active(), which the navigation reads to show or leave out\nthe pages about several workers (workers, queue by worker)."
+        "description": "`alive` is a heartbeat younger than `fleet.WORKER_FRESH`. `releases`\nis the distinct releases the live workers report, so more than one means\na roll is half done. `fleet_mode` is api.fleet.active(), which the\nnavigation reads to show or leave out the pages about several workers\n(workers, queue by worker)."
       },
       "FleetWorker": {
         "properties": {
@@ -48960,7 +48960,7 @@
           "failed_24h"
         ],
         "title": "FleetWorker",
-        "description": "One worker, as its heartbeat and its current task leave it.\n\n`alive` is the heartbeat being younger than `health.WORKER_FRESH`, the\nwindow /queue's `fresh` uses, resolved in SQL so every reader agrees on\nthe same clock. The task fields are null when the\nworker is idle: they come from a join on a task that is still running.\nA worker running several tasks at once (worker_task_slots) names them all\nin `current_task_ids` and its adaptive limit in `task_limit`; the task\nfields describe the oldest. `browser` is whether it runs the browser\nfetch tier (JOBTRACKER_BROWSER_FETCH), null for an image older than that\nreport, which always did."
+        "description": "One worker, as its heartbeat and its current task leave it.\n\n`alive` is the heartbeat being younger than `fleet.WORKER_FRESH`, the\nwindow /queue's `fresh` uses, resolved in SQL so every reader agrees on\nthe same clock. The task fields are null when the\nworker is idle: they come from a join on a task that is still running.\nA worker running several tasks at once (worker_task_slots) names them all\nin `current_task_ids` and its adaptive limit in `task_limit`; the task\nfields describe the oldest. `browser` is whether it runs the browser\nfetch tier (JOBTRACKER_BROWSER_FETCH), null for an image older than that\nreport, which always did."
       },
       "FleetWorkers": {
         "properties": {
@@ -48982,7 +48982,7 @@
           "fleet_mode"
         ],
         "title": "FleetWorkers",
-        "description": "`fleet_mode` is api.fleet_mode.active(): the page is about several\nworkers, and an instance running one may leave it out of its navigation."
+        "description": "`fleet_mode` is api.fleet.active(): the page is about several\nworkers, and an instance running one may leave it out of its navigation."
       },
       "FormState": {
         "properties": {

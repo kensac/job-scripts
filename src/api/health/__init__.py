@@ -2,7 +2,7 @@
 
 `detect` runs the source, board, queue, fleet, silent-task, mail, task model
 key, provider money and newer-release detectors separately. The fleet section reports only
-in fleet mode (api.fleet_mode). A failure in one detector becomes its own
+in fleet mode (api.fleet). A failure in one detector becomes its own
 finding and does not stop the others. This package re-exports the health API used by callers.
 """
 
@@ -16,7 +16,6 @@ from typing import Any
 from api import db, telemetry
 from api.health.billing import detect_provider_money
 from api.health.boards import _detect_boards
-from api.health.evidence import WORKER_FRESH
 from api.health.fleet import _detect_fleet
 from api.health.mail import _detect_mail
 from api.health.queue import _detect_queue
@@ -44,7 +43,6 @@ __all__ = [
     "SUBJECT_TASK",
     "SUBJECT_TASK_KIND",
     "SUBJECT_WORKER",
-    "WORKER_FRESH",
     "DetectionRun",
     "DetectorOutcome",
     "detect",

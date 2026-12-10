@@ -22,7 +22,7 @@ from typing import Any
 
 from api import (
     db,
-    fleet_mode,
+    fleet,
     hosts,
     metrics,
     telemetry,
@@ -131,7 +131,7 @@ def _release_all() -> None:
 # How often a busy worker proves it is alive.
 #
 # Bounded above by the two things that read the answer: the admin views call
-# a worker gone after health.WORKER_FRESH (two minutes) without a beat, and
+# a worker gone after fleet.WORKER_FRESH (two minutes) without a beat, and
 # the reaper requeues a task after task_heartbeat_timeout_minutes without one.
 # Sixty seconds keeps the screen truthful with a beat of slack, and puts
 # fifteen beats inside the default reaper window so losing several in a row
@@ -190,7 +190,7 @@ def _report_worker_status() -> None:
                 "excluded": excluded_kinds(),
                 "browser": env.BROWSER_FETCH,
                 "capabilities": sorted(capabilities.held()),
-                "overlap": fleet_mode.OVERLAP_AT_LEAST,
+                "overlap": fleet.OVERLAP_AT_LEAST,
             },
         )
     except Exception:

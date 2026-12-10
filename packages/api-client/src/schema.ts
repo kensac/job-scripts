@@ -8090,11 +8090,11 @@ export interface components {
         };
         /**
          * FleetOverview
-         * @description `alive` is a heartbeat younger than the health detectors' freshness
-         *     window. `releases` is the distinct releases the live workers report, so
-         *     more than one means a roll is half done. `fleet_mode` is
-         *     api.fleet_mode.active(), which the navigation reads to show or leave out
-         *     the pages about several workers (workers, queue by worker).
+         * @description `alive` is a heartbeat younger than `fleet.WORKER_FRESH`. `releases`
+         *     is the distinct releases the live workers report, so more than one means
+         *     a roll is half done. `fleet_mode` is api.fleet.active(), which the
+         *     navigation reads to show or leave out the pages about several workers
+         *     (workers, queue by worker).
          */
         FleetOverview: {
             /** Workers */
@@ -8112,7 +8112,7 @@ export interface components {
          * FleetWorker
          * @description One worker, as its heartbeat and its current task leave it.
          *
-         *     `alive` is the heartbeat being younger than `health.WORKER_FRESH`, the
+         *     `alive` is the heartbeat being younger than `fleet.WORKER_FRESH`, the
          *     window /queue's `fresh` uses, resolved in SQL so every reader agrees on
          *     the same clock. The task fields are null when the
          *     worker is idle: they come from a join on a task that is still running.
@@ -8161,7 +8161,7 @@ export interface components {
         };
         /**
          * FleetWorkers
-         * @description `fleet_mode` is api.fleet_mode.active(): the page is about several
+         * @description `fleet_mode` is api.fleet.active(): the page is about several
          *     workers, and an instance running one may leave it out of its navigation.
          */
         FleetWorkers: {

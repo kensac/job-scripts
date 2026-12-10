@@ -87,6 +87,7 @@ import socket
 from typing import Any
 
 from api import db
+from api.fleet import WORKER_FRESH
 
 EGRESS_GROUP = (
     os.environ.get("JOBTRACKER_EGRESS_GROUP")
@@ -184,8 +185,6 @@ def take_read(host: str, egress: str | None = None) -> datetime.datetime | None:
 
 
 def _take(host: str, egress: str, *, read: bool, requests: int) -> datetime.datetime | None:
-    from api.health.evidence import WORKER_FRESH
-
     floor = floor_for(host)
     db.execute(
         """
@@ -288,8 +287,6 @@ def room(cycle_minutes: int) -> dict[str, int]:
     the rate cannot reach as often as its interval asks is pulled less often
     rather than queued for days. Before, all 738 Workday boards could be
     queued at once (790 pulls waiting on 2026-12-07)."""
-    from api.health.evidence import WORKER_FRESH
-
     rates = db.get_config("host_requests_per_hour") or {}
     rated = {str(h): float(r) for h, r in rates.items() if r}
     if not rated:
