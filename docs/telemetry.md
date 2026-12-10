@@ -85,22 +85,23 @@ a no-op, and each process logs `telemetry: DISABLED` once at start
   browser extension's assisted apply carry counts and the form's host, never
   a question or an answer. Request errors and the extension's events are
   keyed to the person's account identifier; the rest to the service.
-- **Logs**: every line the process logs at `POSTHOG_LOG_LEVEL` (INFO) and
-  above. Before it leaves, a line is cut at any database error text that
+- **Logs**: every line the process logs at `POSTHOG_LOG_LEVEL` (WARNING)
+  and above. Before it leaves, a line is cut at any database error text that
   could quote a query's values, an exception keeps only its type and first
   300 characters, and each line is at most 4,000 characters. The full line
   stays on stdout.
 - **Traces**: one span per API request (its route, status and, on an
   instance behind an identity proxy, the `X-User-Sub` header), one per task,
   and one per outbound HTTP request the worker makes (the board URL and its
-  status), at `POSTHOG_TRACE_SAMPLE` (all of them by default).
+  status), for the share of tasks and requests `POSTHOG_TRACE_SAMPLE` names
+  (one in ten by default), each trace whole.
 
 Every record names the release, the process and the host or worker name
 (`JOBTRACKER_HOST_NAME`, `JOBTRACKER_WORKER_NAME`), and the environment
 (`JOBTRACKER_ENV`).
 
-To turn it off, leave `POSTHOG_API_KEY` unset. To send less, lower
-`POSTHOG_TRACE_SAMPLE` or raise `POSTHOG_LOG_LEVEL`.
+To turn it off, leave `POSTHOG_API_KEY` unset. To send less or more, change
+`POSTHOG_TRACE_SAMPLE` or `POSTHOG_LOG_LEVEL`.
 
 ### The web app
 

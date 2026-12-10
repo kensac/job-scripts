@@ -147,8 +147,8 @@ instance sends anywhere, and how to turn each destination off.
 | `JOBTRACKER_LOG_LEVEL` | No | `INFO` | The level a process logs at on stdout. `DEBUG` adds per-item lines. |
 | `POSTHOG_API_KEY` | No | none | A PostHog project key to send traces, logs and events to. Unset, nothing is sent. |
 | `POSTHOG_HOST` | No | `https://us.i.posthog.com` | The PostHog ingest host. |
-| `POSTHOG_TRACE_SAMPLE` | No | `1.0` | The share of traces sent, 0 to 1. |
-| `POSTHOG_LOG_LEVEL` | No | `INFO` | The lowest log level sent to PostHog. |
+| `POSTHOG_TRACE_SAMPLE` | No | `0.1` | The share of tasks and requests whose trace is sent, 0 to 1. |
+| `POSTHOG_LOG_LEVEL` | No | `WARNING` | The lowest log level sent to PostHog. Every level still prints on stdout. |
 | `JOBTRACKER_ENV` | No | `production` | The environment name telemetry records. |
 | `JOBTRACKER_METRICS_PORT` | No | none | The port Prometheus metrics are served on inside the container. Unset, no metrics port opens. Never publish it. |
 

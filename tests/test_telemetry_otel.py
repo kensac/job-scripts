@@ -300,3 +300,61 @@ def test_request_loggers_log_from_warning_up(request_loggers_unset):
         assert not logging.getLogger(name).isEnabledFor(logging.INFO)
         assert logging.getLogger(name).isEnabledFor(logging.WARNING)
     assert logging.getLogger("api.worker").isEnabledFor(logging.INFO)
+
+
+def test_a_host_that_sets_nothing_ships_warnings_and_a_tenth_of_traces(monkeypatch):
+    """The defaults are sized against PostHog's allowance (observability.md,
+    "How much goes"), so every host gets them without its own environment."""
+    monkeypatch.delenv("POSTHOG_TRACE_SAMPLE", raising=False)
+    monkeypatch.delenv("POSTHOG_LOG_LEVEL", raising=False)
+    assert telemetry.volume() == (0.1, logging.WARNING)
+
+
+def test_a_hosts_environment_overrides_the_defaults(monkeypatch):
+    monkeypatch.setenv("POSTHOG_TRACE_SAMPLE", "0.5")
+    monkeypatch.setenv("POSTHOG_LOG_LEVEL", "info")
+    assert telemetry.volume() == (0.5, logging.INFO)
+
+
+def test_the_default_level_ships_warnings_and_not_info():
+    """What the default level means at the handler: an INFO line stays on
+    stdout, a WARNING is shipped."""
+    from opentelemetry.sdk.logs import LoggerProvider
+    from opentelemetry.sdk.logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
+
+    exporter = InMemoryLogRecordExporter()
+    provider = LoggerProvider()
+    provider.add_log_record_processor(SimpleLogRecordProcessor(exporter))
+    handler = telemetry._shipping_handler(
+        logging.getLevelName(telemetry.DEFAULT_LOG_LEVEL), provider
+    )
+    shipped = logging.getLogger("test.telemetry.default_level")
+    shipped.setLevel(logging.DEBUG)
+    shipped.propagate = False
+    shipped.addHandler(handler)
+    try:
+        shipped.info("a pull's summary")
+        shipped.warning("a fallback taken")
+    finally:
+        shipped.removeHandler(handler)
+    assert [r.log_record.body for r in exporter.get_finished_logs()] == ["a fallback taken"]
+
+
+def test_the_ratio_keeps_about_its_share_of_task_and_request_traces():
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    from opentelemetry.sdk.trace.sampling import ParentBased
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider(
+        sampler=ParentBased(telemetry._root_sampler(telemetry.DEFAULT_TRACE_SAMPLE))
+    )
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    tracer = provider.get_tracer("test")
+    for i in range(10_000):
+        with tracer.start_as_current_span(f"task {i}"):
+            pass
+    # Trace ids are random. 10,000 roots at 0.1 keep 1,000 with a standard
+    # deviation of 30, so 800 to 1,200 is over six of them either side.
+    assert 800 <= len(exporter.get_finished_spans()) <= 1_200
