@@ -22,10 +22,10 @@ from dataclasses import replace
 from typing import Any
 
 from api import db, metrics, telemetry
-from api.config import legacy_get_config
+from api.config_keys.fleet import INGEST_INTERVAL_MINUTES, MODEL_FALLBACK_CHAINS
 from api.verdict_equivalence import answering_models
 from core import providers, routing
-from core.fallback import FILTER_PURPOSE, MANAGED_BOARD_PURPOSE, FallbackChains, next_choice
+from core.fallback import FILTER_PURPOSE, MANAGED_BOARD_PURPOSE, next_choice
 from core.routing import Choice, TaskShape, resolve
 
 logger = logging.getLogger(__name__)
@@ -42,7 +42,7 @@ _VERDICT_KIND = {FILTER_PURPOSE: "custom", MANAGED_BOARD_PURPOSE: "custom", "ver
 
 
 def chains() -> dict[str, list[str]]:
-    return FallbackChains.model_validate(legacy_get_config("model_fallback_chains")).root
+    return MODEL_FALLBACK_CHAINS.read().root
 
 
 def chain(purpose: str) -> list[str]:
@@ -74,7 +74,7 @@ def exhausted() -> list[dict[str, Any]]:
         WHERE kind = %(kind)s AND resolved_at IS NULL
         ORDER BY subject
         """,
-        {"kind": ALERT_KIND, "cycle": int(legacy_get_config("ingest_interval_minutes"))},
+        {"kind": ALERT_KIND, "cycle": INGEST_INTERVAL_MINUTES.read()},
     )
 
 

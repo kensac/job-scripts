@@ -17,11 +17,11 @@ list, For you pool or extraction is narrowed by it, and no page reports it.
 
 from __future__ import annotations
 
-from api.config import legacy_get_config
+from api.config_keys.catalog import CLEARANCE_CHECK_ENABLED
 
 
 def enabled() -> bool:
-    return bool(legacy_get_config("clearance_check_enabled"))
+    return CLEARANCE_CHECK_ENABLED.read()
 
 
 def set_aside(chosen: bool) -> bool:

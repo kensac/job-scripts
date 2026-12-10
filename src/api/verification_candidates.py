@@ -2,7 +2,8 @@
 
 from api import ai_pause, budget, db, prompt_screens, user_settings
 from api.board import criteria
-from api.config import legacy_get_config
+from api.config_keys.boards import VERIFICATION_VOLUME_GATE
+from api.config_keys.catalog import VERIFICATION_REACHABILITY_GATE_ENABLED
 from core import screening
 from core.store import AI_ELIGIBLE_JOB, ON_A_BOARD
 from core.volume_gate import VolumeGate
@@ -197,11 +198,9 @@ def unproductive_sources(gate: VolumeGate) -> list[str]:
 
 
 def params() -> dict[str, object]:
-    gate = VolumeGate.model_validate(legacy_get_config("verification_volume_gate"))
+    gate = VERIFICATION_VOLUME_GATE.read()
     return {
-        "verification_reachability_gate_enabled": bool(
-            legacy_get_config("verification_reachability_gate_enabled")
-        ),
+        "verification_reachability_gate_enabled": VERIFICATION_REACHABILITY_GATE_ENABLED.read(),
         "volume_gate_scopes": gate.scopes,
         "volume_gate_sources": unproductive_sources(gate),
         "volume_gate_title_keys": unproductive_titles(gate),

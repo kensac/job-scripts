@@ -129,6 +129,20 @@ class TestTheCapAtTheSpend:
         _spend("9999")
         budget.check_spend_cap()
 
+    def test_a_missing_row_caps_at_the_registered_twenty_dollars(self):
+        """The seed never ran: the cap is the registered default, as before."""
+        db.execute("DELETE FROM app_config WHERE key = 'weekly_spend_cap_usd'")
+        assert budget.spend_cap_status()["cap_usd"] == Decimal(20)
+
+    def test_a_hand_stored_fractional_cap_is_refused(self, set_config):
+        """The old read cast the stored JSON with Decimal(str(...)), so a hand
+        edit of 12.5 capped at $12.50. The cap is a whole number of dollars
+        (a save refuses 12.5), and the typed read now refuses the row, so no
+        new spend passes the check until the value is fixed."""
+        set_config("weekly_spend_cap_usd", 12.5)
+        with pytest.raises(ValueError):
+            budget.check_spend_cap()
+
 
 class TestTheCapCountsWhatIsAboutToBeSpent:
     """Checked against history alone, one large batch crossed the ceiling in a
