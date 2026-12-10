@@ -1,8 +1,8 @@
 {
   "batches": [],
-  "dashboard_digest": "576eb4cec5843b52",
-  "dashboard_times_digest": "e8f8f42e2bf73ac9",
-  "dashboard_written_at": "2026-12-10T06:37:08+00:00",
+  "dashboard_digest": "e8dea43e243bf54d",
+  "dashboard_times_digest": "3743a321ef9476e7",
+  "dashboard_written_at": "2026-12-10T06:38:46+00:00",
   "entries": {
     "2292": {
       "batch_limit": null,
@@ -11,7 +11,7 @@
       "head": "dd86a14e523877ba84c89b45fbb5763d9b8eb33f",
       "pr": 2292,
       "priority": 0,
-      "status_digest": "4bdd52d2c6daa8e4"
+      "status_digest": "21143fe6aefaf17a"
     },
     "2293": {
       "batch_limit": null,
