@@ -230,7 +230,8 @@ async def test_full_sweep_rechecks_even_fresh_verdicts(monkeypatch):
     """A forced sweep must overturn verdicts made today. Skipping them is
     exactly what would preserve the stale-evidence verdicts it exists to fix."""
     from core import batch as core_batch
-    from core.fetching import ats as core_ats
+    from core.fetching.ats import resolvers
+    from core.fetching.ats.common import UNSUPPORTED
     from core.store import add_ai_result
 
     checked = []
@@ -250,7 +251,7 @@ async def test_full_sweep_rechecks_even_fresh_verdicts(monkeypatch):
         return "fresh page text " * 40, False
 
     monkeypatch.setattr(fetching, "fetch_page", fake_fetch)
-    monkeypatch.setattr(core_ats, "resolve", lambda url: core_ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr("core.batch.submit_batches", submit_ids)
     monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")

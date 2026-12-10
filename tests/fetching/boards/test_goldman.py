@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from core.fetching.boards import goldman as board_goldman
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 GOLDMAN_ROLES = [
@@ -86,8 +88,10 @@ def _goldman_search(roles, stated, asked):
 def test_goldman_pages_from_zero_across_every_public_experience(monkeypatch):
     asked = []
     monkeypatch.setattr(board_goldman, "_GOLDMAN_PAGE", 1)
-    monkeypatch.setattr(boards._session, "post", _goldman_search(GOLDMAN_ROLES, 3, asked))
-    out = boards.fetch_listings("https://api-higher.gs.com/gateway/api/v1/graphql", "Goldman Sachs")
+    monkeypatch.setattr(client.session, "post", _goldman_search(GOLDMAN_ROLES, 3, asked))
+    out = formats.fetch_listings(
+        "https://api-higher.gs.com/gateway/api/v1/graphql", "Goldman Sachs"
+    )
     assert [(p.url, p.locations) for p in out] == [
         ("https://higher.gs.com/roles/182810", ["New York, NY, United States"]),
         ("https://higher.gs.com/roles/183334", ["Bengaluru, Karnataka, India"]),
@@ -114,15 +118,15 @@ def test_goldman_pages_from_zero_across_every_public_experience(monkeypatch):
 
 def test_a_refused_goldman_search_fails_the_pull(monkeypatch):
     monkeypatch.setattr(board_goldman, "_GOLDMAN_PAGE", 251)
-    monkeypatch.setattr(boards._session, "post", _goldman_search(GOLDMAN_ROLES, 3, []))
+    monkeypatch.setattr(client.session, "post", _goldman_search(GOLDMAN_ROLES, 3, []))
     with pytest.raises(RuntimeError, match="roleSearch refused"):
-        boards.fetch_listings("https://api-higher.gs.com/gateway/api/v1/graphql", "Goldman Sachs")
+        formats.fetch_listings("https://api-higher.gs.com/gateway/api/v1/graphql", "Goldman Sachs")
 
 
 def test_a_goldman_pull_short_of_its_count_is_a_partial_pull(monkeypatch):
-    monkeypatch.setattr(boards._session, "post", _goldman_search(GOLDMAN_ROLES, 4, []))
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings("https://api-higher.gs.com/gateway/api/v1/graphql", "Goldman Sachs")
+    monkeypatch.setattr(client.session, "post", _goldman_search(GOLDMAN_ROLES, 4, []))
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://api-higher.gs.com/gateway/api/v1/graphql", "Goldman Sachs")
     assert len(raised.value.postings) == 3
 
 

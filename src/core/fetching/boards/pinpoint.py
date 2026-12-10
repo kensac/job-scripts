@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
@@ -35,7 +35,9 @@ def read_pinpoint(url: str, company: str) -> list[JobPosting]:
     for j in resp.json()["data"]:
         place = (j.get("location") or {}).get("name")
         sections = [
-            join(clean_html(j.get(f"{key}_header") or ""), clean_html(j.get(key) or ""))
+            join_posting_sections(
+                clean_html(j.get(f"{key}_header") or ""), clean_html(j.get(key) or "")
+            )
             for key in _PINPOINT_SECTIONS
             if j.get(key)
         ]
@@ -46,7 +48,7 @@ def read_pinpoint(url: str, company: str) -> list[JobPosting]:
             f"{origin}{j['path']}" if j.get("path") else None,
             0,
             raw={k: v for k, v in j.items() if k not in _PINPOINT_SECTIONS},
-            description=join(
+            description=join_posting_sections(
                 j.get("title"), place, clean_html(j.get("description") or ""), *sections
             ),
         )

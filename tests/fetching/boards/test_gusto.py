@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.gusto import gusto_board_of, gusto_board_on_page, read_gusto
 from tests.fetching.boards.responses import BoardResponse
 
@@ -67,7 +67,7 @@ def _serve(monkeypatch, page: str):
         asked.append(url)
         return BoardResponse(page)
 
-    monkeypatch.setattr(boards._stdlib_session, "get", get)
+    monkeypatch.setattr(client.stdlib_session, "get", get)
     return asked
 
 

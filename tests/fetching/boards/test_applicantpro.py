@@ -8,8 +8,10 @@ import json
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from core.fetching.boards.applicantpro import applicantpro_board_of, applicantpro_board_on_page
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://ciphertechsolutions.applicantpro.com/core/jobs/1978"
@@ -67,15 +69,15 @@ _PAGE = """<script type="text/javascript">
 def _serve(monkeypatch, body):
     asked: list[tuple[str, dict]] = []
     monkeypatch.setattr(
-        boards._session, "get", lambda url, **kw: asked.append((url, kw)) or BoardResponse(body)
+        client.session, "get", lambda url, **kw: asked.append((url, kw)) or BoardResponse(body)
     )
     return asked
 
 
 def test_applicantpro_reads_every_public_posting_in_one_call(monkeypatch):
     asked = _serve(monkeypatch, _reply(_ROWS, 2))
-    polygraph, forensic = boards.fetch_listings(_URL, "Cipher Tech Solutions")
-    assert boards.kind(_URL) == "applicantpro"
+    polygraph, forensic = formats.fetch_listings(_URL, "Cipher Tech Solutions")
+    assert formats.kind(_URL) == "applicantpro"
     assert [url for url, _ in asked] == [_URL]
     assert json.loads(asked[0][1]["params"]["getParams"]) == {"isInternal": 0}
     assert polygraph.url == "https://ciphertechsolutions.applicantpro.com/jobs/4192652"
@@ -89,14 +91,14 @@ def test_applicantpro_reads_every_public_posting_in_one_call(monkeypatch):
 
 def test_applicantpro_short_of_its_count_is_partial(monkeypatch):
     _serve(monkeypatch, _reply(_ROWS, 3))
-    with pytest.raises(boards.PartialPull):
-        boards.fetch_listings(_URL, "Cipher Tech Solutions")
+    with pytest.raises(PartialPull):
+        formats.fetch_listings(_URL, "Cipher Tech Solutions")
 
 
 def test_applicantpro_refusal_fails_the_pull(monkeypatch):
     _serve(monkeypatch, {"success": False, "message": "Unable to process request"})
     with pytest.raises(ValueError, match="refused"):
-        boards.fetch_listings(_URL, "Cipher Tech Solutions")
+        formats.fetch_listings(_URL, "Cipher Tech Solutions")
 
 
 def test_the_careers_page_names_its_domain_id():
@@ -105,7 +107,7 @@ def test_the_careers_page_names_its_domain_id():
     )
     assert board.listings_url == _URL
     assert board.slug == "ciphertechsolutions"
-    assert boards.kind(board.listings_url) == "applicantpro"
+    assert formats.kind(board.listings_url) == "applicantpro"
     # isolved serves the same platform under its own domain.
     (isolved,) = applicantpro_board_on_page(
         "https://laballey.isolvedhire.com/jobs/", _PAGE.replace("1978", "7871")

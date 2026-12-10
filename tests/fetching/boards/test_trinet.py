@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.trinet import read_trinet, trinet_board_of
 from tests.fetching.boards.responses import BoardResponse
 
@@ -56,7 +56,7 @@ def _serve(monkeypatch, page: str):
         asked.append(url)
         return BoardResponse(page)
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 

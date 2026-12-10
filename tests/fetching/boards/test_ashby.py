@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -24,8 +25,8 @@ def test_ashby_takes_the_company_from_the_source(monkeypatch):
         ],
     }
     asked: list[str] = []
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: asked.append(url) or _Resp(ashby))
-    (q,) = boards.fetch_listings("https://api.ashbyhq.com/posting-api/job-board/quora", "Quora")
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: asked.append(url) or _Resp(ashby))
+    (q,) = formats.fetch_listings("https://api.ashbyhq.com/posting-api/job-board/quora", "Quora")
     assert q.company == "Quora"
     assert q.locations == ["Remote - Multiple Locations", "United States", "Canada"]
     assert (

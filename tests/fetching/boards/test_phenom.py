@@ -6,7 +6,9 @@ import datetime
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 # careers.franklintempleton.com/widgets, refineSearch, 2026-11-01: two rows
@@ -69,13 +71,13 @@ def _phenom_board(monkeypatch, rows: list[dict], total: int | None = None, reply
         page = rows[json["from"] : json["from"] + min(json["size"], 500)]
         return _Resp(_reply(page, len(rows) if total is None else total))
 
-    monkeypatch.setattr(boards._session, "post", post)
+    monkeypatch.setattr(client.session, "post", post)
     return asked
 
 
 def test_phenom_reads_a_board_that_fits_in_one_call(monkeypatch):
     asked = _phenom_board(monkeypatch, _FT_ROWS)
-    out = boards.fetch_listings(_FT_SEARCH, "Franklin Templeton")
+    out = formats.fetch_listings(_FT_SEARCH, "Franklin Templeton")
     assert asked == [
         (
             "https://careers.franklintempleton.com/widgets",
@@ -107,7 +109,7 @@ def test_phenom_reads_a_board_that_fits_in_one_call(monkeypatch):
 
 def test_phenom_pages_a_larger_board_to_its_count(monkeypatch):
     asked = _phenom_board(monkeypatch, _rows(1_203))
-    out = boards.fetch_listings("https://career.lpl.com/search-results", "LPL Financial")
+    out = formats.fetch_listings("https://career.lpl.com/search-results", "LPL Financial")
     assert len(out) == 1_203
     assert [body["from"] for _, body in asked] == [0, 500, 1_000]
     # A site without a language prefix is asked in its default.
@@ -119,14 +121,14 @@ def test_phenom_pull_short_of_its_count_is_partial(monkeypatch):
     # Pages that shifted between replicas: the third repeats rows already seen.
     rows = _rows(1_000) + _rows(203)
     _phenom_board(monkeypatch, rows)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(_FT_SEARCH, "Franklin Templeton")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(_FT_SEARCH, "Franklin Templeton")
     assert len(raised.value.postings) == 1_000
 
 
 def test_an_empty_phenom_board_is_empty(monkeypatch):
     _phenom_board(monkeypatch, [])
-    assert boards.fetch_listings(_FT_SEARCH, "Franklin Templeton") == []
+    assert formats.fetch_listings(_FT_SEARCH, "Franklin Templeton") == []
 
 
 @pytest.mark.parametrize(
@@ -140,4 +142,4 @@ def test_an_empty_phenom_board_is_empty(monkeypatch):
 def test_a_phenom_reply_without_a_job_list_fails_the_pull(monkeypatch, reply):
     _phenom_board(monkeypatch, [], reply=reply)
     with pytest.raises(ValueError, match="no job list"):
-        boards.fetch_listings(_FT_SEARCH, "Franklin Templeton")
+        formats.fetch_listings(_FT_SEARCH, "Franklin Templeton")

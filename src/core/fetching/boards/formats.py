@@ -3,12 +3,13 @@
 A source stores only a URL. `format_for_url` walks `FORMATS` in order and
 returns the first format whose matcher accepts the URL's host and path; a URL
 no matcher accepts is `SHEET_ERA`, read by the generic feeds in
-`core.fetching.listings`. Each entry pairs that matcher with the provider's
-reader (`boards/<provider>.py`) and the two rules ingest applies to its pulls,
-`needs_company` and `authoritative`. The optional `board_of`,
-`board_on_page` and `employer_site` hooks serve only the resolver
-(`boards/resolve.py`), which turns a URL that is not yet a listings URL into
-one a reader here accepts.
+`core.fetching.listings`. `kind` is that format's stored name, and
+`fetch_listings` pulls a source through the reader its format names. Each
+entry pairs that matcher with the provider's reader (`boards/<provider>.py`)
+and the two rules ingest applies to its pulls, `needs_company` and
+`authoritative`. The optional `board_of`, `board_on_page` and `employer_site`
+hooks serve only the resolver (`boards/resolve.py`), which turns a URL that is
+not yet a listings URL into one a reader here accepts.
 
 Order matters only where matchers overlap. Most formats are recognised by a
 platform host they own; a few run on employers' own domains and are
@@ -19,6 +20,7 @@ could share such a path must stay ahead of it.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from urllib.parse import urlparse
@@ -197,7 +199,10 @@ from core.fetching.boards.ycombinator import (
 )
 from core.fetching.boards.zoho import ZOHO_DOMAINS, ZOHO_LIST, read_zoho, zoho_board_of
 from core.fetching.hosts import EIGHTFOLD_PCSX, EIGHTFOLD_V2, PHENOM_SEARCH
+from core.fetching.listings import fetch_job_postings
 from core.fetching.posting import JobPosting
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,7 +224,7 @@ class BoardFormat:
     """One listing format: how its listings URL is recognised, the reader
     that pulls it, and the rules ingest applies to the pull."""
 
-    # The format's stored name (`boards.kind`), as sources and reports spell it.
+    # The format's stored name (`kind`), as sources and reports spell it.
     name: str
     matches: Callable[[ListingAddress], bool]
     # Pulls every posting a listings URL lists, given the source's company.
@@ -752,3 +757,46 @@ def format_for_url(url: str) -> BoardFormat:
     return next(
         (board_format for board_format in FORMATS if board_format.matches(address)), SHEET_ERA
     )
+
+
+def kind(url: str) -> str:
+    """The listing format selected by a source URL."""
+    return format_for_url(url).name
+
+
+# The formats each of ingest's rules applies to, by stored name.
+NEEDS_COMPANY = frozenset(
+    board_format.name for board_format in FORMATS if board_format.needs_company
+)
+AUTHORITATIVE = frozenset(
+    board_format.name for board_format in FORMATS if board_format.authoritative
+)
+TEXT_NEEDS_BROWSER = frozenset(
+    board_format.name for board_format in FORMATS if board_format.text_needs_browser
+)
+
+
+def fetch_listings(
+    url: str, company: str | None = None, *, time_zone: str = "UTC"
+) -> list[JobPosting]:
+    """Every posting a source's listings URL lists, read by its format's
+    reader. Raises `PartialPull` when the reader could not prove it saw
+    every posting, and `BoardNotFound` when the platform says the board does
+    not exist. `time_zone` is the instance's, for the fallback readers
+    of sites that format dates in the reader's zone."""
+    board_format = format_for_url(url)
+    if board_format.reader is None:
+        return fetch_job_postings(url, time_zone)
+    company = (company or "").strip()
+    # The source's company is the only company these rows get. Fetched without
+    # one, every posting is stored nameless and the pull reads as a success:
+    # 884 Lever and Ashby sources inserted without one on 2026-09-12 left
+    # 71,070 nameless jobs by 2026-11-01. Failing the pull puts the source on
+    # the failure path, which ends on the sources_switched_off warning.
+    if board_format.needs_company and not company:
+        raise ValueError(f"a {board_format.name} board names no company; set the source's company")
+    postings = board_format.reader(url, company)
+    # Debug: the pull's own summary (tasks.ingest) and its task progress carry
+    # the count.
+    logger.debug(f"Fetched {len(postings)} postings from {url}")
+    return postings

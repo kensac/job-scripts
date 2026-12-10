@@ -250,7 +250,7 @@ layers = [
     # Model calls and what they cost.
     "ai : ai_pause : budget : ledger_rollup : model_calls : model_fallback : prompt_screens : spend : task_config : verdict_equivalence",
     # Platform services every context uses.
-    "crypto : events : fetching : fleet_mode : hosts : instance : metrics : pull_cadence : queue : run_configs : ssrf : task_admission : task_jobs : telemetry : time_zone : user_settings",
+    "crypto : events : fetching : fleet_mode : hosts : instance : metrics : pull_budget : pull_cadence : queue : run_configs : ssrf : task_admission : task_jobs : telemetry : time_zone : user_settings",
     # Persistence, settings and identity.
     "admin_groups : config : config_keys : config_types : database_requirements : db : orm",
     # Request and response vocabulary with no state.

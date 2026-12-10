@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import parse_qs, urlparse, urlunparse
 
-from core.fetching.ats import (
-    join,
-)
+from core.fetching.ats.common import join_posting_sections
 from core.fetching.boards.common import (
     PartialPull,
     paced_post,
@@ -83,7 +81,7 @@ def read_bytedance(url: str, company: str) -> list[JobPosting]:
                 _BYTEDANCE_POSTING[board] + j["id"] if j.get("id") else None,
                 0,
                 raw={k: v for k, v in j.items() if k != "requirement"},
-                description=join(
+                description=join_posting_sections(
                     j.get("title"), location, j.get("description"), j.get("requirement")
                 ),
             )

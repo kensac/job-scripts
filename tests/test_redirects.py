@@ -11,7 +11,8 @@ import pytest
 
 from api import db
 from api.ai import verdicts
-from core.fetching import boards, client, redirects
+from core.fetching import client, redirects
+from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
 from tasks import ingest
 from tests.factories import f as f
@@ -75,7 +76,7 @@ def _ingest(f, monkeypatch, postings: list[JobPosting]) -> None:
     async def no_fetch(*a, **kw):
         return None, None
 
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None, **_: postings)
+    monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: postings)
     monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
     task_id = f.make_task("ingest_source", {"source": "vansh"})
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "vansh"}))

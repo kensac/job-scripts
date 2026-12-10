@@ -6,7 +6,7 @@ import datetime
 import re
 from urllib.parse import urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     Board,
     PartialPull,
@@ -147,7 +147,7 @@ def read_curately(url: str, company: str) -> list[JobPosting]:
             posting,
             _curately_posted(j.get("createDate")),
             raw={k: v for k, v in j.items() if k != "publicJobDescr"},
-            description=join(
+            description=join_posting_sections(
                 title,
                 "; ".join(x for x in places if x),
                 clean_html(j.get("publicJobDescr") or ""),

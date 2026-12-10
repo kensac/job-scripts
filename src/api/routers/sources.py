@@ -15,7 +15,7 @@ from api.auth import AuthedUser, require_user
 from api.board import visibility
 from api.models import SourcesPut
 from api.problem import refuse
-from core.fetching import boards
+from core.fetching.boards import formats
 
 router = APIRouter()
 
@@ -200,8 +200,8 @@ def list_sources(user: AuthedUser = Depends(require_user)) -> SourceList:
     # what names one; both were admin-only until the subscribe page had to
     # show a wall of slugs.
     for r in rows:
-        r["kind"] = boards.kind(r["listings_url"])
-        r["text_needs_browser"] = r["kind"] in boards.TEXT_NEEDS_BROWSER
+        r["kind"] = formats.kind(r["listings_url"])
+        r["text_needs_browser"] = r["kind"] in formats.TEXT_NEEDS_BROWSER
     return SourceList(sources=[Source(**r) for r in rows], browser=fetching.browser_available())
 
 

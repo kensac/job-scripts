@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import datetime
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -27,8 +28,8 @@ def test_greenhouse_names_the_company_from_the_board(monkeypatch):
         ]
     }
     asked: list[str] = []
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: asked.append(url) or _Resp(body))
-    (p,) = boards.fetch_listings(
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: asked.append(url) or _Resp(body))
+    (p,) = formats.fetch_listings(
         "https://boards-api.greenhouse.io/v1/boards/andurilindustries/jobs", company="ignored"
     )
     # One call, with the text: nothing downstream needs to fetch the posting.

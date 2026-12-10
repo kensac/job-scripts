@@ -19,7 +19,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.wait import WebDriverWait
 
 from core import env
-from core.fetching import ats
+from core.fetching.ats import resolvers
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +61,7 @@ def extract_url_content_ex(url: str) -> tuple[str | None, str | None]:
     is perfectly healthy-looking, so without knowing we were redirected, the
     text reads as a live job to both a human and the model."""
     require_browser()
-    ats_result = ats.resolve(url)
+    ats_result = resolvers.resolve(url)
     if ats_result.ok and ats_result.text:
         return ats_result.text, url
 

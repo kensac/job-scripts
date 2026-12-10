@@ -12,7 +12,7 @@ import datetime
 
 from api import db
 from api.mail import pipeline as mail_pipeline
-from core.fetching import ats
+from core.fetching.ats.mail_domains import is_ats_email_domain
 from tests import mail_log
 from tests.factories import f as f
 
@@ -59,17 +59,17 @@ def test_ats_mail_domains_are_recognised_including_the_ones_that_differ():
         "ashbyhq.com",
         "smartrecruiters.com",
     ):
-        assert ats.is_ats_email_domain(domain) is True, domain
+        assert is_ats_email_domain(domain) is True, domain
 
 
 def test_a_lookalike_domain_is_not_an_ats():
     """Suffix matching must be on a dot boundary, or anyone can register
     greenhouse.io.example.com and inherit near-proof of a real application."""
-    assert ats.is_ats_email_domain("notgreenhouse.io.evil.com") is False
-    assert ats.is_ats_email_domain("greenhouse.io.evil.com") is False
-    assert ats.is_ats_email_domain("psu.edu") is False
-    assert ats.is_ats_email_domain(None) is False
-    assert ats.is_ats_email_domain("") is False
+    assert is_ats_email_domain("notgreenhouse.io.evil.com") is False
+    assert is_ats_email_domain("greenhouse.io.evil.com") is False
+    assert is_ats_email_domain("psu.edu") is False
+    assert is_ats_email_domain(None) is False
+    assert is_ats_email_domain("") is False
 
 
 # --- the spread half -----------------------------------------------------

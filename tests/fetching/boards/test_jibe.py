@@ -6,7 +6,9 @@ import datetime
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -48,14 +50,14 @@ def _serve_jibe(monkeypatch, slugs: list[str], total: int):
         jobs = [_jibe_job(s) for s in slugs[start : start + q["limit"]]]
         return _Resp({"jobs": jobs, "totalCount": total, "count": total})
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 
 def test_jibe_pages_one_based_at_the_largest_page_it_accepts(monkeypatch):
     slugs = [str(17000 + i) for i in range(205)]
     asked = _serve_jibe(monkeypatch, slugs, total=205)
-    out = boards.fetch_listings("https://careers.spiritaero.com/api/jobs", "ignored")
+    out = formats.fetch_listings("https://careers.spiritaero.com/api/jobs", "ignored")
     assert asked == [
         f"https://careers.spiritaero.com/api/jobs?limit=100&page={n}" for n in (1, 2, 3)
     ]
@@ -75,19 +77,19 @@ def test_jibe_pages_one_based_at_the_largest_page_it_accepts(monkeypatch):
 def test_jibe_does_not_repeat_sections_the_description_already_holds(monkeypatch):
     held = "<p>Overview</p><p>Position Responsibilities</p><p>Basic Qualifications</p>"
     monkeypatch.setattr(
-        boards._session,
+        client.session,
         "get",
         lambda url, **kw: _Resp({"jobs": [_jibe_job("1", held)], "totalCount": 1}),
     )
-    (p,) = boards.fetch_listings("https://careers.spiritaero.com/api/jobs", "")
+    (p,) = formats.fetch_listings("https://careers.spiritaero.com/api/jobs", "")
     assert "Basic Qualifications" in p.description
     assert p.description.count("Basic Qualifications") == 1
 
 
 def test_jibe_short_of_its_stated_total_is_partial(monkeypatch):
     _serve_jibe(monkeypatch, ["1", "2"], total=3)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings("https://careers.spiritaero.com/api/jobs", "")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://careers.spiritaero.com/api/jobs", "")
     assert len(raised.value.postings) == 2
 
 

@@ -8,7 +8,9 @@ import json
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from core.fetching.boards.paycom import paycom_board_of
 from tests.fetching.boards.responses import BoardResponse
 
@@ -74,8 +76,8 @@ def _serve(monkeypatch, page: str, pages: list[dict]):
         asked.append(("POST", url, kw))
         return BoardResponse(next(replies))
 
-    monkeypatch.setattr(boards._session, "get", get)
-    monkeypatch.setattr(boards._session, "post", post)
+    monkeypatch.setattr(client.session, "get", get)
+    monkeypatch.setattr(client.session, "post", post)
     return asked
 
 
@@ -83,8 +85,8 @@ def test_paycom_reads_the_session_off_the_page_then_searches(monkeypatch):
     asked = _serve(
         monkeypatch, _page(), [{"jobPostingPreviews": _ROWS, "jobPostingPreviewsCount": 2}]
     )
-    account, planner = boards.fetch_listings(_URL, "Jay Group")
-    assert boards.kind(_URL) == "paycom"
+    account, planner = formats.fetch_listings(_URL, "Jay Group")
+    assert formats.kind(_URL) == "paycom"
     assert [(m, u) for m, u, _ in asked] == [
         ("GET", _URL),
         ("POST", f"{_SERVICE}api/ats/job-posting-previews/search"),
@@ -105,7 +107,7 @@ def test_paycom_pages_until_it_holds_the_stated_count(monkeypatch):
     first = {"jobPostingPreviews": _ROWS[:1], "jobPostingPreviewsCount": 2}
     second = {"jobPostingPreviews": _ROWS[1:], "jobPostingPreviewsCount": 2}
     asked = _serve(monkeypatch, _page(), [first, second])
-    assert len(boards.fetch_listings(_URL, "Jay Group")) == 2
+    assert len(formats.fetch_listings(_URL, "Jay Group")) == 2
     assert [kw["json"]["skip"] for m, _, kw in asked if m == "POST"] == [0, 1]
 
 
@@ -118,8 +120,8 @@ def test_paycom_short_of_its_count_is_partial(monkeypatch):
             {"jobPostingPreviews": [], "jobPostingPreviewsCount": 3},
         ],
     )
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(_URL, "Jay Group")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(_URL, "Jay Group")
     assert len(raised.value.postings) == 2
 
 
@@ -127,14 +129,14 @@ def test_paycom_unknown_client_key_fails_the_pull(monkeypatch):
     # A key Paycom does not know answers a short page with no session.
     _serve(monkeypatch, "<html><body>Page not found</body></html>", [])
     with pytest.raises(ValueError, match="no Paycom session"):
-        boards.fetch_listings(_URL, "Jay Group")
+        formats.fetch_listings(_URL, "Jay Group")
 
 
 def test_paycom_refuses_a_search_service_off_paycom(monkeypatch):
     elsewhere = json.dumps({"atsPortalMantleServiceUrl": "https://collector.example.com/"})
     _serve(monkeypatch, _page(elsewhere), [])
     with pytest.raises(ValueError, match="off Paycom"):
-        boards.fetch_listings(_URL, "Jay Group")
+        formats.fetch_listings(_URL, "Jay Group")
 
 
 @pytest.mark.parametrize(
@@ -152,7 +154,7 @@ def test_every_paycom_link_reduces_to_its_careers_page(url):
     (board,) = paycom_board_of(url)
     assert board.listings_url == _URL
     assert board.slug == _KEY
-    assert boards.kind(board.listings_url) == "paycom"
+    assert formats.kind(board.listings_url) == "paycom"
 
 
 def test_a_paycom_link_without_a_client_key_names_no_board():

@@ -14,7 +14,7 @@ from api.auth import AuthedUser
 from api.problem import refuse
 from api.routers.admin import require_admin
 from api.updates import NonNullUpdate
-from core.fetching import boards
+from core.fetching.boards import formats
 
 router = APIRouter()
 
@@ -118,7 +118,7 @@ def _check_source(
     compile. Both would surface only as a failed ingest an hour later.
     `stored` is the pattern the row holds now, which is valid as it is."""
     check_pattern_length(title_pattern, stored)
-    board_format = boards.format_for_url(listings_url)
+    board_format = formats.format_for_url(listings_url)
     if board_format.needs_company and not (company or "").strip():
         raise refuse(
             400,
@@ -196,7 +196,7 @@ def insert_source(
 
 def _catalog_source(row: dict) -> CatalogSource:
     [served] = pull_cadence.served([row])
-    return CatalogSource(**served, kind=boards.kind(row["listings_url"]))
+    return CatalogSource(**served, kind=formats.kind(row["listings_url"]))
 
 
 @router.post("/sources")

@@ -9,7 +9,9 @@ import pytest
 
 from api import db
 from api.ai import verdicts
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import AtsResult, Status, parse_posted_date
+from core.fetching.ats.workday import Workday
 
 
 def _job(url: str, posted: datetime.date | None) -> int:
@@ -36,11 +38,11 @@ def test_workday_start_date_is_read_and_a_missing_one_is_none(monkeypatch):
                 }
             }
 
-    wd = ats.Workday()
+    wd = Workday()
     monkeypatch.setattr(wd, "get", lambda url: Resp())
     res = wd.fetch("https://acme.wd1.myworkdayjobs.com/en-US/Careers/job/Austin/Engineer_R1")
     assert res.ok and res.posted == datetime.date(2026, 8, 12)
-    assert ats._iso_date("Posted 30+ Days Ago") is None and ats._iso_date(None) is None
+    assert parse_posted_date("Posted 30+ Days Ago") is None and parse_posted_date(None) is None
 
 
 @pytest.mark.asyncio
@@ -50,10 +52,10 @@ async def test_refresh_content_dates_an_undated_job_and_keeps_a_stated_date(monk
     _job(undated, None)
     _job(dated, datetime.date(2026, 9, 1))
     monkeypatch.setattr(
-        ats,
+        resolvers,
         "resolve",
-        lambda url: ats.AtsResult(
-            ats.Status.OK, "Engineer\n\n" + "text " * 400, "workday", datetime.date(2026, 8, 12)
+        lambda url: AtsResult(
+            Status.OK, "Engineer\n\n" + "text " * 400, "workday", datetime.date(2026, 8, 12)
         ),
     )
     await verdicts.refresh_content(undated)

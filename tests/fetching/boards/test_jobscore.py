@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.jobscore import jobscore_board_of, read_jobscore
 from tests.fetching.boards.responses import BoardResponse
 
@@ -65,7 +65,7 @@ def _serve(monkeypatch, body):
         asked.append(url)
         return BoardResponse(body)
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 

@@ -7,7 +7,8 @@ import dataclasses
 
 from api import db
 from api.ai import verdicts
-from core.fetching import boards
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from core.fetching.posting import JobPosting
 from tasks import ingest
 from tests.config_support import write_config
@@ -49,7 +50,7 @@ def test_title_pattern_keeps_the_rest_of_the_board_out_of_the_catalog(monkeypatc
     async def no_fetch(*a, **kw):
         return None, None
 
-    monkeypatch.setattr(boards, "fetch_listings", fetch_listings)
+    monkeypatch.setattr(formats, "fetch_listings", fetch_listings)
     monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
     task_id = f.make_task("ingest_source", {"source": "rocketlab"})
 
@@ -75,7 +76,7 @@ def test_title_pattern_bypass_admits_every_posting_but_preserves_pattern_evidenc
         _posting("Senior Avionics Design Engineer"),
         _posting("Avionics Development Intern - Electron"),
     ]
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None, **_: postings)
+    monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: postings)
 
     async def no_fetch(*a, **kw):
         return None, None
@@ -115,7 +116,8 @@ def test_a_posting_whose_fetch_failed_today_is_not_fetched_again_this_hour(monke
     window the posting is skipped; past it, tried again. The window comes from
     the persisted config, so an admin can shorten it without a deploy."""
     from api import fetching
-    from core.fetching import ats
+    from core.fetching.ats import resolvers
+    from core.fetching.ats.common import UNSUPPORTED
 
     f.make_source("acme")
     # date_posted inside the cutoff window, or ingest never considers the page.
@@ -136,9 +138,9 @@ def test_a_posting_whose_fetch_failed_today_is_not_fetched_again_this_hour(monke
         return None, False
 
     monkeypatch.setattr(
-        boards, "fetch_listings", lambda url, company=None, **_: [fresh, stale, new]
+        formats, "fetch_listings", lambda url, company=None, **_: [fresh, stale, new]
     )
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
     task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
 
@@ -338,7 +340,7 @@ def test_a_partial_pull_admits_what_it_saw_and_retires_nothing(monkeypatch, f):
     # Three pulls back to back; the Workday floor would defer the second.
     write_config("ingest_host_pace_seconds", {})
     seen, missed = _posting("Propulsion Engineer I"), _posting("Structures Engineer I")
-    pulls = [[seen, missed], boards.PartialPull([seen]), [seen]]
+    pulls = [[seen, missed], PartialPull([seen]), [seen]]
 
     def fetch_listings(url, company=None, **_):
         result = pulls.pop(0)
@@ -349,7 +351,7 @@ def test_a_partial_pull_admits_what_it_saw_and_retires_nothing(monkeypatch, f):
     async def no_fetch(*a, **kw):
         return None, None
 
-    monkeypatch.setattr(boards, "fetch_listings", fetch_listings)
+    monkeypatch.setattr(formats, "fetch_listings", fetch_listings)
     monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
 
     def active() -> set[str]:

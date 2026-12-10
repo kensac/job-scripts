@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 from urllib.parse import urlparse
 
-from core.fetching.ats import workable_text
+from core.fetching.ats.common import workable_text
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,

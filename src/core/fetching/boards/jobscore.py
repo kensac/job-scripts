@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     Board,
     iso_posted_timestamp,
@@ -69,7 +69,7 @@ def read_jobscore(url: str, company: str) -> list[JobPosting]:
             detail.split("?", 1)[0] or None,
             iso_posted_timestamp(j.get("opened_date")),
             raw=j,
-            description=join(title, place, clean_html(j.get("description") or "")),
+            description=join_posting_sections(title, place, clean_html(j.get("description") or "")),
         )
         if p:
             out.append(p)

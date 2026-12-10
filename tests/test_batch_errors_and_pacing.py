@@ -176,7 +176,8 @@ def test_a_paced_host_defers_once_its_hour_is_used(client, admin_headers):
 @pytest.mark.asyncio
 async def test_a_deferred_fetch_writes_nothing_so_the_next_cycle_retries(monkeypatch):
     from api import fetching
-    from core.fetching import ats
+    from core.fetching.ats import resolvers
+    from core.fetching.ats.common import UNSUPPORTED
 
     write_config("fetch_host_limits", {"slow.example.com": 1})
     page_fetches.record("https://slow.example.com/1", "passed", "scraped")
@@ -187,7 +188,7 @@ async def test_a_deferred_fetch_writes_nothing_so_the_next_cycle_retries(monkeyp
         return "page", False
 
     monkeypatch.setattr(fetching, "fetch_page", fetch_page)
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     content, closure = await verdicts.refresh_content("https://slow.example.com/2")
     assert (content, closure) == (None, None) and fetched == []
     assert (
@@ -258,7 +259,8 @@ async def test_a_refused_posting_read_backs_the_host_off_instead_of_scraping(mon
     """On 2026-11-21 Workday answered posting reads 429 from every fleet
     address, and each refusal went on to the browser against the same host."""
     from api import fetching, hosts
-    from core.fetching import ats
+    from core.fetching.ats import resolvers
+    from core.fetching.ats.common import AtsResult, Status
 
     write_config("ingest_host_pace_seconds", {"myworkdayjobs.com": 2})
     fetched: list[str] = []
@@ -268,7 +270,7 @@ async def test_a_refused_posting_read_backs_the_host_off_instead_of_scraping(mon
         return "page", False
 
     monkeypatch.setattr(fetching, "fetch_page", fetch_page)
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.AtsResult(ats.Status.REFUSED))
+    monkeypatch.setattr(resolvers, "resolve", lambda url: AtsResult(Status.REFUSED))
     hosts.take("myworkdayjobs.com")
     # The read takes the address's slot like a pull (api.hosts.take_read).
     db.execute("UPDATE host_budget SET next_allowed_at = now() - interval '1 second'")

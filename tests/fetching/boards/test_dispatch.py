@@ -7,8 +7,10 @@ import datetime
 import pytest
 import requests
 
-from core.fetching import boards, client
+from core.fetching import client
 from core.fetching.boards import common as board_common
+from core.fetching.boards import formats
+from core.fetching.boards.common import BoardNotFound, is_board_not_found
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -221,8 +223,8 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
     ],
 )
 def test_kind_is_read_off_the_url(url, expected):
-    assert boards.kind(url) == expected
-    assert boards.format_for_url(url).name == expected
+    assert formats.kind(url) == expected
+    assert formats.format_for_url(url).name == expected
 
 
 def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
@@ -278,15 +280,15 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "talentlyft",
         "join",
         "curately",
-    } == boards.NEEDS_COMPANY
+    } == formats.NEEDS_COMPANY
     # Every board that needs a company is one whose absence closes a posting.
-    assert boards.NEEDS_COMPANY <= boards.AUTHORITATIVE
+    assert formats.NEEDS_COMPANY <= formats.AUTHORITATIVE
 
 
 def test_each_format_owns_its_fetcher_and_source_rules():
-    formats = {board_format.name: board_format for board_format in boards.FORMATS}
-    assert len(formats) == len(boards.FORMATS)
-    assert set(formats) == {
+    by_name = {board_format.name: board_format for board_format in formats.FORMATS}
+    assert len(by_name) == len(formats.FORMATS)
+    assert set(by_name) == {
         "adp",
         "amazon",
         "apple",
@@ -344,7 +346,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "curately",
         "ycombinator",
     }
-    assert {name for name, board_format in formats.items() if board_format.needs_company} == {
+    assert {name for name, board_format in by_name.items() if board_format.needs_company} == {
         "adp",
         "amazon",
         "apple",
@@ -397,7 +399,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "join",
         "curately",
     }
-    assert {name for name, board_format in formats.items() if board_format.authoritative} == {
+    assert {name for name, board_format in by_name.items() if board_format.authoritative} == {
         "adp",
         "amazon",
         "apple",
@@ -454,13 +456,13 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "curately",
         "ycombinator",
     }
-    assert all(board_format.reader is not None for board_format in formats.values())
-    assert boards.format_for_url("https://airtable.com/appX/shrY").reader is None
+    assert all(board_format.reader is not None for board_format in by_name.values())
+    assert formats.format_for_url("https://airtable.com/appX/shrY").reader is None
 
 
 def test_company_requirement_cannot_be_non_authoritative():
     with pytest.raises(ValueError, match="company board"):
-        boards.BoardFormat("invalid", lambda address: True, None, needs_company=True)
+        formats.BoardFormat("invalid", lambda address: True, None, needs_company=True)
 
 
 @pytest.mark.parametrize("company", [None, "", "  "])
@@ -481,25 +483,25 @@ def test_a_board_that_needs_a_company_refuses_to_pull_without_one(monkeypatch, u
     }
     asked: list[str] = []
     monkeypatch.setattr(
-        boards._session,
+        client.session,
         "get",
         lambda url, **kw: (
             asked.append(url) or _Resp([posting] if "lever" in url else {"jobs": [posting]})
         ),
     )
     with pytest.raises(ValueError, match="names no company"):
-        boards.fetch_listings(url, company)
+        formats.fetch_listings(url, company)
     assert asked == []
 
 
 def test_unknown_urls_fall_through_to_the_sheet_era_fetcher(monkeypatch):
     seen = []
     monkeypatch.setattr(
-        boards, "fetch_job_postings", lambda url, zone: seen.append((url, zone)) or []
+        formats, "fetch_job_postings", lambda url, zone: seen.append((url, zone)) or []
     )
-    assert boards.fetch_listings("https://airtable.com/appX/shrY", "Acme") == []
+    assert formats.fetch_listings("https://airtable.com/appX/shrY", "Acme") == []
     assert (
-        boards.fetch_listings("https://airtable.com/appX/shrY", "Acme", time_zone="Europe/Berlin")
+        formats.fetch_listings("https://airtable.com/appX/shrY", "Acme", time_zone="Europe/Berlin")
         == []
     )
     assert seen == [
@@ -530,21 +532,21 @@ _NO_BOARD = [
 
 @pytest.mark.parametrize("url, body", _NO_BOARD)
 def test_a_board_the_platform_does_not_have_is_not_found(monkeypatch, url, body):
-    monkeypatch.setattr(boards._session, "get", lambda asked, **kw: _answer(asked, 404, body))
-    with pytest.raises(boards.BoardNotFound) as raised:
-        boards.fetch_listings(url, "Acme")
+    monkeypatch.setattr(client.session, "get", lambda asked, **kw: _answer(asked, 404, body))
+    with pytest.raises(BoardNotFound) as raised:
+        formats.fetch_listings(url, "Acme")
     # The failed task keeps only the text, and the format detector reads it.
-    assert boards.is_board_not_found(str(raised.value))
+    assert is_board_not_found(str(raised.value))
     assert raised.value.response is not None and raised.value.response.status_code == 404
 
 
 @pytest.mark.parametrize("url, body", _NO_BOARD)
 def test_any_other_refusal_is_not_a_missing_board(monkeypatch, url, body):
-    monkeypatch.setattr(boards._session, "get", lambda asked, **kw: _answer(asked, 500, body))
+    monkeypatch.setattr(client.session, "get", lambda asked, **kw: _answer(asked, 500, body))
     with pytest.raises(requests.HTTPError) as raised:
-        boards.fetch_listings(url, "Acme")
-    assert not isinstance(raised.value, boards.BoardNotFound)
-    assert not boards.is_board_not_found(str(raised.value))
+        formats.fetch_listings(url, "Acme")
+    assert not isinstance(raised.value, BoardNotFound)
+    assert not is_board_not_found(str(raised.value))
 
 
 def test_an_airtable_share_is_read_in_the_zone_it_is_given(monkeypatch):

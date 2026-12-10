@@ -7,7 +7,9 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 # SuccessFactors Career Site Builder, as jobs.ulalaunch.com, jobs.l3harris.com
@@ -111,7 +113,7 @@ def _sf_board(monkeypatch, feed_items, sitemap_items, feed=None, shape="urlset")
         rows = int((parse_qs(parsed.query).get("rows") or ["20"])[0])
         return _Bytes(feed if feed is not None else _sf_feed(feed_items[:rows]))
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 
@@ -120,7 +122,7 @@ def test_successfactors_reads_every_posting_in_one_call_and_proves_it_on_the_sit
     monkeypatch, shape
 ):
     asked = _sf_board(monkeypatch, _SF_ITEMS, _SF_ITEMS, shape=shape)
-    out = boards.fetch_listings("https://jobs.ulalaunch.com/services/rss/job/", "ULA")
+    out = formats.fetch_listings("https://jobs.ulalaunch.com/services/rss/job/", "ULA")
     # All 25: a fetcher that leaves out `rows` gets 20, and one that pages by
     # startrow gets the first page again, and the sitemap says 25.
     assert len({p.url for p in out}) == 25
@@ -153,8 +155,8 @@ def test_successfactors_reads_every_posting_in_one_call_and_proves_it_on_the_sit
 def test_successfactors_is_partial_when_the_sitemap_lists_more_than_the_feed(monkeypatch, shape):
     # A feed that stops short of the board, as one capped above 2,233 would.
     _sf_board(monkeypatch, _SF_ITEMS[:24], _SF_ITEMS, shape=shape)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings("https://jobs.ulalaunch.com/services/rss/job/", "ULA")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://jobs.ulalaunch.com/services/rss/job/", "ULA")
     assert len(raised.value.postings) == 24
 
 
@@ -162,7 +164,7 @@ def test_successfactors_query_error_is_a_failed_pull_not_an_empty_board(monkeypa
     error = b"<xml>Error: There is a problem with a jobs query: Query execution failed</xml>"
     _sf_board(monkeypatch, [], [], feed=error)
     with pytest.raises(ValueError):
-        boards.fetch_listings("https://jobs.ulalaunch.com/services/rss/job/", "ULA")
+        formats.fetch_listings("https://jobs.ulalaunch.com/services/rss/job/", "ULA")
 
 
 def test_successfactors_refuses_a_document_that_declares_entities(monkeypatch):
@@ -172,7 +174,7 @@ def test_successfactors_refuses_a_document_that_declares_entities(monkeypatch):
     )
     _sf_board(monkeypatch, [], [], feed=bomb)
     with pytest.raises(ValueError, match="DOCTYPE"):
-        boards.fetch_listings("https://jobs.ulalaunch.com/services/rss/job/", "ULA")
+        formats.fetch_listings("https://jobs.ulalaunch.com/services/rss/job/", "ULA")
 
 
 # jobs.northropgrumman.com/api/pcsx/search?domain=ngc.com, first row, 2026-10-05.
@@ -224,7 +226,7 @@ def _portal_board(monkeypatch, exports: dict[str, bytes]):
         lang = (parse_qs(urlparse(url).query).get("lang") or [""])[0]
         return _Bytes(exports.get(lang, exports[""]))
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 
@@ -232,7 +234,7 @@ def test_a_career_portal_export_is_read_whole_in_one_call(monkeypatch):
     asked = _portal_board(
         monkeypatch, {"": _portal_export(_PORTAL_MOODYS, _PORTAL_HERSHEY, _PORTAL_ESCAPED)}
     )
-    out = boards.fetch_listings(_PORTAL_URL, "Moody's")
+    out = formats.fetch_listings(_PORTAL_URL, "Moody's")
     assert asked == [_PORTAL_URL]
     moodys, hershey, escaped = out
     assert (moodys.title, moodys.locations, moodys.company) == (
@@ -266,7 +268,7 @@ def test_a_career_portal_board_is_read_in_every_language_it_names(monkeypatch):
             "fr_FR": _portal_export(_PORTAL_HERSHEY, _PORTAL_MOODYS),
         },
     )
-    out = boards.fetch_listings(
+    out = formats.fetch_listings(
         "https://career5.successfactors.eu/career?company=AZGROUPPROD&lang=en_US&lang=fr_FR",
         "Allianz",
     )
@@ -277,7 +279,7 @@ def test_a_career_portal_board_is_read_in_every_language_it_names(monkeypatch):
 
 def test_an_empty_career_portal_export_is_an_empty_board(monkeypatch):
     _portal_board(monkeypatch, {"": _portal_export()})
-    assert boards.fetch_listings(_PORTAL_URL, "Moody's") == []
+    assert formats.fetch_listings(_PORTAL_URL, "Moody's") == []
 
 
 @pytest.mark.parametrize(
@@ -293,11 +295,11 @@ def test_an_empty_career_portal_export_is_an_empty_board(monkeypatch):
 def test_a_career_portal_answer_that_is_not_an_export_fails_the_pull(monkeypatch, body):
     _portal_board(monkeypatch, {"": body})
     with pytest.raises(Exception) as raised:
-        boards.fetch_listings(_PORTAL_URL, "Moody's")
-    assert not isinstance(raised.value, boards.PartialPull)
+        formats.fetch_listings(_PORTAL_URL, "Moody's")
+    assert not isinstance(raised.value, PartialPull)
 
 
 def test_a_career_portal_url_without_a_company_fails(monkeypatch):
     _portal_board(monkeypatch, {"": _portal_export(_PORTAL_MOODYS)})
     with pytest.raises(ValueError, match="names no SuccessFactors company"):
-        boards.fetch_listings("https://career8.successfactors.com/career?lang=en_US", "Moody's")
+        formats.fetch_listings("https://career8.successfactors.com/career?lang=en_US", "Moody's")

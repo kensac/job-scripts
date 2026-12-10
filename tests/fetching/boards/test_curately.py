@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards import curately
 from core.fetching.boards.common import PartialPull
 from core.fetching.boards.curately import curately_board_of, read_curately
@@ -52,20 +52,20 @@ class _Reply:
         return self.body
 
 
-def _serve(monkeypatch, client: dict, *pages: dict):
+def _serve(monkeypatch, tenant: dict, *pages: dict):
     asked: list[tuple[str, dict | None]] = []
     replies = iter(pages)
 
     def get(url, **kw):
         asked.append((url, None))
-        return _Reply(client)
+        return _Reply(tenant)
 
     def post(url, **kw):
         asked.append((url, kw["json"]))
         return _Reply(next(replies))
 
-    monkeypatch.setattr(boards._session, "get", get)
-    monkeypatch.setattr(boards._session, "post", post)
+    monkeypatch.setattr(client.session, "get", get)
+    monkeypatch.setattr(client.session, "post", post)
     return asked
 
 

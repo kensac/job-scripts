@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from core.fetching.boards.dayforce import dayforce_board_of
 from tests.fetching.boards.responses import BoardResponse
 
@@ -55,8 +57,8 @@ def _serve(monkeypatch, pages: list[dict]):
         asked.append(("POST", url, kw))
         return BoardResponse(next(replies))
 
-    monkeypatch.setattr(boards._session, "get", get)
-    monkeypatch.setattr(boards._session, "post", post)
+    monkeypatch.setattr(client.session, "get", get)
+    monkeypatch.setattr(client.session, "post", post)
     return asked
 
 
@@ -66,8 +68,8 @@ def _page(rows: list[dict], stated: int, offset: int = 0) -> dict:
 
 def test_dayforce_searches_with_the_sites_csrf_token(monkeypatch):
     asked = _serve(monkeypatch, [_page([_row(57780, "Production Support Engineer")], 1)])
-    (posting,) = boards.fetch_listings(_URL, "Corpay")
-    assert boards.kind(_URL) == "dayforce"
+    (posting,) = formats.fetch_listings(_URL, "Corpay")
+    assert formats.kind(_URL) == "dayforce"
     assert [(m, u) for m, u, _ in asked] == [
         ("GET", "https://jobs.dayforcehcm.com/api/auth/csrf"),
         ("POST", _SEARCH),
@@ -88,7 +90,7 @@ def test_dayforce_pages_by_its_start_until_the_stated_count(monkeypatch):
     first = _page([_row(1, "A"), _row(2, "B", remote=True)], 3)
     second = _page([_row(3, "C")], 3, offset=2)
     asked = _serve(monkeypatch, [first, second])
-    _, b, c = boards.fetch_listings(_URL, "Corpay")
+    _, b, c = formats.fetch_listings(_URL, "Corpay")
     assert [kw["json"]["paginationStart"] for m, _, kw in asked if m == "POST"] == [0, 2]
     assert b.locations == ["Beaverton, OR, USA", "Remote"]
     assert c.url.endswith("/jobs/3")
@@ -98,8 +100,8 @@ def test_dayforce_board_at_the_search_window_is_partial(monkeypatch):
     # Parking Management's board stated 500 and its page at 500 was empty:
     # the window, not the board (2026-11-28).
     _serve(monkeypatch, [_page([_row(1, "A")], 500), _page([], 500, offset=1)])
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(_URL, "Parking Management")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(_URL, "Parking Management")
     assert len(raised.value.postings) == 1
 
 
@@ -111,9 +113,9 @@ def test_dayforce_unknown_client_fails_the_pull(monkeypatch):
             raise ValueError("404 Not Found")
 
     _serve(monkeypatch, [])
-    monkeypatch.setattr(boards._session, "post", lambda url, **kw: Missing({"status": 404}))
+    monkeypatch.setattr(client.session, "post", lambda url, **kw: Missing({"status": 404}))
     with pytest.raises(ValueError, match="404"):
-        boards.fetch_listings(_URL, "Corpay")
+        formats.fetch_listings(_URL, "Corpay")
 
 
 @pytest.mark.parametrize(
@@ -135,7 +137,7 @@ def test_dayforce_unknown_client_fails_the_pull(monkeypatch):
 def test_dayforce_pages_reduce_to_their_careers_site(url, listings_url):
     (board,) = dayforce_board_of(url)
     assert board.listings_url == listings_url
-    assert boards.kind(listings_url) == "dayforce"
+    assert formats.kind(listings_url) == "dayforce"
 
 
 def test_dayforce_links_that_name_no_site_name_no_board():

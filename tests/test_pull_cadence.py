@@ -1,6 +1,6 @@
 """Each source's pull interval is computed from what its pulls see, capped by
-the source and the ceiling, and each cycle schedules within a request budget
-(api.pull_cadence)."""
+the source and the ceiling (api.pull_cadence), and the scheduler enqueues the
+pulls due within its request budget (api.pull_budget)."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ from alembic.runtime.migration import MigrationContext
 
 from api import db, pull_cadence, queue, worker
 from api.ai import verdicts
-from core.fetching import boards
 from core.fetching import client as fetch_client
+from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
 from tasks import ingest
 from tests.client_support import admin_headers as admin_headers
@@ -100,7 +100,7 @@ def _quiet_then_new(monkeypatch, postings: list[list[JobPosting]]) -> None:
     async def no_fetch(*a, **kw):
         return None, None
 
-    monkeypatch.setattr(boards, "fetch_listings", fetch_listings)
+    monkeypatch.setattr(formats, "fetch_listings", fetch_listings)
     monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
 
 
@@ -180,53 +180,6 @@ def test_the_budget_limits_a_cycle_and_counts_what_it_already_enqueued(f):
     # The same cycle again: the budget is spent, nothing more is added.
     worker.schedule_ingest_cycle()
     assert len(_queued()) == 6
-
-
-def test_an_unmeasured_source_is_estimated_by_its_format():
-    assert (
-        pull_cadence.estimate("https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/careers/jobs", None)
-        == 28
-    )
-    assert pull_cadence.estimate("https://boards-api.greenhouse.io/v1/boards/a/jobs", None) == 1
-    assert pull_cadence.estimate("https://other.test/jobs.json", None) == 2
-    assert (
-        pull_cadence.estimate("https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/careers/jobs", 7)
-        == 7
-    )
-
-
-def _due(n: int, overdue: frozenset[int] = frozenset()) -> list[dict]:
-    return [
-        {
-            "name": f"s{i:02}",
-            "listings_url": f"https://s{i}.test/jobs.json",
-            "pull_requests": 1,
-            "overdue": i in overdue,
-        }
-        for i in range(n)
-    ]
-
-
-def test_overdue_sources_go_first():
-    due = _due(20, overdue=frozenset({3, 11, 17}))
-    for seed in ("2026-12-06T08:00", "2026-12-06T09:00", "2026-12-06T10:00"):
-        taken = [source["name"] for source, _ in pull_cadence.take(due, 3, seed)]
-        assert sorted(taken) == ["s03", "s11", "s17"]
-
-
-def test_the_order_is_shuffled_each_cycle_and_fixed_by_the_seed():
-    due = _due(20)
-
-    def order(seed: str) -> list[str]:
-        return [source["name"] for source, _ in pull_cadence.take(due, 100, seed)]
-
-    assert order("2026-12-06T08:00") == order("2026-12-06T08:00")
-    assert order("2026-12-06T08:00") != order("2026-12-06T09:00")
-    # The input's order does not matter, only the seed: every worker
-    # running the pass in one cycle takes the same pulls.
-    assert [s["name"] for s, _ in pull_cadence.take(list(reversed(due)), 100, "c")] == [
-        s["name"] for s, _ in pull_cadence.take(due, 100, "c")
-    ]
 
 
 def test_the_scheduler_puts_an_overdue_source_ahead_within_the_budget(f):

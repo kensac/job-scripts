@@ -7,8 +7,9 @@ import json
 
 import pytest
 
-from core.fetching import boards
-from core.fetching.boards import ukg
+from core.fetching import client
+from core.fetching.boards import formats, ukg
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 _BOARD = "https://recruiting.ultipro.com/SEA1007SEACO/JobBoard/7851737e-66c7-908f-77e9-6d69f4eb0ead"
@@ -56,14 +57,14 @@ def _serve(monkeypatch, rows, total):
         page = rows[search["Skip"] : search["Skip"] + search["Top"]]
         return _Resp({"opportunities": page, "totalCount": total if page else 0})
 
-    monkeypatch.setattr(boards._session, "post", post)
+    monkeypatch.setattr(client.session, "post", post)
     return asked
 
 
 def test_ukg_pages_to_the_first_count_and_names_each_posting(monkeypatch):
     monkeypatch.setattr(ukg, "_UKG_PAGE", 2)
     asked = _serve(monkeypatch, _ROWS, total=3)
-    out = boards.fetch_listings(_URL, "Seacoast Bank")
+    out = formats.fetch_listings(_URL, "Seacoast Bank")
     assert [(s["Top"], s["Skip"]) for s in asked] == [(2, 0), (2, 2)]
     assert [p.title for p in out] == ["Accounting Manager", "Credit Analyst", "Teller"]
     assert (
@@ -82,14 +83,14 @@ def test_ukg_pages_to_the_first_count_and_names_each_posting(monkeypatch):
 
 def test_ukg_empty_board_is_an_empty_pull(monkeypatch):
     asked = _serve(monkeypatch, [], total=0)
-    assert boards.fetch_listings(_URL, "Seacoast Bank") == []
+    assert formats.fetch_listings(_URL, "Seacoast Bank") == []
     assert len(asked) == 1
 
 
 def test_ukg_short_of_its_count_is_partial(monkeypatch):
     _serve(monkeypatch, _ROWS[:2], total=3)
-    with pytest.raises(boards.PartialPull) as caught:
-        boards.fetch_listings(_URL, "Seacoast Bank")
+    with pytest.raises(PartialPull) as caught:
+        formats.fetch_listings(_URL, "Seacoast Bank")
     assert len(caught.value.postings) == 2
 
 
@@ -99,9 +100,9 @@ def test_ukg_reply_without_results_fails_the_pull(monkeypatch):
         def json(self):
             return json.loads(self.body)
 
-    monkeypatch.setattr(boards._session, "post", lambda url, **kw: Html("<!DOCTYPE html>"))
+    monkeypatch.setattr(client.session, "post", lambda url, **kw: Html("<!DOCTYPE html>"))
     with pytest.raises(ValueError):
-        boards.fetch_listings(_URL, "Seacoast Bank")
-    monkeypatch.setattr(boards._session, "post", lambda url, **kw: _Resp({"totalCount": 3}))
+        formats.fetch_listings(_URL, "Seacoast Bank")
+    monkeypatch.setattr(client.session, "post", lambda url, **kw: _Resp({"totalCount": 3}))
     with pytest.raises(KeyError):
-        boards.fetch_listings(_URL, "Seacoast Bank")
+        formats.fetch_listings(_URL, "Seacoast Bank")

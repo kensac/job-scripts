@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.paycor import paycor_board_of, read_paycor
 
 _CLIENT = "8a7883c68657c6df0186611b1578081b"
@@ -65,7 +65,7 @@ def _serve(monkeypatch, content: bytes):
         asked.append(url)
         return _Reply(content)
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 

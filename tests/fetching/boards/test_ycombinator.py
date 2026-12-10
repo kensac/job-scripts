@@ -9,7 +9,8 @@ import json
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from core.fetching.boards.ycombinator import ycombinator_board_of, ycombinator_employer_site
 from tests.fetching.boards.responses import BoardResponse
 
@@ -78,14 +79,14 @@ def _serve(monkeypatch, body: str, status: int = 200):
         asked.append(url)
         return BoardResponse(body, status=status)
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 
 def test_a_yc_jobs_page_is_read_from_its_props(monkeypatch):
     asked = _serve(monkeypatch, _page(_props(_POSTINGS)))
-    security, devops = boards.fetch_listings(_URL)
-    assert boards.kind(_URL) == "ycombinator"
+    security, devops = formats.fetch_listings(_URL)
+    assert formats.kind(_URL) == "ycombinator"
     assert asked == [_URL]
     assert security.company == "Porter"
     assert security.url == (
@@ -100,26 +101,26 @@ def test_a_yc_jobs_page_is_read_from_its_props(monkeypatch):
 
 def test_a_yc_board_needs_no_source_company(monkeypatch):
     _serve(monkeypatch, _page(_props(_POSTINGS)))
-    assert "ycombinator" not in boards.NEEDS_COMPANY
-    assert "ycombinator" in boards.AUTHORITATIVE
-    assert {p.company for p in boards.fetch_listings(_URL, "")} == {"Porter"}
+    assert "ycombinator" not in formats.NEEDS_COMPANY
+    assert "ycombinator" in formats.AUTHORITATIVE
+    assert {p.company for p in formats.fetch_listings(_URL, "")} == {"Porter"}
 
 
 def test_a_company_hiring_nobody_is_an_empty_board(monkeypatch):
     _serve(monkeypatch, _page(_props([])))
-    assert boards.fetch_listings(_URL) == []
+    assert formats.fetch_listings(_URL) == []
 
 
 def test_a_page_without_the_props_fails_the_pull(monkeypatch):
     _serve(monkeypatch, "<html><body>Just a moment...</body></html>")
     with pytest.raises(ValueError, match="not a YC jobs page"):
-        boards.fetch_listings(_URL)
+        formats.fetch_listings(_URL)
 
 
 def test_an_unknown_company_fails_the_pull(monkeypatch):
     _serve(monkeypatch, "Not Found", status=404)
     with pytest.raises(Exception, match="404"):
-        boards.fetch_listings("https://www.ycombinator.com/companies/no-such-co/jobs")
+        formats.fetch_listings("https://www.ycombinator.com/companies/no-such-co/jobs")
 
 
 @pytest.mark.parametrize(

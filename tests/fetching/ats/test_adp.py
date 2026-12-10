@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import datetime
 
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.adp import Adp
+from core.fetching.ats.common import Status
 from tests.fetching.ats.responses import AtsResponse
 
 _CID = "89066319-3d2d-43f2-88e4-ea45aa701c73"
@@ -30,9 +32,9 @@ def test_adp_canonical_keeps_the_tenant_and_the_job():
         f"{_PAGE}?cid={_CID.upper()}&ccId=19000101_000001&jobId=604069&lang=en_US&source=CC2",
         f"{_PAGE}?ccId=19000101_000001&jobId=604069&cid={_CID}",
     ):
-        assert ats.canonicalize(url) == _POSTING
-    assert ats.canonicalize(f"{_PAGE}?jobId=560273") is None
-    assert ats.canonicalize(f"{_PAGE}?cid={_CID}&ccId=19000101_000001&lang=en_US") is None
+        assert resolvers.canonicalize(url) == _POSTING
+    assert resolvers.canonicalize(f"{_PAGE}?jobId=560273") is None
+    assert resolvers.canonicalize(f"{_PAGE}?cid={_CID}&ccId=19000101_000001&lang=en_US") is None
 
 
 def test_adp_reads_the_detail_call(monkeypatch):
@@ -50,7 +52,7 @@ def test_adp_reads_the_detail_call(monkeypatch):
             }
         )
 
-    res = ats.Adp()
+    res = Adp()
     monkeypatch.setattr(res, "get", get)
     out = res.fetch(f"{_POSTING}&lang=en_US")
     assert out.ok and out.posted == datetime.date(2026, 10, 30)
@@ -59,13 +61,13 @@ def test_adp_reads_the_detail_call(monkeypatch):
 
 
 def test_adp_gone_only_on_the_empty_requisition(monkeypatch):
-    res = ats.Adp()
+    res = Adp()
     empty = {"postingInstructions": [], "links": [], "requisitionLocations": []}
     for resp, want in (
-        (_Resp(empty), ats.Status.GONE),
-        (_Resp(None, 404, "<html><center>openresty</center></html>"), ats.Status.ERROR),
-        (_Resp(None, 503), ats.Status.ERROR),
-        (None, ats.Status.ERROR),
+        (_Resp(empty), Status.GONE),
+        (_Resp(None, 404, "<html><center>openresty</center></html>"), Status.ERROR),
+        (_Resp(None, 503), Status.ERROR),
+        (None, Status.ERROR),
     ):
         monkeypatch.setattr(res, "get", lambda url, resp=resp, **kw: resp)
         assert res.fetch(_POSTING).status is want
@@ -82,6 +84,6 @@ def test_adp_asks_another_node_past_a_refusal(monkeypatch):
             }
         ),
     ]
-    res = ats.Adp()
+    res = Adp()
     monkeypatch.setattr(res, "get", lambda url, **kw: answers.pop(0))
     assert res.fetch(_POSTING).ok

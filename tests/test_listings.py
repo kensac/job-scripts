@@ -11,7 +11,7 @@ import datetime
 from api import db
 from api.ai import verdicts
 from core import page_fetches
-from core.fetching import boards
+from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
 from core.payloads.listings import resolve
 from core.payloads.objects import PayloadStore, PayloadUnavailable
@@ -190,7 +190,7 @@ def test_every_listing_is_stored_with_its_text_and_the_text_becomes_the_content(
         fetched.append(url)
         return None, None
 
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None, **_: [kept, dropped])
+    monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: [kept, dropped])
     monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
     task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "acme"}))

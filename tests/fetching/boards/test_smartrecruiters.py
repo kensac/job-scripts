@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -39,8 +40,8 @@ def test_smartrecruiters_pages_by_offset_and_names_the_company(monkeypatch):
         }[offset]
         return _Resp({"offset": offset, "limit": 100, "totalFound": 2, "content": content})
 
-    monkeypatch.setattr(boards._session, "get", get)
-    out = boards.fetch_listings("https://api.smartrecruiters.com/v1/companies/BoschGroup/postings")
+    monkeypatch.setattr(client.session, "get", get)
+    out = formats.fetch_listings("https://api.smartrecruiters.com/v1/companies/BoschGroup/postings")
     assert [(p.company, p.title, p.locations) for p in out] == [
         ("Bosch Group", "Software Engineer", ["Guadalajara, Jal., Mexico"]),
         ("Zoro", "Software Developer- Full Stack", ["Buffalo Grove, IL, us"]),

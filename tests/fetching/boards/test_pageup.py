@@ -7,7 +7,8 @@ import datetime
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://careers.pageuppeople.com/823/cw/en-us/rss"
@@ -39,16 +40,16 @@ _TAIL = b"</channel></rss>"
 def _serve(monkeypatch, body: bytes):
     asked: list[str] = []
     monkeypatch.setattr(
-        boards._session, "get", lambda url, **kw: asked.append(url) or BoardResponse(body)
+        client.session, "get", lambda url, **kw: asked.append(url) or BoardResponse(body)
     )
     return asked
 
 
 def test_pageup_reads_every_posting_with_its_whole_text_in_one_call(monkeypatch):
     asked = _serve(monkeypatch, _HEAD + _ITEM + _TAIL)
-    (p,) = boards.fetch_listings(_URL, "Mutual of Omaha")
+    (p,) = formats.fetch_listings(_URL, "Mutual of Omaha")
     assert asked == [_URL]
-    assert boards.kind(_URL) == "pageup"
+    assert formats.kind(_URL) == "pageup"
     assert p.url == "https://careers.pageuppeople.com/823/cw/en-us/job/505149"
     assert p.title == "Informatica System Engineer -Remote"
     assert p.locations == ["Remote"]
@@ -68,13 +69,13 @@ def test_pageup_reads_every_posting_with_its_whole_text_in_one_call(monkeypatch)
 
 def test_pageup_board_with_no_openings_is_empty(monkeypatch):
     _serve(monkeypatch, _HEAD + _TAIL)
-    assert boards.fetch_listings(_URL, "Mutual of Omaha") == []
+    assert formats.fetch_listings(_URL, "Mutual of Omaha") == []
 
 
 def test_pageup_page_that_is_not_the_feed_fails_the_pull(monkeypatch):
     _serve(monkeypatch, b"<html><body>Error</body></html>")
     with pytest.raises(ValueError):
-        boards.fetch_listings(_URL, "Mutual of Omaha")
+        formats.fetch_listings(_URL, "Mutual of Omaha")
 
 
 @pytest.mark.parametrize(
@@ -87,4 +88,4 @@ def test_pageup_page_that_is_not_the_feed_fails_the_pull(monkeypatch):
     ],
 )
 def test_pageup_listings_url_is_the_external_feed(url, expected):
-    assert boards.kind(url) == expected
+    assert formats.kind(url) == expected

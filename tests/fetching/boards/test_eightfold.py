@@ -6,7 +6,9 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from core.fetching import boards, client
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 NGC_ROW = {
@@ -56,8 +58,8 @@ def _ngc_rows(n: int) -> list[dict]:
 
 def test_eightfold_pages_by_the_ten_rows_it_returns_until_an_empty_page(monkeypatch):
     asked: list[str] = []
-    monkeypatch.setattr(boards._session, "get", _pcsx_board(_ngc_rows(23), asked))
-    out = boards.fetch_listings(
+    monkeypatch.setattr(client.session, "get", _pcsx_board(_ngc_rows(23), asked))
+    out = formats.fetch_listings(
         "https://jobs.northropgrumman.com/api/pcsx/search?domain=ngc.com", "Northrop Grumman"
     )
     # Every row, so a loop that advanced by a page size it asked for, or
@@ -96,9 +98,9 @@ def test_an_eightfold_pull_that_lost_a_posting_to_a_shifting_page_is_partial(mon
             rows.insert(0, rows.pop(12))
         return board(url, **kw)
 
-    monkeypatch.setattr(boards._session, "get", get)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings("https://x.eightfold.ai/api/pcsx/search?domain=x.com", "X")
+    monkeypatch.setattr(client.session, "get", get)
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://x.eightfold.ai/api/pcsx/search?domain=x.com", "X")
     assert sorted(int(p.url.rsplit("/", 1)[1]) for p in raised.value.postings) == [
         i for i in range(15) if i != 12
     ]
@@ -135,8 +137,8 @@ def test_eightfold_v2_reads_its_own_shape(monkeypatch):
         first = parse_qs(urlparse(url).query)["start"] == ["0"]
         return _Resp({"domain": "netflix.com", "positions": [row] if first else [], "count": 1})
 
-    monkeypatch.setattr(boards._session, "get", get)
-    (p,) = boards.fetch_listings(
+    monkeypatch.setattr(client.session, "get", get)
+    (p,) = formats.fetch_listings(
         "https://explore.jobs.netflix.net/api/apply/v2/jobs?domain=netflix.com", "Netflix"
     )
     assert p.url == "https://explore.jobs.netflix.net/careers/job/790298014263"
@@ -152,12 +154,12 @@ def test_every_eightfold_tenant_shares_one_pace(monkeypatch):
     on each other as one host's would."""
     slept = []
     monkeypatch.setattr(client.time, "sleep", lambda s: slept.append(round(s, 1)))
-    monkeypatch.setattr(boards._session, "get", _pcsx_board([], []))
+    monkeypatch.setattr(client.session, "get", _pcsx_board([], []))
     monkeypatch.setattr(client, "_PACE_SECONDS", {})
     monkeypatch.setattr(client, "_last_call", {})
     client.set_pace({"eightfold.ai": 1})
-    boards.fetch_listings("https://jobs.northropgrumman.com/api/pcsx/search?domain=ngc.com", "N")
-    boards.fetch_listings("https://caci.eightfold.ai/api/pcsx/search?domain=caci.com", "C")
+    formats.fetch_listings("https://jobs.northropgrumman.com/api/pcsx/search?domain=ngc.com", "N")
+    formats.fetch_listings("https://caci.eightfold.ai/api/pcsx/search?domain=caci.com", "C")
     assert slept and 0.0 < slept[-1] <= 1.0
 
 

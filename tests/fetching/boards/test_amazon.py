@@ -6,7 +6,9 @@ import datetime
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 AMAZON_ROW = {
@@ -88,8 +90,8 @@ def test_amazon_reads_a_board_past_its_window_one_category_at_a_time(monkeypatch
     """22,295 postings on 2026-10-05 against a search that stops at 10,000:
     paging the unfiltered search returns 10,000 and retires the rest."""
     get, asked = _amazon_board({"Software Development": 6_000, "Operations": 4_100, "Legal": 1})
-    monkeypatch.setattr(boards._session, "get", get)
-    out = boards.fetch_listings(AMAZON_URL, "Amazon")
+    monkeypatch.setattr(client.session, "get", get)
+    out = formats.fetch_listings(AMAZON_URL, "Amazon")
     assert len({p.url for p in out}) == 10_101
     assert all(int(p["result_limit"]) <= 100 for p in asked)
 
@@ -108,8 +110,8 @@ def test_an_amazon_row_becomes_a_posting_with_its_full_text(monkeypatch):
             }
         )
 
-    monkeypatch.setattr(boards._session, "get", get)
-    [p] = boards.fetch_listings(AMAZON_URL, "Amazon")
+    monkeypatch.setattr(client.session, "get", get)
+    [p] = formats.fetch_listings(AMAZON_URL, "Amazon")
     assert (p.company, p.title, p.locations) == (
         "Amazon",
         "Data Center Operation Technician",
@@ -142,7 +144,7 @@ def test_an_amazon_pull_that_cannot_prove_it_saw_everything_is_partial(
     monkeypatch, by_category, countries, shift
 ):
     get, _ = _amazon_board(by_category, countries, shift)
-    monkeypatch.setattr(boards._session, "get", get)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(AMAZON_URL, "Amazon")
+    monkeypatch.setattr(client.session, "get", get)
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(AMAZON_URL, "Amazon")
     assert raised.value.postings

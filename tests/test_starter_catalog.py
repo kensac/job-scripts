@@ -7,7 +7,7 @@ import tomllib
 
 from api import db
 from api.routers.source_management import starter_catalog
-from core.fetching import boards
+from core.fetching.boards import formats
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -23,7 +23,7 @@ def test_catalog_file_is_well_formed():
     for row in rows:
         assert row["name"] and row["name"] == row["name"].strip() and len(row["name"]) <= 80
         assert row["company"] and row["company"] == row["company"].strip()
-        board_format = boards.format_for_url(row["listings_url"])
+        board_format = formats.format_for_url(row["listings_url"])
         # A known reader, never the generic sheet-era feeds.
         assert board_format.reader is not None, row
         # Already the URL the format reduces its own pages to, so the
@@ -33,7 +33,7 @@ def test_catalog_file_is_well_formed():
             b.listings_url for b in board_format.board_of(row["listings_url"])
         }, row
     # Across several formats, not one provider's boards.
-    assert len({boards.kind(r["listings_url"]) for r in rows}) >= 5
+    assert len({formats.kind(r["listings_url"]) for r in rows}) >= 5
 
 
 def _sources():

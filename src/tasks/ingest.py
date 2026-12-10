@@ -28,6 +28,7 @@ from api import (
     filter_runs,
     hosts,
     metrics,
+    pull_budget,
     pull_cadence,
     queue,
     telemetry,
@@ -36,6 +37,8 @@ from api import (
 from api.ai import verdicts
 from api.health.evidence import WORKER_FRESH
 from core import env, page_fetches
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from core.fetching.hosts import pace_key
 from core.payloads.objects import encode_payload
 from tasks.board import content_ready_urls
@@ -118,7 +121,7 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
     # The slot is charged for the requests the pull is expected to make (the
     # scheduler's estimate, or the source's own for a pull someone asked
     # for), and settled against what it made once it ends (api.hosts).
-    expected = payload.get("requests") or pull_cadence.estimate(
+    expected = payload.get("requests") or pull_budget.estimate(
         source["listings_url"], source.get("pull_requests")
     )
     opens = hosts.take(host, requests=expected)
@@ -204,7 +207,6 @@ def _record_pull(
     its title pattern admits in the catalog, and what the pull observed of
     each posting's availability."""
     from core import catalog
-    from core.fetching import boards
 
     fetched = len(listed)
     pattern_enforced = bool(db.get_config("source_title_patterns_enabled"))
@@ -237,14 +239,14 @@ def _record_pull(
     upserted = catalog.upsert_postings(admitted, source["name"])
     # What the pull says, as facts: availability is read from them
     # (catalog.AVAILABLE, stored in jobs.available). A complete pull of a
-    # board that lists every open posting (boards.AUTHORITATIVE) records the
+    # board that lists every open posting (formats.AUTHORITATIVE) records the
     # rows it left out as unlisted, which makes them unavailable; an
     # aggregator's absence never closes anything; and a pull that cannot show
     # it saw everything (partial, or empty, which is a broken fetch rather
     # than an empty board) records no absence. jobs.active is frozen and not
     # written (docs/agents/architecture-migration.md, the jobs.active
     # contract).
-    authoritative = boards.format_for_url(source["listings_url"]).authoritative
+    authoritative = formats.format_for_url(source["listings_url"]).authoritative
     observed = catalog.observe(
         source["name"],
         task_id,
@@ -428,19 +430,19 @@ async def _pull(
     """The board's postings, whether the pull saw all of them, and the
     distinct requests it made. A refusal defers the task; any other failure
     is recorded and raised."""
-    from core.fetching import boards, client
+    from core.fetching import client
 
     zone = time_zone.name()
     progress = _PullProgress(task_id, source["name"])
 
     def read() -> list[JobPosting]:
         with client.on_request(progress):
-            return boards.fetch_listings(source["listings_url"], source["company"], time_zone=zone)
+            return formats.fetch_listings(source["listings_url"], source["company"], time_zone=zone)
 
     try:
         listed = await asyncio.to_thread(read)
         return listed, True, progress.requests
-    except boards.PartialPull as partial:
+    except PartialPull as partial:
         return partial.postings, False, progress.requests
     except PullStopped:
         raise

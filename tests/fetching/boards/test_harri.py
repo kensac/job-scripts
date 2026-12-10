@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.common import PartialPull
 from core.fetching.boards.harri import harri_board_of, read_harri
 from tests.fetching.boards.responses import BoardResponse
@@ -78,8 +78,8 @@ def _serve(monkeypatch, profile: dict, search: dict | None = None):
         asked.append(("POST", url, kw))
         return BoardResponse(search)
 
-    monkeypatch.setattr(boards._session, "get", get)
-    monkeypatch.setattr(boards._session, "post", post)
+    monkeypatch.setattr(client.session, "get", get)
+    monkeypatch.setattr(client.session, "post", post)
     return asked
 
 

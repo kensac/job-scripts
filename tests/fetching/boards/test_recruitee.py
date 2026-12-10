@@ -8,7 +8,8 @@ import datetime
 import pytest
 import requests
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://hardrockdigital.recruitee.com/api/offers/"
@@ -39,15 +40,15 @@ _OFFER = {
 
 def _serve(monkeypatch, response):
     asked: list[str] = []
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: asked.append(url) or response)
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: asked.append(url) or response)
     return asked
 
 
 def test_recruitee_reads_every_offer_with_its_text_in_one_call(monkeypatch):
     asked = _serve(monkeypatch, BoardResponse({"offers": [_OFFER]}))
-    (p,) = boards.fetch_listings(_URL, "Hard Rock Digital")
+    (p,) = formats.fetch_listings(_URL, "Hard Rock Digital")
     assert asked == [_URL]
-    assert boards.kind(_URL) == "recruitee"
+    assert formats.kind(_URL) == "recruitee"
     assert p.url == "https://hardrockdigital.recruitee.com/o/coordinator-casino-promotions"
     assert p.locations == ["United States"]
     assert p.date_posted == int(
@@ -64,7 +65,7 @@ def test_recruitee_reads_every_offer_with_its_text_in_one_call(monkeypatch):
 
 def test_recruitee_board_with_no_openings_is_empty(monkeypatch):
     _serve(monkeypatch, BoardResponse({"offers": []}))
-    assert boards.fetch_listings(_URL, "Hard Rock Digital") == []
+    assert formats.fetch_listings(_URL, "Hard Rock Digital") == []
 
 
 def test_recruitee_tenant_that_left_fails_the_pull(monkeypatch):
@@ -75,10 +76,10 @@ def test_recruitee_tenant_that_left_fails_the_pull(monkeypatch):
 
     _serve(monkeypatch, Missing({"error": "Not Found"}))
     with pytest.raises(requests.HTTPError):
-        boards.fetch_listings(_URL, "Hard Rock Digital")
+        formats.fetch_listings(_URL, "Hard Rock Digital")
 
 
 def test_recruitee_reply_without_offers_fails_the_pull(monkeypatch):
     _serve(monkeypatch, BoardResponse({"error": "Not Found"}))
     with pytest.raises(KeyError):
-        boards.fetch_listings(_URL, "Hard Rock Digital")
+        formats.fetch_listings(_URL, "Hard Rock Digital")

@@ -294,7 +294,7 @@ def room(cycle_minutes: int) -> dict[str, int]:
     rated = {str(h): float(r) for h, r in rates.items() if r}
     if not rated:
         return {}
-    from api import pull_cadence
+    from api import pull_budget
 
     open_addresses = db.query(
         f"""
@@ -329,7 +329,7 @@ def room(cycle_minutes: int) -> dict[str, int]:
         (list(rated),),
     ):
         queued[t["host"]] += t["requests"] or (
-            pull_cadence.estimate(t["listings_url"], t["pull_requests"]) if t["listings_url"] else 1
+            pull_budget.estimate(t["listings_url"], t["pull_requests"]) if t["listings_url"] else 1
         )
     return {
         r["host"]: max(

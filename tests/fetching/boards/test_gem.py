@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 _URL = "https://api.gem.com/job_board/v0/function-health/job_posts/"
@@ -26,8 +27,8 @@ def test_gem_reads_every_posting_with_its_text_in_one_call(monkeypatch):
         {"absolute_url": "https://jobs.gem.com/function-health/x", "title": ""},
     ]
     asked: list[str] = []
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: asked.append(url) or _Resp(gem))
-    (p,) = boards.fetch_listings(_URL, "Function Health")
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: asked.append(url) or _Resp(gem))
+    (p,) = formats.fetch_listings(_URL, "Function Health")
     assert asked == [_URL]
     assert p.company == "Function Health"
     assert p.url == "https://jobs.gem.com/function-health/am9icG9zdDramAtjvaEx5CaiubYzZIC0"

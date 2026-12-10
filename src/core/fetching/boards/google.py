@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     iso_posted_timestamp,
     location_label,
@@ -66,7 +66,7 @@ def read_google(url: str, company: str) -> list[JobPosting]:
             job.findtext("url"),
             iso_posted_timestamp(job.findtext("published")),
             raw=raw,
-            description=join(
+            description=join_posting_sections(
                 title, "; ".join(places), clean_html(job.findtext("description") or "")
             ),
         )

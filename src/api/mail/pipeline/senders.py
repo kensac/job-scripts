@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from api import db
 from api.mail.current import current_match
-from core.fetching import ats
+from core.fetching.ats import mail_domains
 
 
 class SenderSignal(BaseModel):
@@ -85,7 +85,7 @@ def sender_signal(user_id: int) -> dict[int, SenderSignal]:
     for row in rows:
         domain = row["domain"] or None
         companies = int(row["companies"] or 0)
-        is_ats = ats.is_ats_email_domain(domain)
+        is_ats = mail_domains.is_ats_email_domain(domain)
         shared = bool(domain) and not is_ats and companies >= INTERMEDIARY_COMPANY_NAMES
         if is_ats:
             why = "sent by an applicant-tracking system, which is near-proof of a real application"
@@ -139,6 +139,6 @@ def intermediary_domains() -> list[str]:
         r["domain"]
         for r in rows
         if r["domain"]
-        and not ats.is_ats_email_domain(r["domain"])
+        and not mail_domains.is_ats_email_domain(r["domain"])
         and int(r["companies"]) >= INTERMEDIARY_COMPANY_NAMES
     ]

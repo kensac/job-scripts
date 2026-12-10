@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.common import PartialPull
 from core.fetching.boards.talentlyft import read_talentlyft, talentlyft_board_of
 
@@ -69,7 +69,7 @@ def _serve(monkeypatch, *bodies: str):
         asked.append((url, kw.get("params")))
         return _Reply(next(replies))
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 

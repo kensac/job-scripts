@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from core.fetching.ats import (
-    greenhouse_text,
-)
+from core.fetching.ats.common import greenhouse_text
 from core.fetching.boards.common import (
     Board,
     iso_posted_timestamp,

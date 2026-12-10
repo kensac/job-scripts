@@ -7,7 +7,8 @@ import datetime
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from core.fetching.boards.teamtailor import teamtailor_board_on_page
 from tests.fetching.boards.responses import BoardResponse
 
@@ -46,16 +47,16 @@ _TAIL = b"  </channel>\n</rss>\n"
 def _serve(monkeypatch, body: bytes):
     asked: list[str] = []
     monkeypatch.setattr(
-        boards._session, "get", lambda url, **kw: asked.append(url) or BoardResponse(body)
+        client.session, "get", lambda url, **kw: asked.append(url) or BoardResponse(body)
     )
     return asked
 
 
 def test_teamtailor_reads_every_posting_with_its_text_in_one_call(monkeypatch):
     asked = _serve(monkeypatch, _HEAD + _ITEM + _TAIL)
-    (p,) = boards.fetch_listings(_URL, "RoadSync")
+    (p,) = formats.fetch_listings(_URL, "RoadSync")
     assert asked == [_URL]
-    assert boards.kind(_URL) == "teamtailor"
+    assert formats.kind(_URL) == "teamtailor"
     assert p.url == "https://roadsync.teamtailor.com/jobs/8500045-account-executive"
     assert p.locations == ["Atlanta, GA"]
     assert p.date_posted == int(
@@ -87,24 +88,24 @@ def test_teamtailor_board_with_no_openings_is_empty(monkeypatch):
 </rss>
 """,
     )
-    assert boards.fetch_listings("https://noda-1720000970.teamtailor.com/jobs.rss", "Noda") == []
+    assert formats.fetch_listings("https://noda-1720000970.teamtailor.com/jobs.rss", "Noda") == []
 
 
 def test_teamtailor_page_that_is_not_the_feed_fails_the_pull(monkeypatch):
     _serve(monkeypatch, b"<html><head><title>Teamtailor - 404</title></head></html>")
     with pytest.raises(ValueError):
-        boards.fetch_listings(_URL, "RoadSync")
+        formats.fetch_listings(_URL, "RoadSync")
 
 
 def test_teamtailor_careers_page_is_not_the_feed():
-    assert boards.kind("https://roadsync.teamtailor.com/jobs") == "sheet_era"
+    assert formats.kind("https://roadsync.teamtailor.com/jobs") == "sheet_era"
 
 
 def test_a_career_site_on_the_employers_domain_serves_the_same_feed(monkeypatch):
     url = "https://careers.wearegap.com/jobs.rss"
     asked = _serve(monkeypatch, _HEAD + _ITEM + _TAIL)
-    assert boards.kind(url) == "teamtailor"
-    (p,) = boards.fetch_listings(url, "Growth Acceleration Partners")
+    assert formats.kind(url) == "teamtailor"
+    (p,) = formats.fetch_listings(url, "Growth Acceleration Partners")
     assert asked == [url]
     assert p.title == "Account Executive"
 
@@ -119,7 +120,7 @@ def test_an_rss_feed_that_is_not_teamtailors_fails_the_pull(monkeypatch):
         b"</channel></rss>",
     )
     with pytest.raises(ValueError, match="not a Teamtailor feed"):
-        boards.fetch_listings("https://acme.com/jobs.rss", "Acme")
+        formats.fetch_listings("https://acme.com/jobs.rss", "Acme")
 
 
 # The head of careers.wearegap.com, 2026-11-28, trimmed to the feed link and
@@ -135,7 +136,7 @@ def test_a_career_site_on_the_employers_domain_names_its_feed_in_its_head():
     (board,) = teamtailor_board_on_page("https://careers.wearegap.com/", _CUSTOM_DOMAIN_PAGE)
     assert board.listings_url == "https://careers.wearegap.com/jobs.rss"
     assert board.slug == "careers.wearegap.com"
-    assert boards.kind(board.listings_url) == "teamtailor"
+    assert formats.kind(board.listings_url) == "teamtailor"
 
 
 def test_a_feed_link_without_teamtailors_assets_is_some_other_sites():

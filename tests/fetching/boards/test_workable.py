@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from core.fetching import ats, boards, client
+from core.fetching import client
+from core.fetching.ats.common import workable_text
+from core.fetching.boards import formats
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 # One posting open in two places, as the widget feed lists it: a row per
@@ -66,9 +68,9 @@ def test_workable_reads_every_posting_and_its_text_in_one_request(monkeypatch):
     def post(*args, **kw):
         raise AssertionError("the paged search is not asked")
 
-    monkeypatch.setattr(boards._session, "get", get)
-    monkeypatch.setattr(boards._session, "post", post)
-    out = boards.fetch_listings(
+    monkeypatch.setattr(client.session, "get", get)
+    monkeypatch.setattr(client.session, "post", post)
+    out = formats.fetch_listings(
         "https://apply.workable.com/api/v3/accounts/valsoft-corp/jobs", "Valsoft"
     )
     assert gets == ["https://apply.workable.com/api/v1/widget/accounts/valsoft-corp?details=true"]
@@ -110,8 +112,8 @@ def test_workable_text_matches_the_resolvers_for_the_same_posting():
         "location": _FEED["jobs"][0]["locations"][0],
         "description": _AE["description"],
     }
-    resolver_lines = [line for line in ats.workable_text(detail).splitlines() if line.strip()]
-    feed_lines = [line for line in ats.workable_text(feed).splitlines() if line.strip()]
+    resolver_lines = [line for line in workable_text(detail).splitlines() if line.strip()]
+    feed_lines = [line for line in workable_text(feed).splitlines() if line.strip()]
     # The same lines, the feed's with the two section headings it adds.
     assert [line for line in feed_lines if line not in ("Requirements", "Benefits")] == (
         resolver_lines
@@ -121,10 +123,10 @@ def test_workable_text_matches_the_resolvers_for_the_same_posting():
 def test_workable_paces_its_requests(monkeypatch):
     slept = []
     monkeypatch.setattr(client.time, "sleep", lambda s: slept.append(round(s, 1)))
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: _Resp({"jobs": []}))
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: _Resp({"jobs": []}))
     client._last_call.clear()
     client.set_pace({"apply.workable.com": 6})
-    boards.fetch_listings("https://apply.workable.com/api/v3/accounts/a/jobs", "A")
-    boards.fetch_listings("https://apply.workable.com/api/v3/accounts/b/jobs", "B")
+    formats.fetch_listings("https://apply.workable.com/api/v3/accounts/a/jobs", "A")
+    formats.fetch_listings("https://apply.workable.com/api/v3/accounts/b/jobs", "B")
     # The first call goes straight out; the second waits out the six seconds.
     assert slept and 5.0 < slept[-1] <= 6.0

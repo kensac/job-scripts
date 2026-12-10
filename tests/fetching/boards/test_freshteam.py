@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.freshteam import freshteam_board_of, read_freshteam
 
 _URL = "https://engagedly.freshteam.com/hire/widgets/jobs.json"
@@ -60,7 +60,7 @@ def _serve(monkeypatch, body: str):
         asked.append(url)
         return _Reply(body)
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 

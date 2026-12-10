@@ -4,10 +4,7 @@ from __future__ import annotations
 
 import json
 
-from core.fetching.ats import (
-    clean_html,
-    join,
-)
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     PartialPull,
     paced_get,
@@ -118,9 +115,9 @@ def _amazon_text(j: dict) -> str:
         ("Basic qualifications", clean_html(j.get("basic_qualifications") or "")),
         ("Preferred qualifications", clean_html(j.get("preferred_qualifications") or "")),
     )
-    return join(
+    return join_posting_sections(
         j.get("title"),
         j.get("normalized_location"),
         clean_html(j.get("description") or ""),
-        *[join(heading, text) for heading, text in sections if text],
+        *[join_posting_sections(heading, text) for heading, text in sections if text],
     )

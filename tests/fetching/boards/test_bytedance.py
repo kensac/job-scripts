@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import pytest
+import requests
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards import bytedance as board_bytedance
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -74,7 +77,7 @@ def _bytedance_api(boards_by_path: dict, window: int, capped_count: bool = False
         if asked is not None:
             asked.append((url, board, json["offset"], json["limit"]))
         if board not in boards_by_path:
-            raise boards.requests.HTTPError("400 invalid request")
+            raise requests.HTTPError("400 invalid request")
         rows = boards_by_path[board]
         if json["offset"] + json["limit"] > window:
             return _Resp({"code": 0, "data": {"job_post_list": [], "count": window}})
@@ -92,10 +95,10 @@ _BYTEDANCE = "https://jobs.bytedance.com/api/v1/public/supplier/search/job/posts
 def test_one_fetcher_reads_both_bytedance_boards_by_their_website_path(monkeypatch):
     asked: list = []
     api = {"tiktok": _TIKTOK_ROWS, "en": _BYTEDANCE_ROWS}
-    monkeypatch.setattr(boards._session, "post", _bytedance_api(api, 10_000, asked=asked))
+    monkeypatch.setattr(client.session, "post", _bytedance_api(api, 10_000, asked=asked))
     monkeypatch.setattr(board_bytedance, "_BYTEDANCE_PAGE", 2)
 
-    tiktok = boards.fetch_listings(_TIKTOK, "TikTok")
+    tiktok = formats.fetch_listings(_TIKTOK, "TikTok")
     assert len(tiktok) == len(_TIKTOK_ROWS)
     first = tiktok[0]
     assert first.url == "https://lifeattiktok.com/search/7667946787733244165"
@@ -116,14 +119,14 @@ def test_one_fetcher_reads_both_bytedance_boards_by_their_website_path(monkeypat
     }
     assert [o for _, _, o, _ in asked] == [0, 2, 4]
 
-    (bytedance,) = boards.fetch_listings(_BYTEDANCE, "ByteDance")
+    (bytedance,) = formats.fetch_listings(_BYTEDANCE, "ByteDance")
     assert bytedance.url == "https://joinbytedance.com/search/7624637489953130805"
     assert bytedance.locations == ["San Jose, California, United States of America"]
 
 
 def test_a_bytedance_board_the_url_does_not_name_is_refused():
     with pytest.raises(ValueError):
-        boards.fetch_listings(_TIKTOK.replace("=tiktok", "=school"), "TikTok")
+        formats.fetch_listings(_TIKTOK.replace("=tiktok", "=school"), "TikTok")
 
 
 @pytest.mark.parametrize("capped_count", [False, True])
@@ -132,14 +135,14 @@ def test_a_bytedance_board_past_the_search_window_is_a_partial_pull(monkeypatch,
     10,000, which a loop paging until an empty page reads as the end of the
     board. The fetcher reads up to the window and says the pull is partial."""
     monkeypatch.setattr(
-        boards._session,
+        client.session,
         "post",
         _bytedance_api({"tiktok": _TIKTOK_ROWS}, window=4, capped_count=capped_count),
     )
     monkeypatch.setattr(board_bytedance, "_BYTEDANCE_PAGE", 3)
     monkeypatch.setattr(board_bytedance, "_BYTEDANCE_WINDOW", 4)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(_TIKTOK, "TikTok")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(_TIKTOK, "TikTok")
     assert [p.title for p in raised.value.postings] == [r["title"] for r in _TIKTOK_ROWS[:4]]
 
 
@@ -155,10 +158,10 @@ def test_a_bytedance_board_that_shifts_mid_pull_is_a_partial_pull(monkeypatch):
             del rows[0]
         return reply
 
-    monkeypatch.setattr(boards._session, "post", post)
+    monkeypatch.setattr(client.session, "post", post)
     monkeypatch.setattr(board_bytedance, "_BYTEDANCE_PAGE", 2)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(_TIKTOK, "TikTok")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(_TIKTOK, "TikTok")
     assert len(raised.value.postings) == len(_TIKTOK_ROWS) - 1
 
 

@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import ats
+from core.fetching.ats.common import AtsResult, Status
+from core.fetching.ats.workday import Workday
 from tests.fetching.ats.responses import AtsResponse
 
 POSTING = (
@@ -40,18 +41,18 @@ class _Html(AtsResponse):
         raise ValueError("not json")
 
 
-def _read(monkeypatch, reply) -> ats.AtsResult:
-    wd = ats.Workday()
+def _read(monkeypatch, reply) -> AtsResult:
+    wd = Workday()
     monkeypatch.setattr(wd, "get", lambda url: reply)
     return wd.fetch(POSTING)
 
 
 def test_a_posting_the_tenant_took_down_is_gone(monkeypatch):
-    assert _read(monkeypatch, AtsResponse(UNPUBLISHED, 403)).status is ats.Status.GONE
+    assert _read(monkeypatch, AtsResponse(UNPUBLISHED, 403)).status is Status.GONE
 
 
 def test_an_id_that_never_existed_is_gone(monkeypatch):
-    assert _read(monkeypatch, AtsResponse(NOT_FOUND, 404)).status is ats.Status.GONE
+    assert _read(monkeypatch, AtsResponse(NOT_FOUND, 404)).status is Status.GONE
 
 
 @pytest.mark.parametrize(
@@ -64,8 +65,8 @@ def test_an_id_that_never_existed_is_gone(monkeypatch):
 )
 def test_any_other_403_is_not_a_closure(monkeypatch, reply):
     """A blocked address must never close a posting."""
-    assert _read(monkeypatch, reply).status is ats.Status.ERROR
+    assert _read(monkeypatch, reply).status is Status.ERROR
 
 
 def test_a_refusal_is_still_a_refusal(monkeypatch):
-    assert _read(monkeypatch, AtsResponse(UNPUBLISHED, 429)).status is ats.Status.REFUSED
+    assert _read(monkeypatch, AtsResponse(UNPUBLISHED, 429)).status is Status.REFUSED

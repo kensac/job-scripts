@@ -14,7 +14,8 @@ from api.health.evidence import (
     _int_from,
     _pct,
 )
-from core.fetching import boards
+from core.fetching.boards.common import BOARD_NOT_FOUND, is_board_not_found
+from core.fetching.boards.formats import format_for_url
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ def _streaks_reached(days: int) -> list[dict[str, Any]]:
         """,
         {
             "inactive": queue.INACTIVE_SOURCE_ERROR,
-            "not_found": f"{boards.BOARD_NOT_FOUND}:%",
+            "not_found": f"{BOARD_NOT_FOUND}:%",
             "days": days,
             "streak": INGEST_FAILURE_STREAK,
         },
@@ -121,7 +122,7 @@ def _formats_failing_together(runs: dict[str, dict[str, Any]]) -> list[dict[str,
     assert now_row is not None
     now = now_row["now"]
     format_of = {
-        r["name"]: boards.format_for_url(r["listings_url"]).name
+        r["name"]: format_for_url(r["listings_url"]).name
         for r in db.query("SELECT name, listings_url FROM sources")
     }
     daily: Counter[str] = Counter()
@@ -133,7 +134,7 @@ def _formats_failing_together(runs: dict[str, dict[str, Any]]) -> list[dict[str,
     for name, r in runs.items():
         if r["active"] and name in format_of:
             reached = r["failed_at"][INGEST_FAILURE_STREAK - 1]
-            if boards.is_board_not_found(r["last_error"]):
+            if is_board_not_found(r["last_error"]):
                 not_found.setdefault(format_of[name], []).append((r["failed_at"][0], reached, name))
             else:
                 failing.setdefault(format_of[name], []).append((reached, name))

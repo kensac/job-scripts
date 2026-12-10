@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from core.fetching.ats import (
-    lever_text,
-)
+from core.fetching.ats.common import lever_text
 from core.fetching.boards.common import (
     Board,
     paced_get,

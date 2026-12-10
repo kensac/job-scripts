@@ -166,14 +166,14 @@ def test_a_failed_progress_write_never_fails_the_pull(monkeypatch):
 @pytest.mark.asyncio
 async def test_a_stopped_pull_is_not_a_failed_pull(monkeypatch):
     """Stopping must not reach the failure path, which switches boards off."""
-    from core.fetching import boards
+    from core.fetching.boards import formats
     from tasks import ingest
 
     def stop(*a, **kw):
         raise ingest.PullStopped("wd_walmart")
 
     switched: list[str] = []
-    monkeypatch.setattr(boards, "fetch_listings", stop)
+    monkeypatch.setattr(formats, "fetch_listings", stop)
     monkeypatch.setattr(ingest, "_switch_off_if_given_up", lambda s, e: switched.append(s))
     with pytest.raises(ingest.PullStopped):
         await ingest._pull(1, {"name": "wd_walmart", "listings_url": WALMART, "company": "W"}, "h")

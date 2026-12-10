@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from urllib3.util.retry import Retry
 
-from core.fetching import boards, client
+from core.fetching import client
+from core.fetching.boards import formats
 
 
 @pytest.fixture
@@ -78,11 +79,11 @@ def test_every_board_format_waits_out_its_hosts_floor(monkeypatch):
         def json(self):
             return []
 
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: Empty())
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: Empty())
     client.set_pace({"api.lever.co": 5})
     try:
-        boards.fetch_listings("https://api.lever.co/v0/postings/a?mode=json", "A")
-        boards.fetch_listings("https://api.lever.co/v0/postings/b?mode=json", "B")
+        formats.fetch_listings("https://api.lever.co/v0/postings/a?mode=json", "A")
+        formats.fetch_listings("https://api.lever.co/v0/postings/b?mode=json", "B")
     finally:
         client.set_pace({})
     assert slept and 4.0 < slept[-1] <= 5.0
@@ -128,7 +129,8 @@ class _Reply(io.BytesIO):
 def test_a_workday_posting_read_goes_through_the_standard_library(monkeypatch):
     """The session got 429 for every Workday tenant from the fleet on
     2026-11-21 while urllib from the same address got 200."""
-    from core.fetching import ats, client
+    from core.fetching import client
+    from core.fetching.ats.workday import Workday
 
     def answer(request, timeout):
         assert request.get_method() == "GET" and request.data is None
@@ -137,7 +139,7 @@ def test_a_workday_posting_read_goes_through_the_standard_library(monkeypatch):
 
     monkeypatch.setattr(client.urllib.request, "urlopen", answer)
     monkeypatch.setattr(client.session, "get", lambda *a, **k: pytest.fail("requests session"))
-    assert ats.Workday().fetch("https://acme.wd1.myworkdayjobs.com/en-US/Ext/job/NY/E_1").ok
+    assert Workday().fetch("https://acme.wd1.myworkdayjobs.com/en-US/Ext/job/NY/E_1").ok
 
 
 def test_the_stdlib_session_retries_a_5xx_and_never_a_429(monkeypatch):

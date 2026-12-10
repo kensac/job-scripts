@@ -7,7 +7,10 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from core.fetching import ats, boards
+from core.fetching import client
+from core.fetching.ats import resolvers
+from core.fetching.ats.mail_domains import is_ats_email_domain
+from core.fetching.boards import formats
 from core.fetching.forms import posting_urls
 from core.fetching.urls import normalize_url
 from tests.fetching.boards.responses import BoardResponse
@@ -38,13 +41,13 @@ def _serve(monkeypatch, body):
         asked.append(url)
         return _Feed(body)
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 
 def test_google_reads_every_posting_with_its_text_from_one_feed(monkeypatch):
     asked = _serve(monkeypatch, FEED)
-    engineer, manager = boards.fetch_listings(FEED_URL, "Google")
+    engineer, manager = formats.fetch_listings(FEED_URL, "Google")
     assert asked == [FEED_URL]
     assert engineer.company == manager.company == "Google"
     assert engineer.url == (
@@ -79,13 +82,13 @@ def test_google_reads_every_posting_with_its_text_from_one_feed(monkeypatch):
 def test_a_truncated_feed_fails_the_pull(monkeypatch):
     _serve(monkeypatch, FEED[: len(FEED) // 2])
     with pytest.raises(ET.ParseError):
-        boards.fetch_listings(FEED_URL, "Google")
+        formats.fetch_listings(FEED_URL, "Google")
 
 
 def test_a_document_that_is_not_the_feed_fails_the_pull(monkeypatch):
     _serve(monkeypatch, b"<html><body>Jobs search</body></html>")
     with pytest.raises(ValueError, match="not Google's jobs feed"):
-        boards.fetch_listings(FEED_URL, "Google")
+        formats.fetch_listings(FEED_URL, "Google")
 
 
 @pytest.mark.parametrize(
@@ -118,8 +121,8 @@ def test_every_spelling_of_a_google_posting_is_one_url(url):
     ],
 )
 def test_what_is_not_a_google_posting_is_left_alone(url):
-    assert ats.canonicalize(url) is None
+    assert resolvers.canonicalize(url) is None
 
 
 def test_google_is_not_an_ats_mail_domain():
-    assert not ats.is_ats_email_domain("google.com")
+    assert not is_ats_email_domain("google.com")

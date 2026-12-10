@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.clearcompany import (
     clearcompany_board_of,
     clearcompany_board_on_page,
@@ -79,7 +79,7 @@ def _serve(monkeypatch, *pages: dict):
         asked.append((url, kw))
         return BoardResponse(next(replies))
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 

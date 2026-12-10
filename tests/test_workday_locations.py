@@ -8,7 +8,7 @@ that could pass through them. One Jakarta posting reached a US board.
 
 from __future__ import annotations
 
-from core.fetching.boards import _workday_locations
+from core.fetching.boards.workday import _workday_locations
 
 
 def test_a_real_locations_text_is_used_as_is():

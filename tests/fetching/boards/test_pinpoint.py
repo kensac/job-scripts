@@ -6,7 +6,8 @@ from __future__ import annotations
 import pytest
 import requests
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://wolve.pinpointhq.com/postings.json"
@@ -39,15 +40,15 @@ _ROW = {
 
 def _serve(monkeypatch, response):
     asked: list[str] = []
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: asked.append(url) or response)
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: asked.append(url) or response)
     return asked
 
 
 def test_pinpoint_reads_every_posting_with_its_sections_in_one_call(monkeypatch):
     asked = _serve(monkeypatch, BoardResponse({"data": [_ROW]}))
-    (p,) = boards.fetch_listings(_URL, "Wolverine Trading")
+    (p,) = formats.fetch_listings(_URL, "Wolverine Trading")
     assert asked == [_URL]
-    assert boards.kind(_URL) == "pinpoint"
+    assert formats.kind(_URL) == "pinpoint"
     # The tenant host, which the aggregators link, not the employer's domain.
     assert p.url == (
         "https://wolve.pinpointhq.com/en/postings/856f5215-88c8-4c1b-bd47-5106b33ed37f"
@@ -67,13 +68,13 @@ def test_pinpoint_reads_every_posting_with_its_sections_in_one_call(monkeypatch)
 
 def test_pinpoint_board_with_no_openings_is_empty(monkeypatch):
     _serve(monkeypatch, BoardResponse({"data": []}))
-    assert boards.fetch_listings(_URL, "Wolverine Trading") == []
+    assert formats.fetch_listings(_URL, "Wolverine Trading") == []
 
 
 def test_pinpoint_reply_without_data_fails_the_pull(monkeypatch):
     _serve(monkeypatch, BoardResponse({"error": "not found"}))
     with pytest.raises(KeyError):
-        boards.fetch_listings(_URL, "Wolverine Trading")
+        formats.fetch_listings(_URL, "Wolverine Trading")
 
 
 def test_pinpoint_unknown_tenant_fails_the_pull(monkeypatch):
@@ -83,4 +84,4 @@ def test_pinpoint_unknown_tenant_fails_the_pull(monkeypatch):
 
     _serve(monkeypatch, Missing(""))
     with pytest.raises(requests.HTTPError):
-        boards.fetch_listings(_URL, "Wolverine Trading")
+        formats.fetch_listings(_URL, "Wolverine Trading")

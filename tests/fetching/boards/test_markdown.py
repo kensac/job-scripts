@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import datetime
 
-from core.fetching import boards
+from core.fetching.boards.dates import posted_ts
+from core.fetching.boards.markdown import parse_markdown
 
 NOW = datetime.datetime(2026, 9, 4, 12, tzinfo=datetime.UTC)
 
@@ -49,7 +50,7 @@ VANSH = """
 
 
 def test_markdown_reads_the_columns_from_the_header():
-    speedy = boards.parse_markdown(SPEEDY)
+    speedy = parse_markdown(SPEEDY)
     assert [(p.company, p.title, p.locations) for p in speedy] == [
         (
             "TikTok",
@@ -66,14 +67,14 @@ def test_markdown_reads_the_columns_from_the_header():
     # Two tables with different column counts in one file, each read from its
     # own header: the second has no Salary column and the link still lands.
 
-    jobright = boards.parse_markdown(JOBRIGHT)
+    jobright = parse_markdown(JOBRIGHT)
     assert [(p.company, p.title) for p in jobright] == [
         ("Cognizant", "Full Stack Software Developer"),
         ("Cognizant", "Full Stack Software Developer"),
     ]
     assert jobright[1].url == "https://jobright.ai/jobs/info/6a4d8491d27b2c4dda9b7f8c"
 
-    vansh = boards.parse_markdown(VANSH)
+    vansh = parse_markdown(VANSH)
     assert [(p.company, p.locations) for p in vansh] == [
         ("Chicago Trading Company", ["Chicago, IL", "New York, NY"])
     ]
@@ -84,30 +85,27 @@ def test_markdown_rejects_rows_it_cannot_place():
     # A closed row has no posting link; a table without a Company header has
     # no columns to read; a row before any header belongs to nothing.
     closed_only = "\n".join(line for line in VANSH.splitlines() if "Chicago" not in line)
-    assert boards.parse_markdown(closed_only) == []
+    assert parse_markdown(closed_only) == []
     assert (
-        boards.parse_markdown(
-            '| Name | Link |\n|---|---|\n| Acme | <a href="https://x.test/1">go</a> |'
-        )
+        parse_markdown('| Name | Link |\n|---|---|\n| Acme | <a href="https://x.test/1">go</a> |')
         == []
     )
     assert (
-        boards.parse_markdown('| Acme | Engineer | NYC | <a href="https://x.test/1">go</a> | 5d |')
-        == []
+        parse_markdown('| Acme | Engineer | NYC | <a href="https://x.test/1">go</a> | 5d |') == []
     )
 
 
 def test_posted_ts_reads_every_form_the_boards_write():
     day = lambda y, m, d: int(datetime.datetime(y, m, d, tzinfo=datetime.UTC).timestamp())
-    assert boards.posted_ts("Sep 03", NOW) == day(2026, 9, 3)
-    assert boards.posted_ts("Sep 3, 2025", NOW) == day(2025, 9, 3)
+    assert posted_ts("Sep 03", NOW) == day(2026, 9, 3)
+    assert posted_ts("Sep 3, 2025", NOW) == day(2025, 9, 3)
     # A day without a year that would be in the future is last year's.
-    assert boards.posted_ts("Dec 25", NOW) == day(2025, 12, 25)
-    assert boards.posted_ts("5d", NOW) == int(NOW.timestamp()) - 5 * 86400
-    assert boards.posted_ts("2mo", NOW) == int(NOW.timestamp()) - 60 * 86400
-    assert boards.posted_ts("Posted Today", NOW) == int(NOW.timestamp())
-    assert boards.posted_ts("Posted 14 Days Ago", NOW) == int(NOW.timestamp()) - 14 * 86400
+    assert posted_ts("Dec 25", NOW) == day(2025, 12, 25)
+    assert posted_ts("5d", NOW) == int(NOW.timestamp()) - 5 * 86400
+    assert posted_ts("2mo", NOW) == int(NOW.timestamp()) - 60 * 86400
+    assert posted_ts("Posted Today", NOW) == int(NOW.timestamp())
+    assert posted_ts("Posted 14 Days Ago", NOW) == int(NOW.timestamp()) - 14 * 86400
     # Older than the window is unknown, not "31 days".
-    assert boards.posted_ts("Posted 30+ Days Ago", NOW) == 0
-    assert boards.posted_ts("", NOW) == 0
-    assert boards.posted_ts("Feb 30", NOW) == 0
+    assert posted_ts("Posted 30+ Days Ago", NOW) == 0
+    assert posted_ts("", NOW) == 0
+    assert posted_ts("Feb 30", NOW) == 0

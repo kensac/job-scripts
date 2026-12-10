@@ -335,9 +335,9 @@ async def test_a_429_from_the_board_defers_the_pull_and_teaches_the_budget(monke
     def refuse(url, company, **_):
         raise requests.HTTPError("429 Client Error", response=resp)
 
-    from core.fetching import boards
+    from core.fetching.boards import formats
 
-    monkeypatch.setattr(boards, "fetch_listings", refuse)
+    monkeypatch.setattr(formats, "fetch_listings", refuse)
     with pytest.raises(Deferred) as excinfo:
         await ingest.handle_ingest_source(task_id, {"source": "wb"})
     b = _budget("apply.workable.com", hosts.EGRESS_GROUP)
@@ -370,9 +370,9 @@ async def test_a_waf_challenge_is_a_refusal_not_a_failed_pull(monkeypatch, f):
     def challenge(url, company, **_):
         raise requests.HTTPError("405 Client Error", response=resp)
 
-    from core.fetching import boards
+    from core.fetching.boards import formats
 
-    monkeypatch.setattr(boards, "fetch_listings", challenge)
+    monkeypatch.setattr(formats, "fetch_listings", challenge)
     with pytest.raises(Deferred):
         await ingest.handle_ingest_source(task_id, {"source": "ngc"})
     # The WAF fronts every tenant, so the refusal widens the gap they share.

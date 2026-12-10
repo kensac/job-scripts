@@ -194,7 +194,7 @@ async def fetch_static(url: str, min_chars: int) -> str | None:
     whole this way in 0.3s; the rest were shells, which the gate rejects.
     """
     from api import ssrf
-    from core.fetching.ats import clean_html
+    from core.fetching.ats.common import clean_html
 
     error = await asyncio.to_thread(ssrf.public_url_error, url)
     if error:

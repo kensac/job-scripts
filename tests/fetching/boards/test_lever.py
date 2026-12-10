@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -22,8 +23,8 @@ def test_lever_takes_the_company_from_the_source(monkeypatch):
         }
     ]
     asked: list[str] = []
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: asked.append(url) or _Resp(lever))
-    (p,) = boards.fetch_listings("https://api.lever.co/v0/postings/palantir?mode=json", "Palantir")
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: asked.append(url) or _Resp(lever))
+    (p,) = formats.fetch_listings("https://api.lever.co/v0/postings/palantir?mode=json", "Palantir")
     assert (p.company, p.title, p.date_posted) == (
         "Palantir",
         "Administrative Business Partner",

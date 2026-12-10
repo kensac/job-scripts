@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import quote, unquote, urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     Board,
     PartialPull,
@@ -101,7 +101,7 @@ def _postings(rows, company: str) -> list[JobPosting]:
             f"{_RECRUITCRM_APPLY}{j['slug']}",
             0,
             raw={k: v for k, v in j.items() if k not in ("jdtext", "job_application_settings")},
-            description=join(
+            description=join_posting_sections(
                 title,
                 j.get("city") or "",
                 j.get("description") or "",

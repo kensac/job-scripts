@@ -10,7 +10,8 @@ from __future__ import annotations
 import pytest
 
 from api.mail.match import canonical_urls
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.mail_domains import is_ats_email_domain
 from core.fetching.forms import posting_urls
 from core.fetching.urls import normalize_url
 
@@ -52,13 +53,13 @@ def test_different_amazon_postings_stay_different():
     ],
 )
 def test_what_is_not_an_amazon_posting_is_left_alone(url):
-    assert ats.canonicalize(url) is None
+    assert resolvers.canonicalize(url) is None
 
 
 def test_mail_linking_an_aggregator_spelling_matches_the_board_row():
     body = "Thanks for applying: https://www.amazon.jobs/jobs/10567672/apply?utm_source=x."
     assert canonical_urls(body) == {CANONICAL}
-    assert ats.canonicalize(
+    assert resolvers.canonicalize(
         "https://www.amazon.jobs/en/jobs/10567672/data-center-operation-technician"
     ) in canonical_urls(body)
 
@@ -66,4 +67,4 @@ def test_mail_linking_an_aggregator_spelling_matches_the_board_row():
 def test_amazon_jobs_is_not_an_ats_mail_domain():
     """Canonicalising the host must not mark Amazon's own mail as sent by an
     applicant-tracking system, which a resolver's markers would."""
-    assert not ats.is_ats_email_domain("amazon.jobs")
+    assert not is_ats_email_domain("amazon.jobs")

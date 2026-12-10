@@ -11,7 +11,8 @@ import pytest
 
 from api import db, hosts
 from api.ai import verdicts
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import AtsResult, Status
 from tasks import ingest
 from tests.config_support import write_config
 from tests.factories import f as f
@@ -60,9 +61,9 @@ def _asked(monkeypatch) -> list[str]:
 
     def resolve(url):
         asked.append(url)
-        return ats.AtsResult(ats.Status.OK, TEXT, "workday")
+        return AtsResult(Status.OK, TEXT, "workday")
 
-    monkeypatch.setattr(ats, "resolve", resolve)
+    monkeypatch.setattr(resolvers, "resolve", resolve)
     return asked
 
 
@@ -134,7 +135,7 @@ def test_ingest_counts_a_deferred_read_apart_from_a_failed_one(monkeypatch, f):
     """A pull caching its postings' pages behind other pulls of the host
     records them as deferred, not as failed fetches the fleet's
     worker_fetches_failing reads as a blocked address."""
-    from core.fetching import boards
+    from core.fetching.boards import formats
     from core.fetching.posting import JobPosting
 
     asked = _asked(monkeypatch)
@@ -149,7 +150,7 @@ def test_ingest_counts_a_deferred_read_apart_from_a_failed_one(monkeypatch, f):
         date_posted=int(time.time()),
         raw_url="",
     )
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None, **_: [posting])
+    monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: [posting])
     _live_ingest_worker()
     _pending_pull(source="wd_other")
     task_id = f.make_task("ingest_source", {"source": "wd_acme"}, status="running")

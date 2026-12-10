@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching.boards import formats
 
 # (stored URL, format, listings URL, slug). The stored URLs are the shapes the
 # switched-off sources held, one or more per format.
@@ -250,24 +250,24 @@ CASES = [
 
 @pytest.mark.parametrize("url, name, listings_url, slug", CASES)
 def test_a_stored_url_reduces_to_its_formats_listings_url(url, name, listings_url, slug):
-    board_format = next(f for f in boards.FORMATS if f.name == name)
+    board_format = next(f for f in formats.FORMATS if f.name == name)
     assert board_format.board_of is not None
     board = board_format.board_of(url)[0]
     assert (board.listings_url, board.slug) == (listings_url, slug)
     # The stored URL is no reader's, and the reduced one is this format's.
-    assert boards.kind(url) == "sheet_era"
-    assert boards.kind(board.listings_url) == name
+    assert formats.kind(url) == "sheet_era"
+    assert formats.kind(board.listings_url) == name
 
 
 @pytest.mark.parametrize("url, name, listings_url, slug", CASES)
 def test_a_listings_url_reduces_to_itself(url, name, listings_url, slug):
-    board_format = next(f for f in boards.FORMATS if f.name == name)
+    board_format = next(f for f in formats.FORMATS if f.name == name)
     assert board_format.board_of is not None
     assert board_format.board_of(listings_url)[0].listings_url == listings_url
 
 
 def test_an_eightfold_tenant_is_tried_in_both_generations():
-    (eightfold,) = [f for f in boards.FORMATS if f.name == "eightfold"]
+    (eightfold,) = [f for f in formats.FORMATS if f.name == "eightfold"]
     assert eightfold.board_of is not None
     assert [
         b.listings_url
@@ -305,12 +305,12 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
 )
 def test_a_platform_page_that_names_no_tenant_reduces_to_nothing(url):
     assert [
-        (f.name, b) for f in boards.FORMATS if f.board_of is not None for b in f.board_of(url)
+        (f.name, b) for f in formats.FORMATS if f.board_of is not None for b in f.board_of(url)
     ] == []
 
 
 def test_eightfolds_own_app_host_is_not_the_tenants():
-    (eightfold,) = [f for f in boards.FORMATS if f.name == "eightfold"]
+    (eightfold,) = [f for f in formats.FORMATS if f.name == "eightfold"]
     assert eightfold.board_of is not None
     # Starbucks' page links app.eightfold.ai with its domain (2026-11-28).
     assert eightfold.board_of("https://app.eightfold.ai/careers?domain=starbucks.com") == ()
@@ -327,6 +327,6 @@ def test_a_rippling_embed_names_its_board_in_its_container():
     )
     (board,) = rippling_board_on_page("https://avicado.com/who-we-are/join-our-team/", page)
     assert board.listings_url == "https://ats.rippling.com/api/v2/board/avicado-join-our-team/jobs"
-    assert boards.kind(board.listings_url) == "rippling"
+    assert formats.kind(board.listings_url) == "rippling"
     # The attribute alone, without Rippling's embed, is some other widget's.
     assert rippling_board_on_page("https://acme.com/", page.split("\n")[0]) == ()
