@@ -346,9 +346,11 @@ then run `migrations-check`; moving a class alone needs no migration.
 Dependencies are declared in `pyproject.toml` and resolved into `uv.lock`; both
 are committed and every install is `uv sync --frozen` (`make sync`), locally,
 in CI and in the image. To add or move a pin, edit `pyproject.toml` and run
-`uv lock`, then commit both files in the same change. A lockfile that does not
-match the declaration fails the install rather than resolving something new,
-which is the point: what ran in CI is what the image carries. Do not pin
+`uv lock`, then commit both files in the same change. `--frozen` installs the
+lock without comparing it to `pyproject.toml`, so CI's static job installs with
+`uv sync --locked` instead, which fails when the lockfile does not match the
+declaration rather than resolving something new: what ran in CI is what the
+image carries. Do not pin
 `pydantic-core` separately from Pydantic, which requires a matching core.
 
 A heavy SDK is imported with `lazy import` / `lazy from` (PEP 810), so a
