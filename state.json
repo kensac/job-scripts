@@ -1,19 +1,9 @@
 {
   "batches": [],
-  "dashboard_digest": "b4e9553a74dfc21e",
-  "dashboard_times_digest": "c24d6f6110bbab55",
-  "dashboard_written_at": "2026-12-10T07:18:07+00:00",
-  "entries": {
-    "2290": {
-      "batch_limit": null,
-      "comment_id": 7578155047,
-      "enqueued_at": "2026-12-10T07:18:07+00:00",
-      "head": "3e9b1fbc21665d1447746a50e35f23611764ba7a",
-      "pr": 2290,
-      "priority": 0,
-      "status_digest": "0e7f39cdd189ec14"
-    }
-  },
+  "dashboard_digest": "5211b640a880bcb3",
+  "dashboard_times_digest": "50f1ac00ad8337e3",
+  "dashboard_written_at": "2026-12-10T07:19:35+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -401,6 +391,15 @@
       "queued_at": "2026-12-10T07:15:50+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Take the admin and mail routers and the health detectors out of their package initializers"
+    },
+    {
+      "at": "2026-12-10T07:19:35+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2290,
+      "queued_at": "2026-12-10T07:18:07+00:00",
+      "reason": "a required check failed on the pull request's own head",
+      "title": "Bring the database to the release from api.schema, not the session module"
     }
   ],
   "landed": [
