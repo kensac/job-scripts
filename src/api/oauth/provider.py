@@ -7,6 +7,7 @@ import os
 from api import instance
 from api.config import ALL_GROUPS as ALL_GROUPS
 from api.config import group_access_allowed
+from api.config_keys.access import GMAIL_CONNECT_GROUPS
 from core import needs
 
 GOOGLE = "google"
@@ -28,8 +29,6 @@ HTTP_TIMEOUT = 10
 # Only invalid_grant means the person must reconnect. Other endpoint failures
 # are provider or operator failures and must not become reconnect prompts.
 DEAD_GRANT_ERROR = "invalid_grant"
-# Persisted app_config key, editable through the admin config route.
-CONNECT_GROUPS_KEY = "gmail_connect_groups"
 
 
 class OAuthError(Exception):
@@ -96,4 +95,4 @@ def client_configured() -> bool:
 
 
 def connect_allowed(groups: list[str]) -> bool:
-    return group_access_allowed(CONNECT_GROUPS_KEY, groups)
+    return group_access_allowed(GMAIL_CONNECT_GROUPS, groups)

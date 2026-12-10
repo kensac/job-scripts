@@ -26,6 +26,7 @@ from api.budget.cap import (
     instance_spend_this_week,
     spend_cap_status,
 )
+from api.config import legacy_get_config
 from api.identity import AuthedUser
 from api.model_choice import AIConfig
 from api.user_settings import Credentials
@@ -154,7 +155,7 @@ def _group_grants(groups: list[str]) -> list[dict]:
 def _default_grant() -> list[dict]:
     """The instance default (`default_weekly_token_budget`) as one capped
     grant on the default model policy, or none when it is zero."""
-    default = int(db.get_config(DEFAULT_BUDGET_KEY) or 0)
+    default = int(legacy_get_config(DEFAULT_BUDGET_KEY) or 0)
     return [{"weekly_token_budget": default, "allowed_models": None}] if default > 0 else []
 
 
@@ -185,7 +186,7 @@ def entitled_sql(user: str) -> str:
 
 def entitled_params() -> dict[str, int]:
     """The parameters `entitled_sql` binds."""
-    return {"default_weekly_token_budget": int(db.get_config(DEFAULT_BUDGET_KEY) or 0)}
+    return {"default_weekly_token_budget": int(legacy_get_config(DEFAULT_BUDGET_KEY) or 0)}
 
 
 def by_default(groups: list[str]) -> bool:

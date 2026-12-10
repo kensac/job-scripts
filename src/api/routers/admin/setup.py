@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db, embedding_settings, fetching, instance, outbound_mail
+from api.config import legacy_get_config
 from api.fleet import WORKER_FRESH
 from api.identity import AuthedUser
 from api.oauth.provider import GOOGLE
@@ -162,7 +163,7 @@ def _model_key() -> SetupItem:
 
 def _spend_cap() -> SetupItem:
     href = "/admin/config?q=weekly_spend_cap_usd"
-    if db.get_config("ai_paused"):
+    if legacy_get_config("ai_paused"):
         return SetupItem(
             key="spend_cap",
             status="attention",
@@ -172,7 +173,7 @@ def _spend_cap() -> SetupItem:
             fix="Turn off ai_paused in the admin config when you want work to run.",
             href="/admin/config?q=ai_paused",
         )
-    cap = int(db.get_config("weekly_spend_cap_usd") or 0)
+    cap = int(legacy_get_config("weekly_spend_cap_usd") or 0)
     if cap > 0:
         return _done(
             "spend_cap",

@@ -45,6 +45,7 @@ from api.analytics.queries import (
     _VERDICT_CHECKS,
     _YIELD_SQL,
 )
+from api.config import legacy_get_config
 from api.rates import DEFAULT_MIN_SAMPLE
 from api.rates import rate as _rate
 from api.stale_cache import Stale, StaleByKey
@@ -344,7 +345,7 @@ _GENERATIONS = itertools.count(1)
 # detail page assemble from the same tables, and min_sample only changes the
 # assembly, so neither recomputes a scan.
 TABLES: Stale[_SourceTables] = Stale(
-    _collect_tables, lambda: int(db.get_config("admin_stats_cache_seconds"))
+    _collect_tables, lambda: int(legacy_get_config("admin_stats_cache_seconds"))
 )
 
 
@@ -376,7 +377,7 @@ def _assemble(tables: _SourceTables, min_sample: int) -> list[BoardAnalytics]:
 # copy (2026-11-26): the default floor's rows are assembled with the tables,
 # and another floor's once per computation of them.
 _ROWS: StaleByKey[tuple[int, int], list[BoardAnalytics]] = StaleByKey(
-    lambda: int(db.get_config("admin_stats_cache_seconds"))
+    lambda: int(legacy_get_config("admin_stats_cache_seconds"))
 )
 
 

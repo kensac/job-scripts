@@ -14,6 +14,7 @@ import pytest
 import requests
 
 from api import db, instance, oauth
+from api.config_keys.access import GMAIL_CONNECT_GROUPS
 from tests.config_support import write_config
 
 CLIENT_ID = "test-client-id.apps.googleusercontent.com"
@@ -88,7 +89,7 @@ def google(monkeypatch) -> FakeGoogle:
 
 
 def allow_gmail_connection_for_groups(*groups: str) -> None:
-    write_config(oauth.CONNECT_GROUPS_KEY, list(groups))
+    write_config(GMAIL_CONNECT_GROUPS.key, list(groups))
 
 
 def connect_gmail_account(client, headers, google: FakeGoogle) -> dict:

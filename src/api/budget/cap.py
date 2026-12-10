@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 from api import db, stale_cache
 from api.budget.reservations import INSTANCE_RESERVED_SQL
+from api.config import legacy_get_config
 
 CAP_KEY = "weekly_spend_cap_usd"
 
@@ -93,7 +94,7 @@ def spend_cap_status(
 ) -> dict[str, Any]:
     """This week's instance spend, the cap, headroom, and an optional pre-submit
     projection. `recent` accepts a read up to LIVE_READ_SECONDS old."""
-    cap = Decimal(str(db.get_config(CAP_KEY)))
+    cap = Decimal(str(legacy_get_config(CAP_KEY)))
     week = _recent_spend.get() if recent else instance_spend_this_week()
     committed = week.committed
     projected = committed + (projected_usd or Decimal(0))

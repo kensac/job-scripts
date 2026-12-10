@@ -17,6 +17,7 @@ import os
 from typing import Any
 
 from api import db, oauth
+from api.config import legacy_get_config
 from api.mail import gmail
 from api.mail import store as mail_store
 from api.queue import enqueue
@@ -75,14 +76,14 @@ async def handle_sync_gmail(task_id: int, payload: dict[str, Any]) -> None:
     user_ids = [payload["user_id"]] if payload.get("user_id") else connected_user_ids()
     for user_id in user_ids:
         await asyncio.to_thread(_sync_one, task_id, user_id)
-    if db.get_config("mail_classification_enabled"):
+    if legacy_get_config("mail_classification_enabled"):
         enqueue("classify_mail", {}, dedupe_key=None)
 
 
 def _sync_one(task_id: int, user_id: int) -> None:
     stored = 0
-    limit = int(db.get_config("mail_sync_per_cycle"))
-    pages_left = int(db.get_config("mail_recent_pages_per_cycle"))
+    limit = int(legacy_get_config("mail_sync_per_cycle"))
+    pages_left = int(legacy_get_config("mail_recent_pages_per_cycle"))
     page_token: str | None = None
     after = _since(user_id)
     while pages_left and stored < limit:
@@ -125,8 +126,8 @@ def _reconcile_one(task_id: int, user_id: int) -> None:
         "INSERT INTO gmail_scan_cursors (user_id) VALUES (%s) ON CONFLICT DO NOTHING",
         (user_id,),
     )
-    ranges_left = int(db.get_config("mail_reconciliation_ranges_per_cycle"))
-    messages_left = int(db.get_config("mail_reconciliation_messages_per_cycle"))
+    ranges_left = int(legacy_get_config("mail_reconciliation_ranges_per_cycle"))
+    messages_left = int(legacy_get_config("mail_reconciliation_messages_per_cycle"))
     checked = 0
     while messages_left:
         cursor = db.query_one(

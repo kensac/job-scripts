@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from api import db
 from api.accounts import attempts, deletion, passwords, sessions
 from api.auth import require_user
+from api.config import legacy_get_config
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.auth_routes.shapes import address
@@ -52,7 +53,7 @@ def _confirm_recent_sign_in(request: Request) -> None:
     current: sessions.SessionUser | None = getattr(request.state, "session", None)
     if current is None:
         return
-    minutes = int(db.get_config("account_deletion_sign_in_minutes"))
+    minutes = int(legacy_get_config("account_deletion_sign_in_minutes"))
     row = db.query_one(
         "SELECT created_at > now() - make_interval(mins => %s) AS recent "
         "FROM user_sessions WHERE id = %s",

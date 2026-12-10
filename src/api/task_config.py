@@ -11,6 +11,7 @@ import logging
 from dataclasses import replace
 
 from api import db
+from api.config import legacy_get_config
 from core.routing import TaskShape
 
 logger = logging.getLogger(__name__)
@@ -31,10 +32,10 @@ PER_CYCLE_KEYS = {
 def configured_shape(shape: TaskShape) -> TaskShape:
     key = PER_CYCLE_KEYS.get(shape.purpose)
     if key:
-        shape = replace(shape, per_cycle=int(db.get_config(key)))
+        shape = replace(shape, per_cycle=int(legacy_get_config(key)))
     if shape.purpose == "locations":
         shape = replace(
-            shape, max_output_tokens=int(db.get_config("classify_locations_max_output_tokens"))
+            shape, max_output_tokens=int(legacy_get_config("classify_locations_max_output_tokens"))
         )
     return shape
 

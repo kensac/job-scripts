@@ -1,10 +1,10 @@
-"""Raw SQL for the API and the worker, and app_config reads.
+"""Raw SQL for the API and the worker.
 
 The helpers run hand-written SQL and return rows as dicts (or as a named row
 type, with query_as); they never build a query. Each runs in the open
 transaction() when there is one and otherwise as one autocommit statement
-(core.pool.run_statement). get_config reads a setting with its registered
-default as the fallback.
+(core.pool.run_statement). A setting is read through the registry
+(api.config_types.ConfigKey.read), not here.
 """
 
 from __future__ import annotations
@@ -18,8 +18,6 @@ from typing import Any, LiteralString, cast
 
 from psycopg.types.json import Jsonb
 
-from api.config import CONFIG_KEYS
-
 # The pool and its instrumentation live in core.pool, shared by store and
 # catalog writes. Callers take a transaction, or a connection of their own,
 # through this module as db.transaction() and db.pool.
@@ -27,22 +25,6 @@ from core.pool import connection as _connection
 from core.pool import pool as pool
 from core.pool import run_statement
 from core.pool import transaction as transaction
-
-# get_config's fallback for a key with no row: what api.schema seeds.
-_APP_CONFIG_DEFAULTS = {key: spec.default for key, spec in CONFIG_KEYS.items()}
-
-
-def get_config(key: str, default: Any = None) -> Any:
-    """Read an app_config key, falling back to its seeded default if unseeded.
-
-    api.schema seeds after migrating, so a container that migrates and then dies
-    leaves the row absent. A caller's own fallback would then silently turn a
-    feature gate off; the seeded value is what a successful seed would have written.
-    """
-    row = query_one("SELECT value FROM app_config WHERE key = %s", (key,))
-    if row:
-        return row["value"]
-    return _APP_CONFIG_DEFAULTS.get(key, default)
 
 
 def _as_query(sql: str) -> LiteralString:

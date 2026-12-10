@@ -10,9 +10,10 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import budget, clearance_check, crypto, db, model_choice, user_settings
+from api import budget, clearance_check, crypto, model_choice, user_settings
 from api.auth import require_user
 from api.board import visibility
+from api.config import legacy_get_config
 from api.identity import AuthedUser, administers
 from api.models import ApiKeyPut, Criteria, Ok, SettingsPut
 from api.problem import refuse
@@ -118,7 +119,7 @@ def get_settings(user: AuthedUser = Depends(require_user)) -> UserSettings:
     settings = user_settings.served(user.id)
     # New accounts and resets use the same configured board layout.
     if settings.get("column_layout") is None:
-        settings["column_layout"] = db.get_config("board_default_column_layout") or None
+        settings["column_layout"] = legacy_get_config("board_default_column_layout") or None
     # Criteria in their full shape, defaults filled, whatever the row holds:
     # a client that reads support for a criterion by the key's presence
     # must not depend on what this user happened to save before the key

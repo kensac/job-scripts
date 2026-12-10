@@ -30,6 +30,7 @@ import math
 from typing import Any
 
 from api import db
+from api.config import legacy_get_config
 from api.mail import imap, imap_accounts
 from api.mail import store as mail_store
 from api.queue import enqueue
@@ -68,7 +69,7 @@ async def handle_sync_imap(task_id: int, payload: dict[str, Any]) -> None:
         except Exception as exc:
             logger.exception("imap sync failed for user %s", user_id)
             failure = failure or exc
-    if stored and db.get_config("mail_classification_enabled"):
+    if stored and legacy_get_config("mail_classification_enabled"):
         enqueue("classify_mail", {}, dedupe_key=None)
     if failure is not None:
         raise failure
@@ -83,8 +84,8 @@ def sync_mailbox(task_id: int, user_id: int) -> int:
     mailbox = imap_accounts.load(user_id)
     if mailbox is None:
         return 0
-    recent = int(db.get_config("mail_sync_per_cycle"))
-    sweep = int(db.get_config("mail_reconciliation_messages_per_cycle"))
+    recent = int(legacy_get_config("mail_sync_per_cycle"))
+    sweep = int(legacy_get_config("mail_reconciliation_messages_per_cycle"))
     shares = max(1, len(mailbox.folders))
     stored = 0
     try:

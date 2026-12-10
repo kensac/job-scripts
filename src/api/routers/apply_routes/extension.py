@@ -5,9 +5,9 @@ import datetime
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, Field
 
-from api import db
 from api.apply import policy as extension_policy
 from api.apply import tables as extension_tables
+from api.config import legacy_get_config
 from api.config_keys.extension import AdapterId, ExtensionPolicy
 from api.problem import refuse
 from api.versioning import deprecated
@@ -28,7 +28,7 @@ def extension_config(
     if schema_version != 1:
         raise refuse(409, "UNSUPPORTED_CONFIG_SCHEMA", "this configuration schema is not supported")
     try:
-        policy = ExtensionPolicy.model_validate(db.get_config("extension_policy"))
+        policy = ExtensionPolicy.model_validate(legacy_get_config("extension_policy"))
     except ValueError as exc:
         raise refuse(
             503, "INVALID_EXTENSION_POLICY", "extension configuration is unavailable"
@@ -64,7 +64,7 @@ def extension_table(
             raise refuse(404, "NOT_FOUND", "unknown table chunk")
         return part
     try:
-        policy = ExtensionPolicy.model_validate(db.get_config("extension_policy"))
+        policy = ExtensionPolicy.model_validate(legacy_get_config("extension_policy"))
     except ValueError as exc:
         raise refuse(
             503, "INVALID_EXTENSION_POLICY", "extension configuration is unavailable"

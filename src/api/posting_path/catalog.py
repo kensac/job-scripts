@@ -6,6 +6,7 @@ from typing import Any
 
 from api import clearance_check, db
 from api.ai import verdicts
+from api.config import legacy_get_config
 from api.posting_path.models import PathStep
 from api.posting_path.verdict_provenance import (
     _latest_verdict,
@@ -82,7 +83,7 @@ def _content_step(job: dict[str, Any]) -> PathStep:
         (job["url"],),
     )
     failures = verdicts.fetch_failure_streaks([job["url"]]).get(job["url"], 0)
-    give_up = int(db.get_config("fetch_give_up_after_failures"))
+    give_up = int(legacy_get_config("fetch_give_up_after_failures"))
     if row and not failures:
         return PathStep(
             stage="content",

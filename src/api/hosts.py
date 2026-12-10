@@ -87,6 +87,7 @@ import socket
 from typing import Any
 
 from api import db
+from api.config import legacy_get_config
 from api.fleet import WORKER_FRESH
 
 EGRESS_GROUP = (
@@ -131,7 +132,7 @@ _GAP = _gap(_eased())
 
 
 def floor_for(host: str) -> float:
-    limits = db.get_config("ingest_host_pace_seconds") or {}
+    limits = legacy_get_config("ingest_host_pace_seconds") or {}
     try:
         return float(limits.get(host) or 0)
     except TypeError, ValueError:
@@ -159,7 +160,7 @@ _PULL_WAITING = """
 def request_seconds(host: str) -> float:
     """Seconds of this host's time one request costs an address: an hour
     over the host's `host_requests_per_hour`, or 0 for a host with no rate."""
-    rates = db.get_config("host_requests_per_hour") or {}
+    rates = legacy_get_config("host_requests_per_hour") or {}
     try:
         rate = float(rates.get(host) or 0)
     except TypeError, ValueError:
@@ -287,7 +288,7 @@ def room(cycle_minutes: int) -> dict[str, int]:
     the rate cannot reach as often as its interval asks is pulled less often
     rather than queued for days. Before, all 738 Workday boards could be
     queued at once (790 pulls waiting on 2026-12-07)."""
-    rates = db.get_config("host_requests_per_hour") or {}
+    rates = legacy_get_config("host_requests_per_hour") or {}
     rated = {str(h): float(r) for h, r in rates.items() if r}
     if not rated:
         return {}
@@ -397,7 +398,7 @@ def refused(
         {
             "h": host,
             "e": egress or EGRESS_GROUP,
-            "cap": float(db.get_config("host_pace_cap_seconds")),
+            "cap": float(legacy_get_config("host_pace_cap_seconds")),
             "min": REFUSED_MIN_SECONDS,
             "retry": retry_after,
             "jitter": 1.0 - random.uniform(0.0, JITTER),  # noqa: S311 - probe jitter
@@ -408,7 +409,7 @@ def refused(
     )
     if row:
         return row["next_allowed_at"]
-    cap_seconds = float(db.get_config("host_pace_cap_seconds"))
+    cap_seconds = float(legacy_get_config("host_pace_cap_seconds"))
     return datetime.datetime.now(datetime.UTC) + datetime.timedelta(
         seconds=min(cap_seconds, max(retry_after or 0.0, REFUSED_MIN_SECONDS))
     )

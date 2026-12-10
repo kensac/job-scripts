@@ -17,7 +17,6 @@ from api import crypto, db
 from api.oauth.authorization import authorization_url, issue_state, verify_state
 from api.oauth.provider import (
     ALL_GROUPS,
-    CONNECT_GROUPS_KEY,
     DEAD_GRANT_ERROR,
     EXPIRY_SKEW,
     GMAIL_SCOPES,
@@ -41,7 +40,6 @@ from api.oauth.provider import (
 
 __all__ = [
     "ALL_GROUPS",
-    "CONNECT_GROUPS_KEY",
     "GMAIL_SCOPES",
     "GOOGLE",
     "STATE_TTL_SECONDS",

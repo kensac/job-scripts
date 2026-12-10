@@ -6,6 +6,7 @@ import hashlib
 from typing import Any
 
 from api import budget, clearance_check, compensation_candidates, db
+from api.config import legacy_get_config
 from core import catalog, page_fetches, verdict_reads
 from core.batch import BatchResult, BatchSpec, structured_response_spec
 from core.derivations.compensation import (
@@ -50,7 +51,7 @@ def _select(cap: int, payload: dict[str, Any]) -> list[Row]:
     # is kept. `stored_hash` lets the sweep re-stamp a re-fetch that changed
     # nothing instead of paying for it again.
     cte, eligible = compensation_candidates.selection(
-        bool(db.get_config("compensation_demand_gate_enabled"))
+        bool(legacy_get_config("compensation_demand_gate_enabled"))
     )
     rows = db.query(
         f"""

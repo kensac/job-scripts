@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from api import budget, db, identity, model_calls, scoping, sorting, user_settings
 from api.accounts import deletion, oidc, reset_password, sessions
 from api.board import populations
+from api.config import legacy_get_config
 from api.connections import MAX_FIRST, PageInfo, SortKey, SortStack, decode_cursor, page_of
 from api.identity import AuthedUser
 from api.problem import refuse
@@ -388,7 +389,7 @@ class StoredGroups(BaseModel):
 
 
 def _overwritten_by(user_id: int) -> list[str]:
-    if not db.get_config("groups_follow_identity_provider"):
+    if not legacy_get_config("groups_follow_identity_provider"):
         return []
     rows = db.query(
         "SELECT kind, issuer FROM user_identities WHERE user_id = %s AND kind IN ('proxy', 'oidc')",

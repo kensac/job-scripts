@@ -16,6 +16,7 @@ from api.apply import drafting as drafts
 from api.apply import fill_answers, posting_context
 from api.auth import require_user
 from api.board.person_state import touchable_job_ids
+from api.config import legacy_get_config
 from api.identity import AuthedUser
 from api.problem import AI_REFUSALS, refuse
 from api.routers.apply_routes.events import record_apply_event
@@ -122,7 +123,7 @@ QUESTION_FACTS = frozenset({*apply.YESNO_FACTS, "remote_work"})
 
 def never_filled(fields: list[SuggestField]) -> list[str]:
     """The keys of the fields the admin list keeps from the model."""
-    raw = db.get_config("application_ai_never_fills") or ""
+    raw = legacy_get_config("application_ai_never_fills") or ""
     words = [w.strip().lower() for w in re.split(r"[\n,]", raw) if w.strip()]
     if not words:
         return []
@@ -248,7 +249,7 @@ async def suggest(body: SuggestBody, user: AuthedUser = Depends(require_user)) -
     candidate = drafts.candidate(user.id, profile.default_resume_id)
     cfg = ai_access.require_config(user)
     prompt = await _build_suggest_prompt(user.id, body, fields, saved, profile)
-    rules = (db.get_config("application_suggest_instructions") or "").strip() or DEFAULT_SUGGEST
+    rules = (legacy_get_config("application_suggest_instructions") or "").strip() or DEFAULT_SUGGEST
     rules = (
         drafts.system_text(
             rules + LONG_FIELDS + drafts.rules(), drafts.writing_style(user.id), candidate
