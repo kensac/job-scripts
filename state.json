@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "beb21ade76145e33550eabbf4ea5565693ec7869",
-      "branch": "merge-queue/batch-326",
-      "commits": {
-        "2328": "c72b639b0756b2a9783bc52ecefdce14d2d47e6c"
-      },
-      "created_at": "2026-12-10T08:16:56+00:00",
-      "head": "c72b639b0756b2a9783bc52ecefdce14d2d47e6c",
-      "id": 326,
-      "prs": [
-        2328
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "a7e886a95f4e67a2",
-  "dashboard_times_digest": "f965ead5566cda82",
-  "dashboard_written_at": "2026-12-10T08:16:56+00:00",
-  "entries": {
-    "2328": {
-      "batch_limit": null,
-      "comment_id": 7579728846,
-      "enqueued_at": "2026-12-10T08:16:56+00:00",
-      "head": "eb9306ae142b32e0fbe49c61d900e3cfe684b2ea",
-      "own_checks_superseded": true,
-      "pr": 2328,
-      "priority": 0,
-      "status_digest": "0bc036d5a46f8fa2"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "85d011247df8f3e9",
+  "dashboard_times_digest": "129efbb3bf35b764",
+  "dashboard_written_at": "2026-12-10T08:18:58+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -574,6 +548,17 @@
       "queued_at": "2026-12-10T08:13:31+00:00",
       "tested_since": "2026-12-10T08:13:31+00:00",
       "title": "Import the routers' first-party modules at module level"
+    },
+    {
+      "at": "2026-12-10T08:18:58+00:00",
+      "author": "kensac",
+      "batch": 326,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2328,
+      "queued_at": "2026-12-10T08:16:56+00:00",
+      "tested_since": "2026-12-10T08:16:56+00:00",
+      "title": "Import core and tasks dependencies at module level"
     }
   ],
   "landed": [
@@ -712,6 +697,10 @@
     {
       "head": "6f0d7518f3ede1b85ca4133021e338fe50c339bd",
       "pr": 2326
+    },
+    {
+      "head": "eb9306ae142b32e0fbe49c61d900e3cfe684b2ea",
+      "pr": 2328
     }
   ],
   "next_batch": 327,
