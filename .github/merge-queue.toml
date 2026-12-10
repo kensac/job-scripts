@@ -26,10 +26,20 @@ runner_concurrency_reason = "GitHub-hosted runners for a public repository owned
 # the latest successful run of each [checks] workflow on main.
 # max_batch_size is unset: bisection bounds what a failed batch costs.
 
+[batching]
+# A pull request is usually labelled the moment it is pushed, while its own CI
+# runs. Batch it at once and cancel that CI: the batch's run tests what would
+# land, on main as it is now, and the 20 runners cannot hold both runs
+# without slowing the batch's. A broken pull request is found by its batch.
+own_checks = "supersede"
+
 [checks]
 # Required checks are read from branch protection and rulesets, never listed
-# here. `fallback` would only apply if none of these could be read.
-sources = ["protection", "branch", "rulesets"]
+# here. Not the "protection" source: it needs admin, which the workflow token
+# lacks, so it only costs each reconcile a refused request; "branch" reads
+# the same required checks. `fallback` would only apply if none of these
+# could be read.
+sources = ["branch", "rulesets"]
 # The workflows that produce the required checks `check` (ci.yml) and `scan`
 # (gitleaks.yml). They run on each batch's pull request; the jobs in their
 # latest runs on main are what one batch costs in runner slots.
