@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "85f52f33cafb40a5e6329a5170c4abacfbebdac9",
-      "branch": "merge-queue/batch-333",
-      "commits": {
-        "2342": "1ea9def9b5b50da24dd3d50184bdbb1ca85499a3"
-      },
-      "created_at": "2026-12-10T15:14:24+00:00",
-      "head": "1ea9def9b5b50da24dd3d50184bdbb1ca85499a3",
-      "id": 333,
-      "prs": [
-        2342
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "a60ced84dc4d0fc2",
-  "dashboard_times_digest": "1e8b4f5df965c9c0",
-  "dashboard_written_at": "2026-12-10T15:14:24+00:00",
-  "entries": {
-    "2342": {
-      "batch_limit": null,
-      "comment_id": 7590680508,
-      "enqueued_at": "2026-12-10T15:14:24+00:00",
-      "head": "ece4ae1df172e6edee29e6960ffa48ec7deb8469",
-      "own_checks_superseded": true,
-      "pr": 2342,
-      "priority": 0,
-      "status_digest": "d36cff325dd2ecf1"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "2d89b5efa04c902f",
+  "dashboard_times_digest": "9572598af6453324",
+  "dashboard_written_at": "2026-12-10T15:16:54+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -651,6 +625,17 @@
       "queued_at": "2026-12-10T14:15:32+00:00",
       "tested_since": "2026-12-10T14:15:32+00:00",
       "title": "Update non-major dependencies to v16.5.1"
+    },
+    {
+      "at": "2026-12-10T15:16:54+00:00",
+      "author": "renovate-hetzner",
+      "batch": 333,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2342,
+      "queued_at": "2026-12-10T15:14:24+00:00",
+      "tested_since": "2026-12-10T15:14:24+00:00",
+      "title": "Update dependency uvicorn to v0.56.0"
     }
   ],
   "landed": [
@@ -817,6 +802,10 @@
     {
       "head": "992a18ee4c891b0c1a17c3a37f9da30ecfc2288a",
       "pr": 2340
+    },
+    {
+      "head": "ece4ae1df172e6edee29e6960ffa48ec7deb8469",
+      "pr": 2342
     }
   ],
   "next_batch": 334,
