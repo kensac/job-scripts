@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from api import db
 from api.config_keys import (
     access,
     applications,
@@ -61,19 +60,3 @@ def group_access_allowed(setting: ConfigKey[list[str]], groups: list[str]) -> bo
         logger.warning("%s has invalid group configuration, refusing access", setting.key)
         return False
     return ALL_GROUPS in allowed or any(group in allowed for group in groups)
-
-
-def legacy_get_config(key: str) -> Any:
-    """TEMPORARY, for the WP-B conversion only; never call it in new code.
-
-    The stored JSON of a setting named by a string, or its registered default
-    when the row is absent (None for an unregistered name): exactly what
-    db.get_config returned before reads moved to the registry. Each call site
-    becomes a read of its constant (`SESSION_DAYS.read()`, see "settings" in
-    docs/agents/layers.md), and the change that converts the last one deletes
-    this function."""
-    row = db.query_one("SELECT value FROM app_config WHERE key = %s", (key,))
-    if row is not None:
-        return row["value"]
-    setting = CONFIG_KEYS.get(key)
-    return None if setting is None else setting.default
