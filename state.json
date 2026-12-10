@@ -1,34 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "f5802fc5057f2c09a84e37934bdfd1903b14a7e4",
-      "branch": "merge-queue/batch-309",
-      "commits": {
-        "2295": "8fede14706a2b075e4ee41bcc5f64a21ea542a76"
-      },
-      "created_at": "2026-12-10T06:56:58+00:00",
-      "head": "8fede14706a2b075e4ee41bcc5f64a21ea542a76",
-      "id": 309,
-      "prs": [
-        2295
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "edf3f9e2eaae5bb3",
-  "dashboard_times_digest": "024b5c8d1d009a92",
-  "dashboard_written_at": "2026-12-10T06:56:58+00:00",
-  "entries": {
-    "2295": {
-      "batch_limit": null,
-      "comment_id": 7577716955,
-      "enqueued_at": "2026-12-10T06:56:58+00:00",
-      "head": "31043413abdebf97568fd3be0e260879dca23696",
-      "pr": 2295,
-      "priority": 0,
-      "status_digest": "7b5875f3c383fcf5"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "322210161c5a3308",
+  "dashboard_times_digest": "40043e0ca849cfa0",
+  "dashboard_written_at": "2026-12-10T07:00:44+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -329,6 +304,26 @@
       "queued_at": "2026-12-10T06:52:17+00:00",
       "reason": "a required check failed on the pull request's own head",
       "title": "Keep worker liveness with the fleet, as api.fleet"
+    },
+    {
+      "at": "2026-12-10T07:00:44+00:00",
+      "author": "kensac",
+      "batch": 309,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2295,
+      "queued_at": "2026-12-10T06:56:58+00:00",
+      "tested_since": "2026-12-10T06:56:58+00:00",
+      "title": "Keep worker liveness with the fleet, as api.fleet"
+    },
+    {
+      "at": "2026-12-10T07:00:44+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2301,
+      "queued_at": "2026-12-10T07:00:44+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Send mail from api.outbound_mail and keep applications as their own record"
     }
   ],
   "landed": [
@@ -411,8 +406,12 @@
     {
       "head": "eaa27e3384fb25a9f3a22c2e9fc14c6537c8b065",
       "pr": 2292
+    },
+    {
+      "head": "31043413abdebf97568fd3be0e260879dca23696",
+      "pr": 2295
     }
   ],
-  "next_batch": 310,
+  "next_batch": 311,
   "version": 1
 }
