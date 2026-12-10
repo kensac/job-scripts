@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import ai, db, run_configs
+from api import db, model_choice, run_configs
 from core.store import add_ai_result
 from tests.factories import make_task
 
@@ -106,7 +106,7 @@ async def test_handler_rechecks_after_content_preparation(monkeypatch):
     task = _chunk()
     payload = db.query_one("SELECT payload FROM tasks WHERE id=%s", (task,))["payload"]
     payload.update(parent_id=None, scheduled=True)
-    cfg = ai.AIConfig("openai", "test", "owner", "gpt-6-luna")
+    cfg = model_choice.AIConfig("openai", "test", "owner", "gpt-6-luna")
     monkeypatch.setattr(filters, "load_config", lambda *args: (None, cfg))
     monkeypatch.setattr(filters.batch_policy, "transport", lambda *args: "batch")
     completed = []

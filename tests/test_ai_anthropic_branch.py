@@ -15,7 +15,7 @@ import pytest
 from anthropic import AsyncAnthropic
 from pydantic import BaseModel
 
-from api import ai
+from api import ai, model_choice
 
 RECORDED = {
     "id": "msg_recorded",
@@ -57,7 +57,7 @@ async def test_the_anthropic_branch_round_trips_a_recorded_response(monkeypatch)
         )
 
     monkeypatch.setattr(ai, "AsyncAnthropic", client_with_mock_transport)
-    cfg = ai.AIConfig(
+    cfg = model_choice.AIConfig(
         provider="anthropic",
         api_key="test-key",
         key_source="owner",

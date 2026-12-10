@@ -25,8 +25,8 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
-from api import ai, ai_pause, budget, db, hosts, metrics, telemetry
-from api.ai import AIConfig
+from api import ai, ai_pause, budget, db, hosts, metrics, model_calls, telemetry
+from api.model_choice import AIConfig
 from core import catalog, env, page_fetches, pricing
 from core import providers as core_providers
 from core.fetching.ats import resolvers
@@ -101,7 +101,7 @@ async def run_check[T: BaseModel](
         raise
     except Exception as exc:
         record(
-            exc.usage if isinstance(exc, ai.PaidParseError) else {},
+            exc.usage if isinstance(exc, model_calls.PaidParseError) else {},
             rejected=None,
             reason=f"{check_type} check failed: {str(exc)[:100]}",
             parsed_json=None,

@@ -223,9 +223,9 @@ async def test_thinking_is_billed_as_output_and_cache_reads_at_the_cached_rate(v
     assert usage["input_tokens_details"] == {"cached_tokens": 1200, "cache_write_tokens": 0}
     assert usage["output_tokens_details"] == {"reasoning_tokens": 300}
 
-    from api import ai
+    from api import model_calls
 
-    normalized = ai.batch_usage(usage)
+    normalized = model_calls.batch_usage(usage)
     assert normalized["reasoning_tokens"] == 300
     cost = pricing.estimate_cost_usd(
         MODEL, 2200, 400, cached_tokens=1200, cache_write_tokens=0, batched=True

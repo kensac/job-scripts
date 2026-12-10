@@ -14,7 +14,7 @@ from decimal import Decimal
 import pytest
 from pydantic import BaseModel
 
-from api import ai
+from api import ai, model_choice
 from core import batch_capabilities, pricing, providers
 from core.fallback import exhaustion_reason
 from core.providers.spec import StructuredOutput
@@ -65,7 +65,7 @@ class TestDatasheet:
     def test_temperature_is_never_offered(self):
         """Gemini 4 and 3.6 onward ignore it and a future release will refuse it."""
         assert providers.PROVIDERS["gemini"].supports_temperature is False
-        assert ai.validate_params("gemini", {"temperature": 0.2}) is not None
+        assert model_choice.validate_params("gemini", {"temperature": 0.2}) is not None
 
     def test_structured_output_is_an_enforced_schema(self):
         for m in providers.PROVIDERS["gemini"].models:
@@ -87,7 +87,10 @@ class TestReasoning:
         for m in providers.PROVIDERS["gemini"].models:
             assert m.reasoning.param == "reasoning_effort"
             assert "none" in m.reasoning.rejects
-            assert ai.validate_params("gemini", {"reasoning_effort": "none"}, m.name) is not None
+            assert (
+                model_choice.validate_params("gemini", {"reasoning_effort": "none"}, m.name)
+                is not None
+            )
 
     def test_the_default_is_the_applications_cheap_default_and_is_accepted(self):
         for m in providers.PROVIDERS["gemini"].models:
@@ -108,7 +111,7 @@ class TestReasoning:
         ],
     )
     def test_each_model_takes_its_own_levels(self, model, value, ok):
-        error = ai.validate_params("gemini", {"reasoning_effort": value}, model)
+        error = model_choice.validate_params("gemini", {"reasoning_effort": value}, model)
         assert (error is None) is ok
 
 
@@ -229,7 +232,7 @@ class _FakeClient:
 
 async def _parse(provider: str, model: str, **params) -> tuple[dict, dict]:
     fake = _FakeParse()
-    cfg = ai.AIConfig(
+    cfg = model_choice.AIConfig(
         provider=provider, api_key="k", key_source="owner", model=model, params=params
     )
     _, usage = await ai._parse_chat_completions(

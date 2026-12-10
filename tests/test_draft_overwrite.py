@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import ai, budget, db
+from api import ai, budget, db, model_choice
 from api.routers import application_answers as routes
 from tasks import application
 from tests.factories import f as f
@@ -19,7 +19,9 @@ async def test_parked_sweep_cannot_overwrite_newer_answer(f, monkeypatch, interv
     seed_text_resume(uid, "main", "Python")
     application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
     tid = f.make_task("application_sweep", {"user_id": uid}, status="running")
-    cfg = ai.AIConfig(provider="openai", api_key="test", key_source="owner", model="gpt-5-mini")
+    cfg = model_choice.AIConfig(
+        provider="openai", api_key="test", key_source="owner", model="gpt-5-mini"
+    )
     monkeypatch.setattr(
         application,
         "load_config",
@@ -170,7 +172,9 @@ async def test_refinement_preserves_concurrent_edit_and_cached_usage(f, monkeypa
     assert job is not None
     seed_text_resume(uid, "main", "Python")
     application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
-    cfg = ai.AIConfig(provider="openai", api_key="test", key_source="owner", model="gpt-5-mini")
+    cfg = model_choice.AIConfig(
+        provider="openai", api_key="test", key_source="owner", model="gpt-5-mini"
+    )
     user = SimpleNamespace(id=uid)
     monkeypatch.setattr(routes, "_visible_job", lambda *args: job)
     monkeypatch.setattr(routes.ai_access, "require_config", lambda *args: cfg)
@@ -241,7 +245,9 @@ async def test_sweep_cannot_supersede_pending_refinement(f, monkeypatch):
     assert job is not None
     seed_text_resume(uid, "main", "Python")
     application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
-    cfg = ai.AIConfig(provider="openai", api_key="test", key_source="owner", model="gpt-5-mini")
+    cfg = model_choice.AIConfig(
+        provider="openai", api_key="test", key_source="owner", model="gpt-5-mini"
+    )
     monkeypatch.setattr(routes, "_visible_job", lambda *args: job)
     monkeypatch.setattr(routes.ai_access, "require_config", lambda *args: cfg)
 
@@ -267,7 +273,9 @@ async def test_draft_uses_question_read_under_reservation(f, monkeypatch):
     seed_text_resume(uid, "main", "Python")
     application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Current question"}])
     tid = f.make_task("application_draft", {"user_id": uid, "job_id": jid}, status="running")
-    cfg = ai.AIConfig(provider="openai", api_key="test", key_source="owner", model="gpt-5-mini")
+    cfg = model_choice.AIConfig(
+        provider="openai", api_key="test", key_source="owner", model="gpt-5-mini"
+    )
     monkeypatch.setattr(
         application,
         "load_config",

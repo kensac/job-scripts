@@ -7,7 +7,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import ai, budget, user_settings
+from api import budget, model_choice, user_settings
 from api.auth import require_user
 from api.identity import AuthedUser
 from core import providers as core_providers
@@ -152,7 +152,7 @@ def _catalog(provider: str) -> list[dict]:
 def _provider_entry(provider: str, models: list) -> dict:
     return {
         "provider": provider,
-        "default_model": ai.DEFAULT_MODELS[provider],
+        "default_model": model_choice.DEFAULT_MODELS[provider],
         "models": models,
         "params": _provider_params(provider),
     }
@@ -186,7 +186,7 @@ def models(user: AuthedUser = Depends(require_user)):
         # with the keys the server actually holds.
         if ent.owner_key:
             owner_allowed = budget.owner_allowed_models(user.groups)
-        for provider in ai.MODEL_CATALOG:
+        for provider in model_choice.MODEL_CATALOG:
             keyed = bool(routing.server_key(provider))
             models_list = []
             for m in _catalog(provider):
@@ -202,5 +202,5 @@ def models(user: AuthedUser = Depends(require_user)):
         "providers": providers,
         "owner_key_models": owner_allowed,
         "key_source": ent.key_source,
-        "addable_providers": list(ai.PROVIDERS),
+        "addable_providers": list(model_choice.PROVIDERS),
     }

@@ -1,6 +1,6 @@
 import pytest
 
-from api import ai, db
+from api import db, model_choice
 from api.apply import writes as application_writes
 from api.board import visibility
 from core import batch
@@ -29,7 +29,7 @@ def _setup(f, *, cached=True):
 async def test_unsupported_shared_transport_is_refused_before_form_reads(f, monkeypatch):
     uid, _, _ = _setup(f, cached=False)
     task_id = f.make_task("application_sweep", {"user_id": uid}, status="running")
-    cfg = ai.AIConfig("xai", "test", "owner", "grok-4.3")
+    cfg = model_choice.AIConfig("xai", "test", "owner", "grok-4.3")
     monkeypatch.setattr(application, "load_config", lambda uid: (None, cfg))
     read = []
     monkeypatch.setattr(application, "read_form", read.append)
@@ -44,7 +44,7 @@ async def test_scheduled_draft_gate_precedes_generation_reservation(f, monkeypat
     uid, jid, url = _setup(f)
     application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why?"}])
     task_id = f.make_task("application_sweep", {"user_id": uid}, status="running")
-    cfg = ai.AIConfig("xai", "test", "owner", "grok-4.3")
+    cfg = model_choice.AIConfig("xai", "test", "owner", "grok-4.3")
     monkeypatch.setattr(application, "load_config", lambda uid: (None, cfg))
     rows = [
         {
@@ -69,7 +69,7 @@ async def test_scheduled_draft_gate_precedes_generation_reservation(f, monkeypat
 async def test_application_shape_is_independent_of_interactive_model(f, monkeypatch):
     uid, _, _ = _setup(f)
     task_id = f.make_task("application_sweep", {"user_id": uid}, status="running")
-    cfg = ai.AIConfig("openai", "test", "owner", "interactive-only-model")
+    cfg = model_choice.AIConfig("openai", "test", "owner", "interactive-only-model")
     monkeypatch.setattr(application, "load_config", lambda uid: (None, cfg))
     monkeypatch.setenv("OPENAI_API_KEY", "test")
     # The shape's writer is an Anthropic model.
@@ -95,7 +95,7 @@ async def test_personal_key_live_behavior_is_preserved(f, monkeypatch, scheduled
     kind = "application_sweep" if scheduled else "application_draft"
     payload = {"user_id": uid, "job_id": jid}
     task_id = f.make_task(kind, payload, status="running")
-    cfg = ai.AIConfig("openai", "test", "byo", "gpt-5-mini")
+    cfg = model_choice.AIConfig("openai", "test", "byo", "gpt-5-mini")
     monkeypatch.setattr(application, "load_config", lambda uid: (None, cfg))
 
     async def parse(*args):
@@ -156,8 +156,8 @@ async def test_shared_transport_is_rechecked_before_reserving_drafts(f, monkeypa
     task_id = f.make_task("application_sweep", {"user_id": uid}, status="running")
     configs = iter(
         [
-            ai.AIConfig("openai", "test", "owner", "gpt-5-mini"),
-            ai.AIConfig("xai", "test", "owner", "grok-4.3"),
+            model_choice.AIConfig("openai", "test", "owner", "gpt-5-mini"),
+            model_choice.AIConfig("xai", "test", "owner", "grok-4.3"),
         ]
     )
     monkeypatch.setattr(application, "load_config", lambda uid: (None, next(configs)))

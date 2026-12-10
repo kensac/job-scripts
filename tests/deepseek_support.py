@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from api import ai
+from api import ai, model_choice
 from core import providers
 
 FLASH = "deepseek-v4-flash"
@@ -55,7 +55,7 @@ async def parse_json_object(fake: FakeCompletions, instructions="Extract the fie
     assert declared is not None
     return await ai._parse_json_object(
         FakeClient(fake),
-        ai.AIConfig(
+        model_choice.AIConfig(
             provider="deepseek", api_key="k", key_source="owner", model=FLASH, params=params
         ),
         instructions,

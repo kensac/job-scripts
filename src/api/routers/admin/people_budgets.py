@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import ai, db
+from api import db, model_choice
 from api.identity import AuthedUser
 from api.models import Ok
 from api.problem import refuse
@@ -16,7 +16,7 @@ router = APIRouter()
 
 def _catalog_models() -> list[str]:
     """Every model the server can run, by name."""
-    return sorted(m["model"] for models in ai.MODEL_CATALOG.values() for m in models)
+    return sorted(m["model"] for models in model_choice.MODEL_CATALOG.values() for m in models)
 
 
 class GroupBudgetPut(BaseModel):

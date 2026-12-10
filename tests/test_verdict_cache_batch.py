@@ -12,7 +12,7 @@ from __future__ import annotations
 import psycopg
 import pytest
 
-from api import ai, db
+from api import db, model_choice
 from api.model_calls import Payer
 from core import query_instructions, store
 from core.filters import compute_filter_hash
@@ -232,7 +232,7 @@ async def test_live_execution_reads_cache_and_content_once_for_n_candidates(f, m
     statements = _record_statements(monkeypatch)
     await filter_execution.execute_live(
         f.make_task("run_filter_chunk"),
-        ai.AIConfig("openai", "key", "owner", "gpt-5.6-luna"),
+        model_choice.AIConfig("openai", "key", "owner", "gpt-5.6-luna"),
         filter_execution.FilterSnapshot("live", "prompt", "filter", "live-hash"),
         jobs,
         hooks,

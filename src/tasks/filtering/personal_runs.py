@@ -21,7 +21,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal, NamedTuple
 
-from api import ai, budget, db, metrics, prompt_screens, run_configs, task_jobs
+from api import budget, db, metrics, model_choice, prompt_screens, run_configs, task_jobs
 from api.ai import verdicts
 from api.budget import Entitlement, load_config
 from api.model_calls import Payer
@@ -65,7 +65,7 @@ def _personal_hooks(
     task_id: int,
     user_id: int,
     ent: Entitlement | None,
-    cfg: ai.AIConfig | None,
+    cfg: model_choice.AIConfig | None,
     flt: dict[str, Any],
     parent_id: int | None,
     *,
@@ -119,7 +119,7 @@ async def _run_live(
     task_id: int,
     user_id: int,
     ent: Entitlement,
-    cfg: ai.AIConfig,
+    cfg: model_choice.AIConfig,
     flt: dict[str, Any],
     jobs: list[dict[str, Any]],
     parent_id: int | None = None,

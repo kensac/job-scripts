@@ -1,6 +1,6 @@
 import pytest
 
-from api import ai, db
+from api import db, model_choice
 from api.model_calls import Payer
 from core.store import Page
 from tasks.filtering import execution as filter_execution
@@ -56,7 +56,7 @@ async def test_identity_neutral_live_adapter_has_no_person_state_effects(f, monk
 
     await filter_execution.execute_live(
         f.make_task("run_managed_board"),
-        ai.AIConfig("openai", "test-key", "owner", "gpt-5.6-luna"),
+        model_choice.AIConfig("openai", "test-key", "owner", "gpt-5.6-luna"),
         snapshot,
         [job],
         hooks,
@@ -106,7 +106,7 @@ async def test_frozen_content_never_refetches_or_reads_a_later_page(f, monkeypat
 
     await filter_execution.execute_live(
         f.make_task("run_managed_board"),
-        ai.AIConfig("openai", "key", "owner", "gpt-5.6-luna"),
+        model_choice.AIConfig("openai", "key", "owner", "gpt-5.6-luna"),
         snapshot,
         [
             {

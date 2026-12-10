@@ -215,20 +215,22 @@ class TestEveryPaidRequestMeetsTheCap:
 
     @pytest.mark.asyncio
     async def test_a_live_call_on_the_shared_key_is_refused(self, set_config):
-        from api import ai
+        from api import ai, model_choice
 
         set_config("weekly_spend_cap_usd", 1)
         _spend("2")
-        cfg = ai.AIConfig(provider="openai", model="gpt-5-nano", api_key="k", key_source="owner")
+        cfg = model_choice.AIConfig(
+            provider="openai", model="gpt-5-nano", api_key="k", key_source="owner"
+        )
         with pytest.raises(budget.SpendCapReached):
             await ai.parse(cfg, "instructions", "input", dict)
 
     def test_an_ai_route_answers_402_with_its_code(
         self, client, user_headers, set_config, monkeypatch
     ):
-        from api import ai
+        from api import model_choice
 
-        owner = ai.AIConfig("openai", "k", "owner", "gpt-5-nano")
+        owner = model_choice.AIConfig("openai", "k", "owner", "gpt-5-nano")
         monkeypatch.setattr(budget, "resolve_ai_config", lambda *_args: owner)
         set_config("weekly_spend_cap_usd", 1)
         _spend("2")
@@ -332,7 +334,7 @@ async def test_a_refused_live_check_records_no_verdict(set_config):
     standing in for the run being stopped."""
     from pydantic import BaseModel
 
-    from api import ai
+    from api import model_choice
     from api.ai import verdicts
 
     class Answer(BaseModel):
@@ -340,7 +342,7 @@ async def test_a_refused_live_check_records_no_verdict(set_config):
 
     set_config("weekly_spend_cap_usd", 1)
     _spend("2")
-    cfg = ai.AIConfig("openai", "k", "owner", "gpt-5-nano")
+    cfg = model_choice.AIConfig("openai", "k", "owner", "gpt-5-nano")
     with pytest.raises(budget.SpendCapReached):
         await verdicts.run_check(
             cfg,

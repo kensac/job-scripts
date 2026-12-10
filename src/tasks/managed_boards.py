@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from api import ai, db, run_configs
+from api import db, model_choice, run_configs
 from api import managed_boards as runs
 from api.model_calls import Payer
 from api.verdict_equivalence import answering_models
@@ -136,11 +136,11 @@ def _provider(payload: dict[str, Any]) -> str:
     return provider
 
 
-def _server_config(payload: dict[str, Any], provider: str) -> ai.AIConfig:
+def _server_config(payload: dict[str, Any], provider: str) -> model_choice.AIConfig:
     key = routing.server_key(provider)
     if not key:
         raise LookupError("managed board task model has no server key")
-    return ai.AIConfig(
+    return model_choice.AIConfig(
         provider=provider,
         api_key=key,
         key_source="owner",

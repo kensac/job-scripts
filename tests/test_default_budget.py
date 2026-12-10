@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from api import ai, budget, db
+from api import budget, db, model_choice
 from tests import factories as f
 from tests.auth_support import auth_headers
 from tests.client_support import admin_headers as admin_headers
@@ -51,7 +51,7 @@ def test_a_group_budget_replaces_the_default():
 def test_the_default_runs_the_capped_model_policy():
     allowed = budget.owner_allowed_models([])
     assert allowed
-    assert set(allowed) <= set(ai.owner_models(False))
+    assert set(allowed) <= set(model_choice.owner_models(False))
 
 
 def test_zero_gives_no_shared_access():

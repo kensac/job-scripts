@@ -1,13 +1,13 @@
-from api import ai
+from api import model_calls
 
 
 def test_sync_usage_tuple_preserves_reported_cache_write_tokens():
-    usage = ai._usage_counts(1174, 52, 1226, cache_write=1171)
+    usage = model_calls.usage_counts(1174, 52, 1226, cache_write=1171)
     assert usage["cache_write_tokens"] == 1171
 
 
 def test_batch_usage_preserves_reported_cache_write_tokens_and_unknowns():
-    reported = ai.batch_usage(
+    reported = model_calls.batch_usage(
         {
             "input_tokens": 1174,
             "output_tokens": 52,
@@ -17,7 +17,7 @@ def test_batch_usage_preserves_reported_cache_write_tokens_and_unknowns():
     )
     assert reported["cache_write_tokens"] == 1171
 
-    absent = ai.batch_usage(
+    absent = model_calls.batch_usage(
         {
             "input_tokens": 1174,
             "output_tokens": 52,

@@ -1,7 +1,7 @@
 import pytest
 
 from api import budget, db
-from api.ai import PaidParseError
+from api.model_calls import PaidParseError
 from tests.deepseek_support import FakeCompletions, parse_json_object
 from tests.factories import f as f
 

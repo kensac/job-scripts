@@ -90,7 +90,9 @@ under "Open violations".
   `clearance_check`.
 - **Model calls and spend**: `ai`, `budget`, `spend`, `model_calls`,
   `model_fallback`, `ledger_rollup`, `task_config`, `verdict_equivalence`,
-  `ai_pause`, `prompt_screens`.
+  `ai_pause`, `prompt_screens`. `model_choice` (the catalog, the defaults
+  and the `AIConfig` a call runs on) sits just below them, so the budget
+  chooses a call without importing the code that makes it.
 - **Platform services** every context uses: the task queue (`queue`,
   `task_admission`, `task_jobs`, `run_configs`), live pushes (`events`),
   observability (`metrics`, `telemetry`), the fleet (`fleet`, `hosts`,
@@ -197,10 +199,6 @@ paragraph here when its tag has no lines left.
 - **settings**: `api.db` imports the setting registry to seed and default
   `app_config`. Reading and seeding a setting belongs to the registry, so
   `api.db` knows no setting.
-- **model-calls**: the model-call vocabulary (`AIConfig`, the catalog and
-  defaults) and the usage shape (`batch_usage`, `PaidParseError`) sit in
-  `api.ai`, which the budget and the ledger it calls import back. They move
-  below all three.
 
 The worker's imports of `tasks` in `the services do not reach into the
 handlers` are the design (layer 1 above layer 2), not violations, and are not

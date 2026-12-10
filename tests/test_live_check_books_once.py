@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from api import ai, db
+from api import ai, db, model_calls, model_choice
 from api.ai import verdicts
 from api.model_calls import Payer
 from core import pricing
@@ -41,14 +41,14 @@ def test_an_admin_recheck_is_one_call_and_spend_counts_it_once(
 
     async def parse(cfg, instructions, input_text, response_model):
         if paid_error:
-            raise ai.PaidParseError("invalid output", USAGE)
+            raise model_calls.PaidParseError("invalid output", USAGE)
         return JobClosedResponse(is_closed=False, reason="open"), USAGE
 
     monkeypatch.setattr(verdicts, "refresh_page", fresh)
     monkeypatch.setattr(ai, "parse", parse)
 
     if paid_error:
-        with pytest.raises(ai.PaidParseError):
+        with pytest.raises(model_calls.PaidParseError):
             client.post(
                 "/v1/admin/checks/run",
                 json={"job_id": jid, "check": "closed"},
@@ -93,7 +93,7 @@ async def test_a_live_filter_check_is_one_call(f, monkeypatch):
     )
     await filter_execution.execute_live(
         f.make_task("run_filter_chunk"),
-        ai.AIConfig("openai", "key", "owner", "gpt-5-nano"),
+        model_choice.AIConfig("openai", "key", "owner", "gpt-5-nano"),
         filter_execution.FilterSnapshot("once", "prompt", "keep", "once-hash"),
         [{"url": url, "company": "C", "title": "T"}],
         hooks,

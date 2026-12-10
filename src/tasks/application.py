@@ -21,7 +21,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from api import ai, budget, db, user_settings
+from api import ai, budget, db, model_calls, model_choice, user_settings
 from api.apply import writes as application_writes
 from api.apply.drafting import Draft, Writer, answer_text, draft_input, resume_text, writer
 from api.board import visibility
@@ -145,7 +145,7 @@ async def _batch_drafts(
                 user_id,
                 request,
                 answer_text(parsed) if parsed is not None else None,
-                ai.batch_usage(result.usage),
+                model_calls.batch_usage(result.usage),
                 "owner",
                 result.model if resumed else chosen.model,
                 kind,
@@ -155,7 +155,7 @@ async def _batch_drafts(
     return done
 
 
-def _scheduled_config(task_id: int, user_id: int) -> ai.AIConfig:
+def _scheduled_config(task_id: int, user_id: int) -> model_choice.AIConfig:
     _, config = load_config(user_id)
     if config.key_source == "owner":
         # Application batches resolve APPLICATION_TASK independently of the
@@ -202,7 +202,7 @@ def _draft_requests(
 
 
 async def _draft_live(
-    task_id: int, user_id: int, specs: list[BatchSpec], config: ai.AIConfig, kind: str
+    task_id: int, user_id: int, specs: list[BatchSpec], config: model_choice.AIConfig, kind: str
 ) -> int:
     """One live call per request, on the person's own key: it has no batch
     endpoint we can bill to them, so drafts run the way their filters do.

@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
-from api import crypto, db, user_settings
+from api import crypto, db, model_choice, user_settings
 from api.budget import reservations
 from api.budget.booking import (
     Booking,
@@ -27,11 +27,9 @@ from api.budget.cap import (
     spend_cap_status,
 )
 from api.identity import AuthedUser
+from api.model_choice import AIConfig
+from api.user_settings import Credentials
 from core import pricing, providers, routing
-
-if TYPE_CHECKING:
-    from api import ai
-    from api.user_settings import Credentials
 
 __all__ = [
     "BUDGET_EXCEEDED",
@@ -237,25 +235,23 @@ def owner_allowed_models(groups: list[str]) -> list[str]:
     A tier with an explicit allowed_models list grants exactly those; a NULL
     tier grants the default policy for its budget class. Everything is
     intersected with what the server actually has keys for."""
-    from api import ai
-
     rows = _grants(groups)
     allowed: set[str] = set()
     for r in rows:
         if r["allowed_models"] is not None:
             allowed |= set(r["allowed_models"])
         else:
-            allowed |= set(ai.owner_models(r["weekly_token_budget"] is None))
+            allowed |= set(model_choice.owner_models(r["weekly_token_budget"] is None))
     keyed = {
         m["model"]
-        for provider, models in ai.MODEL_CATALOG.items()
+        for provider, models in model_choice.MODEL_CATALOG.items()
         if routing.server_key(provider)
         for m in models
     }
     return sorted(allowed & keyed)
 
 
-def resolve_ai_config(user_id: int, entitlement: Entitlement) -> ai.AIConfig:
+def resolve_ai_config(user_id: int, entitlement: Entitlement) -> AIConfig:
     """Resolve the effective model and credentials or a typed access refusal.
 
     A person's own key wins whenever they have one stored; otherwise the
@@ -278,17 +274,13 @@ def resolve_ai_config(user_id: int, entitlement: Entitlement) -> ai.AIConfig:
     return config
 
 
-def _own_key_config(
-    creds: Credentials, api_key_enc: bytes, entitlement: Entitlement
-) -> ai.AIConfig:
+def _own_key_config(creds: Credentials, api_key_enc: bytes, entitlement: Entitlement) -> AIConfig:
     """The person's own key, with their chosen model or the provider default."""
-    from api import ai
-
     provider = creds.ai_provider
-    model = creds.ai_model or ai.DEFAULT_MODELS.get(provider)
+    model = creds.ai_model or model_choice.DEFAULT_MODELS.get(provider)
     if not model:
         raise AIConfigUnavailable("NO_MODEL", entitlement)
-    return ai.AIConfig(
+    return AIConfig(
         provider=provider,
         api_key=crypto.decrypt(api_key_enc),
         key_source="byo",
@@ -298,19 +290,17 @@ def _own_key_config(
     )
 
 
-def _owner_key_config(creds: Credentials, entitlement: Entitlement) -> ai.AIConfig:
+def _owner_key_config(creds: Credentials, entitlement: Entitlement) -> AIConfig:
     """The owner key, on the person's chosen model when their groups allow it
     and otherwise on an allowed substitute, reported as a substitution."""
-    from api import ai
-
     allowed = owner_allowed_models(entitlement.groups)
     chosen = creds.ai_model
     model = chosen
     substituted_from = reason = None
     if model not in allowed:
         model = (
-            ai.DEFAULT_MODELS["openai"]
-            if ai.DEFAULT_MODELS["openai"] in allowed
+            model_choice.DEFAULT_MODELS["openai"]
+            if model_choice.DEFAULT_MODELS["openai"] in allowed
             else (allowed[0] if allowed else None)
         )
         # Only a real substitution is reported. A user who never chose a
@@ -325,7 +315,7 @@ def _owner_key_config(creds: Credentials, entitlement: Entitlement) -> ai.AIConf
     if not model:
         raise AIConfigUnavailable("NO_API_KEY", entitlement)
     provider = providers.provider_of(model) or "openai"
-    return ai.AIConfig(
+    return AIConfig(
         provider=provider,
         api_key=routing.server_key(provider),
         key_source="owner",
@@ -336,7 +326,7 @@ def _owner_key_config(creds: Credentials, entitlement: Entitlement) -> ai.AIConf
     )
 
 
-def load_config(user_id: int, ignore_budget: bool = False) -> tuple[Entitlement, ai.AIConfig]:
+def load_config(user_id: int, ignore_budget: bool = False) -> tuple[Entitlement, AIConfig]:
     """The person's entitlement and model config for a task. With
     ignore_budget the shared weekly cap is lifted for this task only (a
     hand-written task row, or a managed board's sponsor): the spend is still

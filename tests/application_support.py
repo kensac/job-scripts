@@ -156,7 +156,9 @@ def board_job_for(f, user_id: int, url: str) -> int:
 
 def use_owner_config(monkeypatch):
     """Make drafting load an owner-key OpenAI configuration."""
-    from api import ai
+    from api import model_choice
 
-    cfg = ai.AIConfig(provider="openai", api_key="k", key_source="owner", model="gpt-5.6-luna")
+    cfg = model_choice.AIConfig(
+        provider="openai", api_key="k", key_source="owner", model="gpt-5.6-luna"
+    )
     monkeypatch.setattr(drafts, "load_config", lambda uid: (SimpleNamespace(), cfg))
