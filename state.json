@@ -1,9 +1,28 @@
 {
   "batches": [],
-  "dashboard_digest": "4d27952b0f93a5c4",
-  "dashboard_times_digest": "810571013d16eab5",
-  "dashboard_written_at": "2026-12-10T07:44:59+00:00",
-  "entries": {},
+  "dashboard_digest": "2aa01459d015f125",
+  "dashboard_times_digest": "24d0b2ce7fbd2bb7",
+  "dashboard_written_at": "2026-12-10T07:45:57+00:00",
+  "entries": {
+    "2311": {
+      "batch_limit": null,
+      "comment_id": 7579053448,
+      "enqueued_at": "2026-12-10T07:45:57+00:00",
+      "head": "3becc86bf7aa7303abce4c7137e6dd559cb61762",
+      "pr": 2311,
+      "priority": 0,
+      "status_digest": "01be75096c1a0c3a"
+    },
+    "2312": {
+      "batch_limit": null,
+      "comment_id": 7579053835,
+      "enqueued_at": "2026-12-10T07:45:57+00:00",
+      "head": "ac8739a229c94762031abdead6b969a50ce02735",
+      "pr": 2312,
+      "priority": 0,
+      "status_digest": "21143fe6aefaf17a"
+    }
+  },
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
