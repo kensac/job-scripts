@@ -1,33 +1,24 @@
 {
   "batches": [
     {
-      "base": "13c9b9911969436f7dadab3f6d188f4e4e472bd6",
-      "branch": "merge-queue/batch-320",
+      "base": "89c406f6b266bda4cec53935ff78589fedaeb4ed",
+      "branch": "merge-queue/batch-321",
       "commits": {
-        "2311": "89c406f6b266bda4cec53935ff78589fedaeb4ed"
+        "2314": "4950108d366e84e58e6fb6058474a108e724655a"
       },
-      "created_at": "2026-12-10T07:47:36+00:00",
-      "head": "89c406f6b266bda4cec53935ff78589fedaeb4ed",
-      "id": 320,
+      "created_at": "2026-12-10T07:54:10+00:00",
+      "head": "4950108d366e84e58e6fb6058474a108e724655a",
+      "id": 321,
       "prs": [
-        2311
+        2314
       ],
       "why": "the only ready entry"
     }
   ],
-  "dashboard_digest": "60756124d193c116",
-  "dashboard_times_digest": "636a8a43eb7f4844",
-  "dashboard_written_at": "2026-12-10T07:52:54+00:00",
+  "dashboard_digest": "bf004b1e543ee944",
+  "dashboard_times_digest": "a7d26c5c8b956628",
+  "dashboard_written_at": "2026-12-10T07:54:10+00:00",
   "entries": {
-    "2311": {
-      "batch_limit": null,
-      "comment_id": 7579053448,
-      "enqueued_at": "2026-12-10T07:45:57+00:00",
-      "head": "3becc86bf7aa7303abce4c7137e6dd559cb61762",
-      "pr": 2311,
-      "priority": 0,
-      "status_digest": "ff3f0d0a6a757e70"
-    },
     "2314": {
       "batch_limit": null,
       "comment_id": 7579076665,
@@ -35,7 +26,7 @@
       "head": "67c1625e5cd33c5ecb686370e963bc189d218022",
       "pr": 2314,
       "priority": 0,
-      "status_digest": "30ef88b91e57d9ea"
+      "status_digest": "4b8ab0b1ffcb7cb9"
     },
     "2316": {
       "batch_limit": null,
@@ -44,7 +35,7 @@
       "head": "77da6bfe1f26a7ec18edf3a98229dc5e7309b3d1",
       "pr": 2316,
       "priority": 0,
-      "status_digest": "e17a80e6bff9a2ee"
+      "status_digest": "637ce5d0a44dc274"
     },
     "2317": {
       "batch_limit": null,
@@ -53,7 +44,7 @@
       "head": "81d4c49c142bc396474a7ff53c0921937a499d8d",
       "pr": 2317,
       "priority": 0,
-      "status_digest": "b04274c8ca3ab63d"
+      "status_digest": "2f64470a6985dd41"
     },
     "2318": {
       "batch_limit": null,
@@ -62,7 +53,7 @@
       "head": "fde0fb8ad517b794f9b16da677c9dd53a1f3705e",
       "pr": 2318,
       "priority": 0,
-      "status_digest": "fb57cae68cd189d4"
+      "status_digest": "96ef05d666bd18c1"
     }
   },
   "history": [
@@ -503,6 +494,17 @@
       "queued_at": "2026-12-10T07:45:57+00:00",
       "reason": "a required check failed on the pull request's own head",
       "title": "Count the collection tests' round trips instead of timing them"
+    },
+    {
+      "at": "2026-12-10T07:54:10+00:00",
+      "author": "kensac",
+      "batch": 320,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2311,
+      "queued_at": "2026-12-10T07:45:57+00:00",
+      "tested_since": "2026-12-10T07:47:36+00:00",
+      "title": "Hold a payload mark only for this database's open transactions"
     }
   ],
   "landed": [
@@ -609,8 +611,12 @@
     {
       "head": "a7939a5b65b5ce15af9a52c54e64d27fadc9d146",
       "pr": 2309
+    },
+    {
+      "head": "3becc86bf7aa7303abce4c7137e6dd559cb61762",
+      "pr": 2311
     }
   ],
-  "next_batch": 321,
+  "next_batch": 322,
   "version": 1
 }
