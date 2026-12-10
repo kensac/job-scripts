@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from api import db, embedding_settings, hosts, metrics, pull_cadence, telemetry
-from api.config import legacy_get_config
+from api.config_keys.fleet import TASK_HEARTBEAT_TIMEOUT_MINUTES, TASK_MAX_ATTEMPTS
 from api.queue import RETRIES_SPENT
 from api.worker_lifecycle import capabilities
 from core.env import WORKER_NAME, env_list
@@ -143,8 +143,8 @@ def reap_stale_tasks(worker_name: str) -> None:
     A task failed here keeps its batch_ids, for the reason finish() keeps a
     failed task's: the batches they name were never collected."""
     limits = {
-        "attempts": int(legacy_get_config("task_max_attempts")),
-        "minutes": int(legacy_get_config("task_heartbeat_timeout_minutes")),
+        "attempts": TASK_MAX_ATTEMPTS.read(),
+        "minutes": TASK_HEARTBEAT_TIMEOUT_MINUTES.read(),
     }
     requeued = db.execute_count(
         f"""

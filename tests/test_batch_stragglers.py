@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from api import db, worker
-from api.config import legacy_get_config
+from api.config_keys.health import BATCH_STRAGGLER_HOURS
 from core import batch
 from core.batch import BatchProgress
 from tasks import batches as tasks_batches
@@ -196,7 +196,7 @@ def test_straggler_hours_is_admin_config(client, admin_headers):
         "/v1/admin/config/batch_straggler_hours", json={"value": 6}, headers=admin_headers
     )
     assert r.status_code == 200, r.text
-    assert legacy_get_config("batch_straggler_hours") == 6
+    assert BATCH_STRAGGLER_HOURS.read() == 6
 
 
 @pytest.mark.asyncio

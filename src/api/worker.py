@@ -28,7 +28,7 @@ from api import (
     schema,
     telemetry,
 )
-from api.config import legacy_get_config
+from api.config_keys.fleet import WORKER_MEMORY_RESERVE_MB, WORKER_TASK_SLOTS, WORKER_TASK_WEIGHTS
 from api.queue import enqueue as enqueue
 from api.worker_lifecycle import capabilities
 from api.worker_lifecycle import claims as worker_claims
@@ -437,8 +437,8 @@ def _task_ceiling() -> int:
     administrator's override, and the smaller of the two wins, so the admin
     page can lower a host without a deploy but cannot raise it past what the
     host was sized for."""
-    named = (legacy_get_config("worker_task_slots") or {}).get(WORKER_NAME.lower())
-    given = [int(v) for v in (TASK_SLOTS, named) if v is not None]
+    named = WORKER_TASK_SLOTS.read().get(WORKER_NAME.lower())
+    given = [v for v in (TASK_SLOTS, named) if v is not None]
     return max(1, min(min(given, default=1), pool.MAX_SIZE // 2))
 
 
@@ -452,8 +452,8 @@ def _refresh_slots(slots: _Slots | None) -> tuple[int, _Slots | None]:
     if slots is not None:
         slots.configure(
             ceiling,
-            legacy_get_config("worker_task_weights") or {},
-            int(legacy_get_config("worker_memory_reserve_mb")),
+            WORKER_TASK_WEIGHTS.read(),
+            WORKER_MEMORY_RESERVE_MB.read(),
         )
     return ceiling, slots
 

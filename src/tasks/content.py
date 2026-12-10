@@ -12,7 +12,7 @@ from typing import Any
 
 from api import db, prompt_screens, verification_candidates
 from api.ai import verdicts
-from api.config import legacy_get_config
+from api.config_keys.fetching import CONTENT_BACKFILL_PER_CYCLE
 from core import catalog, page_fetches, screening, verdict_reads
 from core.payloads import listings
 from core.payloads.objects import BundleCache, PayloadUnavailable
@@ -118,7 +118,7 @@ async def handle_fetch_missing_content(task_id: int, payload: dict[str, Any]) ->
     have stored it, and its page is not fetched.
     Self-limiting: once every posting has content it finds nothing and costs
     nothing."""
-    cap = max(1, payload.get("limit") or legacy_get_config("content_backfill_per_cycle"))
+    cap = max(1, payload.get("limit") or CONTENT_BACKFILL_PER_CYCLE.read())
     rows = _backlog(cap)
     if not rows:
         set_progress(task_id, 0, 0, "no content gaps")

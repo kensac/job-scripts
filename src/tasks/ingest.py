@@ -35,7 +35,12 @@ from api import (
     time_zone,
 )
 from api.ai import verdicts
-from api.config import legacy_get_config
+from api.config_keys.catalog import LISTINGS_SEEN_REFRESH_HOURS, SOURCE_TITLE_PATTERNS_ENABLED
+from api.config_keys.fetching import (
+    INGEST_GIVE_UP_AFTER_FAILURES,
+    INGEST_HOST_PACE_SECONDS,
+    INGEST_OTHER_ADDRESS_DAYS,
+)
 from api.fleet import WORKER_FRESH
 from core import env, page_fetches
 from core.fetching.boards import formats
@@ -86,7 +91,7 @@ def _switch_off_if_given_up(source: str, exc: Exception) -> None:
     the next cycle and one more failure switches it off again."""
     run = queue.failure_runs([source]).get(source)
     failures = (run["failures"] if run else 0) + 1  # this pull is still running
-    if failures < int(legacy_get_config("ingest_give_up_after_failures")):
+    if failures < INGEST_GIVE_UP_AFTER_FAILURES.read():
         return
     if not db.execute_count(
         "UPDATE sources SET active = false WHERE name = %s AND active", (source,)
@@ -115,7 +120,7 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
     if not source:
         raise LookupError(queue.INACTIVE_SOURCE_ERROR)
 
-    client.set_pace(legacy_get_config("ingest_host_pace_seconds") or {})
+    client.set_pace(INGEST_HOST_PACE_SECONDS.read())
     host = pace_key(source["listings_url"])
     # This address's slot for the host, or the task waits for it: the claim
     # checks the same row, so this is the race of two workers on one address.
@@ -210,7 +215,7 @@ def _record_pull(
     from core import catalog
 
     fetched = len(listed)
-    pattern_enforced = bool(legacy_get_config("source_title_patterns_enabled"))
+    pattern_enforced = SOURCE_TITLE_PATTERNS_ENABLED.read()
     if source["title_pattern"]:
         keep = re.compile(source["title_pattern"], re.IGNORECASE)
         pattern_matched = [p for p in listed if keep.search(p.title)]
@@ -227,7 +232,7 @@ def _record_pull(
         source["name"],
         source["title_pattern"] or "",
         {p.url for p in pattern_matched},
-        int(legacy_get_config("listings_seen_refresh_hours")),
+        LISTINGS_SEEN_REFRESH_HOURS.read(),
     )
     if listings_inline:
         # Object storage was unavailable, so this pull's new text and raw
@@ -401,7 +406,7 @@ def refused_here(task_id: int, source: str) -> bool:
         """,
         {
             "source": source,
-            "days": int(legacy_get_config("ingest_other_address_days")),
+            "days": INGEST_OTHER_ADDRESS_DAYS.read(),
             "egress": hosts.EGRESS_GROUP,
             "fresh": WORKER_FRESH,
             "task": task_id,

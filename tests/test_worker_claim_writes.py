@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from api import db, worker
-from api.config import legacy_get_config
+from api.config_keys.fleet import TASK_MAX_ATTEMPTS
 from tasks import runtime as tasks_runtime
 from tests.worker_queue_support import _clear_claim as _clear_claim
 from tests.worker_queue_support import (
@@ -172,7 +172,7 @@ async def test_batch_resumes_do_not_spend_the_transient_retries(monkeypatch):
     hits a transient error. It must still get its full retry budget: task
     5472607 was failed on its first full-disk error because each resume had
     been counted as an attempt."""
-    max_attempts = legacy_get_config("task_max_attempts")
+    max_attempts = TASK_MAX_ATTEMPTS.read()
     resumes = max_attempts + 2
     calls = 0
 
