@@ -13,21 +13,11 @@ fails, and these tests use it as the oracle by making every chunk fail.
 
 from __future__ import annotations
 
-import contextlib
 import json
-import os
-import queue
-import socket
-import threading
-import time
 from dataclasses import replace
 
 import pytest
-from psycopg.conninfo import conninfo_to_dict, make_conninfo
-from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
 
-import core.pool
 from api import budget, db
 from api.ai import batch_results
 from api.model_calls import Payer
@@ -37,6 +27,7 @@ from tasks.filtering import execution as filter_execution
 from tasks.runtime import batching
 from tests.database_reset import reset_to_empty
 from tests.factories import f as f
+from tests.round_trips import counting
 
 SNAPSHOT = filter_execution.FilterSnapshot("chunked", "prompt", "filter", "chunk-hash")
 MODEL = "gpt-5-nano"
@@ -334,99 +325,20 @@ async def test_a_crash_mid_chunk_replays_exactly_once(f, monkeypatch):
     assert _rows(task) == clean
 
 
-class LatencyProxy:
-    """A TCP hop that delivers the database's replies `delay` seconds late.
-
-    Delivery is scheduled per reply, not serialized, so a pipelined burst
-    costs one delay, as it does over a real link.
-    """
-
-    def __init__(self, host: str, port: int, delay: float):
-        self.delay = delay
-        self.upstream = (host, port)
-        self.server = socket.create_server(("127.0.0.1", 0))
-        self.port = self.server.getsockname()[1]
-        threading.Thread(target=self._accept, daemon=True).start()
-
-    def _accept(self) -> None:
-        while True:
-            try:
-                client, _ = self.server.accept()
-            except OSError:
-                return
-            upstream = socket.create_connection(self.upstream)
-            for sock in (client, upstream):
-                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            threading.Thread(target=self._pump, args=(client, upstream, 0), daemon=True).start()
-            threading.Thread(
-                target=self._pump, args=(upstream, client, self.delay), daemon=True
-            ).start()
-
-    @staticmethod
-    def _pump(source: socket.socket, sink: socket.socket, delay: float) -> None:
-        due: queue.Queue = queue.Queue()
-
-        def deliver() -> None:
-            while True:
-                at, data = due.get()
-                if data is None:
-                    sink.close()
-                    return
-                time.sleep(max(0.0, at - time.monotonic()))
-                try:
-                    sink.sendall(data)
-                except OSError:
-                    return
-
-        threading.Thread(target=deliver, daemon=True).start()
-        while True:
-            try:
-                data = source.recv(65536)
-            except OSError:
-                data = b""
-            due.put((time.monotonic() + delay, data or None))
-            if not data:
-                return
-
-    def close(self) -> None:
-        self.server.close()
-
-
-@contextlib.contextmanager
-def _through(proxy: LatencyProxy, monkeypatch):
-    dsn = make_conninfo(os.environ["DATABASE_URL"], host="127.0.0.1", port=proxy.port)
-    slow = ConnectionPool(dsn, min_size=1, max_size=2, kwargs={"row_factory": dict_row})
-    slow.wait()
-    try:
-        with monkeypatch.context() as patch:
-            patch.setattr(core.pool, "pool", slow)
-            yield
-    finally:
-        slow.close()
-
-
-async def _timed(f, monkeypatch, n: int, delay: float) -> float:
+async def _round_trips(f, monkeypatch, n: int) -> int:
     reset_to_empty()
     task, ledger, results = _scenario(f, n)
-    target = conninfo_to_dict(os.environ["DATABASE_URL"])
-    proxy = LatencyProxy(
-        str(target.get("host") or "127.0.0.1"), int(target.get("port") or 5432), delay
-    )
-    try:
-        with _through(proxy, monkeypatch):
-            started = time.monotonic()
-            await _collect(task, ledger, results)
-            return time.monotonic() - started
-    finally:
-        proxy.close()
+    with counting(monkeypatch) as counter:
+        before = counter.round_trips
+        await _collect(task, ledger, results)
+        return counter.round_trips - before
 
 
 @pytest.mark.asyncio
 async def test_round_trips_per_chunk_do_not_grow_with_its_size(f, monkeypatch):
-    """Forty more results in the chunk may not cost forty more round trips."""
-    delay = 0.025
-    small = await _timed(f, monkeypatch, 10, delay)
-    large = await _timed(f, monkeypatch, 50, delay)
-    # Per result this was ~9 round trips: 40 more results would be ~9 s here.
-    assert large - small < 8 * delay, (small, large)
-    assert large < 40 * delay, large
+    """Forty more results in the chunk cost no more round trips."""
+    small = await _round_trips(f, monkeypatch, 10)
+    large = await _round_trips(f, monkeypatch, 50)
+    # Per result this was ~9 round trips: 40 more results would be ~360 more.
+    assert large == small, (small, large)
+    assert large < 40, large
