@@ -9,12 +9,9 @@ chunk that fails, and serves as the oracle here.
 from __future__ import annotations
 
 import json
-import os
-import time
 from types import SimpleNamespace
 
 import pytest
-from psycopg.conninfo import conninfo_to_dict
 
 from api import db
 from api.ai import verdicts
@@ -26,7 +23,7 @@ from tests.config_support import write_config
 from tests.database_reset import reset_to_empty
 from tests.factories import f as f
 from tests.factories import make_batch_result
-from tests.test_batch_collection_chunks import LatencyProxy, _through
+from tests.round_trips import counting
 from tests.verification_support import published_board_for_source
 from tests.verification_support import submitted as submitted
 
@@ -176,7 +173,7 @@ async def test_a_chunk_writes_what_each_result_would(f, submitted, monkeypatch, 
     assert (progress["done"], progress["label"]) == (3, "verified")
 
 
-async def _timed(f, submitted, monkeypatch, submitting, n: int, delay: float) -> float:
+async def _round_trips(f, submitted, monkeypatch, submitting, n: int) -> int:
     # The sweep submits through the fixture's fake; the last run collected
     # through another.
     monkeypatch.setattr(new_postings, "run_batched", submitting)
@@ -198,25 +195,17 @@ async def _timed(f, submitted, monkeypatch, submitting, n: int, delay: float) ->
         for url in urls
     ]
     _collecting(monkeypatch, results, model)
-    target = conninfo_to_dict(os.environ["DATABASE_URL"])
-    proxy = LatencyProxy(
-        str(target.get("host") or "127.0.0.1"), int(target.get("port") or 5432), delay
-    )
-    try:
-        with _through(proxy, monkeypatch):
-            started = time.monotonic()
-            await verify.handle_verify_new(task, {})
-            return time.monotonic() - started
-    finally:
-        proxy.close()
+    with counting(monkeypatch) as counter:
+        before = counter.round_trips
+        await verify.handle_verify_new(task, {})
+        return counter.round_trips - before
 
 
 @pytest.mark.asyncio
 async def test_round_trips_do_not_grow_with_the_results_in_a_chunk(f, submitted, monkeypatch):
-    """Sixteen more results in the chunk may not cost sixteen more round trips."""
-    delay = 0.025
+    """Sixteen more results in the chunk cost no more round trips."""
     submitting = new_postings.run_batched
-    small = await _timed(f, submitted, monkeypatch, submitting, 4, delay)
-    large = await _timed(f, submitted, monkeypatch, submitting, 20, delay)
-    # Per result this was ~13 round trips: 16 more results would be ~5 s here.
-    assert large - small < 8 * delay, (small, large)
+    small = await _round_trips(f, submitted, monkeypatch, submitting, 4)
+    large = await _round_trips(f, submitted, monkeypatch, submitting, 20)
+    # Per result this was ~13 round trips: 16 more results would be ~208 more.
+    assert large == small, (small, large)
