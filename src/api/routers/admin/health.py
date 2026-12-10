@@ -8,7 +8,8 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db, health
+from api import db
+from api.health import alerts, detectors, subjects
 from api.identity import AuthedUser
 from api.routers.admin.shared import require_admin
 from api.stale_cache import Stale
@@ -74,7 +75,7 @@ def _alerts(selection: str) -> list[HealthAlert]:
     """The alerts `selection` (a WHERE clause and its ordering) keeps, each
     annotated with what its subject is."""
     return [
-        HealthAlert(**a, subject_kind=health.subject_kind_for(a["kind"]))
+        HealthAlert(**a, subject_kind=subjects.subject_kind_for(a["kind"]))
         for a in db.query(f"SELECT {_ALERT_COLS} FROM health_alerts {selection}")
     ]
 
@@ -122,7 +123,7 @@ class Finding(BaseModel):
     subject: str
     severity: str
     message: str
-    # Required, not optional: `health.record` already subscripts it, so a
+    # Required, not optional: `alerts.record` already subscripts it, so a
     # detector that omitted it never reached a row in the first place.
     detail: dict[str, Any] | None
 
@@ -140,8 +141,8 @@ class HealthRun(BaseModel):
 @router.post("/health/check")
 async def run_health_check(user: AuthedUser = Depends(require_admin)) -> HealthRun:
     """Run the detectors now instead of waiting for the hourly task."""
-    run = health.detect()
-    fresh = health.record(run)
+    run = detectors.detect()
+    fresh = alerts.record(run)
     return HealthRun(
         open=len(run),
         new=len(fresh),

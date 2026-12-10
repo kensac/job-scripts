@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import datetime
 
-from api import db, fleet, health, worker
+from api import db, fleet, worker
 from api.config import CONFIG_KEYS
+from api.health import alerts, detectors
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.config_support import write_config
@@ -157,9 +158,9 @@ def _stalled_worker() -> None:
 
 def test_fleet_detectors_run_only_in_fleet_mode():
     _stalled_worker()
-    assert not [f for f in health.detect() if f["kind"] == "queue_stalled"]
+    assert not [f for f in detectors.detect() if f["kind"] == "queue_stalled"]
     write_config("fleet_mode", "on")
-    assert [f["subject"] for f in health.detect() if f["kind"] == "queue_stalled"] == ["idle"]
+    assert [f["subject"] for f in detectors.detect() if f["kind"] == "queue_stalled"] == ["idle"]
 
 
 def test_leaving_fleet_mode_resolves_the_fleet_alerts():
@@ -170,6 +171,6 @@ def test_leaving_fleet_mode_resolves_the_fleet_alerts():
         "INSERT INTO health_alerts (kind, subject, severity, message, last_seen) "
         "VALUES ('queue_stalled', 'gone', 'critical', 'm', now() - interval '1 day')"
     )
-    health.record(health.detect())
+    alerts.record(detectors.detect())
     row = db.query_one("SELECT resolved_at FROM health_alerts WHERE kind = 'queue_stalled'")
     assert row is not None and row["resolved_at"] is not None

@@ -38,7 +38,7 @@ from api.connections import MAX_FIRST, decode_cursor, page_of
 from api.identity import AuthedUser
 from api.mail import pipeline as mail_pipeline
 from api.problem import refuse
-from api.routers.admin import require_admin
+from api.routers.admin.shared import require_admin
 from api.stale_cache import StaleByKey
 
 router = APIRouter(prefix="/admin")

@@ -28,7 +28,7 @@ from pydantic import BaseModel
 
 from api import db, source_selection
 from api.identity import AuthedUser
-from api.routers.admin import require_admin
+from api.routers.admin.shared import require_admin
 from api.routers.source_management.catalog import insert_source
 from core.fetching.boards import formats
 

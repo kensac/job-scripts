@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from api import db, pull_cadence
 from api.identity import AuthedUser
 from api.problem import refuse
-from api.routers.admin import require_admin
+from api.routers.admin.shared import require_admin
 from core.fetching.boards import formats
 
 router = APIRouter()

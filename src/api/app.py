@@ -26,18 +26,18 @@ from api.problem import (
 )
 from api.routers import (
     accounts,
-    admin,
+    administration,
     analytics,
     application,
     apply,
     companies,
+    correspondence,
     filter_insights,
     filters,
     gmail,
     imap,
     jobs,
     live,
-    mail,
     public_job_list_feedback,
     public_job_lists,
     requirements,
@@ -222,13 +222,13 @@ app.include_router(filters.router, prefix="/v1", responses=REFUSALS)
 app.include_router(sources.router, prefix="/v1", responses=REFUSALS)
 app.include_router(stats.router, prefix="/v1", responses=REFUSALS)
 app.include_router(requirements.router, prefix="/v1", responses=REFUSALS)
-app.include_router(admin.router, prefix="/v1", responses=REFUSALS)
+app.include_router(administration.router, prefix="/v1", responses=REFUSALS)
 app.include_router(source_admin.router, prefix="/v1", responses=REFUSALS)
 app.include_router(task_models.router, prefix="/v1", responses=REFUSALS)
 app.include_router(analytics.router, prefix="/v1", responses=REFUSALS)
 app.include_router(companies.router, prefix="/v1", responses=REFUSALS)
 app.include_router(spend.router, prefix="/v1", responses=REFUSALS)
-app.include_router(mail.router, prefix="/v1", responses=REFUSALS)
+app.include_router(correspondence.router, prefix="/v1", responses=REFUSALS)
 app.include_router(resolve.router, prefix="/v1", responses=REFUSALS)
 app.include_router(filter_insights.router, prefix="/v1", responses=REFUSALS)
 app.include_router(gmail.router, prefix="/v1", responses=REFUSALS)

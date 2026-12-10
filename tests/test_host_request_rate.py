@@ -376,7 +376,7 @@ def test_the_scheduler_queues_a_rated_host_no_faster_than_its_addresses_drain():
 
 
 def test_pulls_overdue_behind_a_rate_say_so_and_name_no_hold():
-    from api import health
+    from api.health.queue import _detect_queue
 
     write_config("ingest_overdue_hours", 6)
     db.execute(
@@ -385,6 +385,6 @@ def test_pulls_overdue_behind_a_rate_say_so_and_name_no_hold():
         (db.jsonb({"source": "wd_acme", "host": WORKDAY}),),
     )
     hosts.take(WORKDAY, "a", requests=5000)
-    alerts = [a for a in health._detect_queue() if a["kind"] == "ingest_pulls_overdue"]
+    alerts = [a for a in _detect_queue() if a["kind"] == "ingest_pulls_overdue"]
     assert len(alerts) == 1 and alerts[0]["detail"]["held"] == []
     assert "host_requests_per_hour" in alerts[0]["message"]

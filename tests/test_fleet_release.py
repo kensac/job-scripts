@@ -6,7 +6,8 @@ from __future__ import annotations
 
 import datetime
 
-from api import db, health, telemetry
+from api import db, telemetry
+from api.health import detectors, subjects
 from tests.config_support import write_config
 
 # A worker started exactly fleet_roll_minutes ago sits on the boundary the
@@ -37,7 +38,7 @@ def _worker(name: str, release: str | None, started_minutes_ago: int, fresh: boo
 
 def _mixed():
     write_config("fleet_mode", "on")
-    return {f["subject"]: f for f in health.detect() if f["kind"] == "fleet_mixed_release"}
+    return {f["subject"]: f for f in detectors.detect() if f["kind"] == "fleet_mixed_release"}
 
 
 def test_only_a_fresh_worker_off_the_fleet_release_past_the_roll_window_alerts():
@@ -59,7 +60,7 @@ def test_only_a_fresh_worker_off_the_fleet_release_past_the_roll_window_alerts()
         "0ld0000" in found["test-behind"]["message"]
         and "abc1234" in found["test-behind"]["message"]
     )
-    assert health.subject_kind_for("fleet_mixed_release") == health.SUBJECT_WORKER
+    assert subjects.subject_kind_for("fleet_mixed_release") == subjects.SUBJECT_WORKER
 
 
 def test_the_worker_running_the_check_is_not_the_reference(monkeypatch):

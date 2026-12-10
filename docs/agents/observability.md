@@ -1105,9 +1105,9 @@ mix read as a collapse: the internships list's 83% to 3% on 2026-12-06 was 61
 postings on SuccessFactors career sites, which have no resolver, while both
 postings on sites with one came through it.
 
-Each section of `health.detect()` runs on its own. One that raises opens
-`detector_failed` for itself, rather than taking the hour's run down and
-letting every open alert auto-resolve.
+Each section of `api.health.detectors.detect()` runs on its own. One that
+raises opens `detector_failed` for itself, rather than taking the hour's run
+down and letting every open alert auto-resolve.
 
 **A detector reads the fleet's state, never the state of the worker it runs
 on.** `data_health` is a queued task, so any worker runs it. The fleet

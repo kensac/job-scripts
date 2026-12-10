@@ -7,6 +7,7 @@ import logging
 from typing import Any
 
 from api import db, identity, metrics, outbound_mail
+from api.health import alerts, detectors
 from tasks.runtime import set_progress
 
 logger = logging.getLogger(__name__)
@@ -15,10 +16,8 @@ logger = logging.getLogger(__name__)
 async def handle_data_health(task_id: int, payload: dict[str, Any]) -> None:
     """Persist findings independently of digest and incident notification
     policy, and mail what is due when health_alert_email_enabled is on."""
-    from api import health
-
-    run = health.detect()
-    fresh = health.record(run)
+    run = detectors.detect()
+    fresh = alerts.record(run)
     row = db.query_one("SELECT COUNT(*) AS n FROM health_alerts WHERE resolved_at IS NULL")
     open_count = int(row["n"]) if row else 0
     await asyncio.to_thread(_notify_pending)

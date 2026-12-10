@@ -43,7 +43,7 @@ from api.connections import MAX_FIRST, PageInfo, cursor_for, decode_cursor
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.rates import DEFAULT_MIN_SAMPLE
-from api.routers.admin import require_admin
+from api.routers.admin.shared import require_admin
 
 router = APIRouter(prefix="/analytics")
 

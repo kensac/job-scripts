@@ -11,8 +11,7 @@ from api import db, scoping
 from api import params as params_
 from api.identity import AuthedUser
 from api.problem import refuse
-from api.routers.admin import require_admin
-from api.routers.admin.shared import DIAGNOSTICS
+from api.routers.admin.shared import DIAGNOSTICS, require_admin
 from api.routers.filtering.insight_breakdowns import (
     DECISION_WINDOW_SQL,
     DEFAULT_MIN_DECISIONS,

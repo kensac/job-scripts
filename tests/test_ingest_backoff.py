@@ -7,7 +7,8 @@ import asyncio
 import pytest
 import requests
 
-from api import db, health, queue, worker
+from api import db, queue, worker
+from api.health.boards import _detect_boards
 from core import catalog
 from core.fetching.boards import formats
 from tasks import ingest
@@ -132,13 +133,13 @@ def test_a_switched_off_board_is_listed_until_it_is_switched_back_on(f):
         # Switched off by a person after three failures: no claim it gave up.
         _pull("off_by_hand", "failed", h, error="404 Client Error")
 
-    alerts = {(a["kind"], a["subject"]): a for a in health._detect_boards()}
+    alerts = {(a["kind"], a["subject"]): a for a in _detect_boards()}
     assert set(alerts) == {("sources_switched_off", "boards"), ("ingest_failing", "failing")}
     # One standing list of them, not an alert each.
     assert alerts["sources_switched_off", "boards"]["detail"]["sources"] == ["dead"]
 
     db.execute("UPDATE sources SET active = true WHERE name = 'dead'")
-    kinds = {(a["kind"], a["subject"]) for a in health._detect_boards()}
+    kinds = {(a["kind"], a["subject"]) for a in _detect_boards()}
     assert ("sources_switched_off", "boards") not in kinds
     assert ("ingest_failing", "dead") in kinds
 
@@ -159,7 +160,7 @@ def test_a_board_that_never_listed_anything_is_surfaced_once_for_the_set(f):
         (catalog.title_pattern_id(""),),
     )
 
-    found = [a for a in health._detect_boards() if a["kind"] == "sources_never_produced"]
+    found = [a for a in _detect_boards() if a["kind"] == "sources_never_produced"]
     assert len(found) == 1
     assert found[0]["detail"]["sources"] == ["empty_a", "empty_b"]
 
@@ -183,5 +184,5 @@ def test_a_board_that_reaches_nobody_is_surfaced(f):
     )["id"]
     source_selection.set_board_sources(board, ["managed"])
 
-    found = [a for a in health._detect_boards() if a["kind"] == "sources_unreached"]
+    found = [a for a in _detect_boards() if a["kind"] == "sources_unreached"]
     assert [a["detail"]["sources"] for a in found] == [["nobody"]]

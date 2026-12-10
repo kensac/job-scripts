@@ -4,7 +4,9 @@ gauges. Each detector has the case that must fire and the one that must not."""
 
 from __future__ import annotations
 
-from api import db, health, metrics
+from api import db, metrics
+from api.health.fleet import _detect_fleet
+from api.health.queue import _detect_queue
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories import f as f
@@ -29,13 +31,11 @@ def _pending(kind: str, minutes_ago: float, payload: dict | None = None) -> None
 
 
 def _queue_alerts():
-    return {(a["kind"], a["subject"]) for a in health._detect_queue()}
+    return {(a["kind"], a["subject"]) for a in _detect_queue()}
 
 
 def _stalls():
-    return {
-        (a["kind"], a["subject"]) for a in health._detect_fleet() if a["kind"] == "queue_stalled"
-    }
+    return {(a["kind"], a["subject"]) for a in _detect_fleet() if a["kind"] == "queue_stalled"}
 
 
 def test_an_idle_worker_beside_old_pending_work_is_a_stall_and_a_busy_one_is_not(set_config):
@@ -95,7 +95,7 @@ def test_ingest_pending_past_two_cycles_is_a_backlog_and_within_one_is_not(set_c
     _pending("ingest_source", 90, {"source": "a"})
     assert _queue_alerts() == set()
     _pending("ingest_source", 150, {"source": "b"})
-    alerts = health._detect_queue()
+    alerts = _detect_queue()
     assert [(a["kind"], a["subject"]) for a in alerts] == [("ingest_backlog", "ingest_source")]
     assert alerts[0]["detail"]["pending"] == 2 and alerts[0]["detail"]["limit_minutes"] == 120
     db.execute("UPDATE app_config SET value = '3' WHERE key = 'ingest_backlog_cycles'")

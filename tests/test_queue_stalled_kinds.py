@@ -10,7 +10,8 @@ credibility, and this one's would have been a false alarm on the newest host.
 
 import datetime
 
-from api import db, health
+from api import db
+from api.health import detectors
 from tests.config_support import write_config
 
 
@@ -35,7 +36,7 @@ def _old_pending_task():
 
 def _stalled_names():
     write_config("fleet_mode", "on")
-    return {f["subject"] for f in health.detect() if f["kind"] == "queue_stalled"}
+    return {f["subject"] for f in detectors.detect() if f["kind"] == "queue_stalled"}
 
 
 def test_a_worker_that_refuses_the_queued_kind_is_not_stalled():

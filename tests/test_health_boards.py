@@ -1,4 +1,4 @@
-"""health._detect_boards, and the resolver checks beside it in _detect_sources:
+"""api.health.boards, and the resolver checks beside it in api.health.sources:
 the ways a board stops delivering with no error.
 
 Every detector gets one case that must fire and one that must not, and the
@@ -10,7 +10,11 @@ from __future__ import annotations
 
 import math
 
-from api import db, health
+from api import db
+from api.health import detectors, subjects
+from api.health.boards import _detect_boards
+from api.health.fleet import _detect_fleet
+from api.health.sources import _detect_sources
 from tests.factories import f as f
 
 
@@ -44,14 +48,12 @@ def _content(url, reason, age_hours):
 
 
 def _kinds():
-    return {(a["kind"], a["subject"]) for a in health._detect_boards()}
+    return {(a["kind"], a["subject"]) for a in _detect_boards()}
 
 
 def _resolvers():
     return {
-        (a["kind"], a["subject"])
-        for a in health._detect_sources()
-        if a["kind"] == "resolver_bypassed"
+        (a["kind"], a["subject"]) for a in _detect_sources() if a["kind"] == "resolver_bypassed"
     }
 
 
@@ -66,7 +68,7 @@ def test_three_failed_ingests_in_a_row_fire_and_a_transient_one_does_not(f):
     _ingest("blip", "done", age_hours=2, fetched=40, kept=40)
     _ingest("blip", "failed", age_hours=3, error="connection reset")
 
-    alerts = [a for a in health._detect_boards() if a["kind"] == "ingest_failing"]
+    alerts = [a for a in _detect_boards() if a["kind"] == "ingest_failing"]
     assert [(a["subject"], a["severity"]) for a in alerts] == [("broken", "warning")]
 
 
@@ -97,7 +99,7 @@ def test_an_empty_feed_says_something_only_about_a_board_that_listed_enough(f):
         _ingest(source, "done", age_hours=1, fetched=0, kept=0)
         _ingest(source, "done", age_hours=30, fetched=prior, kept=prior)
 
-    alerts = {a["subject"]: a for a in health._detect_boards() if a["kind"] == "source_feed_empty"}
+    alerts = {a["subject"]: a for a in _detect_boards() if a["kind"] == "source_feed_empty"}
     assert set(alerts) == {"clear_break"}
     assert alerts["clear_break"]["severity"] == "warning"
     assert "cannot distinguish" in alerts["clear_break"]["message"]
@@ -166,7 +168,7 @@ def test_ingests_failing_against_one_host_fire_as_one_alert(f):
         )
         _ingest(f"gh_{i}", "failed" if i < 2 else "done", age_hours=1, fetched=10, kept=1)
 
-    found = {(a["kind"], a["subject"]) for a in health._detect_boards()}
+    found = {(a["kind"], a["subject"]) for a in _detect_boards()}
     assert ("ingest_host_failing", "apply.workable.com") in found
     assert not any(k == "ingest_host_failing" and s != "apply.workable.com" for k, s in found)
 
@@ -195,9 +197,7 @@ def test_a_worker_whose_fetches_started_failing_fires_against_its_own_week(f, se
     _ingest("a", "done", worker="laptop", age_hours=1, cached=2, fetch_failed=10, fetched=1, kept=1)
 
     assert {
-        (a["kind"], a["subject"])
-        for a in health._detect_fleet()
-        if a["kind"] == "worker_fetches_failing"
+        (a["kind"], a["subject"]) for a in _detect_fleet() if a["kind"] == "worker_fetches_failing"
     } == {("worker_fetches_failing", "host-a")}
     assert not {k for k, _ in _kinds() if k == "worker_fetches_failing"}
 
@@ -262,11 +262,11 @@ def test_workday_tenants_are_one_site():
 
 
 def test_every_new_kind_says_what_its_subject_is():
-    assert health.subject_kind_for("ingest_failing") == "source"
-    assert health.subject_kind_for("source_feed_empty") == "source"
-    assert health.subject_kind_for("source_pattern_excludes_all") == "source"
-    assert health.subject_kind_for("worker_fetches_failing") == "worker"
-    assert health.subject_kind_for("resolver_bypassed") == "ats"
+    assert subjects.subject_kind_for("ingest_failing") == "source"
+    assert subjects.subject_kind_for("source_feed_empty") == "source"
+    assert subjects.subject_kind_for("source_pattern_excludes_all") == "source"
+    assert subjects.subject_kind_for("worker_fetches_failing") == "worker"
+    assert subjects.subject_kind_for("resolver_bypassed") == "ats"
 
 
 def _job_content(source, url, reason, age_hours):
@@ -297,7 +297,9 @@ def test_text_from_the_listing_call_is_ats_text_not_a_collapse(f):
     # Greenhouse's resolver is serving everyone else, so the fall is the board's.
     for i in range(40):
         _content(f"https://boards.greenhouse.io/c/jobs/t{i}", "ats text", 2)
-    found = {(a["kind"], a["subject"]) for a in health.detect() if a["kind"] == "ats_text_collapse"}
+    found = {
+        (a["kind"], a["subject"]) for a in detectors.detect() if a["kind"] == "ats_text_collapse"
+    }
     assert found == {("ats_text_collapse", "moved_to_scraper")}
 
 
@@ -334,7 +336,7 @@ def test_an_aggregator_linking_a_site_with_no_resolver_is_not_a_collapse(f):
 
     found = {
         (a["kind"], a["subject"])
-        for a in health._detect_sources()
+        for a in _detect_sources()
         if a["kind"] in ("ats_text_collapse", "resolver_bypassed")
     }
     assert found == {("ats_text_collapse", "broken_site")}
@@ -360,7 +362,7 @@ def test_boards_on_a_bypassed_resolver_are_its_alert_not_their_own(f):
 
     found = {
         (a["kind"], a["subject"], a["severity"])
-        for a in health._detect_sources()
+        for a in _detect_sources()
         if a["kind"] in ("ats_text_collapse", "resolver_bypassed")
     }
     assert found == {
@@ -386,12 +388,12 @@ def test_boards_of_one_format_failing_together_are_one_alert(f):
     for h in (3, 2, 1):
         _ingest("gh_gone", "failed", age_hours=h, error="404 Client Error")
 
-    found = {(a["kind"], a["subject"], a["severity"]) for a in health._detect_boards()}
+    found = {(a["kind"], a["subject"], a["severity"]) for a in _detect_boards()}
     assert found == {
         ("ingest_format_failing", "workday", "critical"),
         ("ingest_failing", "gh_gone", "warning"),
     }
-    (alert,) = [a for a in health._detect_boards() if a["kind"] == "ingest_format_failing"]
+    (alert,) = [a for a in _detect_boards() if a["kind"] == "ingest_format_failing"]
     assert alert["detail"]["sources"] == [f"wd_{i}" for i in range(6)]
 
 

@@ -11,7 +11,7 @@ from api import params as params_
 from api.identity import AuthedUser
 from api.mail import match as mail_match
 from api.problem import refuse
-from api.routers.admin import require_admin
+from api.routers.admin.shared import require_admin
 from api.routers.mail.debug_models import (
     AdminMailDetail,
     AdminMailEvent,

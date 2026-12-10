@@ -25,7 +25,7 @@ from api.resolve.contracts import (
 from api.resolve.history import history_for
 from api.resolve.queue import queue_for
 from api.resolve.review_rates import review_rates_for
-from api.routers.admin import require_admin
+from api.routers.admin.shared import require_admin
 
 router = APIRouter()
 

@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 from api import db, model_fallback
 from api.identity import AuthedUser
 from api.problem import refuse
-from api.routers.admin import require_admin
+from api.routers.admin.shared import require_admin
 from api.task_config import configured_shape
 from core import providers, routing
 from core.fallback import (

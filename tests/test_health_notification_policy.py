@@ -2,7 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from api import db, health, outbound_mail
+from api import db, outbound_mail
+from api.health import alerts, detectors
 from tasks import health as health_task
 from tests.config_support import write_config
 from tests.factories import f as f
@@ -58,9 +59,9 @@ def test_finished_task_stall_resolves_without_waiting_for_grace(f):
         "message": "Stalled",
         "detail": {"kind": "verify_new"},
     }
-    health.record([finding])
+    alerts.record([finding])
     db.execute("UPDATE tasks SET status='failed' WHERE id=%s", (task_id,))
-    health.record([])
+    alerts.record([])
     assert (
         db.query_one("SELECT resolved_at FROM health_alerts WHERE subject=%s", (str(task_id),))[
             "resolved_at"
@@ -82,7 +83,7 @@ async def test_warning_waits_for_digest_without_being_marked_delivered(f, monkey
         "message": "No openings",
         "detail": {},
     }
-    monkeypatch.setattr(health, "detect", lambda: [finding])
+    monkeypatch.setattr(detectors, "detect", lambda: [finding])
     monkeypatch.setattr(outbound_mail, "missing", list)
     sent = []
     monkeypatch.setattr(outbound_mail, "send_health_alert", lambda *args: sent.append(args))
@@ -107,8 +108,8 @@ async def test_existing_critical_alert_retries_delivery(f, monkeypatch):
         "message": "Feed failed",
         "detail": {},
     }
-    health.record([finding])
-    monkeypatch.setattr(health, "detect", lambda: [finding])
+    alerts.record([finding])
+    monkeypatch.setattr(detectors, "detect", lambda: [finding])
     monkeypatch.setattr(outbound_mail, "missing", list)
     sent = []
     monkeypatch.setattr(outbound_mail, "send_health_alert", lambda *args: sent.append(args))
@@ -134,7 +135,7 @@ async def test_alert_email_is_off_until_the_owner_turns_it_on(f, monkeypatch):
         "message": "Feed failed",
         "detail": {},
     }
-    monkeypatch.setattr(health, "detect", lambda: [finding])
+    monkeypatch.setattr(detectors, "detect", lambda: [finding])
     monkeypatch.setattr(outbound_mail, "missing", list)
     sent = []
     monkeypatch.setattr(outbound_mail, "send_health_alert", lambda *args: sent.append(args))
