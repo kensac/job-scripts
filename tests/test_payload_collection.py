@@ -9,6 +9,7 @@ import threading
 
 import psycopg
 import pytest
+from psycopg.conninfo import make_conninfo
 
 from api import db
 from api.worker_lifecycle import scheduling
@@ -328,6 +329,22 @@ def test_a_mark_waits_for_a_transaction_open_when_it_was_armed(objects):
         assert (held.deleted.objects, held.waiting.objects) == (0, 1)
         open_writer.rollback()
     assert _run(store).deleted.objects == 1
+    assert key not in memory(store).stored
+
+
+def test_a_transaction_in_another_database_does_not_hold_a_mark(objects):
+    """Only a transaction in this database can write a reference here. One
+    open in another database on the same server, as a parallel test
+    worker's or another application's is, does not hold a mark back."""
+    store = objects
+    key = store.put_verified(["unreferenced"]).key
+    _age(store)
+    elsewhere = make_conninfo(os.environ["DATABASE_URL"], dbname="postgres")
+    with psycopg.connect(elsewhere) as other_database:
+        other_database.execute("SELECT pg_current_xact_id()")
+        _run(store)
+        swept = _run(store)
+        assert (swept.deleted.objects, swept.waiting.objects) == (1, 0)
     assert key not in memory(store).stored
 
 
