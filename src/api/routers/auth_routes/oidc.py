@@ -27,7 +27,8 @@ from pydantic import BaseModel, Field
 
 from api import auth, crypto, instance
 from api.accounts import federation, oidc, sessions
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.problem import PROVIDER_REFUSALS, refuse
 from api.routers.auth_routes.shapes import address
 

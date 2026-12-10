@@ -11,8 +11,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from api import db, fetching, source_selection
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board import visibility
+from api.identity import AuthedUser
 from api.models import SourcesPut
 from api.problem import refuse
 from core.fetching.boards import formats

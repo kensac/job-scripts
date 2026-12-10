@@ -23,9 +23,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from api import clearance_check, db, prompt_screens, user_settings
-from api.auth import AuthedUser
 from api.board import criteria as board_criteria
 from api.board import eligibility
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import DIAGNOSTICS, count_of, require_admin
 from api.stale_cache import StaleByKey

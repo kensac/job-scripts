@@ -10,7 +10,8 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from api import db, queue
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.problem import refuse
 from core.payloads.blob_parts import PART_BYTES, BlobPartStore
 

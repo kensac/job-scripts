@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from api import mail
 from api.accounts import invites
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.models import Ok
 from api.problem import PROVIDER_REFUSALS, refuse
 from api.routers.admin.shared import require_admin

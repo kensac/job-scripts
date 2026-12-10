@@ -10,8 +10,9 @@ from pydantic import BaseModel
 
 from api import db
 from api import params as params_
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.connections import MAX_FIRST, PageInfo, cursor_for, decode_cursor
+from api.identity import AuthedUser
 from api.mail import match as mail_match
 from api.mail import pipeline as mail_pipeline
 from api.mail.current import current_match

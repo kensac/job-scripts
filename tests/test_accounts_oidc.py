@@ -17,7 +17,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from api import admin_groups, db, instance, mail
+from api import db, identity, instance, mail
 from api.accounts import federation, oidc, sessions
 from api.app import app
 from tests.auth_support import auth_headers
@@ -249,7 +249,7 @@ def test_the_admin_group_claim_decides_administration(idp, monkeypatch):
     _sign_in(f_first, idp)
     me = f_first.get("/v1/auth/session").json()["user"]
     # The claim is stored as sent, and the mapped value adds the admin group.
-    assert me["groups"] == sorted(["staff", "ops", admin_groups.GRANTED_ADMIN_GROUP])
+    assert me["groups"] == sorted(["staff", "ops", identity.GRANTED_ADMIN_GROUP])
     assert me["is_admin"] is True
 
 
@@ -575,7 +575,7 @@ def test_the_admin_group_mapping_makes_a_new_account_an_administrator(idp, monke
     _configure(monkeypatch, groups_claim="groups", admin_group="ops")
     member = _member(idp, ["ops"])
     me = member.get("/v1/auth/session").json()["user"]
-    assert me["groups"] == sorted(["ops", admin_groups.GRANTED_ADMIN_GROUP])
+    assert me["groups"] == sorted(["ops", identity.GRANTED_ADMIN_GROUP])
     assert me["is_admin"] is True
 
 
@@ -587,7 +587,7 @@ def test_a_claim_group_named_like_an_admin_group_grants_nothing(idp, monkeypatch
     monkeypatch.setattr(federation, "_warned_collisions", set())
     _configure(monkeypatch, groups_claim="groups")
     _set("groups_follow_identity_provider", follow)
-    admin = admin_groups.GRANTED_ADMIN_GROUP
+    admin = identity.GRANTED_ADMIN_GROUP
     member = _member(idp, [admin, "staff"])
     me = member.get("/v1/auth/session").json()["user"]
     assert me["groups"] == ["staff"] and me["is_admin"] is False
@@ -599,6 +599,6 @@ def test_a_claim_group_named_like_an_admin_group_grants_nothing(idp, monkeypatch
 
 def test_a_mapped_provider_still_drops_an_admin_named_group(idp, monkeypatch):
     _configure(monkeypatch, groups_claim="groups", admin_group="ops")
-    member = _member(idp, [admin_groups.GRANTED_ADMIN_GROUP, "staff"])
+    member = _member(idp, [identity.GRANTED_ADMIN_GROUP, "staff"])
     me = member.get("/v1/auth/session").json()["user"]
     assert me["groups"] == ["staff"] and me["is_admin"] is False

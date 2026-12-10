@@ -2,8 +2,8 @@
 
 from api import ai_pause, budget
 from api.ai import AIConfig
+from api.identity import AuthedUser
 from api.problem import refuse
-lazy from api.auth import AuthedUser
 
 PAUSED_MESSAGE = "AI features are paused by an administrator. Everything else still works."
 SPEND_CAP_REACHED = "SPEND_CAP_REACHED"

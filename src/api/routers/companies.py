@@ -9,7 +9,6 @@ from fastapi import APIRouter, Depends, Query
 
 from api import db, rates, signals
 from api import params as params_
-from api.auth import AuthedUser
 from api.companies.models import (
     CompanyCoverage,
     CompanyDetail,
@@ -36,6 +35,7 @@ from api.companies.queries import (
     _STATUS_SQL,
 )
 from api.connections import MAX_FIRST, decode_cursor, page_of
+from api.identity import AuthedUser
 from api.mail import pipeline as mail_pipeline
 from api.problem import refuse
 from api.routers.admin import require_admin

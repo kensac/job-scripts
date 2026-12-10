@@ -82,7 +82,7 @@ class TestItComesFromTheSamePlaceTheWorkDoes:
         a substitution that does not happen."""
         user_id = user_id_for_subject("test-user")
         _choose(user_id, "gpt-5.6-luna")
-        from api.auth import AuthedUser
+        from api.identity import AuthedUser
 
         user = AuthedUser(
             id=user_id,

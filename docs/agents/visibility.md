@@ -143,11 +143,11 @@ cap, counted over the last seven days) and names the way past it: the person's o
 under AI & keys, which has no cap and is billed to them; the frontend's
 onboarding checklist carries that as its fifth step.
 
-**"Is this person an admin" has one answer: `api.auth.is_admin(groups)`.**
-It reads `JOBTRACKER_ADMIN_GROUPS` (default `jobtracker-admins`) through
-`api.admin_groups`, and `require_admin` is that test as a route dependency.
+**"Is this person an admin" has one answer: `api.identity.is_admin(groups)`.**
+It reads `JOBTRACKER_ADMIN_GROUPS` (default `jobtracker-admins`), and
+`require_admin` is that test as a route dependency.
 Code never names the group: the seed that needs it (the uncapped group
-budget) reads `api.admin_groups` too.
+budget) reads `api.identity` too.
 
 **A non-admin's board keeps postings at most 30 days old.** The age window
 (`criteria.max_age_days`) is 30 when a non-admin saves criteria without one

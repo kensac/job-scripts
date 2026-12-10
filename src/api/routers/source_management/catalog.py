@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from api import db, pull_cadence, source_selection
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin import require_admin
 from api.updates import NonNullUpdate

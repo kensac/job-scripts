@@ -14,8 +14,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db, events
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board.person_state import touchable_job_ids, write_board_row
+from api.identity import AuthedUser
 from api.models import UserJobPatch, UserJobsBulkIds, UserJobsBulkPatch
 from api.problem import refuse
 

@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from api import ai, budget, db, model_calls, user_settings
 from api.ai import verdicts
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.problem import PROVIDER_REFUSALS, UNAVAILABLE_REFUSALS, refuse
 from api.routers.admin.shared import require_admin
 from core import providers, routing

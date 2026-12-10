@@ -7,7 +7,8 @@ from pydantic import BaseModel
 
 from api import ai, budget
 from api.ai import access as ai_access
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.models import ImprovePromptRequest
 from api.problem import AI_REFUSALS, refuse
 

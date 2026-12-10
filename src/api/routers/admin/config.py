@@ -10,9 +10,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from api import db, fleet_mode, scoping
-from api.auth import AuthedUser
 from api.config import CONFIG_KEYS
 from api.config_types import ConfigKey, Unit
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
 from core import screening

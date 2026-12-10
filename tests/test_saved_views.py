@@ -185,7 +185,7 @@ def test_concurrent_default_selection_serializes_on_owner(client, user_headers, 
     import time
     from concurrent.futures import ThreadPoolExecutor
 
-    from api.auth import AuthedUser
+    from api.identity import AuthedUser
     from api.routers.saved_views import ViewCreate, ViewPatch, create_view, patch_view
 
     first = _create(client, user_headers, "First")

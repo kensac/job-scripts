@@ -11,8 +11,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import ai, budget, clearance_check, crypto, db, user_settings
-from api.auth import AuthedUser, administers, require_user
+from api.auth import require_user
 from api.board import visibility
+from api.identity import AuthedUser, administers
 from api.models import ApiKeyPut, Criteria, Ok, SettingsPut
 from api.problem import refuse
 from core.answers import DEFAULT_STYLE

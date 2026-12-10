@@ -13,7 +13,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from api import oauth
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.models import Ok
 from api.problem import AI_REFUSALS, refuse
 

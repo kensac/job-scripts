@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from fastapi.testclient import TestClient
 
-from api import admin_groups, db, instance, mail
+from api import db, identity, instance, mail
 from api.accounts import access_tokens, mail_links, passwords
 from api.accounts import users as accounts
 from api.app import app
@@ -61,7 +61,7 @@ def test_the_first_account_on_an_empty_instance_is_the_administrator(web):
     body = resp.json()
     assert body["status"] == "signed_in"
     assert body["session"]["user"]["is_admin"] is True
-    assert body["session"]["user"]["groups"] == [admin_groups.GRANTED_ADMIN_GROUP]
+    assert body["session"]["user"]["groups"] == [identity.GRANTED_ADMIN_GROUP]
     me = web.get("/v1/auth/session").json()
     assert me["user"]["email"] == "owner@example.test"
     assert me["user"]["is_admin"] is True
@@ -96,7 +96,7 @@ def test_two_first_signups_at_once_make_one_administrator():
         created = list(pool.map(create, range(8)))
     assert sum(c.first for c in created) == 1
     admins = db.query(
-        "SELECT id FROM users WHERE %s = ANY(groups)", (admin_groups.GRANTED_ADMIN_GROUP,)
+        "SELECT id FROM users WHERE %s = ANY(groups)", (identity.GRANTED_ADMIN_GROUP,)
     )
     assert len(admins) == 1
 
@@ -349,7 +349,7 @@ def test_the_environment_seeds_the_first_administrator_once(monkeypatch):
     )
     assert len(rows) == 1
     assert rows[0]["email"] == "seed@example.test"
-    assert rows[0]["groups"] == [admin_groups.GRANTED_ADMIN_GROUP]
+    assert rows[0]["groups"] == [identity.GRANTED_ADMIN_GROUP]
     assert passwords.verify(rows[0]["password_hash"], "seeded password")
     assert rows[0]["email_verified_at"] is not None
 

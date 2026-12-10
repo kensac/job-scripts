@@ -14,7 +14,8 @@ from typing import Any
 from fastapi import Depends
 
 from api import db
-from api.auth import AuthedUser, administers, require_user
+from api.auth import require_user
+from api.identity import AuthedUser, administers
 from api.problem import refuse
 
 

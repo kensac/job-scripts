@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.routers.admin.shared import require_admin
 from core.payloads import backends, stores
 

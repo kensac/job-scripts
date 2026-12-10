@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query
 
 from api import db, scoping
 from api import params as params_
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin import require_admin
 from api.routers.admin.shared import DIAGNOSTICS

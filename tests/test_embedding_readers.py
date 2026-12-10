@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from api import auth, db, embedding_settings, user_settings
+from api import db, embedding_settings, identity, user_settings
 from core.tech_scope import SOFTWARE_DATA_ML
 from tasks import rescrape
 from tests.client_support import client as client
@@ -105,7 +105,9 @@ def _scheduled() -> set[str]:
 def _ranks_for_you(user_id: int) -> None:
     """An administrator whose For you ranks the scope, which is what keeps the
     scope and taste work scheduled (user_settings.for_you_user_ids)."""
-    db.execute("UPDATE users SET groups = %s WHERE id = %s", (sorted(auth.ADMIN_GROUPS), user_id))
+    db.execute(
+        "UPDATE users SET groups = %s WHERE id = %s", (sorted(identity.ADMIN_GROUPS), user_id)
+    )
     user_settings.save(
         user_id, user_settings.Update(for_you_scope=SOFTWARE_DATA_ML, for_you_scope_set=True)
     )

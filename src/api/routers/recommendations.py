@@ -17,8 +17,8 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from api import db, embedding_settings, for_you, user_settings
-from api.auth import AuthedUser
 from api.connections import MAX_FIRST, PageInfo, cursor_for, decode_cursor
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.queue import enqueue
 from api.routers.admin.shared import require_admin

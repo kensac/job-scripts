@@ -18,9 +18,10 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from api import db, embedding_settings, grouped
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board import visibility
 from api.board.access import require_visible_job
+from api.identity import AuthedUser
 from api.problem import refuse
 from core.derivations.requirements import (
     CLEARANCE_LEVELS,

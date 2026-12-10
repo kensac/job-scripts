@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from api import db
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.routers.admin.config import ConfigPut, put_config
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client

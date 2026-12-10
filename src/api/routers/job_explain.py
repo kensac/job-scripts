@@ -11,8 +11,9 @@ from pydantic import BaseModel
 
 from api import clearance_check, db
 from api.ai import access as ai_access
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board.access import require_visible_job
+from api.identity import AuthedUser
 from api.problem import AI_REFUSALS, refuse
 from api.reports import request_recheck
 from core import verdict_reads

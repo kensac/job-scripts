@@ -23,8 +23,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db, embedding_settings, fetching, instance, mail
-from api.auth import AuthedUser
 from api.health.evidence import WORKER_FRESH
+from api.identity import AuthedUser
 from api.oauth.provider import GOOGLE
 from api.routers.admin.shared import require_admin
 from core import pricing, providers, routing

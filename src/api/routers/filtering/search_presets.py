@@ -16,7 +16,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db, user_settings
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.filtering.saved_filters import (
     FILTER_COLS,

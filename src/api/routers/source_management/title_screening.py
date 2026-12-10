@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from api import db
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin import require_admin
 from api.routers.source_management.catalog import check_pattern_length

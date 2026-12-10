@@ -15,10 +15,11 @@ import datetime
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import auth, db
+from api import db
 from api.accounts import oidc
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
+from api.identity import AuthedUser, is_admin
 from api.models import Ok
 from api.problem import refuse
 from api.routers.admin.shared import count_of
@@ -83,7 +84,7 @@ def _usable(identity: dict, user: AuthedUser) -> bool:
     if identity["kind"] == "oidc":
         return any(p.issuer == identity["issuer"] for p in oidc.PROVIDERS.values())
     if identity["kind"] == "password":
-        return bool(db.get_config("password_login_enabled")) or auth.is_admin(user.groups)
+        return bool(db.get_config("password_login_enabled")) or is_admin(user.groups)
     return False
 
 

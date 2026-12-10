@@ -19,7 +19,7 @@ import logging
 from dataclasses import dataclass
 from typing import Literal
 
-from api import admin_groups, auth, db
+from api import db, identity
 from api.accounts import users as accounts
 from api.accounts.oidc import Claims, Provider
 
@@ -67,7 +67,7 @@ def _from_claim(provider: Provider, claimed: list[str]) -> set[str]:
     the provider's explicit `ADMIN_GROUP` mapping, which adds the instance's
     admin group when the claim holds the mapped one."""
     groups = set(claimed)
-    dropped = (groups & auth.ADMIN_GROUPS) - {provider.admin_group}
+    dropped = (groups & identity.ADMIN_GROUPS) - {provider.admin_group}
     if dropped and provider.id not in _warned_collisions:
         _warned_collisions.add(provider.id)
         logger.warning(
@@ -76,9 +76,9 @@ def _from_claim(provider: Provider, claimed: list[str]) -> set[str]:
             provider.id,
             ", ".join(sorted(dropped)),
         )
-    groups -= auth.ADMIN_GROUPS
+    groups -= identity.ADMIN_GROUPS
     if provider.admin_group and provider.admin_group in claimed:
-        groups.add(admin_groups.GRANTED_ADMIN_GROUP)
+        groups.add(identity.GRANTED_ADMIN_GROUP)
     return groups
 
 
@@ -94,11 +94,11 @@ def _groups(provider: Provider, claims: Claims, current: list[str] | None) -> li
     instance made keeps the admin group."""
     if claims.groups is None:
         return None
-    if current is not None and not auth.groups_follow_identity_provider():
+    if current is not None and not db.get_config("groups_follow_identity_provider"):
         return None
     groups = _from_claim(provider, claims.groups)
     if current is not None and not provider.admin_group:
-        groups |= auth.ADMIN_GROUPS.intersection(current)
+        groups |= identity.ADMIN_GROUPS.intersection(current)
     return sorted(groups)
 
 
@@ -150,7 +150,7 @@ def _create(provider: Provider, claims: Claims, *, invite: str | None) -> Signed
     admitted = (
         bool(db.get_config("signups_enabled"))
         or bool(provider.user_group)
-        or auth.may_enter_while_closed(groups)
+        or identity.may_enter_while_closed(groups)
     )
     try:
         created = accounts.create(

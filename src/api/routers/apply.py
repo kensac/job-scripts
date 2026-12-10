@@ -17,8 +17,9 @@ from api import (
     events,
 )
 from api.apply import fill_answers, submissions
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board.person_state import touchable_job_ids, write_board_row
+from api.identity import AuthedUser
 from api.mail import applications
 from api.problem import refuse
 from api.routers.apply_routes import (

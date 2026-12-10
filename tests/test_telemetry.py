@@ -93,7 +93,8 @@ def test_an_unhandled_request_error_names_the_caller_and_the_route(fake, client,
 
     from api import db
     from api.app import app
-    from api.auth import AuthedUser, require_user
+    from api.auth import require_user
+    from api.identity import AuthedUser
 
     @app.get("/v1/__boom")
     def boom(_user: AuthedUser = Depends(require_user)):

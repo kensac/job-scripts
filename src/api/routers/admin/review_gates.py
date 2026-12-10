@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from api import db, model_calls, prompt_screens, scoping
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.routers.admin.shared import DIAGNOSTICS, require_admin
 from api.stale_cache import StaleByKey
 from core import screening

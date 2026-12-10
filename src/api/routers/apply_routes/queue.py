@@ -17,10 +17,11 @@ from pydantic import BaseModel
 
 from api import db
 from api import params as params_
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board import visibility
 from api.board.ats import ATS_SQL, AtsName
 from api.connections import MAX_FIRST, PageInfo, cursor_for, decode_cursor
+from api.identity import AuthedUser
 from api.mail import applications
 from api.problem import refuse
 from core import catalog, verdict_reads
