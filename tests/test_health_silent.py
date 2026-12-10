@@ -1,10 +1,13 @@
-"""health._detect_silent and the detector wrapper: work that reports success
+"""api.health.silent and the detector wrapper: work that reports success
 while doing nothing, from the audit of 2026-09-05. Every detector is made to
 fire, and its must-not case sits beside it."""
 
 from __future__ import annotations
 
-from api import db, health, outbound_mail
+from api import db, outbound_mail
+from api.health import detectors
+from api.health.boards import _detect_boards
+from api.health.silent import _detect_silent
 from tests.config_support import write_config
 from tests.factories import f as f
 
@@ -32,7 +35,7 @@ def _task(kind, status, *, progress=None, attempts=0, age_hours=1, error=None, r
 
 
 def _silent():
-    return {(a["kind"], a["subject"]) for a in health._detect_silent()}
+    return {(a["kind"], a["subject"]) for a in _detect_silent()}
 
 
 def test_a_sweep_that_finished_with_nothing_written_fires():
@@ -175,7 +178,7 @@ def test_a_pattern_that_admits_everything_fires(f):
             db.jsonb({"done": 0, "total": 0, "fetched": 8, "kept": 8}),
         ),
     )
-    found = {(a["kind"], a["subject"]) for a in health._detect_boards()}
+    found = {(a["kind"], a["subject"]) for a in _detect_boards()}
     assert ("source_pattern_admits_all", "loose") in found
     assert ("source_pattern_admits_all", "small") not in found
 
@@ -184,8 +187,8 @@ def test_a_detector_that_raises_is_an_alert_not_silence(monkeypatch):
     def boom():
         raise RuntimeError("column vanished")
 
-    monkeypatch.setattr(health, "_detect_queue", boom)
-    found = health.detect()
+    monkeypatch.setattr(detectors, "_detect_queue", boom)
+    found = detectors.detect()
     failed = [a for a in found if a["kind"] == "detector_failed"]
     assert len(failed) == 1 and failed[0]["subject"] == "_detect_queue"
     assert "column vanished" in failed[0]["message"]

@@ -9,7 +9,8 @@ import email.utils
 import pytest
 import requests
 
-from api import db, health, hosts, worker
+from api import db, hosts, worker
+from api.health.fleet import _detect_fleet
 from tasks import ingest
 from tasks.runtime import Deferred
 from tests.client_support import admin_headers as admin_headers
@@ -401,9 +402,9 @@ def test_an_idle_worker_beside_only_throttled_or_deferred_work_is_not_stalled(f)
         "INSERT INTO host_budget (host, egress_group, pace_seconds, next_allowed_at) "
         "VALUES ('apply.workable.com', 'w1', 20, now() + interval '10 minutes')"
     )
-    assert not [a for a in health._detect_fleet() if a["kind"] == "queue_stalled"]
+    assert not [a for a in _detect_fleet() if a["kind"] == "queue_stalled"]
     db.execute("UPDATE host_budget SET next_allowed_at = now() - interval '1 second'")
-    assert [a["subject"] for a in health._detect_fleet() if a["kind"] == "queue_stalled"] == ["w1"]
+    assert [a["subject"] for a in _detect_fleet() if a["kind"] == "queue_stalled"] == ["w1"]
 
 
 def test_the_admin_view_carries_the_budgets_and_the_pulls_waiting_per_host(client, admin_headers):
@@ -436,7 +437,7 @@ def test_an_address_refused_with_nothing_accepted_is_blocked_and_alerts():
         "('apply.workable.com', 'host-a', 160, 0, 4), ('apply.workable.com', 'host-b', 20, 9, 0), "
         "('api.lever.co', 'host-a', 30, 0, 1)"
     )
-    alerts = [a for a in health._detect_fleet() if a["kind"] == "address_blocked_by_host"]
+    alerts = [a for a in _detect_fleet() if a["kind"] == "address_blocked_by_host"]
     assert [(a["subject"], a["detail"]["addresses"]) for a in alerts] == [
         ("apply.workable.com", ["host-a"])
     ]

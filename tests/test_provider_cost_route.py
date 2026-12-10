@@ -140,7 +140,7 @@ def test_prepaid_balance_is_labelled_derived(client, admin_headers, set_config):
 def test_health_alerts_on_spend_limit_headroom(monkeypatch):
     from decimal import Decimal
 
-    from api import health
+    from api.health import detectors
 
     limit = {
         "status": "available",
@@ -153,12 +153,12 @@ def test_health_alerts_on_spend_limit_headroom(monkeypatch):
         "api.spend.balance.read",
         lambda provider, granted_on: _raw("available", 2, limit if provider == "openai" else None),
     )
-    found = [f for f in health.detect() if f["kind"].endswith("_balance_low")]
+    found = [f for f in detectors.detect() if f["kind"].endswith("_balance_low")]
     assert [(f["kind"], f["subject"]) for f in found] == [("openai_balance_low", "spend_limit")]
 
 
 def test_unreadable_billing_is_a_detector_failure_not_all_clear(monkeypatch):
-    from api import health
+    from api.health import detectors
 
     monkeypatch.setattr(
         "api.spend.balance.read",
@@ -166,5 +166,5 @@ def test_unreadable_billing_is_a_detector_failure_not_all_clear(monkeypatch):
             "unavailable" if provider == "anthropic" else "available"
         ),
     )
-    run = health.detect()
+    run = detectors.detect()
     assert run.failed_detectors == ["_detect_anthropic_money"]

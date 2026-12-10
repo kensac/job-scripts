@@ -10,7 +10,8 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from api import crypto, db, health, oauth
+from api import crypto, db, oauth
+from api.health import alerts, detectors
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories import user_id_for_subject
@@ -266,11 +267,11 @@ def test_the_dead_grant_raises_a_health_alert(google, admin_headers, client):
         oauth.get_access_token(user_id)
 
     subject = f"google:{user_id}"
-    found = [f for f in health.detect() if f["subject"] == subject]
+    found = [f for f in detectors.detect() if f["subject"] == subject]
     assert len(found) == 1
     assert found[0]["kind"] == "oauth_token_invalid"
     assert "mailbox@example.test" in found[0]["message"]
-    assert [f["id"] for f in health.record(found) if f["subject"] == subject]
+    assert [f["id"] for f in alerts.record(found) if f["subject"] == subject]
 
 
 def test_reconnecting_clears_the_dead_state(google, admin_headers, client):
@@ -293,9 +294,9 @@ def test_reconnecting_clears_the_dead_state(google, admin_headers, client):
     body = connect_gmail_account(client, admin_headers, google)
     assert body["needs_reconnect"] is False
     assert oauth.get_access_token(user_id) == "access-3"
-    assert not [f for f in health.detect() if f["subject"] == f"google:{user_id}"]
+    assert not [f for f in detectors.detect() if f["subject"] == f"google:{user_id}"]
 
 
 def test_healthy_grants_raise_no_alert(google, admin_headers, client):
     connect_gmail_account(client, admin_headers, google)
-    assert not [f for f in health.detect() if f["kind"] == "oauth_token_invalid"]
+    assert not [f for f in detectors.detect() if f["kind"] == "oauth_token_invalid"]

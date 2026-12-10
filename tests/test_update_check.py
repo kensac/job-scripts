@@ -11,8 +11,8 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from api import db, health
-from api.health import releases
+from api import db
+from api.health import detectors, releases
 from core import build
 
 
@@ -103,7 +103,7 @@ def test_github_away_keeps_the_last_answer(github, monkeypatch):
 
 def test_the_detector_runs_in_the_health_run(github):
     _turn(True)
-    run = health.detect()
+    run = detectors.detect()
     assert "_detect_release" in {o.name for o in run.outcomes}
     assert any(f["kind"] == "release_available" for f in run)
 

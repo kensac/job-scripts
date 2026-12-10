@@ -14,8 +14,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import db, health
+from api import db
 from api.ai import verdicts
+from api.health import detectors
 from core import batch, page_fetches
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -121,7 +122,7 @@ def _batch(purpose: str, batch_id: str, requests: int, failed: int, minutes_ago:
 
 
 def _alerts() -> list[dict]:
-    return [a for a in health.detect() if a["kind"] == "batch_failed_whole"]
+    return [a for a in detectors.detect() if a["kind"] == "batch_failed_whole"]
 
 
 def test_the_alert_names_the_stored_reason_and_resolves_once_the_purpose_recovers():

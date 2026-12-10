@@ -17,7 +17,7 @@ from api import budget, db, scoping
 from api import params as params_
 from api.budget.cap import SpendCap
 from api.identity import AuthedUser
-from api.routers.admin import require_admin
+from api.routers.admin.shared import require_admin
 from api.spend import balance
 from api.spend.ledger import (
     LedgerPurpose,

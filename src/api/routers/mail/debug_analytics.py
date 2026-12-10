@@ -9,8 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from api import db, rates
 from api.identity import AuthedUser
 from api.mail.current import current_event, current_match
-from api.routers.admin import require_admin
-from api.routers.admin.shared import DIAGNOSTICS
+from api.routers.admin.shared import DIAGNOSTICS, require_admin
 from api.routers.mail.debug_models import (
     ClassificationCell,
     ClassificationConsistency,

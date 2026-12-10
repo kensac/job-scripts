@@ -8,8 +8,10 @@ import datetime
 
 import pytest
 
-from api import db, health, hosts, worker
+from api import db, hosts, worker
 from api.ai import verdicts
+from api.health import subjects
+from api.health.queue import _detect_queue
 from tests.config_support import write_config
 from tests.factories import f as f
 
@@ -192,9 +194,7 @@ def test_pulls_overdue_behind_a_hold_alert_per_host_with_the_hold():
         "now() + interval '20 hours')",
         (WORKDAY,),
     )
-    alerts = {
-        a["subject"]: a for a in health._detect_queue() if a["kind"] == "ingest_pulls_overdue"
-    }
+    alerts = {a["subject"]: a for a in _detect_queue() if a["kind"] == "ingest_pulls_overdue"}
     assert set(alerts) == {WORKDAY, "boards-api.greenhouse.io"}
     workday = alerts[WORKDAY]
     assert workday["severity"] == "critical"
@@ -205,4 +205,4 @@ def test_pulls_overdue_behind_a_hold_alert_per_host_with_the_hold():
     ]
     assert "addr-1" in workday["message"]
     assert alerts["boards-api.greenhouse.io"]["detail"]["held"] == []
-    assert health.subject_kind_for("ingest_pulls_overdue") == health.SUBJECT_HOST
+    assert subjects.subject_kind_for("ingest_pulls_overdue") == subjects.SUBJECT_HOST

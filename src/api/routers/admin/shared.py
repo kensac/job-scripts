@@ -1,7 +1,7 @@
 """The parts more than one of these surfaces needs, spelled once.
 
-The gate is here because every module in this package depends on it, and the
-routers outside it that are gated by it import it from the package. The count
+The gate is here because every module in this package depends on it; the
+routers outside it that are gated by it import it from here too. The count
 reader is here because every paged list in the package reads its total. The
 Diagnostics tag is here because its routes sit in several packages. The summary window is here
 because the queue and the ingest summaries agree on it and neither owns it.

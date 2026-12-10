@@ -56,9 +56,9 @@ def test_health_detectors_execute_against_real_data():
     has silently stopped being evaluable before (a denominator polluted by rows
     no fixture produced), so running it against real volume is the only way to
     know it still works."""
-    from api import health
+    from api.health import detectors
 
-    alerts = health.detect()
+    alerts = detectors.detect()
     assert isinstance(alerts, list)
     for a in alerts:
         assert {"kind", "subject", "severity", "message"} <= set(a), f"malformed alert: {a}"

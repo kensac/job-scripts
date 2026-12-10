@@ -86,9 +86,9 @@ class TestAStalledSweepIsVisible:
     """
 
     def _alerts(self):
-        from api import health
+        from api.health import detectors
 
-        return [f for f in health.detect() if f["kind"] == "batch_parked_too_long"]
+        return [f for f in detectors.detect() if f["kind"] == "batch_parked_too_long"]
 
     def test_a_task_parked_within_the_window_is_not_an_alert(self, f):
         """Inside the window, waiting is what a batch is supposed to do."""
@@ -148,9 +148,9 @@ class TestABatchThatFailedEveryRequestIsVisible:
     """
 
     def _alerts(self):
-        from api import health
+        from api.health import detectors
 
-        return [f for f in health.detect() if f["kind"] == "batch_failed_whole"]
+        return [f for f in detectors.detect() if f["kind"] == "batch_failed_whole"]
 
     def test_a_batch_that_failed_every_request_is_critical(self, f):
         _batch("mail_classify", requests=499, failed=499)
@@ -206,36 +206,36 @@ class TestAlertSubjectKind:
     """
 
     def test_each_detector_declares_what_its_subject_is(self):
-        from api import health
+        from api.health import subjects
 
-        assert health.subject_kind_for("ats_text_collapse") == health.SUBJECT_SOURCE
-        assert health.subject_kind_for("extraction_failing") == health.SUBJECT_HOST
-        assert health.subject_kind_for("oauth_token_invalid") == health.SUBJECT_PROVIDER_USER
-        assert health.subject_kind_for("batch_parked_too_long") == health.SUBJECT_TASK_KIND
-        assert health.subject_kind_for("batch_failed_whole") == health.SUBJECT_PURPOSE
+        assert subjects.subject_kind_for("ats_text_collapse") == subjects.SUBJECT_SOURCE
+        assert subjects.subject_kind_for("extraction_failing") == subjects.SUBJECT_HOST
+        assert subjects.subject_kind_for("oauth_token_invalid") == subjects.SUBJECT_PROVIDER_USER
+        assert subjects.subject_kind_for("batch_parked_too_long") == subjects.SUBJECT_TASK_KIND
+        assert subjects.subject_kind_for("batch_failed_whole") == subjects.SUBJECT_PURPOSE
 
     def test_a_purpose_is_not_a_task_kind(self):
         """batch_failed_whole's subject is the spend ledger's purpose
         ("mail_classify"); the task kind is "classify_mail". Declaring it
         SUBJECT_TASK would link to a task kind that does not exist."""
-        from api import health
+        from api.health import subjects
 
-        assert health.SUBJECT_PURPOSE != health.SUBJECT_TASK
+        assert subjects.SUBJECT_PURPOSE != subjects.SUBJECT_TASK
 
     def test_generated_rate_spike_kinds_are_matched_by_shape(self):
         """They are built per check_type, so listing them would mean a new
         check_type silently losing its link."""
-        from api import health
+        from api.health import subjects
 
-        assert health.subject_kind_for("closed_rate_spike") == health.SUBJECT_SOURCE
-        assert health.subject_kind_for("clearance_rate_spike") == health.SUBJECT_SOURCE
+        assert subjects.subject_kind_for("closed_rate_spike") == subjects.SUBJECT_SOURCE
+        assert subjects.subject_kind_for("clearance_rate_spike") == subjects.SUBJECT_SOURCE
 
     def test_an_unknown_kind_gets_no_subject_kind(self):
         """None rather than a default: a wrong link is worse than no link,
         which is the whole reason this exists."""
-        from api import health
+        from api.health import subjects
 
-        assert health.subject_kind_for("something_added_later") is None
+        assert subjects.subject_kind_for("something_added_later") is None
 
     def test_every_detector_this_module_emits_is_mapped(self):
         """A detector without an entry renders as plain text - honest, but it
@@ -243,16 +243,16 @@ class TestAlertSubjectKind:
         import inspect
         import re
 
-        from api import health
+        from api.health import detectors, subjects
 
-        emitted = set(re.findall(r'"kind": "([a-z_]+)"', inspect.getsource(health)))
-        unmapped = {k for k in emitted if health.subject_kind_for(k) is None}
+        emitted = set(re.findall(r'"kind": "([a-z_]+)"', inspect.getsource(detectors)))
+        unmapped = {k for k in emitted if subjects.subject_kind_for(k) is None}
         assert not unmapped, f"detectors with no subject_kind: {unmapped}"
 
     def test_the_admin_endpoint_annotates_open_alerts(self, client, admin_headers):
-        from api import health
+        from api.health import alerts, subjects
 
-        health.record(
+        alerts.record(
             [
                 {
                     "kind": "batch_parked_too_long",
@@ -264,7 +264,7 @@ class TestAlertSubjectKind:
             ]
         )
         body = client.get("/v1/admin/health", headers=admin_headers).json()
-        assert body["open"][0]["subject_kind"] == health.SUBJECT_TASK_KIND
+        assert body["open"][0]["subject_kind"] == subjects.SUBJECT_TASK_KIND
 
 
 class TestPollBatchesDoesNotPileUp:

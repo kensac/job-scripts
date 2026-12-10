@@ -54,11 +54,12 @@ These are instructions, not history. Follow them.
 [docs/architecture.md](docs/architecture.md) says how the system works and
 which package holds what; read it first. Where new code goes:
 
-- A route domain split into a package under `src/api/routers/`
-  (`filtering/`, `source_management/`, `apply_routes/`) is registered by the
-  module beside it (`filters.py` and `filter_insights.py`, `source_admin.py`,
-  `apply.py`). Keep a domain's handlers, request shapes and queries together
-  in its package.
+- A route domain split into a package under `src/api/routers/` (`admin/`,
+  `mail/`, `filtering/`, `source_management/`, `apply_routes/`) is registered
+  by the module beside it (`administration.py`, `correspondence.py`,
+  `filters.py` and `filter_insights.py`, `source_admin.py`, `apply.py`), never
+  by its `__init__`. Keep a domain's handlers, request shapes and queries
+  together in its package.
 - Callers import a split package's public operations from the package itself
   (`api.managed_boards`, `api.mail.pipeline`, `tasks.runtime`). Each
   transaction boundary stays in the module that owns it.

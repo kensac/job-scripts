@@ -56,7 +56,7 @@ async def handle_probe_credentials(task_id: int, payload: dict[str, Any]) -> Non
     cadence constant here: the provider sets it.
 
     NeedsReconnect is allowed to propagate. The task fails, visibly, and
-    health.detect() opens the alert. Catching it here would restore precisely
+    api.health.detectors.detect() opens the alert. Catching it here would restore precisely
     the silence this handler exists to break.
     """
     users = connected_user_ids()

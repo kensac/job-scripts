@@ -1,6 +1,6 @@
 """A detector that fails is one alert, not a silent hour.
 
-health.detect() wraps its sections so a raising detector opens detector_failed
+detectors.detect() wraps its sections so a raising detector opens detector_failed
 for itself. That wrapping covered four sections and not the three that ran
 inline ahead of the loop, so a failure in those still took the whole run down
 and every open alert auto-resolved with nothing left to re-observe it. Both
@@ -13,8 +13,11 @@ import json
 
 import pytest
 
-from api import db, health
+from api import db
+from api.health import alerts, detectors
 from api.health import evidence as health_evidence
+from api.health.boards import _detect_boards
+from api.health.fleet import _detect_fleet
 from tests.factories import f as f
 
 
@@ -38,7 +41,7 @@ def test_a_failing_inline_detector_does_not_take_the_run_down(monkeypatch):
     finding, not an exception out of detect()."""
     _raise_on_nth(monkeypatch, 1)
 
-    found = health.detect()
+    found = detectors.detect()
 
     failed = [f for f in found if f["kind"] == "detector_failed"]
     assert failed, "a raising detector must report itself"
@@ -49,10 +52,10 @@ def test_a_failing_inline_detector_does_not_take_the_run_down(monkeypatch):
 def test_the_other_detectors_still_run_when_one_fails(monkeypatch):
     """The point of the isolation: one failure costs one detector's findings,
     not the hour's."""
-    everything = {f["kind"] for f in health.detect()}
+    everything = {f["kind"] for f in detectors.detect()}
     _raise_on_nth(monkeypatch, 1)
 
-    after = health.detect()
+    after = detectors.detect()
 
     assert {f["kind"] for f in after} - {"detector_failed"} == everything - {"detector_failed"}, (
         "sections after the failing one must still report"
@@ -68,9 +71,9 @@ def test_a_failing_detector_does_not_resolve_alerts_it_cannot_evaluate(monkeypat
     def boom():
         raise RuntimeError("board query failed")
 
-    monkeypatch.setattr(health, "_detect_boards", boom)
-    run = health.detect()
-    health.record(run)
+    monkeypatch.setattr(detectors, "_detect_boards", boom)
+    run = detectors.detect()
+    alerts.record(run)
 
     assert run.failed_detectors == ["_detect_boards"]
     assert (
@@ -86,9 +89,9 @@ def test_a_recovered_detector_can_resolve_its_old_alert(monkeypatch):
         "INSERT INTO health_alerts (kind, subject, severity, message, last_seen) "
         "VALUES ('source_feed_empty', 'board', 'critical', 'm', now() - interval '1 day')"
     )
-    monkeypatch.setattr(health, "_detect_boards", list)
+    monkeypatch.setattr(detectors, "_detect_boards", list)
 
-    health.record(health.detect())
+    alerts.record(detectors.detect())
 
     assert (
         db.query_one("SELECT resolved_at FROM health_alerts WHERE kind = 'source_feed_empty'")[
@@ -104,7 +107,7 @@ def test_an_alert_with_unknown_detector_ownership_never_false_clears():
         "VALUES ('new_detector_kind', 'subject', 'warning', 'm', now() - interval '1 day')"
     )
 
-    health.record(health.detect())
+    alerts.record(detectors.detect())
 
     assert (
         db.query_one("SELECT resolved_at FROM health_alerts WHERE kind = 'new_detector_kind'")[
@@ -131,7 +134,7 @@ def test_a_task_whose_progress_is_not_a_number_does_not_break_a_detector(f):
         ),
     )
 
-    found = health.detect()
+    found = detectors.detect()
 
     assert not [
         x for x in found if x["kind"] == "detector_failed" and x["subject"] == "_detect_silent"
@@ -146,8 +149,8 @@ def test_a_non_numeric_fetch_failure_count_does_not_break_board_detection(f, set
         (json.dumps({"cached": 20, "fetch_failed": "unknown"}),),
     )
 
-    health._detect_boards()
-    health._detect_fleet()
+    _detect_boards()
+    _detect_fleet()
 
 
 @pytest.mark.parametrize("column,key", [("progress", "total"), ("progress", "done")])

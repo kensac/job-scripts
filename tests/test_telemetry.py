@@ -136,7 +136,8 @@ def test_an_unhandled_error_before_anyone_is_known_is_the_services(fake, client,
 
 
 def test_an_alert_opening_and_resolving_are_events(fake):
-    from api import db, health
+    from api import db
+    from api.health import alerts
 
     found = [
         {
@@ -147,18 +148,18 @@ def test_an_alert_opening_and_resolving_are_events(fake):
             "detail": {},
         }
     ]
-    health.record(found)
+    alerts.record(found)
     assert [(e[0], e[2]["kind"], e[2]["subject"]) for e in fake.events] == [
         ("alert_opened", "test_kind", "test-subject")
     ]
     # Re-firing refreshes the row and is not a second opening.
-    health.record(found)
+    alerts.record(found)
     assert len(fake.events) == 1
     db.execute(
         "UPDATE health_alerts SET last_seen = now() - interval '4 hours' "
         "WHERE kind = 'test_kind' AND subject = 'test-subject'"
     )
-    health.record([])
+    alerts.record([])
     assert (
         fake.events[-1][0] == "alert_resolved" and fake.events[-1][2]["subject"] == "test-subject"
     )
