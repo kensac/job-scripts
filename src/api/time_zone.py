@@ -14,7 +14,7 @@ import datetime
 import logging
 import zoneinfo
 
-from api.config import legacy_get_config
+from api.config_keys.instance import TIME_ZONE
 
 logger = logging.getLogger(__name__)
 
@@ -22,13 +22,11 @@ logger = logging.getLogger(__name__)
 def name() -> str:
     """The IANA name of the instance's zone. The setting is validated on
     save; a value written around that falls back to UTC, loudly."""
-    value = legacy_get_config("time_zone")
     try:
-        zoneinfo.ZoneInfo(value)
-    except TypeError, ValueError, zoneinfo.ZoneInfoNotFoundError:
-        logger.error("time_zone %r is not a time zone; using UTC", value)
+        return TIME_ZONE.read()
+    except ValueError as exc:
+        logger.error("time_zone is not a time zone; using UTC: %s", exc)
         return "UTC"
-    return value
 
 
 def zone() -> zoneinfo.ZoneInfo:

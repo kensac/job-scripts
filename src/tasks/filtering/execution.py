@@ -18,7 +18,7 @@ from typing import Any
 from api import ai_pause, budget, db, model_calls, model_choice, model_fallback
 from api.ai import batch_results, verdicts
 from api.ai.batch_results import progress_counts
-from api.config import legacy_get_config
+from api.config_keys.boards import MANAGED_BOARD_CACHE_WRITES_ENABLED
 from api.model_calls import Payer
 from api.verdict_equivalence import answering_models
 from core import providers, routing
@@ -424,7 +424,7 @@ def _managed_board_cache_policy(cfg: model_choice.AIConfig) -> str | None:
     if (
         known
         and (known.supports_explicit_prompt_cache or cfg.provider == "anthropic")
-        and not legacy_get_config("managed_board_cache_writes_enabled")
+        and not MANAGED_BOARD_CACHE_WRITES_ENABLED.read()
     ):
         return "no_cache"
     return None

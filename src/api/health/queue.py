@@ -6,7 +6,8 @@ import logging
 from typing import Any
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.fleet import INGEST_INTERVAL_MINUTES
+from api.config_keys.health import INGEST_BACKLOG_CYCLES, INGEST_OVERDUE_HOURS
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +31,7 @@ def _ingest_pulls_overdue() -> list[dict[str, Any]]:
     holds every address off, so neither can see a hold that does not end;
     this counts the pull whatever holds it. A pull without a host (asked
     for by a person) is counted under its source's name."""
-    hours = int(legacy_get_config("ingest_overdue_hours"))
+    hours = INGEST_OVERDUE_HOURS.read()
     rows = db.query(
         """
         WITH overdue AS (
@@ -101,8 +102,8 @@ def _ingest_pulls_overdue() -> list[dict[str, Any]]:
 def _ingest_backlog() -> list[dict[str, Any]]:
     """Pending ingests older than `ingest_backlog_cycles` ingest intervals."""
     found: list[dict[str, Any]] = []
-    cycles = int(legacy_get_config("ingest_backlog_cycles"))
-    interval = int(legacy_get_config("ingest_interval_minutes"))
+    cycles = INGEST_BACKLOG_CYCLES.read()
+    interval = INGEST_INTERVAL_MINUTES.read()
     limit_minutes = cycles * interval
     r = db.query_one(
         """

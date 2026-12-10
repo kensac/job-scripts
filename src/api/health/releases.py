@@ -17,7 +17,7 @@ from typing import Any
 
 import httpx
 
-from api.config import legacy_get_config
+from api.config_keys.instance import UPDATE_CHECK
 from core import build
 
 logger = logging.getLogger(__name__)
@@ -86,7 +86,7 @@ def newest_release() -> str | None:
 
 def _detect_release() -> list[dict[str, Any]]:
     running = build.RELEASE
-    if not legacy_get_config("update_check") or running is None:
+    if not UPDATE_CHECK.read() or running is None:
         return []
     newest = newest_release()
     if newest is None or not is_newer(newest, running):
