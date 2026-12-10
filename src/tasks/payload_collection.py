@@ -32,6 +32,7 @@ from api.config_keys.instance import (
 )
 from core.payloads.collection import Summary, collect
 from core.payloads.objects import PayloadStore
+from core.pool import pool
 from tasks.runtime import cancelled, set_progress
 
 logger = logging.getLogger(__name__)
@@ -107,8 +108,6 @@ def main() -> int:
     )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    from core.pool import pool
-
     try:
         print(json.dumps(run(dry_run=not args.collect).as_dict()))
     finally:

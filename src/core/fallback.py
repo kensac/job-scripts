@@ -24,6 +24,7 @@ from pydantic import RootModel, model_validator
 from core import providers
 from core.providers.spec import StructuredOutput
 from core.routing import Choice, NoEligibleModel, TaskShape, resolve
+from core.shapes import SHAPES
 
 # The two custom-filter purposes: a person's filter, whose model is their own
 # setting, and a managed board, whose model is the board's. Neither is a
@@ -103,8 +104,6 @@ class ProviderExhausted(RuntimeError):
 
 def chain_purposes() -> list[str]:
     """Every purpose a chain may name, in display order."""
-    from core.shapes import SHAPES
-
     return [*sorted(SHAPES), FILTER_PURPOSE, MANAGED_BOARD_PURPOSE]
 
 

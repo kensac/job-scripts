@@ -5,6 +5,7 @@ from __future__ import annotations
 from api import db
 from api.mail import events as mail_events
 from api.mail.current import current_event
+from core.identity import AddressCount, derive_identities
 
 # Sent mail is not an inbound event. A historical corpus audit found 942
 # self-sent messages; 137 had been classified as inbound events. Keep these
@@ -37,8 +38,6 @@ def identities_for(user_id: int) -> list[str]:
     When the mailbox is too small for core.identity to infer ownership, use
     the user's configured address. This keeps the sent-mail guard active.
     """
-    from core.identity import AddressCount, derive_identities
-
     rows = db.query(
         """
         WITH addrs AS (

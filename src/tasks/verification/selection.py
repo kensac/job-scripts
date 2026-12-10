@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from api import ai_pause, db
+from api import ai_pause, db, verification_candidates
 from api.config_keys.catalog import VERIFY_NEW_PER_CYCLE
 from core import catalog, verdict_reads
 from core.store import CONTENT_LATERAL, MIN_CONTENT_CHARS
@@ -45,8 +45,6 @@ def candidates_sql() -> str:
     every posting, with the text read before the sort, the query ran past 14
     minutes on production (2026-10-10) and spilled to disk.
     """
-    from api import verification_candidates
-
     return f"""
     WITH {verification_candidates.TARGETS},
     pool AS MATERIALIZED (
@@ -131,8 +129,6 @@ def listed_sql() -> str:
 def _select_postings(task_id: int, payload: dict[str, Any]) -> list[dict[str, Any]]:
     """The postings this sweep asks about: the named ones for a requested
     backfill, past the gate and cap, or the capped candidates otherwise."""
-    from api import verification_candidates
-
     if "urls" in payload:
         return db.query(listed_sql(), {"urls": payload["urls"], "in_flight": _in_flight(task_id)})
     candidate_params = {

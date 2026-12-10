@@ -28,6 +28,7 @@ from api import metrics, telemetry
 from api.config_keys.instance import PAYLOAD_COMPRESSION_MODE
 from core.payloads.compression import Summary, compress
 from core.payloads.objects import PayloadStore
+from core.pool import pool
 from tasks.runtime import cancelled, set_progress
 
 logger = logging.getLogger(__name__)
@@ -97,8 +98,6 @@ def main() -> int:
     )
     parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    from core.pool import pool
-
     try:
         if PAYLOAD_COMPRESSION_MODE.read() != "migrate":
             print(json.dumps({"error": "payload_compression_mode is not migrate"}))

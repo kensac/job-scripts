@@ -22,7 +22,7 @@ from api.ai.batch_results import snapshot_specs as snapshot_specs
 from api.budget import reservations
 from api.model_calls import FLEET, Payer
 from api.task_config import configured_model, configured_shape
-from core import providers, routing
+from core import batch, providers, routing
 from core.batch import (
     BATCH_CHARS_PER_TOKEN,
     BatchEventCounts,
@@ -354,13 +354,11 @@ async def _submit(
     there. When nothing further can run, the task parks on what was
     accepted, or fails with the provider's reason.
     """
-    from core.batch import submit_batches
-
     ids: list[str] = []
     tried = {model}
     while True:
         try:
-            accepted = await submit_batches(
+            accepted = await batch.submit_batches(
                 specs, model, effort, max_output_tokens, on_event=_reserving(hook, model, shape)
             )
             refused, unsent = None, []
@@ -507,15 +505,13 @@ def has_batch_work(task_id: int) -> bool:
 
 async def collect_pending(task_id: int, hook: BatchEventHook) -> list[BatchResult]:
     """Checkpoint paid responses before clearing provider IDs; replay until consumed."""
-    from core.batch import collect_finished_batches
-
     # Checkpointing and reading back hold object storage round trips, so both
     # run off the event loop; the bundles the checkpoint verified are reused.
     cache: BundleCache = {}
     existing = pending_batch_ids(task_id)
     if existing:
         metadata = _batch_metadata(task_id, existing)
-        results, unfinished = await collect_finished_batches(existing, hook)
+        results, unfinished = await batch.collect_finished_batches(existing, hook)
         for result in results:
             result.model = (
                 metadata.get(result.batch_id, {}).get("model") if result.batch_id else None

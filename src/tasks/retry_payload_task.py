@@ -17,6 +17,7 @@ def main() -> int:
         "-c statement_timeout=5000 -c lock_timeout=2000 "
         "-c idle_in_transaction_session_timeout=5000 -c application_name=payload_task_recovery"
     )
+    # Both after PGOPTIONS: importing core.pool connects at once (open=True, min_size=1).
     from core.pool import pool
     from tasks.runtime.payload_recovery import retry
 
