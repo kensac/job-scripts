@@ -22,7 +22,7 @@ from pydantic import BaseModel
 
 from api import db
 from api.ai import batch_results
-from api.config import legacy_get_config
+from api.config import CONFIG_KEYS
 from api.queue import enqueue
 from api.task_admission import ACTIVE_STATUSES
 from core.batch import BatchResult, BatchSpec
@@ -92,7 +92,7 @@ class Derivation:
 
 
 def _switched_off(derivation: Derivation) -> bool:
-    return derivation.switch is not None and not legacy_get_config(derivation.switch)
+    return derivation.switch is not None and not CONFIG_KEYS[derivation.switch].read()
 
 
 def _active(kind: str, before: int | None = None) -> dict[str, Any] | None:
@@ -198,7 +198,7 @@ async def sweep(task_id: int, derivation: Derivation, payload: dict[str, Any]) -
                 task_id, 0, 0, f"{derivation.kind} task {earlier['id']} is still in flight"
             )
             return
-        rows = derivation.select(int(legacy_get_config(derivation.per_cycle_key)), payload)
+        rows = derivation.select(CONFIG_KEYS[derivation.per_cycle_key].read(), payload)
         if derivation.skip_unchanged:
             assert derivation.input_chars is not None
             rows = rescrape.drop_unchanged(

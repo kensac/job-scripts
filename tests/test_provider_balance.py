@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from api.spend.balance import summarize
+from api.spend.balance import prepaid_for, summarize
 
 TODAY = date(2026, 11, 12)
 
@@ -125,3 +125,17 @@ def test_unavailable_costs_show_no_spend_and_no_balance():
     prepaid = {"amount_usd": 200, "granted_on": "2026-11-01"}
     report = summarize("anthropic", {"costs": costs, "limit": None}, prepaid, TODAY, 5, 7)
     assert report["spend"] is None and report["headrooms"] == []
+
+
+def test_a_stored_grant_reads_as_its_validated_fields(set_config):
+    """The grant is read through its type, so a whole-dollar amount comes back
+    a float and an absent expiry as None. Both feed Decimal(str(...)) and
+    `.get`, so the derived numbers are the ones the stored JSON gave."""
+    set_config(
+        "provider_prepaid_credits", {"anthropic": {"amount_usd": 200, "granted_on": "2026-11-01"}}
+    )
+    grant = prepaid_for("anthropic")
+    assert grant == {"amount_usd": 200.0, "granted_on": "2026-11-01", "expires_on": None}
+    assert prepaid_for("openai") is None
+    raw = {"costs": _costs(1), "limit": None}
+    assert _only(summarize("anthropic", raw, grant, TODAY, 5, 7))["amount_usd"] == Decimal(189)

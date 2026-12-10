@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 
 from api import budget, db, model_choice
+from api.config_keys.access import DEFAULT_WEEKLY_TOKEN_BUDGET
 from tests import factories as f
 from tests.auth_support import auth_headers
 from tests.client_support import admin_headers as admin_headers
@@ -13,7 +14,7 @@ from tests.client_support import client as client
 from tests.config_support import write_config
 from tests.factories import user_id_for_subject
 
-DEFAULT = budget.DEFAULT_BUDGET_KEY
+DEFAULT = DEFAULT_WEEKLY_TOKEN_BUDGET.key
 
 
 @pytest.fixture(autouse=True)
@@ -76,6 +77,27 @@ def test_the_admin_detail_says_the_cap_is_the_default(client, admin_headers, ung
     assert detail["budget"]["weekly_token_budget"] == 1_000_000
     assert detail["budget"]["by_default"] is True
     assert detail["budget"]["granted_by"] == []
+
+
+def test_a_missing_row_reads_the_registered_default():
+    """The seed never ran: the read is the registered million, as before."""
+    db.execute("DELETE FROM app_config WHERE key = %s", (DEFAULT,))
+    assert budget.owner_budget([]) == (True, 1_000_000)
+    assert budget.entitled_params() == {"default_weekly_token_budget": 1_000_000}
+
+
+def test_a_hand_stored_null_is_refused_rather_than_read_as_zero():
+    """The callers' old `or 0` read a stored JSON null as zero, closing shared
+    access. The typed read refuses the row instead: a save validates a
+    nonnegative int, so only a hand edit can store null."""
+    db.execute(
+        "UPDATE app_config SET value = 'null'::jsonb WHERE key = %s",
+        (DEFAULT,),
+    )
+    with pytest.raises(ValueError):
+        budget.owner_budget([])
+    with pytest.raises(ValueError):
+        budget.entitled_params()
 
 
 def test_a_negative_default_is_refused(client, admin_headers):

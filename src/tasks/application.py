@@ -26,7 +26,10 @@ from api.apply import writes as application_writes
 from api.apply.drafting import Draft, Writer, answer_text, draft_input, resume_text, writer
 from api.board import visibility
 from api.budget import load_config
-from api.config import legacy_get_config
+from api.config_keys.applications import (
+    APPLICATION_DRAFTS_PER_CYCLE,
+    APPLICATION_FORM_READS_PER_CYCLE,
+)
 from api.model_calls import Payer
 from core import catalog
 from core.batch import BatchSpec, structured_response_spec
@@ -351,8 +354,8 @@ async def handle_application_sweep(task_id: int, payload: dict[str, Any]) -> Non
     # Refuse unsupported shared credentials before spending reads. Revalidate
     # in draft_rows after that phase, before reserving answer generations.
     _scheduled_config(task_id, user_id)
-    reads_cap = int(legacy_get_config("application_form_reads_per_cycle"))
-    drafts_cap = int(legacy_get_config("application_drafts_per_cycle"))
+    reads_cap = APPLICATION_FORM_READS_PER_CYCLE.read()
+    drafts_cap = APPLICATION_DRAFTS_PER_CYCLE.read()
 
     note = _read_unread_forms(task_id, user_id, reads_cap)
     _open_answer_rows(user_id)
