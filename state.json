@@ -1,8 +1,8 @@
 {
   "batches": [],
-  "dashboard_digest": "2aa01459d015f125",
-  "dashboard_times_digest": "24d0b2ce7fbd2bb7",
-  "dashboard_written_at": "2026-12-10T07:45:57+00:00",
+  "dashboard_digest": "7d3308f43637cb1a",
+  "dashboard_times_digest": "3c3e69ae04da3c5b",
+  "dashboard_written_at": "2026-12-10T07:47:02+00:00",
   "entries": {
     "2311": {
       "batch_limit": null,
@@ -13,12 +13,12 @@
       "priority": 0,
       "status_digest": "01be75096c1a0c3a"
     },
-    "2312": {
+    "2314": {
       "batch_limit": null,
-      "comment_id": 7579053835,
-      "enqueued_at": "2026-12-10T07:45:57+00:00",
-      "head": "ac8739a229c94762031abdead6b969a50ce02735",
-      "pr": 2312,
+      "comment_id": 7579076665,
+      "enqueued_at": "2026-12-10T07:47:02+00:00",
+      "head": "67c1625e5cd33c5ecb686370e963bc189d218022",
+      "pr": 2314,
       "priority": 0,
       "status_digest": "21143fe6aefaf17a"
     }
@@ -452,6 +452,15 @@
       "queued_at": "2026-12-10T07:42:14+00:00",
       "tested_since": "2026-12-10T07:42:14+00:00",
       "title": "Read a setting through its typed registry constant, not db.get_config"
+    },
+    {
+      "at": "2026-12-10T07:47:02+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2312,
+      "queued_at": "2026-12-10T07:45:57+00:00",
+      "reason": "a required check failed on the pull request's own head",
+      "title": "Count the collection tests' round trips instead of timing them"
     }
   ],
   "landed": [
