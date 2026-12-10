@@ -1,5 +1,6 @@
-"""Answer drafting tasks: reserving which answers a task drafts, and
-applying each drafted answer only to the generation it reserved.
+"""Answer drafting tasks: queueing a person's draft request, reserving which
+answers a task drafts, and applying each drafted answer only to the
+generation it reserved.
 
 A reservation bumps the answer's `draft_revision` and records it on the
 task, so a result lands only if nobody edited the answer since; an edit in
@@ -11,8 +12,9 @@ from __future__ import annotations
 import datetime
 import logging
 from collections.abc import Mapping
+from typing import Any
 
-from api import budget, db, queue
+from api import budget, db, events, queue, task_admission
 from api.ai import batch_results
 from core.shapes import APPLICATION_TASK
 
@@ -20,6 +22,23 @@ logger = logging.getLogger(__name__)
 # The ledgers group by this and the shape resolves on it, so it is read off the
 # declaration rather than spelled twice.
 PURPOSE = APPLICATION_TASK.purpose
+
+
+def enqueue_drafts(user_id: int, job_id: int, payload: dict[str, Any]) -> task_admission.Admission:
+    """Queue a person's drafts for one posting, unless drafts for it are
+    already in flight, and reserve the answers in the transaction that
+    admits the task. A worker therefore never sees the task without its
+    reservation, and the request supersedes parked automatic work before
+    any worker starts it."""
+    with db.transaction():
+        admission = task_admission.admit(
+            "application_draft", {"user_id": user_id, "job_id": job_id}, payload
+        )
+        if admission.task_id is not None:
+            reserve_task(admission.task_id, user_id)
+    if admission.task_id is not None:
+        events.publish_task(admission.task_id)
+    return admission
 
 
 def reserve_task(task_id: int, user_id: int, rows: list[dict] | None = None) -> dict[str, dict]:

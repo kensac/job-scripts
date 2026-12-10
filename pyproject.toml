@@ -274,8 +274,6 @@ ignore_imports = [
     "api.embedding_settings -> api.health.evidence",
     "api.fetching -> api.health.evidence",
     "api.hosts -> api.health.evidence",
-    # [admission] Admission calls back into the one kind that reserves.
-    "api.task_admission -> api.apply.writes",
 ]
 
 [[tool.importlinter.contracts]]
@@ -334,8 +332,6 @@ ignore_imports = [
     "api.db -> api.config",
     # [fleet-liveness]
     "api.hosts -> api.health.evidence",
-    # [admission]
-    "api.task_admission -> api.apply.writes",
 ]
 
 # The ignores above only shrink: this fails while the number of ignored
@@ -345,4 +341,4 @@ ignore_imports = [
 name = "import ignores only shrink"
 type = "ignore_ceiling"
 contracts = ["api layers", "task layers", "no import cycles"]
-ceiling = 20
+ceiling = 18

@@ -207,9 +207,6 @@ paragraph here when its tag has no lines left.
 - **fleet-liveness**: `WORKER_FRESH` is how long a worker's beat counts as
   alive, a fleet fact read by hosts, fetching and embedding settings; it
   moves out of `api.health.evidence`.
-- **admission**: `api.task_admission` reserves answers for one kind
-  (`application_draft`) by calling into `api.apply`; the apply side does its
-  reservation after admitting.
 
 The worker's imports of `tasks` in `the services do not reach into the
 handlers` are the design (layer 1 above layer 2), not violations, and are not

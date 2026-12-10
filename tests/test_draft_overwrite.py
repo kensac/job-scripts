@@ -30,12 +30,9 @@ async def test_parked_sweep_cannot_overwrite_newer_answer(f, monkeypatch, interv
 
     async def provider_returns_after_newer_write(*args, **kwargs):
         if intervening == "manual_draft":
-            from api import task_admission
             from api.apply import writes as application_writes
 
-            manual = task_admission.enqueue(
-                "application_draft", {"user_id": uid, "job_id": jid}, {}
-            )
+            manual = application_writes.enqueue_drafts(uid, jid, {})
             application_writes.record_result(
                 manual.task_id,
                 uid,
@@ -73,7 +70,6 @@ async def test_parked_sweep_cannot_overwrite_newer_answer(f, monkeypatch, interv
 
 
 def test_manual_admission_supersedes_sweep_before_either_completes(f):
-    from api import task_admission
     from api.apply import writes as application_writes
 
     uid = f.make_user()
@@ -82,7 +78,18 @@ def test_manual_admission_supersedes_sweep_before_either_completes(f):
     sweep = f.make_task("application_sweep", {"user_id": uid}, status="awaiting_batch")
     key = f"{jid}|why"
     assert key in application_writes.reserve_task(sweep, uid, [{"job_id": jid, "key": "why"}])
-    manual = task_admission.enqueue("application_draft", {"user_id": uid, "job_id": jid}, {})
+    manual = application_writes.enqueue_drafts(uid, jid, {})
+    # Admission committed the reservation with the task: before any worker
+    # runs it, the task names the generation it drafts and the answer is
+    # already past the sweep's.
+    task = db.query_one("SELECT payload FROM tasks WHERE id = %s", (manual.task_id,))
+    answer = db.query_one(
+        "SELECT id, draft_revision FROM application_answers WHERE user_id=%s AND job_id=%s",
+        (uid, jid),
+    )
+    assert task["payload"]["draft_requests"] == {
+        key: {"answer_id": answer["id"], "revision": answer["draft_revision"]}
+    }
     usage = {"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12}
     assert (
         application_writes.record_result(
@@ -191,7 +198,6 @@ async def test_refinement_preserves_concurrent_edit_and_cached_usage(f, monkeypa
 
 
 def test_manual_refresh_keeps_its_reservation_and_question_change_invalidates_others(f):
-    from api import task_admission
     from api.apply import writes as application_writes
 
     uid = f.make_user()
@@ -200,9 +206,7 @@ def test_manual_refresh_keeps_its_reservation_and_question_change_invalidates_ot
     application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Old question"}])
     sweep = f.make_task("application_sweep", {"user_id": uid}, status="awaiting_batch")
     application_writes.reserve_task(sweep, uid, rows)
-    manual = task_admission.enqueue(
-        "application_draft", {"user_id": uid, "job_id": jid}, {"refresh": True}
-    )
+    manual = application_writes.enqueue_drafts(uid, jid, {"refresh": True})
     application.ensure_answer_rows(
         uid, jid, [{"key": "why", "label": "Refreshed question"}], task_id=manual.task_id
     )
@@ -213,13 +217,12 @@ def test_manual_refresh_keeps_its_reservation_and_question_change_invalidates_ot
 
 
 def test_sweep_never_reserves_over_pending_manual_request_or_explicit_clear(f, monkeypatch):
-    from api import task_admission
     from api.apply import writes as application_writes
 
     uid = f.make_user()
     jid = f.make_job()
     application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
-    task_admission.enqueue("application_draft", {"user_id": uid, "job_id": jid}, {})
+    application_writes.enqueue_drafts(uid, jid, {})
     sweep = f.make_task("application_sweep", {"user_id": uid}, status="running")
     assert application_writes.reserve_task(sweep, uid, [{"job_id": jid, "key": "why"}]) == {}
     db.execute("UPDATE tasks SET status='done' WHERE kind='application_draft'")
