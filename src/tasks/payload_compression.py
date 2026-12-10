@@ -25,7 +25,7 @@ import logging
 from typing import Any
 
 from api import metrics, telemetry
-from api.config import legacy_get_config
+from api.config_keys.instance import PAYLOAD_COMPRESSION_MODE
 from core.payloads.compression import Summary, compress
 from core.payloads.objects import PayloadStore
 from tasks.runtime import cancelled, set_progress
@@ -85,7 +85,7 @@ def run(task_id: int | None = None) -> Summary:
 
 
 async def handle_compress_payloads(task_id: int, payload: dict[str, Any]) -> None:
-    if legacy_get_config("payload_compression_mode") != "migrate":
+    if PAYLOAD_COMPRESSION_MODE.read() != "migrate":
         set_progress(task_id, 0, 0, "payload compression is not migrating")
         return
     await asyncio.to_thread(run, task_id)
@@ -100,7 +100,7 @@ def main() -> int:
     from core.pool import pool
 
     try:
-        if legacy_get_config("payload_compression_mode") != "migrate":
+        if PAYLOAD_COMPRESSION_MODE.read() != "migrate":
             print(json.dumps({"error": "payload_compression_mode is not migrate"}))
             return 1
         print(json.dumps(run().as_dict()))

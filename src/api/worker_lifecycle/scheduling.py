@@ -25,7 +25,10 @@ from api import (
     user_settings,
 )
 from api.board import visibility
-from api.config import legacy_get_config
+from api.config_keys.boards import BOARD_REFRESH_MINUTES
+from api.config_keys.fleet import INGEST_INTERVAL_MINUTES
+from api.config_keys.instance import PAYLOAD_COLLECTION_MODE, PAYLOAD_COMPRESSION_MODE
+from api.config_keys.mail import MAIL_CLASSIFICATION_ENABLED
 from api.mail import match as mail_match
 from api.queue import enqueue
 from api.worker_lifecycle import capabilities
@@ -87,7 +90,7 @@ def schedule_ingest_cycle() -> None:
     is paused (api.ai_pause) nothing that pays a model is enqueued; the non-AI
     work around it keeps its schedule."""
     now = datetime.datetime.now(datetime.UTC)
-    cycle = _bucket_label(now, int(legacy_get_config("ingest_interval_minutes")))
+    cycle = _bucket_label(now, INGEST_INTERVAL_MINUTES.read())
     _schedule_source_pulls(now, cycle)
     _schedule_storage_upkeep(cycle)
     _schedule_board_recomputes(now)
@@ -204,7 +207,7 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     due = [source for source in due if source["name"] not in backing_off]
     if not due:
         return
-    minutes = int(legacy_get_config("ingest_interval_minutes"))
+    minutes = INGEST_INTERVAL_MINUTES.read()
     start = now.replace(minute=(now.minute // minutes) * minutes, second=0, microsecond=0)
     remaining = pull_budget.cycle_budget(minutes) - pull_budget.spent(cycle, start)
     room = hosts.room(minutes)
@@ -245,9 +248,7 @@ def _schedule_storage_upkeep(cycle: str) -> None:
     # Payload objects no row references (tasks.payload_collection), once a
     # day: a run lists the whole store, about 3 minutes for 582,000 objects
     # on production (2026-12-09), and a mark waits a day before its delete.
-    if legacy_get_config("payload_collection_mode") != "off" and not _task_in_flight(
-        "collect_payloads"
-    ):
+    if PAYLOAD_COLLECTION_MODE.read() != "off" and not _task_in_flight("collect_payloads"):
         day = cycle[:10]
         enqueue("collect_payloads", {"cycle": day}, dedupe_key=f"collect-payloads:{day}")
     # Payload objects still stored as plain JSON, compressed in place
@@ -255,7 +256,7 @@ def _schedule_storage_upkeep(cycle: str) -> None:
     # migrate. Once a run finds none left, the next waits a day: a run with
     # nothing to do still lists the store and reads every reference.
     if (
-        legacy_get_config("payload_compression_mode") == "migrate"
+        PAYLOAD_COMPRESSION_MODE.read() == "migrate"
         and not _task_in_flight("compress_payloads")
         and db.query_one(
             "SELECT 1 FROM tasks WHERE kind = 'compress_payloads' AND status = 'done' "
@@ -294,7 +295,7 @@ def _schedule_board_recomputes(now: datetime.datetime) -> None:
     of its own to do. Without this a queue that falls behind grows by one
     per person per bucket; on 2026-10-10 66 were stacked for three people.
     A running one does not block, because it may have read what changed."""
-    refresh_cycle = _bucket_label(now, max(1, int(legacy_get_config("board_refresh_minutes"))))
+    refresh_cycle = _bucket_label(now, BOARD_REFRESH_MINUTES.read())
     for user in db.query(
         f"""
         SELECT id FROM users u
@@ -443,7 +444,7 @@ def _schedule_mail(cycle: str, ai_on: bool) -> None:
     # appear, which is exactly when it should not be blocked.
     if (
         ai_on
-        and legacy_get_config("mail_classification_enabled")
+        and MAIL_CLASSIFICATION_ENABLED.read()
         and not _task_in_flight(
             "classify_mail", ("pending", "running", "waiting", "awaiting_batch")
         )
