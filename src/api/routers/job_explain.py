@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -9,14 +10,19 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import clearance_check, db
+from api import budget, clearance_check, db, model_calls
 from api.ai import access as ai_access
+from api.ai import verdicts
 from api.auth import require_user
 from api.board.access import require_visible_job
 from api.identity import AuthedUser
 from api.problem import AI_REFUSALS, refuse
 from api.reports import request_recheck
 from core import verdict_reads
+from core.answer_inputs import LIVE_CHECK_INPUT_CHARS
+from core.answers import FilterVerdict
+from core.checks import POSTING_CHECKS
+from core.filters import build_custom_instructions
 
 router = APIRouter()
 
@@ -62,10 +68,6 @@ class _CheckPlan:
 def _plan_check(check: str, user_id: int) -> _CheckPlan:
     """Resolve a requested check: a shared posting check by name, or one of
     the caller's own filters as `filter:<id>`."""
-    from core.answers import FilterVerdict
-    from core.checks import POSTING_CHECKS
-    from core.filters import build_custom_instructions
-
     spec = POSTING_CHECKS.get(check)
     if spec and spec.name == "clearance" and not clearance_check.enabled():
         # The instance does not apply the check, so nothing would read the
@@ -121,12 +123,6 @@ async def explain_check(
     is recorded under `explain:<check>`, which no board reads, and an answer
     that disagrees with the standing verdict queues a fleet recheck of the
     posting (at most one per posting per day) instead of replacing it."""
-    import dataclasses
-
-    from api import budget, model_calls
-    from api.ai import verdicts
-    from core.answer_inputs import LIVE_CHECK_INPUT_CHARS
-
     # The gate keeps another person's private upload unreadable. It does not
     # make this caller's model an authority on a posting everyone sees: that
     # is what recording shared checks under explain:<check> is for.

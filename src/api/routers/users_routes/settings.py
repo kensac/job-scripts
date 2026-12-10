@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import budget, clearance_check, crypto, model_choice, user_settings
+from api import budget, clearance_check, crypto, model_choice, ssrf, user_settings
 from api.auth import require_user
 from api.board import visibility
 from api.config_keys.boards import BOARD_DEFAULT_COLUMN_LAYOUT
@@ -217,8 +217,6 @@ def put_api_key(body: ApiKeyPut, user: AuthedUser = Depends(require_user)) -> Ok
     if body.provider == "openai_compatible":
         if not body.base_url:
             raise refuse(400, "BASE_URL_REQUIRED", "openai_compatible needs a base_url")
-        from api import ssrf
-
         error = ssrf.validate_base_url(body.base_url)
         if error is None:
             try:

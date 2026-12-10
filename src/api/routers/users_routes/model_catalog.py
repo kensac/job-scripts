@@ -10,8 +10,8 @@ from pydantic import BaseModel
 from api import budget, model_choice, user_settings
 from api.auth import require_user
 from api.identity import AuthedUser
+from core import batch_capabilities, pricing, routing
 from core import providers as core_providers
-from core import routing
 
 router = APIRouter()
 
@@ -81,8 +81,6 @@ def _catalog(provider: str) -> list[dict]:
     context window nobody has recorded is not unlimited. The page renders the
     gap rather than a confident wrong number.
     """
-    from core import batch_capabilities, pricing
-
     known = core_providers.PROVIDERS.get(provider)
     if known is None:
         # An endpoint a person brings takes any model name, and the ones it

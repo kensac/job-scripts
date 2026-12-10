@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import job_imports
+from api import job_imports, ssrf
 from api.auth import require_user
 from api.identity import AuthedUser
 from api.models import UploadRequest
@@ -35,8 +35,6 @@ class Uploaded(BaseModel):
 
 @router.post("/uploads")
 def upload_links(body: UploadRequest, user: AuthedUser = Depends(require_user)) -> Uploaded:
-    from api import ssrf
-
     accepted: list[AcceptedUpload] = []
     rejected: list[RejectedUpload] = []
     for submitted in body.urls:
