@@ -43,9 +43,14 @@ merge sends every other open pull request back to rebase and rerun CI. With
 many sessions open at once, nothing merges. Do not rebase in a loop, and do
 not merge with `--admin`. Put the pull request in the merge queue:
 
-- **Enqueue** with the `ready-to-merge` label, or comment `/queue`. Do it once
-  the pull request is finished and its own `check` and `scan` are green (or
-  running: it waits for them). `ready-to-merge:hotfix` or `/queue hotfix`
+- **Enqueue** with the `ready-to-merge` label, or comment `/queue`. Do it as
+  soon as the pull request is finished, right after the push: the queue
+  batches it at once and cancels its own CI, since the batch's CI tests what
+  would land and the runners cannot hold both. A broken pull request is
+  found by its batch and removed with the failing check linked. A pull
+  request whose own `check` or `scan` already failed is removed on arrival,
+  and one whose cancelled CI shows red is still judged by its batch alone.
+  `ready-to-merge:hotfix` or `/queue hotfix`
   puts it at the front. Do not also arm GitHub auto-merge: the queue turns it
   off on anything it holds, so the two cannot race.
 - **Leave** by removing the label or commenting `/queue dequeue`. Pushing to
