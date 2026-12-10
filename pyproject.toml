@@ -150,10 +150,20 @@ markers = [
 # production. No test reads production, so CI runs the whole thing on a pull
 # request with no production credential anywhere.
 
-# The layering, enforced. `core` is the bottom: fetching, scraping, providers,
-# the catalog and the stores, none of which may reach up into the API layer.
+# The layering, enforced. docs/agents/layers.md is the design these contracts
+# encode: read it before adding a module or an import that crosses a package.
+#
+# An `ignore_imports` line is an import that breaks the design today, named
+# so it can be removed rather than tolerated. import-linter fails on an
+# ignore that no longer matches any import, so the change that removes the
+# import must delete its line, and `import ignores only shrink` (below) fails
+# until the change also lowers the count. Never add a line to make a new
+# import pass: put the code where the layers say it goes. The bracketed tag
+# on each group names the work that removes it (layers.md, "Open
+# violations").
 [tool.importlinter]
 root_packages = ["api", "core", "tasks", "tools.evaluation"]
+contract_types = ["ignore_ceiling: tools.import_ceiling.IgnoreCeilingContract"]
 
 # Maintainer tooling under tools/ measures the product and is not part of
 # it, so the product never imports it.
@@ -164,24 +174,24 @@ source_modules = ["api", "core", "tasks"]
 forbidden_modules = ["tools.evaluation"]
 
 [[tool.importlinter.contracts]]
-name = "core does not depend on api"
+name = "core depends on neither api nor tasks"
 type = "forbidden"
 source_modules = ["core"]
-forbidden_modules = ["api"]
+forbidden_modules = ["api", "tasks"]
 
-# The second layer. `tasks` is the work the worker runs, and it uses `api`;
-# `api` must not reach back.
+# `tasks` is the work the worker runs, and it uses `api`; `api` must not
+# reach back.
 #
 # `tasks` must stay a SIBLING of `api`, not a child: import-linter's
 # `forbidden` skips a target sitting inside its source, so under api.tasks this
 # rule would pass whatever the code did. A shape or constant `api` needs from a
 # task belongs in core (core/shapes.py), not behind this contract.
 #
-# The worker is the task runner and sits above handlers by definition. Its
-# entry point and the claim, scheduling and execution modules load the handler
-# registry or runtime to dispatch work. These explicit edges are the only
-# service-to-handler imports allowed by this contract.
-#
+# The worker process (`python -m api.worker`, a published command) is the task
+# runner and sits above the handlers by definition. Its entry point and the
+# claim, scheduling and execution modules load the handler registry or runtime
+# to dispatch work. These edges are the design, not debt, and are the only
+# service-to-handler imports this contract allows.
 [[tool.importlinter.contracts]]
 name = "the services do not reach into the handlers"
 type = "forbidden"
@@ -195,3 +205,150 @@ ignore_imports = [
     "api.worker_lifecycle.execution -> tasks.runtime",
     "api.worker_lifecycle.scheduling -> tasks",
 ]
+
+# The two interfaces are siblings: a handler never calls a route or the
+# process that runs it.
+[[tool.importlinter.contracts]]
+name = "the handlers do not reach the HTTP surface or the processes"
+type = "forbidden"
+source_modules = ["tasks"]
+forbidden_modules = [
+    "api.app",
+    "api.devseed",
+    "api.export_schema",
+    "api.healthcheck",
+    "api.migrate_listings",
+    "api.payload_moves",
+    "api.routers",
+    "api.worker",
+    "api.worker_lifecycle",
+]
+
+# The layers inside `api`, highest first (layers.md names each one). `|`
+# makes a layer's members independent of each other; `:` lets them import
+# each other, still never upward. Exhaustive: a new module directly under
+# `api` fails until it is placed in a layer.
+[[tool.importlinter.contracts]]
+name = "api layers"
+type = "layers"
+containers = ["api"]
+exhaustive = true
+layers = [
+    # Processes: the published commands.
+    "export_schema",
+    "app | devseed | healthcheck | migrate_listings | payload_moves | worker",
+    "worker_lifecycle",
+    # The HTTP interface (the task interface is the sibling package `tasks`).
+    "routers",
+    # Read models that compose several contexts for one page or task.
+    "analytics | auth | companies | compensation_candidates | filter_runs | for_you | health | job_imports | live_events | managed_boards | posting_path | reports | resolve",
+    "verification_candidates",
+    # Bounded contexts.
+    "accounts | apply | board | embedding_settings | mail",
+    "clearance_check | locations | oauth | resumes | signals | source_selection",
+    # Model calls and what they cost.
+    "ai : ai_pause : budget : ledger_rollup : model_calls : model_fallback : prompt_screens : spend : task_config : verdict_equivalence",
+    # Platform services every context uses.
+    "crypto : events : fetching : fleet_mode : hosts : instance : metrics : pull_cadence : queue : run_configs : ssrf : task_admission : task_jobs : telemetry : time_zone : user_settings",
+    # Persistence, settings and identity.
+    "admin_groups : config : config_keys : config_types : database_requirements : db : orm",
+    # Request and response vocabulary with no state.
+    "connections : grouped : models : pagination : params : problem : rates : scoping : sorting : stale_cache : stream_tickets : updates : versioning",
+]
+ignore_imports = [
+    # [identity] The caller and the admin-group policy are values every
+    # context reads; they move below the layers that import them.
+    "api.accounts.federation -> api.auth",
+    "api.ai.access -> api.auth",
+    "api.board.access -> api.auth",
+    "api.budget -> api.auth",
+    "api.user_settings -> api.auth",
+    # [mail-split] `api.mail` is both outbound SMTP and the inbound pipeline,
+    # and `applications` is a record of its own, not a mail concern.
+    "api.accounts.mail_links -> api.mail",
+    "api.board.column_filters -> api.mail.applications",
+    "api.board.person_state -> api.mail.applications",
+    "api.board.visibility -> api.mail.applications",
+    # [settings] A setting's value type belongs with the setting.
+    "api.config_keys.extension -> api.apply.policy",
+    # [fleet-liveness] Worker freshness is a fleet fact, not a health one.
+    "api.embedding_settings -> api.health.evidence",
+    "api.fetching -> api.health.evidence",
+    "api.hosts -> api.health.evidence",
+    # [admission] Admission calls back into the one kind that reserves.
+    "api.task_admission -> api.apply.writes",
+]
+
+[[tool.importlinter.contracts]]
+name = "core layers"
+type = "layers"
+containers = ["core"]
+exhaustive = true
+layers = [
+    # What one person's ranking and scope are computed from.
+    "recommendations : search_presets : taste : tech_scope",
+    # The bounded contexts and the engines that run model work.
+    "answer_inputs : batch : batch_capabilities : catalog : fallback : fetching : latest_posting_checks : mail : near_copy : page_fetches : payloads : pricing : provider_costs : query_instructions : routing : shapes : store : verdict_reads",
+    # Vocabulary: value types and registries.
+    "answers : checks : derivations : filters : identity : needs : pay_screen : providers : reason_taxonomy : screening : verdict_equivalence : volume_gate",
+    # The process kernel.
+    "build : connection_settings : disposable_db : env : environment : migration_locks : paths : pool : secret_env",
+]
+
+# Contexts in core that know nothing of each other.
+[[tool.importlinter.contracts]]
+name = "core leaf contexts are independent"
+type = "independence"
+modules = ["core.derivations", "core.fetching", "core.payloads", "core.providers"]
+
+[[tool.importlinter.contracts]]
+name = "core composite contexts are independent"
+type = "independence"
+modules = ["core.batch", "core.catalog", "core.mail"]
+
+[[tool.importlinter.contracts]]
+name = "task layers"
+type = "layers"
+containers = ["tasks"]
+exhaustive = true
+layers = [
+    "account_deletion : application : application_forms : batch_policy : batches : board : content : derivations : digests : filtering : for_you : health : ingest : latest_posting_checks : ledger_rollup : mail : managed_boards : page_text_judging : payload_collection : payload_compression : rescrape : resume_uploads : retry_payload_task : taste : tech_scope : uploads : verification : verify",
+    "runtime",
+]
+ignore_imports = [
+    # [runtime-hooks] The runtime names two handlers' follow-ups by kind.
+    "tasks.runtime.lifecycle -> tasks.board",
+]
+
+# No two siblings import each other, at any depth.
+[[tool.importlinter.contracts]]
+name = "no import cycles"
+type = "acyclic_siblings"
+ancestors = ["api", "core", "tasks"]
+ignore_imports = [
+    # [identity]
+    "api.accounts.federation -> api.auth",
+    # [model-calls] The model-call vocabulary sits in `api.ai`'s package,
+    # above the budget and the ledger that need it.
+    "api.budget -> api.ai",
+    "api.budget.booking -> api.ai",
+    "api.model_calls -> api.ai",
+    # [settings] The setting registry and the raw SQL import each other.
+    "api.config_keys.extension -> api.apply.policy",
+    "api.db -> api.config",
+    # [fleet-liveness]
+    "api.hosts -> api.health.evidence",
+    # [admission]
+    "api.task_admission -> api.apply.writes",
+    # [runtime-hooks]
+    "tasks.runtime.lifecycle -> tasks.board",
+]
+
+# The ignores above only shrink: this fails while the number of ignored
+# imports in these contracts differs from `ceiling`, so a change that removes
+# one lowers the ceiling with it, and raising it is a visible line in review.
+[[tool.importlinter.contracts]]
+name = "import ignores only shrink"
+type = "ignore_ceiling"
+contracts = ["api layers", "task layers", "no import cycles"]
+ceiling = 24

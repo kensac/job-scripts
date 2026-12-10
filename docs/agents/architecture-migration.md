@@ -301,12 +301,8 @@ on any write to the column outside the dev seed.
 
 ## Phases 5 to 7: layering, splits, typed reads
 
-**The service boundary.** `pyproject.toml` forbids `core -> api` and
-`api -> tasks`. `tasks` must stay a sibling of `api`, because import-linter's
-`forbidden` skips a target inside its source. The ignored imports are the
-worker's own (`api.worker` and `api.worker_lifecycle` load the handlers and
-the runtime); they are not debt. A shape or constant `api` needs from a task
-belongs in `core/shapes.py`.
+**The service boundary** is [layers.md](layers.md), enforced by the
+import-linter contracts in `pyproject.toml`.
 
 **A split needs evidence that a module owns several behaviours**, not file
 length. A router split must keep registration order where it matters:
