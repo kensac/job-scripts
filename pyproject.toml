@@ -253,6 +253,8 @@ layers = [
     "model_choice",
     # Platform services every context uses.
     "crypto : events : fetching : fleet : hosts : instance : metrics : outbound_mail : pull_budget : pull_cadence : queue : run_configs : ssrf : task_admission : task_jobs : telemetry : time_zone : user_settings",
+    # The database brought to this release at startup: migrated, then seeded.
+    "schema",
     # Persistence, settings and identity.
     "config : config_keys : config_types : database_requirements : db : identity : orm",
     # Request and response vocabulary with no state.

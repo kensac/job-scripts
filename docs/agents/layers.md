@@ -96,6 +96,11 @@ From the `api layers` contract, highest first.
   observability (`metrics`, `telemetry`), the fleet (`fleet`, `hosts`,
   `pull_cadence`, `pull_budget`, `fetching`), outbound mail (`outbound_mail`),
   `user_settings`, `time_zone`, `instance`, `crypto`, `ssrf`.
+- **The schema at startup**: `schema`, which the api and the worker call
+  before anything else touches the database. It checks the database's
+  requirements and migrates to head under the fleet's advisory lock, then
+  seeds defaults. It sits above the persistence it drives, so `db` runs no
+  migration and a module that only queries does not reach the migrations.
 - **Persistence, settings and identity**: `db` (raw SQL), `orm` (the
   schema), the setting registry (`config`, `config_keys`, `config_types`),
   `database_requirements`, and `identity` (the caller as a value and the
@@ -191,9 +196,9 @@ no import, and the `import ignores only shrink` contract fails until its
 ceiling in the same change. Never add a line: move the code. Delete a
 paragraph here when its tag has no lines left.
 
-- **settings**: `api.db` imports the setting registry to seed and default
-  `app_config`. Reading and seeding a setting belongs to the registry, so
-  `api.db` knows no setting.
+- **settings**: `api.db` imports the setting registry for `get_config`'s
+  fallback to a setting's default. Reading a setting belongs to the
+  registry, so `api.db` knows no setting.
 
 The worker's imports of `tasks` in `the services do not reach into the
 handlers` are the design (layer 1 above layer 2), not violations, and are not

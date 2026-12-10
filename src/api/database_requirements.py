@@ -1,6 +1,6 @@
 """What the application needs of its Postgres, checked before it migrates.
 
-db.init_schema runs this before migrating, so the api and every worker refuse to start
+api.schema.init_schema runs this before migrating, so the api and every worker refuse to start
 with one message naming each unmet requirement and its fix, instead of
 failing inside a migration or, worse, running wrongly. docs/architecture.md,
 "Database requirements", states the same list for a person choosing a

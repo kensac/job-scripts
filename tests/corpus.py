@@ -24,6 +24,7 @@ import pytest
 
 from api import db
 from api.mail import current as mail_current
+from api.schema import seed_defaults
 from core.disposable_db import require_disposable_dsn
 from tests.corpus_generator.config import (
     LINKS,
@@ -93,7 +94,7 @@ def build(*, target_jobs: int = TARGET_JOBS) -> dict[str, int]:
 
     everything = [t for t in schema.columns if t not in SKIP]
     db.execute(f"TRUNCATE TABLE {', '.join(everything)} RESTART IDENTITY CASCADE")
-    db.seed_defaults()  # the TRUNCATE emptied app_config and group_budgets
+    seed_defaults()  # the TRUNCATE emptied app_config and group_budgets
 
     for table in SEEDED:
         for column in wanted.get(table, set()):

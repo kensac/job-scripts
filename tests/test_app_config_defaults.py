@@ -1,6 +1,6 @@
 """A seeded config key behaves the same whether or not the seed ran.
 
-The seed runs after _migrate(), in a separate transaction and outside the
+The seed runs after the migration (api.schema), in a separate transaction and outside the
 advisory lock, so a container that migrates and then dies leaves alembic
 reporting head with the row absent. Every caller passing its own fallback then
 silently gets that fallback. For a feature gate that reads as "the feature did

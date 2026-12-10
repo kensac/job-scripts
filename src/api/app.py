@@ -11,7 +11,17 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from api import ai_pause, budget, db, live_events, metrics, prompt_screens, telemetry, versioning
+from api import (
+    ai_pause,
+    budget,
+    db,
+    live_events,
+    metrics,
+    prompt_screens,
+    schema,
+    telemetry,
+    versioning,
+)
 from api.accounts import users as accounts_users
 from api.ai import access as ai_access
 from api.auth import require_user
@@ -67,7 +77,7 @@ telemetry.guard_access_log()
 async def _lifespan(app: FastAPI):
     import core.store  # noqa: F401  (creates ai_queries on import)
 
-    db.init_schema()
+    schema.init_schema()
     payload_stores.claim()
     accounts_users.seed_admin_from_env()
     # Every person's board membership is recomputed once per process start,

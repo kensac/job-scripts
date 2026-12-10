@@ -114,7 +114,7 @@ nothing, so it is safe on the live table, and unlike fillfactor it applies at
 autovacuum's next check.
 
 **No session that takes the schema lock may hold a snapshot while a
-migration runs.** `db.init_schema` polls `pg_try_advisory_lock` and commits
+migration runs.** `api.schema.init_schema` polls `pg_try_advisory_lock` and commits
 after every attempt; the session-level lock outlives the commit. A concurrent
 build waits for every older snapshot. A waiter blocked inside
 `pg_advisory_lock` holds one, and so does the lock holder idling in the
