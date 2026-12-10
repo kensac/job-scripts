@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "440c6c3cad329dbbf4b2b2e682b6e56002e08211",
-      "branch": "merge-queue/batch-331",
-      "commits": {
-        "2338": "ec2203bf9a045d88fcd654c75e0bf90e19e7983b"
-      },
-      "created_at": "2026-12-10T11:14:38+00:00",
-      "head": "ec2203bf9a045d88fcd654c75e0bf90e19e7983b",
-      "id": 331,
-      "prs": [
-        2338
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "17345595f51a5221",
-  "dashboard_times_digest": "6b74200e0123a0f3",
-  "dashboard_written_at": "2026-12-10T11:14:38+00:00",
-  "entries": {
-    "2338": {
-      "batch_limit": null,
-      "comment_id": 7584124729,
-      "enqueued_at": "2026-12-10T11:14:38+00:00",
-      "head": "713e5683c93c6b8f30b09ac94fa0978f95a89069",
-      "own_checks_superseded": true,
-      "pr": 2338,
-      "priority": 0,
-      "status_digest": "3cde36a8980629f5"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "cf7862d2579f6144",
+  "dashboard_times_digest": "ec15a6e33246d06a",
+  "dashboard_written_at": "2026-12-10T11:17:10+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -629,6 +603,17 @@
       "queued_at": "2026-12-10T10:15:48+00:00",
       "tested_since": "2026-12-10T10:15:48+00:00",
       "title": "Update non-major dependencies"
+    },
+    {
+      "at": "2026-12-10T11:17:10+00:00",
+      "author": "renovate-hetzner",
+      "batch": 331,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2338,
+      "queued_at": "2026-12-10T11:14:38+00:00",
+      "tested_since": "2026-12-10T11:14:38+00:00",
+      "title": "Update dependency posthog-node to v6.8.0"
     }
   ],
   "landed": [
@@ -787,6 +772,10 @@
     {
       "head": "77f3d99c7f4a727d1d517061b46f0adfcee77547",
       "pr": 2336
+    },
+    {
+      "head": "713e5683c93c6b8f30b09ac94fa0978f95a89069",
+      "pr": 2338
     }
   ],
   "next_batch": 332,
