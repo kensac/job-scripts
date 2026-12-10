@@ -16,6 +16,7 @@ import pytest
 
 from api import db, worker
 from api.worker_lifecycle import execution as worker_execution
+from tests.factories import f as f
 
 
 def _worker_row():

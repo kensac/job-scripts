@@ -56,6 +56,30 @@ Postgres creation in `tests/database_bootstrap.py`; it must not import `api.db`
 before the URL is set. Preserve the corpus-last collection hook so an unmarked
 test cannot empty the corpus after its final build.
 
+**conftest imports only what every test needs.** Every test depends on what
+conftest imports, so a conftest fixture that imports the app makes every
+test, the pure ones included, depend on the whole app, and an affected-test
+selection reruns all of them for any change under `src/`. Measured
+2026-12-10 from the import graph: conftest reached 549 of the 563 `src`
+modules while it held the fixtures below, and 119 once they moved out. A
+fixture that needs more than the database lives beside what it provides,
+and a test module imports it by name, as `tests.decision_inbox_support.me`
+already was:
+
+```python
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.corpus import built_corpus as built_corpus
+from tests.factories import f as f
+```
+
+`client_support` holds the API client and the signed-in headers, and a
+module that imports a header fixture imports `client` too, since each signs
+its person in through it. `factories` holds `f`, the row builders. A
+corpus-marked module imports `built_corpus`, which conftest's reset asks for
+in place of emptying the database. A missing import fails as "fixture not
+found" in every run, alone or in the whole suite.
+
 ## Re-verification sweep tests
 
 Keep re-verification sweep candidate selection and chunking in

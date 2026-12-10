@@ -1,3 +1,7 @@
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+
+
 def test_every_modelled_provider_is_offerable_on_the_owner_key(client, user_headers, monkeypatch):
     """A fully modelled and priced provider must never be invisible on this
     page while being selectable everywhere else."""

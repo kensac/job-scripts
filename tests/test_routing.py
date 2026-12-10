@@ -19,6 +19,7 @@ from core import routing
 from core.providers.spec import StructuredOutput as SO
 from core.routing import NoEligibleModel, TaskShape, resolve
 from core.store import add_ai_result, decided_custom_urls
+from tests.factories import f as f
 
 MON_PEAK = datetime.datetime(2026, 9, 7, 3, tzinfo=datetime.UTC)
 MON_OFF = datetime.datetime(2026, 9, 7, 12, tzinfo=datetime.UTC)

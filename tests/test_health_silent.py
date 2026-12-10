@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from api import db, health, mail
 from tests.config_support import write_config
+from tests.factories import f as f
 
 
 def _task(kind, status, *, progress=None, attempts=0, age_hours=1, error=None, resumes=0):

@@ -19,6 +19,10 @@ from core.fetching import ats, boards
 from core.fetching.boards import rendered
 from core.fetching.posting import JobPosting
 from core.fetching.scrape import BrowserOff, require_browser
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+from tests.factories import f as f
 
 PAGE = "<html><body><h1>Software Engineer</h1>" + "<p>We build things.</p>" * 200 + "</body></html>"
 SHELL = "<html><body><div id='root'></div><script src='app.js'></script></body></html>"

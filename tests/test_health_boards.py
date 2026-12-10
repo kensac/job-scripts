@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 
 from api import db, health
+from tests.factories import f as f
 
 
 def _ingest(source, status, *, worker="host-a", age_hours=1, error=None, **counts):

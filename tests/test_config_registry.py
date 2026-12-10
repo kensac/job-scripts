@@ -9,6 +9,8 @@ import pytest
 
 from api import db
 from api.config import CONFIG_KEYS
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 
 
 def test_every_key_is_served_with_its_type_help_and_choices(client, admin_headers, set_config):

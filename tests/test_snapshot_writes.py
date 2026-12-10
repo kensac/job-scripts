@@ -11,6 +11,7 @@ from core.batch import BatchSpec
 from core.payloads import objects as payload_store
 from core.payloads.objects import MAX_CONNECTIONS, BundleMemberRef, encode_payload
 from tasks import runtime
+from tests.factories import f as f
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 

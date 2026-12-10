@@ -9,6 +9,7 @@ from core.batch import BatchSpec
 from tasks import runtime
 from tasks.derivations import compensation as comp
 from tasks.derivations import requirements
+from tests.factories import f as f
 
 
 def test_requirements_and_skills_rollback_with_the_consuming_transaction(f):

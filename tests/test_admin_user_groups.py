@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from api import admin_groups, db
 from api.app import app
 from tests.auth_support import auth_headers
+from tests.client_support import client as client
 
 PASSWORD = "correct horse battery"
 

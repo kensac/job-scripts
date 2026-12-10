@@ -15,6 +15,7 @@ import threading
 from api import db
 from api.board import visibility
 from api.db import pool
+from tests.factories import f as f
 from tests.factories import subscribe
 from tests.job_board_support import insert_job, pass_closed_check
 

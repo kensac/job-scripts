@@ -18,6 +18,7 @@ from core.mail.importer import ImportedMessage
 from tasks.mail import sync as mail_sync
 from tests import mail_log
 from tests.config_support import write_config
+from tests.factories import f as f
 
 
 def _connect(user_id: int, *, invalid: bool = False) -> None:

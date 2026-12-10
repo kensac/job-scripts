@@ -14,6 +14,8 @@ from api.companies.models import _ResponseRow
 from api.companies.projection import _response_block
 from api.companies.queries import _OUTCOME_KINDS, _RESPONSE_SQL
 from tests import mail_log
+from tests.client_support import client as client
+from tests.factories import f as f
 from tests.factories import user_id_for_subject
 
 OUTCOMES = list(_OUTCOME_KINDS)

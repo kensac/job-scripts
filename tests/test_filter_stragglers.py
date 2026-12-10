@@ -18,6 +18,8 @@ from core.store import add_ai_result
 from tasks import ingest as tasks_ingest
 from tasks.board import in_flight_urls
 from tasks.filtering import personal_runs as tasks_filters
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 from tests.factories import filter_config, make_task, user_id_for_subject
 
 

@@ -11,6 +11,11 @@ import pytest
 from api import auth, db, embedding_settings, user_settings
 from core.tech_scope import SOFTWARE_DATA_ML
 from tasks import rescrape
+from tests.client_support import client as client
+from tests.client_support import other_user_headers as other_user_headers
+from tests.client_support import user_headers as user_headers
+from tests.embedding_support import embeddings_on as embeddings_on
+from tests.factories import f as f
 from tests.factories import user_id_for_subject
 
 CONTENT = "a long job description " * 20

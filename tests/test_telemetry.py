@@ -7,6 +7,8 @@ import pytest
 
 from api import telemetry, worker
 from tasks import runtime
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 
 
 class _Fake:

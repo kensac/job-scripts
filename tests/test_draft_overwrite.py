@@ -5,6 +5,7 @@ import pytest
 from api import ai, budget, db
 from api.routers import application_answers as routes
 from tasks import application
+from tests.factories import f as f
 from tests.resume_support import seed_text_resume
 
 

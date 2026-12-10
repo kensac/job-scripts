@@ -18,6 +18,9 @@ from core import providers, routing
 from core.routing import NoEligibleModel
 from core.shapes import SHAPES, VERIFY_TASK
 from tasks.verification.questions import _submission_model
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.factories import f as f
 
 
 @pytest.fixture

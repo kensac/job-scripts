@@ -9,6 +9,7 @@ import pytest
 from api import db
 from tasks.derivations import compensation as comp
 from tasks.derivations import requirements
+from tests.factories import f as f
 
 
 @pytest.fixture(autouse=True)

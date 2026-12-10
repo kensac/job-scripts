@@ -12,6 +12,9 @@ import pytest
 
 from api import db
 from core.shapes import REQUIREMENTS_MODEL, SHAPES
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 
 pytestmark = pytest.mark.usefixtures("openai_key")
 

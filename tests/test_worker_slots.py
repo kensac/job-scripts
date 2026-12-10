@@ -18,6 +18,7 @@ import pytest
 
 from api import db, worker
 from tasks.runtime import lifecycle
+from tests.factories import f as f
 
 KIND = "slots_probe"
 MAIN_KIND = "slots_main_probe"

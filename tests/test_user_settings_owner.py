@@ -13,6 +13,7 @@ import re
 
 from api import crypto, db, user_settings
 from api.board import eligibility
+from tests.factories import f as f
 
 _SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 _OWNER = _SRC / "api" / "user_settings.py"

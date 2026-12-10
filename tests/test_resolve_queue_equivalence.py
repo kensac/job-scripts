@@ -21,6 +21,7 @@ from api.mail import pipeline as mail_pipeline
 from api.resolve import queue, queue_items
 from tests import mail_log
 from tests import resolve_queue_oracle as oracle
+from tests.factories import f as f
 
 _T0 = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
 

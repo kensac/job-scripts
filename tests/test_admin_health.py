@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from api import db
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 
 
 def _content_row(url, reason, when_days_ago):

@@ -8,6 +8,9 @@ import datetime
 import pytest
 
 from api import ai, ai_pause, db
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+from tests.factories import f as f
 
 AI_KINDS = ("verify_new", "reverify_open", "application_sweep", "classify_mail")
 

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from api import db
 from api.routers.job_board import default_sort
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 from tests.config_support import write_config
 
 

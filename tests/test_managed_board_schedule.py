@@ -1,4 +1,5 @@
 from api import db, managed_boards, worker
+from tests.factories import f as f
 
 
 def _board(f, slug: str, *, published: bool) -> int:

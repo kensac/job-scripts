@@ -14,6 +14,7 @@ from api import db
 from api.mail import pipeline as mail_pipeline
 from core.fetching import ats
 from tests import mail_log
+from tests.factories import f as f
 
 
 def _app(f, uid: int, company: str, domain: str, day: int) -> int:

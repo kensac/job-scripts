@@ -11,6 +11,10 @@ from __future__ import annotations
 import pytest
 
 from core.reason_taxonomy import GROUPS
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+from tests.factories import f as f
 
 # Reasons chosen against the real taxonomy, not invented:
 #   two groups at once, and evidence-missing

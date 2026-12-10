@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from api import db
 from api.mail import pipeline as mail_pipeline
+from tests.client_support import client as client
+from tests.client_support import other_user_headers as other_user_headers
+from tests.client_support import user_headers as user_headers
 from tests.job_board_support import LIKE_LITERALS
 from tests.pipeline_data import (
     insert_action_request,

@@ -6,6 +6,7 @@ from api import ai, db
 from core.filters import build_custom_input
 from core.store import Page
 from tasks.filtering import personal_runs as filters
+from tests.factories import f as f
 from tests.factories import filter_config
 
 

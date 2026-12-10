@@ -8,6 +8,7 @@ from api import db
 from core import catalog
 from tasks import verify as tasks_verify
 from tasks.verification import reverification
+from tests.factories import f as f
 from tests.reverify_sweep_support import age_closed_verdict
 
 

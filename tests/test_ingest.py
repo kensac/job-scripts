@@ -11,6 +11,7 @@ from core.fetching import boards
 from core.fetching.posting import JobPosting
 from tasks import ingest
 from tests.config_support import write_config
+from tests.factories import f as f
 
 
 def _posting(title: str, date_posted: int = 0) -> JobPosting:

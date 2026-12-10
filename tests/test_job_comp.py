@@ -11,6 +11,7 @@ import pytest
 from api import db
 from core.derivations.compensation import COMP_INPUT_CHARS
 from tasks.derivations import compensation as comp
+from tests.factories import f as f
 
 # Multibyte text past the cut, so a hash of bytes or of the whole page would
 # differ from the hash of the characters the model read.

@@ -15,6 +15,8 @@ from __future__ import annotations
 import pytest
 
 from api import db, telemetry
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 
 
 @pytest.fixture

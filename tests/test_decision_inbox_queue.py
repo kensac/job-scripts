@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from api import db
 from api.mail import match as mail_match
+from tests.client_support import client as client
 from tests.decision_inbox_support import (
     attach_by_matcher,
     choices_by_name,
@@ -17,6 +18,7 @@ from tests.decision_inbox_support import (
     queue_items,
 )
 from tests.decision_inbox_support import me as me
+from tests.factories import f as f
 
 
 def test_one_response_carries_all_four_kinds(client, me, f):

@@ -11,6 +11,8 @@ import pytest
 from api import db, fetching
 from api.ai import verdicts
 from core.fetching import ats
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 
 
 def _resp(text: str, status: int = 200, ctype: str = "text/html; charset=utf-8", url: str = ""):

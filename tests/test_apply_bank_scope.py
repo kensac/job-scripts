@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from api import apply, db
 from tests.apply_support import ada_profile
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 from tests.factories import user_id_for_subject
 
 

@@ -3,6 +3,7 @@ import pytest
 from api.routers.task_models import _view
 from core.shapes import LOCATIONS_TASK
 from tests.config_support import write_config
+from tests.factories import f as f
 
 pytestmark = pytest.mark.usefixtures("openai_key")
 

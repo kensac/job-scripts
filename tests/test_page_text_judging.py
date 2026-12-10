@@ -9,6 +9,7 @@ import asyncio
 from api import db
 from core import page_fetches, store
 from tasks import page_text_judging
+from tests.factories import f as f
 from tests.factories import make_task
 from tests.payload_store_support import objects as objects
 

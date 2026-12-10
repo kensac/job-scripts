@@ -18,6 +18,7 @@ from core.derivations import llama_servers as core
 from core.derivations.embeddings import Endpoint
 from tasks.derivations import posting_embeddings
 from tasks.derivations.posting_embeddings import profiles, texts
+from tests.factories import f as f
 from tests.factories import make_task
 
 CONTENT = "a long job description " * 20

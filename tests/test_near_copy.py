@@ -8,6 +8,7 @@ from api import db
 from core.near_copy import key
 from tasks import verify as tasks_verify
 from tests.config_support import write_config
+from tests.factories import f as f
 from tests.verification_support import published_board_for_source
 from tests.verification_support import submitted as submitted
 

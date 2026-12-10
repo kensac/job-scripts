@@ -12,6 +12,7 @@ import datetime
 from api import db
 from api.mail import store as mail_store
 from core.mail.importer import ImportedMessage
+from tests.factories import f as f
 
 
 def _msg(**kw) -> ImportedMessage:

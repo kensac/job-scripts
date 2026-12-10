@@ -13,6 +13,9 @@ from __future__ import annotations
 import pathlib
 import re
 
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The product, and the maintainer tooling that reads production with it.
 _TREES = (_ROOT / "src", _ROOT / "tools" / "evaluation")

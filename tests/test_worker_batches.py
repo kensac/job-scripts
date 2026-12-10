@@ -9,6 +9,7 @@ from core import page_fetches
 from core.store import add_ai_result
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
+from tests.factories import f as f
 from tests.factories import finished
 from tests.worker_queue_support import _clear_claim as _clear_claim
 from tests.worker_queue_support import (

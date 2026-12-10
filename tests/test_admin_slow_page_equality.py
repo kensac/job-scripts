@@ -10,6 +10,8 @@ import datetime
 
 from api import db, signals
 from api.routers import companies
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 from tests.job_board_support import insert_job
 
 _OLD_REPOST_SQL = """

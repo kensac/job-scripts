@@ -12,6 +12,8 @@ from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
 from api import db, time_zone
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 
 _PATH = next(
     (Path(__file__).parents[1] / "alembic" / "versions").glob(

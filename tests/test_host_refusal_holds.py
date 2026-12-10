@@ -11,6 +11,7 @@ import pytest
 from api import db, health, hosts, worker
 from api.ai import verdicts
 from tests.config_support import write_config
+from tests.factories import f as f
 
 WORKDAY = "myworkdayjobs.com"
 POSTING = "https://acme.wd5.myworkdayjobs.com/Ext/job/NY/Engineer_1"

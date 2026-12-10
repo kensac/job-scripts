@@ -5,6 +5,9 @@ gauges. Each detector has the case that must fire and the one that must not."""
 from __future__ import annotations
 
 from api import db, health, metrics
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.factories import f as f
 
 
 def _worker(name: str, *, idle: bool, seen_minutes_ago: float = 0.5) -> None:

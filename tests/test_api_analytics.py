@@ -6,6 +6,10 @@ import pytest
 
 from api import db, stale_cache
 from api.mail import applications
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+from tests.factories import f as f
 
 # Every board in one request: the test catalogs are a handful of boards.
 ENDPOINT = "/v1/analytics/sources?first=500"

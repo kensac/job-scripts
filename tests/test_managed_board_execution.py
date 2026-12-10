@@ -10,7 +10,10 @@ from core import pricing
 from core.filters import compute_filter_hash
 from core.store import add_ai_result
 from tasks import managed_boards as managed_task
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 from tests.factories import board_config, user_id_for_subject
+from tests.factories import f as f
 from tests.managed_board_support import allow_managed_board_runs, bootstrapped_board_and_job
 
 

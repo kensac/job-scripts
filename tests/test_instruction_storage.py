@@ -1,6 +1,8 @@
 from api import db
 from core import store
 from core.query_instructions import hydrate
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 
 
 def test_identical_instructions_share_storage_without_changing_verdict_identity():

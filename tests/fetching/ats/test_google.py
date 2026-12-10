@@ -11,6 +11,7 @@ import pytest
 from api import db
 from api.ai import verdicts
 from core.fetching import ats
+from tests.factories import f as f
 from tests.fetching.ats.responses import AtsResponse
 
 JOB_ID = "81598080377332422"

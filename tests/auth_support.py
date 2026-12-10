@@ -1,7 +1,7 @@
 """Request headers for a signed-in person, as the auth proxy sends them.
 
-conftest's user_headers, other_user_headers and admin_headers fixtures build
-on these; a test that needs a third person, or one in other groups, calls
+The user_headers, other_user_headers and admin_headers fixtures in
+tests/client_support.py build on these; a test that needs a third person, or one in other groups, calls
 auth_headers directly.
 """
 

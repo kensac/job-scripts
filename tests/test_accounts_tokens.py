@@ -8,6 +8,8 @@ import hashlib
 from api import db
 from api.accounts import access_tokens, passwords, sessions
 from tests.auth_support import auth_headers
+from tests.client_support import client as client
+from tests.factories import f as f
 
 
 def _browser(client, f, groups: list[str]) -> dict[str, str]:

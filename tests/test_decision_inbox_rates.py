@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from api import db
 from tests.auth_support import auth_headers
+from tests.client_support import client as client
 from tests.decision_inbox_support import (
     attach_by_matcher,
     insert_classified_message,
@@ -9,6 +10,7 @@ from tests.decision_inbox_support import (
     queue_items,
 )
 from tests.decision_inbox_support import me as me
+from tests.factories import f as f
 
 
 def test_never_reviewed_is_one_query_and_a_review_moves_it(client, me):

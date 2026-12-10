@@ -8,6 +8,7 @@ from api.ai import batch_results
 from api.model_calls import FLEET, Payer
 from core import batch, pricing
 from tasks import runtime
+from tests.factories import f as f
 
 MODEL = "gpt-5-mini"
 

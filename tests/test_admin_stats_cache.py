@@ -6,6 +6,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from api.routers.admin import ledger_stats
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 
 
 def test_stats_are_served_from_cache_within_the_window(client, admin_headers, monkeypatch):

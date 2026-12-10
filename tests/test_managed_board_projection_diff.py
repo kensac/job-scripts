@@ -16,6 +16,8 @@ import pytest
 
 from api import db, managed_boards
 from api.db import pool
+from tests.client_support import client as client
+from tests.factories import f as f
 from tests.managed_board_support import published_board
 
 MODEL = "gpt-5.6-luna"

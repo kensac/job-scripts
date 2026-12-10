@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from api import db
 from api.mail import applications
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 from tests.factories import user_id_for_subject
 
 URL = "https://job-boards.greenhouse.io/embed/job_app?for=acme&token=1"

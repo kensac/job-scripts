@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from api import db
 from api.mail import applications
+from tests.client_support import client as client
+from tests.client_support import other_user_headers as other_user_headers
+from tests.client_support import user_headers as user_headers
 from tests.factories import make_job, user_id_for_subject
 
 

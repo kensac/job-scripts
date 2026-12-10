@@ -7,6 +7,7 @@ import pytest
 from api import db
 from api.board.person_state import write_board_row
 from tasks.mail.matching import handler as task
+from tests.factories import f as f
 from tests.mail_match_support import insert_application, insert_event, insert_message
 
 

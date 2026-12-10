@@ -6,6 +6,7 @@ import pytest
 
 from api import db, instance, mail
 from tasks import digests
+from tests.factories import f as f
 
 
 @pytest.mark.asyncio

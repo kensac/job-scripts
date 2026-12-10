@@ -3,13 +3,14 @@
 Each takes only the fields a caller cares about, defaults the rest, and
 returns the new row's id (or the value tests key on, such as a url or a
 filter's prompt_hash). A schema change then touches one builder rather than
-every test. Tests reach them through conftest's `f` fixture.
+every test. Tests reach them through the `f` fixture at the end of this file,
+which a test module imports (`from tests.factories import f as f`).
 
 Nothing here mocks anything: they write to the real database the suite runs
 against, because the behaviour under test is mostly SQL. Answers and batch
 results go through the production writers where one exists, so a test
 reads the shape production stores. A few readers (answer_pointers,
-ledger_input, receipt_response) return stored rows the way production reads
+receipt_response) return stored rows the way production reads
 them back, for a test to assert on.
 
 Generated names and urls come from one counter for the whole session, so a
@@ -20,7 +21,10 @@ test that depends on a value derived from a url must name its own urls
 from __future__ import annotations
 
 import itertools
+import sys
 from typing import Any
+
+import pytest
 
 from api import db
 
@@ -468,16 +472,6 @@ def make_batch_result(
     )
 
 
-def ledger_input(row_id: int) -> str | None:
-    """A ledger row's input as the admin ledger shows it: ledger_rows rebuilds
-    it in SQL, which reads NULL for page text held in object storage, so the
-    ledger fills those from the resolved text (query_ledger.query_records)."""
-    from api.routers.admin.query_ledger import query_records
-
-    [record] = query_records("id = %s", (row_id,))
-    return record.input_content
-
-
 def receipt_response(task_id: int) -> dict:
     """The one receipt of `task_id`, its response resolved."""
     from api.ai import batch_results
@@ -486,3 +480,10 @@ def receipt_response(task_id: int) -> dict:
         db.query("SELECT * FROM batch_result_receipts WHERE task_id = %s", (task_id,))
     )
     return row["response"]
+
+
+@pytest.fixture
+def f():
+    """The row builders, as a fixture so a test reads `f.make_ready_job(...)`
+    and does not need an import line per helper."""
+    return sys.modules[__name__]

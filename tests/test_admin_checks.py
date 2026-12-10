@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from api import db
 from core.store import Page
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 from tests.factories import user_id_for_subject
 
 

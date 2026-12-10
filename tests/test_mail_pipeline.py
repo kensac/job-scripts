@@ -13,6 +13,7 @@ import datetime
 from api import db
 from api.mail import pipeline as mail_pipeline
 from tests import mail_log
+from tests.factories import f as f
 
 
 def _app(user_id: int, **kw) -> int:

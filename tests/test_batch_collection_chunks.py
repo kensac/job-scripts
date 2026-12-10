@@ -36,6 +36,7 @@ from core.batch import BatchResult, structured_response_spec
 from tasks.filtering import execution as filter_execution
 from tasks.runtime import batching
 from tests.database_reset import reset_to_empty
+from tests.factories import f as f
 
 SNAPSHOT = filter_execution.FilterSnapshot("chunked", "prompt", "filter", "chunk-hash")
 MODEL = "gpt-5-nano"

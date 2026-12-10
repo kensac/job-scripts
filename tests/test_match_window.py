@@ -11,6 +11,7 @@ import datetime
 
 from api import db
 from api.mail import match as mail_match
+from tests.factories import f as f
 
 
 def _app(uid: int, company: str, provenance: str, applied_at: datetime.datetime) -> int:

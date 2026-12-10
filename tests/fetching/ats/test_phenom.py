@@ -10,6 +10,7 @@ import pytest
 from api import db
 from api.ai import verdicts
 from core.fetching import ats
+from tests.factories import f as f
 from tests.fetching.ats.responses import AtsResponse
 
 MERCK_LISTING = "https://jobs.merck.com/us/en/search-results"

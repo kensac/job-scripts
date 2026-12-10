@@ -12,6 +12,7 @@ import re
 import pytest
 
 from core import catalog
+from tests.factories import f as f
 
 _SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 _OWNERS = {

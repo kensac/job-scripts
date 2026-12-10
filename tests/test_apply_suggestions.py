@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from api import db
 from tests.apply_support import ada_profile, owner_config
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 
 
 def _save_profile_with_ethnicity(client, user_headers) -> None:

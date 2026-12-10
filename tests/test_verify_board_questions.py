@@ -19,6 +19,7 @@ from core.store import decided_custom_urls
 from tasks import verify
 from tasks.verification import new_postings
 from tests.config_support import write_config
+from tests.factories import f as f
 from tests.factories import make_batch_result
 from tests.verification_support import BOARD_PROMPT, published_board_for_source
 from tests.verification_support import submitted as submitted

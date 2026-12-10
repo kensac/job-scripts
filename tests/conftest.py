@@ -4,7 +4,13 @@ At import, before any test module loads: pick and validate a disposable
 database, set DATABASE_URL, claim the database for this process, and migrate
 it. Then the autouse fixtures give each test an empty database (or the corpus,
 for corpus-marked tests), in-memory object storage, and no network or browser.
-Row builders live in tests/factories.py, reached through the `f` fixture.
+
+Every test depends on what this file imports, so it imports only what every
+test needs. A fixture that needs more lives beside what it provides, and a
+test module imports it by name (`from tests.client_support import client as
+client`): the API client and signed-in headers in tests/client_support.py,
+the row builders' `f` in tests/factories.py, the generated corpus in
+tests/corpus.py. A test that does not use the app then does not import it.
 """
 
 from __future__ import annotations
@@ -172,7 +178,6 @@ def pytest_collection_modifyitems(config, items) -> None:
     items[:] = [item for item in items if not item.get_closest_marker("corpus")] + corpus
 
 
-from tests.auth_support import auth_headers  # noqa: E402
 from tests.config_support import write_config  # noqa: E402
 from tests.database_reset import reset_to_empty  # noqa: E402
 
@@ -256,76 +261,23 @@ def _clean_db(request):
     """Prepare the database population selected by each test marker.
 
     Unmarked tests start empty. Corpus tests share generated data and rebuild
-    it after an unmarked reset.
+    it after an unmarked reset, through tests.corpus.built_corpus, which each
+    corpus test module imports so that only those modules depend on the
+    generator.
     """
     if request.node.get_closest_marker("corpus"):
-        from tests import corpus
-
-        if not corpus.is_present():
-            corpus.build()
+        try:
+            request.getfixturevalue("built_corpus")
+        except pytest.FixtureLookupError:
+            pytest.fail(
+                "A corpus test imports the corpus it reads: "
+                "from tests.corpus import built_corpus as built_corpus"
+            )
         yield
         return
 
     reset_to_empty()
     yield
-
-
-@pytest.fixture
-def client(request):
-    """The API, with the board's membership recomputed before any board or
-    per-object read. In production a worker recomputes a person's board
-    within a minute of a preference write and every board_refresh_minutes;
-    the tests assert what the predicate admits, not the worker's timing, so
-    the read itself triggers the recompute. A test that is ABOUT the timing
-    opts out with the no_board_recompute marker."""
-    from fastapi.testclient import TestClient
-
-    from api.app import app
-    from api.board import visibility
-
-    tc = TestClient(app)
-    if request.node.get_closest_marker("no_board_recompute"):
-        return tc
-    original = tc.request
-
-    def recomputing(method, url, *args, **kwargs):
-        headers = kwargs.get("headers") or {}
-        path = str(url)
-        sub = headers.get("X-User-Sub")
-        if sub and path.startswith(("/v1/user/jobs", "/v1/requirements", "/v1/jobs/")):
-            row = db.query_one("SELECT id FROM users WHERE sub = %s", (sub,))
-            if row:
-                visibility.recompute(row["id"])
-        return original(method, url, *args, **kwargs)
-
-    tc.request = recomputing  # type: ignore[method-assign]
-    return tc
-
-
-def _signed_in(client, sub: str, email: str, groups: list[str]) -> dict[str, str]:
-    """Headers for a person whose user row the bootstrap route has created."""
-    headers = auth_headers(sub, email, groups)
-    resp = client.post("/v1/users/bootstrap", headers=headers)
-    assert resp.status_code == 200, resp.text
-    return headers
-
-
-@pytest.fixture
-def user_headers(client) -> dict:
-    return _signed_in(client, "test-user", "user@example.com", ["internal-testers"])
-
-
-@pytest.fixture
-def other_user_headers(client) -> dict:
-    """A second, unrelated signed-in user. Every object-level authorization
-    test needs one, and the suite had none - which is why four cross-user
-    holes sat open behind fully-correct route-level gating."""
-    return _signed_in(client, "test-user-2", "user2@example.com", ["internal-testers"])
-
-
-@pytest.fixture
-def admin_headers(client) -> dict:
-    return _signed_in(client, "test-admin", "admin@example.com", ["jobtracker-admins"])
 
 
 @pytest.fixture
@@ -335,15 +287,6 @@ def openai_key(monkeypatch):
     sweep without one is a test of an instance that cannot run it
     (tests/test_task_model_keys.py)."""
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-
-
-@pytest.fixture
-def f():
-    """The row builders, as a fixture so a test reads `f.make_ready_job(...)`
-    and does not need an import line per helper."""
-    from tests import factories
-
-    return factories
 
 
 @pytest.fixture
@@ -364,15 +307,3 @@ def set_config():
     """Write one app_config row for this test. The per-test reset reseeds the
     defaults, so nothing needs putting back."""
     return write_config
-
-
-@pytest.fixture
-def embeddings_on(monkeypatch):
-    """Postings can be embedded: the endpoint's model is `m`, served at a url,
-    and a live worker claims every kind. Returns the model's name."""
-    from api import db, embedding_settings
-
-    write_config("embedding_endpoint", {"url": "http://emb.test/v1", "model": "m"})
-    monkeypatch.setattr(embedding_settings, "_url_read", None)
-    db.execute("INSERT INTO worker_status (name, last_seen) VALUES ('embedder', now())")
-    return "m"

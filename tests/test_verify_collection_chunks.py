@@ -24,6 +24,7 @@ from tasks.runtime import batching
 from tasks.verification import new_postings
 from tests.config_support import write_config
 from tests.database_reset import reset_to_empty
+from tests.factories import f as f
 from tests.factories import make_batch_result
 from tests.test_batch_collection_chunks import LatencyProxy, _through
 from tests.verification_support import published_board_for_source

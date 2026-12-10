@@ -6,6 +6,7 @@ from api.board import visibility
 from core import batch
 from core.batch import BatchSpec
 from tasks import application, runtime
+from tests.factories import f as f
 from tests.resume_support import seed_text_resume
 
 

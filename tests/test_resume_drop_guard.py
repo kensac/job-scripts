@@ -13,6 +13,7 @@ from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
 from api import db
+from tests.factories import f as f
 
 _PATH = (
     Path(__file__).parents[1]

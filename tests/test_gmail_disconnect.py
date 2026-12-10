@@ -6,6 +6,9 @@ import pytest
 import requests
 
 from api import db, oauth
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import other_user_headers as other_user_headers
 from tests.factories import user_id_for_subject
 from tests.gmail_support import allow_gmail_connection_for_groups, connect_gmail_account
 from tests.gmail_support import google as google

@@ -8,6 +8,9 @@ import tomllib
 from api import db
 from api.routers.source_management import starter_catalog
 from core.fetching import boards
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 
 
 def test_catalog_file_is_well_formed():

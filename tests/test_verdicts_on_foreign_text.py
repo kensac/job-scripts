@@ -10,6 +10,7 @@ from api import db
 from api.ai import verdicts
 from core import latest_posting_checks, page_fetches, verdict_reads
 from tasks import page_text_judging
+from tests.factories import f as f
 from tests.factories import make_task
 from tests.payload_store_support import objects as objects
 

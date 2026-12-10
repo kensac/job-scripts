@@ -14,6 +14,7 @@ from api.ai import verdicts
 from core.fetching import boards, client, redirects
 from core.fetching.posting import JobPosting
 from tasks import ingest
+from tests.factories import f as f
 
 REAL = "https://job-boards.greenhouse.io/acme/jobs/123"
 

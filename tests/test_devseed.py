@@ -15,6 +15,7 @@ import pytest
 
 from api import db
 from api.devseed import DEV_SUB, seed
+from tests.client_support import client as client
 from tests.factories import user_id_for_subject
 
 

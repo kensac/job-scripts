@@ -12,6 +12,7 @@ from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
 from api import db, source_selection
+from tests.factories import f as f
 
 _PATH = (
     Path(__file__).parents[1] / "alembic" / "versions" / "c3e8a1f05d72_follow_fully_held_bundles.py"

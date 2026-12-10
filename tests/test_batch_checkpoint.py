@@ -5,6 +5,7 @@ from core.batch import BatchResult
 from tasks import runtime
 from tasks.filtering import personal_runs as filters
 from tasks.runtime import batching
+from tests.factories import f as f
 from tests.factories import filter_config
 
 

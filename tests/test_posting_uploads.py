@@ -6,6 +6,7 @@ from __future__ import annotations
 from api import db
 from core import catalog
 from core.fetching.posting import JobPosting
+from tests.factories import f as f
 
 
 def _uploads() -> dict[int, tuple[int, str]]:

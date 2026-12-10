@@ -10,6 +10,7 @@ from api import db, health, hosts, worker
 from tasks import ingest
 from tasks.runtime import Deferred
 from tests.config_support import write_config
+from tests.factories import f as f
 
 ELSEWHERE = "elsewhere"
 

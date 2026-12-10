@@ -17,6 +17,9 @@ from core.fetching import forms
 from tasks import application as drafts
 from tests.application_support import GREENHOUSE, use_owner_config
 from tests.application_support import board_job_for as _row_for
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+from tests.factories import f as f
 from tests.factories import user_id_for_subject
 from tests.resume_support import create_text_resume
 

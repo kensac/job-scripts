@@ -16,6 +16,7 @@ from api import budget, db
 from api.model_calls import Payer
 from core.batch import BatchResult, BatchSpec
 from core.batch.transport import emit_submitted
+from tests.factories import f as f
 
 pytestmark = pytest.mark.usefixtures("openai_key")
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from api import db
 from api.board import visibility
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 from tests.factories import subscribe, user_id_for_subject
 from tests.job_board_support import insert_job, pass_closed_check
 
