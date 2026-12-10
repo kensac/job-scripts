@@ -26,6 +26,7 @@ from core.fallback import (
     next_choice,
 )
 from core.shapes import COMP_TASK, VERIFY_TASK
+from tasks.runtime import batching
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 
@@ -312,8 +313,6 @@ def _alert(provider: str) -> dict | None:
 async def test_refused_requests_resubmit_on_the_next_model_in_the_same_sweep(
     set_config, monkeypatch
 ):
-    from tasks.runtime import batching
-
     set_config("model_fallback_chains", {"comp": ["grok-4.3", "claude-haiku-5-5"]})
     set_config("weekly_spend_cap_usd", 0)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
@@ -378,8 +377,6 @@ async def test_a_managed_board_resubmits_on_a_grouped_model_and_bills_the_board(
 ):
     """Public boards stalled through the 2026-10-31 outage. A board reads its
     verdicts through answering_models, so a grouped model's answers show."""
-    from tasks.runtime import batching
-
     set_config("verdict_model_equivalence", LUNA_HAIKU)
     set_config("model_fallback_chains", {"managed_board": ["claude-sonnet-5", "claude-haiku-5-5"]})
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
@@ -428,8 +425,6 @@ async def test_a_managed_board_resubmits_on_a_grouped_model_and_bills_the_board(
 async def test_without_a_chain_a_refusal_still_fails_with_its_reason_and_raises_the_alert(
     monkeypatch,
 ):
-    from tasks.runtime import batching
-
     monkeypatch.setattr(batching, "has_batch_work", lambda _task_id: False)
     monkeypatch.setattr(batching, "snapshot_specs", lambda _task_id, specs: specs)
 
@@ -469,8 +464,6 @@ def test_an_exhausted_provider_is_tried_again_after_one_scheduler_cycle(set_conf
 
 
 def test_accepted_batches_whose_requests_were_refused_mark_the_provider():
-    from tasks.runtime import batching
-
     refused = batch.BatchResult("u1", error="400: Billing hard limit has been reached")
     refused.model = "gpt-6-luna"
     other = batch.BatchResult("u2", error="400: reasoning.effort minimal is not supported")

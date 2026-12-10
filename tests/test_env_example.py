@@ -14,6 +14,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from tests.test_compose_settings import COMPOSE_OWN, compose_reads
+
 ROOT = Path(__file__).resolve().parents[1]
 
 READS = re.compile(
@@ -68,7 +70,5 @@ def test_every_variable_the_code_reads_is_listed():
 
 
 def test_every_listed_variable_is_read():
-    from tests.test_compose_settings import COMPOSE_OWN, compose_reads
-
     unread = _listed() - _read() - _web_read() - READ_ELSEWHERE - compose_reads() - COMPOSE_OWN
     assert unread == set()

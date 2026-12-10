@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import datetime
 
-from api import db, queue, time_zone
+from api import db, queue, time_zone, worker
+from api.board import visibility
 from tests.config_support import write_config
 from tests.factories import f as f
 
@@ -41,8 +42,6 @@ def test_a_source_still_queued_from_the_last_cycle_is_not_queued_again(monkeypat
     to grow by one task per source per hour. A pending ingest is the whole
     of what the next cycle would add; a running one is not, because its
     successor is claimed the moment it finishes."""
-    from api import worker
-
     f.make_source("queued")
     f.make_source("in_flight")
     f.make_source("idle")
@@ -69,8 +68,6 @@ def test_a_daily_source_is_pulled_once_a_day_and_a_failure_counts_too(f):
     successful or in-flight pull is younger than the interval. A failed pull
     counts as well: retried every cycle, a board answering 404 was pulled 24
     times a day (tests/test_ingest_backoff.py has the run that backs off)."""
-    from api import worker
-
     for name in ("done_recently", "done_long_ago", "failed_recently", "running_now"):
         f.make_source(name)
         f.pull_every(name, 24)
@@ -106,8 +103,6 @@ def test_a_daily_source_is_pulled_at_the_configured_hour_not_a_day_after_its_las
     today's hour is due at that hour even though less than a day has passed;
     one pulled since is not. Whole-day intervals count back from the hour;
     other intervals keep the age check."""
-    from api import worker
-
     _anchor_hours_ago(5)
     for name, interval, status, hours_ago in (
         ("daily_before_hour", 24, "done", 7),
@@ -166,8 +161,6 @@ def test_the_daily_anchor_follows_the_instance_time_zone(f):
 def test_requirements_extraction_runs_only_when_switched_on(f):
     """Its one consumer is the market table and the deployed arm measured
     poorly, so the sweep is off until someone turns it on in config."""
-    from api import worker
-
     worker.schedule_ingest_cycle()
     kinds = {r["kind"] for r in db.query("SELECT DISTINCT kind FROM tasks")}
     assert "extract_comp" in kinds and "extract_requirements" not in kinds
@@ -177,8 +170,6 @@ def test_requirements_extraction_runs_only_when_switched_on(f):
 
 
 def test_mail_matching_is_scheduled_only_after_a_change(f):
-    from api import worker
-
     def queued() -> int:
         row = db.query_one(
             "SELECT count(*) AS n FROM tasks WHERE kind = 'match_mail' AND status = 'pending'"
@@ -208,8 +199,6 @@ def test_mail_matching_is_scheduled_only_after_a_change(f):
 
 
 def test_mail_classification_is_not_scheduled_when_switched_off(f):
-    from api import worker
-
     db.execute("UPDATE app_config SET value = 'false' WHERE key = 'mail_classification_enabled'")
     worker.schedule_ingest_cycle()
     assert not db.query_one("SELECT 1 FROM tasks WHERE kind = 'classify_mail'")
@@ -221,8 +210,6 @@ def test_a_board_is_recomputed_only_for_someone_who_can_have_one(f):
     825 full recomputes in a day for zero rows, 60 percent of the real
     person's. A person is worth a recompute when the predicate can admit
     anything for them: a subscription, an acted-on row, or an upload."""
-    from api import worker
-
     subscribed = f.make_user(sub="subscribed")
     uploader = f.make_user(sub="uploader")
     bare = f.make_user(sub="bare")
@@ -244,9 +231,6 @@ def test_a_person_with_a_recompute_still_queued_gets_no_second_one(f):
     fell behind grew by one recompute per person per bucket: 66 were pending
     for three people on 2026-10-10. A running one does not block, because it
     may have read the board before what changed."""
-    from api import worker
-    from api.board import visibility
-
     f.make_source("s1")
     queued = f.make_user(sub="queued")
     running = f.make_user(sub="running")

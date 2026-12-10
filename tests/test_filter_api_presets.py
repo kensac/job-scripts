@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from api import db
+from core.filters import build_custom_instructions, compute_filter_hash, compute_prompt_hash
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -76,8 +77,6 @@ def test_adopt_preset_creates_user_filter(client, admin_headers, user_headers):
 
 
 def _preset(name: str, prompt: str) -> int:
-    from api import db
-
     row = db.query_one(
         "INSERT INTO filter_presets (name, description, prompt, on_ambiguous, active) "
         "VALUES (%s, 'd', %s, 'keep', TRUE) RETURNING id",
@@ -92,8 +91,6 @@ def test_preset_coverage_says_what_it_would_show_before_spending_anything(client
     prompt_hash is computed from the prompt and on_ambiguous alone. Nothing
     user-specific. That is what lets someone with no API key see a real board
     on day one instead of 7,397 undifferentiated postings."""
-    from core.filters import build_custom_instructions, compute_prompt_hash
-
     preset_id = _preset("cached", "backend roles only")
     phash = compute_prompt_hash(build_custom_instructions("backend roles only", "keep"))
     _, shown = f.make_ready_job(source="s")
@@ -127,8 +124,6 @@ def test_an_uncovered_preset_reports_zero_rather_than_looking_ready(client, user
 def test_coverage_counts_only_postings_that_clear_both_gates(client, user_headers, f):
     """A posting the closed check rejected is not eligible for anyone, so it
     must not inflate what a preset promises."""
-    from core.filters import build_custom_instructions, compute_prompt_hash
-
     preset_id = _preset("gated", "anything")
     phash = compute_prompt_hash(build_custom_instructions("anything", "keep"))
     _, live = f.make_ready_job(source="s", closed="passed", clearance="passed")
@@ -146,8 +141,6 @@ def test_coverage_holds_postings_to_the_clearance_gate_only_where_it_applies(
     client, user_headers, f, set_config
 ):
     """Off, a restricted posting is shown on boards, so it is eligible too."""
-    from core.filters import build_custom_instructions, compute_prompt_hash
-
     preset_id = _preset("restricted", "restricted roles")
     phash = compute_prompt_hash(build_custom_instructions("restricted roles", "keep"))
     _, live = f.make_ready_job(source="s")
@@ -167,8 +160,6 @@ def test_coverage_holds_postings_to_the_clearance_gate_only_where_it_applies(
 
 
 def test_coverage_reads_the_latest_custom_verdict(client, user_headers, f):
-    from core.filters import build_custom_instructions, compute_prompt_hash
-
     preset_id = _preset("revised", "changed mind")
     phash = compute_prompt_hash(build_custom_instructions("changed mind", "keep"))
     _, url = f.make_ready_job(source="s")
@@ -184,8 +175,6 @@ def test_coverage_reads_the_latest_custom_verdict(client, user_headers, f):
 def test_preset_coverage_counts_judged_postings_among_the_eligible(
     client, admin_headers, user_headers, f
 ):
-    from core.filters import compute_filter_hash
-
     preset = client.post(
         "/v1/admin/filter-presets",
         json={"name": "Covered", "prompt": "covered prompt"},

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from api import ai, budget, model_choice
 from tests.application_support import _available_owner_key as _available_owner_key
 from tests.application_support import board_job_for
 from tests.client_support import client as client
@@ -13,8 +14,6 @@ class TestRefining:
     def test_one_turn_rewrites_from_the_draft_and_keeps_the_exchange(
         self, client, user_headers, f, monkeypatch
     ):
-        from api import ai, budget, model_choice
-
         uid = user_id_for_subject("test-user")
         job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/4")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
@@ -69,8 +68,6 @@ class TestRefining:
         assert "<earlier_request>make it shorter</earlier_request>" in seen["input"]
 
     def test_refining_without_a_key_is_a_402_not_a_500(self, client, user_headers, f, monkeypatch):
-        from api import budget
-
         uid = user_id_for_subject("test-user")
         job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/5")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)

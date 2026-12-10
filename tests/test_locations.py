@@ -9,6 +9,7 @@ import pytest
 
 from api import db
 from tasks.derivations import locations
+from tests import factories
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -330,8 +331,6 @@ def test_an_untouched_board_row_obeys_the_verdicts_too(client, user_headers):
     filter that later rejected a posting could not remove the row the
     earlier pass had materialised: 614 such rows on 2026-09-07, one of
     them a founding-engineer role luna had just called lead-level."""
-    from tests import factories
-
     uid = user_id_for_subject("test-user")
     kept = insert_job("src-ver", "https://x.test/ver1", locations=["Austin, TX"])
     rejected = insert_job("src-ver", "https://x.test/ver2", locations=["Austin, TX"])

@@ -49,8 +49,6 @@ def test_a_selection_cancels_everything_that_matches_not_one_page_of_it(client, 
     """Select-all on the queue used to cancel the 200 ids the page held and
     say nothing about the rest. A selection by kind, source or status is one
     write over whatever matches, intersected with ids when both are given."""
-    from api import db
-
     ingest = [f.make_task("ingest_source", {"source": "acme"}) for _ in range(3)]
     other_source = f.make_task("ingest_source", {"source": "other"})
     verify = f.make_task("verify_new", {})

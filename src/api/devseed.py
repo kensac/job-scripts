@@ -37,6 +37,7 @@ from api import applications, db, identity, source_selection
 from api.mail import events as mail_events
 from api.mail import match as mail_match
 from core.disposable_db import require_disposable_name
+from core.filters import build_custom_instructions, compute_prompt_hash
 
 DEV_SUB = "dev-user"
 DEV_EMAIL = "dev@example.test"
@@ -148,8 +149,6 @@ def seed() -> dict[str, int]:
 
     # Two filters sharing one prompt_hash, because the real corpus has exactly
     # that and a row-per-name double counts the same decisions.
-    from core.filters import build_custom_instructions, compute_prompt_hash
-
     shared = compute_prompt_hash(build_custom_instructions("pay over 200k", "keep"))
     for name, enabled in (("default", True), ("general", False)):
         db.execute(

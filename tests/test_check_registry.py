@@ -14,7 +14,13 @@ import inspect
 import pytest
 from pydantic import BaseModel, Field
 
-from api import db
+from api import ai, db
+from api.ai import verdicts
+from api.analytics.queries import _VERDICT_CHECKS
+from api.health import sources as health_sources
+from api.orm import AiQuery, Base
+from core import checks
+from core.checks import CLOSED, POSTING_CHECK_NAMES, JobClosedResponse, JobClosedVerdict
 from core.store import Page
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -32,8 +38,6 @@ class HiringManagerNamedResponse(BaseModel):
 def registered_check(monkeypatch):
     """A check that exists only for the duration of one test, added the way a
     real one would be: an entry, and nothing else."""
-    from core import checks
-
     spec = checks.PostingCheck(
         name="names_manager",
         instructions="Say whether the posting names a hiring manager.",
@@ -45,9 +49,6 @@ def registered_check(monkeypatch):
 
 
 def _stub_model(monkeypatch, spec):
-    from api import ai
-    from api.ai import verdicts
-
     monkeypatch.setattr("core.routing.server_key", lambda provider: "sk-test")
 
     async def fake_refresh(url, **kw):
@@ -143,8 +144,6 @@ def test_the_job_route_refuses_a_bad_check_before_fetching(
 ):
     """A check that names nothing is refused before the posting is fetched.
     A malformed filter id raised a 500 after the fetch had already run."""
-    from api.ai import verdicts
-
     fetched: list[str] = []
 
     async def fake_refresh(url, **kw):
@@ -171,8 +170,6 @@ def test_the_terse_schema_is_the_entry_s_own(registered_check):
     """A check with no cheaper form answers with its full schema either way,
     and one that has a cheaper form only uses it when the reason is not asked
     for. Each caller used to decide this for itself."""
-    from core.checks import CLOSED, JobClosedResponse, JobClosedVerdict
-
     assert CLOSED.model_for(with_reason=True) is JobClosedResponse
     assert CLOSED.model_for(with_reason=False) is JobClosedVerdict
     assert registered_check.terse_model is None
@@ -191,9 +188,6 @@ def test_the_verdict_index_covers_exactly_the_registered_checks():
     new check.
     """
     import re
-
-    from api.orm import AiQuery, Base
-    from core.checks import POSTING_CHECK_NAMES
 
     index = next(
         ix
@@ -217,10 +211,6 @@ def test_the_set_of_posting_checks_has_one_definition():
     than spelling the names. A spelled list is one a new check does not join,
     and the failure is silent: the check runs, and the reader ignores it.
     """
-    from api.analytics.queries import _VERDICT_CHECKS
-    from api.health import sources as health_sources
-    from core.checks import POSTING_CHECK_NAMES
-
     assert _VERDICT_CHECKS is POSTING_CHECK_NAMES
     # The first-verdict comparison binds the set into its query rather than
     # spelling it, so it covers a new check the day the check is registered.

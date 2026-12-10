@@ -5,6 +5,7 @@ lists cut and counted rather than rendered whole."""
 from __future__ import annotations
 
 from api import db
+from core.store import add_ai_result
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -122,8 +123,6 @@ def test_the_queue_cuts_to_one_board_and_the_requests_badge_counts_everything(
 
 
 def test_a_batch_drill_down_is_paged(client, admin_headers):
-    from core.store import add_ai_result
-
     db.execute(
         "INSERT INTO ai_batches (provider_batch_id, purpose, model, requests) "
         "VALUES ('batch_x', 'verify', 'gpt-5-nano', 5)"

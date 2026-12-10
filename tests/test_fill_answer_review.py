@@ -1,4 +1,5 @@
-from api import db
+from api import ai, db
+from api.apply import fill_answers
 from tests.apply_support import owner_config
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
@@ -51,8 +52,6 @@ def test_fill_review_is_owned_and_submitted_fills_are_immutable(
 
 
 def test_newer_edit_and_submission_fence_late_results(client, user_headers):
-    from api.apply import fill_answers
-
     fill_id = _fill(client, user_headers)
     user_id = user_id_for_subject("test-user")
     token, _ = fill_answers.reserve(user_id, fill_id, ["why"], None)
@@ -101,9 +100,6 @@ def test_resume_open_keeps_saved_feedback_but_not_a_submitted_fill(client, user_
 def test_refinement_uses_saved_feedback_and_bills_a_superseded_result(
     client, user_headers, monkeypatch
 ):
-    from api import ai
-    from api.apply import fill_answers
-
     fill_id = _fill(client, user_headers)
     user_id = user_id_for_subject("test-user")
     fill_answers.edit(user_id, fill_id, "why", 0, "Draft", "Use the backend project")

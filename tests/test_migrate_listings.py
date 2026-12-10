@@ -10,6 +10,7 @@ import pytest
 from api import db
 from core.payloads import listings
 from core.payloads.listings import COLUMNS, migrate, resolve
+from core.pool import DATABASE_URL
 from tests.factories import f as f
 from tests.listings_support import LISTED, LONG_RAW, LONG_TEXT, ingest_listed
 from tests.payload_store_support import memory
@@ -125,8 +126,6 @@ def test_a_row_locked_by_a_pull_is_skipped_rather_than_waited_for(inline):
     """The upsert locks in the order the board listed; waiting on it could
     deadlock, and the pull is about to rewrite the row anyway."""
     import psycopg
-
-    from core.pool import DATABASE_URL
 
     with psycopg.connect(DATABASE_URL) as holder:
         holder.execute("SELECT 1 FROM listings WHERE url = %s FOR UPDATE", (TEXTED[2].url,))

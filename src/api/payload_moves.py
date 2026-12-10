@@ -32,6 +32,7 @@ import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 
+from api import db
 from core.payloads import backends, stores
 from core.payloads.backends import MAX_CONNECTIONS, Objects
 from core.payloads.objects import (
@@ -41,6 +42,7 @@ from core.payloads.objects import (
     canonical_bytes,
     is_compressed,
 )
+from core.pool import pool
 
 logger = logging.getLogger(__name__)
 
@@ -104,8 +106,6 @@ def running_workers() -> list[str]:
     """Workers that reported in the last two heartbeats (api.worker reports
     every HEARTBEAT_SECONDS, 60 s), so one that may still write payloads.
     The api reports nowhere, so stopping it is on the person running this."""
-    from api import db
-
     rows = db.query(
         "SELECT name FROM worker_status WHERE last_seen > now() - interval '2 minutes' "
         "ORDER BY name"
@@ -143,7 +143,6 @@ def main() -> int:
     )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    from core.pool import pool
 
     try:
         directory, bucket = backends.directory_from_env(), backends.s3_from_env()

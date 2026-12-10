@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 
 from api import db
+from api.ai import verdicts
 from core import page_fetches, store
 from tasks import page_text_judging
 from tests.factories import f as f
@@ -136,8 +137,6 @@ def test_a_boards_record_in_a_shared_group_is_left_alone(f, objects):
 
 
 def test_a_rejected_fetch_counts_toward_the_fetch_streak(f, objects):
-    from api.ai import verdicts
-
     f.make_job(url="https://jobs.test/a", title="Paralegal")
     url = "https://jobs.test/b"
     f.make_job(url=url, title="Software Engineer - Austin")

@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 
 from core.fetching.boards import formats
+from core.fetching.boards.rippling import rippling_board_on_page
 
 # (stored URL, format, listings URL, slug). The stored URLs are the shapes the
 # switched-off sources held, one or more per format.
@@ -317,8 +318,6 @@ def test_eightfolds_own_app_host_is_not_the_tenants():
 
 
 def test_a_rippling_embed_names_its_board_in_its_container():
-    from core.fetching.boards.rippling import rippling_board_on_page
-
     # Avicado's careers page, 2026-11-28.
     page = (
         '<div id="rr-job-board" data-job-board-id="avicado-join-our-team"></div>\n'

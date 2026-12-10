@@ -11,15 +11,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import db, fetching
+from api import db, fetching, worker
 from api.ai import verdicts
 from api.health.sources import _detect_sources
+from api.posting_path.catalog import _content_step
 from core import env, page_fetches
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED
 from core.fetching.boards import formats, rendered
 from core.fetching.posting import JobPosting
 from core.fetching.scrape import BrowserOff, require_browser
+from tasks import ingest
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -171,8 +173,6 @@ def test_needing_the_browser_spends_none_of_the_hosts_allowance():
 
 
 def test_the_posting_path_says_it_waits_for_the_browser(f):
-    from api.posting_path.catalog import _content_step
-
     url = "https://b.test/path-needs-browser"
     _fetches(url, page_fetches.NEEDS_BROWSER, 1)
     step = _content_step({"url": url})
@@ -182,8 +182,6 @@ def test_the_posting_path_says_it_waits_for_the_browser(f):
 def test_ingest_counts_a_page_left_for_the_browser_apart_from_a_failure(
     browser_off, static, monkeypatch, f
 ):
-    from tasks import ingest
-
     f.make_source("acme")
     posting = JobPosting(
         company="Acme",
@@ -275,8 +273,6 @@ def test_both_source_lists_say_which_boards_only_the_browser_reads(
 
 
 def test_a_worker_reports_whether_it_runs_the_browser(browser_off):
-    from api import worker
-
     worker._report_worker_status()
     row = db.query_one(
         "SELECT browser, browser_release, release FROM worker_status WHERE name = %s",

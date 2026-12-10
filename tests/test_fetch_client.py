@@ -11,6 +11,7 @@ import pytest
 from urllib3.util.retry import Retry
 
 from core.fetching import client
+from core.fetching.ats.workday import Workday
 from core.fetching.boards import formats
 
 
@@ -96,8 +97,6 @@ def test_the_stdlib_post_hands_a_refusal_back_as_a_response(monkeypatch):
 
     import requests
 
-    from core.fetching import client
-
     headers = email.message.Message()
     headers["Retry-After"] = "60"
 
@@ -129,8 +128,6 @@ class _Reply(io.BytesIO):
 def test_a_workday_posting_read_goes_through_the_standard_library(monkeypatch):
     """The session got 429 for every Workday tenant from the fleet on
     2026-11-21 while urllib from the same address got 200."""
-    from core.fetching import client
-    from core.fetching.ats.workday import Workday
 
     def answer(request, timeout):
         assert request.get_method() == "GET" and request.data is None

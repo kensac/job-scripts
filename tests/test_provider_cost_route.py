@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from api.health import detectors
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -140,8 +141,6 @@ def test_prepaid_balance_is_labelled_derived(client, admin_headers, set_config):
 def test_health_alerts_on_spend_limit_headroom(monkeypatch):
     from decimal import Decimal
 
-    from api.health import detectors
-
     limit = {
         "status": "available",
         "reason": None,
@@ -158,8 +157,6 @@ def test_health_alerts_on_spend_limit_headroom(monkeypatch):
 
 
 def test_unreadable_billing_is_a_detector_failure_not_all_clear(monkeypatch):
-    from api.health import detectors
-
     monkeypatch.setattr(
         "api.spend.balance.read",
         lambda provider, granted_on: _raw(

@@ -8,6 +8,7 @@ import requests
 
 from api import db, hosts, worker
 from api.health.fleet import _detect_fleet
+from core.fetching.boards import formats
 from tasks import ingest
 from tasks.runtime import Deferred
 from tests.config_support import write_config
@@ -50,8 +51,6 @@ def _forbidden(monkeypatch) -> None:
 
     def refuse(url, company, **_):
         raise requests.HTTPError("403 Client Error: Forbidden", response=resp)
-
-    from core.fetching.boards import formats
 
     monkeypatch.setattr(formats, "fetch_listings", refuse)
 

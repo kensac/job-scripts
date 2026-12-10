@@ -11,6 +11,9 @@ import requests
 
 from api import db, hosts, worker
 from api.health.fleet import _detect_fleet
+from core.fetching.boards import formats
+from core.fetching.hosts import pace_key
+from core.pool import pool
 from tasks import ingest
 from tasks.runtime import Deferred
 from tests.client_support import admin_headers as admin_headers
@@ -55,8 +58,6 @@ def _hold_ends(host, egress):
 
 
 def test_a_platform_is_one_pace_key_whichever_host_it_serves_from():
-    from core.fetching.hosts import pace_key
-
     boeing = "https://boeing.wd1.myworkdayjobs.com/wday/cxs/boeing/jobs"
     nvidia = "https://nvidia.wd5.myworkdayjobs.com/en-US/jobs/job/engineer/apply"
     northrop = "https://jobs.northropgrumman.com/api/pcsx/search?domain=ngc.com"
@@ -336,8 +337,6 @@ async def test_a_429_from_the_board_defers_the_pull_and_teaches_the_budget(monke
     def refuse(url, company, **_):
         raise requests.HTTPError("429 Client Error", response=resp)
 
-    from core.fetching.boards import formats
-
     monkeypatch.setattr(formats, "fetch_listings", refuse)
     with pytest.raises(Deferred) as excinfo:
         await ingest.handle_ingest_source(task_id, {"source": "wb"})
@@ -370,8 +369,6 @@ async def test_a_waf_challenge_is_a_refusal_not_a_failed_pull(monkeypatch, f):
 
     def challenge(url, company, **_):
         raise requests.HTTPError("405 Client Error", response=resp)
-
-    from core.fetching.boards import formats
 
     monkeypatch.setattr(formats, "fetch_listings", challenge)
     with pytest.raises(Deferred):
@@ -450,8 +447,6 @@ def test_a_take_that_waited_on_another_reads_the_slot_by_the_clock():
     backfill read one of its two pages."""
     import threading
     import time
-
-    from core.pool import pool
 
     assert hosts.take_read("gapless.test", "a") is None
     got: list[object] = []

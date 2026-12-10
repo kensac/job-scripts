@@ -13,7 +13,9 @@ import os
 
 import pytest
 
-from api import db
+from api import crypto, db
+from api.board import criteria
+from api.board.visibility import FULL
 from tests import corpus
 from tests.client_support import client as client
 from tests.corpus import built_corpus as built_corpus
@@ -169,8 +171,6 @@ def test_the_encrypted_token_paths_are_reachable():
     """The ticket left open whether user_oauth_tokens could be generated at
     all, or whether encrypted material forced those paths to stay mocked. It
     can: the row holds real ciphertext under the suite's own key."""
-    from api import crypto
-
     row = db.query_one("SELECT user_id, refresh_token_enc FROM user_oauth_tokens LIMIT 1")
     assert row is not None, "no oauth token rows in the corpus"
     assert crypto.decrypt(row["refresh_token_enc"]) == f"corpus-refresh-{row['user_id']}"
@@ -197,9 +197,6 @@ def test_a_board_query_over_real_volume_never_returns_another_users_rows():
     open behind it. The difference only shows with a second user who has data,
     and with enough of it that a missing predicate is not masked by an empty
     table."""
-    from api.board import criteria
-    from api.board.visibility import FULL
-
     users = db.query("SELECT id FROM users ORDER BY id")
     assert len(users) > 1
     for user in users:

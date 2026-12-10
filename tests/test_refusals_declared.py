@@ -15,6 +15,8 @@ import json
 import pathlib
 import re
 
+from api import problem
+
 _SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 _OPENAPI = pathlib.Path(__file__).resolve().parent.parent / "openapi.json"
 
@@ -64,8 +66,6 @@ def test_every_status_the_code_raises_is_in_the_schema():
 def test_no_refusal_set_declares_a_status_nothing_raises():
     """The other direction, because an over-declared failure is a client
     handling a case that cannot happen."""
-    from api import problem
-
     named = set()
     for value in vars(problem).values():
         if isinstance(value, dict) and all(isinstance(k, int) for k in value):

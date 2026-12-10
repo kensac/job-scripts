@@ -7,7 +7,7 @@ import asyncio
 import pytest
 import requests
 
-from api import db, queue, worker
+from api import db, queue, source_selection, worker
 from api.health.boards import _detect_boards
 from core import catalog
 from core.fetching.boards import formats
@@ -166,8 +166,6 @@ def test_a_board_that_never_listed_anything_is_surfaced_once_for_the_set(f):
 
 
 def test_a_board_that_reaches_nobody_is_surfaced(f):
-    from api import source_selection
-
     for name in ("held", "bundled", "managed", "nobody", "switched_off", "just_added"):
         f.make_source(name, active=name != "switched_off")
     db.execute(

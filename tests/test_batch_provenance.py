@@ -3,6 +3,7 @@ from decimal import Decimal
 import pytest
 
 from api import db
+from api.apply.writes import reserve_task
 from core import batch, pricing
 from core.batch import BatchResult, BatchSpec
 from tasks import application, runtime
@@ -111,7 +112,6 @@ async def test_application_collects_paid_drafts_after_resume_removed_and_auto_dr
     )
     payload = {"user_id": uid, "job_id": job_id}
     task_id = _parked(f, kind, payload, "gpt-5-mini")
-    from api.apply.writes import reserve_task
 
     reserve_task(task_id, uid, [{"job_id": job_id, "key": "why"}])
     _collector(monkeypatch, f"{job_id}|why", '{"answer":"Already paid for."}')

@@ -13,7 +13,7 @@ from api.health.evidence import (
     MIN_SAMPLES,
     _pct,
 )
-from core import page_fetches
+from core import batch, page_fetches
 from core.checks import POSTING_CHECK_NAMES
 
 logger = logging.getLogger(__name__)
@@ -453,8 +453,6 @@ def _parked_batches() -> list[dict[str, Any]]:
     # Inside it, waiting is what a batch is supposed to do; past it, the vendor
     # has broken its own promise AND poll_batches has failed to give up on it,
     # which is two things wrong at once. A Gemini batch is allowed its 48 hours.
-    from core.batch import completion_window_seconds
-
     by_kind: dict[str, dict[str, Any]] = {}
     for r in db.query(
         """
@@ -466,7 +464,8 @@ def _parked_batches() -> list[dict[str, Any]]:
     ):
         ids = list(r["ids"] or [])
         window = max(
-            (completion_window_seconds(b) for b in ids), default=completion_window_seconds()
+            (batch.completion_window_seconds(b) for b in ids),
+            default=batch.completion_window_seconds(),
         )
         secs = float(r["secs"] or 0)
         if secs <= window:
@@ -595,9 +594,7 @@ def _detect_sources() -> list[dict[str, Any]]:
     to re-observe it. That is the exact failure the loop was added for on
     2026-09-04, and it never covered these.
     """
-    from core.batch import completion_window_seconds
-
-    window = completion_window_seconds()
+    window = batch.completion_window_seconds()
     resolvers = _bypassed_resolvers()
     return [
         *resolvers,

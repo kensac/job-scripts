@@ -26,6 +26,7 @@ from api import db
 from api.mail import current as mail_current
 from api.schema import seed_defaults
 from core.disposable_db import require_disposable_dsn
+from tasks.board import materialize_passing
 from tests.corpus_generator.config import (
     LINKS,
     PROFILE_PATH,
@@ -149,8 +150,6 @@ def _materialise_boards() -> None:
     (tasks.board.materialize_passing), not a hand-written INSERT, so a corpus
     test reads the working set the worker would have written rather than the
     corpus's idea of it."""
-    from tasks.board import materialize_passing
-
     for row in db.query("SELECT id FROM users ORDER BY id"):
         materialize_passing(row["id"])
 

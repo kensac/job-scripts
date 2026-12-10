@@ -5,11 +5,15 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 
-from api import db
+from api import db, fetching
 from api.ai import verdicts
+from core import catalog
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import UNSUPPORTED
 from core.fetching.boards import formats
 from core.fetching.boards.common import PartialPull
 from core.fetching.posting import JobPosting
+from core.store import AI_ELIGIBLE_JOB
 from tasks import ingest
 from tests.config_support import write_config
 from tests.factories import f as f
@@ -115,10 +119,6 @@ def test_a_posting_whose_fetch_failed_today_is_not_fetched_again_this_hour(monke
     """A failed fetch leaves a row and the row is the memory. Inside the retry
     window the posting is skipped; past it, tried again. The window comes from
     the persisted config, so an admin can shorten it without a deploy."""
-    from api import fetching
-    from core.fetching.ats import resolvers
-    from core.fetching.ats.common import UNSUPPORTED
-
     f.make_source("acme")
     # date_posted inside the cutoff window, or ingest never considers the page.
     today = 2_000_000_000
@@ -166,8 +166,6 @@ def test_a_posting_the_feed_puts_back_is_stamped_and_reaches_the_recheck(f):
     row away, and every reverify candidate is either a board row or a posting
     whose verdict PASSED, so nothing ever read the page again. The feed
     putting the posting back is the one event that says otherwise."""
-    from core import catalog
-
     # A switched-on source someone follows: what makes it available and worth
     # a check.
     f.subscribe(f.make_user(), f.make_source("rocketlab"))
@@ -207,8 +205,6 @@ def test_a_posting_the_feed_puts_back_is_stamped_and_reaches_the_recheck(f):
 
 def _relisted_candidates() -> set[str]:
     """The re-listed branch of the reverify candidate query, on its own."""
-    from core.store import AI_ELIGIBLE_JOB
-
     rows = db.query(
         f"""
         SELECT j.url FROM jobs j
@@ -253,8 +249,6 @@ def test_a_repull_that_changes_nothing_leaves_every_catalog_row_untouched():
     (the first date seen is kept), a different company and title on a feed
     row (a feed row keeps the ones it was first stored with), and a raw_url
     (set on insert only)."""
-    from core import catalog
-
     posts = [
         dataclasses.replace(p, company="Rocket Lab", date_posted=1_700_000_000)
         for p in (
@@ -286,8 +280,6 @@ def test_a_repull_that_changes_nothing_leaves_every_catalog_row_untouched():
 
 
 def test_a_changed_posting_rewrites_its_row_and_only_its_row():
-    from core import catalog
-
     posts = [_posting(t) for t in ("A", "B", "C", "D", "E")]
     catalog.upsert_postings(posts, "rocketlab")
     db.execute("UPDATE jobs SET date_posted = NULL, company = '' WHERE url = %s", (posts[3].url,))
@@ -314,8 +306,6 @@ def test_a_changed_posting_rewrites_its_row_and_only_its_row():
 
 
 def test_a_feed_listing_an_uploaded_posting_takes_it_over_even_when_nothing_else_differs(f):
-    from core import catalog
-
     post = _posting("Software Engineer")
     catalog.upsert_postings([post], "upload")
     job_id = _catalog_rows_ids()[post.url]
@@ -375,8 +365,6 @@ def test_a_name_lookup_failure_defers_only_a_board_that_pulled_recently():
     import urllib.error
 
     import requests
-
-    from tasks import ingest
 
     lookup = urllib.error.URLError(socket.gaierror(-5, "No address associated with hostname"))
     try:

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pytest
 
+from core.fetching.ats.resolvers import RESOLVERS
 from core.mail.prefilter import ATS_DOMAINS, looks_job_related
 
 
@@ -78,8 +79,6 @@ def test_reason_identifies_the_rule_that_fired():
 def test_ats_domains_are_inherited_from_the_resolvers():
     """core.fetching.ats already knows which hosts are ATSes. Restating them here would
     be a second list free to drift from the one the matcher uses."""
-    from core.fetching.ats.resolvers import RESOLVERS
-
     for resolver in RESOLVERS:
         for marker in resolver.markers:
             if "=" in marker:  # query-param markers are not domains

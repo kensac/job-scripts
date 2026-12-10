@@ -12,6 +12,8 @@ from cryptography.fernet import Fernet
 from core import environment, secret_env
 from core.environment import REMOVED, RENAMED, Removed, Renamed
 from tests.test_env_example import _listed, _read
+from tests.test_secret_env import KEY as A_KEY
+from tests.test_secret_env import _run
 
 KEY = Fernet.generate_key().decode()
 
@@ -172,9 +174,6 @@ def test_the_code_reads_every_new_name():
 def test_the_worker_refuses_to_start_with_a_removed_variable_set():
     """End to end, through the worker's own start: the table is the real
     one, so this needs a removed variable to exist."""
-    from tests.test_secret_env import KEY as A_KEY
-    from tests.test_secret_env import _run
-
     result = _run(
         "from api import worker; worker.main()",
         {

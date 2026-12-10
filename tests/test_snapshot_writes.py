@@ -11,6 +11,7 @@ from core.batch import BatchSpec
 from core.payloads import objects as payload_store
 from core.payloads.objects import MAX_CONNECTIONS, BundleMemberRef, encode_payload
 from tasks import runtime
+from tasks.runtime.payload_recovery import retry
 from tests.factories import f as f
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
@@ -97,8 +98,6 @@ def test_bundles_split_by_size_and_upload_concurrently_within_the_pool(f, object
 
 @pytest.mark.asyncio
 async def test_storage_outage_submits_nothing_and_recovers(f, objects, monkeypatch):
-    from tasks.runtime.payload_recovery import retry
-
     submitted = []
 
     async def submit(specs, *args, **kwargs):

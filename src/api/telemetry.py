@@ -288,14 +288,12 @@ def _counted(exporter: Any, kind: str) -> Any:
     """Counts every export attempt on the exporter, by records and outcome,
     in jobtracker_telemetry_exports_total. Both OTLP exporters answer an
     enum whose SUCCESS member means the receiver took the batch."""
-    from api.metrics import TELEMETRY_EXPORTS
-
     export = exporter.export
 
     def counted(batch: Any, *args: Any, **kwargs: Any) -> Any:
         result = export(batch, *args, **kwargs)
         ok = getattr(result, "name", "") == "SUCCESS"
-        TELEMETRY_EXPORTS.labels(kind, "ok" if ok else "failed").inc(len(batch))
+        metrics.TELEMETRY_EXPORTS.labels(kind, "ok" if ok else "failed").inc(len(batch))
         return result
 
     exporter.export = counted

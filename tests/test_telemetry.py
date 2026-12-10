@@ -5,7 +5,11 @@ from __future__ import annotations
 
 import pytest
 
-from api import telemetry, worker
+from api import db, telemetry, worker
+from api.app import app
+from api.auth import require_user
+from api.health import alerts
+from api.identity import AuthedUser
 from tasks import runtime
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -91,11 +95,6 @@ def test_an_unhandled_request_error_names_the_caller_and_the_route(fake, client,
     the same person with, and never the identity provider's subject."""
     from fastapi import Depends
 
-    from api import db
-    from api.app import app
-    from api.auth import require_user
-    from api.identity import AuthedUser
-
     @app.get("/v1/__boom")
     def boom(_user: AuthedUser = Depends(require_user)):
         raise RuntimeError("handler broke")
@@ -118,7 +117,6 @@ def test_an_unhandled_request_error_names_the_caller_and_the_route(fake, client,
 def test_an_unhandled_error_before_anyone_is_known_is_the_services(fake, client, user_headers):
     """A route that resolves no user has no person to name, and a header
     claiming one is not proof of who called."""
-    from api.app import app
 
     @app.get("/v1/__boom")
     def boom():
@@ -136,9 +134,6 @@ def test_an_unhandled_error_before_anyone_is_known_is_the_services(fake, client,
 
 
 def test_an_alert_opening_and_resolving_are_events(fake):
-    from api import db
-    from api.health import alerts
-
     found = [
         {
             "kind": "test_kind",
@@ -168,8 +163,6 @@ def test_an_alert_opening_and_resolving_are_events(fake):
 def test_untraced_turns_instrumentation_off_inside_and_back_on_after(monkeypatch):
     from opentelemetry.instrumentation.utils import is_instrumentation_enabled
 
-    from api import telemetry
-
     monkeypatch.setattr(telemetry, "_tracer", object())
     assert is_instrumentation_enabled()
     with telemetry.untraced():
@@ -179,8 +172,6 @@ def test_untraced_turns_instrumentation_off_inside_and_back_on_after(monkeypatch
 
 def test_untraced_is_a_no_op_without_tracing(monkeypatch):
     from opentelemetry.instrumentation.utils import is_instrumentation_enabled
-
-    from api import telemetry
 
     monkeypatch.setattr(telemetry, "_tracer", None)
     ran = False

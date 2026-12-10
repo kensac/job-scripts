@@ -13,6 +13,7 @@ from __future__ import annotations
 import pytest
 
 from api import budget, db
+from api.identity import AuthedUser
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.factories import f as f
@@ -82,7 +83,6 @@ class TestItComesFromTheSamePlaceTheWorkDoes:
         a substitution that does not happen."""
         user_id = user_id_for_subject("test-user")
         _choose(user_id, "gpt-5.6-luna")
-        from api.identity import AuthedUser
 
         user = AuthedUser(
             id=user_id,

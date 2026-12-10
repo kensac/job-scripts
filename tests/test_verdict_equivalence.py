@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from api.verdict_equivalence import answering_models
 from core import store
 from core.store import add_ai_result
 from core.verdict_equivalence import ModelEquivalence
@@ -45,8 +46,6 @@ def test_the_setting_refuses_what_it_cannot_mean(value):
 
 
 def test_a_filter_verdict_from_a_grouped_model_is_reused_until_ungrouped(set_config):
-    from api.verdict_equivalence import answering_models
-
     url = "https://equiv.test/1"
     add_ai_result(url, "passed", check_type="custom", prompt_hash="h1", model=LUNA)
     assert store.decided_custom_urls([url], "h1", answering_models("custom", HAIKU)) == set()

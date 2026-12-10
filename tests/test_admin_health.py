@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from api import db
+from api.health import alerts, detectors
+from core import page_fetches
+from core.store import add_ai_result
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 
@@ -8,16 +11,12 @@ from tests.client_support import client as client
 def _content_row(url, reason, when_days_ago):
     import datetime
 
-    from core import page_fetches
-
     fetch_id = page_fetches.record(url, "passed", reason, "X" * 400)
     stamp = (datetime.datetime.now() - datetime.timedelta(days=when_days_ago)).isoformat()
     db.execute("UPDATE page_fetches SET created_at = %s WHERE id = %s", (stamp, fetch_id))
 
 
 def test_health_detects_ats_collapse_and_resolves_when_it_recovers(client, admin_headers):
-    from api.health import alerts, detectors
-
     db.execute(
         "INSERT INTO jobs (url, source, company, title) SELECT "
         "'https://h.test/' || g, 'hsrc', 'C', 'T' FROM generate_series(1,60) g"
@@ -58,8 +57,6 @@ def test_health_detects_ats_collapse_and_resolves_when_it_recovers(client, admin
 
 
 def test_health_ignores_low_volume_noise(client, admin_headers):
-    from api.health import detectors
-
     db.execute(
         "INSERT INTO jobs (url, source, company, title) VALUES "
         "('https://q.test/1','quiet','C','T'), ('https://q.test/2','quiet','C','T')"
@@ -76,9 +73,6 @@ def test_rate_spike_ignores_expiring_rechecks_but_catches_fresh_misclassificatio
     real closures, but coverage changing rather than anything breaking. Only
     freshly-seen jobs being written off means something upstream is wrong."""
     import datetime
-
-    from api.health import detectors
-    from core.store import add_ai_result
 
     def closed_row(url, status, days_ago, company):
         add_ai_result(url, status, "", "closed", company=company)

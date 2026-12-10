@@ -8,7 +8,10 @@ import pytest
 
 from api import db
 from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import _request
 from core.fetching.hosts import pace_key, slot_key
+from tasks import ingest
 
 WALMART = "https://walmart.wd504.myworkdayjobs.com/wday/cxs/walmart/WalmartExternal/jobs"
 WALMART_PAGE_2 = WALMART + "?offset=20"
@@ -93,8 +96,6 @@ def test_a_watcher_sees_its_own_pulls_requests_paced_or_not(clock):
 
 
 def test_a_request_is_named_by_its_body_and_parameters_not_its_url_alone():
-    from core.fetching.boards.common import _request
-
     first = _request(WALMART, {"json": {"offset": 0, "limit": 20}})
     again = _request(WALMART, {"json": {"limit": 20, "offset": 0}})
     second = _request(WALMART, {"json": {"offset": 20, "limit": 20}})
@@ -106,8 +107,6 @@ def test_a_request_is_named_by_its_body_and_parameters_not_its_url_alone():
 def test_a_pull_reports_its_requests_while_it_runs(monkeypatch):
     """Progress moves during a long pull, so the stall detector reads a pull
     that is working as working."""
-    from tasks import ingest
-
     row = db.query_one(
         "INSERT INTO tasks (kind, payload, status, started_at) "
         "VALUES ('ingest_source', %s, 'running', now()) RETURNING id",
@@ -128,8 +127,6 @@ def test_a_pull_reports_its_requests_while_it_runs(monkeypatch):
 
 def test_a_pull_asking_the_same_page_again_does_not_advance(monkeypatch):
     """A looping pager must still read as stalled."""
-    from tasks import ingest
-
     writes: list[int] = []
     monkeypatch.setattr(ingest, "PULL_PROGRESS_SECONDS", 0.0)
     monkeypatch.setattr(
@@ -142,8 +139,6 @@ def test_a_pull_asking_the_same_page_again_does_not_advance(monkeypatch):
 
 
 def test_a_cancelled_task_stops_its_pull(monkeypatch):
-    from tasks import ingest
-
     monkeypatch.setattr(ingest, "PULL_PROGRESS_SECONDS", 0.0)
     monkeypatch.setattr(ingest, "checkpoint", lambda *a, **kw: False)
     with pytest.raises(ingest.PullStopped):
@@ -151,8 +146,6 @@ def test_a_cancelled_task_stops_its_pull(monkeypatch):
 
 
 def test_a_failed_progress_write_never_fails_the_pull(monkeypatch):
-    from tasks import ingest
-
     def broken(*a, **kw):
         raise RuntimeError("pool timeout")
 
@@ -166,8 +159,6 @@ def test_a_failed_progress_write_never_fails_the_pull(monkeypatch):
 @pytest.mark.asyncio
 async def test_a_stopped_pull_is_not_a_failed_pull(monkeypatch):
     """Stopping must not reach the failure path, which switches boards off."""
-    from core.fetching.boards import formats
-    from tasks import ingest
 
     def stop(*a, **kw):
         raise ingest.PullStopped("wd_walmart")
@@ -181,8 +172,6 @@ async def test_a_stopped_pull_is_not_a_failed_pull(monkeypatch):
 
 
 def test_a_pull_reports_at_most_once_an_interval(monkeypatch):
-    from tasks import ingest
-
     writes: list[int] = []
     monkeypatch.setattr(ingest, "checkpoint", lambda *a, **kw: writes.append(a[1]) or True)
     watch = ingest._PullProgress(1, "wd_walmart")

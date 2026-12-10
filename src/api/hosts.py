@@ -86,7 +86,7 @@ import random
 import socket
 from typing import Any
 
-from api import db
+from api import db, pull_budget
 from api.config_keys.fetching import (
     HOST_PACE_CAP_SECONDS,
     HOST_REQUESTS_PER_HOUR,
@@ -287,8 +287,6 @@ def room(cycle_minutes: int) -> dict[str, int]:
     rated = HOST_REQUESTS_PER_HOUR.read()
     if not rated:
         return {}
-    from api import pull_budget
-
     open_addresses = db.query(
         f"""
         WITH addresses AS (

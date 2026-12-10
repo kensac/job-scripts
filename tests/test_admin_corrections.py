@@ -13,6 +13,7 @@ import datetime
 import pytest
 
 from api import db
+from api.routers.mail.pipeline_rows import correction_actor_label
 from tests import mail_log
 from tests.auth_support import auth_headers
 from tests.client_support import client as client
@@ -112,8 +113,6 @@ def test_the_owner_is_told_a_correction_was_an_administrators(client, admin, f):
         "actor_user_id) VALUES (%s, %s, 'manual', 'high', %s)",
         (msg_id, app_id, admin_id),
     )
-
-    from api.routers.mail.pipeline_rows import correction_actor_label
 
     assert correction_actor_label(admin_id, uid) == "administrator"
     assert correction_actor_label(uid, uid) == "you"

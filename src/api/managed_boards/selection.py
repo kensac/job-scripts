@@ -12,10 +12,15 @@ from api.board import eligibility
 from api.verdict_equivalence import answering_models
 from core import routing, shapes, verdict_reads
 from core.batch import BATCH_CHARS_PER_TOKEN
-from core.filters import build_custom_decision_instructions, build_custom_input
+from core.filters import (
+    build_custom_decision_instructions,
+    build_custom_input,
+    custom_criteria_instructions,
+)
 from core.providers import StructuredOutput
 from core.routing import NoEligibleModel, TaskShape, resolve
 from core.screening import Recipe, TitleGateConfig, screen
+from core.store import decided_custom_urls
 
 # What one verdict is expected to cost in output tokens, for the pre-run
 # budget reservation. An ESTIMATE, never a cap: it was passed to the model as
@@ -227,9 +232,6 @@ def verification_questions(
     answers them, and the board's run applies them to the cached verdict as it
     applies them to its own.
     """
-    from core.filters import custom_criteria_instructions
-    from core.store import decided_custom_urls
-
     urls = [job["url"] for job in jobs]
     if not urls:
         return {}

@@ -2,6 +2,7 @@ import pytest
 
 from api.routers.task_models import _view
 from core.shapes import LOCATIONS_TASK
+from tasks.runtime import batching
 from tests.config_support import write_config
 from tests.factories import f as f
 
@@ -21,8 +22,6 @@ def test_location_budget_setting_reaches_task_pricing():
 
 @pytest.mark.asyncio
 async def test_location_budget_reaches_new_batch_submission(f, monkeypatch):
-    from tasks.runtime import batching
-
     write_config("classify_locations_max_output_tokens", 4096)
     sent = []
 

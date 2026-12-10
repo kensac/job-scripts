@@ -9,6 +9,8 @@ from __future__ import annotations
 import pytest
 
 from api import db
+from api.board import visibility
+from api.health import detectors
 from tests.corpus import built_corpus as built_corpus
 from tests.factories import f as f
 
@@ -22,8 +24,6 @@ def _count(sql: str, params=None) -> int:
 @pytest.mark.corpus
 def test_visibility_projection_matches_its_canonical_builder():
     """The materialized visibility projection stores the canonical answer."""
-    from api.board import visibility
-
     user = db.query_one("SELECT id FROM users ORDER BY id LIMIT 1")
     assert user is not None, "the corpus holds five users"
     uid = user["id"]
@@ -56,8 +56,6 @@ def test_health_detectors_execute_against_real_data():
     has silently stopped being evaluable before (a denominator polluted by rows
     no fixture produced), so running it against real volume is the only way to
     know it still works."""
-    from api.health import detectors
-
     alerts = detectors.detect()
     assert isinstance(alerts, list)
     for a in alerts:

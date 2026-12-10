@@ -4,6 +4,7 @@ import datetime
 
 from api import db
 from api.board.person_state import write_board_row
+from api.mail import match as mail_match
 from tasks.mail.matching import handler as task
 from tests import mail_log
 from tests.factories import f as f
@@ -181,8 +182,6 @@ def test_a_human_verdict_is_recorded_even_when_it_repeats_the_matcher(f):
     """Suppressing repeats applies to the MATCHER. That a person looked and
     affirmed the answer is a different fact from the tiers producing it again,
     and it is the fact actor_user_id exists to carry."""
-    from api.mail import match as mail_match
-
     uid = f.make_user()
     mid = insert_message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
     insert_event(mid, "rejection", company="Nowhere", title="Role")
@@ -208,8 +207,6 @@ def test_an_unattachable_kind_stops_reading_as_a_matching_failure(f):
     were reclassified, so they sat in the user's "say where this belongs"
     queue - work the system already knew belonged nowhere. Re-deciding them
     records the refusal the predicate downstream actually tests for."""
-    from api.mail import match as mail_match
-
     uid = f.make_user()
     mid = insert_message(uid, sent_at=datetime.datetime(2026, 3, 2, tzinfo=datetime.UTC))
     insert_event(mid, "rejection", company="Acme", title="Role")

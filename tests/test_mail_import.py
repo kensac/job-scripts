@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from api.mail import gmail
 from core.mail.importer import ImportedMessage, read_archive, read_mbox, read_olm
 from core.mail.importer.olm import _olm_entries, _olm_parse
 
@@ -428,8 +429,6 @@ def test_a_long_body_is_stored_whole(tmp_path):
     any length. They were cut at 20,000 and 320,000 characters, and 374 of
     69,130 stored messages sat exactly at the text cap on 2026-10-10."""
     import base64
-
-    from api.mail import gmail
 
     sentence = "We would like to invite you. "
     markup = "<html><body><p>" + sentence * 12_000 + "</p></body></html>"

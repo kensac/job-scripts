@@ -11,8 +11,14 @@ from decimal import Decimal
 
 import pytest
 
-from api import budget, db
+from api import ai, budget, db, model_choice
+from api.ai import batch_results, verdicts
 from api.model_calls import Payer
+from core.batch import BatchResult, BatchSpec
+from core.fallback import MANAGED_BOARD_PURPOSE, custom_filter_shape
+from core.pricing import estimate_cost_usd
+from tasks.runtime import batch_event_hook, batching
+from tasks.runtime.batching import _per_call, _projected
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -174,9 +180,6 @@ class TestEveryPaidRequestMeetsTheCap:
         """Managed boards and a person's filter run go through
         submit_or_collect without a shape; they spend the instance's money
         too. After submission is too late: the provider bills the batch."""
-        from core.batch import BatchSpec
-        from tasks.runtime import batching
-
         set_config("weekly_spend_cap_usd", 1)
         _spend("1")
         monkeypatch.setattr(batching, "has_batch_work", lambda _task_id: False)
@@ -204,9 +207,6 @@ class TestEveryPaidRequestMeetsTheCap:
     def test_a_shapeless_submission_is_priced_on_its_prompts(self):
         """Its output limit is a reservation; pricing it would refuse a
         managed board run a hundred times dearer than it is."""
-        from core.batch import BatchSpec
-        from tasks.runtime.batching import _projected
-
         short = _projected([BatchSpec("a", "x" * 400, "")], "gpt-5-nano", None)
         long = _projected([BatchSpec("a", "x" * 4000, "")], "gpt-5-nano", None)
         assert 0 < short < long
@@ -215,11 +215,6 @@ class TestEveryPaidRequestMeetsTheCap:
     def test_a_filter_batch_is_priced_on_its_prompts_though_it_carries_a_shape(self):
         """A filter or managed-board batch carries a shape to choose its
         fallback; its output cap is still a reservation, not a price."""
-        from core.batch import BatchSpec
-        from core.fallback import MANAGED_BOARD_PURPOSE, custom_filter_shape
-        from core.pricing import estimate_cost_usd
-        from tasks.runtime.batching import _per_call, _projected
-
         specs = [BatchSpec("a", "x" * 400, "")] * 3
         for purpose in ("filter", MANAGED_BOARD_PURPOSE):
             shape = custom_filter_shape("gpt-5-nano", None, purpose)
@@ -229,8 +224,6 @@ class TestEveryPaidRequestMeetsTheCap:
 
     @pytest.mark.asyncio
     async def test_a_live_call_on_the_shared_key_is_refused(self, set_config):
-        from api import ai, model_choice
-
         set_config("weekly_spend_cap_usd", 1)
         _spend("2")
         cfg = model_choice.AIConfig(
@@ -242,8 +235,6 @@ class TestEveryPaidRequestMeetsTheCap:
     def test_an_ai_route_answers_402_with_its_code(
         self, client, user_headers, set_config, monkeypatch
     ):
-        from api import model_choice
-
         owner = model_choice.AIConfig("openai", "k", "owner", "gpt-5-nano")
         monkeypatch.setattr(budget, "resolve_ai_config", lambda *_args: owner)
         set_config("weekly_spend_cap_usd", 1)
@@ -264,10 +255,6 @@ class TestFilterWorkIsBookedOnce:
 
     def _fire(self, purpose, batch_id="b-usage", tokens=1000, **kw):
         """A batch submitted and collected: its one item reaches the ledger."""
-        from api.ai import batch_results
-        from core.batch import BatchResult
-        from tasks.runtime import batch_event_hook
-
         task_id = db.query_one(
             "INSERT INTO tasks (kind, payload, status) VALUES ('run_filter_batch_chunk', "
             "'{}'::jsonb, 'running') RETURNING id"
@@ -347,9 +334,6 @@ async def test_a_refused_live_check_records_no_verdict(set_config):
     """Nothing was asked, so a failed verdict per posting would only be noise
     standing in for the run being stopped."""
     from pydantic import BaseModel
-
-    from api import model_choice
-    from api.ai import verdicts
 
     class Answer(BaseModel):
         keep: bool

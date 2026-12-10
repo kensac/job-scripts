@@ -7,6 +7,7 @@ import pytest
 
 from api import budget, db, model_choice
 from api.config_keys.access import DEFAULT_WEEKLY_TOKEN_BUDGET
+from tasks.ingest import schedule_filter_runs
 from tests import factories as f
 from tests.auth_support import auth_headers
 from tests.client_support import admin_headers as admin_headers
@@ -108,8 +109,6 @@ def test_a_negative_default_is_refused(client, admin_headers):
 def test_the_default_budget_schedules_an_ungrouped_persons_filter_runs():
     """The scheduler picks whose filters to run by the same grant as the
     Python gate: a person the default lets in has their filter run."""
-    from tasks.ingest import schedule_filter_runs
-
     uid = f.make_user(groups=[])
     f.subscribe(uid, f.make_source())
     f.make_filter(uid, enabled=True)

@@ -7,6 +7,7 @@ import dataclasses
 
 from api import db
 from api.ai import verdicts
+from api.config import CONFIG_KEYS
 from core import catalog
 from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
@@ -153,8 +154,6 @@ def test_availability_is_read_from_the_latest_observation_of_switched_on_sources
 
 def test_an_unseeded_enforcement_switch_reads_as_its_seeded_default():
     # PATTERNS_ENFORCED spells the default in SQL; it must be api.config's.
-    from api.config import CONFIG_KEYS
-
     db.execute("DELETE FROM app_config WHERE key = 'source_title_patterns_enabled'")
     enforced = db.query_one(f"SELECT {catalog.PATTERNS_ENFORCED} AS e")["e"]
     assert enforced is CONFIG_KEYS["source_title_patterns_enabled"].default

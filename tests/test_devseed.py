@@ -15,6 +15,7 @@ import pytest
 
 from api import db
 from api.devseed import DEV_SUB, seed
+from api.mail import pipeline as mail_pipeline
 from tests.client_support import client as client
 from tests.factories import user_id_for_subject
 
@@ -154,8 +155,6 @@ def test_no_open_action_item_has_a_future_deadline(client, dev_headers):
     """The real corpus is ~99% historical and has zero future deadlines. A
     notifier built against tidy future-dated fixtures would look useful and be
     wrong on every real row."""
-    from api.mail import pipeline as mail_pipeline
-
     user_id = user_id_for_subject("dev-user")
     rows = [{"due_at": i.due_at} for i in mail_pipeline.action_items(user_id, open_only=True)]
     assert rows

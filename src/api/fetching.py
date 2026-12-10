@@ -13,8 +13,9 @@ import re
 import time
 from urllib.parse import urlparse
 
-from api import db, metrics
+from api import db, metrics, ssrf
 from api.fleet import WORKER_FRESH
+from core.fetching.ats.common import clean_html
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +126,7 @@ async def fetch_page(url: str) -> tuple[str | None, bool]:
     and has the page; the closed-check reads it and decides, which is the
     thing that can actually tell a job posting from a careers index.
     """
-    from api import ssrf
+    # Deferred: selenium adds 81 modules and 7 MB to `import api.worker` (measured 2026-12-10).
     from core.fetching.scrape import extract_url_content_ex
 
     # The browser runs with --no-sandbox --disable-web-security and will fetch
@@ -193,9 +194,6 @@ async def fetch_static(url: str, min_chars: int) -> str | None:
     On the pages the browser was serving this week, one in seven came back
     whole this way in 0.3s; the rest were shells, which the gate rejects.
     """
-    from api import ssrf
-    from core.fetching.ats.common import clean_html
-
     error = await asyncio.to_thread(ssrf.public_url_error, url)
     if error:
         metrics.SCRAPES.labels("blocked_target").inc()

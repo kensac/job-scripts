@@ -10,7 +10,12 @@ from __future__ import annotations
 
 import json
 
+import core.batch
 from api import db
+from api.health import alerts as health_alerts
+from api.health import detectors, subjects
+from api.worker import schedule_ingest_cycle
+from core.batch import completion_window_seconds
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories import f as f
@@ -54,8 +59,6 @@ class TestVerifyNewDoesNotOverlapItself:
     """
 
     def _schedule(self):
-        from api.worker import schedule_ingest_cycle
-
         schedule_ingest_cycle()
 
     def _verify_tasks(self):
@@ -86,8 +89,6 @@ class TestAStalledSweepIsVisible:
     """
 
     def _alerts(self):
-        from api.health import detectors
-
         return [f for f in detectors.detect() if f["kind"] == "batch_parked_too_long"]
 
     def test_a_task_parked_within_the_window_is_not_an_alert(self, f):
@@ -96,8 +97,6 @@ class TestAStalledSweepIsVisible:
         assert self._alerts() == []
 
     def test_a_task_parked_past_the_window_is_critical(self, f):
-        from core.batch import completion_window_seconds
-
         _park("extract_comp", hours=completion_window_seconds() / 3600 + 2)
         alerts = self._alerts()
         assert len(alerts) == 1
@@ -107,16 +106,12 @@ class TestAStalledSweepIsVisible:
     def test_the_message_says_the_sweep_is_not_running(self, f):
         """The consequence, not just the symptom - 'parked' means nothing to
         someone who does not know a guard stops the next one starting."""
-        from core.batch import completion_window_seconds
-
         _park("verify_new", hours=completion_window_seconds() / 3600 + 2)
         assert "not running at all" in self._alerts()[0]["message"]
 
     def test_the_threshold_is_the_providers_own_window(self, f, monkeypatch):
         """Derived, not picked: inside the window the provider has promised
         nothing yet, and past it both it and poll_batches have failed."""
-        import core.batch
-
         _park("extract_comp", hours=7)
         assert self._alerts() == []
         monkeypatch.setattr(core.batch, "completion_window_seconds", lambda batch_id=None: 6 * 3600)
@@ -132,8 +127,6 @@ class TestAStalledSweepIsVisible:
         assert "48h completion window" in alerts[0]["message"]
 
     def test_each_kind_is_its_own_alert(self, f):
-        from core.batch import completion_window_seconds
-
         over = completion_window_seconds() / 3600 + 2
         _park("extract_comp", hours=over)
         _park("classify_mail", hours=over)
@@ -148,8 +141,6 @@ class TestABatchThatFailedEveryRequestIsVisible:
     """
 
     def _alerts(self):
-        from api.health import detectors
-
         return [f for f in detectors.detect() if f["kind"] == "batch_failed_whole"]
 
     def test_a_batch_that_failed_every_request_is_critical(self, f):
@@ -179,8 +170,6 @@ class TestABatchThatFailedEveryRequestIsVisible:
     def test_it_stops_alerting_once_the_work_can_no_longer_be_resubmitted(self, f):
         """Bounded to one completion window, like the parked detector: inside
         it the batch can still be resubmitted, so the alert is actionable."""
-        from core.batch import completion_window_seconds
-
         _batch(
             "mail_classify", requests=499, failed=499, hours=completion_window_seconds() / 3600 + 2
         )
@@ -206,8 +195,6 @@ class TestAlertSubjectKind:
     """
 
     def test_each_detector_declares_what_its_subject_is(self):
-        from api.health import subjects
-
         assert subjects.subject_kind_for("ats_text_collapse") == subjects.SUBJECT_SOURCE
         assert subjects.subject_kind_for("extraction_failing") == subjects.SUBJECT_HOST
         assert subjects.subject_kind_for("oauth_token_invalid") == subjects.SUBJECT_PROVIDER_USER
@@ -218,23 +205,17 @@ class TestAlertSubjectKind:
         """batch_failed_whole's subject is the spend ledger's purpose
         ("mail_classify"); the task kind is "classify_mail". Declaring it
         SUBJECT_TASK would link to a task kind that does not exist."""
-        from api.health import subjects
-
         assert subjects.SUBJECT_PURPOSE != subjects.SUBJECT_TASK
 
     def test_generated_rate_spike_kinds_are_matched_by_shape(self):
         """They are built per check_type, so listing them would mean a new
         check_type silently losing its link."""
-        from api.health import subjects
-
         assert subjects.subject_kind_for("closed_rate_spike") == subjects.SUBJECT_SOURCE
         assert subjects.subject_kind_for("clearance_rate_spike") == subjects.SUBJECT_SOURCE
 
     def test_an_unknown_kind_gets_no_subject_kind(self):
         """None rather than a default: a wrong link is worse than no link,
         which is the whole reason this exists."""
-        from api.health import subjects
-
         assert subjects.subject_kind_for("something_added_later") is None
 
     def test_every_detector_this_module_emits_is_mapped(self):
@@ -243,16 +224,12 @@ class TestAlertSubjectKind:
         import inspect
         import re
 
-        from api.health import detectors, subjects
-
         emitted = set(re.findall(r'"kind": "([a-z_]+)"', inspect.getsource(detectors)))
         unmapped = {k for k in emitted if subjects.subject_kind_for(k) is None}
         assert not unmapped, f"detectors with no subject_kind: {unmapped}"
 
     def test_the_admin_endpoint_annotates_open_alerts(self, client, admin_headers):
-        from api.health import alerts, subjects
-
-        alerts.record(
+        health_alerts.record(
             [
                 {
                     "kind": "batch_parked_too_long",
@@ -276,8 +253,6 @@ class TestPollBatchesDoesNotPileUp:
     """
 
     def _schedule(self):
-        from api.worker import schedule_ingest_cycle
-
         schedule_ingest_cycle()
 
     def _polls(self):

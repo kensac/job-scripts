@@ -24,6 +24,7 @@ from api import (
 )
 from api.accounts import users as accounts_users
 from api.ai import access as ai_access
+from api.analytics import assembly as source_analytics
 from api.auth import require_user
 from api.board import visibility
 from api.models import Ok
@@ -61,6 +62,11 @@ from api.routers import (
     users,
     version,
 )
+from api.routers.admin import catalog as admin_catalog
+from api.routers.admin import health as admin_health
+from api.routers.admin import ledger_stats, posting_inspection, query_ledger, review_gates
+from api.routers.filtering import admin_insights, presets
+from api.routers.mail import debug_analytics
 from core import environment
 from core.payloads import stores as payload_stores
 
@@ -75,8 +81,6 @@ telemetry.guard_access_log()
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
-    import core.store  # noqa: F401  (creates ai_queries on import)
-
     schema.init_schema()
     payload_stores.claim()
     accounts_users.seed_admin_from_env()
@@ -93,8 +97,6 @@ async def _lifespan(app: FastAPI):
         _warm_admin_pages()
     # Not an admin page: every person's filters page reads it, so it warms
     # whatever the setting.
-    from api.routers.filtering import presets
-
     presets.warm_coverage()
     await live_events.start()
     yield
@@ -107,20 +109,6 @@ def _warm_admin_pages() -> None:
     jobs list's verdict tabs, start computing now, in the background, so the
     first visit after a roll does not wait for them (api.stale_cache). Run at
     start only with JOBTRACKER_WARM_ADMIN_PAGES=1."""
-    from api.analytics import assembly as source_analytics
-    from api.routers.admin import (
-        catalog as admin_catalog,
-    )
-    from api.routers.admin import (
-        health,
-        ledger_stats,
-        posting_inspection,
-        query_ledger,
-        review_gates,
-    )
-    from api.routers.filtering import admin_insights
-    from api.routers.mail import debug_analytics
-
     ledger_stats._stats.warm()
     query_ledger._options.warm()
     posting_inspection._checked_urls.warm()
@@ -128,7 +116,7 @@ def _warm_admin_pages() -> None:
         posting_inspection._verdict_totals.warm(
             verdict, lambda verdict=verdict: posting_inspection._verdict_total(verdict)
         )
-    health._content_mix.warm()
+    admin_health._content_mix.warm()
     admin_catalog.open_postings.warm()
     source_analytics.TABLES.warm()
     debug_analytics._consistency.warm()

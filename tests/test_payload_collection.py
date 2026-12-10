@@ -13,7 +13,10 @@ from psycopg.conninfo import make_conninfo
 
 from api import db
 from api.worker_lifecycle import scheduling
-from core.payloads import collection
+from core import page_fetches
+from core.catalog.listings import title_pattern_id
+from core.payloads import collection, listings
+from core.payloads.backends import FilesystemObjects
 from core.payloads.collection import REFERENCES, collect
 from core.payloads.objects import (
     PayloadStore,
@@ -84,8 +87,6 @@ def _bundle(store: PayloadStore, *values) -> tuple[str, int]:
 def _listing_naming(digest: str, size: int, value: str, url: str = "https://a.test/1") -> None:
     """A stored listing whose description is `value`, held as a member of
     bundle `digest`, as a pull leaves it."""
-    from core.catalog.listings import title_pattern_id
-
     db.execute(
         "INSERT INTO listings (url, source, pattern_id, description, description_sha256, "
         "description_object, description_object_size) VALUES (%s, 'acme', %s, '', %s, %s, %s)",
@@ -101,8 +102,6 @@ def _listing_naming(digest: str, size: int, value: str, url: str = "https://a.te
 
 def _reuse(value: str, url: str = "https://a.test/1") -> tuple[list, int]:
     """What a pull listing `url` with `value` again would write."""
-    from core.payloads import listings
-
     return listings.reference_columns([(url, value, {})])
 
 
@@ -138,7 +137,6 @@ def test_an_unreferenced_object_is_deleted_by_the_run_after_the_one_that_marked_
     # resume's file part are all still there, and still read.
     assert {kept_list, fresh, resume_part} <= set(raw)
     assert db.query_one("SELECT 1 FROM page_fetches WHERE content_object IS NOT NULL")
-    from core import page_fetches
 
     [fetch] = db.query("SELECT id FROM page_fetches")
     assert page_fetches.text_of(fetch["id"]) == fetch_text
@@ -363,8 +361,6 @@ def test_a_delete_that_fails_is_finished_by_a_later_run(objects):
 
 
 def test_a_directory_store_lists_its_objects_with_when_they_were_written(tmp_path):
-    from core.payloads.backends import FilesystemObjects
-
     store = PayloadStore(FilesystemObjects(tmp_path))
     ref = store.put_verified([1])
     week_ago = datetime.datetime.now(datetime.UTC) - 7 * DAY

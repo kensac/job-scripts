@@ -1,6 +1,6 @@
 from api import db
 from core import store
-from core.query_instructions import hydrate
+from core.query_instructions import InstructionUnavailable, hydrate
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 
@@ -68,8 +68,6 @@ def test_concurrent_writers_share_exact_text():
 def test_missing_reference_never_becomes_legacy_null():
     import pytest
 
-    from core.query_instructions import InstructionUnavailable, hydrate
-
     with pytest.raises(InstructionUnavailable):
         hydrate([{"instructions": None, "instructions_id": -1}])
     assert hydrate([{"instructions": None, "instructions_id": None}]) == [{"instructions": None}]
@@ -97,8 +95,6 @@ def test_admin_query_routes_return_the_referenced_text(client, admin_headers):
 
 def test_dictionary_corruption_is_explicit():
     import pytest
-
-    from core.query_instructions import InstructionUnavailable
 
     query_id = store.add_ai_result(
         "https://example.test/corrupt",

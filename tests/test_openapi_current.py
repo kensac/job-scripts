@@ -4,6 +4,8 @@ import json
 import pathlib
 from typing import Any
 
+from api.app import app
+
 _OPENAPI = pathlib.Path(__file__).resolve().parent.parent / "openapi.json"
 
 
@@ -15,8 +17,6 @@ def test_committed_openapi_matches_the_routes():
     endpoint without failing CI. This comparison catches that drift before a
     client generates against paths or parameters the server does not serve.
     """
-    from api.app import app
-
     generated = json.loads(json.dumps(app.openapi()))
     committed = json.loads(_OPENAPI.read_text())
 
@@ -44,8 +44,6 @@ def test_every_schema_has_a_name_a_generator_can_use():
     names such as `api__routers__source_admin__Source` in generated clients.
     Distinct names keep the OpenAPI contract usable by the frontend.
     """
-    from api.app import app
-
     mangled = sorted(n for n in app.openapi()["components"]["schemas"] if "__" in n)
     # Pydantic names a generic by its parameters, which is long but unique
     # and not a collision.
@@ -67,8 +65,6 @@ def test_no_response_model_declares_a_decimal():
     import typing
 
     from pydantic import BaseModel
-
-    from api.app import app
 
     def fields_of(model: type[BaseModel], seen: set[type]) -> list[tuple[str, str, Any]]:
         if model in seen:
@@ -129,8 +125,6 @@ def _api_routes():
     # include_router prefix adds at mount time, because that prefix is not on
     # the route object this walk reaches.
     from fastapi.routing import APIRoute
-
-    from api.app import app
 
     def walk(routes):
         for route in routes:

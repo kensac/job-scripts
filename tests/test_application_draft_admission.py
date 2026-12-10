@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from api import db, task_admission
+from api import db, events, task_admission
 from tests.application_support import _available_owner_key as _available_owner_key
 from tests.application_support import board_job_for
 from tests.client_support import client as client
@@ -19,8 +19,6 @@ class TestOneDraftAtATime:
         """The page disabled the button only while it remembered its own
         task id, so a reload could queue the same drafts twice while the
         first parked on the provider's batch."""
-        from api import events
-
         uid = user_id_for_subject("test-user")
         job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/6")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)

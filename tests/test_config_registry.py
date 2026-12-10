@@ -7,13 +7,17 @@ from __future__ import annotations
 
 import pytest
 
-from api import db, schema
-from api.config import CONFIG_KEYS, group_access_allowed
+from api import db, oauth, schema
+from api.config import _CONFIG_KEYS_BY_SECTION, CONFIG_KEYS, group_access_allowed
 from api.config_keys.access import PUBLIC_LISTS_CREDIT_URL
 from api.config_keys.applications import APPLICATION_DRAFT_INSTRUCTIONS
 from api.config_keys.boards import BOARD_DEFAULT_COLUMN_LAYOUT
 from api.config_keys.fetching import FETCH_HOST_LIMITS
-from api.config_types import ConfigKey
+from api.config_types import ConfigKey, Unit
+from api.identity import AuthedUser
+from api.routers.admin.config import tunable
+from api.routers.filtering import run_controls
+from core.shapes import ONE_PERSON_PER_CYCLE
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 
@@ -80,8 +84,6 @@ def test_every_size_is_advanced_and_the_paid_ones_are_sized_for_one_machine():
     already be right for one person on one machine, so the basic page never
     shows it. A fleet-sized default (production ran 1,100 to 10,000) would
     spend a fresh instance's first hours draining what nobody asked for."""
-    from core.shapes import ONE_PERSON_PER_CYCLE
-
     sizes = {key for key in CONFIG_KEYS if key.endswith("_per_cycle")} | {
         "embedding_batch",
         "filter_chunk_size",
@@ -128,8 +130,6 @@ def test_every_key_has_a_label_a_tier_and_bounds_its_default_meets():
     can reset."""
     from typing import get_args
 
-    from api.config_types import Unit
-
     labels = {}
     for key, spec in CONFIG_KEYS.items():
         assert spec.label.strip() and spec.label != key, (
@@ -174,8 +174,6 @@ def test_a_key_declared_without_metadata_is_still_served():
     """Keys are added by people who have not read this test: one declared
     with only a default, a type and help renders under a readable name, as
     advanced, with no unit and no bounds."""
-    from api.routers.admin.config import tunable
-
     bare = ConfigKey[int](
         key="brand_new_thing_hours",
         default=3,
@@ -221,8 +219,6 @@ def test_every_key_is_filed_under_a_named_section():
 
 
 def test_section_registries_have_distinct_keys_and_matching_sections():
-    from api.config import _CONFIG_KEYS_BY_SECTION
-
     keys = [key for section_keys in _CONFIG_KEYS_BY_SECTION.values() for key in section_keys]
     assert len(keys) == len(set(keys)) == len(CONFIG_KEYS)
     for section, section_keys in _CONFIG_KEYS_BY_SECTION.items():
@@ -278,10 +274,6 @@ def test_host_limits_reject_boolean_rates_without_coercion(client, admin_headers
 
 
 def test_malformed_stored_group_flags_fail_closed():
-    from api import oauth
-    from api.identity import AuthedUser
-    from api.routers.filtering import run_controls
-
     for key in ("gmail_connect_groups", "filter_rejudge_on_change_groups"):
         db.execute("UPDATE app_config SET value = %s WHERE key = %s", (db.jsonb([{}]), key))
     assert oauth.connect_allowed(["jobtracker-admins"]) is False

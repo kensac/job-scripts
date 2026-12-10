@@ -10,6 +10,8 @@ from decimal import Decimal
 
 import pytest
 
+from api import db, model_calls
+from api.routers.spend import spend
 from core import pricing
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -23,8 +25,6 @@ NANO = "gpt-5-nano"
 def _fleet_call(purpose: str, model: str | None, prompt: int, completion: int) -> None:
     """One fleet batch item, through the ledger's writer."""
     import uuid
-
-    from api import model_calls
 
     model_calls.record(
         [
@@ -224,8 +224,6 @@ def test_a_new_caller_needs_no_wiring_to_show_up(client, admin_headers):
 def test_an_unpriced_model_is_counted_but_not_costed(client, admin_headers):
     """None means nobody looked the rate up, never zero. A model we cannot
     price must show as calls with an unpriced count, not as free work."""
-    from api import db
-
     _fleet_call("comp", "some-unreleased-model", 1000, 100)
     row = db.query_one("SELECT cost_usd FROM model_calls WHERE model = 'some-unreleased-model'")
     assert row["cost_usd"] is None
@@ -275,8 +273,6 @@ def test_the_call_list_needs_admin(client, user_headers):
 def test_ledger_breakdowns_reconcile_without_verdicts_and_keep_unknown_price(client, admin_headers):
     from datetime import UTC, datetime, timedelta
 
-    from api import db
-
     day = (datetime.now(UTC) - timedelta(days=2)).date()
     following_day = day + timedelta(days=1)
     # Stored estimates are deliberately different from today's model rates.
@@ -293,8 +289,6 @@ def test_ledger_breakdowns_reconcile_without_verdicts_and_keep_unknown_price(cli
             (purpose, model, cost, timestamp),
         )
     # The DB session's local day must not change the report's UTC buckets.
-    from api.routers.spend import spend
-
     with db.transaction():
         db.execute("SET LOCAL timezone = 'America/Los_Angeles'")
         body = spend(days=365, user=None)

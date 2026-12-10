@@ -73,8 +73,6 @@ def _status(task_id: int) -> str:
 
 @pytest.mark.asyncio
 async def test_collect_finished_batches_takes_terminal_and_reports_the_rest(monkeypatch):
-    from core import batch
-
     monkeypatch.setattr(
         batch, "_client", lambda: _FakeClient({"a": "completed", "b": "in_progress", "c": "boom"})
     )

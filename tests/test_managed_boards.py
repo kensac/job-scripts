@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from api import db
+from api import db, managed_boards
+from core import providers
 from core.filters import compute_filter_hash
+from core.search_presets import ANY_FIELD_PRESET, SOFTWARE_DATA_ML_PRESET
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories import f as f
@@ -259,8 +261,6 @@ def test_bootstrap_creates_three_draft_boards_and_is_idempotent(client, admin_he
     """The starter boards are the search presets, unedited, and a board that
     reuses the sponsor's own filters. Nothing in them is one person's scope:
     no place, no career stage beyond the presets' own."""
-    from core.search_presets import ANY_FIELD_PRESET, SOFTWARE_DATA_ML_PRESET
-
     _source("active-a")
     _source("active-b")
     db.execute("UPDATE sources SET active = false WHERE name = 'active-b'")
@@ -350,8 +350,6 @@ def test_a_board_that_bypasses_the_clearance_gate_admits_restricted_postings(
     117 decided in a week of production. A board for that field opts out of
     the clearance gate the way a person does, and the closed gate still holds.
     An instance that does not apply the check admits them for every board."""
-    from api import managed_boards
-
     set_config("clearance_check_enabled", True)
     _source("source-a")
     _source("source-b")
@@ -393,8 +391,6 @@ def test_bootstrap_creates_boards_on_a_provider_the_instance_holds_a_key_for(
 ):
     """Starter boards on an instance without an OpenAI key were created on
     gpt-6-luna and every run refused NO_SERVER_KEY."""
-    from core import providers
-
     for provider in providers.PROVIDERS.values():
         if provider.api_key_env in held:
             monkeypatch.setenv(provider.api_key_env, "test")

@@ -5,7 +5,11 @@ from __future__ import annotations
 import pytest
 
 from api import db
+from api.ai import batch_results
+from api.worker import AwaitingBatch
+from core import batch as core_batch
 from core import page_fetches
+from core.batch import BatchSpec
 from core.store import add_ai_result
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
@@ -36,8 +40,6 @@ def _reverify_result(
 ):
     """The sweep asks both axes in one call, the same question the first pass
     asks, so its answer carries both."""
-    from core.batch import BatchSpec
-
     return make_batch_result(
         task_id,
         BatchSpec(
@@ -139,8 +141,6 @@ def _verdicts_for(url: str) -> list[tuple[str, str]]:
 
 
 def _outcomes(task_id: int) -> dict[str, int]:
-    from api.ai import batch_results
-
     return batch_results.outcome_counts(task_id)
 
 
@@ -148,8 +148,6 @@ def test_reverify_writes_no_verdict_for_a_request_the_provider_failed():
     """A failed line says nothing about the posting. Recording it as written
     would also count it done: progress_counts reads the outcome, so a batch
     that failed every request would report a finished sweep."""
-    from core.batch import BatchSpec
-
     url = "https://failed.test/1"
     task_id = make_task("reverify_chunk", {})
     res = make_batch_result(
@@ -171,9 +169,6 @@ def test_reverify_writes_no_verdict_for_a_request_it_never_sent():
     failure comes back under a custom_id that was never a request, and the
     company and title read off a missing snapshot are an exception that takes
     every other result in the collection down with it."""
-    from api.ai import batch_results
-    from core.batch import BatchSpec
-
     url = "https://orphan.test/1"
     task_id = make_task("reverify_chunk", {})
     make_batch_result(
@@ -214,8 +209,6 @@ async def test_verify_new_defers_to_a_verdict_settled_after_it_submitted(monkeyp
     reverify may have settled one in the meantime, and writing over it with an
     answer read off an older page is the same defect as overturning a closure
     from a parked batch."""
-    from core import batch as core_batch
-
     url = "https://settled.test/1"
     db.execute(
         "INSERT INTO jobs (url, source, company, title, available) "
@@ -244,7 +237,6 @@ async def test_verify_new_defers_to_a_verdict_settled_after_it_submitted(monkeyp
     monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
 
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
-    from api.worker import AwaitingBatch
 
     claim_for_test(tid)
     with pytest.raises(AwaitingBatch):
@@ -308,8 +300,6 @@ async def test_verify_new_writes_no_verdict_for_a_line_it_could_not_read(monkeyp
     something that is not the schema. Either one must leave the posting exactly
     as unverified as it was, so the next cycle picks it up again; writing a
     verdict off an unreadable line would settle it forever on nothing."""
-    from core import batch as core_batch
-
     # Identical postings are twins (core.near_copy); this is about a different rule.
     write_config("verify_near_copy_reuse", False)
     # Unreadable lines, not who reads: every subscribed posting is a candidate.

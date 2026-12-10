@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from api import db, embedding_settings, identity, user_settings
+from api import db, embedding_settings, identity, user_settings, worker
 from core.tech_scope import SOFTWARE_DATA_ML
 from tasks import rescrape
 from tests.client_support import client as client
@@ -96,8 +96,6 @@ def test_a_table_rescrape_does_not_know_is_refused_rather_than_formatted_into_sq
 
 
 def _scheduled() -> set[str]:
-    from api import worker
-
     worker.schedule_ingest_cycle()
     return {r["kind"] for r in db.query("SELECT DISTINCT kind FROM tasks")}
 

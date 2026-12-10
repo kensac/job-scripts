@@ -11,6 +11,7 @@ import pytest
 from pydantic import BaseModel
 
 from api import ai, budget, crypto, db, model_choice
+from api.routers.admin.model_prices import ModelPriceBody
 from core import pricing, routing
 from core.providers.spec import StructuredOutput
 from core.routing import TaskShape
@@ -166,8 +167,6 @@ def test_an_administrator_sets_lists_and_changes_a_price(client, admin_headers, 
 
 def test_an_infinite_price_is_not_a_price():
     from pydantic import ValidationError
-
-    from api.routers.admin.model_prices import ModelPriceBody
 
     with pytest.raises(ValidationError):
         ModelPriceBody.model_validate_json('{"rate_in_per_mtok": Infinity, "rate_out_per_mtok": 0}')

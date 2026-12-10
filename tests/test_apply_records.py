@@ -6,7 +6,9 @@ import base64
 import json
 import uuid
 
-from api import db
+from api import db, events
+from api.board.person_state import board_row
+from api.routers import apply as router
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
@@ -140,8 +142,6 @@ def test_a_submit_moves_the_board_row_without_a_reload(client, user_headers, mon
     carried it."""
     import json
 
-    from api import events
-
     sent: list[dict] = []
     notify = events._notify
     monkeypatch.setattr(
@@ -166,8 +166,6 @@ def test_a_submit_moves_the_board_row_without_a_reload(client, user_headers, mon
     )
     assert {"kind": "board_row", "user_id": uid, "job_id": job_id} in sent
     # What the feed then serves for it: the row as the submit left it.
-    from api.board.person_state import board_row
-
     row = board_row(uid, job_id)
     assert row["status"] == "Application Submitted"
     assert row["date_applied"] and row["hidden"] is False
@@ -204,8 +202,6 @@ def test_submission_retry_keeps_original_receipt_and_later_board_status(client, 
 
 
 def test_submission_failure_rolls_back_receipt_and_saved_answers(client, user_headers, monkeypatch):
-    from api.routers import apply as router
-
     uid = user_id_for_subject("test-user")
     insert_job("atomic", "https://jobs.ashbyhq.com/atomic/abc")
     fill = client.post(

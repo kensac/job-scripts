@@ -3,7 +3,8 @@ is frozen."""
 
 from __future__ import annotations
 
-from api import db
+from api import db, posting_path
+from api.board import person_state, visibility
 from core import catalog
 from core.fetching.posting import JobPosting
 from tests.factories import f as f
@@ -66,9 +67,6 @@ def test_the_upload_writers_leave_extraction_status_alone(f):
 def test_readers_take_ownership_from_posting_uploads_alone(f):
     """The jobs row names no owner, so a reader that looked anywhere but
     posting_uploads would treat the upload as public catalog."""
-    from api import posting_path
-    from api.board import person_state, visibility
-
     owner, stranger = f.make_user(), f.make_user()
     job_id = f.make_job(source="upload")
     db.execute(

@@ -1,10 +1,16 @@
 import pytest
 
 from api import db, worker
+from api.ai import batch_results, request_snapshots
+from api.ai.batch_results import snapshot_specs
 from api.config_keys.fleet import TASK_MAX_ATTEMPTS
-from core.payloads.objects import PayloadUnavailable
+from core import batch
+from core.batch import BatchResult, BatchSpec
+from core.payloads.objects import PayloadStore, PayloadUnavailable
 from tasks import runtime
+from tasks.runtime.payload_recovery import retry
 from tests.factories import f as f
+from tests.payload_store_support import MemoryObjects, memory
 
 
 @pytest.mark.asyncio
@@ -56,8 +62,6 @@ def recoverable(f, *, parent=None, kind="verify_new"):
 
 
 def test_operator_retry_keeps_original_paid_work(f):
-    from tasks.runtime.payload_recovery import retry
-
     task_id = recoverable(f)
     assert retry(task_id) == "pending"
     task = db.query_one("SELECT payload,status FROM tasks WHERE id=%s", (task_id,))
@@ -66,8 +70,6 @@ def test_operator_retry_keeps_original_paid_work(f):
 
 
 def test_parent_recovery_returns_to_waiting_without_rerun(f):
-    from tasks.runtime.payload_recovery import retry
-
     parent = f.make_task("run_filter", {}, status="failed")
     db.execute("UPDATE tasks SET error='1 chunk(s) failed' WHERE id=%s", (parent,))
     child = recoverable(f, parent=parent, kind="run_filter_batch_chunk")
@@ -81,8 +83,6 @@ def test_parent_recovery_returns_to_waiting_without_rerun(f):
     "status,error", [("cancelled", None), ("done", None), ("failed", "unrelated")]
 )
 def test_parent_conflicts_never_requeue_child(f, status, error):
-    from tasks.runtime.payload_recovery import retry
-
     parent = f.make_task("run_filter", {}, status=status)
     db.execute("UPDATE tasks SET error=%s WHERE id=%s", (error, parent))
     child = recoverable(f, parent=parent, kind="run_filter_batch_chunk")
@@ -94,8 +94,6 @@ def test_parent_finalization_serializes_with_recovery(f, monkeypatch):
     import threading
     import time
     from concurrent.futures import ThreadPoolExecutor
-
-    from tasks.runtime.payload_recovery import retry
 
     parent = f.make_task("run_filter", {}, status="waiting")
     child = recoverable(f, parent=parent, kind="run_filter_batch_chunk")
@@ -154,11 +152,6 @@ def test_parent_finalization_serializes_with_recovery(f, monkeypatch):
 
 
 def test_recovery_refuses_concurrent_source_change(f, monkeypatch):
-    from api.ai import request_snapshots
-    from api.ai.batch_results import snapshot_specs
-    from core.batch import BatchSpec
-    from tasks.runtime.payload_recovery import retry
-
     task_id = recoverable(f)
     snapshot_specs(task_id, [BatchSpec("request")])
     original = request_snapshots.resolve
@@ -177,8 +170,6 @@ def test_recovery_refuses_concurrent_source_change(f, monkeypatch):
 
 
 def test_recovery_refuses_accepted_work_without_replay_state(f):
-    from tasks.runtime.payload_recovery import retry
-
     task_id = recoverable(f)
     db.execute("UPDATE tasks SET payload=payload-'batch_ids' WHERE id=%s", (task_id,))
     db.execute(
@@ -191,12 +182,6 @@ def test_recovery_refuses_accepted_work_without_replay_state(f):
 
 @pytest.mark.asyncio
 async def test_restored_task_consumes_original_receipt_without_new_submission(f, monkeypatch):
-    from api.ai import batch_results
-    from core import batch
-    from core.payloads.objects import PayloadStore
-    from tasks.runtime.payload_recovery import retry
-    from tests.payload_store_support import MemoryObjects, memory
-
     objects = PayloadStore(MemoryObjects())
     monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: objects)
     task_id = f.make_task("test_kind", {}, status="done")
@@ -233,12 +218,6 @@ async def test_restored_task_consumes_original_receipt_without_new_submission(f,
 
 
 def test_completed_collection_recovery_ignores_consumed_only_missing_snapshot(f, monkeypatch):
-    from api.ai import batch_results, request_snapshots
-    from core.batch import BatchResult, BatchSpec
-    from core.payloads.objects import PayloadStore
-    from tasks.runtime.payload_recovery import retry
-    from tests.payload_store_support import MemoryObjects, memory
-
     objects = PayloadStore(MemoryObjects())
     monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: objects)
     task_id = f.make_task("verify_new", {}, status="done")
@@ -270,10 +249,6 @@ def test_completed_collection_recovery_ignores_consumed_only_missing_snapshot(f,
     "change", [{"batch_collection_checkpointed": False}, {"batch_ids": ["later-batch"]}]
 )
 def test_recovery_rechecks_collection_boundary_after_hydration(f, monkeypatch, change):
-    from api.ai import batch_results, request_snapshots
-    from core.batch import BatchResult, BatchSpec
-    from tasks.runtime.payload_recovery import retry
-
     task_id = recoverable(f)
     batch_results.snapshot_specs(task_id, [BatchSpec("required")])
     batch_results.checkpoint(task_id, [BatchResult("required", batch_id="paid")], [])

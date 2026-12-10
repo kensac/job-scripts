@@ -18,7 +18,7 @@ import logging
 from collections import Counter
 from typing import Any
 
-from api import db, fleet
+from api import db, fleet, hosts
 from api.config_keys.health import FLEET_ROLL_MINUTES, QUEUE_STALL_MINUTES
 from api.health.evidence import _int_from, _pct
 
@@ -207,8 +207,6 @@ def _blocked_host_addresses() -> list[dict[str, Any]]:
     # An address a host has shut out: refused repeatedly, never accepted. The
     # budget cannot open it and the work flows to the other addresses, but a
     # person should know one lane is dead against one host.
-    from api import hosts as _hosts
-
     return [
         {
             "kind": "address_blocked_by_host",
@@ -228,6 +226,6 @@ def _blocked_host_addresses() -> list[dict[str, Any]]:
             FROM host_budget WHERE ok = 0 AND refused >= %(n)s
             GROUP BY host
             """,
-            {"n": _hosts.BLOCKED_AFTER},
+            {"n": hosts.BLOCKED_AFTER},
         )
     ]

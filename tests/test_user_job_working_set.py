@@ -10,6 +10,7 @@ from alembic.operations import Operations
 
 from api import db
 from api.orm import Base, UserJob, UserJobWorkingSet
+from tasks.board import materialize_passing
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.factories import f as f
@@ -60,8 +61,6 @@ def test_working_set_is_independent_of_person_state_and_cascades(f):
 
 
 def test_automated_materialization_does_not_mark_person_state(f):
-    from tasks.board import materialize_passing
-
     user_id = f.make_user()
     source = f.make_source()
     f.subscribe(user_id, source)

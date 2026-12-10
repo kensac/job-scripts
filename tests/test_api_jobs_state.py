@@ -3,7 +3,7 @@ from __future__ import annotations
 import datetime
 import zoneinfo
 
-from api import applications, db
+from api import applications, db, events
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.config_support import write_config
@@ -153,8 +153,6 @@ def test_a_bulk_patch_publishes_one_event_not_one_per_row(client, user_headers, 
     per-row publish is a synchronous post on the request path, so it must
     not become one notification per row either. One carries the ids."""
     import json
-
-    from api import events
 
     published: list[dict] = []
     notify = events._notify

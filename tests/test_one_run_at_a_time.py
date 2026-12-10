@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from api import db
+from api import db, ssrf
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
@@ -124,8 +124,6 @@ def test_a_reparse_already_queued_is_refused(client, admin_headers, f):
 def test_repeated_uploads_share_extraction_and_admin_admission(
     client, user_headers, admin_headers, monkeypatch
 ):
-    from api import ssrf
-
     monkeypatch.setattr(ssrf, "validate_public_url", lambda url: None)
     url = "https://example.com/jobs/shared-extraction"
     response = client.post("/v1/uploads", json={"urls": [url, url]}, headers=user_headers)

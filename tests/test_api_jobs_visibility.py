@@ -4,6 +4,7 @@ import datetime
 
 from api import db
 from core.store import add_ai_result
+from tasks.derivations import locations
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.factories import subscribe, user_id_for_subject
@@ -78,8 +79,6 @@ def test_enabled_filter_gates_visibility_disabled_bypasses(client, user_headers)
 
 
 def test_criteria_excluded_locations_match_places(client, user_headers):
-    from tasks.derivations import locations
-
     uid = user_id_for_subject("test-user")
     jid_uk = insert_job("src-d", "https://x.test/d1", locations=["London, UK"])
     jid_wa = insert_job("src-d", "https://x.test/d2", locations=["Tukwila, WA"])
