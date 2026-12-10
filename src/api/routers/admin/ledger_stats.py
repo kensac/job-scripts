@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db, grouped, ledger_rollup
-from api.config import legacy_get_config
+from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
 from api.identity import AuthedUser
 from api.routers.admin.query_ledger import distinct_query_values
 from api.routers.admin.shared import DIAGNOSTICS, require_admin
@@ -232,5 +232,5 @@ def _compute_stats() -> LedgerStats:
 # The lambda reads _compute_stats at call time, so a test can replace it.
 _stats = Stale(
     lambda: _compute_stats(),  # noqa: PLW0108
-    lambda: int(legacy_get_config("admin_stats_cache_seconds")),
+    ADMIN_STATS_CACHE_SECONDS.read,
 )

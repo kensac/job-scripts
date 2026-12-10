@@ -25,7 +25,7 @@ from pydantic import BaseModel
 from api import clearance_check, db, prompt_screens, user_settings
 from api.board import criteria as board_criteria
 from api.board import eligibility
-from api.config import legacy_get_config
+from api.config_keys.health import DATA_FLOW_CACHE_SECONDS
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import DIAGNOSTICS, count_of, require_admin
@@ -407,9 +407,7 @@ def _flow(hours: int, board_id: int | None, user_id: int | None) -> DataFlow:
     return DataFlow(hours=hours, intake=_intake(hours), users=users, boards=boards, board=flow)
 
 
-_flows: StaleByKey[tuple, DataFlow] = StaleByKey(
-    lambda: int(legacy_get_config("data_flow_cache_seconds"))
-)
+_flows: StaleByKey[tuple, DataFlow] = StaleByKey(DATA_FLOW_CACHE_SECONDS.read)
 
 
 @router.get("/data-flow")

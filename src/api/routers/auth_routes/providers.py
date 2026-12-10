@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from api.accounts import mail_links
 from api.accounts import users as accounts
-from api.config import legacy_get_config
+from api.config_keys.access import PASSWORD_LOGIN_ENABLED, SIGNUPS_ENABLED
 from api.routers.auth_routes import oidc as oidc_routes
 
 router = APIRouter()
@@ -51,7 +51,7 @@ class SignInMethods(BaseModel):
 def providers() -> SignInMethods:
     mailing = mail_links.available()
     first_run = accounts.instance_is_empty()
-    passwords_on = bool(legacy_get_config("password_login_enabled")) or first_run
+    passwords_on = PASSWORD_LOGIN_ENABLED.read() or first_run
     listed = [
         ProviderSignIn(id=p.id, name=p.name, start_path=f"/v1/auth/oidc/{p.id}/start")
         for p in oidc_routes.offered().values()
@@ -60,7 +60,7 @@ def providers() -> SignInMethods:
         first_run=first_run,
         password=PasswordSignIn(
             enabled=passwords_on,
-            signup_open=bool(legacy_get_config("signups_enabled")),
+            signup_open=SIGNUPS_ENABLED.read(),
             email_verification=mailing,
             password_reset=mailing,
         ),

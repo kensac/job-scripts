@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from api.config_keys.boards import BOARD_DEFAULT_COLUMN_LAYOUT
 from tests import mail_log
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -442,3 +443,21 @@ def test_a_board_without_a_saved_layout_starts_on_the_default(client, user_heade
 
     client.put("/v1/user/settings", json={"column_layout": None}, headers=user_headers)
     assert client.get("/v1/user/settings", headers=user_headers).json()["column_layout"] == default
+
+
+def test_the_default_layout_is_served_as_stored(client, admin_headers, user_headers):
+    """The default layout reads as typed column states and is served back as
+    the stored entries: a property the column model does not declare stays,
+    an explicit null stays, and an absent property does not appear as null."""
+    layout = [
+        {"colId": "company", "pinned": None, "flex": 2},
+        {"colId": "size", "hide": True, "width": 120},
+    ]
+    saved = client.put(
+        f"/v1/admin/config/{BOARD_DEFAULT_COLUMN_LAYOUT.key}",
+        headers=admin_headers,
+        json={"value": layout},
+    )
+    assert saved.status_code == 200, saved.text
+    served = client.get("/v1/user/settings", headers=user_headers).json()["column_layout"]
+    assert served == layout

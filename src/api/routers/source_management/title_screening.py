@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.catalog import LISTINGS_SEEN_REFRESH_HOURS
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
@@ -88,7 +88,7 @@ def pattern_preview(
         FROM listings l WHERE l.source = %(name)s
         ORDER BY l.title
         """,
-        {"name": name, "refresh_hours": int(legacy_get_config("listings_seen_refresh_hours"))},
+        {"name": name, "refresh_hours": LISTINGS_SEEN_REFRESH_HOURS.read()},
     )
     admitted = [title_row for title_row in titles if candidate.search(title_row["title"])]
     excluded = [title_row for title_row in titles if not candidate.search(title_row["title"])]
@@ -130,7 +130,7 @@ def screened_postings(
     listed_now = catalog.LISTED_NOW.format(listing="l", source="%(name)s")
     params = {
         "name": name,
-        "refresh_hours": int(legacy_get_config("listings_seen_refresh_hours")),
+        "refresh_hours": LISTINGS_SEEN_REFRESH_HOURS.read(),
         "limit": limit,
         "offset": max(0, offset),
     }

@@ -20,7 +20,7 @@ from api import auth, db, outbound_mail
 from api.accounts import attempts, mail_links, passwords, reset_password, sessions
 from api.accounts import users as accounts
 from api.auth import require_user
-from api.config import legacy_get_config
+from api.config_keys.access import PASSWORD_LOGIN_ENABLED, SIGNUPS_ENABLED
 from api.identity import AuthedUser, is_admin
 from api.models import Ok
 from api.problem import SIGN_IN_REFUSALS, refuse
@@ -118,7 +118,7 @@ def _require_password_sign_in(user_id: int) -> None:
     """Refuse a password sign-in while `password_login_enabled` is off,
     unless the person is an administrator, who keeps it so a provider outage
     cannot lock the instance."""
-    if legacy_get_config("password_login_enabled"):
+    if PASSWORD_LOGIN_ENABLED.read():
         return
     row = db.query_one("SELECT groups FROM users WHERE id = %s", (user_id,))
     if row is None or not is_admin(row["groups"]):
@@ -130,7 +130,7 @@ def _require_password_sign_in(user_id: int) -> None:
 @router.post("/auth/signup", responses=SIGN_IN_REFUSALS)
 def signup(body: SignupBody, request: Request, response: Response) -> SignupResult:
     auth.refuse_cross_site(request)
-    if not legacy_get_config("password_login_enabled") and not accounts.instance_is_empty():
+    if not PASSWORD_LOGIN_ENABLED.read() and not accounts.instance_is_empty():
         raise refuse(
             403, "PASSWORD_LOGIN_DISABLED", "sign up through this instance's sign-in provider"
         )
@@ -148,7 +148,7 @@ def signup(body: SignupBody, request: Request, response: Response) -> SignupResu
                 subject=email,
                 password_hash=passwords.hash_password(body.password),
             ),
-            admitted=bool(legacy_get_config("signups_enabled")),
+            admitted=SIGNUPS_ENABLED.read(),
             invite=body.invite,
         )
     except accounts.SignupsClosed:
