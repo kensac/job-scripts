@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from api import db, instance, mail
+from api import db, instance, outbound_mail
 from api.app import app
 from api.routers.admin import people_invites
 
@@ -19,8 +19,8 @@ def sent(monkeypatch):
     """The instance knows its address; invitation mail is captured."""
     monkeypatch.setattr(instance, "PUBLIC_URL", PUBLIC)
     captured: list[tuple[str, str]] = []
-    monkeypatch.setattr(mail, "configured", lambda: True)
-    monkeypatch.setattr(mail, "send_invite", lambda to, link: captured.append((to, link)))
+    monkeypatch.setattr(outbound_mail, "configured", lambda: True)
+    monkeypatch.setattr(outbound_mail, "send_invite", lambda to, link: captured.append((to, link)))
     return captured
 
 
@@ -109,7 +109,7 @@ def test_a_revoked_or_expired_invite_admits_nobody(admin, sent):
 
 
 def test_an_invite_is_not_spent_when_signups_are_open(admin, sent, monkeypatch):
-    monkeypatch.setattr(mail, "send_email_verification", lambda to, link: None)
+    monkeypatch.setattr(outbound_mail, "send_email_verification", lambda to, link: None)
     db.execute(
         "INSERT INTO app_config (key, value) VALUES ('signups_enabled', 'true'::jsonb) "
         "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
@@ -168,9 +168,11 @@ def test_an_invite_passed_on_by_hand_does_not_verify_the_address(admin, sent, mo
     def undeliverable(to, link):
         raise OSError("relay down")
 
-    monkeypatch.setattr(mail, "send_invite", undeliverable)
+    monkeypatch.setattr(outbound_mail, "send_invite", undeliverable)
     verifications: list[str] = []
-    monkeypatch.setattr(mail, "send_email_verification", lambda to, link: verifications.append(to))
+    monkeypatch.setattr(
+        outbound_mail, "send_email_verification", lambda to, link: verifications.append(to)
+    )
     created = _invite(admin, "new@example.test")
     assert created["emailed"] is False
     resp = _browser().post(

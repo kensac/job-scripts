@@ -33,8 +33,7 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-from api import db, identity, source_selection
-from api.mail import applications
+from api import applications, db, identity, source_selection
 from api.mail import events as mail_events
 from api.mail import match as mail_match
 from core.disposable_db import require_disposable_name

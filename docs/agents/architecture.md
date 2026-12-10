@@ -68,7 +68,7 @@ the password is sent only after implicit TLS or STARTTLS.
 - `applications`: `job_id` is nullable. **Never synthesise a job row from an
   email.** Mail predating the catalog is the normal case. It is the one
   record that a person applied, written where the act is recorded and not by
-  a sweep (`api/mail/applications.py`). It has three provenances: `tracker`,
+  a sweep (`api/applications.py`). It has three provenances: `tracker`,
   written by the board write that moves a row into an applied status;
   `apply`, written by an extension submit whose posting is not on the board
   (the fill's `application_id` names it, and a submit on a board posting

@@ -12,9 +12,8 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-from api import db
+from api import applications, db
 from api.board import populations, visibility
-from api.mail import applications
 from api.routers import requirements
 from api.routers.stats import _BOARD
 from core.derivations.requirements import (

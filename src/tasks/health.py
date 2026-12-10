@@ -6,7 +6,7 @@ import asyncio
 import logging
 from typing import Any
 
-from api import db, identity, metrics
+from api import db, identity, metrics, outbound_mail
 from tasks.runtime import set_progress
 
 logger = logging.getLogger(__name__)
@@ -56,11 +56,9 @@ def _notify(fresh: list[dict[str, Any]]) -> None:
     SMTP has no transaction with Postgres. A crash after sending but before
     commit can repeat a message; marking it delivered first would lose it.
     """
-    from api import mail
-
     ids = [a["id"] for a in fresh if a.get("id") is not None]
 
-    unset = mail.missing()
+    unset = outbound_mail.missing()
     if unset:
         # Whether an alert is mailed depends on which host claimed the task,
         # so a host without mail says so rather than skipping without a word.
@@ -83,7 +81,7 @@ def _notify(fresh: list[dict[str, Any]]) -> None:
     delivered = 0
     for a in admins:
         try:
-            mail.send_health_alert(a["email"], fresh)
+            outbound_mail.send_health_alert(a["email"], fresh)
             delivered += 1
         except Exception:
             logger.exception("health alert mail failed")

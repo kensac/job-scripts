@@ -246,25 +246,17 @@ layers = [
     "verification_candidates",
     # Bounded contexts.
     "accounts | apply | board | embedding_settings | mail",
-    "clearance_check | locations | oauth | resumes | signals | source_selection",
+    "applications | clearance_check | locations | oauth | resumes | signals | source_selection",
     # Model calls and what they cost.
     "ai : ai_pause : budget : ledger_rollup : model_calls : model_fallback : prompt_screens : spend : task_config : verdict_equivalence",
     # What a model call may use, below the code that makes or pays for one.
     "model_choice",
     # Platform services every context uses.
-    "crypto : events : fetching : fleet : hosts : instance : metrics : pull_budget : pull_cadence : queue : run_configs : ssrf : task_admission : task_jobs : telemetry : time_zone : user_settings",
+    "crypto : events : fetching : fleet : hosts : instance : metrics : outbound_mail : pull_budget : pull_cadence : queue : run_configs : ssrf : task_admission : task_jobs : telemetry : time_zone : user_settings",
     # Persistence, settings and identity.
     "config : config_keys : config_types : database_requirements : db : identity : orm",
     # Request and response vocabulary with no state.
     "connections : grouped : models : pagination : params : problem : rates : scoping : sorting : stale_cache : stream_tickets : updates : versioning",
-]
-ignore_imports = [
-    # [mail-split] `api.mail` is both outbound SMTP and the inbound pipeline,
-    # and `applications` is a record of its own, not a mail concern.
-    "api.accounts.mail_links -> api.mail",
-    "api.board.column_filters -> api.mail.applications",
-    "api.board.person_state -> api.mail.applications",
-    "api.board.visibility -> api.mail.applications",
 ]
 
 [[tool.importlinter.contracts]]
@@ -323,4 +315,4 @@ ignore_imports = [
 name = "import ignores only shrink"
 type = "ignore_ceiling"
 contracts = ["api layers", "task layers", "no import cycles"]
-ceiling = 5
+ceiling = 1

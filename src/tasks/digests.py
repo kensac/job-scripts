@@ -6,7 +6,7 @@ import asyncio
 import logging
 from typing import Any
 
-from api import db, user_settings
+from api import db, instance, outbound_mail, user_settings
 from tasks.runtime import set_progress
 
 logger = logging.getLogger(__name__)
@@ -16,12 +16,10 @@ async def handle_send_digests(task_id: int, payload: dict[str, Any]) -> None:
     """Daily batched digest (never per-event: a single-IP mail server's
     sending reputation). force+user_id sends the last day's rows regardless
     of digest state, used for template testing by admins."""
-    from api import instance, mail
-
     # A digest is its board and unsubscribe links, so the instance's URL is as
     # necessary as the relay. The task finishes rather than fails: retrying
     # cannot supply a variable, and the progress line says which one to set.
-    unset = mail.missing() + ([] if instance.PUBLIC_URL else ["JOBTRACKER_PUBLIC_URL"])
+    unset = outbound_mail.missing() + ([] if instance.PUBLIC_URL else ["JOBTRACKER_PUBLIC_URL"])
     if unset:
         logger.warning("digests NOT sent: %s unset on this worker", ", ".join(unset))
         set_progress(task_id, 0, 0, f"not sent: {', '.join(unset)} unset")
@@ -53,7 +51,7 @@ async def handle_send_digests(task_id: int, payload: dict[str, Any]) -> None:
             if not rows:
                 continue
             token = u.digest_token or user_settings.ensure_digest_token(u.user_id)
-            await asyncio.to_thread(mail.send_digest, u.email, rows, token)
+            await asyncio.to_thread(outbound_mail.send_digest, u.email, rows, token)
             if not force:
                 user_settings.mark_digest_sent(u.user_id)
             sent += 1

@@ -1,9 +1,9 @@
 """Single-use links mailed to a person: verify an address, reset a password.
 
-They need two things the instance owner supplies: an SMTP relay (api.mail)
-and `JOBTRACKER_PUBLIC_URL` to link to. Without both, `available()` is false
-and the routes say so: an account is then active without verification, and
-a forgotten password is reset by an administrator.
+They need two things the instance owner supplies: an SMTP relay
+(api.outbound_mail) and `JOBTRACKER_PUBLIC_URL` to link to. Without both,
+`available()` is false and the routes say so: an account is then active
+without verification, and a forgotten password is reset by an administrator.
 
 The link opens the web app's page for the purpose, which posts the token
 back to /v1/auth. The token is kept as its sha256; redeeming it marks it used
@@ -18,7 +18,7 @@ import secrets
 from typing import Literal
 from urllib.parse import quote
 
-from api import db, instance, mail
+from api import db, instance, outbound_mail
 
 Purpose = Literal["verify", "reset"]
 
@@ -35,7 +35,7 @@ PAGES: dict[Purpose, str] = {"verify": "auth/verify-email", "reset": "auth/reset
 
 
 def available() -> bool:
-    return mail.configured() and instance.public_origin() is not None
+    return outbound_mail.configured() and instance.public_origin() is not None
 
 
 def _hash(token: str) -> bytes:

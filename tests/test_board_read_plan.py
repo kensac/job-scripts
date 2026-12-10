@@ -2,9 +2,8 @@ import datetime
 
 import pytest
 
-from api import db
+from api import applications, db
 from api.board import visibility
-from api.mail import applications
 from tests.factories import f as f
 
 

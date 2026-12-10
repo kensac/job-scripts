@@ -4,8 +4,7 @@ import datetime
 
 import pytest
 
-from api import db, stale_cache
-from api.mail import applications
+from api import applications, db, stale_cache
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers

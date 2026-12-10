@@ -31,7 +31,7 @@ import threading
 import time
 from collections.abc import Mapping
 
-from api import db
+from api import db, outbound_mail
 from core import providers
 from core.needs import NEEDS, Need
 
@@ -39,8 +39,8 @@ logger = logging.getLogger(__name__)
 
 
 def held_in(environ: Mapping[str, str], smtp: bool) -> frozenset[Need]:
-    """The needs an environment meets. `smtp` is whether api.mail can send,
-    which reads its relay from the environment at import."""
+    """The needs an environment meets. `smtp` is whether api.outbound_mail
+    can send, which reads its relay from the environment at import."""
     found = set()
     if any(environ.get(p.api_key_env, "").strip() for p in providers.PROVIDERS.values()):
         found.add(Need.MODEL)
@@ -64,9 +64,7 @@ def held() -> frozenset[Need]:
     """The needs this process meets, read once."""
     global _held
     if _held is None:
-        from api import mail
-
-        _held = held_in(os.environ, mail.configured())
+        _held = held_in(os.environ, outbound_mail.configured())
     return _held
 
 

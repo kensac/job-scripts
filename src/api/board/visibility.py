@@ -19,11 +19,10 @@ import logging
 
 from psycopg import Connection
 
-from api import db
+from api import applications, db
 from api.board import criteria
 from api.board import eligibility as board_eligibility
 from api.board.eligibility import settings_params
-from api.mail import applications
 from api.queue import enqueue
 from core import verdict_reads
 

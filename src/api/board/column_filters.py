@@ -7,8 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from api import db
-from api.mail import applications
+from api import applications, db
 from api.problem import refuse
 from core import catalog
 from core.derivations.compensation import canonical_compensation_period

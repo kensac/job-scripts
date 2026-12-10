@@ -9,8 +9,7 @@ iCIMS form), recorded with no company and no title.
 
 from __future__ import annotations
 
-from api import db
-from api.mail import applications
+from api import applications, db
 from core import catalog
 from core.fetching.posting import JobPosting
 from tests.client_support import client as client

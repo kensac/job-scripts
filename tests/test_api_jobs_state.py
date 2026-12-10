@@ -3,8 +3,7 @@ from __future__ import annotations
 import datetime
 import zoneinfo
 
-from api import db
-from api.mail import applications
+from api import applications, db
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.config_support import write_config

@@ -1,8 +1,7 @@
 """Source analytics query definitions. Preserve counting and null semantics here."""
 
-from api import signals
+from api import applications, signals
 from api.board.person_state import PERSON_STATE
-from api.mail import applications
 from core import latest_posting_checks, verdict_reads
 from core.checks import POSTING_CHECK_NAMES
 
