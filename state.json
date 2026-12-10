@@ -1,43 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "4fa97cc0d1ccdefc499bc4dd04a6cb47e0fbaa62",
-      "branch": "merge-queue/batch-307",
-      "commits": {
-        "2292": "f5802fc5057f2c09a84e37934bdfd1903b14a7e4"
-      },
-      "created_at": "2026-12-10T06:48:12+00:00",
-      "head": "f5802fc5057f2c09a84e37934bdfd1903b14a7e4",
-      "id": 307,
-      "prs": [
-        2292
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "a002f00f764a9972",
-  "dashboard_times_digest": "f876734c9340c8aa",
-  "dashboard_written_at": "2026-12-10T06:48:12+00:00",
-  "entries": {
-    "2292": {
-      "batch_limit": null,
-      "comment_id": 7577518165,
-      "enqueued_at": "2026-12-10T06:47:01+00:00",
-      "head": "eaa27e3384fb25a9f3a22c2e9fc14c6537c8b065",
-      "pr": 2292,
-      "priority": 0,
-      "status_digest": "c22505f5a8dd927d"
-    },
-    "2295": {
-      "batch_limit": null,
-      "comment_id": 7577716955,
-      "enqueued_at": "2026-12-10T06:47:30+00:00",
-      "head": "9ad731ff471cc510b05f9d32b5b048c806f7f5ad",
-      "pr": 2295,
-      "priority": 0,
-      "status_digest": "21143fe6aefaf17a"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "24b954706158ac42",
+  "dashboard_times_digest": "69f998ac4078dc76",
+  "dashboard_written_at": "2026-12-10T06:50:57+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -309,6 +275,26 @@
       "queued_at": "2026-12-10T06:43:07+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Keep worker liveness with the fleet, as api.fleet"
+    },
+    {
+      "at": "2026-12-10T06:50:57+00:00",
+      "author": "kensac",
+      "batch": 307,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2292,
+      "queued_at": "2026-12-10T06:47:01+00:00",
+      "tested_since": "2026-12-10T06:48:12+00:00",
+      "title": "Move the caller and the admin groups into api.identity"
+    },
+    {
+      "at": "2026-12-10T06:50:57+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2295,
+      "queued_at": "2026-12-10T06:47:30+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Keep worker liveness with the fleet, as api.fleet"
     }
   ],
   "landed": [
@@ -387,8 +373,12 @@
     {
       "head": "b1f022a8c008b82aa630891c8edfa6ae6a0f8a95",
       "pr": 2298
+    },
+    {
+      "head": "eaa27e3384fb25a9f3a22c2e9fc14c6537c8b065",
+      "pr": 2292
     }
   ],
-  "next_batch": 308,
+  "next_batch": 309,
   "version": 1
 }
