@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# A service container for a CI job, started in the background so its image
+# pull overlaps the job's own setup, and waited on once the job needs it.
+#
+#   tools/ci/container start NAME IMAGE [docker run options...]
+#   tools/ci/container wait NAME SECONDS PROBE...
+#
+# `start` returns at once. In the background it pulls IMAGE and runs it as
+# NAME (detached, removed when stopped), writing what docker said to
+# $RUNNER_TEMP/container-NAME.log and its exit status to
+# $RUNNER_TEMP/container-NAME.status.
+#
+# `wait` waits for that to finish, then for PROBE to succeed, for at most
+# SECONDS. A failure prints what docker said and the container's own log.
+#
+# The pull is what fails. Lanes used to start the container with its output
+# discarded and give pull and boot 90 s together. Over 2026-11-30 to
+# 2026-12-10 about 1 in 100 lanes failed there; in all but one the pull was
+# still running at 90 s (one finished at about 100 s), and the other ended
+# with an error nobody could read. The boot itself takes about a second. So
+# the pull is waited on for as long as it makes progress rather than for a
+# fixed time, an attempt that stalls is cut off and pulled again (the layers
+# already fetched are kept), and its output is kept.
+set -euo pipefail
+
+PULL_ATTEMPTS=3
+PULL_SECONDS=150
+
+state() { echo "${RUNNER_TEMP:?}/container-$1.$2"; }
+
+pull_and_run() {
+  local name=$1 image=$2
+  shift 2
+  local attempt
+  for attempt in $(seq 1 "$PULL_ATTEMPTS"); do
+    echo "pull $image, attempt $attempt of $PULL_ATTEMPTS"
+    if timeout "$PULL_SECONDS" docker pull "$image"; then
+      docker run --rm -d --name "$name" "$@" "$image"
+      return
+    fi
+    if [ "$attempt" -lt "$PULL_ATTEMPTS" ]; then
+      sleep $((attempt * 5))
+    fi
+  done
+  echo "no pull of $image succeeded"
+  return 1
+}
+
+start() {
+  local name=$1
+  rm -f "$(state "$name" status)"
+  (
+    status=0
+    pull_and_run "$@" >"$(state "$name" log)" 2>&1 || status=$?
+    echo "$status" >"$(state "$name" status)"
+  ) </dev/null >/dev/null 2>&1 &
+}
+
+wait_for() {
+  local name=$1 seconds=$2
+  shift 2
+  local status_file
+  status_file=$(state "$name" status)
+  until [ -s "$status_file" ]; do
+    sleep 1
+  done
+  if [ "$(cat "$status_file")" != 0 ]; then
+    echo "::error::$name did not start"
+    cat "$(state "$name" log)"
+    return 1
+  fi
+  local deadline=$((SECONDS + seconds))
+  until "$@" >/dev/null 2>&1; do
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo "::error::$name started but was not ready within ${seconds} s"
+      cat "$(state "$name" log)"
+      docker logs "$name" 2>&1 | tail -50 || true
+      return 1
+    fi
+    sleep 1
+  done
+}
+
+case "${1:-}" in
+  start) shift; start "$@" ;;
+  wait) shift; wait_for "$@" ;;
+  *)
+    echo "usage: $0 start NAME IMAGE [docker run options...] | wait NAME SECONDS PROBE..." >&2
+    exit 2
+    ;;
+esac
