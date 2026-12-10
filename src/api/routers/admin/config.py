@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, JsonValue, ValidationError
 
-from api import db, fleet_mode, scoping
+from api import db, fleet, scoping
 from api.config import CONFIG_KEYS
 from api.config_types import ConfigKey, Unit
 from api.identity import AuthedUser
@@ -67,15 +67,15 @@ class Tunables(BaseModel):
 
 @router.get("/config")
 def get_config(user: AuthedUser = Depends(require_admin)) -> Tunables:
-    fleet = fleet_mode.active()
-    shown = {key: spec for key, spec in CONFIG_KEYS.items() if fleet or not spec.fleet}
+    in_fleet = fleet.active()
+    shown = {key: spec for key, spec in CONFIG_KEYS.items() if in_fleet or not spec.fleet}
     rows = db.query("SELECT key, value FROM app_config ORDER BY key")
     return Tunables(
-        fleet_mode=fleet,
+        fleet_mode=in_fleet,
         config={
             r["key"]: r["value"]
             for r in rows
-            if fleet or not (r["key"] in CONFIG_KEYS and CONFIG_KEYS[r["key"]].fleet)
+            if in_fleet or not (r["key"] in CONFIG_KEYS and CONFIG_KEYS[r["key"]].fleet)
         },
         # The whole registry entry travels: the page picks its control
         # from kind and type, files the key under section, and marks a
@@ -219,7 +219,7 @@ def put_config(
     spec = CONFIG_KEYS.get(key)
     if spec is None:
         raise refuse(400, "UNKNOWN_KEY", f"key must be one of {sorted(CONFIG_KEYS)}")
-    if spec.fleet and not fleet_mode.active():
+    if spec.fleet and not fleet.active():
         raise refuse(
             409,
             "FLEET_ONLY",

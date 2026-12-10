@@ -1,4 +1,5 @@
-"""Whether this instance runs a fleet: more than one worker at once.
+"""This instance's workers: when one counts as alive, and whether it runs a
+fleet (more than one worker at once).
 
 Most instances are one machine with one worker. The machinery for several
 (per-worker task slot maps, address handoff, release comparison, the checks
@@ -17,6 +18,14 @@ from __future__ import annotations
 
 from api import db
 
+# A worker whose last heartbeat is older than this is gone, not idle.
+# Everything that asks which workers are live counts only those that beat
+# within it: the admin fleet, queue and setup views, the health detectors,
+# the host rate shares, and which kinds and fetch tiers some worker serves.
+# Two heartbeats (api.worker.HEARTBEAT_SECONDS), so one late beat does not
+# read as a dead worker.
+WORKER_FRESH = "2 minutes"
+
 # How recently two workers must have run side by side for "auto" to call the
 # instance a fleet. A week, so a host that is down for a few days (the case the
 # fleet detectors exist to report) keeps them running, and an instance that
@@ -27,7 +36,7 @@ SEEN_WITHIN = "7 days"
 # one replaced by another. A worker whose name is its container's hostname
 # gets a new name each time the container is recreated; the old one stops
 # beating before the new one starts, so the two never overlap. Two heartbeats
-# (api.health.WORKER_FRESH) is more than any handover between them takes.
+# (WORKER_FRESH) is more than any handover between them takes.
 # Read by the heartbeat in api.worker, which stamps peer_seen_at.
 OVERLAP_AT_LEAST = "2 minutes"
 

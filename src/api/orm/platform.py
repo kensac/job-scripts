@@ -550,7 +550,7 @@ class WorkerStatus(Base):
     capabilities: Mapped[list[str] | None] = mapped_column()
     capabilities_release: Mapped[str | None] = mapped_column(Text)
     # The last beat at which another worker had been running beside this one
-    # for a while (api.worker), the evidence api.fleet_mode reads. Kept across
+    # for a while (api.worker), the evidence api.fleet reads. Kept across
     # restarts, which overwrite started_at, so a roll or one host going down
     # does not erase that the instance runs a fleet.
     peer_seen_at: Mapped[datetime.datetime | None] = mapped_column()

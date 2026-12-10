@@ -14,7 +14,7 @@ import time
 from urllib.parse import urlparse
 
 from api import db, metrics
-from api.health.evidence import WORKER_FRESH
+from api.fleet import WORKER_FRESH
 
 logger = logging.getLogger(__name__)
 

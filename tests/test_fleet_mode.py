@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import datetime
 
-from api import db, fleet_mode, health, worker
+from api import db, fleet, health, worker
 from api.config import CONFIG_KEYS
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -50,13 +50,13 @@ def _fleet_stamped(name: str) -> None:
 
 def test_one_worker_is_not_a_fleet(monkeypatch):
     _beat(monkeypatch, datetime.timedelta(days=3))
-    assert fleet_mode.derived() is False
+    assert fleet.derived() is False
 
 
 def test_a_worker_running_beside_another_stamps_the_fleet(monkeypatch):
     _peer("other", "3 days", "10 seconds")
     _beat(monkeypatch, datetime.timedelta(hours=1))
-    assert fleet_mode.derived() is True
+    assert fleet.derived() is True
 
 
 def test_a_worker_replaced_under_a_new_name_is_not_a_fleet(monkeypatch):
@@ -64,7 +64,7 @@ def test_a_worker_replaced_under_a_new_name_is_not_a_fleet(monkeypatch):
     row stopped beating before the new one started."""
     _peer("container-old", "3 days", "1 hour")
     _beat(monkeypatch, datetime.timedelta(minutes=59))
-    assert fleet_mode.derived() is False
+    assert fleet.derived() is False
 
 
 def test_a_restart_while_the_other_host_is_down_keeps_the_fleet(monkeypatch):
@@ -74,7 +74,7 @@ def test_a_restart_while_the_other_host_is_down_keeps_the_fleet(monkeypatch):
     _beat(monkeypatch, datetime.timedelta(hours=1))
     db.execute("UPDATE worker_status SET last_seen = now() - interval '1 day' WHERE name = 'other'")
     _beat(monkeypatch, datetime.timedelta(seconds=1))
-    assert fleet_mode.derived() is True
+    assert fleet.derived() is True
 
 
 def test_a_fleet_that_ended_more_than_a_week_ago_is_not_one_now():
@@ -82,18 +82,18 @@ def test_a_fleet_that_ended_more_than_a_week_ago_is_not_one_now():
         "INSERT INTO worker_status (name, last_seen, peer_seen_at) "
         "VALUES ('a', now(), now() - interval '8 days')"
     )
-    assert fleet_mode.derived() is False
+    assert fleet.derived() is False
 
 
 def test_the_setting_overrides_the_derived_fact():
-    assert fleet_mode.active() is False
+    assert fleet.active() is False
     write_config("fleet_mode", "on")
-    assert fleet_mode.active() is True
+    assert fleet.active() is True
     _fleet_stamped("a")
     write_config("fleet_mode", "off")
-    assert fleet_mode.active() is False
+    assert fleet.active() is False
     write_config("fleet_mode", "auto")
-    assert fleet_mode.active() is True
+    assert fleet.active() is True
 
 
 def test_the_fleet_keys_are_the_ones_marked():

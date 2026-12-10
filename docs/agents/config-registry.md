@@ -13,7 +13,7 @@ entry; section registries must not share a key. Keep entries in their
 intended display order within each section.
 
 A key that means something only where several workers share the queue is
-declared `fleet=True`. Until fleet mode is on (`api.fleet_mode`: two workers
+declared `fleet=True`. Until fleet mode is on (`api.fleet`: two workers
 seen running together in the last week, or the `fleet_mode` key), GET
 `/admin/config` leaves it out and PUT refuses it; a stored value still
 applies. The health detectors that compare one worker or address with the

@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db, fleet_mode, health
+from api import db, fleet
 from api.fetching import REPORTED_BROWSER
 from api.identity import AuthedUser
 from api.problem import refuse
@@ -21,7 +21,7 @@ router = APIRouter()
 class FleetWorker(BaseModel):
     """One worker, as its heartbeat and its current task leave it.
 
-    `alive` is the heartbeat being younger than `health.WORKER_FRESH`, the
+    `alive` is the heartbeat being younger than `fleet.WORKER_FRESH`, the
     window /queue's `fresh` uses, resolved in SQL so every reader agrees on
     the same clock. The task fields are null when the
     worker is idle: they come from a join on a task that is still running.
@@ -50,7 +50,7 @@ class FleetWorker(BaseModel):
 
 
 class FleetWorkers(BaseModel):
-    """`fleet_mode` is api.fleet_mode.active(): the page is about several
+    """`fleet_mode` is api.fleet.active(): the page is about several
     workers, and an instance running one may leave it out of its navigation."""
 
     rows: list[FleetWorker]
@@ -86,9 +86,9 @@ def list_workers(user: AuthedUser = Depends(require_admin)) -> FleetWorkers:
         ) stats ON stats.worker = w.name
         ORDER BY w.name
         """,
-        {"fresh": health.WORKER_FRESH},
+        {"fresh": fleet.WORKER_FRESH},
     )
-    return FleetWorkers(rows=rows, fleet_mode=fleet_mode.active())
+    return FleetWorkers(rows=rows, fleet_mode=fleet.active())
 
 
 class WorkerForgotten(BaseModel):
@@ -106,7 +106,7 @@ def forget_worker(name: str, user: AuthedUser = Depends(require_admin)) -> Worke
     row = db.query_one(
         "DELETE FROM worker_status WHERE name = %(name)s "
         "AND last_seen <= now() - %(fresh)s::interval RETURNING name",
-        {"name": name, "fresh": health.WORKER_FRESH},
+        {"name": name, "fresh": fleet.WORKER_FRESH},
     )
     if row:
         return WorkerForgotten(ok=True, forgotten=name)
@@ -181,7 +181,7 @@ def queue_summary(hours: int = 6, user: AuthedUser = Depends(require_admin)) -> 
     hours = max(1, min(hours, SUMMARY_MAX_HOURS))
     return QueueSummary(
         hours=hours,
-        fleet_mode=fleet_mode.active(),
+        fleet_mode=fleet.active(),
         pending=db.query_as(
             PendingKind,
             """
@@ -220,6 +220,6 @@ def queue_summary(hours: int = 6, user: AuthedUser = Depends(require_admin)) -> 
                    last_seen > now() - %(fresh)s::interval AS fresh
             FROM worker_status ORDER BY name
             """,
-            {"fresh": health.WORKER_FRESH},
+            {"fresh": fleet.WORKER_FRESH},
         ),
     )

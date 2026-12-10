@@ -19,7 +19,7 @@ from __future__ import annotations
 import time
 
 from api import db
-from api.health.evidence import WORKER_FRESH
+from api.fleet import WORKER_FRESH
 from core.derivations import llama_servers
 from core.derivations.embeddings import KIND, Endpoint
 

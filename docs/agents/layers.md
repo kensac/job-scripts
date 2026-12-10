@@ -93,7 +93,7 @@ under "Open violations".
   `ai_pause`, `prompt_screens`.
 - **Platform services** every context uses: the task queue (`queue`,
   `task_admission`, `task_jobs`, `run_configs`), live pushes (`events`),
-  observability (`metrics`, `telemetry`), the fleet (`fleet_mode`, `hosts`,
+  observability (`metrics`, `telemetry`), the fleet (`fleet`, `hosts`,
   `pull_cadence`, `pull_budget`, `fetching`), outbound mail, `user_settings`,
   `time_zone`, `instance`, `crypto`, `ssrf`.
 - **Persistence, settings and identity**: `db` (raw SQL), `orm` (the
@@ -201,9 +201,6 @@ paragraph here when its tag has no lines left.
   defaults) and the usage shape (`batch_usage`, `PaidParseError`) sit in
   `api.ai`, which the budget and the ledger it calls import back. They move
   below all three.
-- **fleet-liveness**: `WORKER_FRESH` is how long a worker's beat counts as
-  alive, a fleet fact read by hosts, fetching and embedding settings; it
-  moves out of `api.health.evidence`.
 
 The worker's imports of `tasks` in `the services do not reach into the
 handlers` are the design (layer 1 above layer 2), not violations, and are not

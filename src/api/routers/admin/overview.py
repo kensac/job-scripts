@@ -21,7 +21,7 @@ import datetime
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db, fleet_mode, health
+from api import db, fleet
 from api.budget.cap import SpendCap, spend_cap_status
 from api.identity import AuthedUser
 from api.routers.admin.shared import require_admin
@@ -57,11 +57,11 @@ class KindActivity(BaseModel):
 
 
 class FleetOverview(BaseModel):
-    """`alive` is a heartbeat younger than the health detectors' freshness
-    window. `releases` is the distinct releases the live workers report, so
-    more than one means a roll is half done. `fleet_mode` is
-    api.fleet_mode.active(), which the navigation reads to show or leave out
-    the pages about several workers (workers, queue by worker)."""
+    """`alive` is a heartbeat younger than `fleet.WORKER_FRESH`. `releases`
+    is the distinct releases the live workers report, so more than one means
+    a roll is half done. `fleet_mode` is api.fleet.active(), which the
+    navigation reads to show or leave out the pages about several workers
+    (workers, queue by worker)."""
 
     workers: int
     alive: int
@@ -204,10 +204,10 @@ def _fleet() -> FleetOverview:
             FROM worker_status
         ) w
         """,
-        {"fresh": health.WORKER_FRESH},
+        {"fresh": fleet.WORKER_FRESH},
     )
     assert row
-    return FleetOverview(**row, fleet_mode=fleet_mode.active())
+    return FleetOverview(**row, fleet_mode=fleet.active())
 
 
 def _batches() -> BatchOverview:

@@ -4,7 +4,7 @@ host's pending pulls (idx_tasks_pending_ingest_host), not the whole queue."""
 from __future__ import annotations
 
 from api import db, hosts
-from api.health.evidence import WORKER_FRESH
+from api.fleet import WORKER_FRESH
 
 
 def test_the_pull_waiting_probe_reads_the_hosts_pending_pulls_by_index():

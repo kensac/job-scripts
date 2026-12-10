@@ -10,7 +10,7 @@ from api.config_types import ConfigKey
 from core.fallback import FallbackChains
 
 CONFIG_KEYS: dict[str, ConfigKey] = {
-    # api.fleet_mode. auto follows worker_status: on once two workers have
+    # api.fleet. auto follows worker_status: on once two workers have
     # run side by side in the last week.
     "fleet_mode": ConfigKey(
         label="Fleet mode",
