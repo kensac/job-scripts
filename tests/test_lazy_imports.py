@@ -14,6 +14,7 @@ HEAVY = (
     "boto3",
     "botocore",
     "pypdf",
+    "selenium",
     "fastapi",
     "starlette",
     "numpy",

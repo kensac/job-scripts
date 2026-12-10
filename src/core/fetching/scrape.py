@@ -13,10 +13,10 @@ import logging
 import time
 
 import ftfy
-from selenium import webdriver
-from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support.wait import WebDriverWait
+lazy from selenium import webdriver
+lazy from selenium.webdriver.chrome.options import Options
+lazy from selenium.webdriver.common.by import By
+lazy from selenium.webdriver.support.wait import WebDriverWait
 
 from core import env
 from core.fetching.ats import resolvers

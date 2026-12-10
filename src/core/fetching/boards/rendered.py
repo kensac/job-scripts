@@ -23,8 +23,8 @@ import threading
 import time
 from dataclasses import dataclass
 
-from selenium import webdriver
-from selenium.common.exceptions import TimeoutException, WebDriverException
+lazy from selenium import webdriver
+lazy from selenium.common.exceptions import TimeoutException, WebDriverException
 
 from core.fetching.scrape import (
     BROWSER_CONTENT_WAIT,

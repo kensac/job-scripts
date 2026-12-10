@@ -180,12 +180,25 @@ it registers.
 
 ## Deferred imports
 
-A first-party import sits at module level. `lazy import` is for the heavy
-third-party SDKs listed in engineering-standards.md ("Dependencies"), not for
-our own modules. A function-level import of a first-party module needs a
-measured reason (import cost in a process that rarely takes the path) in a
-comment beside it. `TYPE_CHECKING` guards only an import that cannot run at
-import time for a reason other than a cycle.
+A first-party import (a module under `src/`) sits at module level. `lazy
+import` is for the heavy third-party SDKs listed in engineering-standards.md
+("Dependencies"), not for our own modules. An import inside a function or
+class body, behind `lazy`, or under `TYPE_CHECKING` needs a reason that is not
+a cycle: a measured import cost in a process that rarely takes the path, or
+an order the import must keep (`core.pool` connects on import, so a command
+that sets `PGOPTIONS` first imports it afterwards). The reason is a comment in
+one form, on the line directly above the import or at the end of its line; one
+comment covers the run of imports directly below it:
+
+```python
+# Deferred: until PGOPTIONS is set, since importing core.pool connects (open=True, min_size=1).
+from core.pool import pool
+from tasks.runtime.payload_recovery import retry
+```
+
+`tests/test_deferred_imports.py` reads `src/` and `tests/` and fails, naming
+the file and line, on any such import without one. `grep -rn "# Deferred:"
+src tests` lists every one kept.
 
 ## Open violations
 

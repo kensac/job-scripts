@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 from api import db, metrics, ssrf
 from api.fleet import WORKER_FRESH
+from core.fetching import scrape
 from core.fetching.ats.common import clean_html
 
 logger = logging.getLogger(__name__)
@@ -126,9 +127,6 @@ async def fetch_page(url: str) -> tuple[str | None, bool]:
     and has the page; the closed-check reads it and decides, which is the
     thing that can actually tell a job posting from a careers index.
     """
-    # Deferred: selenium adds 81 modules and 7 MB to `import api.worker` (measured 2026-12-10).
-    from core.fetching.scrape import extract_url_content_ex
-
     # The browser runs with --no-sandbox --disable-web-security and will fetch
     # whatever it is pointed at, including cloud metadata and services on the
     # compose network. Validate before connecting; validate the FINAL url too,
@@ -145,7 +143,7 @@ async def fetch_page(url: str) -> tuple[str | None, bool]:
         # A wedged chromium must not hold a scrape slot forever; the thread
         # itself can't be killed, but freeing the slot keeps the chunk moving.
         content, final_url = await asyncio.wait_for(
-            asyncio.to_thread(extract_url_content_ex, url), SCRAPE_TIMEOUT_SECONDS
+            asyncio.to_thread(scrape.extract_url_content_ex, url), SCRAPE_TIMEOUT_SECONDS
         )
         if final_url and final_url != url:
             landed = await asyncio.to_thread(ssrf.public_url_error, final_url)
