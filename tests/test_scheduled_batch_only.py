@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import ai, db
+from api import db, model_choice
 from core.filters import build_custom_input
 from core.store import Page
 from tasks.filtering import personal_runs as filters
@@ -13,7 +13,7 @@ from tests.factories import filter_config
 @pytest.fixture
 def setup(f, monkeypatch):
     uid = f.make_user()
-    cfg = ai.AIConfig("openai", "test-key", "owner", "gpt-5-nano")
+    cfg = model_choice.AIConfig("openai", "test-key", "owner", "gpt-5-nano")
     monkeypatch.setattr(
         filters, "load_config", lambda *args: (SimpleNamespace(weekly_token_budget=None), cfg)
     )

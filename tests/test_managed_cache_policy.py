@@ -1,6 +1,6 @@
 import pytest
 
-from api import ai
+from api import model_choice
 from api.ai.batch_results import snapshot_specs
 from api.model_calls import Payer
 from core import batch
@@ -88,7 +88,7 @@ async def test_only_new_managed_requests_receive_cache_control(f):
         task = f.make_task("run_managed_board_batch", {}, status="running")
         await filter_execution.execute_batch(
             task,
-            ai.AIConfig("openai", "key", "owner", model),
+            model_choice.AIConfig("openai", "key", "owner", model),
             snapshot,
             [job],
             hooks,
@@ -137,7 +137,7 @@ async def test_the_recorded_effort_is_the_effort_sent(f, params, sent):
     task = f.make_task("run_filter_batch_chunk", {}, status="running")
     await filter_execution.execute_batch(
         task,
-        ai.AIConfig("openai", "key", "owner", "gpt-6-luna", params=params),
+        model_choice.AIConfig("openai", "key", "owner", "gpt-6-luna", params=params),
         filter_execution.FilterSnapshot("filter", "criteria", "filter", "hash"),
         [job],
         hooks,

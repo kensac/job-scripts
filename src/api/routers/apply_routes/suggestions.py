@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import ai, apply, budget, db
+from api import ai, apply, budget, db, model_calls, model_choice
 from api.ai import access as ai_access
 from api.apply import drafting as drafts
 from api.apply import fill_answers, posting_context
@@ -101,7 +101,9 @@ def output_room(fields: list[SuggestField]) -> int:
     )
 
 
-def _with_output_room(cfg: ai.AIConfig, fields: list[SuggestField]) -> ai.AIConfig:
+def _with_output_room(
+    cfg: model_choice.AIConfig, fields: list[SuggestField]
+) -> model_choice.AIConfig:
     """The person's configuration with room for every answer, within what
     the model can emit. A limit the person set themselves is theirs."""
     if "max_output_tokens" in cfg.params:
@@ -257,7 +259,7 @@ async def suggest(body: SuggestBody, user: AuthedUser = Depends(require_user)) -
     try:
         with budget.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):
             parsed, usage = await ai.parse(cfg, rules, prompt, Suggestions)
-    except ai.PaidParseError as exc:
+    except model_calls.PaidParseError as exc:
         # Booked by record_parse_failures; the form keeps what it has.
         raise refuse(502, "NO_ANSWER", "the model returned no usable answer; try again") from exc
     budget.record_tokens(user.id, cfg.key_source, drafts.PURPOSE, cfg.model, usage)

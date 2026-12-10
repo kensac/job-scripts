@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from api import ai, db
+from api import ai, db, model_choice
 from api.ai import access as ai_access
 from api.ai import verdicts
 from core import verdict_reads
@@ -55,7 +55,7 @@ def shared_posting(user_headers, other_user_headers, f):
 @pytest.fixture
 def caller_model(monkeypatch):
     """The caller's own model settings, answering whatever the test says."""
-    cfg = ai.AIConfig("openai", "personal-key", "user", "gpt-5-nano")
+    cfg = model_choice.AIConfig("openai", "personal-key", "user", "gpt-5-nano")
     monkeypatch.setattr(ai_access, "require_config", lambda user: cfg)
 
     async def fresh(*args, **kwargs):

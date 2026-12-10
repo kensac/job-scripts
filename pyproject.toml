@@ -249,6 +249,8 @@ layers = [
     "clearance_check | locations | oauth | resumes | signals | source_selection",
     # Model calls and what they cost.
     "ai : ai_pause : budget : ledger_rollup : model_calls : model_fallback : prompt_screens : spend : task_config : verdict_equivalence",
+    # What a model call may use, below the code that makes or pays for one.
+    "model_choice",
     # Platform services every context uses.
     "crypto : events : fetching : fleet : hosts : instance : metrics : pull_budget : pull_cadence : queue : run_configs : ssrf : task_admission : task_jobs : telemetry : time_zone : user_settings",
     # Persistence, settings and identity.
@@ -310,11 +312,6 @@ name = "no import cycles"
 type = "acyclic_siblings"
 ancestors = ["api", "core", "tasks"]
 ignore_imports = [
-    # [model-calls] The model-call vocabulary sits in `api.ai`'s package,
-    # above the budget and the ledger that need it.
-    "api.budget -> api.ai",
-    "api.budget.booking -> api.ai",
-    "api.model_calls -> api.ai",
     # [settings] The setting registry and the raw SQL import each other.
     "api.db -> api.config",
 ]
@@ -326,4 +323,4 @@ ignore_imports = [
 name = "import ignores only shrink"
 type = "ignore_ceiling"
 contracts = ["api layers", "task layers", "no import cycles"]
-ceiling = 8
+ceiling = 5

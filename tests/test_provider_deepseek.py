@@ -14,7 +14,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from api import ai
+from api import model_calls
 from core import pricing, providers
 from core.providers.spec import StructuredOutput
 from tests.deepseek_support import FakeCompletions, Reply, parse_json_object
@@ -230,7 +230,7 @@ class TestJsonObjectPath:
         json_object response that does not match the model asked for has to be
         caught here, because nothing upstream enforced it."""
         fake = FakeCompletions('{"wrong_field": 1}')
-        with pytest.raises(ai.PaidParseError) as exc:
+        with pytest.raises(model_calls.PaidParseError) as exc:
             await parse_json_object(fake)
         assert isinstance(exc.value.__cause__, ValidationError)
 

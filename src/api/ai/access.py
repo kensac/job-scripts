@@ -1,8 +1,8 @@
 """The gate a route passes before it makes a model call for a person."""
 
 from api import ai_pause, budget
-from api.ai import AIConfig
 from api.identity import AuthedUser
+from api.model_choice import AIConfig
 from api.problem import refuse
 
 PAUSED_MESSAGE = "AI features are paused by an administrator. Everything else still works."

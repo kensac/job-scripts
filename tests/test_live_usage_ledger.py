@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import ai, db
+from api import ai, db, model_calls, model_choice
 from api.ai import access as ai_access
 from api.ai import verdicts
 from core import pricing
@@ -24,7 +24,7 @@ def test_live_usage_is_recorded_once_with_cache_even_without_usable_output(
     client, user_headers, f, monkeypatch, kind, usable
 ):
     uid = user_id_for_subject("test-user")
-    cfg = ai.AIConfig("openai", "test-key", "user", "gpt-5-nano")
+    cfg = model_choice.AIConfig("openai", "test-key", "user", "gpt-5-nano")
     monkeypatch.setattr(ai_access, "require_config", lambda user: cfg)
     usage = {
         "prompt_tokens": 1000,
@@ -35,7 +35,7 @@ def test_live_usage_is_recorded_once_with_cache_even_without_usable_output(
 
     async def response(*args, **kwargs):
         if usable == "paid_error":
-            raise ai.PaidParseError("paid invalid response", usage)
+            raise model_calls.PaidParseError("paid invalid response", usage)
         if usable and kind == "explain":
             return JobClosedResponse(is_closed=False, reason="open"), usage
         parsed = (
@@ -61,7 +61,7 @@ def test_live_usage_is_recorded_once_with_cache_even_without_usable_output(
     if kind == "upload":
         monkeypatch.setattr(uploads, "load_config", lambda user_id: (None, cfg))
         if usable == "paid_error":
-            with pytest.raises(ai.PaidParseError, match="paid invalid response"):
+            with pytest.raises(model_calls.PaidParseError, match="paid invalid response"):
                 asyncio.run(uploads.handle_extract_upload({"job_id": job_id, "user_id": uid}))
         elif usable:
             asyncio.run(uploads.handle_extract_upload({"job_id": job_id, "user_id": uid}))
@@ -93,7 +93,7 @@ def test_live_usage_is_recorded_once_with_cache_even_without_usable_output(
             result = client.post(path, json=body, headers=user_headers)
             assert result.status_code == 502, result.text
         elif usable == "paid_error":
-            with pytest.raises(ai.PaidParseError, match="paid invalid response"):
+            with pytest.raises(model_calls.PaidParseError, match="paid invalid response"):
                 client.post(path, json=body, headers=user_headers)
         else:
             result = client.post(path, json=body, headers=user_headers)

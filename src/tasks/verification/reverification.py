@@ -7,7 +7,7 @@ import datetime
 import logging
 from typing import Any
 
-from api import ai, db, metrics
+from api import db, metrics, model_calls
 from api.ai import verdicts
 from api.ai.batch_results import progress_counts
 from api.board.person_state import UNTOUCHED
@@ -146,7 +146,7 @@ def _record_reverify_results(task_id: int, results: list[BatchResult]) -> int:
             # one written. The second is a zero-token decided row, the same
             # spelling handle_verify_new uses and the shape routers/spend.py
             # reads as a joint call.
-            usage = ai.batch_usage(res.usage)
+            usage = model_calls.batch_usage(res.usage)
             shared_call = False
             for check, rejected, reason in verification_axes(parsed):
                 verdicts.record_ai_verdict(

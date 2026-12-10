@@ -13,7 +13,7 @@ class TestRefining:
     def test_one_turn_rewrites_from_the_draft_and_keeps_the_exchange(
         self, client, user_headers, f, monkeypatch
     ):
-        from api import ai, budget
+        from api import ai, budget, model_choice
 
         uid = user_id_for_subject("test-user")
         job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/4")
@@ -29,7 +29,9 @@ class TestRefining:
             headers=user_headers,
         )
         assert r.status_code == 200 and r.json()["draft"] == "First draft."
-        cfg = ai.AIConfig(provider="openai", api_key="k", key_source="owner", model="gpt-5-nano")
+        cfg = model_choice.AIConfig(
+            provider="openai", api_key="k", key_source="owner", model="gpt-5-nano"
+        )
         monkeypatch.setattr(budget, "resolve_ai_config", lambda user_id, ent: cfg)
         seen = {}
 

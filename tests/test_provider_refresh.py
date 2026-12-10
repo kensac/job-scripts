@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from api import ai
+from api import model_choice
 from core import pricing, providers
 
 
@@ -78,7 +78,7 @@ def test_haiku_55_long_prompts_bill_the_whole_request_at_five_times():
 
 
 def test_haiku_does_not_accept_an_effort_control():
-    assert ai.validate_params("anthropic", {"effort": "high"}, "claude-haiku-4-5")
+    assert model_choice.validate_params("anthropic", {"effort": "high"}, "claude-haiku-4-5")
 
 
 def test_grok_discount_is_model_specific():

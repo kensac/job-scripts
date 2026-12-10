@@ -1,7 +1,11 @@
-"""The ledger of paid model calls: one row per provider request.
+"""The ledger of paid model calls: one row per provider request, and the
+usage shape every call reports its tokens in.
 
 `record` is the only writer of `model_calls`, and it prices each row, so a
-call's cost is decided in one place at the time it ran. Batch items are
+call's cost is decided in one place at the time it ran. `usage_counts` is
+the shape a row is written from: a live call's (api.ai), a batch item's
+(`batch_usage`), and a paid call whose answer failed to parse
+(`PaidParseError`). Batch items are
 recorded by the receipt checkpoint, which every collected result passes
 through; live calls by the live writers in `api.budget`. The design, and the
 production measurements that say the sources agree, are in
@@ -18,6 +22,55 @@ from typing import Any
 from api import db
 from core import pricing
 from core.batch import BatchResult
+
+
+def usage_counts(
+    prompt: int,
+    completion: int,
+    total: int,
+    cached: int = 0,
+    cache_write: int | None = None,
+    reasoning: int = 0,
+) -> dict[str, int | None]:
+    """The token counts every call records, with zero for a count the
+    provider left out. cache_write stays None when the provider does not
+    report it at all.
+
+    Cached and reasoning tokens are SUBSETS of prompt and completion
+    respectively, not additions: they are reported so spend can be attributed,
+    never summed into the total."""
+    return {
+        "prompt_tokens": prompt or 0,
+        "completion_tokens": completion or 0,
+        "total_tokens": total or (prompt or 0) + (completion or 0),
+        "cached_tokens": cached or 0,
+        "cache_write_tokens": cache_write,
+        "reasoning_tokens": reasoning or 0,
+    }
+
+
+def batch_usage(usage: dict | None) -> dict[str, int | None]:
+    """The token counts of one batch result line, from its Responses-shaped
+    usage object; empty when the line reported none."""
+    if not usage:
+        return {}
+    details = usage.get("input_tokens_details") or {}
+    return usage_counts(
+        usage.get("input_tokens", 0),
+        usage.get("output_tokens", 0),
+        usage.get("total_tokens", 0),
+        details.get("cached_tokens", 0),
+        details.get("cache_write_tokens") if "cache_write_tokens" in details else None,
+        (usage.get("output_tokens_details") or {}).get("reasoning_tokens", 0),
+    )
+
+
+class PaidParseError(ValueError):
+    """An unusable provider response whose reported usage must still be recorded."""
+
+    def __init__(self, message: str, usage: dict[str, int | None]):
+        super().__init__(message)
+        self.usage = usage
 
 
 @dataclass(frozen=True)
@@ -64,7 +117,7 @@ class Call:
     model: str | None
     payer: Payer
     key_source: str
-    # The normalised shape `ai.batch_usage` and `ai.parse` return.
+    # The normalised shape `usage_counts` builds.
     usage: Mapping[str, int | None]
     task_id: int | None = None
     provider_batch_id: str | None = None
@@ -145,8 +198,6 @@ def record_batch_items(results: Iterable[BatchResult]) -> None:
     whose payer was never recorded (submitted before payers were) writes
     nothing here: its calls are the backfill's, not a guess at who paid.
     """
-    from api.ai import batch_usage
-
     paid = [result for result in results if result.batch_id and result.usage]
     if not paid:
         return

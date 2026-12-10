@@ -15,7 +15,7 @@ import asyncio
 
 import pytest
 
-from api import ai, db, fetching
+from api import db, fetching, model_choice
 from api.ai import verdicts
 from api.model_calls import Payer
 from core.fetching.ats import resolvers
@@ -236,7 +236,7 @@ async def test_a_live_filter_run_does_not_fetch_a_given_up_posting(f, monkeypatc
     )
     await filter_execution.execute_live(
         f.make_task("run_managed_board"),
-        ai.AIConfig("openai", "key", "owner", "gpt-5.6-luna"),
+        model_choice.AIConfig("openai", "key", "owner", "gpt-5.6-luna"),
         filter_execution.FilterSnapshot("managed", "prompt", "filter", "hash"),
         [
             {"url": "https://b.test/live-dead", "company": "C", "title": "T"},

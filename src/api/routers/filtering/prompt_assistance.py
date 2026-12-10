@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import ai, budget
+from api import ai, budget, model_choice
 from api.ai import access as ai_access
 from api.auth import require_user
 from api.identity import AuthedUser
@@ -35,7 +35,7 @@ async def improve_prompt(
     cfg = ai_access.require_config(user)
 
     if cfg.key_source == "owner":
-        cfg.model = IMPROVE_MODEL if IMPROVE_MODEL in ai.OWNER_KEY_MODELS else cfg.model
+        cfg.model = IMPROVE_MODEL if IMPROVE_MODEL in model_choice.OWNER_KEY_MODELS else cfg.model
     with budget.record_parse_failures(user.id, cfg.key_source, "improve_prompt", cfg.model):
         parsed, usage = await ai.parse(
             cfg,

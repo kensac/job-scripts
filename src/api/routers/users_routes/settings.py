@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import ai, budget, clearance_check, crypto, db, user_settings
+from api import budget, clearance_check, crypto, db, model_choice, user_settings
 from api.auth import require_user
 from api.board import visibility
 from api.identity import AuthedUser, administers
@@ -156,12 +156,12 @@ def put_settings(body: SettingsPut, user: AuthedUser = Depends(require_user)) ->
     creds = user_settings.credentials(user.id)
     provider = creds.ai_provider
     if body.ai_params is not None:
-        error = ai.validate_params(provider, body.ai_params, body.ai_model)
+        error = model_choice.validate_params(provider, body.ai_params, body.ai_model)
         if error:
             raise refuse(400, "INVALID_PARAMS", error)
     if body.ai_model is not None:
         if creds.has_key:
-            catalog = {m["model"] for m in ai.MODEL_CATALOG[provider]}
+            catalog = {m["model"] for m in model_choice.MODEL_CATALOG[provider]}
             valid = provider == "openai_compatible" or body.ai_model in catalog
         else:
             ent = budget.get_entitlement(user)
@@ -209,8 +209,8 @@ def digest_unsubscribe(token: str) -> Ok:
 
 @router.put("/user/settings/api-key")
 def put_api_key(body: ApiKeyPut, user: AuthedUser = Depends(require_user)) -> Ok:
-    if body.provider not in ai.PROVIDERS:
-        raise refuse(400, "INVALID_PROVIDER", f"provider must be one of {ai.PROVIDERS}")
+    if body.provider not in model_choice.PROVIDERS:
+        raise refuse(400, "INVALID_PROVIDER", f"provider must be one of {model_choice.PROVIDERS}")
     if body.provider == "openai_compatible":
         if not body.base_url:
             raise refuse(400, "BASE_URL_REQUIRED", "openai_compatible needs a base_url")

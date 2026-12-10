@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import ai, db
+from api import ai, db, model_calls, model_choice
 from api.routers.apply_routes import suggestions
 from tests.apply_support import owner_config
 from tests.client_support import client as client
@@ -43,13 +43,13 @@ def _reply(text: str, stop_reason: str):
     )
 
 
-CFG = ai.AIConfig("anthropic", "k", "owner", "claude-sonnet-5-5")
+CFG = model_choice.AIConfig("anthropic", "k", "owner", "claude-sonnet-5-5")
 
 
 @pytest.mark.asyncio
 async def test_a_reply_cut_at_the_limit_is_a_paid_failure(monkeypatch):
     _anthropic(monkeypatch, _reply('{"answers":[{"key":"a","answer":"glass knurl', "max_tokens"))
-    with pytest.raises(ai.PaidParseError) as caught:
+    with pytest.raises(model_calls.PaidParseError) as caught:
         await ai._parse_anthropic(CFG, "rules", "input", suggestions.Suggestions, 30)
     assert caught.value.usage["total_tokens"] == 5000
 
@@ -72,7 +72,7 @@ def test_room_grows_with_the_form():
     cfg = suggestions._with_output_room(CFG, short + long)
     assert cfg.params["max_output_tokens"] == 11800
     # A limit the person set is theirs.
-    mine = ai.AIConfig(
+    mine = model_choice.AIConfig(
         "anthropic", "k", "owner", "claude-sonnet-5-5", params={"max_output_tokens": 900}
     )
     assert suggestions._with_output_room(mine, short).params["max_output_tokens"] == 900
@@ -80,7 +80,7 @@ def test_room_grows_with_the_form():
 
 def test_a_cut_reply_is_booked_and_refused(client, user_headers, monkeypatch):
     async def cut(cfg, instructions, input_text, model, timeout=120.0):
-        raise ai.PaidParseError(
+        raise model_calls.PaidParseError(
             "stopped at the output limit",
             {"prompt_tokens": 900, "completion_tokens": 4000, "total_tokens": 4900},
         )

@@ -22,6 +22,6 @@ def ada_profile() -> dict:
 def owner_config():
     """A live configuration on the fleet's key, for a route whose model call
     a test fakes."""
-    from api import ai
+    from api import model_choice
 
-    return ai.AIConfig("openai", "test", "owner", "m")
+    return model_choice.AIConfig("openai", "test", "owner", "m")

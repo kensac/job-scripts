@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from api import model_calls
+from api import metrics, model_calls
 
 
 @dataclass(frozen=True)
@@ -66,11 +66,9 @@ def record_managed_board_tokens(
 def record_parse_failures(user_id: int, key_source: str, purpose: str, model: str | None):
     """Book the tokens of a call whose answer failed to parse, then re-raise:
     the provider billed it whether or not the answer was usable."""
-    from api.ai import PaidParseError
-
     try:
         yield
-    except PaidParseError as exc:
+    except model_calls.PaidParseError as exc:
         record_tokens(user_id, key_source, purpose, model, exc.usage)
         raise
 
@@ -97,7 +95,5 @@ def _book(
             duration_ms=duration_ms,
         )
         call_id = model_calls.record_live(call)
-    from api import metrics
-
     metrics.AI_TOKENS.labels(booking.key_source, booking.purpose).inc(total)
     return call_id

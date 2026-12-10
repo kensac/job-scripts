@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import ai, budget, db
+from api import ai, budget, db, model_choice
 from core import pricing
 from core.query_instructions import hydrate
 from tasks import application
@@ -22,8 +22,8 @@ RAW_USAGE = {
 }
 
 
-def _config(batched: bool) -> ai.AIConfig:
-    return ai.AIConfig(
+def _config(batched: bool) -> model_choice.AIConfig:
+    return model_choice.AIConfig(
         provider="openai", api_key="test", key_source="owner" if batched else "byo", model=MODEL
     )
 

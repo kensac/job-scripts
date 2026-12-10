@@ -133,13 +133,15 @@ class TestDrafting:
     async def test_a_persons_own_key_runs_live_one_question_at_a_time(
         self, client, user_headers, f, monkeypatch
     ):
-        from api import ai
+        from api import model_choice
 
         uid = user_id_for_subject("test-user")
         job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/2")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
         monkeypatch.setattr(forms, "_get", lambda url: GREENHOUSE)
-        cfg = ai.AIConfig(provider="openai", api_key="k", key_source="byo", model="gpt-5-mini")
+        cfg = model_choice.AIConfig(
+            provider="openai", api_key="k", key_source="byo", model="gpt-5-mini"
+        )
         monkeypatch.setattr(drafts, "load_config", lambda u: (SimpleNamespace(), cfg))
 
         async def fake_parse(cfg, instructions, input_text, model_cls):

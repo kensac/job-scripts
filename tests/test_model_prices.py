@@ -10,7 +10,7 @@ from decimal import Decimal
 import pytest
 from pydantic import BaseModel
 
-from api import ai, budget, crypto, db
+from api import ai, budget, crypto, db, model_choice
 from core import pricing, routing
 from core.providers.spec import StructuredOutput
 from core.routing import TaskShape
@@ -34,8 +34,8 @@ class _Answer(BaseModel):
     ok: bool
 
 
-def _cfg(model: str) -> ai.AIConfig:
-    return ai.AIConfig(
+def _cfg(model: str) -> model_choice.AIConfig:
+    return model_choice.AIConfig(
         provider="openai_compatible",
         api_key="k",
         key_source="byo",

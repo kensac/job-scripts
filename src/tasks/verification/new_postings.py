@@ -7,7 +7,7 @@ import logging
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from api import ai, db, managed_boards
+from api import db, managed_boards, model_calls
 from api.ai import batch_results, verdicts
 from api.ai.batch_results import progress_counts
 from api.verdict_equivalence import answering_models
@@ -252,7 +252,9 @@ def _plan(res: BatchResult, settled: _Settled) -> tuple[str, list[verdicts.Verdi
         *_board_verdicts(res, job, boards, decisions, settled),
     ]
     planned = [
-        replace(v, usage=ai.batch_usage(res.usage)) if n == 0 else replace(v, shared_call=True)
+        replace(v, usage=model_calls.batch_usage(res.usage))
+        if n == 0
+        else replace(v, shared_call=True)
         for n, v in enumerate(planned)
     ]
     return ("written" if planned else "superseded"), planned

@@ -1,6 +1,6 @@
 """Scheduled work requires an implemented batch transport for its credentials."""
 
-from api import ai, db
+from api import db, model_choice
 from core import batch_capabilities, providers
 from tasks.runtime import set_progress
 
@@ -16,7 +16,7 @@ def scheduled(payload: dict) -> bool:
     return False
 
 
-def _unsupported(task_id: int, cfg: ai.AIConfig) -> None:
+def _unsupported(task_id: int, cfg: model_choice.AIConfig) -> None:
     message = (
         f"BATCH_UNSUPPORTED: scheduled work is blocked for {cfg.provider}/{cfg.model} "
         f"with {cfg.key_source} credentials; no supported batch transport"
@@ -25,7 +25,7 @@ def _unsupported(task_id: int, cfg: ai.AIConfig) -> None:
     raise RuntimeError(message)
 
 
-def require_transport(task_id: int, cfg: ai.AIConfig) -> None:
+def require_transport(task_id: int, cfg: model_choice.AIConfig) -> None:
     # The persisted batch collector holds only the server's own keys, one per
     # vendor whose protocol core.batch implements. A person's credential is
     # not usable by it, and falling back would violate the scheduled intent.
@@ -37,7 +37,7 @@ def require_transport(task_id: int, cfg: ai.AIConfig) -> None:
         _unsupported(task_id, cfg)
 
 
-def transport(task_id: int, cfg: ai.AIConfig) -> str:
+def transport(task_id: int, cfg: model_choice.AIConfig) -> str:
     """Which transport a scheduled run takes: "batch" on the shared key, or
     "live" on a person's own key.
 
@@ -53,7 +53,7 @@ def transport(task_id: int, cfg: ai.AIConfig) -> str:
     return "batch"
 
 
-def require_config(task_id: int, cfg: ai.AIConfig) -> None:
+def require_config(task_id: int, cfg: model_choice.AIConfig) -> None:
     require_transport(task_id, cfg)
     declared = providers.model(cfg.model)
     if (

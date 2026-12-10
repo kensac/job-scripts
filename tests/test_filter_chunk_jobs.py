@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import ai, db, run_configs, task_jobs
+from api import db, model_choice, run_configs, task_jobs
 from core.payloads.objects import PayloadUnavailable
 from core.store import add_ai_result
 from tasks.board import in_flight_urls, submission_exclusions
@@ -142,7 +142,7 @@ async def test_batch_chunk_handler_reads_its_jobs_from_the_reference(objects, mo
     _reference_every_chunk(objects)
     payload = _payload(task)
     assert "jobs" not in payload
-    cfg = ai.AIConfig("openai", "test", "owner", "m")
+    cfg = model_choice.AIConfig("openai", "test", "owner", "m")
     monkeypatch.setattr(filters, "load_config", lambda *args: (None, cfg))
     monkeypatch.setattr(filters.batch_policy, "transport", lambda *args: "batch")
     prepared = []
@@ -180,7 +180,7 @@ def test_an_unreadable_chunk_list_is_held_for_payload_recovery(objects):
 
 def _split(f, monkeypatch, n_jobs: int):
     uid = f.make_user()
-    cfg = ai.AIConfig("openai", "test-key", "owner", "gpt-5-nano")
+    cfg = model_choice.AIConfig("openai", "test-key", "owner", "gpt-5-nano")
     monkeypatch.setattr(
         filters, "load_config", lambda *args: (SimpleNamespace(weekly_token_budget=None), cfg)
     )

@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import ai, budget, db, model_calls, user_settings
+from api import budget, db, model_calls, model_choice, user_settings
 from api.ai import verdicts
 from api.identity import AuthedUser
 from api.problem import PROVIDER_REFUSALS, UNAVAILABLE_REFUSALS, refuse
@@ -124,7 +124,7 @@ class RunCheckBody(BaseModel):
     model: str | None = None
 
 
-def _build_recheck_config(user: AuthedUser, body: RunCheckBody) -> ai.AIConfig:
+def _build_recheck_config(user: AuthedUser, body: RunCheckBody) -> model_choice.AIConfig:
     allowed = _recheck_models(user)
     if body.model is not None:
         if body.model not in allowed:
@@ -139,12 +139,12 @@ def _build_recheck_config(user: AuthedUser, body: RunCheckBody) -> ai.AIConfig:
         # The model this person ended on for this option last time, if it is
         # still one they may run; otherwise the cheapest default.
         remembered = _recheck_defaults(user.id).get(body.check)
-        model = remembered if remembered in allowed else ai.DEFAULT_OPENAI_MODEL
+        model = remembered if remembered in allowed else model_choice.DEFAULT_OPENAI_MODEL
     provider = providers.provider_of(model) or "openai"
     key = routing.server_key(provider)
     if not key:
         raise refuse(503, "NO_SERVER_KEY", "no server key")
-    return ai.AIConfig(
+    return model_choice.AIConfig(
         provider=provider,
         api_key=key,
         key_source="owner",

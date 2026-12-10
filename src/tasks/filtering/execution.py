@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-from api import ai, ai_pause, budget, db, model_fallback
+from api import ai_pause, budget, db, model_calls, model_choice, model_fallback
 from api.ai import batch_results, verdicts
 from api.ai.batch_results import progress_counts
 from api.model_calls import Payer
@@ -45,13 +45,15 @@ from tasks.runtime import (
 logger = logging.getLogger(__name__)
 
 
-def filter_effort(cfg: ai.AIConfig) -> str:
+def filter_effort(cfg: model_choice.AIConfig) -> str:
     """One value, sent and recorded. OpenAI settings name it reasoning_effort
     and Anthropic settings name it effort; the batch transport takes either."""
     return str(cfg.params.get("reasoning_effort") or cfg.params.get("effort") or "medium")
 
 
-def fallback_config(cfg: ai.AIConfig, purpose: str = FILTER_PURPOSE) -> ai.AIConfig:
+def fallback_config(
+    cfg: model_choice.AIConfig, purpose: str = FILTER_PURPOSE
+) -> model_choice.AIConfig:
     """The owner-credit config this run uses: its own, or the purpose's chain's
     next model in its equivalence group while its model's provider is out of
     credit.
@@ -116,7 +118,7 @@ class ExecutionHooks:
 
 
 async def check_filter(
-    cfg: ai.AIConfig,
+    cfg: model_choice.AIConfig,
     job: dict[str, Any],
     page: Page,
     snapshot: FilterSnapshot,
@@ -144,7 +146,7 @@ async def check_filter(
 
 async def execute_live(
     task_id: int,
-    cfg: ai.AIConfig,
+    cfg: model_choice.AIConfig,
     snapshot: FilterSnapshot,
     jobs: list[dict[str, Any]],
     hooks: ExecutionHooks,
@@ -298,7 +300,7 @@ async def prepare_content(
 
 async def execute_batch(
     task_id: int,
-    cfg: ai.AIConfig | None,
+    cfg: model_choice.AIConfig | None,
     snapshot: FilterSnapshot,
     jobs: list[dict[str, Any]],
     hooks: ExecutionHooks,
@@ -411,7 +413,7 @@ async def execute_batch(
     hooks.complete()
 
 
-def _managed_board_cache_policy(cfg: ai.AIConfig) -> str | None:
+def _managed_board_cache_policy(cfg: model_choice.AIConfig) -> str | None:
     """The prompt-cache policy for a managed board's batch: "no_cache" when
     cache writes are switched off and the provider would otherwise write one."""
     known = providers.model(cfg.model)
@@ -449,7 +451,7 @@ def _decide(
     context = (result.request.context or {}) if result.request else {}
     stored = FilterSnapshot.from_mapping(context.get("filter") or snapshot.__dict__)
     job = context.get("job") or by_url.get(url)
-    usage = ai.batch_usage(result.usage)
+    usage = model_calls.batch_usage(result.usage)
     if job is None:
         return _Collected(usage, result.model, "unknown_request")
     parsed = None

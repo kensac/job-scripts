@@ -11,7 +11,7 @@ from decimal import Decimal
 
 import pytest
 
-from api import ai
+from api import model_choice
 from core import pricing, providers
 from core.providers.spec import Rates, Source, Tier
 
@@ -165,10 +165,15 @@ def test_a_model_is_validated_against_its_own_declared_set():
     """The split a union hid: the 5.6 generation rejects 'minimal' with a 400
     and the earlier generation accepts it. One tuple covering both accepts a
     value half the catalogue refuses."""
-    assert ai.validate_params("openai", {"reasoning_effort": "minimal"}, "gpt-5") is None
-    assert ai.validate_params("openai", {"reasoning_effort": "minimal"}, "gpt-5.6-luna") is not None
-    assert ai.validate_params("openai", {"reasoning_effort": "none"}, "gpt-5.6-luna") is None
-    assert ai.validate_params("openai", {"reasoning_effort": "none"}, "gpt-5") is not None
+    assert model_choice.validate_params("openai", {"reasoning_effort": "minimal"}, "gpt-5") is None
+    assert (
+        model_choice.validate_params("openai", {"reasoning_effort": "minimal"}, "gpt-5.6-luna")
+        is not None
+    )
+    assert (
+        model_choice.validate_params("openai", {"reasoning_effort": "none"}, "gpt-5.6-luna") is None
+    )
+    assert model_choice.validate_params("openai", {"reasoning_effort": "none"}, "gpt-5") is not None
 
 
 def test_an_unknown_model_is_not_validated_at_all():
@@ -177,7 +182,8 @@ def test_an_unknown_model_is_not_validated_at_all():
     wrong acceptance comes back as the vendor's own error naming what it takes.
     """
     assert (
-        ai.validate_params("openai", {"reasoning_effort": "whatever"}, "gpt-9-unreleased") is None
+        model_choice.validate_params("openai", {"reasoning_effort": "whatever"}, "gpt-9-unreleased")
+        is None
     )
 
 
@@ -185,18 +191,18 @@ def test_without_a_model_the_provider_union_still_applies():
     """The settings route does not always know the model. The union is the
     permissive fallback - but derived from the per-model declarations now,
     not maintained beside them."""
-    assert ai.validate_params("openai", {"reasoning_effort": "medium"}) is None
-    assert ai.validate_params("openai", {"reasoning_effort": "bogus"}) is not None
+    assert model_choice.validate_params("openai", {"reasoning_effort": "medium"}) is None
+    assert model_choice.validate_params("openai", {"reasoning_effort": "bogus"}) is not None
 
 
 def test_catalog_and_defaults_are_projected_from_the_registry():
     for name, provider in providers.PROVIDERS.items():
-        assert [m["model"] for m in ai.MODEL_CATALOG[name]] == [
+        assert [m["model"] for m in model_choice.MODEL_CATALOG[name]] == [
             m.name for m in provider.models if m.selectable
         ]
-        assert ai.DEFAULT_MODELS[name] == provider.models[0].name
-    assert "openai_compatible" in ai.MODEL_CATALOG
-    assert ai.DEFAULT_MODELS["openai_compatible"] is None
+        assert model_choice.DEFAULT_MODELS[name] == provider.models[0].name
+    assert "openai_compatible" in model_choice.MODEL_CATALOG
+    assert model_choice.DEFAULT_MODELS["openai_compatible"] is None
 
 
 @pytest.mark.parametrize("model", [m.name for _, m in _all_models()])
@@ -212,7 +218,7 @@ def test_an_internal_model_is_priced_but_never_offered():
     embedding = providers.model("text-embedding-3-small")
     assert embedding is not None and embedding.selectable is False
     assert pricing.rates_for("text-embedding-3-small") is not None
-    offered = {m["model"] for models in ai.MODEL_CATALOG.values() for m in models}
+    offered = {m["model"] for models in model_choice.MODEL_CATALOG.values() for m in models}
     assert "text-embedding-3-small" not in offered
 
 
@@ -236,10 +242,10 @@ def test_two_models_of_one_provider_disagree_about_reasoning():
     grok-4.3 accepts "none" and grok-4.6 rejects it, same provider, same
     generation family. A provider-level union would accept it for both and
     400 on one."""
-    assert ai.validate_params("xai", {"reasoning_effort": "none"}, "grok-4.3") is None
-    assert ai.validate_params("xai", {"reasoning_effort": "none"}, "grok-4.6") is not None
+    assert model_choice.validate_params("xai", {"reasoning_effort": "none"}, "grok-4.3") is None
+    assert model_choice.validate_params("xai", {"reasoning_effort": "none"}, "grok-4.6") is not None
     # And a value OpenAI's 5.6 family takes that no Grok does.
-    assert ai.validate_params("xai", {"reasoning_effort": "max"}, "grok-4.3") is not None
+    assert model_choice.validate_params("xai", {"reasoning_effort": "max"}, "grok-4.3") is not None
 
 
 def test_temperature_follows_the_declared_capability_not_a_provider_name():
@@ -247,8 +253,8 @@ def test_temperature_follows_the_declared_capability_not_a_provider_name():
     live for xAI; the gate reads the descriptor rather than naming providers."""
     assert providers.PROVIDERS["xai"].supports_temperature is True
     assert providers.PROVIDERS["openai"].supports_temperature is False
-    assert ai.validate_params("xai", {"temperature": 0.5}) is None
-    assert ai.validate_params("openai", {"temperature": 0.5}) is not None
+    assert model_choice.validate_params("xai", {"temperature": 0.5}) is None
+    assert model_choice.validate_params("openai", {"temperature": 0.5}) is not None
 
 
 def test_xai_batch_discount_follows_the_vendor_list():
@@ -275,27 +281,27 @@ def test_xai_cached_rate_is_not_the_openai_tenth():
 
 
 def test_validate_params_rejects_unknown():
-    error = ai.validate_params("openai", {"bogus": 1})
+    error = model_choice.validate_params("openai", {"bogus": 1})
     assert error is not None
 
 
 def test_validate_params_accepts_valid_openai():
-    assert ai.validate_params("openai", {"reasoning_effort": "medium"}) is None
+    assert model_choice.validate_params("openai", {"reasoning_effort": "medium"}) is None
 
 
 def test_validate_params_accepts_valid_anthropic():
-    assert ai.validate_params("anthropic", {"effort": "high"}) is None
+    assert model_choice.validate_params("anthropic", {"effort": "high"}) is None
 
 
 def test_validate_params_rejects_invalid_effort():
-    assert ai.validate_params("anthropic", {"effort": "bogus"}) is not None
+    assert model_choice.validate_params("anthropic", {"effort": "bogus"}) is not None
 
 
 def test_validate_params_temperature_follows_the_declared_capability():
     """Declared per provider now rather than a hardcoded provider name, so a
     provider that does accept temperature says so in its descriptor."""
-    assert ai.validate_params("openai_compatible", {"temperature": 0.5}) is None
-    assert ai.validate_params("openai", {"temperature": 0.5}) is not None
+    assert model_choice.validate_params("openai_compatible", {"temperature": 0.5}) is None
+    assert model_choice.validate_params("openai", {"temperature": 0.5}) is not None
 
 
 def test_provider_of_model():
@@ -305,6 +311,6 @@ def test_provider_of_model():
 
 
 def test_prices_cover_every_catalog_model():
-    for models in ai.MODEL_CATALOG.values():
+    for models in model_choice.MODEL_CATALOG.values():
         for entry in models:
             assert pricing.rates_for(entry["model"]) is not None, entry["model"]
