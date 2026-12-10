@@ -16,6 +16,8 @@ from api import (
     apply,
     db,
     events,
+    job_imports,
+    ssrf,
 )
 from api.apply import fill_answers, submissions
 from api.auth import require_user
@@ -37,6 +39,7 @@ from api.routers.apply_routes.profile import default_resume
 from core.fetching import forms
 from core.fetching.ats import resolvers
 from core.fetching.forms import posting_candidates
+from core.fetching.urls import normalize_url
 
 router = APIRouter()
 
@@ -50,9 +53,6 @@ class TrackedFill(BaseModel):
 
 @router.post("/user/apply/fills/{fill_id}/track")
 def track_fill(fill_id: int, user: AuthedUser = Depends(require_user)) -> TrackedFill:
-    from api import job_imports, ssrf
-    from core.fetching.urls import normalize_url
-
     fill = db.query_one(
         "SELECT url FROM application_fills WHERE id = %s AND user_id = %s",
         (fill_id, user.id),

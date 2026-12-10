@@ -43,6 +43,7 @@ from api.spend.verdicts import (
 )
 from api.spend.window import INTERACTIVE_CONTEXTS
 from api.stale_cache import StaleByKey
+from core import provider_costs
 
 router = APIRouter()
 
@@ -337,9 +338,7 @@ class _ProviderUnavailable(Exception):
 
 
 def _available_costs(days: int) -> ProviderCosts:
-    from core.provider_costs import fetch_costs
-
-    costs = ProviderCosts(**fetch_costs(days))
+    costs = ProviderCosts(**provider_costs.fetch_costs(days))
     if costs.status != "available":
         raise _ProviderUnavailable(costs)
     return costs
