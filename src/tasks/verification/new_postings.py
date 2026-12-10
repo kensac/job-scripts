@@ -10,7 +10,7 @@ from typing import Any
 from api import db, managed_boards, model_calls
 from api.ai import batch_results, verdicts
 from api.ai.batch_results import progress_counts
-from api.config import legacy_get_config
+from api.config_keys.boards import VERIFY_ANSWERS_BOARD_QUESTIONS, VERIFY_NEAR_COPY_REUSE
 from api.verdict_equivalence import answering_models
 from core import page_fetches
 from core.answers import (
@@ -48,7 +48,7 @@ async def handle_verify_new(task_id: int, payload: dict[str, Any]) -> None:
         if not rows:
             set_progress(task_id, 0, 0, "nothing to verify")
             return
-        if legacy_get_config("verify_near_copy_reuse"):
+        if VERIFY_NEAR_COPY_REUSE.read():
             rows = _reuse_near_copies(task_id, rows)
             if not rows:
                 set_progress(task_id, 0, 0, "every candidate reused a twin's verdicts")
@@ -79,7 +79,7 @@ def _build_specs(rows: list[dict[str, Any]]) -> list[BatchSpec]:
     model, effort, _ = _submission_model()
     questions = (
         managed_boards.verification_questions(rows, model, effort)
-        if legacy_get_config("verify_answers_board_questions")
+        if VERIFY_ANSWERS_BOARD_QUESTIONS.read()
         else {}
     )
     return [

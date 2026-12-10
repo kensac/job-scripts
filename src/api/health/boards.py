@@ -9,7 +9,7 @@ from collections import Counter
 from typing import Any
 
 from api import db, queue
-from api.config import legacy_get_config
+from api.config_keys.fetching import INGEST_GIVE_UP_AFTER_FAILURES
 from api.health.evidence import (
     MIN_CONTENT_SAMPLES,
     _int_from,
@@ -215,7 +215,7 @@ def _failing_ingests(runs: dict[str, dict[str, Any]], covered: set[str]) -> list
     # not an alert each: 81 were open on 2026-12-01, 79 of them for over a
     # week, every one a cleanup and none an incident.
     found: list[dict[str, Any]] = []
-    give_up = int(legacy_get_config("ingest_give_up_after_failures"))
+    give_up = INGEST_GIVE_UP_AFTER_FAILURES.read()
     switched_off: list[str] = []
     for name, r in sorted(runs.items()):
         if r["active"]:
