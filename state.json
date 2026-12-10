@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "c72b639b0756b2a9783bc52ecefdce14d2d47e6c",
-      "branch": "merge-queue/batch-327",
-      "commits": {
-        "2330": "5cf277ee541e14621b44f98c1ebcc55f247e98c4"
-      },
-      "created_at": "2026-12-10T08:25:25+00:00",
-      "head": "5cf277ee541e14621b44f98c1ebcc55f247e98c4",
-      "id": 327,
-      "prs": [
-        2330
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "b8bd80fc3bc4c653",
-  "dashboard_times_digest": "634ab9d37f210e2c",
-  "dashboard_written_at": "2026-12-10T08:25:25+00:00",
-  "entries": {
-    "2330": {
-      "batch_limit": null,
-      "comment_id": 7579926042,
-      "enqueued_at": "2026-12-10T08:25:25+00:00",
-      "head": "1deaef0474f50360da10ed10f6c29151cd3ad7d4",
-      "own_checks_superseded": true,
-      "pr": 2330,
-      "priority": 0,
-      "status_digest": "911f89b9920bf7a6"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "911e9cc5191431a6",
+  "dashboard_times_digest": "1519cf4b91fe12b6",
+  "dashboard_written_at": "2026-12-10T08:27:26+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -585,6 +559,17 @@
       "queued_at": "2026-12-10T08:16:56+00:00",
       "tested_since": "2026-12-10T08:16:56+00:00",
       "title": "Import core and tasks dependencies at module level"
+    },
+    {
+      "at": "2026-12-10T08:27:26+00:00",
+      "author": "kensac",
+      "batch": 327,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2330,
+      "queued_at": "2026-12-10T08:25:25+00:00",
+      "tested_since": "2026-12-10T08:25:25+00:00",
+      "title": "Import api and test dependencies at module level"
     }
   ],
   "landed": [
@@ -727,6 +712,10 @@
     {
       "head": "eb9306ae142b32e0fbe49c61d900e3cfe684b2ea",
       "pr": 2328
+    },
+    {
+      "head": "1deaef0474f50360da10ed10f6c29151cd3ad7d4",
+      "pr": 2330
     }
   ],
   "next_batch": 328,
