@@ -5,10 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from api import apply, db, user_settings
+from api import applications, apply, db, user_settings
 from api.auth import require_user
 from api.identity import AuthedUser
-from api.mail import applications
 from api.models import Ok
 from api.problem import refuse
 from api.routers.apply_routes.models import (

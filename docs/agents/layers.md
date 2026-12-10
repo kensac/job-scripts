@@ -69,9 +69,7 @@ Highest first. A layer may import any layer below it and nothing above it.
 
 ### The bands inside `api`
 
-From the `api layers` contract, highest first. This is the target: two
-modules named here (`applications`, outbound mail) are created by the fixes
-under "Open violations".
+From the `api layers` contract, highest first.
 
 - **Read models and request authentication.** Modules that compose several
   contexts for one surface: `analytics`, `companies`, `posting_path`,
@@ -96,8 +94,8 @@ under "Open violations".
 - **Platform services** every context uses: the task queue (`queue`,
   `task_admission`, `task_jobs`, `run_configs`), live pushes (`events`),
   observability (`metrics`, `telemetry`), the fleet (`fleet`, `hosts`,
-  `pull_cadence`, `pull_budget`, `fetching`), outbound mail, `user_settings`,
-  `time_zone`, `instance`, `crypto`, `ssrf`.
+  `pull_cadence`, `pull_budget`, `fetching`), outbound mail (`outbound_mail`),
+  `user_settings`, `time_zone`, `instance`, `crypto`, `ssrf`.
 - **Persistence, settings and identity**: `db` (raw SQL), `orm` (the
   schema), the setting registry (`config`, `config_keys`, `config_types`),
   `database_requirements`, and `identity` (the caller as a value and the
@@ -193,9 +191,6 @@ no import, and the `import ignores only shrink` contract fails until its
 ceiling in the same change. Never add a line: move the code. Delete a
 paragraph here when its tag has no lines left.
 
-- **mail-split**: `api.mail`'s initializer is outbound SMTP while its
-  modules are the inbound pipeline; the first becomes a platform module of
-  its own, and `api.mail.applications` becomes `api.applications`.
 - **settings**: `api.db` imports the setting registry to seed and default
   `app_config`. Reading and seeding a setting belongs to the registry, so
   `api.db` knows no setting.

@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from fastapi.testclient import TestClient
 
-from api import db, identity, instance, mail
+from api import db, identity, instance, outbound_mail
 from api.accounts import access_tokens, mail_links, passwords
 from api.accounts import users as accounts
 from api.app import app
@@ -46,7 +46,7 @@ def mailbox(monkeypatch):
     monkeypatch.setattr(instance, "PUBLIC_URL", "https://tracker.example.test")
     for kind in ("email_verification", "password_reset", "signup_attempt_notice"):
         monkeypatch.setattr(
-            mail, f"send_{kind}", lambda to, link, kind=kind: sent.append((kind, to, link))
+            outbound_mail, f"send_{kind}", lambda to, link, kind=kind: sent.append((kind, to, link))
         )
     return sent
 
@@ -284,7 +284,7 @@ def test_a_reset_request_answers_alike_when_the_relay_fails(web, mailbox, monkey
     def refused(to: str, link: str) -> None:
         raise smtplib.SMTPRecipientsRefused({to: (550, b"no")})
 
-    monkeypatch.setattr(mail, "send_password_reset", refused)
+    monkeypatch.setattr(outbound_mail, "send_password_reset", refused)
     for email in ("owner@example.test", "ghost@example.test"):
         resp = web.post("/v1/auth/password-reset", json={"email": email})
         assert resp.status_code == 202, resp.text

@@ -6,7 +6,7 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from api import budget, db
+from api import budget, db, outbound_mail
 from api.fleet import WORKER_FRESH
 from api.health.evidence import _int_from
 from api.queue import RETRIES_SPENT
@@ -227,10 +227,9 @@ def _requeued_forever_tasks() -> list[dict[str, Any]]:
 
 
 def _unnotified_alerts() -> list[dict[str, Any]]:
-    from api import mail
     from api.health.notifications import due_alerts
 
-    if not db.get_config("health_alert_email_enabled") or not mail.configured():
+    if not db.get_config("health_alert_email_enabled") or not outbound_mail.configured():
         return []
     clock = db.query_one("SELECT now() AS now")
     assert clock is not None

@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from api import db, events, time_zone
-from api.mail import applications
+from api import applications, db, events, time_zone
 
 # The legacy row is machine-shaped only when every person-editable field still
 # has its exact default. Kept here so migration tasks and live board writers

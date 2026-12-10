@@ -8,11 +8,10 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import clearance_check, db, signals
+from api import applications, clearance_check, db, signals
 from api.auth import require_user
 from api.board.access import require_visible_job
 from api.identity import AuthedUser
-from api.mail import applications
 from api.mail import pipeline as mail_pipeline
 from api.mail.pipeline import ApplicationState
 from core import catalog, page_fetches, verdict_reads

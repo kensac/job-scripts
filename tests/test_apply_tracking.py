@@ -1,7 +1,6 @@
 import datetime
 
-from api import db
-from api.mail import applications
+from api import applications, db
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers

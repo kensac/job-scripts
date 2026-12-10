@@ -15,7 +15,7 @@ The needs are the secrets a task can lack on a host that otherwise runs it:
 - CREDENTIALS: APP_ENCRYPTION_KEY, which decrypts what a person stored: a
   Gmail grant, an IMAP password, their own model key.
 - GMAIL: the instance's Google OAuth client, which refreshes a Gmail grant.
-- SMTP: the relay this instance sends its own mail through (api.mail).
+- SMTP: the relay this instance sends its own mail through (api.outbound_mail).
 
 What every worker holds is not a need: the database, the payload store (a
 fleet shares one bucket, core.payloads.backends), and an address to fetch

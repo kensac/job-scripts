@@ -17,7 +17,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from api import db, identity, instance, mail
+from api import db, identity, instance, outbound_mail
 from api.accounts import federation, oidc, sessions
 from api.app import app
 from tests.auth_support import auth_headers
@@ -387,7 +387,7 @@ def test_a_provider_no_longer_configured_does_not_count_as_a_way_in(web_owner, i
 
 
 def test_an_invite_admits_a_new_person_through_a_provider(web_owner, idp, monkeypatch):
-    monkeypatch.setattr(mail, "configured", lambda: False)
+    monkeypatch.setattr(outbound_mail, "configured", lambda: False)
     csrf = {"X-CSRF-Token": web_owner.get("/v1/auth/session").json()["csrf_token"]}
     created = web_owner.post(
         "/v1/admin/invites", json={"email": "invited@example.test"}, headers=csrf

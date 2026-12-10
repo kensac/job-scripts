@@ -23,7 +23,7 @@ import httpx
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import mail
+from api import outbound_mail
 from api.accounts import invites
 from api.identity import AuthedUser
 from api.models import Ok
@@ -132,9 +132,9 @@ def create_invite(body: InviteBody, user: AuthedUser = Depends(require_admin)) -
     else:
         raise _not_configured()
     emailed = False
-    if mail.configured():
+    if outbound_mail.configured():
         try:
-            mail.send_invite(email, invite_url)
+            outbound_mail.send_invite(email, invite_url)
             emailed = True
         except Exception:
             # The invite itself succeeded; only delivery failed. Report it

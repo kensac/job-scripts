@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from api import db, health, mail
+from api import db, health, outbound_mail
 from tasks import health as health_task
 from tests.config_support import write_config
 from tests.factories import f as f
@@ -83,9 +83,9 @@ async def test_warning_waits_for_digest_without_being_marked_delivered(f, monkey
         "detail": {},
     }
     monkeypatch.setattr(health, "detect", lambda: [finding])
-    monkeypatch.setattr(mail, "missing", list)
+    monkeypatch.setattr(outbound_mail, "missing", list)
     sent = []
-    monkeypatch.setattr(mail, "send_health_alert", lambda *args: sent.append(args))
+    monkeypatch.setattr(outbound_mail, "send_health_alert", lambda *args: sent.append(args))
     await health_task.handle_data_health(f.make_task("data_health"), {})
     assert sent == []
     assert (
@@ -109,9 +109,9 @@ async def test_existing_critical_alert_retries_delivery(f, monkeypatch):
     }
     health.record([finding])
     monkeypatch.setattr(health, "detect", lambda: [finding])
-    monkeypatch.setattr(mail, "missing", list)
+    monkeypatch.setattr(outbound_mail, "missing", list)
     sent = []
-    monkeypatch.setattr(mail, "send_health_alert", lambda *args: sent.append(args))
+    monkeypatch.setattr(outbound_mail, "send_health_alert", lambda *args: sent.append(args))
     await health_task.handle_data_health(f.make_task("data_health"), {})
     assert len(sent) == 1
     assert (
@@ -135,9 +135,9 @@ async def test_alert_email_is_off_until_the_owner_turns_it_on(f, monkeypatch):
         "detail": {},
     }
     monkeypatch.setattr(health, "detect", lambda: [finding])
-    monkeypatch.setattr(mail, "missing", list)
+    monkeypatch.setattr(outbound_mail, "missing", list)
     sent = []
-    monkeypatch.setattr(mail, "send_health_alert", lambda *args: sent.append(args))
+    monkeypatch.setattr(outbound_mail, "send_health_alert", lambda *args: sent.append(args))
     await health_task.handle_data_health(f.make_task("data_health"), {})
     assert sent == []
     row = db.query_one("SELECT notified_at FROM health_alerts WHERE subject='broken-board'")

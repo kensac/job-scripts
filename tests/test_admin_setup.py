@@ -7,7 +7,7 @@ import datetime
 
 import pytest
 
-from api import db, embedding_settings, instance, mail
+from api import db, embedding_settings, instance, outbound_mail
 from api.accounts import access_tokens
 from api.oauth.provider import GOOGLE
 from core import providers
@@ -29,7 +29,7 @@ def bare(monkeypatch):
     monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_SECRET", raising=False)
     monkeypatch.setattr(instance, "PUBLIC_URL", None)
     for name in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS", "MAIL_FROM"):
-        monkeypatch.setattr(mail, name, "")
+        monkeypatch.setattr(outbound_mail, name, "")
 
 
 def _items(client, headers) -> tuple[bool, dict[str, dict]]:
@@ -90,10 +90,10 @@ def test_a_set_up_instance_is_ready_and_names_no_secret(client, admin_headers, b
     monkeypatch.setenv("OPENAI_API_KEY", SECRET)
     monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", "client-id")
     monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_SECRET", SECRET)
-    monkeypatch.setattr(mail, "SMTP_HOST", "smtp.example.test")
-    monkeypatch.setattr(mail, "SMTP_USER", "relay")
-    monkeypatch.setattr(mail, "SMTP_PASS", SECRET)
-    monkeypatch.setattr(mail, "MAIL_FROM", "jobs@example.test")
+    monkeypatch.setattr(outbound_mail, "SMTP_HOST", "smtp.example.test")
+    monkeypatch.setattr(outbound_mail, "SMTP_USER", "relay")
+    monkeypatch.setattr(outbound_mail, "SMTP_PASS", SECRET)
+    monkeypatch.setattr(outbound_mail, "MAIL_FROM", "jobs@example.test")
     _live_worker()
     source = make_source("acme")
     admin = user_id_for_subject("test-admin")

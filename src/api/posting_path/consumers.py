@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from api import db, user_settings
+from api import applications, db, user_settings
 from api.board import criteria as board_criteria
-from api.mail import applications
 from api.posting_path.gates import (
     _criteria_step,
     _screen_step,

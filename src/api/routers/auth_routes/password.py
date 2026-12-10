@@ -16,7 +16,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from pydantic import BaseModel, Field
 
-from api import auth, db, mail
+from api import auth, db, outbound_mail
 from api.accounts import attempts, mail_links, passwords, reset_password, sessions
 from api.accounts import users as accounts
 from api.auth import require_user
@@ -163,11 +163,15 @@ def signup(body: SignupBody, request: Request, response: Response) -> SignupResu
             raise refuse(409, "EMAIL_TAKEN", "an account already uses this email") from None
         existing = _password_identity(email)
         if existing is not None:
-            mail.send_signup_attempt_notice(email, mail_links.issue(existing["id"], "reset"))
+            outbound_mail.send_signup_attempt_notice(
+                email, mail_links.issue(existing["id"], "reset")
+            )
         return SignupResult(status="verify_email", session=None)
     attempts.succeeded(attempt)
     if mailing and not created.first and not created.email_verified:
-        mail.send_email_verification(email, mail_links.issue(created.identity_id, "verify"))
+        outbound_mail.send_email_verification(
+            email, mail_links.issue(created.identity_id, "verify")
+        )
         return SignupResult(status="verify_email", session=None)
     if mailing:
         # The administrator of a fresh instance is signed straight in: there
@@ -258,7 +262,9 @@ def request_password_reset(body: EmailBody, request: Request, background: Backgr
     attempts.succeeded(attempts.begin("password_reset", email, where))
     identity = _password_identity(email)
     if identity is not None:
-        background.add_task(_mail_link, email, identity["id"], "reset", mail.send_password_reset)
+        background.add_task(
+            _mail_link, email, identity["id"], "reset", outbound_mail.send_password_reset
+        )
     return Ok()
 
 
@@ -289,7 +295,7 @@ def resend_verification(body: EmailBody, request: Request, background: Backgroun
     identity = _password_identity(email)
     if identity is not None and identity["awaiting_verification"]:
         background.add_task(
-            _mail_link, email, identity["id"], "verify", mail.send_email_verification
+            _mail_link, email, identity["id"], "verify", outbound_mail.send_email_verification
         )
     return Ok()
 

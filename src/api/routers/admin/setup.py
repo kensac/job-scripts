@@ -22,7 +22,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db, embedding_settings, fetching, instance, mail
+from api import db, embedding_settings, fetching, instance, outbound_mail
 from api.fleet import WORKER_FRESH
 from api.identity import AuthedUser
 from api.oauth.provider import GOOGLE
@@ -241,9 +241,11 @@ def _following(user_id: int) -> SetupItem:
 
 
 def _mail() -> SetupItem:
-    missing = mail.missing()
+    missing = outbound_mail.missing()
     if not missing:
-        return _done("mail", False, "environment", f"Mail is sent from {mail.MAIL_FROM}.", None)
+        return _done(
+            "mail", False, "environment", f"Mail is sent from {outbound_mail.MAIL_FROM}.", None
+        )
     return SetupItem(
         key="mail",
         status="todo",

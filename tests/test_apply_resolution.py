@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from api import apply, db
-from api.mail import applications
+from api import applications, apply, db
 from tests.apply_support import ada_profile
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers

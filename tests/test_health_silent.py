@@ -4,7 +4,7 @@ fire, and its must-not case sits beside it."""
 
 from __future__ import annotations
 
-from api import db, health, mail
+from api import db, health, outbound_mail
 from tests.config_support import write_config
 from tests.factories import f as f
 
@@ -148,13 +148,13 @@ def test_an_alert_nobody_was_told_about_fires_only_when_mail_is_on_and_configure
         "INSERT INTO health_alerts (kind, subject, severity, message, first_seen) "
         "VALUES ('ingest_failing', 'x', 'critical', 'm', now() - interval '2 hours')"
     )
-    monkeypatch.setattr(mail, "configured", lambda: True)
+    monkeypatch.setattr(outbound_mail, "configured", lambda: True)
     # Alert email is off by default: nobody is owed a message.
     assert _silent() == set()
     write_config("health_alert_email_enabled", True)
-    monkeypatch.setattr(mail, "configured", lambda: False)
+    monkeypatch.setattr(outbound_mail, "configured", lambda: False)
     assert _silent() == set()
-    monkeypatch.setattr(mail, "configured", lambda: True)
+    monkeypatch.setattr(outbound_mail, "configured", lambda: True)
     assert _silent() == {("alerts_unnotified", "_notify")}
 
 
