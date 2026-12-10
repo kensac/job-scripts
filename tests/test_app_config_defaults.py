@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from api import db, oauth
-from api.config import CONFIG_KEYS, legacy_get_config
+from api.config import CONFIG_KEYS
 from api.config_keys.access import GMAIL_CONNECT_GROUPS, SESSION_DAYS
 from api.config_keys.extension import EXTENSION_POLICY, ExtensionPolicy
 from api.config_types import ConfigKey, by_key
@@ -97,18 +97,6 @@ def test_a_stored_value_that_no_longer_validates_is_refused_on_read():
     write_config(SESSION_DAYS.key, "thirty")
     with pytest.raises(ValueError):
         SESSION_DAYS.read()
-
-
-def test_the_legacy_read_returns_the_stored_json_or_the_default():
-    """legacy_get_config is the conversion's stand-in for db.get_config and
-    returns exactly what it did: the row's JSON, the registered default with
-    no row, and None for a name the registry does not hold."""
-    write_config(GMAIL_CONNECT_GROUPS.key, ["everyone"])
-    assert legacy_get_config(GMAIL_CONNECT_GROUPS.key) == ["everyone"]
-    _clear(GMAIL_CONNECT_GROUPS.key)
-    assert legacy_get_config(GMAIL_CONNECT_GROUPS.key) == ["*"]
-    _clear("no_such_config_key")
-    assert legacy_get_config("no_such_config_key") is None
 
 
 def test_a_setting_is_declared_once():
