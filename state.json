@@ -1,8 +1,8 @@
 {
   "batches": [],
-  "dashboard_digest": "f2b06bd6880d433d",
-  "dashboard_times_digest": "4a3489e718fb6259",
-  "dashboard_written_at": "2026-12-10T06:28:37+00:00",
+  "dashboard_digest": "7a24ef5428ed54db",
+  "dashboard_times_digest": "ff814c1c983f5f25",
+  "dashboard_written_at": "2026-12-10T06:32:54+00:00",
   "entries": {},
   "history": [
     {
@@ -206,6 +206,15 @@
       "queued_at": "2026-12-10T06:26:23+00:00",
       "tested_since": "2026-12-10T06:26:23+00:00",
       "title": "Keep the extension policy with its setting, so the registry reaches no feature"
+    },
+    {
+      "at": "2026-12-10T06:32:54+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2292,
+      "queued_at": "2026-12-10T06:32:54+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Move the caller and the admin groups into api.identity"
     }
   ],
   "landed": [
@@ -274,6 +283,6 @@
       "pr": 2289
     }
   ],
-  "next_batch": 301,
+  "next_batch": 302,
   "version": 1
 }
