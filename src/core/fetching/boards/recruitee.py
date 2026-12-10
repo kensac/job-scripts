@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
@@ -39,7 +39,7 @@ def read_recruitee(url: str, company: str) -> list[JobPosting]:
             j.get("careers_url"),
             iso_posted_timestamp((j.get("published_at") or "").replace(" UTC", "+00:00")),
             raw={k: v for k, v in j.items() if k not in _RECRUITEE_DROP},
-            description=join(
+            description=join_posting_sections(
                 j.get("title"),
                 "; ".join(x for x in places if x),
                 clean_html(j.get("description") or ""),

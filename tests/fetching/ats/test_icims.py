@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import datetime
 
-from core.fetching import ats
+from core.fetching import client
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import Status
 
 # Verbatim JSON-LD from the frame, description cut short. The address carries
 # iCIMS's UNAVAILABLE for an empty part, as Peraton's remote postings do for
@@ -25,13 +27,13 @@ class _Resp:
 
 def _serve(monkeypatch, resp: _Resp) -> list[str]:
     asked: list[str] = []
-    monkeypatch.setattr(ats._session, "get", lambda url, **kw: asked.append(url) or resp)
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: asked.append(url) or resp)
     return asked
 
 
 def test_icims_reads_the_posting_from_the_frame_the_public_page_embeds(monkeypatch):
     asked = _serve(monkeypatch, _Resp(FRAME))
-    res = ats.resolve(
+    res = resolvers.resolve(
         "https://careers-gdms.icims.com/jobs/75243/sr.-advanced-field-support-specialist/job?mobile=true"
     )
     # The public page holds the posting in an iframe no fetch tier reads; the
@@ -53,7 +55,7 @@ def test_an_icims_posting_that_is_not_public_answers_410_and_is_gone(monkeypatch
     # Measured: 40 of 40 ids missing from the GDMS and Joby sitemaps answered
     # 410 on 2026-10-05, with the portal's chrome as the body.
     _serve(monkeypatch, _Resp("<html>Careers - General Dynamics Mission Systems</html>", 410))
-    assert ats.resolve("https://careers-gdms.icims.com/jobs/75326/job").status is ats.Status.GONE
+    assert resolvers.resolve("https://careers-gdms.icims.com/jobs/75326/job").status is Status.GONE
 
 
 def test_an_icims_frame_without_a_job_posting_is_an_error_not_text(monkeypatch):
@@ -61,13 +63,13 @@ def test_an_icims_frame_without_a_job_posting_is_an_error_not_text(monkeypatch):
     text would hand the checks the site navigation."""
     chrome = "<html><body>" + "Land Products, Programs & Services " * 200 + "</body></html>"
     _serve(monkeypatch, _Resp(chrome))
-    res = ats.resolve("https://careers-gdms.icims.com/jobs/75243/job")
-    assert res.status is ats.Status.ERROR and res.text is None
+    res = resolvers.resolve("https://careers-gdms.icims.com/jobs/75243/job")
+    assert res.status is Status.ERROR and res.text is None
 
 
 def test_icims_leaves_urls_that_are_not_postings_alone(monkeypatch):
     asked = _serve(monkeypatch, _Resp(FRAME))
-    assert ats.resolve("https://careers-gdms.icims.com/jobs/search?pr=2").status is (
-        ats.Status.UNSUPPORTED
+    assert resolvers.resolve("https://careers-gdms.icims.com/jobs/search?pr=2").status is (
+        Status.UNSUPPORTED
     )
     assert asked == []

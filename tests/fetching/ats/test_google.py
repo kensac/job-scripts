@@ -10,7 +10,10 @@ import pytest
 
 from api import db
 from api.ai import verdicts
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import Status
+from core.fetching.ats.google import GOOGLE
+from core.fetching.ats.mail_domains import is_ats_email_domain
 from tests.factories import f as f
 from tests.fetching.ats.responses import AtsResponse
 
@@ -63,7 +66,7 @@ def _page(data) -> str:
 def _serve(monkeypatch, text, status_code=200):
     asked: list[str] = []
     monkeypatch.setattr(
-        ats.GOOGLE,
+        GOOGLE,
         "get",
         lambda url: asked.append(url) or AtsResponse(status_code=status_code, text=text),
     )
@@ -80,7 +83,7 @@ def _serve(monkeypatch, text, status_code=200):
 )
 def test_the_posting_is_read_from_its_page_data_not_the_site(monkeypatch, url):
     asked = _serve(monkeypatch, _page([ROW]))
-    result = ats.resolve(url)
+    result = resolvers.resolve(url)
     assert asked == [PAGE]
     assert result.ok and result.source == "google"
     assert result.text == (
@@ -98,7 +101,7 @@ def test_the_posting_is_read_from_its_page_data_not_the_site(monkeypatch, url):
 
 def test_a_posting_no_longer_open_is_gone(monkeypatch):
     _serve(monkeypatch, _page([]))
-    assert ats.resolve(PAGE).status is ats.Status.GONE
+    assert resolvers.resolve(PAGE).status is Status.GONE
 
 
 @pytest.mark.parametrize(
@@ -114,19 +117,19 @@ def test_a_posting_no_longer_open_is_gone(monkeypatch):
 )
 def test_a_page_of_another_shape_is_no_closure(monkeypatch, text):
     _serve(monkeypatch, text)
-    assert ats.resolve(PAGE).status is ats.Status.ERROR
+    assert resolvers.resolve(PAGE).status is Status.ERROR
 
 
 def test_only_a_posting_on_googles_careers_site_matches():
-    assert not ats.GOOGLE.matches("https://www.google.com/about/careers/applications/jobs/results")
+    assert not GOOGLE.matches("https://www.google.com/about/careers/applications/jobs/results")
     elsewhere = f"https://evil.example/about/careers/applications/jobs/results/{JOB_ID}"
-    assert not ats.GOOGLE.matches(elsewhere)
-    assert ats.canonicalize(f"https://careers.google.com/jobs/results/{JOB_ID}-x/") == PAGE
+    assert not GOOGLE.matches(elsewhere)
+    assert resolvers.canonicalize(f"https://careers.google.com/jobs/results/{JOB_ID}-x/") == PAGE
 
 
 def test_google_adds_no_mail_domain():
-    assert not ats.is_ats_email_domain("google.com")
-    assert not ats.is_ats_email_domain("careers.google.com")
+    assert not is_ats_email_domain("google.com")
+    assert not is_ats_email_domain("careers.google.com")
 
 
 def _no_page(monkeypatch):

@@ -30,7 +30,7 @@ from api import db, source_selection
 from api.auth import AuthedUser
 from api.routers.admin import require_admin
 from api.routers.source_management.catalog import insert_source
-from core.fetching import boards
+from core.fetching.boards import formats
 
 router = APIRouter()
 
@@ -50,7 +50,7 @@ class StarterBoard(BaseModel):
 def catalog() -> tuple[StarterBoard, ...]:
     with CATALOG_FILE.open("rb") as f:
         rows = tomllib.load(f)["boards"]
-    return tuple(StarterBoard(**row, kind=boards.kind(row["listings_url"])) for row in rows)
+    return tuple(StarterBoard(**row, kind=formats.kind(row["listings_url"])) for row in rows)
 
 
 class StarterEntry(StarterBoard):

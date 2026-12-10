@@ -143,7 +143,8 @@ async def test_posting_reads_report_refusals_and_answers(monkeypatch):
     again at the first cooldown. (A read while held does not ask the host:
     tests/test_read_slots.py.)"""
     from api import fetching
-    from core.fetching import ats
+    from core.fetching.ats import resolvers
+    from core.fetching.ats.common import AtsResult, Status
 
     async def no_browser(url):
         raise AssertionError("a refused read must not go on to the browser")
@@ -155,14 +156,14 @@ async def test_posting_reads_report_refusals_and_answers(monkeypatch):
         "UPDATE host_budget SET refused_streak = 20, next_allowed_at = now() - interval '1 second'"
     )
     text = "Senior engineer. " * 40
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.AtsResult(ats.Status.OK, text, "workday"))
+    monkeypatch.setattr(resolvers, "resolve", lambda url: AtsResult(Status.OK, text, "workday"))
     page, _ = await verdicts.refresh_content(POSTING)
     assert page == text
     answered = _row()
     assert answered["refused_streak"] == 0 and answered["held_until"] is None
 
     db.execute("UPDATE host_budget SET next_allowed_at = now() - interval '1 second'")
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.AtsResult(ats.Status.REFUSED))
+    monkeypatch.setattr(resolvers, "resolve", lambda url: AtsResult(Status.REFUSED))
     assert await verdicts.refresh_content(POSTING) == (None, None)
     refused = _row()
     assert refused["refused_streak"] == 1

@@ -78,7 +78,7 @@ class SourceObservation(Base):
     # and admitted again after any other kind. filtered: listed, and the
     # source's title pattern does not admit it. unlisted: the source says it
     # is no longer listed, by leaving it out of a complete pull of a board
-    # that lists every open posting (boards.AUTHORITATIVE) or by its own
+    # that lists every open posting (formats.AUTHORITATIVE) or by its own
     # record's inactive flag. not_listed: left out of an aggregator's pull,
     # which says nothing about whether it closed.
     kind: Mapped[str] = mapped_column(Text)

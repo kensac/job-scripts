@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.common import PartialPull
 from core.fetching.boards.dover import dover_board_of, read_dover
 from tests.fetching.boards.responses import BoardResponse
@@ -58,7 +58,7 @@ def _serve(monkeypatch, replies: dict[str, list]):
         asked.append((url, kw.get("params")))
         return BoardResponse(replies[url].pop(0))
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 

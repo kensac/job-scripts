@@ -94,8 +94,8 @@ by the fixes under "Open violations".
 - **Platform services** every context uses: the task queue (`queue`,
   `task_admission`, `task_jobs`, `run_configs`), live pushes (`events`),
   observability (`metrics`, `telemetry`), the fleet (`fleet_mode`, `hosts`,
-  `pull_cadence`, `fetching`), outbound mail, `user_settings`, `time_zone`,
-  `instance`, `crypto`, `ssrf`.
+  `pull_cadence`, `pull_budget`, `fetching`), outbound mail, `user_settings`,
+  `time_zone`, `instance`, `crypto`, `ssrf`.
 - **Persistence, settings and identity**: `db` (raw SQL), `orm` (the
   schema), the setting registry (`config`, `config_keys`, `config_types`),
   `database_requirements`, and `identity` (the caller as a value and the

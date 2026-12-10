@@ -85,7 +85,8 @@ def test_external_application_supplies_posting_without_creating_catalog_job(
     client, user_headers, monkeypatch
 ):
     from api import ai
-    from core.fetching import ats
+    from core.fetching.ats import resolvers
+    from core.fetching.ats.common import AtsResult, Status
 
     url = "https://jobs.ashbyhq.com/ivo-inc/b31e7195-37dd-4631-8648-422cecbb3f83/application?utm_source=Otta"
     fields = [{"key": "why", "label": "Why Ivo?", "kind": "long", "options": []}]
@@ -101,8 +102,8 @@ def test_external_application_supplies_posting_without_creating_catalog_job(
 
     def resolve(target):
         fetched.append(target)
-        return ats.AtsResult(
-            ats.Status.OK,
+        return AtsResult(
+            Status.OK,
             "Software Engineer at Ivo. Build tools for legal contract review.",
             "ashby",
         )
@@ -113,7 +114,7 @@ def test_external_application_supplies_posting_without_creating_catalog_job(
             answers=[{"key": "why", "answer": "I want to build useful tools for legal teams."}]
         ), {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
 
-    monkeypatch.setattr(ats, "resolve", resolve)
+    monkeypatch.setattr(resolvers, "resolve", resolve)
     monkeypatch.setattr(ai, "parse", parse)
     monkeypatch.setattr(
         "api.budget.resolve_ai_config",
@@ -141,7 +142,7 @@ def test_external_application_supplies_posting_without_creating_catalog_job(
 )
 async def test_external_context_never_fetches_untrusted_targets(f, monkeypatch, url):
     from api.apply.posting_context import external_posting
-    from core.fetching import ats
+    from core.fetching.ats import resolvers
 
     owner = f.make_user()
     row = db.query_one(
@@ -152,14 +153,14 @@ async def test_external_context_never_fetches_untrusted_targets(f, monkeypatch, 
     def forbidden(url):
         raise AssertionError("untrusted target reached the fetcher")
 
-    monkeypatch.setattr(ats, "resolve", forbidden)
+    monkeypatch.setattr(resolvers, "resolve", forbidden)
     assert await external_posting(owner, row["id"]) is None
 
 
 @pytest.mark.asyncio
 async def test_external_context_cannot_read_another_users_fill(f, monkeypatch):
     from api.apply.posting_context import external_posting
-    from core.fetching import ats
+    from core.fetching.ats import resolvers
 
     owner, other = f.make_user(), f.make_user()
     row = db.query_one(
@@ -170,5 +171,5 @@ async def test_external_context_cannot_read_another_users_fill(f, monkeypatch):
     def forbidden(url):
         raise AssertionError("another user's fill reached the fetcher")
 
-    monkeypatch.setattr(ats, "resolve", forbidden)
+    monkeypatch.setattr(resolvers, "resolve", forbidden)
     assert await external_posting(other, row["id"]) is None

@@ -8,7 +8,8 @@ import json
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from core.fetching.boards.hirebridge import hirebridge_board_of
 from tests.fetching.boards.responses import BoardResponse
 
@@ -57,14 +58,14 @@ def _serve(monkeypatch, *batches: list[dict]):
         # The reply is a JSON string whose content is the JSON list.
         return BoardResponse(json.dumps(next(replies)))
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 
 def test_hirebridge_folds_a_postings_rows_into_one(monkeypatch):
     asked = _serve(monkeypatch, _ROWS)
-    manager, technician = boards.fetch_listings(_URL, "The Building People")
-    assert boards.kind(_URL) == "hirebridge"
+    manager, technician = formats.fetch_listings(_URL, "The Building People")
+    assert formats.kind(_URL) == "hirebridge"
     assert [url for url, _ in asked] == [_LIST]
     assert asked[0][1]["params"] == {
         "cid": "8099",
@@ -87,13 +88,13 @@ def test_hirebridge_folds_a_postings_rows_into_one(monkeypatch):
 def test_hirebridge_asks_again_only_after_a_full_batch(monkeypatch):
     full = [_row(str(i), f"Job {i}", "1", "Remote", "Remote") for i in range(5000)]
     asked = _serve(monkeypatch, full, _ROWS[2:])
-    assert len(boards.fetch_listings(_URL, "The Building People")) == 5001
+    assert len(formats.fetch_listings(_URL, "The Building People")) == 5001
     assert [kw["params"]["startrow"] for _, kw in asked] == ["1", "5001"]
 
 
 def test_hirebridge_empty_board_is_empty(monkeypatch):
     _serve(monkeypatch, [])
-    assert boards.fetch_listings(_URL, "The Building People") == []
+    assert formats.fetch_listings(_URL, "The Building People") == []
 
 
 @pytest.mark.parametrize(

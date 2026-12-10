@@ -4,13 +4,16 @@ import pytest
 
 from api import db
 from api.ai import verdicts
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import UNSUPPORTED, AtsResult, Status
+from core.fetching.ats.greenhouse import Greenhouse
+from core.fetching.ats.smartrecruiters import SmartRecruiters
 from tests.factories import f as f
 from tests.fetching.ats.responses import AtsResponse
 
 
 def test_explicit_greenhouse_closure_cannot_be_overwritten_by_hostname_guess(monkeypatch):
-    resolver = ats.Greenhouse()
+    resolver = Greenhouse()
     asked = []
 
     def get(url):
@@ -19,17 +22,15 @@ def test_explicit_greenhouse_closure_cannot_be_overwritten_by_hostname_guess(mon
 
     monkeypatch.setattr(resolver, "get", get)
     result = resolver.fetch("https://boards.greenhouse.io/nuro/jobs/8227399")
-    assert result.status is ats.Status.GONE
+    assert result.status is Status.GONE
     assert asked == ["https://boards-api.greenhouse.io/v1/boards/nuro/jobs/8227399?content=true"]
     # Without an authoritative board, the same 404 remains inconclusive.
-    assert (
-        resolver.fetch("https://unknown.example/careers?gh_jid=8227399").status is ats.Status.ERROR
-    )
+    assert resolver.fetch("https://unknown.example/careers?gh_jid=8227399").status is Status.ERROR
 
 
 @pytest.mark.parametrize("availability", [{"active": False}, {"visibility": "INTERNAL"}])
 def test_smartrecruiters_retained_description_is_not_public_availability(monkeypatch, availability):
-    resolver = ats.SmartRecruiters()
+    resolver = SmartRecruiters()
     monkeypatch.setattr(
         resolver,
         "get",
@@ -43,7 +44,7 @@ def test_smartrecruiters_retained_description_is_not_public_availability(monkeyp
     )
     assert (
         resolver.fetch("https://jobs.smartrecruiters.com/LinkedIn3/744000151447279").status
-        is ats.Status.GONE
+        is Status.GONE
     )
     for availability in ({}, {"active": True, "visibility": "PUBLIC"}):
         monkeypatch.setattr(
@@ -68,15 +69,15 @@ async def test_embedded_greenhouse_uses_configured_source_not_host_guess(f, monk
     def resolve(target):
         asked.append(target)
         return (
-            ats.AtsResult(ats.Status.GONE)
+            AtsResult(Status.GONE)
             if target == "https://boards.greenhouse.io/actualcompany/jobs/8227399"
-            else ats.UNSUPPORTED
+            else UNSUPPORTED
         )
 
     async def no_page(url):
         return None, False
 
-    monkeypatch.setattr(ats, "resolve", resolve)
+    monkeypatch.setattr(resolvers, "resolve", resolve)
     monkeypatch.setattr("api.fetching.fetch_page", no_page)
     content, signal = await verdicts.refresh_content(url)
     assert (content, signal) == (None, "ats_gone")

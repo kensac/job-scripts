@@ -42,7 +42,7 @@ from api.mail.match_decision import (
 )
 from api.mail.match_sweeps import changed_since as changed_since
 from api.mail.match_sweeps import last_sweep_start as last_sweep_start
-from core.fetching.ats import canonicalize
+from core.fetching.ats.resolvers import canonicalize
 
 logger = logging.getLogger(__name__)
 

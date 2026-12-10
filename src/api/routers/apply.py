@@ -34,6 +34,7 @@ from api.routers.apply_routes.events import record_apply_event
 from api.routers.apply_routes.models import ResolvedForm, Submitted
 from api.routers.apply_routes.profile import default_resume
 from core.fetching import forms
+from core.fetching.ats import resolvers
 from core.fetching.forms import posting_candidates
 
 router = APIRouter()
@@ -49,7 +50,6 @@ class TrackedFill(BaseModel):
 @router.post("/user/apply/fills/{fill_id}/track")
 def track_fill(fill_id: int, user: AuthedUser = Depends(require_user)) -> TrackedFill:
     from api import job_imports, ssrf
-    from core.fetching import ats
     from core.fetching.urls import normalize_url
 
     fill = db.query_one(
@@ -58,7 +58,7 @@ def track_fill(fill_id: int, user: AuthedUser = Depends(require_user)) -> Tracke
     )
     if not fill:
         raise refuse(404, "NOT_FOUND", "unknown fill")
-    url = ats.canonicalize(fill["url"]) or normalize_url(fill["url"])
+    url = resolvers.canonicalize(fill["url"]) or normalize_url(fill["url"])
     error = ssrf.validate_public_url(url)
     if error:
         raise refuse(422, "INVALID_URL", error)

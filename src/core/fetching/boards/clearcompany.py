@@ -6,7 +6,7 @@ import datetime
 import re
 from urllib.parse import urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     Board,
     PartialPull,
@@ -131,7 +131,9 @@ def read_clearcompany(url: str, company: str) -> list[JobPosting]:
             page_url,
             _clearcompany_posted(job.get("postedDate")),
             raw=job,
-            description=join(title, "; ".join(places), clean_html(job.get("description") or "")),
+            description=join_posting_sections(
+                title, "; ".join(places), clean_html(job.get("description") or "")
+            ),
         )
         if p:
             out.append(p)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     Board,
     iso_posted_timestamp,
@@ -53,7 +53,9 @@ def read_pageup(url: str, company: str) -> list[JobPosting]:
             item.findtext("link"),
             iso_posted_timestamp(item.findtext(f"{_ATOM}updated")),
             raw=raw,
-            description=join(title, place, clean_html(item.findtext(f"{_JOB}description") or "")),
+            description=join_posting_sections(
+                title, place, clean_html(item.findtext(f"{_JOB}description") or "")
+            ),
         )
         if p:
             out.append(p)

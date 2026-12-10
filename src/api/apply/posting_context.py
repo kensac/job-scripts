@@ -7,7 +7,7 @@ import re
 from urllib.parse import urlsplit
 
 from api import db, hosts
-from core.fetching import ats
+from core.fetching.ats import resolvers
 from core.fetching.forms import posting_urls
 from core.fetching.hosts import pace_key
 
@@ -37,7 +37,7 @@ async def external_posting(user_id: int, fill_id: int) -> str | None:
     form_url = urlsplit(fill["url"])
     if form_url.scheme != "https" or form_url.netloc not in _RESOLVABLE_ATS_HOSTS:
         return None
-    url = ats.canonicalize(posting_urls(fill["url"])[0])
+    url = resolvers.canonicalize(posting_urls(fill["url"])[0])
     if not url:
         return None
     # Tokens are path components, not encoded paths or query fragments.
@@ -47,5 +47,5 @@ async def external_posting(user_id: int, fill_id: int) -> str | None:
     # (api.hosts.take_read); without one it does not ask the host.
     if await asyncio.to_thread(hosts.take_read, pace_key(url)) is not None:
         return None
-    result = await asyncio.to_thread(ats.resolve, url)
+    result = await asyncio.to_thread(resolvers.resolve, url)
     return result.text if result.ok else None

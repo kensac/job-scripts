@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import datetime
 
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import AtsResult, Status
+from core.fetching.ats.gem import Gem
+from core.fetching.ats.rippling import Rippling
 from tests.fetching.ats.responses import AtsResponse
 
 _RIP = "ed637533-ed67-46ea-a8bb-b22b0559befb"
@@ -18,8 +21,8 @@ def test_rippling_canonical_drops_locale_and_embed():
         f"https://ats.rippling.com/en-GB/loop/jobs/{_RIP}?jobSite=LinkedIn",
         f"https://ats.rippling.com/embed/loop/jobs/{_RIP}",
     ):
-        assert ats.canonicalize(url) == want
-    assert ats.canonicalize("https://ats.rippling.com/loop/jobs") is None
+        assert resolvers.canonicalize(url) == want
+    assert resolvers.canonicalize("https://ats.rippling.com/loop/jobs") is None
 
 
 def test_rippling_reads_the_posting_and_its_date(monkeypatch):
@@ -40,7 +43,7 @@ def test_rippling_reads_the_posting_and_its_date(monkeypatch):
             }
         )
 
-    res = ats.Rippling()
+    res = Rippling()
     monkeypatch.setattr(res, "get", get)
     out = res.fetch(f"https://ats.rippling.com/en-GB/loop/jobs/{_RIP}")
     assert out.ok and out.posted == datetime.date(2026, 7, 7)
@@ -52,27 +55,27 @@ def test_rippling_reads_the_posting_and_its_date(monkeypatch):
 
 
 def test_rippling_gone_only_on_the_closed_posting_answer(monkeypatch):
-    res = ats.Rippling()
+    res = Rippling()
     url = f"https://ats.rippling.com/loop/jobs/{_RIP}"
     closed = {"ok": False, "error": "There was a client validation error"}
     no_board = {"error_code": "RESOURCE_NOT_FOUND", "message": "Job Board not found"}
     for body, status, want in (
-        (closed, 404, ats.Status.GONE),
-        (no_board, 404, ats.Status.ERROR),
-        ({}, 500, ats.Status.ERROR),
+        (closed, 404, Status.GONE),
+        (no_board, 404, Status.ERROR),
+        ({}, 500, Status.ERROR),
     ):
         monkeypatch.setattr(res, "get", lambda u, b=body, s=status: AtsResponse(b, s))
         assert res.fetch(url).status is want
     monkeypatch.setattr(res, "get", lambda u: None)
-    assert res.fetch(url).status is ats.Status.ERROR
+    assert res.fetch(url).status is Status.ERROR
 
 
 _GEM = "https://jobs.gem.com/function-health/am9icG9zdDramAtjvaEx5CaiubYzZIC0"
 
 
 def test_gem_canonical_is_the_posting_page():
-    assert ats.canonicalize(f"{_GEM}/application?src=x") == _GEM
-    assert ats.canonicalize("https://jobs.gem.com/bilt/4509720004/") == (
+    assert resolvers.canonicalize(f"{_GEM}/application?src=x") == _GEM
+    assert resolvers.canonicalize("https://jobs.gem.com/bilt/4509720004/") == (
         "https://jobs.gem.com/bilt/4509720004"
     )
 
@@ -91,7 +94,7 @@ def test_gem_reads_the_board_api_posting(monkeypatch):
             }
         )
 
-    res = ats.Gem()
+    res = Gem()
     monkeypatch.setattr(res, "get", get)
     out = res.fetch(_GEM)
     assert out.ok and out.posted == datetime.date(2026, 1, 28)
@@ -105,18 +108,14 @@ def test_gem_reads_the_board_api_posting(monkeypatch):
 
 
 def test_gem_never_says_gone(monkeypatch):
-    res = ats.Gem()
+    res = Gem()
     missing = {"code": 404, "message": "Job post with ID x not found"}
     monkeypatch.setattr(res, "get", lambda u: AtsResponse(missing, 404))
-    assert res.fetch(_GEM).status is ats.Status.ERROR
+    assert res.fetch(_GEM).status is Status.ERROR
 
 
 def test_gem_and_rippling_answer_resolve(monkeypatch):
-    monkeypatch.setattr(
-        ats.Gem, "fetch", lambda self, url: ats.AtsResult(ats.Status.OK, "t", "gem")
-    )
-    monkeypatch.setattr(
-        ats.Rippling, "fetch", lambda self, url: ats.AtsResult(ats.Status.OK, "t", "rippling")
-    )
-    assert ats.resolve(_GEM).source == "gem"
-    assert ats.resolve(f"https://ats.rippling.com/loop/jobs/{_RIP}").source == "rippling"
+    monkeypatch.setattr(Gem, "fetch", lambda self, url: AtsResult(Status.OK, "t", "gem"))
+    monkeypatch.setattr(Rippling, "fetch", lambda self, url: AtsResult(Status.OK, "t", "rippling"))
+    assert resolvers.resolve(_GEM).source == "gem"
+    assert resolvers.resolve(f"https://ats.rippling.com/loop/jobs/{_RIP}").source == "rippling"

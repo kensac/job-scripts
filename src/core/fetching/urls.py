@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
-from core.fetching import ats
+from core.fetching.ats import resolvers
 
 TRACKING_PARAMS = {
     "utm_source",
@@ -40,7 +40,7 @@ def normalize_url(url: str) -> str:
     if not url:
         return url
 
-    canonical = ats.canonicalize(url)
+    canonical = resolvers.canonicalize(url)
     if canonical:
         return canonical
 

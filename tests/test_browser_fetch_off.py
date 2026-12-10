@@ -15,8 +15,9 @@ from api import db, fetching
 from api.ai import verdicts
 from api.health.sources import _detect_sources
 from core import env, page_fetches
-from core.fetching import ats, boards
-from core.fetching.boards import rendered
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import UNSUPPORTED
+from core.fetching.boards import formats, rendered
 from core.fetching.posting import JobPosting
 from core.fetching.scrape import BrowserOff, require_browser
 from tests.client_support import admin_headers as admin_headers
@@ -55,7 +56,7 @@ def static(monkeypatch):
     monkeypatch.setattr(cffi_requests, "get", get)
     monkeypatch.setattr("api.ssrf.public_url_error", lambda url: None)
     monkeypatch.setattr(fetching, "fetch_page", browser)
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     return box
 
 
@@ -195,7 +196,7 @@ def test_ingest_counts_a_page_left_for_the_browser_apart_from_a_failure(
         raw_url="",
     )
     static["page"] = SHELL
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None, **_: [posting])
+    monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: [posting])
     task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
 
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "acme"}))

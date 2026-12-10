@@ -9,7 +9,10 @@ import pytest
 
 from api import db
 from api.ai import verdicts
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import UNSUPPORTED, Status
+from core.fetching.ats.eightfold import EIGHTFOLD
+from core.fetching.ats.mail_domains import is_ats_email_domain
 from tests.factories import f as f
 from tests.fetching.ats.responses import AtsResponse
 
@@ -57,14 +60,14 @@ NFLX_DETAIL = {
 def _serve(monkeypatch, body, status_code=200):
     asked: list[str] = []
     monkeypatch.setattr(
-        ats.EIGHTFOLD, "get", lambda url: asked.append(url) or AtsResponse(body, status_code)
+        EIGHTFOLD, "get", lambda url: asked.append(url) or AtsResponse(body, status_code)
     )
     return asked
 
 
 def test_a_pcsx_posting_is_read_from_its_detail_endpoint(monkeypatch):
     asked = _serve(monkeypatch, NGC_DETAIL)
-    result = ats.resolve_listed(NGC_URL, NGC_LISTING)
+    result = resolvers.resolve_listed(NGC_URL, NGC_LISTING)
     assert asked == [
         "https://jobs.northropgrumman.com/api/pcsx/position_details?position_id=1340074245409"
     ]
@@ -81,7 +84,7 @@ def test_a_pcsx_posting_is_read_from_its_detail_endpoint(monkeypatch):
 
 def test_a_v2_posting_is_read_from_the_older_detail_endpoint(monkeypatch):
     asked = _serve(monkeypatch, NFLX_DETAIL)
-    result = ats.resolve_listed(NFLX_URL, NFLX_LISTING)
+    result = resolvers.resolve_listed(NFLX_URL, NFLX_LISTING)
     assert asked == ["https://explore.jobs.netflix.net/api/apply/v2/jobs/790298014263"]
     assert result.text == (
         "AI Engineer 6 - AI Foundation & Tooling, Ads Platform\n\nRemote, United States\n\n"
@@ -103,12 +106,12 @@ def test_a_v2_posting_is_read_from_the_older_detail_endpoint(monkeypatch):
 )
 def test_a_position_the_tenant_no_longer_has_is_gone(monkeypatch, url, listing, body):
     _serve(monkeypatch, body, 404)
-    assert ats.resolve_listed(url, listing).status is ats.Status.GONE
+    assert resolvers.resolve_listed(url, listing).status is Status.GONE
 
 
 def test_a_waf_challenge_is_not_a_closure(monkeypatch):
     _serve(monkeypatch, None, 405)
-    assert ats.resolve_listed(NGC_URL, NGC_LISTING).status is ats.Status.ERROR
+    assert resolvers.resolve_listed(NGC_URL, NGC_LISTING).status is Status.ERROR
 
 
 @pytest.mark.parametrize(
@@ -127,9 +130,9 @@ def test_a_waf_challenge_is_not_a_closure(monkeypatch):
 )
 def test_the_resolver_never_guesses_a_host_is_eightfold(monkeypatch, url, listing):
     asked = _serve(monkeypatch, NGC_GONE, 404)
-    assert ats.resolve_listed(url, listing) is ats.UNSUPPORTED
+    assert resolvers.resolve_listed(url, listing) is UNSUPPORTED
     # Without a source, the shape of the URL is not evidence either.
-    assert ats.resolve(url) is ats.UNSUPPORTED
+    assert resolvers.resolve(url) is UNSUPPORTED
     assert asked == []
 
 
@@ -137,7 +140,7 @@ def test_a_posting_on_eightfolds_own_host_needs_no_source(monkeypatch):
     """An aggregator links PayPal's posting on paypal.eightfold.ai, a host
     that is Eightfold's whoever lists it."""
     asked = _serve(monkeypatch, {**NFLX_DETAIL, "name": "Software Engineer Intern"})
-    result = ats.resolve("https://paypal.eightfold.ai/careers/job/274922982814")
+    result = resolvers.resolve("https://paypal.eightfold.ai/careers/job/274922982814")
     assert asked == ["https://paypal.eightfold.ai/api/apply/v2/jobs/274922982814"]
     assert result.ok and result.text is not None
     assert result.text.startswith("Software Engineer Intern\n\nRemote, United States")
@@ -153,15 +156,15 @@ def test_a_posting_on_eightfolds_own_host_needs_no_source(monkeypatch):
 )
 def test_only_a_posting_on_eightfolds_host_matches(monkeypatch, url):
     asked = _serve(monkeypatch, NGC_GONE, 404)
-    assert ats.resolve(url) is ats.UNSUPPORTED
+    assert resolvers.resolve(url) is UNSUPPORTED
     assert asked == []
 
 
 def test_eightfold_adds_no_mail_domain():
-    assert not ats.is_ats_email_domain("jobs.northropgrumman.com")
-    assert not ats.is_ats_email_domain("eightfold.ai")
-    assert not ats.is_ats_email_domain("paypal.eightfold.ai")
-    assert all(r.markers for r in ats.RESOLVERS)
+    assert not is_ats_email_domain("jobs.northropgrumman.com")
+    assert not is_ats_email_domain("eightfold.ai")
+    assert not is_ats_email_domain("paypal.eightfold.ai")
+    assert all(r.markers for r in resolvers.RESOLVERS)
 
 
 @pytest.mark.asyncio

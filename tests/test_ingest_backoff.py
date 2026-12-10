@@ -9,7 +9,7 @@ import requests
 
 from api import db, health, queue, worker
 from core import catalog
-from core.fetching import boards
+from core.fetching.boards import formats
 from tasks import ingest
 from tests.factories import f as f
 from tests.factories import pull_every
@@ -92,7 +92,7 @@ def _failing_fetch(monkeypatch):
         response.status_code = 404
         raise requests.HTTPError("404 Client Error: Not Found", response=response)
 
-    monkeypatch.setattr(boards, "fetch_listings", fetch_listings)
+    monkeypatch.setattr(formats, "fetch_listings", fetch_listings)
 
 
 def _ingest(f, source: str) -> None:

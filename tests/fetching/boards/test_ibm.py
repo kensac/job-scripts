@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import pytest
+import requests
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from core.fetching.boards import ibm as board_ibm
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 IBM_HITS = [
@@ -60,7 +63,7 @@ def _ibm_search(hits, stated, asked):
     def post(url, json, **kw):
         asked.append({**json})
         if json["size"] > 100:
-            raise boards.requests.HTTPError("400 Parameter 'size' has an invalid value")
+            raise requests.HTTPError("400 Parameter 'size' has an invalid value")
         cursor = "search_after" in json and json.get("sort") == [{"_id": "asc"}]
         after = json["search_after"][0] if cursor else ""
         page = [{**h, "sort": [h["_id"]]} for h in hits if h["_id"] > after][: json["size"]]
@@ -72,8 +75,8 @@ def _ibm_search(hits, stated, asked):
 def test_ibm_walks_the_index_by_cursor_and_links_the_public_posting(monkeypatch):
     asked = []
     monkeypatch.setattr(board_ibm, "_IBM_PAGE", 1)
-    monkeypatch.setattr(boards._session, "post", _ibm_search(IBM_HITS, 3, asked))
-    out = boards.fetch_listings("https://www-api.ibm.com/search/api/v2", "IBM")
+    monkeypatch.setattr(client.session, "post", _ibm_search(IBM_HITS, 3, asked))
+    out = formats.fetch_listings("https://www-api.ibm.com/search/api/v2", "IBM")
     assert [(p.title, p.locations) for p in out] == [
         (
             "Product Management Intern | Infrastructure Growth & Innovation - "
@@ -98,9 +101,9 @@ def test_ibm_walks_the_index_by_cursor_and_links_the_public_posting(monkeypatch)
 
 def test_an_ibm_cursor_that_ends_short_of_the_stated_count_is_a_partial_pull(monkeypatch):
     monkeypatch.setattr(board_ibm, "_IBM_PAGE", 1)
-    monkeypatch.setattr(boards._session, "post", _ibm_search(IBM_HITS, 4, []))
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings("https://www-api.ibm.com/search/api/v2", "IBM")
+    monkeypatch.setattr(client.session, "post", _ibm_search(IBM_HITS, 4, []))
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://www-api.ibm.com/search/api/v2", "IBM")
     assert len(raised.value.postings) == 3
 
 

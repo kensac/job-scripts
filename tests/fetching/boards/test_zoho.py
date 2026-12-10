@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.zoho import read_zoho, zoho_board_of
 
 _URL = "https://growwithfusion.zohorecruit.com/recruit/v2/public/Job_Openings?pagename=Careers"
@@ -93,7 +93,7 @@ def _serve(monkeypatch, reply: _Reply):
         asked.append((url, kw))
         return reply
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 

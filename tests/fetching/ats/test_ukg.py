@@ -6,7 +6,9 @@ from __future__ import annotations
 import datetime
 import json
 
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import Status
+from core.fetching.ats.ukg import Ukg
 from tests.fetching.ats.responses import AtsResponse
 
 _POSTING = (
@@ -41,15 +43,15 @@ _OPEN = {
 
 
 def test_ukg_canonical_drops_tracking_parameters():
-    assert ats.canonicalize(f"{_POSTING}&sourceId=9c79851a") == _POSTING
+    assert resolvers.canonicalize(f"{_POSTING}&sourceId=9c79851a") == _POSTING
     tracked = _POSTING.replace("?opportunityId", "?sourceId=9c79851a&opportunityId")
-    assert ats.canonicalize(tracked) == _POSTING
-    assert ats.canonicalize(_POSTING.split("/OpportunityDetail")[0]) is None
+    assert resolvers.canonicalize(tracked) == _POSTING
+    assert resolvers.canonicalize(_POSTING.split("/OpportunityDetail")[0]) is None
 
 
 def test_ukg_reads_the_embedded_opportunity(monkeypatch):
     asked = []
-    res = ats.Ukg()
+    res = Ukg()
 
     def get(url, **kw):
         asked.append(url)
@@ -63,14 +65,14 @@ def test_ukg_reads_the_embedded_opportunity(monkeypatch):
 
 
 def test_ukg_gone_only_when_the_opportunity_says_closed(monkeypatch):
-    res = ats.Ukg()
+    res = Ukg()
     for reply, want in (
-        (_page({**_OPEN, "OpportunityIsClosed": True}), ats.Status.GONE),
+        (_page({**_OPEN, "OpportunityIsClosed": True}), Status.GONE),
         # A delisted posting and an unknown id both answer the shell alone.
-        (_Page("<html>You are using an unsupported browser.</html>"), ats.Status.ERROR),
-        (_Page("CandidateOpportunityDetail({broken"), ats.Status.ERROR),
-        (_Page("Not Found", 404), ats.Status.ERROR),
-        (None, ats.Status.ERROR),
+        (_Page("<html>You are using an unsupported browser.</html>"), Status.ERROR),
+        (_Page("CandidateOpportunityDetail({broken"), Status.ERROR),
+        (_Page("Not Found", 404), Status.ERROR),
+        (None, Status.ERROR),
     ):
         monkeypatch.setattr(res, "get", lambda u, r=reply, **kw: r)
         assert res.fetch(_POSTING).status is want

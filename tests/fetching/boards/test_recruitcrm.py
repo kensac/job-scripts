@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.common import PartialPull
 from core.fetching.boards.recruitcrm import read_recruitcrm, recruitcrm_board_of
 
@@ -72,7 +72,7 @@ def _serve(monkeypatch, *bodies: dict):
         asked.append((url, kw))
         return _Reply(next(replies))
 
-    monkeypatch.setattr(boards._session, "post", post)
+    monkeypatch.setattr(client.session, "post", post)
     return asked
 
 

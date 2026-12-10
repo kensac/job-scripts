@@ -6,7 +6,7 @@ import datetime
 import json
 from urllib.parse import parse_qs, urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import Board, paced_get, posting_from_listing
 from core.fetching.posting import JobPosting
 
@@ -95,7 +95,7 @@ def read_hirebridge(url: str, company: str) -> list[JobPosting]:
             f"https://recruit.hirebridge.com/v3/careercenter/v2/details.aspx?jid={job_id}&cid={cid}",
             _hirebridge_posted(j.get("publicdate")),
             raw={k: v for k, v in j.items() if k not in _HIREBRIDGE_DROP},
-            description=join(
+            description=join_posting_sections(
                 title,
                 "; ".join(x for x in places if x),
                 *(clean_html(j.get(key) or "") for key in _HIREBRIDGE_SECTIONS),

@@ -6,7 +6,9 @@ import datetime
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 # Joby card whose locations sit in the header, joined by " | ". Verbatim but
@@ -115,7 +117,7 @@ def _serve_icims(monkeypatch, card: str, by_page: dict[int, list[int]], pages: i
         pr = int(url.split("pr=")[1].split("&")[0])
         return _Resp(_icims_page(card, by_page.get(pr, []), pr, pages))
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 
@@ -125,7 +127,7 @@ def test_icims_pages_by_zero_based_pr_to_the_count_its_first_page_states(monkeyp
     ends the pull. A loop that started at pr=1, or stopped on a short or empty
     page of an assumed size, asks a different sequence."""
     asked = _serve_icims(monkeypatch, _GDMS_CARD, {0: [1, 2, 3], 1: [4, 5, 6], 2: [7]}, pages=3)
-    out = boards.fetch_listings(
+    out = formats.fetch_listings(
         "https://careers-gdms.icims.com/jobs/search", "General Dynamics Mission Systems"
     )
     assert [p.title for p in out] == [f"Role {i}" for i in range(1, 8)]
@@ -145,7 +147,7 @@ def test_icims_pages_by_zero_based_pr_to_the_count_its_first_page_states(monkeyp
 
 def test_icims_reads_header_locations_split_on_the_bar(monkeypatch):
     _serve_icims(monkeypatch, _JOBY_CARD, {0: [4815]}, pages=1)
-    (p,) = boards.fetch_listings("https://careers-jobyaviation.icims.com/jobs/search", "Joby")
+    (p,) = formats.fetch_listings("https://careers-jobyaviation.icims.com/jobs/search", "Joby")
     assert p.locations == ["US-CA-Marina", "US-CA-Watsonville"]
     assert p.date_posted == 0
 
@@ -156,8 +158,8 @@ def test_icims_a_page_that_shifted_under_the_pull_makes_it_partial(monkeypatch):
     and another was never served. Returning the deduplicated list would retire
     the unseen one as closed."""
     _serve_icims(monkeypatch, _GDMS_CARD, {0: [1, 2], 1: [2, 3], 2: [4]}, pages=3)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings("https://careers-gdms.icims.com/jobs/search", "GDMS")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://careers-gdms.icims.com/jobs/search", "GDMS")
     assert sorted(p.title for p in raised.value.postings) == [
         "Role 1",
         "Role 2",
@@ -168,8 +170,8 @@ def test_icims_a_page_that_shifted_under_the_pull_makes_it_partial(monkeypatch):
 
 def test_icims_a_page_cut_short_before_the_last_makes_it_partial(monkeypatch):
     _serve_icims(monkeypatch, _GDMS_CARD, {0: [1, 2], 1: [3], 2: [4]}, pages=3)
-    with pytest.raises(boards.PartialPull):
-        boards.fetch_listings("https://careers-gdms.icims.com/jobs/search", "GDMS")
+    with pytest.raises(PartialPull):
+        formats.fetch_listings("https://careers-gdms.icims.com/jobs/search", "GDMS")
 
 
 def test_an_icims_portal_that_moved_names_its_career_site(monkeypatch):
@@ -180,6 +182,6 @@ def test_an_icims_portal_that_moved_names_its_career_site(monkeypatch):
         "window.top.location.href = 'https:\\/\\/careers.spiritaero.com\\/jobs';\n"
         "</script>\n"
     )
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: _Resp(body))
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: _Resp(body))
     with pytest.raises(ValueError, match=r"https://careers\.spiritaero\.com/api/jobs"):
-        boards.fetch_listings("https://careers-spiritaero.icims.com/jobs/search", "Spirit")
+        formats.fetch_listings("https://careers-spiritaero.icims.com/jobs/search", "Spirit")

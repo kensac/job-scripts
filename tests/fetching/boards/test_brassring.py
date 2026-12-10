@@ -6,8 +6,11 @@ import html
 import json
 
 import pytest
+import requests
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 
 # General Atomics' search page as it answered on 2026-11-01, cut to the input
 # that carries the tenant's display settings. It shows formtext8 as the title
@@ -80,7 +83,7 @@ class _Resp:
 
     def raise_for_status(self):
         if self.status_code >= 400:
-            raise boards.requests.HTTPError(str(self.status_code))
+            raise requests.HTTPError(str(self.status_code))
 
     @property
     def text(self):
@@ -94,7 +97,7 @@ def _serve(monkeypatch, pages, settings=_GA_SETTINGS, count=None):
     """The search page, then the search as it behaves live: 50 rows a page,
     each stating the count, and an empty page past the last."""
     asked: list[dict] = []
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: _Resp(_page(settings)))
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: _Resp(_page(settings)))
 
     def post(url, json=None, **kw):
         assert url == _SEARCH
@@ -104,14 +107,14 @@ def _serve(monkeypatch, pages, settings=_GA_SETTINGS, count=None):
         total = count if count is not None else sum(len(p) for p in pages)
         return _Resp({"JobsCount": total, "Jobs": {"Job": rows}, "PageSize": 0})
 
-    monkeypatch.setattr(boards._session, "post", post)
+    monkeypatch.setattr(client.session, "post", post)
     return asked
 
 
 def test_brassring_reads_every_page_with_the_tenants_own_title_and_place(monkeypatch):
     rows = [_row(5112468 + n) for n in range(120)]
     asked = _serve(monkeypatch, [rows[:50], rows[50:100], rows[100:]])
-    postings = boards.fetch_listings(_GA, "General Atomics")
+    postings = formats.fetch_listings(_GA, "General Atomics")
     # Pages by number to the page the count implies, sorted by the
     # requisition key so tied dates cannot trade rows between pages.
     assert [a["pageNumber"] for a in asked] == [1, 2, 3]
@@ -135,7 +138,7 @@ def test_brassring_reads_every_page_with_the_tenants_own_title_and_place(monkeyp
 
 def test_a_tenant_that_names_no_place_field_lists_no_place(monkeypatch):
     _serve(monkeypatch, [[_row(729475)]], settings=_EJ_SETTINGS)
-    [posting] = boards.fetch_listings(_GA, "Edward Jones")
+    [posting] = formats.fetch_listings(_GA, "Edward Jones")
     assert posting.title == "Technician I"
     assert posting.locations == []
 
@@ -143,7 +146,7 @@ def test_a_tenant_that_names_no_place_field_lists_no_place(monkeypatch):
 def test_an_empty_brassring_board_asks_once_and_holds_nothing(monkeypatch):
     # Lockheed Martin's site 5014 stated 0 on 2026-11-01.
     asked = _serve(monkeypatch, [])
-    assert boards.fetch_listings(_GA, "Lockheed Martin") == []
+    assert formats.fetch_listings(_GA, "Lockheed Martin") == []
     assert len(asked) == 1
 
 
@@ -151,30 +154,30 @@ def test_a_brassring_walk_short_of_its_count_is_partial(monkeypatch):
     # A row served twice means another was never served.
     rows = [_row(5112468 + n) for n in range(60)]
     _serve(monkeypatch, [rows[:50], rows[:10]], count=60)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(_GA, "General Atomics")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(_GA, "General Atomics")
     assert len(raised.value.postings) == 50
 
 
 def test_a_page_without_the_settings_is_not_an_empty_board(monkeypatch):
     # A retired site (partner 25515) answers a page with no settings.
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: _Resp("<html></html>"))
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: _Resp("<html></html>"))
     with pytest.raises(ValueError, match="not a BrassRing search page"):
-        boards.fetch_listings(_GA, "General Atomics")
+        formats.fetch_listings(_GA, "General Atomics")
 
 
 def test_a_search_that_answers_an_error_page_fails_the_pull(monkeypatch):
     # An unknown partner answers 500 with an HTML error page.
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: _Resp(_page(_GA_SETTINGS)))
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: _Resp(_page(_GA_SETTINGS)))
     monkeypatch.setattr(
-        boards._session, "post", lambda url, **kw: _Resp("<!DOCTYPE html><h1>Error</h1>", 500)
+        client.session, "post", lambda url, **kw: _Resp("<!DOCTYPE html><h1>Error</h1>", 500)
     )
-    with pytest.raises(boards.requests.HTTPError):
-        boards.fetch_listings(_GA, "General Atomics")
+    with pytest.raises(requests.HTTPError):
+        formats.fetch_listings(_GA, "General Atomics")
 
 
 def test_a_brassring_url_without_its_site_is_refused(monkeypatch):
     with pytest.raises(ValueError, match="partnerid and a siteid"):
-        boards.fetch_listings(
+        formats.fetch_listings(
             "https://sjobs.brassring.com/TGnewUI/Search/Home/Home?partnerid=25539", "GA"
         )

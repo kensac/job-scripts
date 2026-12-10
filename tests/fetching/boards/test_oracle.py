@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -37,8 +39,8 @@ def test_oracle_reads_the_site_off_the_url_and_pages_by_offset(monkeypatch):
         }[offset]
         return _Resp({"items": [{"TotalJobsCount": 2, "requisitionList": rows}]})
 
-    monkeypatch.setattr(boards._session, "get", get)
-    out = boards.fetch_listings(
+    monkeypatch.setattr(client.session, "get", get)
+    out = formats.fetch_listings(
         "https://fa-evmr-saasfaprod1.fa.ocs.oraclecloud.com/hcmRestApi/resources/latest/"
         "recruitingCEJobRequisitions?siteNumber=CX_7",
         "Nokia",
@@ -72,9 +74,9 @@ def test_an_oracle_search_past_its_window_is_a_partial_pull(monkeypatch):
         row = {"Id": str(offset), "Title": f"Role {offset}", "PrimaryLocation": "US"}
         return _Resp({"items": [{"TotalJobsCount": 3, "requisitionList": [row]}]})
 
-    monkeypatch.setattr(boards._session, "get", get)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(
+    monkeypatch.setattr(client.session, "get", get)
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(
             "https://x.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/"
             "recruitingCEJobRequisitions?siteNumber=CX_1",
             "AutoZone",

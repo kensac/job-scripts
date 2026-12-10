@@ -6,7 +6,9 @@ import datetime
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 # Rows as textron.taleo.net, aarcorp.taleo.net and baesystems.taleo.net
@@ -69,7 +71,7 @@ def _taleo_board(monkeypatch, pages: list[list[dict]], total: int):
             }
         )
 
-    monkeypatch.setattr(boards._session, "post", post)
+    monkeypatch.setattr(client.session, "post", post)
     return asked
 
 
@@ -84,8 +86,8 @@ def test_taleo_pages_to_the_count_and_builds_the_public_url(monkeypatch):
     pages = [_TALEO_ROWS + _taleo_rows(22), _taleo_rows(1, start=22)]
     asked = _taleo_board(monkeypatch, pages, total=26)
     page_html = "<script>var settings = { portalNo: '8140753014', lang: 'en' };</script>"
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: _Resp(page_html))
-    out = boards.fetch_listings(
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: _Resp(page_html))
+    out = formats.fetch_listings(
         "https://textron.taleo.net/careersection/textron/jobsearch.ftl?lang=en", "Textron"
     )
     assert len(out) == 26
@@ -123,8 +125,8 @@ def test_a_taleo_pull_short_of_its_count_is_partial(monkeypatch):
     it saw retires the 11 it was never shown."""
     pages = [_taleo_rows(24), _taleo_rows(25, start=24), []]
     _taleo_board(monkeypatch, pages, total=60)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(
             "https://textron.taleo.net/careersection/textron/jobsearch.ftl?lang=en&portal=1",
             "Textron",
         )
@@ -193,7 +195,7 @@ def _list_board(monkeypatch, total: int, pages: list[list[str]]):
     """The page, and its pager answering page n with pages[n - 1]."""
     asked = []
     monkeypatch.setattr(
-        boards._session,
+        client.session,
         "get",
         lambda url, **kw: _ListPage(_LIST_PAGE.replace("{total}", str(total))),
     )
@@ -203,14 +205,14 @@ def _list_board(monkeypatch, total: int, pages: list[list[str]]):
         rows = pages[int(data["rlPager.currentPage"]) - 1]
         return _Resp("!|!".join([_PAGER_HEAD, *rows, _PAGER_TAIL]))
 
-    monkeypatch.setattr(boards._session, "post", post)
+    monkeypatch.setattr(client.session, "post", post)
     return asked
 
 
 def test_a_server_rendered_taleo_list_is_read_page_by_page_from_its_pager(monkeypatch):
     pages = [[_kearney_row(n) for n in range(10)], _KEARNEY_ROWS]
     asked = _list_board(monkeypatch, 12, pages)
-    out = boards.fetch_listings(
+    out = formats.fetch_listings(
         "https://kearney.taleo.net/careersection/01/jobsearch.ftl?lang=en", "Kearney"
     )
     assert len(out) == 12
@@ -235,8 +237,8 @@ def test_a_server_rendered_taleo_list_is_read_page_by_page_from_its_pager(monkey
 
 def test_a_server_rendered_taleo_list_short_of_its_length_is_partial(monkeypatch):
     _list_board(monkeypatch, 12, [[_kearney_row(n) for n in range(10)], _KEARNEY_ROWS[:1]])
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(
             "https://kearney.taleo.net/careersection/01/jobsearch.ftl?lang=en", "Kearney"
         )
     assert len(raised.value.postings) == 11
@@ -244,15 +246,15 @@ def test_a_server_rendered_taleo_list_short_of_its_length_is_partial(monkeypatch
 
 def test_an_empty_server_rendered_taleo_list_is_an_empty_board(monkeypatch):
     asked = _list_board(monkeypatch, 0, [])
-    assert boards.fetch_listings(_LIST_URL.replace("joblist", "jobsearch"), "Kearney") == []
+    assert formats.fetch_listings(_LIST_URL.replace("joblist", "jobsearch"), "Kearney") == []
     assert asked == []
 
 
 def test_a_taleo_page_that_is_neither_search_nor_list_fails(monkeypatch):
     # Vulcan Materials' careersection, 2026-11-01.
     unavailable = "<html><head><title>Career Section Unavailable</title></head></html>"
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: _ListPage(unavailable))
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: _ListPage(unavailable))
     with pytest.raises(ValueError, match="neither a faceted search nor a job list"):
-        boards.fetch_listings(
+        formats.fetch_listings(
             "https://vulcanmat.taleo.net/careersection/2/jobsearch.ftl?lang=en", "Vulcan"
         )

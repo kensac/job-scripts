@@ -6,7 +6,8 @@ import datetime
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://jnd-inc.breezy.hr/json"
@@ -41,15 +42,15 @@ _ROW = {
 
 def _serve(monkeypatch, response):
     asked: list[str] = []
-    monkeypatch.setattr(boards._session, "get", lambda url, **kw: asked.append(url) or response)
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: asked.append(url) or response)
     return asked
 
 
 def test_breezy_reads_every_posting_in_one_call(monkeypatch):
     asked = _serve(monkeypatch, BoardResponse([_ROW]))
-    (p,) = boards.fetch_listings(_URL, "JND")
+    (p,) = formats.fetch_listings(_URL, "JND")
     assert asked == [_URL]
-    assert boards.kind(_URL) == "breezy"
+    assert formats.kind(_URL) == "breezy"
     assert p.url == _ROW["url"]
     assert p.locations == ["Plano, TX", "Austin, TX"]
     assert p.company == "JND"
@@ -61,10 +62,10 @@ def test_breezy_reads_every_posting_in_one_call(monkeypatch):
 
 def test_breezy_board_with_no_openings_is_empty(monkeypatch):
     _serve(monkeypatch, BoardResponse([]))
-    assert boards.fetch_listings(_URL, "JND") == []
+    assert formats.fetch_listings(_URL, "JND") == []
 
 
 def test_breezy_reply_that_is_not_a_list_fails_the_pull(monkeypatch):
     _serve(monkeypatch, BoardResponse({"error": "Not Found"}))
     with pytest.raises(ValueError):
-        boards.fetch_listings(_URL, "JND")
+        formats.fetch_listings(_URL, "JND")

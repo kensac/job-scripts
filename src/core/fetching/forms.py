@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 from html import unescape
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
-from core.fetching.ats import employer_canonical
+from core.fetching.ats.resolvers import employer_canonical
 from core.fetching.client import session
 from core.fetching.hosts import hostname
 from core.fetching.urls import normalize_url

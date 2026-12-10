@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 from urllib.parse import quote, unquote, urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
@@ -135,7 +135,9 @@ def read_zoho(url: str, company: str) -> list[JobPosting]:
             _zoho_posted(j.get("Date_Opened")),
             raw={k: v for k, v in j.items() if k != "Job_Description"},
             description=(
-                join(title, "; ".join(x for x in places if x), clean_html(text)) if text else ""
+                join_posting_sections(title, "; ".join(x for x in places if x), clean_html(text))
+                if text
+                else ""
             ),
         )
         if p:

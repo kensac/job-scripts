@@ -13,7 +13,7 @@ import json
 import pytest
 import requests
 
-from core.fetching import boards, client
+from core.fetching import client
 from core.fetching.boards import rendered, resolve
 from core.fetching.boards.rendered import Rendered
 from core.fetching.boards.resolve import Reason, resolve_board
@@ -77,8 +77,8 @@ def web(monkeypatch, shown):
         page.url = page.url or url
         return page
 
-    monkeypatch.setattr(boards._session, "get", get)
-    monkeypatch.setattr(boards._session, "post", get)
+    monkeypatch.setattr(client.session, "get", get)
+    monkeypatch.setattr(client.session, "post", get)
     monkeypatch.setattr(client, "_PACE_SECONDS", {})
     monkeypatch.setattr(client, "_DEFAULT_PACE", 0.0)
     return pages, asked

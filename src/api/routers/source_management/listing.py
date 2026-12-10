@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from api import db, fetching, pull_cadence
 from api.auth import AuthedUser
 from api.routers.admin import require_admin
-from core.fetching import boards
+from core.fetching.boards import formats
 
 router = APIRouter()
 
@@ -120,7 +120,7 @@ def _list_source_names() -> SourceNames:
                 name=source_row["name"],
                 active=source_row["active"],
                 groups=source_row["groups"],
-                kind=boards.kind(source_row["listings_url"]),
+                kind=formats.kind(source_row["listings_url"]),
             )
             for source_row in source_rows
         ]
@@ -149,7 +149,7 @@ def _list_source_counts() -> CatalogCounts:
     )
     by_kind: dict[str, int] = {}
     for source_row in active_rows:
-        source_kind = boards.kind(source_row["listings_url"])
+        source_kind = formats.kind(source_row["listings_url"])
         by_kind[source_kind] = by_kind.get(source_kind, 0) + 1
     return CatalogCounts(
         sources=total["sources"] if total else 0,
@@ -246,12 +246,12 @@ def _list_source_ledgers() -> SourceLedgers:
     # category the switch endpoint selects by.
     ledgers = []
     for source_row in pull_cadence.served(source_rows):
-        source_kind = boards.kind(source_row["listings_url"])
+        source_kind = formats.kind(source_row["listings_url"])
         ledgers.append(
             SourceLedger(
                 **source_row,
                 kind=source_kind,
-                text_needs_browser=source_kind in boards.TEXT_NEEDS_BROWSER,
+                text_needs_browser=source_kind in formats.TEXT_NEEDS_BROWSER,
                 task=ingest_tasks_in_flight.get(source_row["name"]),
             )
         )

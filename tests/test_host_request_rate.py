@@ -9,7 +9,7 @@ import datetime
 
 import pytest
 
-from api import db, hosts, pull_cadence
+from api import db, hosts, pull_budget
 from tasks import ingest
 from tests.config_support import write_config
 from tests.factories import f as f
@@ -293,22 +293,23 @@ def test_the_cycle_takes_a_rated_hosts_boards_only_while_it_has_room():
         }
         for i in range(5)
     ]
-    taken = pull_cadence.take(due, budget=10_000, seed="2026-12-07T05:00", room={WORKDAY: 70})
+    taken = pull_budget.take(due, budget=10_000, seed="2026-12-07T05:00", room={WORKDAY: 70})
     names = [source["name"] for source, _ in taken]
     # 70 requests of room: two pulls of 30, and a third that carries it over.
     assert sum(name.startswith("wd") for name in names) == 3
     # Other hosts' boards still fill the budget.
     assert sum(name.startswith("gh") for name in names) == 5
-    assert pull_cadence.take(due, 10_000, "s", room={WORKDAY: 0}) == [
+    assert pull_budget.take(due, 10_000, "s", room={WORKDAY: 0}) == [
         (source, 1)
-        for source, _ in pull_cadence.take(due, 10_000, "s")
+        for source, _ in pull_budget.take(due, 10_000, "s")
         if source["name"][:2] == "gh"
     ]
 
 
 @pytest.mark.asyncio
 async def test_a_pull_takes_its_estimate_and_settles_what_it_made(monkeypatch, f):
-    from core.fetching import boards, client
+    from core.fetching import client
+    from core.fetching.boards import formats
 
     f.make_source("wd_acme")
     db.execute("UPDATE sources SET listings_url = %s WHERE name = 'wd_acme'", (LISTINGS,))
@@ -326,7 +327,7 @@ async def test_a_pull_takes_its_estimate_and_settles_what_it_made(monkeypatch, f
             client.pace(url, f"{url}?offset={page * 20}")
         return []
 
-    monkeypatch.setattr(boards, "fetch_listings", read)
+    monkeypatch.setattr(formats, "fetch_listings", read)
     await ingest.handle_ingest_source(
         task_id, {"source": "wd_acme", "host": WORKDAY, "requests": 2}
     )

@@ -9,7 +9,7 @@ from api import db, pull_cadence
 from api.auth import AuthedUser
 from api.problem import refuse
 from api.routers.admin import require_admin
-from core.fetching import boards
+from core.fetching.boards import formats
 
 router = APIRouter()
 
@@ -36,7 +36,8 @@ class SourceSwitchBody(BaseModel):
         default=None, ge=1, le=168, description=pull_cadence.CAP_DESCRIPTION
     )
     # Any combination; the selection is their union. A kind is the board format
-    # read off the listings URL (core/boards.kind), a group is a source bundle.
+    # read off the listings URL (core.fetching.boards.formats.kind), a group is
+    # a source bundle.
     kind: str | None = None
     group: str | None = None
     names: list[str] | None = None
@@ -57,7 +58,7 @@ def _selected_sources(body: SourceSwitchBody) -> set[str]:
         selected |= {
             source_row["name"]
             for source_row in db.query("SELECT name, listings_url FROM sources")
-            if boards.kind(source_row["listings_url"]) == body.kind
+            if formats.kind(source_row["listings_url"]) == body.kind
         }
     return selected
 

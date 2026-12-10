@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     Board,
     PartialPull,
@@ -107,7 +107,7 @@ def read_dayforce(url: str, company: str) -> list[JobPosting]:
                 else None,
                 iso_posted_timestamp(j.get("postingStartTimestampUTC")),
                 raw=j,
-                description=join(
+                description=join_posting_sections(
                     title,
                     "; ".join(x for x in places if x),
                     clean_html(j.get("jobDescription") or ""),

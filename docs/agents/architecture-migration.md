@@ -231,7 +231,7 @@ from a newer page would match a twin on text its verdict never judged.
 
 The maintainer decided these on 2026-10-10. The tables encode them.
 
-1. **A job is its url.** `jobs.url` is the identity; `ats.canonicalize` makes
+1. **A job is its url.** `jobs.url` is the identity; `resolvers.canonicalize` makes
    one spelling per posting. Each source's listing is its own observation, so
    one url on a company board and an aggregator is one job with two
    histories.
@@ -243,7 +243,7 @@ The maintainer decided these on 2026-10-10. The tables encode them.
    enforcement is applied when availability is read, so flipping
    `source_title_patterns_enabled` does not rewrite history.
 4. **Aggregator absence never means closed.** It is `not_listed` and leaves
-   the posting available. A complete pull of a board in `boards.AUTHORITATIVE`
+   the posting available. A complete pull of a board in `formats.AUTHORITATIVE`
    records absence as `unlisted`, which makes it unavailable. A pull that
    cannot show it saw everything (`PartialPull`, or an empty pull) records no
    absence. A feed record carrying its own inactive flag is `unlisted`.

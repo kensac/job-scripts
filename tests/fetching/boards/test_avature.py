@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import pytest
+import requests
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards import avature as board_avature
+from core.fetching.boards import formats
+from core.fetching.boards.common import PartialPull
 
 # Search-result markup copied from each tenant's live page on 2026-10-05, the
 # share popups trimmed and the job's slug, id and title made parameters. Each
@@ -140,7 +143,7 @@ class _AvResp:
 
     def raise_for_status(self):
         if self.status_code >= 400:
-            raise boards.requests.HTTPError(str(self.status_code))
+            raise requests.HTTPError(str(self.status_code))
 
 
 def _av_serve(monkeypatch, pages):
@@ -151,7 +154,7 @@ def _av_serve(monkeypatch, pages):
         asked.append(url)
         return pages(url)
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 
@@ -179,7 +182,7 @@ def test_avature_follows_the_next_link_the_page_gives(monkeypatch):
         return _AvResp(url, _av_page(body, following, legend))
 
     asked = _av_serve(monkeypatch, pages)
-    out = boards.fetch_listings(search, "Bloomberg")
+    out = formats.fetch_listings(search, "Bloomberg")
     assert [p.title for p in out] == ["Role 1", "Role 2", "Role 3"]
     assert out[0].url == "https://bloomberg.avature.net/careers/JobDetail/Role-1/1"
     assert out[0].locations == ["Hong Kong, Hong Kong"]
@@ -211,7 +214,7 @@ def test_avature_pages_by_the_offset_the_template_names(monkeypatch):
         return _AvResp(final if url == search else url, _av_page(body, following, legend))
 
     _av_serve(monkeypatch, pages)
-    out = boards.fetch_listings(search, "Siemens")
+    out = formats.fetch_listings(search, "Siemens")
     assert [p.title for p in out] == ["Role 1", "Role 2", "Role 3"]
     assert out[2].url == "https://jobs.siemens.com/en_US/externaljobs/JobDetail/3"
     assert out[0].locations == ["Bangalore, Karnataka, India"]
@@ -223,8 +226,8 @@ def test_an_avature_walk_short_of_its_stated_count_is_partial(monkeypatch):
     legend = '<div class="list-controls__text__legend"> 1-3 of 4 results </div>'
     body = "".join(_av_article(AV_BLOOMBERG, n) for n in (1, 2, 3))
     _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(body, "", legend)))
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings("https://bloomberg.avature.net/careers/SearchJobs", "Bloomberg")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://bloomberg.avature.net/careers/SearchJobs", "Bloomberg")
     assert len(raised.value.postings) == 3
 
 
@@ -235,8 +238,8 @@ def test_an_avature_next_link_back_to_a_page_already_read_is_partial(monkeypatch
     following = f'<a class="paginationNextLink" href="{search}/?jobOffset=2"> Next </a>'
     body = "".join(_av_article(AV_TWO_SIGMA, n) for n in (1, 2))
     _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(body, following)))
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(search, "Two Sigma")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(search, "Two Sigma")
     assert [p.title for p in raised.value.postings] == ["Role 1", "Role 2"]
 
 
@@ -265,22 +268,22 @@ def test_an_avature_walk_into_the_window_is_partial(monkeypatch, past_window):
         return _AvResp(url, _av_page(body, following))
 
     asked = _av_serve(monkeypatch, koch)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings(search, "Koch")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(search, "Koch")
     assert [p.locations for p in raised.value.postings] == [["Hanoi, Hanoi"]] * 2
     assert asked == [search]
 
     # An empty page at the window ends the walk as the end of the list would.
     body = "".join(_av_article(AV_TWO_SIGMA, n) for n in (1, 2))
     _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(body)))
-    with pytest.raises(boards.PartialPull):
-        boards.fetch_listings("https://twosigma.avature.net/careers/OpenRoles", "Two Sigma")
+    with pytest.raises(PartialPull):
+        formats.fetch_listings("https://twosigma.avature.net/careers/OpenRoles", "Two Sigma")
 
 
 def test_an_uncounted_avature_walk_under_the_window_is_complete(monkeypatch):
     body = "".join(_av_article(AV_TWO_SIGMA, n) for n in (1, 2))
     _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(body)))
-    out = boards.fetch_listings("https://twosigma.avature.net/careers/OpenRoles", "Two Sigma")
+    out = formats.fetch_listings("https://twosigma.avature.net/careers/OpenRoles", "Two Sigma")
     assert [p.locations for p in out] == [["United States - NY New York"]] * 2
 
 
@@ -302,7 +305,7 @@ def test_an_uncounted_avature_walk_under_the_window_is_complete(monkeypatch):
 def test_avature_reads_the_place_from_each_template(monkeypatch, template, expected):
     body = _av_article(template, 1)
     _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(body)))
-    [posting] = boards.fetch_listings("https://x.avature.net/careers/SearchJobs", "X")
+    [posting] = formats.fetch_listings("https://x.avature.net/careers/SearchJobs", "X")
     assert posting.title == "Role 1"
     assert posting.locations == expected
 
@@ -313,7 +316,9 @@ def test_avature_reads_a_table_of_results(monkeypatch):
     rows = "".join(_av_article(AV_BNC_ROW, n) for n in (1, 2))
     legend = '<div aria-label="2 result(s)" class="list-controls__text__legend"> 1-2 of 2 </div>'
     _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(_av_table(rows), "", legend)))
-    out = boards.fetch_listings("https://bnc.avature.net/en_CA/careers/SearchJobs", "National Bank")
+    out = formats.fetch_listings(
+        "https://bnc.avature.net/en_CA/careers/SearchJobs", "National Bank"
+    )
     assert [p.title for p in out] == ["Role 1", "Role 2"]
     assert out[0].url == "https://emplois.bnc.ca/en_CA/careers/JobDetail/Role-1/1"
     assert out[0].locations == ["Surrey, British Columbia"]
@@ -325,8 +330,8 @@ def test_an_avature_row_without_a_title_is_partial(monkeypatch):
     rows = _av_article(AV_BNC_ROW, 1) + AV_BNC_ROW.format(slug="Role-2", id=2, title="")
     legend = '<div aria-label="2 result(s)" class="list-controls__text__legend"> 1-2 of 2 </div>'
     _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(_av_table(rows), "", legend)))
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings("https://bnc.avature.net/en_CA/careers/SearchJobs", "National Bank")
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://bnc.avature.net/en_CA/careers/SearchJobs", "National Bank")
     assert [p.title for p in raised.value.postings] == ["Role 1"]
 
 
@@ -335,5 +340,5 @@ def test_avature_counts_a_french_legend(monkeypatch):
     legend = '<div aria-label="3 résultats" class="list-controls__text__legend"> 1-2 de 3 </div>'
     body = "".join(_av_article(AV_BLOOMBERG, n) for n in (1, 2))
     _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(body, "", legend)))
-    with pytest.raises(boards.PartialPull):
-        boards.fetch_listings("https://bnc.avature.net/fr_CA/careers/SearchJobs", "National Bank")
+    with pytest.raises(PartialPull):
+        formats.fetch_listings("https://bnc.avature.net/fr_CA/careers/SearchJobs", "National Bank")

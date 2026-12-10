@@ -6,7 +6,10 @@ import datetime
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
+from core.fetching.boards import formats
+from core.fetching.boards.apple import _APPLE_PAGE
+from core.fetching.boards.common import PartialPull
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -51,8 +54,8 @@ class _AppleSearch:
         shift = 5 * len(self.bodies) % len(self.managed)
         self.bodies.append(json)
         rows = self.managed[shift:] + self.managed[:shift] + self.regular
-        start = (json["page"] - 1) * boards._APPLE_PAGE
-        page = rows[start : start + boards._APPLE_PAGE] if "format" in json else []
+        start = (json["page"] - 1) * _APPLE_PAGE
+        page = rows[start : start + _APPLE_PAGE] if "format" in json else []
         return _Resp({"res": {"searchResults": page, "totalRecords": self.total if page else 0}})
 
 
@@ -62,8 +65,8 @@ def test_apple_reads_the_unstable_pages_again_until_every_posting_is_seen(monkey
     distinct). The fetcher must ask with "format", see the distinct count fall
     short, and re-read the pages the managed roles held."""
     board = _AppleSearch(managed=25, regular=20)
-    monkeypatch.setattr(boards._session, "post", board.post)
-    out = boards.fetch_listings("https://jobs.apple.com/api/v1/search", "Apple")
+    monkeypatch.setattr(client.session, "post", board.post)
+    out = formats.fetch_listings("https://jobs.apple.com/api/v1/search", "Apple")
     assert len({p.url for p in out}) == len(out) == 45
     # Three pages for one pass, then the two that held managed roles.
     assert [b["page"] for b in board.bodies] == [1, 2, 3, 1, 2]
@@ -82,9 +85,9 @@ def test_apple_reads_the_unstable_pages_again_until_every_posting_is_seen(monkey
 
 def test_apple_short_of_its_count_is_a_partial_pull(monkeypatch):
     board = _AppleSearch(managed=25, regular=20, hidden=1)
-    monkeypatch.setattr(boards._session, "post", board.post)
-    with pytest.raises(boards.PartialPull) as raised:
-        boards.fetch_listings("https://jobs.apple.com/api/v1/search", "Apple")
+    monkeypatch.setattr(client.session, "post", board.post)
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings("https://jobs.apple.com/api/v1/search", "Apple")
     assert len(raised.value.postings) == 45
     # Re-reading stops on the first round that finds nothing new.
     assert [b["page"] for b in board.bodies] == [1, 2, 3, 1, 2, 1, 2]

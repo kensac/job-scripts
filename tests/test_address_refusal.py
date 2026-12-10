@@ -50,9 +50,9 @@ def _forbidden(monkeypatch) -> None:
     def refuse(url, company, **_):
         raise requests.HTTPError("403 Client Error: Forbidden", response=resp)
 
-    from core.fetching import boards
+    from core.fetching.boards import formats
 
-    monkeypatch.setattr(boards, "fetch_listings", refuse)
+    monkeypatch.setattr(formats, "fetch_listings", refuse)
 
 
 @pytest.mark.asyncio

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     Board,
     iso_posted_timestamp,
@@ -79,7 +79,7 @@ def read_paycor(url: str, company: str) -> list[JobPosting]:
                 "category": [c.get("term") for c in entry.iterfind(f"{_ATOM}category")],
                 **fields,
             },
-            description=join(
+            description=join_posting_sections(
                 title,
                 "; ".join(x for x in places if x),
                 clean_html(entry.findtext(f"{_ATOM}summary") or ""),

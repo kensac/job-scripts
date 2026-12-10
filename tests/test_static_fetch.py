@@ -10,7 +10,8 @@ import pytest
 
 from api import db, fetching
 from api.ai import verdicts
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import UNSUPPORTED
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 
@@ -66,7 +67,7 @@ async def test_refresh_content_serves_static_first_and_falls_back_to_the_browser
         return "browser text " * 300, False
 
     monkeypatch.setattr(fetching, "fetch_page", browser)
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
 
     cffi["resp"] = _resp(PAGE)
     content, closure = await verdicts.refresh_content("https://jobs.example.com/a")
@@ -101,7 +102,7 @@ async def test_the_engine_is_config_and_chromium_skips_the_static_tier(
         return "browser text " * 300, False
 
     monkeypatch.setattr(fetching, "fetch_page", browser)
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     r = client.put(
         "/v1/admin/config/fetch_engine", json={"value": "chromium"}, headers=admin_headers
     )

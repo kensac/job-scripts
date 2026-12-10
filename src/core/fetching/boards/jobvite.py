@@ -6,7 +6,7 @@ import datetime
 import re
 from urllib.parse import urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     Board,
     BoardNotFound,
@@ -109,7 +109,7 @@ def read_jobvite(url: str, company: str) -> list[JobPosting]:
             f"https://jobs.jobvite.com/{slug.group(1)}/job/{job_id}",
             _jobvite_posted(raw.get("date")),
             raw=raw,
-            description=join(raw.get("title"), "; ".join(where), texts[job_id]),
+            description=join_posting_sections(raw.get("title"), "; ".join(where), texts[job_id]),
         )
         if p:
             out.append(p)

@@ -57,7 +57,7 @@ def pace_key(url: str) -> str:
     # from: once it challenged an address on 2026-10-05, Lockheed, Northrop,
     # CACI, PayPal and Netflix all answered 405 with x-amzn-waf-action:
     # captcha for a few minutes (Microsoft's did not). A tenant on its own
-    # domain is known by its listings path, the same mark boards.kind reads.
+    # domain is known by its listings path, the same mark formats.kind reads.
     if host.endswith(".eightfold.ai") or parsed.path.rstrip("/") in (
         EIGHTFOLD_PCSX,
         EIGHTFOLD_V2,

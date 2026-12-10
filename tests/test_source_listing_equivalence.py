@@ -14,7 +14,7 @@ from __future__ import annotations
 from api import db, pull_cadence
 from api.routers.source_management.listing import SourceLedger, SourceName
 from api.routers.sources import Source
-from core.fetching import boards
+from core.fetching.boards import formats
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -140,8 +140,8 @@ def test_user_sources_answer_as_before(client, user_headers, f):
     want = [
         Source(
             **r,
-            kind=boards.kind(r["listings_url"]),
-            text_needs_browser=boards.kind(r["listings_url"]) in boards.TEXT_NEEDS_BROWSER,
+            kind=formats.kind(r["listings_url"]),
+            text_needs_browser=formats.kind(r["listings_url"]) in formats.TEXT_NEEDS_BROWSER,
         ).model_dump(mode="json")
         for r in old
     ]
@@ -161,7 +161,7 @@ def test_admin_names_answer_as_before(client, admin_headers, f):
             name=r["name"],
             active=r["active"],
             groups=r["groups"],
-            kind=boards.kind(r["listings_url"]),
+            kind=formats.kind(r["listings_url"]),
         ).model_dump(mode="json")
         for r in old
     ]
@@ -184,8 +184,8 @@ def test_admin_ledger_answers_as_before(client, admin_headers, f):
     want = [
         SourceLedger(
             **r,
-            kind=boards.kind(r["listings_url"]),
-            text_needs_browser=boards.kind(r["listings_url"]) in boards.TEXT_NEEDS_BROWSER,
+            kind=formats.kind(r["listings_url"]),
+            text_needs_browser=formats.kind(r["listings_url"]) in formats.TEXT_NEEDS_BROWSER,
             task=tasks.get(r["name"]),
         ).model_dump(mode="json")
         for r in pull_cadence.served(old)

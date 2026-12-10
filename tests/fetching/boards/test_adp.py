@@ -6,8 +6,9 @@ from __future__ import annotations
 import pytest
 import requests
 
-from core.fetching import boards
-from core.fetching.boards import adp
+from core.fetching import client
+from core.fetching.boards import adp, formats
+from core.fetching.boards.common import PartialPull
 
 _CID = "91a10898-d8ce-4d8a-8e43-34624df15cff"
 _URL = (
@@ -76,14 +77,14 @@ def _serve(monkeypatch, rows, total, page_size, misses=0):
             {"jobRequisitions": page, "meta": {"startSequence": skip, "totalNumber": total}}
         )
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 
 def test_adp_pages_from_one_and_links_the_career_center_page(monkeypatch):
     monkeypatch.setattr(adp, "_ADP_PAGE", 2)
     asked = _serve(monkeypatch, _ROWS, total=3, page_size=2)
-    out = boards.fetch_listings(_URL, "Glenmede")
+    out = formats.fetch_listings(_URL, "Glenmede")
     assert [p.title for p in out] == [r["requisitionTitle"] for r in _ROWS]
     assert out[0].url == f"{_POSTING}?cid={_CID}&jobId=559455"
     assert out[2].locations == ["Wilmington, DE"]
@@ -94,36 +95,36 @@ def test_adp_pages_from_one_and_links_the_career_center_page(monkeypatch):
 
 def test_adp_short_of_its_count_is_partial(monkeypatch):
     _serve(monkeypatch, _ROWS[:2], total=3, page_size=20)
-    with pytest.raises(boards.PartialPull) as caught:
-        boards.fetch_listings(_URL, "Glenmede")
+    with pytest.raises(PartialPull) as caught:
+        formats.fetch_listings(_URL, "Glenmede")
     assert len(caught.value.postings) == 2
 
 
 def test_adp_empty_board_is_an_empty_list(monkeypatch):
     asked = _serve(monkeypatch, [], total=0, page_size=20)
-    assert boards.fetch_listings(_URL, "Glenmede") == []
+    assert formats.fetch_listings(_URL, "Glenmede") == []
     assert len(asked) == 1
 
 
 def test_adp_asks_another_node_without_the_pinning_cookie(monkeypatch):
     asked = _serve(monkeypatch, _ROWS, total=3, page_size=20, misses=2)
-    boards._session.cookies.set(
+    client.session.cookies.set(
         "workforcenow40g", "3756327435.4395.0000", domain="workforcenow.adp.com"
     )
-    assert len(boards.fetch_listings(_URL, "Glenmede")) == 3
+    assert len(formats.fetch_listings(_URL, "Glenmede")) == 3
     assert len(asked) == 3
-    assert "workforcenow40g" not in boards._session.cookies
+    assert "workforcenow40g" not in client.session.cookies
 
 
 def test_adp_refused_by_every_node_fails_the_pull(monkeypatch):
     _serve(monkeypatch, _ROWS, total=3, page_size=20, misses=100)
     with pytest.raises(requests.HTTPError):
-        boards.fetch_listings(_URL, "Glenmede")
+        formats.fetch_listings(_URL, "Glenmede")
 
 
 def test_adp_reply_that_is_not_the_list_fails_the_pull(monkeypatch):
     monkeypatch.setattr(
-        boards._session, "get", lambda url, **kw: _Resp({"message": "Internal Server Error"})
+        client.session, "get", lambda url, **kw: _Resp({"message": "Internal Server Error"})
     )
     with pytest.raises(KeyError):
-        boards.fetch_listings(_URL, "Glenmede")
+        formats.fetch_listings(_URL, "Glenmede")

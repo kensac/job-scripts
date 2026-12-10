@@ -18,7 +18,8 @@ import pytest
 from api import ai, db, fetching
 from api.ai import verdicts
 from api.model_calls import Payer
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import UNSUPPORTED
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories import f as f
@@ -102,7 +103,7 @@ def test_the_tunables_are_registered_with_their_defaults(client, admin_headers):
 
 
 def test_ingest_does_not_fetch_a_given_up_posting(monkeypatch, f):
-    from core.fetching import boards
+    from core.fetching.boards import formats
     from core.fetching.posting import JobPosting
     from tasks import ingest
 
@@ -124,8 +125,8 @@ def test_ingest_does_not_fetch_a_given_up_posting(monkeypatch, f):
         fetched.append(url)
         return None, False
 
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None, **_: [posting])
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
+    monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: [posting])
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
     task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
 
@@ -149,7 +150,7 @@ async def test_the_content_backfill_does_not_fetch_a_given_up_posting(monkeypatc
         fetched.append(url)
         return None, False
 
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
 
     await content.handle_fetch_missing_content(
@@ -178,7 +179,7 @@ async def test_the_content_backfill_reads_the_latest_closed_answer(monkeypatch, 
         fetched.append(url)
         return None, False
 
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
 
     await content.handle_fetch_missing_content(
@@ -258,7 +259,7 @@ async def test_reverify_does_not_fetch_a_given_up_posting(f, monkeypatch):
         fetched.append(url)
         return None, False
 
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     rows = [
@@ -281,7 +282,7 @@ def test_an_admin_recheck_still_fetches_a_given_up_posting(client, admin_headers
         fetched.append(u)
         return None, False
 
-    monkeypatch.setattr(ats, "resolve", lambda u: ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda u: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", page)
 
     r = client.post(
@@ -358,7 +359,7 @@ async def test_the_content_backfill_stores_a_listings_text_instead_of_the_page(m
         fetched.append(url)
         return None, False
 
-    monkeypatch.setattr(ats, "resolve", lambda url: ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
 
     # Running, as a claimed task is: the handler stops once its task is not

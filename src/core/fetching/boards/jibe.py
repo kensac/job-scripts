@@ -4,10 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from core.fetching.ats import (
-    clean_html,
-    join,
-)
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     PartialPull,
     iso_posted_timestamp,
@@ -71,4 +68,6 @@ def _jibe_text(job: dict) -> str:
     responsibilities and qualifications; V2X left them out of 17 of 765."""
     body = job.get("description") or ""
     extra = [job.get(k) or "" for k in _JIBE_TEXT]
-    return clean_html(join(body, *[e for e in extra if e.strip() and e not in body]))
+    return clean_html(
+        join_posting_sections(body, *[e for e in extra if e.strip() and e not in body])
+    )

@@ -6,8 +6,10 @@ from __future__ import annotations
 import html
 import json
 
-from core.fetching import ats
+from core.fetching import client
+from core.fetching.ats import resolvers
 from core.fetching.ats.brassring import BrassRing
+from core.fetching.ats.common import Status
 
 
 def _q(label, zone, value, shown=True):
@@ -59,13 +61,15 @@ class _Resp:
 
 def _serve(monkeypatch, resp: _Resp) -> list[str]:
     asked: list[str] = []
-    monkeypatch.setattr(ats._session, "get", lambda url, **kw: asked.append(url) or resp)
+    monkeypatch.setattr(client.session, "get", lambda url, **kw: asked.append(url) or resp)
     return asked
 
 
 def test_brassring_reads_the_posting_from_the_json_its_page_carries(monkeypatch):
     asked = _serve(monkeypatch, _Resp(_page(_DETAILS)))
-    res = ats.resolve(_URL.replace("jobid=", "codes=ILNK&jobId=").replace("partnerid", "PartnerId"))
+    res = resolvers.resolve(
+        _URL.replace("jobid=", "codes=ILNK&jobId=").replace("partnerid", "PartnerId")
+    )
     assert asked == [_URL]
     assert res.ok and res.source == "brassring"
     assert res.text == (
@@ -81,14 +85,14 @@ def test_brassring_reads_the_posting_from_the_json_its_page_carries(monkeypatch)
 def test_a_brassring_page_without_its_posting_is_an_error_never_gone(monkeypatch):
     # A delisted id and a made-up one both answer 200 with Jobdetails null.
     _serve(monkeypatch, _Resp(_page(None)))
-    res = ats.resolve(_URL)
-    assert res.status is ats.Status.ERROR and res.text is None
+    res = resolvers.resolve(_URL)
+    assert res.status is Status.ERROR and res.text is None
     _serve(monkeypatch, _Resp("<html>Not Found</html>", 404))
-    assert ats.resolve(_URL).status is ats.Status.ERROR
+    assert resolvers.resolve(_URL).status is Status.ERROR
 
 
 def test_brassring_collapses_a_postings_spellings_onto_one_url():
-    assert ats.canonicalize(
+    assert resolvers.canonicalize(
         "https://SJOBS.brassring.com/TGnewUI/Search/home/HomeWithPreLoad?PageType=JobDetails"
         "&partnerid=25539&siteid=5313&jobId=5033838&codes=ILNK&dclid=CPmK"
     ) == (
@@ -100,7 +104,7 @@ def test_brassring_collapses_a_postings_spellings_onto_one_url():
 def test_brassring_leaves_its_search_page_alone(monkeypatch):
     asked = _serve(monkeypatch, _Resp(_page(_DETAILS)))
     search = "https://jobs.ubs.com/TGnewUI/Search/Home/Home?partnerid=25008&siteid=5012"
-    assert ats.resolve(search).status is ats.Status.UNSUPPORTED
+    assert resolvers.resolve(search).status is Status.UNSUPPORTED
     no_job = _URL.replace("&jobid=350625", "")
-    assert BrassRing().fetch(no_job).status is ats.Status.UNSUPPORTED
+    assert BrassRing().fetch(no_job).status is Status.UNSUPPORTED
     assert asked == []

@@ -7,7 +7,8 @@ import asyncio
 import pytest
 
 from api import db, fetching
-from core.fetching import ats as core_ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import UNSUPPORTED
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
 from tasks.verification import reverification
@@ -26,7 +27,7 @@ def submitted(monkeypatch):
         return []
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    monkeypatch.setattr(core_ats, "resolve", lambda url: core_ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(reverification, "submit_or_collect", fake_submit)
     return calls
 
@@ -157,7 +158,7 @@ async def test_an_unchanged_page_keeps_its_answer_and_a_changed_one_is_asked_aga
         ]
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    monkeypatch.setattr(core_ats, "resolve", lambda url: core_ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", fetch)
     monkeypatch.setattr(reverification, "submit_or_collect", answer)
     _, url = f.make_ready_job(source=f.make_source("unchanged-src"))
@@ -231,7 +232,7 @@ async def test_reverification_submits_with_the_configured_verify_model(f, monkey
         return []
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    monkeypatch.setattr(core_ats, "resolve", lambda url: core_ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", fetch)
     monkeypatch.setattr(reverification, "submit_or_collect", submit)
     _, url = f.make_ready_job(source=f.make_source("override-src"))
@@ -257,7 +258,7 @@ async def test_reverification_runs_on_an_instance_without_an_openai_key(f, monke
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
-    monkeypatch.setattr(core_ats, "resolve", lambda url: core_ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", fetch)
     monkeypatch.setattr(reverification, "submit_or_collect", submit)
     _, url = f.make_ready_job(source=f.make_source("anthropic-src"))

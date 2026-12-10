@@ -9,7 +9,10 @@ import pytest
 
 from api import db
 from api.ai import verdicts
-from core.fetching import ats
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import UNSUPPORTED, Status
+from core.fetching.ats.mail_domains import is_ats_email_domain
+from core.fetching.ats.phenom import PHENOM
 from tests.factories import f as f
 from tests.fetching.ats.responses import AtsResponse
 
@@ -58,7 +61,7 @@ NO_JOB = {"jobDetail": {"status": 200, "hits": 0, "totalHits": 0, "data": {}}}
 def _serve(monkeypatch, body, status_code=200):
     asked: list[tuple[str, dict]] = []
     monkeypatch.setattr(
-        ats.PHENOM,
+        PHENOM,
         "post",
         lambda url, json: asked.append((url, json)) or AtsResponse(body, status_code),
     )
@@ -67,8 +70,8 @@ def _serve(monkeypatch, body, status_code=200):
 
 def test_a_phenom_posting_is_read_from_its_sites_job_detail(monkeypatch):
     asked = _serve(monkeypatch, MERCK_DETAIL)
-    assert ats.listing_prefixes(MERCK_URL) == (MERCK_LISTING, MERCK_LISTING)
-    result = ats.resolve_listed(MERCK_URL, MERCK_LISTING)
+    assert resolvers.listing_prefixes(MERCK_URL) == (MERCK_LISTING, MERCK_LISTING)
+    result = resolvers.resolve_listed(MERCK_URL, MERCK_LISTING)
     assert asked == [
         (
             "https://jobs.merck.com/widgets",
@@ -88,7 +91,7 @@ def test_a_phenom_posting_is_read_from_its_sites_job_detail(monkeypatch):
 def test_phenom_never_reports_a_closure(monkeypatch, body, status):
     # A made-up id, and the endpoint moving or failing, all look alike.
     _serve(monkeypatch, body, status)
-    assert ats.resolve_listed(MERCK_URL, MERCK_LISTING).status is ats.Status.ERROR
+    assert resolvers.resolve_listed(MERCK_URL, MERCK_LISTING).status is Status.ERROR
 
 
 @pytest.mark.parametrize(
@@ -102,16 +105,16 @@ def test_phenom_never_reports_a_closure(monkeypatch, body, status):
 )
 def test_the_resolver_never_guesses_a_host_is_phenom(monkeypatch, url, listing):
     asked = _serve(monkeypatch, MERCK_DETAIL)
-    assert ats.resolve_listed(url, listing) is ats.UNSUPPORTED
+    assert resolvers.resolve_listed(url, listing) is UNSUPPORTED
     # Without a source, the shape of the URL is not evidence either.
-    assert ats.resolve(url) is ats.UNSUPPORTED
+    assert resolvers.resolve(url) is UNSUPPORTED
     assert asked == []
 
 
 def test_a_posting_shaped_like_neither_needs_no_source():
-    assert ats.listing_prefixes("https://jobs.merck.com/us/en/search-results") is None
-    assert ats.listing_prefixes("http://jobs.merck.com/us/en/job/P-101024") is None
-    assert not ats.is_ats_email_domain("jobs.merck.com")
+    assert resolvers.listing_prefixes("https://jobs.merck.com/us/en/search-results") is None
+    assert resolvers.listing_prefixes("http://jobs.merck.com/us/en/job/P-101024") is None
+    assert not is_ats_email_domain("jobs.merck.com")
 
 
 @pytest.mark.asyncio

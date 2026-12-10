@@ -8,10 +8,7 @@ import re
 from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qs, quote, urlparse, urlunparse
 
-from core.fetching.ats import (
-    clean_html,
-    join,
-)
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     Board,
     PartialPull,
@@ -121,7 +118,9 @@ def read_successfactors(url: str, company: str) -> list[JobPosting]:
             public,
             int(parsedate_to_datetime(pub).timestamp()) if pub else 0,
             raw={"title": heading, "link": link, "pubDate": pub},
-            description=join(title, location, clean_html(item.findtext("description") or "")),
+            description=join_posting_sections(
+                title, location, clean_html(item.findtext("description") or "")
+            ),
         )
         if p:
             out.append(p)
@@ -222,7 +221,9 @@ def read_successfactors_portal(url: str, company: str) -> list[JobPosting]:
                 posting.format(req) if req else None,
                 _portal_date(job.findtext("Posted-Date") or ""),
                 raw=fields | filters,
-                description=join(title, *places, clean_html(job.findtext("Job-Description") or "")),
+                description=join_posting_sections(
+                    title, *places, clean_html(job.findtext("Job-Description") or "")
+                ),
             )
             if p:
                 out[req] = p

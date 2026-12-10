@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
@@ -70,7 +70,7 @@ def read_freshteam(url: str, company: str) -> list[JobPosting]:
             f"https://{host}/jobs/{j['unique_id']}",
             iso_posted_timestamp(j.get("created_at")),
             raw=j,
-            description=join(
+            description=join_posting_sections(
                 title, "; ".join(x for x in places if x), clean_html(j.get("description") or "")
             ),
         )

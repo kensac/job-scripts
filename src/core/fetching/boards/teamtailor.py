@@ -6,7 +6,7 @@ import re
 from email.utils import parsedate_to_datetime
 from urllib.parse import urljoin, urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
@@ -70,7 +70,7 @@ def read_teamtailor(url: str, company: str) -> list[JobPosting]:
                 "department": item.findtext(f"{_TT}department"),
                 "locations": places,
             },
-            description=join(
+            description=join_posting_sections(
                 title, "; ".join(places), clean_html(item.findtext("description") or "")
             ),
         )

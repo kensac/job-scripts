@@ -18,6 +18,7 @@ from api import (
     embedding_settings,
     hosts,
     managed_boards,
+    pull_budget,
     pull_cadence,
     queue,
     telemetry,
@@ -118,7 +119,7 @@ def schedule_ingest_cycle() -> None:
 
 def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     """One ingest_source task for each active source that is due, within the
-    cycle's request budget (api.pull_cadence).
+    cycle's request budget (api.pull_budget).
 
     One set-based query, then ON CONFLICT inserts; the per-cycle dedupe key
     is what makes this race-safe across the fleet. It must stay one query:
@@ -160,7 +161,7 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
 
     Of what is due, the cycle takes what fits its request budget and each
     rated host's room (api.hosts.room), overdue sources first
-    (pull_cadence.take); the rest are due again next cycle.
+    (pull_budget.take); the rest are due again next cycle.
     Each pull carries its estimate, which is how a later pass in the same
     cycle counts what this one spent."""
     current = pull_cadence.cadence()
@@ -204,9 +205,9 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
         return
     minutes = int(db.get_config("ingest_interval_minutes"))
     start = now.replace(minute=(now.minute // minutes) * minutes, second=0, microsecond=0)
-    remaining = pull_cadence.cycle_budget(minutes) - pull_cadence.spent(cycle, start)
+    remaining = pull_budget.cycle_budget(minutes) - pull_budget.spent(cycle, start)
     room = hosts.room(minutes)
-    for source, requests in pull_cadence.take(due, remaining, seed=cycle, room=room):
+    for source, requests in pull_budget.take(due, remaining, seed=cycle, room=room):
         enqueue(
             "ingest_source",
             {

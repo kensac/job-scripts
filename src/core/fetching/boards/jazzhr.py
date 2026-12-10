@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-from core.fetching.ats import clean_html, join
+from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import (
     PLATFORM_LABELS,
     Board,
@@ -45,7 +45,7 @@ def read_jazzhr(url: str, company: str) -> list[JobPosting]:
             raw.get("url"),
             0,
             raw=raw,
-            description=join(
+            description=join_posting_sections(
                 raw.get("title"), place, clean_html(job.findtext("description") or "")
             ),
         )

@@ -215,7 +215,8 @@ async def test_non_transient_error_still_fails_immediately(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_content_backfill_caches_pages_and_skips_covered_jobs(monkeypatch):
-    from core.fetching import ats as core_ats
+    from core.fetching.ats import resolvers
+    from core.fetching.ats.common import UNSUPPORTED
     from core.store import add_ai_result
 
     db.execute(
@@ -246,7 +247,7 @@ async def test_content_backfill_caches_pages_and_skips_covered_jobs(monkeypatch)
         return "Y" * 500, False
 
     monkeypatch.setattr(fetching, "fetch_page", fake_fetch_page)
-    monkeypatch.setattr(core_ats, "resolve", lambda url: core_ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
 
     tid = tasks_runtime.enqueue("fetch_missing_content", {})
     await tasks_content.handle_fetch_missing_content(tid, {})
@@ -264,7 +265,8 @@ async def test_content_backfill_reaches_a_published_boards_only_source(monkeypat
     the board would verify still need page text. The ones its title gate skips
     and an unpublished board's do not."""
     from api import source_selection
-    from core.fetching import ats as core_ats
+    from core.fetching.ats import resolvers
+    from core.fetching.ats.common import UNSUPPORTED
 
     db.execute("INSERT INTO sources (name, listings_url) VALUES ('mbonly', 'https://mb')")
     db.execute("INSERT INTO users (sub, email) VALUES ('mb-sponsor', 'm@b.com')")
@@ -297,7 +299,7 @@ async def test_content_backfill_reaches_a_published_boards_only_source(monkeypat
         return "Y" * 500, False
 
     monkeypatch.setattr(fetching, "fetch_page", fake_fetch_page)
-    monkeypatch.setattr(core_ats, "resolve", lambda url: core_ats.UNSUPPORTED)
+    monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
 
     tid = tasks_runtime.enqueue("fetch_missing_content", {})
     await tasks_content.handle_fetch_missing_content(tid, {})

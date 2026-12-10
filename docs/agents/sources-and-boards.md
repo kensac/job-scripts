@@ -14,10 +14,12 @@ returning the same `JobPosting` as the rest.
 `core/fetching/boards/formats.py` owns each `BoardFormat`: its listings URL
 matcher, reader, whether the source must name its company, and whether a
 complete pull can mark absent postings unlisted. Resolve the format once with
-`boards.format_for_url` when a caller needs a rule; do not keep a second
-provider-name list at a call site. `core/fetching/boards/__init__.py` keeps
-the public `kind` and `fetch_listings` entry points and derives the public
-`NEEDS_COMPANY` and `AUTHORITATIVE` sets from those objects. The order of
+`formats.format_for_url` when a caller needs a rule; do not keep a second
+provider-name list at a call site. The same module holds the public `kind`
+and `fetch_listings` entry points and derives the public `NEEDS_COMPANY`,
+`AUTHORITATIVE` and `TEXT_NEEDS_BROWSER` sets from those objects; the
+package initializer imports nothing, so a caller of one reader does not
+load every format. The order of
 format matchers matters when a provider serves from an employer's own domain.
 Keep each provider's requests, pagination, completeness proof and posting
 parser together in its `boards/<provider>.py` module. Shared request pacing
@@ -28,8 +30,9 @@ that cannot prove completeness raises `PartialPull` with every posting it did
 read.
 
 **A posting detail resolver owns one provider format.**
-`core/fetching/ats/__init__.py` selects and logs resolvers, keeps their URL identity
-rules and distinguishes posting hosts from mail-sender domains. Each provider
+`core/fetching/ats/resolvers.py` registers, selects and logs resolvers and keeps
+their URL identity rules; `ats/mail_domains.py` distinguishes posting hosts
+from mail-sender domains. Each provider
 resolves detail and availability in `ats/<provider>.py`; result types, request
 handling and shared listing text extraction live in `ats/common.py`. Eightfold
 is source-bound on a tenant's own domain: a posting URL there cannot prove its
@@ -55,7 +58,7 @@ unpulled (`pull_cap_hours`: "Pull at least every N hours (optional)"). How
 often it is pulled within that is computed ("Pull cadence" below).
 
 **A board that needs its company does not pull without one.** The API
-refuses such a source (`COMPANY_REQUIRED`), and `boards.fetch_listings`
+refuses such a source (`COMPANY_REQUIRED`), and `formats.fetch_listings`
 refuses the pull too, so a row that reached the table another way fails on
 the failure path and ends on the `sources_switched_off` list. Before that
 check, 884 Lever and Ashby sources inserted by hand on 2026-09-12 pulled
@@ -320,7 +323,7 @@ writes a report an administrator applies.
 
 `jobs.url` is the posting's identity, and every row, verdict and link keys on
 it, so two spellings of one posting are two postings. Every URL that enters
-from outside goes through `ats.canonicalize`, directly or through
+from outside goes through `resolvers.canonicalize`, directly or through
 `urls.normalize_url`: the board fetchers, the sheet-era lists, uploads, the
 apply panel's lookup (`forms.posting_urls`) and mail matching. A host whose
 postings arrive under several spellings gets a canonical form there, chosen
@@ -339,7 +342,7 @@ and Google's resolvers). Google is the second: its feed links
 and the aggregators link that path with the bare id, which answers the posting
 too. So the canonical URL is the bare id on www.google.com (111 of the 121
 Google rows in production were already spelled so on 2026-10-16). Both live in
-`ats.employer_canonical`, Google's through its resolver.
+`resolvers.employer_canonical`, Google's through its resolver.
 Rows stored before a host's rule existed keep their old spelling; nothing
 rewrites `jobs.url`.
 
@@ -427,7 +430,7 @@ holds were made to end, reads kept asking Workday while every address was
 held, their 429s renewed each hold as it lapsed, and 735 due Workday pulls
 started none in 20 minutes.
 
-A posting read the board answers 429 (`ats.Status.REFUSED`) is a refusal
+A posting read the board answers 429 (`Status.REFUSED`) is a refusal
 like a refused pull's and is deferred like `host_paced`: no row is
 written and it does not go on to the browser, which would ask the same host
 again. A read the board answers ends the address's refusal streak, as an
@@ -618,7 +621,7 @@ requests in three hours, and Workable refused every fleet address with
 URL's shape.** An Eightfold tenant posts on its own host
 (`jobs.northropgrumman.com/careers/job/<id>`), so `refresh_page` looks for
 a source whose listings URL is an Eightfold search on the posting's host and
-hands that URL to `ats.resolve`; without one the resolver does not answer.
+hands that URL to `resolvers.resolve`; without one the resolver does not answer.
 A posting on `<tenant>.eightfold.ai` is on Eightfold's own host, which the URL
 does prove, so it resolves without a source: aggregators link PayPal's and
 Micron's postings there, and their stored pages were the shell (218 postings
@@ -627,8 +630,8 @@ A posting host that differs from its listing host (Bayer lists on
 bayer.eightfold.ai and posts on talent.bayer.com) is not resolved. Phenom is
 known the same way: a posting `https://<host><prefix>/job/<id>` resolves only
 beside a source whose listings URL is `https://<host><prefix>/search-results`,
-the same host and language. `ats.listing_prefixes` names the listings URL
-either format would have, and `ats.resolve_listed` picks the resolver by it.
+the same host and language. `resolvers.listing_prefixes` names the listings URL
+either format would have, and `resolvers.resolve_listed` picks the resolver by it.
 Phenom's page is a shell too: the static tier read 445 to 922 characters of
 navigation from six sites' postings on 2026-11-01, and 8,869 from Merck's,
 which clears the gate with no line of the posting. Its `jobDetail` answers a
@@ -1125,7 +1128,7 @@ tenants stop a search at 2,000 results (first page total=2000, later pages wrap
 to the first): 19 of 355 measured on 2026-10-05, among them Airbus, NVIDIA and
 Walmart. `read_workday` then reads the tenant again one value of its own facets at
 a time, the two widest facets whose every value is under the window, and raises
-`boards.PartialPull` with the union. Ingest admits those postings but records
+`PartialPull` with the union. Ingest admits those postings but records
 no absence, because a posting outside the slices is not evidence of a
 closure; re-verification closes them instead. Airbus went from 2,000 to 2,883
 of about 2,940. A tenant that pages past 2,000 without wrapping (CVS, 18,841)
@@ -1541,7 +1544,7 @@ report in `worker_status` holds only while `browser_release` is the worker's
 counts as running it.
 
 A format whose postings only the browser reads declares it
-(`BoardFormat.text_needs_browser`, `boards.TEXT_NEEDS_BROWSER`): its rows
+(`BoardFormat.text_needs_browser`, `formats.TEXT_NEEDS_BROWSER`): its rows
 carry no text, no resolver answers it, and its posting page is a shell. Every
 text of its postings in the 60 days to 2026-12-05 came from the browser.
 Both source lists carry the flag per board and `browser` for the fleet, so a
@@ -1625,7 +1628,7 @@ minutes, fleet-wide, counting what the cycle already enqueued (the estimate
 rides in each pull's payload). The estimate is the distinct requests the
 source's last pull made (`sources.pull_requests`, also on the task's
 progress), or its format's default until one is measured
-(`pull_cadence.DEFAULT_REQUESTS`). Due sources go overdue first (no pull
+(`pull_budget.DEFAULT_REQUESTS`). Due sources go overdue first (no pull
 within their cap, or the ceiling), each group in an order shuffled afresh
 each cycle and seeded by the cycle, so the same sources do not always wait
 and every worker running the pass picks the same pulls.
@@ -1705,7 +1708,7 @@ tenant is its own host.
 **A board the platform says it does not have is that board leaving, not its
 format failing.** Greenhouse, Ashby and Lever answer 404 for a board token
 nobody has and 200 with no postings for a board with no openings, so their
-readers raise `boards.BoardNotFound` on the 404 (`common.raise_for_board`),
+readers raise `BoardNotFound` on the 404 (`common.raise_for_board`),
 and the failed task's error starts `board not found:`. The pull still fails
 and still counts toward switching the board off, because the answer is often
 not final: of Greenhouse's 404 runs, all nine of one or two pulls came back on

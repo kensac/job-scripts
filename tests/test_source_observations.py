@@ -8,7 +8,7 @@ import dataclasses
 from api import db
 from api.ai import verdicts
 from core import catalog
-from core.fetching import boards
+from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
 from tasks import ingest
 from tests.factories import f as f
@@ -103,7 +103,7 @@ def test_ingest_records_the_pull_under_its_task(monkeypatch, f):
         "title_pattern = 'engineer i' WHERE name = 'rocketlab'"
     )
     listed = [_posting(A), dataclasses.replace(_posting(B), title="Senior Engineer")]
-    monkeypatch.setattr(boards, "fetch_listings", lambda url, company=None, **_: listed)
+    monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: listed)
 
     async def no_fetch(*a, **kw):
         return None, None

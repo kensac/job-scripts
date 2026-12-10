@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.fetching import boards
+from core.fetching import client
 from core.fetching.boards.careerplug import careerplug_board_of, read_careerplug
 from core.fetching.boards.common import PartialPull
 
@@ -95,7 +95,7 @@ def _serve(monkeypatch, *pages: str, landed: str | None = None):
         page = (kw.get("params") or {}).get("page", "1")
         return _Reply(next(replies), landed or (url if page == "1" else f"{url}?page={page}"))
 
-    monkeypatch.setattr(boards._session, "get", get)
+    monkeypatch.setattr(client.session, "get", get)
     return asked
 
 

@@ -29,6 +29,11 @@ from api import ai, ai_pause, budget, db, hosts, metrics, telemetry
 from api.ai import AIConfig
 from core import catalog, env, page_fetches, pricing
 from core import providers as core_providers
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import Status, source_posting_url
+from core.fetching.ats.eightfold import EIGHTFOLD
+from core.fetching.ats.google import GOOGLE
+from core.fetching.ats.resolvers import listing_prefixes
 from core.fetching.hosts import hostname, pace_key
 from core.store import Page, add_ai_result, add_ai_results, ai_result_row
 
@@ -441,23 +446,22 @@ async def refresh_page(
     resolution is cheap and is the common path, so gating it on the scrape
     budget would throttle the fast case behind the slow one."""
     from api import fetching
-    from core.fetching import ats
 
     ats_url, listings_url = _board_read_target(url)
     if not await _read_slot(ats_url, on_deferred):
         return None, None
     ats_res = await (
-        asyncio.to_thread(ats.resolve_listed, url, listings_url)
+        asyncio.to_thread(resolvers.resolve_listed, url, listings_url)
         if listings_url
-        else asyncio.to_thread(ats.resolve, ats_url)
+        else asyncio.to_thread(resolvers.resolve, ats_url)
     )
-    if ats_res.status is ats.Status.REFUSED:
+    if ats_res.status is Status.REFUSED:
         # Too many from this address: the browser would ask the same host
         # again. The host's gap widens for the listing pulls too, and the
         # read is deferred like host_paced below.
         await asyncio.to_thread(hosts.refused, pace_key(ats_url))
         return None, None
-    if ats_res.status is ats.Status.GONE:
+    if ats_res.status is Status.GONE:
         record_manual(
             url=url,
             check_type="closed",
@@ -481,10 +485,10 @@ async def refresh_page(
             catalog.fill_date_posted(url, ats_res.posted)
         return Page(fetch_id, ats_res.text), None
 
-    if ats.GOOGLE.matches(url):
+    if GOOGLE.matches(url):
         # Google's careers page is the site, its navigation and a search
         # sidebar of other openings, whether read with a browser or without
-        # (ats.GoogleCareers), so it is never fetched as the posting's text:
+        # (ats.google.GoogleCareers), so it is never fetched as the posting's text:
         # 626 such fetches of 280 postings were stored before the resolver
         # read the posting's own data. One the resolver could not read is a
         # failed fetch, which waits and gives up like any other
@@ -520,16 +524,14 @@ async def _read_slot(url: str, on_deferred: Callable[[], None] | None) -> bool:
 def _board_read_target(url: str) -> tuple[str, str | None]:
     """(the url the board resolver reads, the listing url of a site known
     only by a source that lists it on this host, else None)."""
-    from core.fetching import ats
-
     if "gh_jid=" in url:
         source = db.query_one(
             "SELECT s.listings_url FROM jobs j JOIN sources s ON s.name = j.source "
             "WHERE j.url = %s",
             (url,),
         )
-        return ats.source_posting_url(url, source["listings_url"] if source else None), None
-    if prefixes := ats.listing_prefixes(url):
+        return source_posting_url(url, source["listings_url"] if source else None), None
+    if prefixes := listing_prefixes(url):
         # An Eightfold or Phenom site is known by a source listing it on this
         # host, never by the posting URL's shape: a guessed endpoint on a host
         # that is not theirs would answer 404 and read as a closure.
@@ -553,7 +555,6 @@ async def _fetch_page_itself(
     config allows and the browser otherwise; None, with a failed fetch
     recorded, when nothing came back."""
     from api import fetching
-    from core.fetching import ats
 
     # The browserless tier, when the engine config asks for it or this host
     # has no browser: a fetch with a real Chrome fingerprint, accepted only
@@ -562,9 +563,9 @@ async def _fetch_page_itself(
     # a browser fetch but never replace one with a shell. The row says
     # 'static', so the share each engine serves is readable from the content
     # rows. An Eightfold or Phenom page fetched without a browser is a shell
-    # that clears the gate (see ats.Eightfold, ats.Phenom), so a posting
+    # that clears the gate (see ats.eightfold, ats.phenom), so a posting
     # whose resolver did not answer goes straight to the browser.
-    shell_without_browser = listings_url is not None or ats.EIGHTFOLD.serves_shell(url)
+    shell_without_browser = listings_url is not None or EIGHTFOLD.serves_shell(url)
     if not shell_without_browser and (
         not env.BROWSER_FETCH or db.get_config("fetch_engine") == "static_first"
     ):
