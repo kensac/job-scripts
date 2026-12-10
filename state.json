@@ -1,32 +1,36 @@
 {
   "batches": [
     {
-      "base": "89c406f6b266bda4cec53935ff78589fedaeb4ed",
-      "branch": "merge-queue/batch-321",
+      "base": "4950108d366e84e58e6fb6058474a108e724655a",
+      "branch": "merge-queue/batch-322",
       "commits": {
-        "2314": "4950108d366e84e58e6fb6058474a108e724655a"
+        "2312": "4693b3856d758457626137a3b78cc32e6b792ba1",
+        "2316": "450ff7afaceb97ff6c3cbf0178a620ccf866d0a5",
+        "2317": "f50f51e6d3fb1afc62172cf6d6fd6549630a0c03"
       },
-      "created_at": "2026-12-10T07:54:10+00:00",
-      "head": "4950108d366e84e58e6fb6058474a108e724655a",
-      "id": 321,
+      "created_at": "2026-12-10T07:57:06+00:00",
+      "head": "4693b3856d758457626137a3b78cc32e6b792ba1",
+      "id": 322,
       "prs": [
-        2314
+        2316,
+        2317,
+        2312
       ],
-      "why": "the only ready entry"
+      "why": "all 3 ready entries"
     }
   ],
-  "dashboard_digest": "bf004b1e543ee944",
-  "dashboard_times_digest": "a7d26c5c8b956628",
-  "dashboard_written_at": "2026-12-10T07:54:10+00:00",
+  "dashboard_digest": "32b160b657c8fafc",
+  "dashboard_times_digest": "25cfe4069c048193",
+  "dashboard_written_at": "2026-12-10T07:57:06+00:00",
   "entries": {
-    "2314": {
+    "2312": {
       "batch_limit": null,
-      "comment_id": 7579076665,
-      "enqueued_at": "2026-12-10T07:47:02+00:00",
-      "head": "67c1625e5cd33c5ecb686370e963bc189d218022",
-      "pr": 2314,
+      "comment_id": 7579053835,
+      "enqueued_at": "2026-12-10T07:57:06+00:00",
+      "head": "ac8739a229c94762031abdead6b969a50ce02735",
+      "pr": 2312,
       "priority": 0,
-      "status_digest": "4b8ab0b1ffcb7cb9"
+      "status_digest": "5e2218a98b287126"
     },
     "2316": {
       "batch_limit": null,
@@ -35,7 +39,7 @@
       "head": "77da6bfe1f26a7ec18edf3a98229dc5e7309b3d1",
       "pr": 2316,
       "priority": 0,
-      "status_digest": "637ce5d0a44dc274"
+      "status_digest": "5e2218a98b287126"
     },
     "2317": {
       "batch_limit": null,
@@ -44,7 +48,7 @@
       "head": "81d4c49c142bc396474a7ff53c0921937a499d8d",
       "pr": 2317,
       "priority": 0,
-      "status_digest": "2f64470a6985dd41"
+      "status_digest": "5e2218a98b287126"
     },
     "2318": {
       "batch_limit": null,
@@ -505,6 +509,17 @@
       "queued_at": "2026-12-10T07:45:57+00:00",
       "tested_since": "2026-12-10T07:47:36+00:00",
       "title": "Hold a payload mark only for this database's open transactions"
+    },
+    {
+      "at": "2026-12-10T07:57:06+00:00",
+      "author": "kensac",
+      "batch": 321,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2314,
+      "queued_at": "2026-12-10T07:47:02+00:00",
+      "tested_since": "2026-12-10T07:54:10+00:00",
+      "title": "Read task, mail, health and sign-in settings through their typed constants"
     }
   ],
   "landed": [
@@ -615,8 +630,12 @@
     {
       "head": "3becc86bf7aa7303abce4c7137e6dd559cb61762",
       "pr": 2311
+    },
+    {
+      "head": "67c1625e5cd33c5ecb686370e963bc189d218022",
+      "pr": 2314
     }
   ],
-  "next_batch": 322,
+  "next_batch": 323,
   "version": 1
 }
