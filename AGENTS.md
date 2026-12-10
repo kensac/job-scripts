@@ -63,9 +63,11 @@ which package holds what; read it first. Where new code goes:
   (`api.managed_boards`, `api.mail.pipeline`, `tasks.runtime`). Each
   transaction boundary stays in the module that owns it.
 - A background job is a handler under `src/tasks/`, registered by kind in
-  `tasks.HANDLERS`; a workflow with several stages is a package there whose
-  `__init__.py` names the owner of each stage. A derived fact is registered
-  in `tasks.DERIVATIONS` (architecture-migration.md).
+  `tasks.registry.HANDLERS`; a workflow with several stages is a package
+  there whose `__init__.py` names the owner of each stage. A parent that
+  splits into chunks declares what it does once they finish in
+  `tasks.registry.CHUNKS_FINISHED`. A derived fact is registered in
+  `tasks.registry.DERIVATIONS` (architecture-migration.md).
 - What a task declares (purpose, models, per-cycle size) is a `TaskShape` in
   `core.shapes.SHAPES`, so the API can price a task without importing it.
 

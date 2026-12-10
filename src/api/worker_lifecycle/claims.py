@@ -8,7 +8,7 @@ from api import db, embedding_settings, hosts, metrics, pull_cadence, telemetry
 from api.queue import RETRIES_SPENT
 from api.worker_lifecycle import capabilities
 from core.env import WORKER_NAME, env_list
-from tasks import HANDLERS
+from tasks.registry import HANDLERS
 
 
 # Which task kinds this worker claims; lets small fleet hosts (e.g. an rpi, or

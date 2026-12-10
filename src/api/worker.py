@@ -38,7 +38,8 @@ from api.worker_lifecycle.execution import _is_transient as _is_transient
 from core import env, environment, pool
 from core.env import WORKER_NAME
 from core.payloads import stores as payload_stores
-from tasks import HANDLERS as HANDLERS
+from tasks.registry import CHUNKS_FINISHED
+from tasks.registry import HANDLERS as HANDLERS
 from tasks.runtime import (
     AdaptiveLimiter,
     TaskClaim,
@@ -512,7 +513,7 @@ def main() -> None:
                 last_housekeeping = time.monotonic()
                 try:
                     reap_stale_tasks()
-                    reconcile_chunks()
+                    reconcile_chunks(CHUNKS_FINISHED)
                     metrics.refresh_queue_gauges()
                     metrics.refresh_alert_metrics()
                     if ingest_enabled:

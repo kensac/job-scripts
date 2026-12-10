@@ -11,10 +11,11 @@ import logging
 from typing import Any
 
 from api import db, metrics
-from api.board import criteria
+from api.board import criteria, visibility
 from api.board import eligibility as board_eligibility
 from api.verdict_equivalence import answering_models
 from core import catalog, verdict_reads
+from tasks.runtime import set_progress
 
 logger = logging.getLogger(__name__)
 
@@ -205,9 +206,6 @@ def demote_closed() -> int:
 
 async def handle_recompute_board(task_id: int, payload: dict[str, Any]) -> None:
     """One person's board membership, from the full predicate, in place."""
-    from api.board import visibility
-    from tasks.runtime import set_progress
-
     user_id = int(payload["user_id"])
     n = visibility.recompute(user_id)
     set_progress(task_id, n, n, f"board recomputed: {n} postings")

@@ -9,6 +9,7 @@ from core import page_fetches
 from core.store import add_ai_result
 from tasks import content as tasks_content
 from tasks import runtime as tasks_runtime
+from tasks.registry import CHUNKS_FINISHED
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.factories import user_id_for_subject
@@ -65,7 +66,7 @@ def test_reconcile_chunks_cancels_pending_chunk_of_cancelled_parent():
         "run_filter_chunk",
         {"parent_id": parent_id, "user_id": 999, "filter": {}, "jobs": []},
     )
-    worker.reconcile_chunks()
+    tasks_runtime.reconcile_chunks(CHUNKS_FINISHED)
     row = db.query_one("SELECT status FROM tasks WHERE id = %s", (chunk_id,))
     assert row["status"] == "cancelled"
 
@@ -74,7 +75,7 @@ def test_reconcile_chunks_finalizes_waiting_parent_with_no_live_chunks(user_head
     user_id = user_id_for_subject("test-user")
     parent_id = tasks_runtime.enqueue("run_all_filters", {"user_id": user_id})
     db.execute("UPDATE tasks SET status = 'waiting' WHERE id = %s", (parent_id,))
-    worker.reconcile_chunks()
+    tasks_runtime.reconcile_chunks(CHUNKS_FINISHED)
     row = db.query_one("SELECT status FROM tasks WHERE id = %s", (parent_id,))
     assert row["status"] == "done"
 

@@ -1,7 +1,8 @@
 """Runtime operations shared by task handlers.
 
-Handlers import this package without importing the worker loop. The worker
-imports handlers for its registry, so this dependency order avoids a cycle.
+Handlers import this package without importing the worker loop or each
+other. The worker imports the handlers through tasks.registry and hands the
+runtime what it needs to know of a kind, so the runtime names none.
 
 `limits` controls concurrency and chunk sizes. `lifecycle` handles claims,
 progress and completion. `batching` submits and collects provider batches.
@@ -30,6 +31,7 @@ from tasks.runtime.batching import (
 )
 from tasks.runtime.lifecycle import (
     CHUNK_KINDS,
+    ChunksFinished,
     Deferred,
     TaskClaim,
     cancelled,
@@ -59,6 +61,7 @@ __all__ = [
     "AdaptiveLimiter",
     "AwaitingBatch",
     "BatchProvenance",
+    "ChunksFinished",
     "Deferred",
     "TaskClaim",
     "available_memory_mb",

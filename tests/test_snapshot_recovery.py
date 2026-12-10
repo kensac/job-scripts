@@ -72,7 +72,7 @@ def test_parent_recovery_returns_to_waiting_without_rerun(f):
     child = recoverable(f, parent=parent, kind="run_filter_batch_chunk")
     assert retry(child) == "pending"
     assert db.query_one("SELECT status FROM tasks WHERE id=%s", (parent,))["status"] == "waiting"
-    runtime.maybe_finalize_parent(parent)
+    runtime.maybe_finalize_parent(parent, chunks_finished={})
     assert db.query_one("SELECT status FROM tasks WHERE id=%s", (parent,))["status"] == "waiting"
 
 
@@ -126,7 +126,7 @@ def test_parent_finalization_serializes_with_recovery(f, monkeypatch):
         ThreadPoolExecutor(max_workers=1, thread_name_prefix="finalizer") as finalizers,
         ThreadPoolExecutor(max_workers=1, thread_name_prefix="recovery") as retries,
     ):
-        final = finalizers.submit(runtime.maybe_finalize_parent, parent)
+        final = finalizers.submit(runtime.maybe_finalize_parent, parent, chunks_finished={})
         assert counted.wait(5)
         recovered = retries.submit(retry, child)
         try:

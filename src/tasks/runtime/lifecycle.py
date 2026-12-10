@@ -1,6 +1,10 @@
 """A task's life: the claim that proves it is still ours, its progress, its
 end, and the parent a chunk reports to.
 
+The lifecycle knows no kind by name. What a parent kind does once its chunks
+finish is declared with the kind (tasks.registry.CHUNKS_FINISHED) and handed
+in by the worker that finalizes it.
+
 Every write here is guarded by the claim, because `status` alone cannot say
 who owns a row: the reaper requeues a stale task and another worker claims it
 back, and both states look identical to the worker that lost it.
@@ -10,11 +14,11 @@ from __future__ import annotations
 
 import datetime
 import logging
+from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from typing import Any, LiteralString, NamedTuple
 
 from api import db, events
-from tasks.board import demote_closed, materialize_passing
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +27,11 @@ logger = logging.getLogger(__name__)
 # parent's progress sums its children of these kinds, and it is finalized once
 # none of them is still live.
 CHUNK_KINDS = ["run_filter_chunk", "reverify_chunk", "run_filter_batch_chunk"]
+
+# What a parent kind does once none of its chunks is live, given the parent's
+# payload: the projection its run decided. Runs after the parent's end has
+# committed; a failure is logged and leaves the parent ended.
+type ChunksFinished = Callable[[dict[str, Any]], object]
 
 
 class TaskClaim(NamedTuple):
@@ -157,11 +166,10 @@ def update_parent_progress(parent_id: int) -> None:
     events.publish_task(parent_id)
 
 
-def maybe_finalize_parent(parent_id: int) -> None:
+def maybe_finalize_parent(parent_id: int, chunks_finished: Mapping[str, ChunksFinished]) -> None:
     """Ends a waiting parent once none of its chunks is live: failed if any
-    chunk failed, done otherwise. Then projects what the run decided: a
-    re-verification parent demotes the postings found closed, and a filter
-    run adds the postings that now pass to its person's working set."""
+    chunk failed, done otherwise. Then runs its kind's entry in
+    `chunks_finished`, if it has one, to project what the run decided."""
     update_parent_progress(parent_id)
     # Serialize the live-child check with explicit payload recovery. Otherwise
     # a finalizer can count a failed child, then overwrite the parent's state
@@ -193,20 +201,16 @@ def maybe_finalize_parent(parent_id: int) -> None:
                 parent_id,
             ),
         )
-    if parent["kind"] == "reverify_open":
+    follow_up = chunks_finished.get(parent["kind"])
+    if follow_up is not None:
         try:
-            demote_closed()
+            follow_up(parent["payload"] or {})
         except Exception:
-            logger.exception("demotion failed")
-    elif (parent["payload"] or {}).get("user_id"):
-        try:
-            materialize_passing(parent["payload"]["user_id"])
-        except Exception:
-            logger.exception("materialize failed")
+            logger.exception(f"{parent['kind']} follow-up failed for task {parent_id}")
     events.publish_task(parent_id)
 
 
-def reconcile_chunks() -> None:
+def reconcile_chunks(chunks_finished: Mapping[str, ChunksFinished]) -> None:
     """Worker housekeeping: cancels the pending chunks of a cancelled parent,
     and finalizes any waiting parent whose chunks all ended without the
     worker finalizing it (a chunk cancelled or reaped, for instance)."""
@@ -225,7 +229,7 @@ def reconcile_chunks() -> None:
         """,
         (CHUNK_KINDS,),
     ):
-        maybe_finalize_parent(r["id"])
+        maybe_finalize_parent(r["id"], chunks_finished)
 
 
 def _write_progress(
