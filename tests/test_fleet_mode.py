@@ -8,7 +8,8 @@ from __future__ import annotations
 import datetime
 
 from api import db, fleet, worker
-from api.config import CONFIG_KEYS, legacy_get_config
+from api.config import CONFIG_KEYS
+from api.config_keys.fleet import WORKER_MEMORY_RESERVE_MB
 from api.health import alerts, detectors
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -120,14 +121,14 @@ def test_a_hidden_key_is_refused_and_a_shown_one_is_written(client, admin_header
         "/v1/admin/config/worker_memory_reserve_mb", headers=admin_headers, json={"value": 256}
     )
     assert refused.status_code == 409, refused.text
-    assert legacy_get_config("worker_memory_reserve_mb") == 512
+    assert WORKER_MEMORY_RESERVE_MB.read() == 512
 
     write_config("fleet_mode", "on")
     written = client.put(
         "/v1/admin/config/worker_memory_reserve_mb", headers=admin_headers, json={"value": 256}
     )
     assert written.status_code == 200, written.text
-    assert legacy_get_config("worker_memory_reserve_mb") == 256
+    assert WORKER_MEMORY_RESERVE_MB.read() == 256
 
 
 def test_the_fleet_pages_report_fleet_mode(client, admin_headers):

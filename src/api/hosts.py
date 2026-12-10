@@ -87,7 +87,11 @@ import socket
 from typing import Any
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.fetching import (
+    HOST_PACE_CAP_SECONDS,
+    HOST_REQUESTS_PER_HOUR,
+    INGEST_HOST_PACE_SECONDS,
+)
 from api.fleet import WORKER_FRESH
 
 EGRESS_GROUP = (
@@ -132,11 +136,7 @@ _GAP = _gap(_eased())
 
 
 def floor_for(host: str) -> float:
-    limits = legacy_get_config("ingest_host_pace_seconds") or {}
-    try:
-        return float(limits.get(host) or 0)
-    except TypeError, ValueError:
-        return 0.0
+    return float(INGEST_HOST_PACE_SECONDS.read().get(host, 0))
 
 
 # A pull this address could claim for the host: pending, due, and not one
@@ -160,12 +160,8 @@ _PULL_WAITING = """
 def request_seconds(host: str) -> float:
     """Seconds of this host's time one request costs an address: an hour
     over the host's `host_requests_per_hour`, or 0 for a host with no rate."""
-    rates = legacy_get_config("host_requests_per_hour") or {}
-    try:
-        rate = float(rates.get(host) or 0)
-    except TypeError, ValueError:
-        return 0.0
-    return 3600.0 / rate if rate > 0 else 0.0
+    rate = HOST_REQUESTS_PER_HOUR.read().get(host)
+    return 3600.0 / rate if rate else 0.0
 
 
 def take(host: str, egress: str | None = None, requests: int = 1) -> datetime.datetime | None:
@@ -288,8 +284,7 @@ def room(cycle_minutes: int) -> dict[str, int]:
     the rate cannot reach as often as its interval asks is pulled less often
     rather than queued for days. Before, all 738 Workday boards could be
     queued at once (790 pulls waiting on 2026-12-07)."""
-    rates = legacy_get_config("host_requests_per_hour") or {}
-    rated = {str(h): float(r) for h, r in rates.items() if r}
+    rated = HOST_REQUESTS_PER_HOUR.read()
     if not rated:
         return {}
     from api import pull_budget
@@ -398,7 +393,7 @@ def refused(
         {
             "h": host,
             "e": egress or EGRESS_GROUP,
-            "cap": float(legacy_get_config("host_pace_cap_seconds")),
+            "cap": HOST_PACE_CAP_SECONDS.read(),
             "min": REFUSED_MIN_SECONDS,
             "retry": retry_after,
             "jitter": 1.0 - random.uniform(0.0, JITTER),  # noqa: S311 - probe jitter
@@ -409,9 +404,8 @@ def refused(
     )
     if row:
         return row["next_allowed_at"]
-    cap_seconds = float(legacy_get_config("host_pace_cap_seconds"))
     return datetime.datetime.now(datetime.UTC) + datetime.timedelta(
-        seconds=min(cap_seconds, max(retry_after or 0.0, REFUSED_MIN_SECONDS))
+        seconds=min(HOST_PACE_CAP_SECONDS.read(), max(retry_after or 0.0, REFUSED_MIN_SECONDS))
     )
 
 

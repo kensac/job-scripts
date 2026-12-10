@@ -11,32 +11,37 @@ import logging
 from dataclasses import replace
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.catalog import (
+    CLASSIFY_LOCATIONS_MAX_OUTPUT_TOKENS,
+    CLASSIFY_LOCATIONS_PER_CYCLE,
+    COMP_EXTRACT_PER_CYCLE,
+    REQUIREMENTS_EXTRACT_PER_CYCLE,
+)
+from api.config_keys.mail import MAIL_CLASSIFY_PER_CYCLE
+from api.config_types import ConfigKey
 from core.routing import TaskShape
 
 logger = logging.getLogger(__name__)
 
 
-# The app_config key holding each task's per-cycle size. The sweep and the
+# The setting holding each task's per-cycle size. The sweep and the
 # fleet budget both read per_cycle through configured_shape, so the cycle the
 # budget prices is the cycle the sweep runs.
-PER_CYCLE_KEYS = {
-    "comp": "comp_extract_per_cycle",
-    "requirements": "requirements_extract_per_cycle",
-    "locations": "classify_locations_per_cycle",
-    "mail_classify": "mail_classify_per_cycle",
-    "mail_classify_backfill": "mail_classify_per_cycle",
+PER_CYCLE_KEYS: dict[str, ConfigKey[int]] = {
+    "comp": COMP_EXTRACT_PER_CYCLE,
+    "requirements": REQUIREMENTS_EXTRACT_PER_CYCLE,
+    "locations": CLASSIFY_LOCATIONS_PER_CYCLE,
+    "mail_classify": MAIL_CLASSIFY_PER_CYCLE,
+    "mail_classify_backfill": MAIL_CLASSIFY_PER_CYCLE,
 }
 
 
 def configured_shape(shape: TaskShape) -> TaskShape:
-    key = PER_CYCLE_KEYS.get(shape.purpose)
-    if key:
-        shape = replace(shape, per_cycle=int(legacy_get_config(key)))
+    setting = PER_CYCLE_KEYS.get(shape.purpose)
+    if setting is not None:
+        shape = replace(shape, per_cycle=setting.read())
     if shape.purpose == "locations":
-        shape = replace(
-            shape, max_output_tokens=int(legacy_get_config("classify_locations_max_output_tokens"))
-        )
+        shape = replace(shape, max_output_tokens=CLASSIFY_LOCATIONS_MAX_OUTPUT_TOKENS.read())
     return shape
 
 

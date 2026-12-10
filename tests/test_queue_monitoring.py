@@ -5,7 +5,7 @@ gauges. Each detector has the case that must fire and the one that must not."""
 from __future__ import annotations
 
 from api import db, metrics
-from api.config import legacy_get_config
+from api.config_keys.health import INGEST_BACKLOG_CYCLES
 from api.health.fleet import _detect_fleet
 from api.health.queue import _detect_queue
 from tests.client_support import admin_headers as admin_headers
@@ -209,7 +209,7 @@ def test_the_two_thresholds_are_admin_config(client, admin_headers, set_config):
     r = client.put(
         "/v1/admin/config/ingest_backlog_cycles", json={"value": 3}, headers=admin_headers
     )
-    assert r.status_code == 200 and legacy_get_config("ingest_backlog_cycles") == 3
+    assert r.status_code == 200 and INGEST_BACKLOG_CYCLES.read() == 3
     r = client.put("/v1/admin/config/queue_stall_minutes", json={"value": 0}, headers=admin_headers)
     assert r.status_code == 400
 

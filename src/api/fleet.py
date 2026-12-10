@@ -17,7 +17,7 @@ overrides it in either direction.
 from __future__ import annotations
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.fleet import FLEET_MODE
 
 # A worker whose last heartbeat is older than this is gone, not idle.
 # Everything that asks which workers are live counts only those that beat
@@ -54,7 +54,7 @@ def derived() -> bool:
 
 def active() -> bool:
     """Whether fleet-only settings are shown and fleet-only detectors run."""
-    mode = legacy_get_config("fleet_mode")
+    mode = FLEET_MODE.read()
     if mode == "on":
         return True
     if mode == "off":
