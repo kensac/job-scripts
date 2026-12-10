@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from api import ai, budget, db, task_admission
 from api.ai import access as ai_access
 from api.apply import drafting as drafts
+from api.apply import writes as application_writes
 from api.auth import AuthedUser, require_user
 from api.board.access import require_visible_job
 from api.models import Ok
@@ -227,10 +228,8 @@ def request_drafts(
     elif not db.query_one("SELECT 1 FROM user_resumes WHERE user_id = %s", (user.id,)):
         raise refuse(400, "NO_RESUME", "add a resume under settings first")
     ai_access.require_config(user)
-    admission = task_admission.enqueue(
-        "application_draft",
-        {"user_id": user.id, "job_id": job_id},
-        {"resume_id": body.resume_id, "keys": body.keys, "refresh": body.refresh},
+    admission = application_writes.enqueue_drafts(
+        user.id, job_id, {"resume_id": body.resume_id, "keys": body.keys, "refresh": body.refresh}
     )
     if admission.conflict:
         raise refuse(

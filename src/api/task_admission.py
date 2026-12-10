@@ -4,6 +4,11 @@ A person's upload extraction, an application draft, a source pull, or a
 fit of their taste model asked for by hand is enqueued only when no task for
 the same subject is already in flight; in_flight finds the one that is. The scheduler's own per-cycle tasks
 go through api.queue.enqueue and their dedupe keys instead.
+
+`enqueue` admits a task in its own transaction and announces it. A kind that
+must write something with the new task, in the transaction that admits it,
+calls `admit` inside its own transaction and announces the task itself: an
+application draft reserves its answers that way (api.apply.writes).
 """
 
 from __future__ import annotations
@@ -16,6 +21,7 @@ from pydantic import BaseModel, ConfigDict
 
 from api import db, events, pull_cadence
 from core import catalog
+from core.pool import in_transaction
 
 
 class TaskProgress(BaseModel):
@@ -53,7 +59,11 @@ class InFlight(BaseModel):
 
 ACTIVE_STATUSES = ("pending", "running", "awaiting_batch", "waiting")
 TASK_STATUSES = ("pending", "waiting", "running", "awaiting_batch", "done", "failed", "cancelled")
-TaskKind = Literal["application_draft", "extract_upload", "ingest_source", "train_taste"]
+# The kinds `enqueue` admits and announces on its own. An application draft
+# is admitted by api.apply.writes.enqueue_drafts, which reserves its answers
+# in the same transaction.
+EnqueuedKind = Literal["extract_upload", "ingest_source", "train_taste"]
+TaskKind = Literal["application_draft", EnqueuedKind]
 
 
 def in_flight(
@@ -84,6 +94,23 @@ class Admission:
 
 
 def enqueue(
+    kind: EnqueuedKind,
+    subject: dict[str, Any],
+    payload: dict[str, Any],
+    *,
+    scheduled: bool = False,
+    dedupe_key: str | None = None,
+) -> Admission:
+    """Admit `kind` for `subject` in a transaction of its own and announce
+    the new task once it is committed."""
+    with db.transaction():
+        admission = admit(kind, subject, payload, scheduled=scheduled, dedupe_key=dedupe_key)
+    if admission.task_id is not None:
+        events.publish_task(admission.task_id)
+    return admission
+
+
+def admit(
     kind: TaskKind,
     subject: dict[str, Any],
     payload: dict[str, Any],
@@ -91,65 +118,61 @@ def enqueue(
     scheduled: bool = False,
     dedupe_key: str | None = None,
 ) -> Admission:
-    """Enqueue `kind` for `subject` unless a task for it is in flight, with
+    """Insert `kind` for `subject` unless a task for it is in flight, with
     the subject's row locked so two requests cannot both enqueue. The
     admission names the new task, or the conflicting one, or neither when
-    the subject needs no task now."""
+    the subject needs no task now.
+
+    Runs in the caller's transaction, which holds the lock until it commits;
+    the caller announces the task after that (events.publish_task)."""
     if scheduled and kind != "ingest_source":
         raise ValueError("scheduled admission requires an ingest source")
-    with db.transaction():
-        # Lock a stable domain row, including when no task exists yet. Upload
-        # already locks jobs while upserting, so every extraction writer uses
-        # that same lock rather than introducing a second lock order.
-        if kind == "ingest_source":
-            owner = db.query_one(
-                f"SELECT active, {pull_cadence.INTERVAL_SQL} AS interval_hours "
-                "FROM sources s WHERE name = %(source)s FOR UPDATE",
-                {"source": subject["source"], **pull_cadence.params()},
-            )
-        elif kind == "train_taste":
-            # A person's fit: their own row, so two clicks queue one fit.
-            owner = db.query_one(
-                "SELECT id FROM users WHERE id = %s FOR UPDATE", (subject["user_id"],)
-            )
-        else:
-            owner = db.query_one(
-                "SELECT j.id, p.status AS extraction_status FROM jobs j "
-                "LEFT JOIN posting_uploads p ON p.job_id = j.id WHERE j.id = %s FOR UPDATE OF j",
-                (subject["job_id"],),
-            )
-        if owner is None:
-            raise LookupError("task subject no longer exists")
-        statuses = ("pending",) if scheduled else ACTIVE_STATUSES
-        conflict = in_flight(kind, subject, statuses=statuses)
-        if conflict:
-            return Admission(conflict=conflict)
-        if scheduled:
-            if not owner["active"]:
-                return Admission()
-            # Scheduled hourly pulls may queue behind a running pull. Longer
-            # source intervals also respect recent successful/in-flight work.
-            if owner["interval_hours"] > 1 and db.query_one(
-                "SELECT 1 FROM tasks WHERE kind = 'ingest_source' "
-                "AND payload->>'source' = %s AND status IN ('running', 'done') "
-                "AND created_at > now() - make_interval(hours => %s)",
-                (subject["source"], owner["interval_hours"]),
-            ):
-                return Admission()
-        if kind == "extract_upload":
-            if payload.get("force"):
-                catalog.set_extraction_status(subject["job_id"], "pending")
-            elif owner["extraction_status"] != "pending":
-                return Admission()
-        row = db.query_one(
-            "INSERT INTO tasks (kind, payload, dedupe_key) VALUES (%s, %s, %s) "
-            "ON CONFLICT (dedupe_key) DO NOTHING RETURNING id",
-            (kind, db.jsonb({**payload, **subject}), dedupe_key),
+    if not in_transaction():
+        raise RuntimeError("admit runs inside the caller's transaction")
+    # Lock a stable domain row, including when no task exists yet. Upload
+    # already locks jobs while upserting, so every extraction writer uses
+    # that same lock rather than introducing a second lock order.
+    if kind == "ingest_source":
+        owner = db.query_one(
+            f"SELECT active, {pull_cadence.INTERVAL_SQL} AS interval_hours "
+            "FROM sources s WHERE name = %(source)s FOR UPDATE",
+            {"source": subject["source"], **pull_cadence.params()},
         )
-        if row and kind == "application_draft":
-            from api.apply.writes import reserve_task
-
-            reserve_task(row["id"], subject["user_id"])
-    if row:
-        events.publish_task(row["id"])
+    elif kind == "train_taste":
+        # A person's fit: their own row, so two clicks queue one fit.
+        owner = db.query_one("SELECT id FROM users WHERE id = %s FOR UPDATE", (subject["user_id"],))
+    else:
+        owner = db.query_one(
+            "SELECT j.id, p.status AS extraction_status FROM jobs j "
+            "LEFT JOIN posting_uploads p ON p.job_id = j.id WHERE j.id = %s FOR UPDATE OF j",
+            (subject["job_id"],),
+        )
+    if owner is None:
+        raise LookupError("task subject no longer exists")
+    statuses = ("pending",) if scheduled else ACTIVE_STATUSES
+    conflict = in_flight(kind, subject, statuses=statuses)
+    if conflict:
+        return Admission(conflict=conflict)
+    if scheduled:
+        if not owner["active"]:
+            return Admission()
+        # Scheduled hourly pulls may queue behind a running pull. Longer
+        # source intervals also respect recent successful/in-flight work.
+        if owner["interval_hours"] > 1 and db.query_one(
+            "SELECT 1 FROM tasks WHERE kind = 'ingest_source' "
+            "AND payload->>'source' = %s AND status IN ('running', 'done') "
+            "AND created_at > now() - make_interval(hours => %s)",
+            (subject["source"], owner["interval_hours"]),
+        ):
+            return Admission()
+    if kind == "extract_upload":
+        if payload.get("force"):
+            catalog.set_extraction_status(subject["job_id"], "pending")
+        elif owner["extraction_status"] != "pending":
+            return Admission()
+    row = db.query_one(
+        "INSERT INTO tasks (kind, payload, dedupe_key) VALUES (%s, %s, %s) "
+        "ON CONFLICT (dedupe_key) DO NOTHING RETURNING id",
+        (kind, db.jsonb({**payload, **subject}), dedupe_key),
+    )
     return Admission(task_id=row["id"] if row else None)

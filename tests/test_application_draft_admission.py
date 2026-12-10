@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from api import db
+import pytest
+
+from api import db, task_admission
 from tests.application_support import _available_owner_key as _available_owner_key
 from tests.application_support import board_job_for
 from tests.client_support import client as client
@@ -59,3 +61,11 @@ class TestOneDraftAtATime:
         assert row is not None
         event = events.task_event(row)["task"]
         assert event["job_id"] == job_id and event["user_id"] == uid and event["status"] == "done"
+
+
+def test_admission_outside_a_transaction_is_refused():
+    """`admit` locks the subject's row until its caller commits. Called with
+    no transaction open, each statement would commit on its own and the lock
+    that keeps two requests from both queueing would hold for nothing."""
+    with pytest.raises(RuntimeError):
+        task_admission.admit("application_draft", {"user_id": 1, "job_id": 1}, {})
