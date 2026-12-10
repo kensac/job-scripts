@@ -1,43 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "eefb96943c700088d1eef34b16b04090083352bf",
-      "branch": "merge-queue/batch-304",
-      "commits": {
-        "2293": "2bcada0a324859bb7a51e3f853e80bf5005a0c03"
-      },
-      "created_at": "2026-12-10T06:39:10+00:00",
-      "head": "2bcada0a324859bb7a51e3f853e80bf5005a0c03",
-      "id": 304,
-      "prs": [
-        2293
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "7a7276938bdc6c0f",
-  "dashboard_times_digest": "4430b20879734d7a",
-  "dashboard_written_at": "2026-12-10T06:39:10+00:00",
-  "entries": {
-    "2292": {
-      "batch_limit": null,
-      "comment_id": 7577518165,
-      "enqueued_at": "2026-12-10T06:37:08+00:00",
-      "head": "dd86a14e523877ba84c89b45fbb5763d9b8eb33f",
-      "pr": 2292,
-      "priority": 0,
-      "status_digest": "21143fe6aefaf17a"
-    },
-    "2293": {
-      "batch_limit": null,
-      "comment_id": 7577571750,
-      "enqueued_at": "2026-12-10T06:36:49+00:00",
-      "head": "5c30afad379ea21efd64c5027aefd6b516bcce66",
-      "pr": 2293,
-      "priority": 0,
-      "status_digest": "af4a65c2b9635369"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "10c596c032f5f3c3",
+  "dashboard_times_digest": "430f732df4f1aa05",
+  "dashboard_written_at": "2026-12-10T06:42:26+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -269,6 +235,26 @@
       "queued_at": "2026-12-10T06:35:30+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Let the draft request reserve its answers, so admission names no kind's follow-up"
+    },
+    {
+      "at": "2026-12-10T06:42:26+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2292,
+      "queued_at": "2026-12-10T06:37:08+00:00",
+      "reason": "a required check failed on the pull request's own head",
+      "title": "Move the caller and the admin groups into api.identity"
+    },
+    {
+      "at": "2026-12-10T06:42:26+00:00",
+      "author": "kensac",
+      "batch": 304,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2293,
+      "queued_at": "2026-12-10T06:36:49+00:00",
+      "tested_since": "2026-12-10T06:39:10+00:00",
+      "title": "Let the draft request reserve its answers, so admission names no kind's follow-up"
     }
   ],
   "landed": [
@@ -339,6 +325,10 @@
     {
       "head": "283451858d600ea9aaeec83f7a1257fa13f02d2b",
       "pr": 2294
+    },
+    {
+      "head": "5c30afad379ea21efd64c5027aefd6b516bcce66",
+      "pr": 2293
     }
   ],
   "next_batch": 305,
