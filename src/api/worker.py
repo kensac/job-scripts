@@ -25,6 +25,7 @@ from api import (
     fleet,
     hosts,
     metrics,
+    schema,
     telemetry,
 )
 from api.queue import enqueue as enqueue
@@ -470,7 +471,7 @@ def main() -> None:
     signal.signal(signal.SIGTERM, _graceful_exit)
     signal.signal(signal.SIGINT, _graceful_exit)
     environment.refuse_unusable(process="worker")
-    db.init_schema()
+    schema.init_schema()
     payload_stores.claim()
     db.execute(
         "INSERT INTO worker_status (name) VALUES (%s) ON CONFLICT (name) DO UPDATE "

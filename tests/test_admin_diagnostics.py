@@ -49,7 +49,7 @@ def _start(monkeypatch) -> list[bool]:
     True for the admin pages warmed, False for the presets' coverage."""
     warmed: list[bool] = []
     monkeypatch.setattr(app_module, "_warm_admin_pages", lambda: warmed.append(True))
-    monkeypatch.setattr(app_module.db, "init_schema", lambda: None)
+    monkeypatch.setattr(app_module.schema, "init_schema", lambda: None)
     monkeypatch.setattr(app_module.metrics, "serve", lambda: None)
     monkeypatch.setattr(app_module.telemetry, "init", lambda *args, **kwargs: None)
     monkeypatch.setattr(app_module.telemetry, "shutdown", lambda: None)

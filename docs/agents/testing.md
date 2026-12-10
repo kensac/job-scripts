@@ -49,7 +49,7 @@ just to share it.
 
 Keep `tests/conftest.py` responsible for pytest hooks and fixture scopes. Its
 startup must validate the disposable database, set `DATABASE_URL` before
-importing `api.db`, claim exclusive database use, and provision the schema
+importing `api.db` and `api.schema`, claim exclusive database use, and provision the schema
 before importing `tests/database_reset.py`. That reset module reads the
 mutable tables once, after provisioning. Keep scratch
 Postgres creation in `tests/database_bootstrap.py`; it must not import `api.db`

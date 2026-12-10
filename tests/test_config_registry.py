@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from api import db
+from api import db, schema
 from api.config import CONFIG_KEYS
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -229,7 +229,7 @@ def test_the_served_default_is_the_registry_default(client, admin_headers):
 
 
 def test_every_seeded_key_is_in_the_registry_and_the_reverse():
-    seeded = {key for key, _ in db._APP_CONFIG_SEED}
+    seeded = {key for key, _ in schema._APP_CONFIG_SEED}
     assert seeded == set(CONFIG_KEYS)
 
 

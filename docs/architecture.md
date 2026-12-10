@@ -270,7 +270,7 @@ with one message naming each unmet requirement and its fix
 - **A direct connection, or a pooler in session mode.** Transaction or
   statement pooling (PgBouncer `pool_mode = transaction`, Supavisor's
   transaction port) is not supported: startup migration holds a session
-  advisory lock across commits (`api.db.init_schema`), the posting-check
+  advisory lock across commits (`api.schema.init_schema`), the posting-check
   fold takes one around a statement (`core.latest_posting_checks`), and
   psycopg prepares a statement after five executions (its default
   `prepare_threshold`). The check refuses when one client connection's

@@ -19,7 +19,7 @@ def test_worker_keeps_one_event_loop_for_pooled_clients(monkeypatch):
         return True
 
     monkeypatch.setattr(worker, "run_once", run_once)
-    monkeypatch.setattr(worker.db, "init_schema", lambda: None)
+    monkeypatch.setattr(worker.schema, "init_schema", lambda: None)
     monkeypatch.setattr(worker.db, "execute", lambda *a, **kw: None)
     monkeypatch.setattr(worker.metrics, "serve", lambda: None)
     monkeypatch.setattr(worker, "_seed_gauges", lambda: None)

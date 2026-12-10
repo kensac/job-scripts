@@ -54,7 +54,7 @@ if os.environ.get("TEST_DATABASE_URL"):
 else:
     os.environ["DATABASE_URL"] = database_bootstrap.start_scratch_postgres()
 
-from api import db  # noqa: E402  (import only after DATABASE_URL is set)
+from api import db, schema  # noqa: E402  (import only after DATABASE_URL is set)
 
 # One pytest process per database, enforced rather than assumed.
 #
@@ -76,7 +76,7 @@ from api import db  # noqa: E402  (import only after DATABASE_URL is set)
 # An advisory lock is the cheapest thing that converts silent corruption into
 # a sentence. It is per-database and released when this connection closes, so
 # a crashed run does not wedge the next one. The key is derived from a fixed
-# string rather than picked, so it cannot collide with db.py's schema lock.
+# string rather than picked, so it cannot collide with api.schema's lock.
 _EXCLUSIVE_KEY = int.from_bytes(
     hashlib.sha256(b"jobtracker-pytest-exclusive").digest()[:8], "big", signed=True
 )
@@ -126,7 +126,7 @@ def _provision() -> None:
     Check after migration fails, since some schemas may not need pgvector.
     """
     try:
-        db.init_schema()
+        schema.init_schema()
     except Exception as exc:
         text = " ".join(str(e) for e in _exception_chain(exc))
         if "vector.control" not in text and 'extension "vector"' not in text:

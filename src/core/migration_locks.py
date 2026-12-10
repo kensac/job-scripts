@@ -1,7 +1,7 @@
 """Schema changes to busy tables, made without queueing behind a long
 transaction.
 
-Every api and worker runs `alembic upgrade head` at start (api.db.init_schema).
+Every api and worker runs `alembic upgrade head` at start (api.schema.init_schema).
 A statement that needs a table lock (CREATE TRIGGER, ALTER TABLE, a plain
 CREATE INDEX) waits for every transaction holding a conflicting lock, and
 while it waits every later writer of the table queues behind it. On
