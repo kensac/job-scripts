@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.access import PUBLIC_FEEDBACK_HOURLY_LIMIT
 from api.problem import refuse
 from api.reports import public_report_kinds
 from api.routers.public_job_lists import require_public_lists
@@ -117,7 +117,7 @@ def _admit() -> None:
     request that would be admitted takes the lock and counts again, so two
     cannot both pass at the limit; the lock is held until the insert commits.
     """
-    limit = legacy_get_config("public_feedback_hourly_limit")
+    limit = PUBLIC_FEEDBACK_HOURLY_LIMIT.read()
     _refuse_past(limit)
     db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (_INTAKE_LOCK,))
     _refuse_past(limit)

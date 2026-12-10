@@ -23,7 +23,7 @@ from pydantic import BaseModel
 
 from api import db, fleet
 from api.budget.cap import SpendCap, spend_cap_status
-from api.config import legacy_get_config
+from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
 from api.identity import AuthedUser
 from api.routers.admin.shared import require_admin
 from api.spend.ledger import LedgerBucket, LedgerDay, read_ledger_breakdowns
@@ -151,7 +151,7 @@ def _count_finished() -> _FinishedWindow:
     )
 
 
-_finished = Stale(_count_finished, lambda: int(legacy_get_config("admin_stats_cache_seconds")))
+_finished = Stale(_count_finished, ADMIN_STATS_CACHE_SECONDS.read)
 
 
 def _kinds(finished: _FinishedWindow) -> list[KindActivity]:
@@ -269,7 +269,7 @@ def _read_trend() -> _SpendTrend:
     )
 
 
-_trend = Stale(_read_trend, lambda: int(legacy_get_config("admin_stats_cache_seconds")))
+_trend = Stale(_read_trend, ADMIN_STATS_CACHE_SECONDS.read)
 
 
 def _spend() -> SpendOverview:

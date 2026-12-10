@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query
 
 from api import db, scoping
 from api import params as params_
-from api.config import legacy_get_config
+from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import DIAGNOSTICS, require_admin
@@ -171,9 +171,7 @@ def rejection_reasons(
     return _reports.get(key, lambda: _rejection_report(*key))
 
 
-_reports: StaleByKey[tuple, RejectionReasons] = StaleByKey(
-    lambda: int(legacy_get_config("admin_stats_cache_seconds"))
-)
+_reports: StaleByKey[tuple, RejectionReasons] = StaleByKey(ADMIN_STATS_CACHE_SECONDS.read)
 
 # The page's first view, warmed at startup (api.app).
 DEFAULT_REPORT: tuple = (30, None, DEFAULT_MIN_DECISIONS, 3, ())

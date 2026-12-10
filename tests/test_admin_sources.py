@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.fetching import FETCH_RETRY_AFTER_HOURS
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -299,7 +299,7 @@ def test_the_fetch_retry_window_is_persisted_config_with_a_floor(client, admin_h
         "/v1/admin/config/fetch_retry_after_hours", json={"value": 6}, headers=admin_headers
     )
     assert r.status_code == 200, r.text
-    assert legacy_get_config("fetch_retry_after_hours") == 6
+    assert FETCH_RETRY_AFTER_HOURS.read() == 6
     assert fetch_retry_interval() == "6 hours"
 
     for bad in (0, -3, True):
@@ -307,7 +307,7 @@ def test_the_fetch_retry_window_is_persisted_config_with_a_floor(client, admin_h
             "/v1/admin/config/fetch_retry_after_hours", json={"value": bad}, headers=admin_headers
         )
         assert r.status_code in (400, 422), (bad, r.text)
-    assert legacy_get_config("fetch_retry_after_hours") == 6
+    assert FETCH_RETRY_AFTER_HOURS.read() == 6
 
 
 def test_a_bundle_takes_a_cap_in_one_write(client, admin_headers, f):
