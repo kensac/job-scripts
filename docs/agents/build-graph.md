@@ -96,8 +96,22 @@ package graph can show a cycle (`api` and `api.accounts`: `api.auth` imports
 Cold, with nothing in any cache: point `startup --output_base` and
 `common --disk_cache` in `user.bazelrc` at empty directories, then run `bazel test //... --keep_going`.
 Warm: the same command again. Compare with
-`uv run --frozen pytest -n auto tests` against the same server. The selection
-for a past pull request is the `rdeps` query below over the files it changed.
+`uv run --frozen pytest -n auto tests` against the same server.
+
+How narrow the selection is, for any range of commits:
+
+```
+uv run --frozen python -m tools.test_selection origin/main~1..origin/main --per-file
+```
+
+It prints the test targets the files changed in the range select, out of all
+of them, the modules under `src/` that every test depends on through
+conftest (a change to any of them selects everything), and with
+`--per-file` how many targets each file selects alone, which names the file
+that makes a selection wide. The graph is this checkout's, regenerated first,
+so running the same range in two checkouts compares two graphs: a pull
+request that moves an import shows what it buys by being run on its branch
+and on main over the same recent pull requests.
 
 ## What a test may read
 
