@@ -1,32 +1,32 @@
 {
   "batches": [
     {
-      "base": "a6f8cdd3ed2aad64e2d1552ce367646ca7618749",
-      "branch": "merge-queue/batch-298",
+      "base": "48ac1fc40cf37ad00812643c411818a21921cce6",
+      "branch": "merge-queue/batch-299",
       "commits": {
-        "2282": "48ac1fc40cf37ad00812643c411818a21921cce6"
+        "2285": "90480114f02b77f6ee78ff5775a00b1b172ed935"
       },
-      "created_at": "2026-12-10T06:10:58+00:00",
-      "head": "48ac1fc40cf37ad00812643c411818a21921cce6",
-      "id": 298,
+      "created_at": "2026-12-10T06:13:12+00:00",
+      "head": "90480114f02b77f6ee78ff5775a00b1b172ed935",
+      "id": 299,
       "prs": [
-        2282
+        2285
       ],
       "why": "the only ready entry"
     }
   ],
-  "dashboard_digest": "9b9357cf50442390",
-  "dashboard_times_digest": "58776cbc1db3690d",
-  "dashboard_written_at": "2026-12-10T06:10:58+00:00",
+  "dashboard_digest": "279f56c332016af1",
+  "dashboard_times_digest": "054ffabd6036af53",
+  "dashboard_written_at": "2026-12-10T06:13:12+00:00",
   "entries": {
-    "2282": {
+    "2285": {
       "batch_limit": null,
-      "comment_id": 7576916221,
-      "enqueued_at": "2026-12-10T06:10:58+00:00",
-      "head": "8aecd9fdb64cb3264e4c875923ec8ee779554c0d",
-      "pr": 2282,
+      "comment_id": 7577041265,
+      "enqueued_at": "2026-12-10T06:13:12+00:00",
+      "head": "59a3e1d1fbef9c84dcd89b8c0e62b923b2e43c07",
+      "pr": 2285,
       "priority": 0,
-      "status_digest": "98a3f6a9767fd27f"
+      "status_digest": "e38b9f865ea172ce"
     }
   },
   "history": [
@@ -198,6 +198,17 @@
       "queued_at": "2026-12-10T06:07:24+00:00",
       "reason": "its batch failed and it failed again when tested on its own",
       "title": "Ship WARNING logs and a tenth of traces to PostHog by default"
+    },
+    {
+      "at": "2026-12-10T06:13:12+00:00",
+      "author": "kensac",
+      "batch": 298,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2282,
+      "queued_at": "2026-12-10T06:10:58+00:00",
+      "tested_since": "2026-12-10T06:10:58+00:00",
+      "title": "Ship WARNING logs and a tenth of traces to PostHog by default"
     }
   ],
   "landed": [
@@ -252,8 +263,12 @@
     {
       "head": "03633620865d4c2f6061e87873358750c0837c70",
       "pr": 2281
+    },
+    {
+      "head": "8aecd9fdb64cb3264e4c875923ec8ee779554c0d",
+      "pr": 2282
     }
   ],
-  "next_batch": 299,
+  "next_batch": 300,
   "version": 1
 }
