@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from api import db, model_calls
+from api import db, ledger_rollup, model_calls
 from api.routers.admin import ledger_stats
 from api.routers.admin.ledger_stats import (
     CheckTypeTotals,
@@ -35,6 +35,7 @@ from api.routers.spend import (
     VerdictTotals,
     read_verdict_breakdowns,
 )
+from api.spend.verdicts import WINDOW_ANSWERS, verdict_reach, verdict_waste, window_table
 
 _WINDOW = "created_at >= now() - make_interval(days => %(days)s)"
 # The window's answers with their calls' usage, as the page reads them.
@@ -357,8 +358,6 @@ def test_stats_and_spend_on_an_empty_table():
 
 
 def test_spend_cuts_from_the_window_table_equal_the_direct_reads(verdict_log):
-    from api.spend.verdicts import WINDOW_ANSWERS, verdict_reach, verdict_waste, window_table
-
     params = {"days": 30, "interactive": list(INTERACTIVE_CONTEXTS)}
     direct = (read_verdict_breakdowns(params), verdict_waste(params), verdict_reach(params))
     with window_table(params):
@@ -376,8 +375,6 @@ def test_spend_cuts_from_the_window_table_equal_the_direct_reads(verdict_log):
 def test_stats_and_spend_from_stored_hours_match_the_per_cut_scans(verdict_log, zone):
     """The same comparisons once api.ledger_rollup has summed the hours, so
     the pages read stored groups rather than aggregating the rows."""
-    from api import ledger_rollup
-
     while not ledger_rollup.refresh()["caught_up"]:
         pass
     assert db.query_one("SELECT count(*) AS n FROM answer_usage_hourly")["n"] > 0

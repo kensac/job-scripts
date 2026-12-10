@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
 from api import db, versioning
+from api.app import app
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -22,8 +23,6 @@ def _refuse(*_args, **_kwargs):
 
 
 def test_version_answers_without_sign_in_or_database(monkeypatch):
-    from api.app import app
-
     for name in ("query", "query_one", "execute"):
         monkeypatch.setattr(db, name, _refuse)
     monkeypatch.setattr(versioning, "RELEASE", "1.4.0")
@@ -60,8 +59,6 @@ def test_min_extension_version_is_one_this_repository_builds():
 
 
 def test_the_schema_names_the_api_version():
-    from api.app import app
-
     assert app.openapi()["info"]["version"] == str(versioning.API_VERSION)
 
 
@@ -70,8 +67,8 @@ SUNSET = SINCE + versioning.MINIMUM_NOTICE
 
 
 def _app_with_deprecated_routes() -> FastAPI:
-    app = FastAPI()
-    app.add_middleware(versioning.DeprecationHeaders)
+    deprecating = FastAPI()
+    deprecating.add_middleware(versioning.DeprecationHeaders)
     router = APIRouter()
     marks = versioning.deprecated(since=SINCE, sunset=SUNSET, replacement="/v1/new")
 
@@ -97,8 +94,8 @@ def _app_with_deprecated_routes() -> FastAPI:
 
     # Included as every router here is, so the route sits behind FastAPI's
     # included-router wrapper rather than on the app itself.
-    app.include_router(router, prefix="/v1")
-    return app
+    deprecating.include_router(router, prefix="/v1")
+    return deprecating
 
 
 # RFC 9745: a structured Date, Unix seconds, 2027-01-04T00:00:00Z. RFC 8594:
@@ -146,8 +143,6 @@ def test_a_deprecated_route_is_marked_in_the_schema():
 def test_every_replacement_the_schema_names_exists():
     """A replacement is a path in the same contract, prefix included, or a
     client migrates to a 404."""
-    from api.app import app
-
     paths = app.openapi()["paths"]
     missing = [
         f"{path} names {operation['x-replaced-by']}"

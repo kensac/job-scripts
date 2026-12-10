@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from api import applications, apply, db
+from api.apply import drafting as drafts
+from api.apply.profile import date_part
+from core.fetching.forms import posting_urls
 from tests.apply_support import ada_profile
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -107,8 +110,6 @@ def test_a_draft_never_names_a_gap_and_an_empty_draft_does_not_fill_a_form(clien
     form. The rules forbid naming a gap, and a question with no answer in the
     evidence gets an empty draft, which the form resolver treats as no draft
     at all."""
-    from api.apply import drafting as drafts
-
     assert "never write that the applicant lacks" in drafts.rules()
     # The wording is a config row, so the next change is an admin edit; the
     # contract is appended whatever the row says.
@@ -139,8 +140,6 @@ def test_a_draft_never_names_a_gap_and_an_empty_draft_does_not_fill_a_form(clien
 
 
 def test_the_form_page_maps_back_to_the_posting_on_every_host():
-    from core.fetching.forms import posting_urls
-
     assert posting_urls("https://jobs.ashbyhq.com/rogo/abc/application?utm=x") == [
         "https://jobs.ashbyhq.com/rogo/abc",
         "https://jobs.ashbyhq.com/rogo/abc/",
@@ -179,8 +178,6 @@ def test_the_form_page_maps_back_to_the_posting_on_every_host():
 
 
 def test_a_posting_named_by_its_query_maps_back_with_the_fragment_off():
-    from core.fetching.forms import posting_urls
-
     # BrassRing's posting page is the form; the board stores it with its
     # query and without the page's #fragment (the sweep's url, 2026-11-29).
     page = (
@@ -350,8 +347,6 @@ def test_education_dates_come_from_the_profiles_rows(client, user_headers):
     """Greenhouse's education date selects were left to the model, which
     filled July 2026 for a degree begun August 2022 and left the end blank
     (2026-11-29). They are the profile's education rows, by index."""
-    from api.apply.profile import date_part
-
     profile = {
         **ada_profile(),
         "education": [

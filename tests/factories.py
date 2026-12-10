@@ -26,7 +26,14 @@ from typing import Any
 
 import pytest
 
-from api import db
+from api import db, model_calls, run_configs
+from api.ai import batch_results
+from core import answer_inputs, page_fetches
+from core.batch import BatchResult
+from core.derivations import skills as skills_lib
+from core.filters import build_custom_instructions, compute_prompt_hash
+from core.store import add_ai_result
+from tests.config_support import write_config
 
 _serial = itertools.count(1)
 
@@ -87,8 +94,6 @@ def pull_every(name: str, hours: int) -> None:
     """Pull source `name` every `hours` hours: its computed interval and its
     cap both (api.pull_cadence), with the ceiling raised to a week so the
     interval is exactly `hours`."""
-    from tests.config_support import write_config
-
     write_config("ingest_ceiling_hours", 168)
     db.execute(
         "UPDATE sources SET pull_interval_hours = %s, pull_cap_hours = %s WHERE name = %s",
@@ -158,8 +163,6 @@ def make_verdict(
 ) -> None:
     """Append a verdict. Latest row per (url, check_type) wins, so calling this
     twice is how a test expresses "the verdict changed"."""
-    from core.store import add_ai_result
-
     add_ai_result(
         url,
         status,
@@ -185,9 +188,6 @@ def paid_answer(
     batch item through the ledger's writer, which the answer finds on insert
     by (batch_id, url), or a live call the answer names. Empty usage is a
     sibling answer of a call already recorded."""
-    from api import model_calls
-    from core.store import add_ai_result
-
     call = model_calls.Call(
         "verify",
         model,
@@ -218,8 +218,6 @@ def answer_pointers(url: str) -> list[dict[str, Any]]:
     """Every answer for `url` in id order, with what it points at: `rebuilt`
     is its input as core.answer_inputs rebuilds it from its fetch's resolved
     text, and `call_tokens` its call's."""
-    from core import answer_inputs, page_fetches
-
     answers = db.query(
         """
         SELECT q.id, q.check_type, q.page_fetch_id, q.model_call_id,
@@ -250,8 +248,6 @@ def make_fetch(
 ) -> int:
     """Append a page fetch, the way the fetchers do. The newest fetch with
     text is the page every reader sees."""
-    from core import page_fetches
-
     return page_fetches.record(url, status, method, content)
 
 
@@ -293,8 +289,6 @@ def make_filter(
 ) -> dict[str, Any]:
     """Returns the filter row, because tests almost always need prompt_hash -
     it is what verdicts are keyed on."""
-    from core.filters import build_custom_instructions, compute_prompt_hash
-
     name = name or _unique("filter-")
     prompt_hash = compute_prompt_hash(build_custom_instructions(prompt, on_ambiguous))
     row = db.query_one(
@@ -334,8 +328,6 @@ def make_board_row(user_id: int, job_id: int, *, status: str | None = "Saved") -
 
 def filter_config(flt: dict[str, Any]) -> int:
     """The config_id a chunk of this filter carries (api.run_configs)."""
-    from api import run_configs
-
     return run_configs.intern(
         run_configs.FILTER, {k: flt[k] for k in ("name", "prompt", "on_ambiguous", "prompt_hash")}
     )
@@ -343,8 +335,6 @@ def filter_config(flt: dict[str, Any]) -> int:
 
 def board_config(payload: dict[str, Any]) -> dict[str, Any]:
     """A board run payload with its board settings moved behind config_id."""
-    from api import run_configs
-
     keys = ("prompt", "prompt_hash", "on_ambiguous", "fail_closed", "sources", "criteria")
     settings = {k: payload[k] for k in keys if k in payload}
     rest = {k: v for k, v in payload.items() if k not in settings}
@@ -372,8 +362,6 @@ def make_requirements(
     """A job_requirements row plus its job_skills rows, written the way the
     handler writes them - canonical skill beside the raw text - so a test that
     passes here is testing the same shape production reads."""
-    from core.derivations import skills as skills_lib
-
     columns = {
         "yoe_min": None,
         "yoe_max": None,
@@ -437,9 +425,6 @@ def make_batch_result(
     """One provider result for `spec`, checkpointed for `task_id` as a
     collected batch would leave it, and returned as the handler will read it
     back (batch_results.unconsumed)."""
-    from api.ai import batch_results
-    from core.batch import BatchResult
-
     batch_id = batch_id or f"batch-{task_id}"
     # The batch row its submission would have written, with the payer the
     # submitting task names, so the checkpoint books the paid result to the
@@ -474,8 +459,6 @@ def make_batch_result(
 
 def receipt_response(task_id: int) -> dict:
     """The one receipt of `task_id`, its response resolved."""
-    from api.ai import batch_results
-
     [row] = batch_results.resolve_responses(
         db.query("SELECT * FROM batch_result_receipts WHERE task_id = %s", (task_id,))
     )

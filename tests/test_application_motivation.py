@@ -1,7 +1,10 @@
 import pytest
 
-from api import db
+from api import ai, db
 from api.apply import drafting
+from api.apply.posting_context import external_posting
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import AtsResult, Status
 from tests.apply_support import owner_config
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -33,8 +36,6 @@ def test_the_contract_survives_saved_resume_only_instructions(f):
 def test_extension_suggestions_receive_posting_and_personal_style(
     client, user_headers, f, monkeypatch
 ):
-    from api import ai
-
     job_id, _ = f.make_ready_job(
         url="https://example.test/motivation", company="Example", title="Engineer"
     )
@@ -84,10 +85,6 @@ def test_missing_company_evidence_is_explicit():
 def test_external_application_supplies_posting_without_creating_catalog_job(
     client, user_headers, monkeypatch
 ):
-    from api import ai
-    from core.fetching.ats import resolvers
-    from core.fetching.ats.common import AtsResult, Status
-
     url = "https://jobs.ashbyhq.com/ivo-inc/b31e7195-37dd-4631-8648-422cecbb3f83/application?utm_source=Otta"
     fields = [{"key": "why", "label": "Why Ivo?", "kind": "long", "options": []}]
     fill = client.post(
@@ -141,9 +138,6 @@ def test_external_application_supplies_posting_without_creating_catalog_job(
     ],
 )
 async def test_external_context_never_fetches_untrusted_targets(f, monkeypatch, url):
-    from api.apply.posting_context import external_posting
-    from core.fetching.ats import resolvers
-
     owner = f.make_user()
     row = db.query_one(
         "INSERT INTO application_fills (user_id, url, host, fields) VALUES (%s, %s, 'ashby', '[]') RETURNING id",
@@ -159,9 +153,6 @@ async def test_external_context_never_fetches_untrusted_targets(f, monkeypatch, 
 
 @pytest.mark.asyncio
 async def test_external_context_cannot_read_another_users_fill(f, monkeypatch):
-    from api.apply.posting_context import external_posting
-    from core.fetching.ats import resolvers
-
     owner, other = f.make_user(), f.make_user()
     row = db.query_one(
         "INSERT INTO application_fills (user_id, url, host, fields) VALUES (%s, %s, 'ashby', '[]') RETURNING id",

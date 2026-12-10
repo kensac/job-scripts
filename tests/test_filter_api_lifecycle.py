@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from api import db
+from api.config_keys.boards import FILTER_REJUDGE_ON_CHANGE_GROUPS
+from api.routers.filtering.run_controls import DEFERRED_MESSAGE
 from core.filters import build_custom_instructions, compute_prompt_hash
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -123,8 +125,6 @@ def test_a_filter_save_waits_for_the_sweep_unless_the_group_rejudges_on_change(
     and queues nothing; the hourly sweep judges the board. With "*" in
     filter_rejudge_on_change_groups the save queues the run as before, or
     names the budget (2026-09-09)."""
-    from api.config_keys.boards import FILTER_REJUDGE_ON_CHANGE_GROUPS
-    from api.routers.filtering.run_controls import DEFERRED_MESSAGE
 
     def gate(groups):
         write_config(FILTER_REJUDGE_ON_CHANGE_GROUPS.key, groups)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from api import db
 from api.config_keys.fetching import FETCH_RETRY_AFTER_HOURS
+from tasks.board import fetch_retry_interval
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -105,8 +106,6 @@ def test_sources_report_when_they_last_produced_a_new_posting(client, admin_head
     signal that retires a source: fulltime_ouckah has 215 successful ingests
     and has produced nothing since the reseed, reporting green every hour.
     """
-    from api import db
-
     f.make_source("productive")
     f.make_source("green-but-dead")
     f.make_job(source="productive")
@@ -199,8 +198,6 @@ def test_sources_carry_their_format_and_a_switch_flips_a_whole_category(client, 
     stops scraping and AI spend. The top level is the format read off the URL,
     the level below is a bundle; the response says what it selected and what it
     actually changed, so an already-off board is not reported as switched."""
-    from api import db
-
     for name, url in (
         ("wd_boeing", "https://boeing.wd1.myworkdayjobs.com/wday/cxs/boeing/EXTERNAL_CAREERS/jobs"),
         (
@@ -285,8 +282,6 @@ def test_the_fetch_retry_window_is_persisted_config_with_a_floor(client, admin_h
     is its default, and the route refuses the values that would defeat it
     (zero hours is the hourly hammering the key exists to stop, and a bool is
     an int to isinstance)."""
-    from tasks.board import fetch_retry_interval
-
     assert (
         client.get("/v1/admin/config", headers=admin_headers).json()["config"][
             "fetch_retry_after_hours"
@@ -315,8 +310,6 @@ def test_a_bundle_takes_a_cap_in_one_write(client, admin_headers, f):
     (api.pull_cadence), set in bulk through the same switch as the on/off
     flag. Each write also keeps the column an image from before the computed
     interval reads: the cap, or 24 with none."""
-    from api import db
-
     for name in ("ashby_a", "ashby_b", "gh_hourly"):
         f.make_source(name)
     db.execute(

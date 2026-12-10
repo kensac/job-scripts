@@ -1,7 +1,11 @@
 import pytest
 
 from api import db
-from core.batch import BatchResult
+from api.ai import batch_results
+from api.ai.batch_results import checkpoint, snapshot_specs, unconsumed
+from core.batch import BatchResult, BatchSpec
+from core.shapes import APPLICATION_TASK
+from core.store import add_ai_result
 from tasks import runtime
 from tasks.filtering import personal_runs as filters
 from tasks.runtime import batching
@@ -62,10 +66,6 @@ async def test_replaying_consumed_filter_result_does_not_duplicate_user_usage(f,
 
 
 def test_receipt_transaction_rolls_back_verdict_and_ack_together(f):
-    from api.ai import batch_results
-    from core.batch import BatchSpec
-    from core.store import add_ai_result
-
     uid = f.make_user()
     task_id = f.make_task("run_filter_batch_chunk", {"user_id": uid})
     result = f.make_batch_result(
@@ -93,8 +93,6 @@ def test_receipt_transaction_rolls_back_verdict_and_ack_together(f):
 
 
 def test_checkpoint_refuses_receipt_owned_by_another_task(f):
-    from api.ai import batch_results
-
     first = f.make_task("extract_comp", {})
     second = f.make_task("extract_comp", {"batch_ids": ["same"]})
     result = BatchResult("url", batch_id="same")
@@ -105,9 +103,6 @@ def test_checkpoint_refuses_receipt_owned_by_another_task(f):
 
 
 def test_request_snapshot_retries_and_collected_input_use_original_bytes(f):
-    from api.ai.batch_results import checkpoint, snapshot_specs, unconsumed
-    from core.batch import BatchSpec
-
     tid = f.make_task("run_filter_batch_chunk", {}, status="running")
     original = BatchSpec(
         "url", "original prompt", "original page", "Verdict", {}, context={"version": 1}
@@ -122,8 +117,6 @@ def test_request_snapshot_retries_and_collected_input_use_original_bytes(f):
 
 @pytest.mark.asyncio
 async def test_empty_terminal_collection_survives_crash_without_resubmitting(f, monkeypatch):
-    from core.shapes import APPLICATION_TASK
-
     tid = f.make_task("application_draft", {"batch_ids": ["failed-batch"]}, status="running")
 
     async def empty_terminal(ids, hook):

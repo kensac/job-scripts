@@ -9,7 +9,10 @@ import datetime
 
 import pytest
 
-from api import db, hosts, pull_budget
+from api import db, hosts, pull_budget, worker
+from api.health.queue import _detect_queue
+from core.fetching import client
+from core.fetching.boards import formats
 from tasks import ingest
 from tests.config_support import write_config
 from tests.factories import f as f
@@ -83,8 +86,6 @@ def test_a_read_keeps_to_the_gap_while_pulls_are_booked():
 
 
 def test_the_claim_skips_a_pull_this_address_has_no_time_for(f):
-    from api import worker
-
     db.execute(
         "INSERT INTO tasks (kind, payload, status) VALUES ('ingest_source', %s, 'pending')",
         (db.jsonb({"source": "wd_acme", "host": WORKDAY}),),
@@ -308,9 +309,6 @@ def test_the_cycle_takes_a_rated_hosts_boards_only_while_it_has_room():
 
 @pytest.mark.asyncio
 async def test_a_pull_takes_its_estimate_and_settles_what_it_made(monkeypatch, f):
-    from core.fetching import client
-    from core.fetching.boards import formats
-
     f.make_source("wd_acme")
     db.execute("UPDATE sources SET listings_url = %s WHERE name = 'wd_acme'", (LISTINGS,))
     task_id = db.query_one(
@@ -338,8 +336,6 @@ async def test_a_pull_takes_its_estimate_and_settles_what_it_made(monkeypatch, f
 
 
 def test_the_scheduler_queues_a_rated_host_no_faster_than_its_addresses_drain():
-    from api import worker
-
     write_config("ingest_interval_minutes", 60)
     write_config("host_requests_per_hour", {WORKDAY: 100})
     for n in range(10):
@@ -376,8 +372,6 @@ def test_the_scheduler_queues_a_rated_host_no_faster_than_its_addresses_drain():
 
 
 def test_pulls_overdue_behind_a_rate_say_so_and_name_no_hold():
-    from api.health.queue import _detect_queue
-
     write_config("ingest_overdue_hours", 6)
     db.execute(
         "INSERT INTO tasks (kind, payload, status, created_at) VALUES "

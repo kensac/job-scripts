@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from api import db
+from api import ai, db
 from tests.apply_support import ada_profile, owner_config
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -35,8 +35,6 @@ def test_the_model_fills_what_the_rules_could_not_in_one_call(client, user_heade
     """A known fact whose option wording the matcher does not recognise goes
     to the model as a hint with the options; an unknown field goes with
     them in the same call. The answer must be one of the options."""
-    from api import ai
-
     seen = {}
 
     async def fake_parse(cfg, instructions, input_text, model, timeout=120.0):
@@ -94,8 +92,6 @@ def test_a_multiselect_answer_keeps_each_offered_item(client, user_headers, monk
     """The model is told to join several picks with ' | '; each item is
     matched on its own, so one unoffered item no longer blanks the field,
     and an empty answer ticks nothing."""
-    from api import ai
-
     seen = {}
 
     async def fake_parse(cfg, instructions, input_text, model, timeout=120.0):
@@ -142,8 +138,6 @@ def test_the_admin_list_keeps_the_model_off_a_field(client, user_headers, monkey
     matched as a whole word in label or key); the call goes out without
     those fields and the reply names them, so the panel lists them as the
     person's. A list that covers every field costs no call at all."""
-    from api import ai
-
     seen = {}
 
     async def fake_parse(cfg, rules, text, schema):

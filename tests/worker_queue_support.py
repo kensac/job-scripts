@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from api import db, worker
+from api.worker import AwaitingBatch
 from tasks import runtime as tasks_runtime
 
 
@@ -90,8 +91,6 @@ async def run_batched_through_claims(task_id, coro_factory):
     is a write to a task the worker owns, so a handler that never claimed one
     is not a state the loop can reach.
     """
-    from api.worker import AwaitingBatch
-
     claim_for_test(task_id)
     try:
         await coro_factory()

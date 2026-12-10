@@ -10,6 +10,7 @@ from api import budget, db, outbound_mail
 from api.config_keys.health import HEALTH_ALERT_EMAIL_ENABLED, TASK_PROGRESS_STALL_MINUTES
 from api.fleet import WORKER_FRESH
 from api.health.evidence import _int_from
+from api.health.notifications import due_alerts
 from api.queue import RETRIES_SPENT
 
 logger = logging.getLogger(__name__)
@@ -228,8 +229,6 @@ def _requeued_forever_tasks() -> list[dict[str, Any]]:
 
 
 def _unnotified_alerts() -> list[dict[str, Any]]:
-    from api.health.notifications import due_alerts
-
     if not HEALTH_ALERT_EMAIL_ENABLED.read() or not outbound_mail.configured():
         return []
     clock = db.query_one("SELECT now() AS now")

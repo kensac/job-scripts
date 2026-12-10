@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from api import db
 from api.board import visibility
+from core.store import add_ai_result
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.factories import subscribe, user_id_for_subject
@@ -39,8 +40,6 @@ def test_the_to_apply_count_is_the_board_not_every_untouched_row(client, user_he
 
     # The closed check turns on two of them: the untouched one leaves the
     # count, the applied one stays.
-    from core.store import add_ai_result
-
     add_ai_result("https://x.test/st2", "rejected", check_type="closed")
     add_ai_result("https://x.test/st3", "rejected", check_type="closed")
     assert _counts(client, user_headers) == {"": 1, "Applied": 1}

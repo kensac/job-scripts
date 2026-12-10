@@ -4,7 +4,9 @@ import datetime
 
 import pytest
 
-from api import applications, db, stale_cache
+from api import applications, db, model_calls, stale_cache
+from api.analytics.assembly import summarize_source_spend
+from api.analytics.models import _SpendRow
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -214,8 +216,6 @@ def test_board_yield_counts_applications_per_source(client, admin_headers, f):
 
 def _verify_call(url: str, model: str, batch: str = "b-verify") -> None:
     """One paid verify request about this posting, through the ledger's writer."""
-    from api import model_calls
-
     model_calls.record(
         [
             model_calls.Call(
@@ -460,8 +460,6 @@ def test_overlap_partners_count_each_pair_of_matching_postings(client, admin_hea
 def test_spend_models_tied_on_calls_order_by_name_with_an_unnamed_model():
     """model_calls.model is nullable: a tie between a named and an unnamed
     model must order, not raise."""
-    from api.analytics.assembly import summarize_source_spend
-    from api.analytics.models import _SpendRow
 
     def row(model: str | None) -> _SpendRow:
         return _SpendRow(

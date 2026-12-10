@@ -8,6 +8,8 @@ from api import db
 from core import page_fetches
 from core.derivations import skills
 from core.derivations.requirements import CLEARANCE_LEVELS, DEGREE_LEVELS, MAX_PLAUSIBLE_YOE
+from core.store import CONTENT_LATERAL
+from tasks import rescrape
 from tasks.derivations.requirements import (
     REQUIREMENTS_INPUT_CHARS,
     RequirementsExtract,
@@ -223,8 +225,6 @@ class TestContentLateralParity:
         """comp, verify and requirements each pick "the page text for this url".
         They carried three copies of that decision and one had already drifted
         from get_content; this pins them to one answer."""
-        from core.store import CONTENT_LATERAL
-
         job_id, url = f.make_ready_job(content="RAW PAGE " * 40)
         for source, expr in (("jobs j", "j.url"), ("(SELECT %(u)s::text AS url) c", "c.url")):
             rows = page_fetches.resolve(
@@ -350,8 +350,6 @@ class TestRescrapedPages:
         """A re-scrape that changed nothing is the common case, and the id
         moving is not evidence the text did. Re-extracting on the id alone
         would re-pay for the catalog every time a refresh ran."""
-        from tasks import rescrape
-
         _, url = f.make_ready_job(content=CONTENT)
         rows = _select(10, {})
         row = next(r for r in rows if r["url"] == url)
@@ -375,8 +373,6 @@ class TestRescrapedPages:
     def test_an_unchanged_rescrape_stops_coming_back(self, f):
         """Re-stamped rather than merely skipped, or it is re-examined every
         cycle forever."""
-        from tasks import rescrape
-
         _, url = f.make_ready_job(content=CONTENT)
         rows = _select(10, {})
         row = next(r for r in rows if r["url"] == url)

@@ -22,8 +22,6 @@ def test_admin_failures_breakdown_grouped_by_worker_and_host(client, admin_heade
 
 
 def test_query_options_serves_live_vocabularies(client, admin_headers):
-    from core.store import add_ai_result
-
     db.execute(
         "INSERT INTO sources (name, listings_url) VALUES ('src-a', 'https://x') ON CONFLICT DO NOTHING"
     )
@@ -37,8 +35,6 @@ def test_query_options_serves_live_vocabularies(client, admin_headers):
 
 
 def test_queries_filter_by_source(client, admin_headers):
-    from core.store import add_ai_result
-
     db.execute(
         "INSERT INTO jobs (url, source, company, title) VALUES "
         "('https://s.test/a', 'src-x', 'A', 'T'), ('https://s.test/b', 'src-y', 'B', 'T')"

@@ -13,7 +13,7 @@ import re
 from api import db
 from core import verdict_reads
 from core.checks import POSTING_CHECK_NAMES
-from core.store import add_ai_result
+from core.store import _INSERT_COLUMNS, add_ai_result
 
 SRC = pathlib.Path(__file__).resolve().parents[1] / "src"
 
@@ -129,6 +129,4 @@ def test_verdicts_take_their_timestamp_from_the_database():
     test checks the insert columns because local clocks are too close for a
     reliable behavior assertion.
     """
-    from core.store import _INSERT_COLUMNS
-
     assert "created_at" not in _INSERT_COLUMNS

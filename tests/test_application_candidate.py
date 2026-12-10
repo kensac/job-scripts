@@ -6,10 +6,11 @@ import pytest
 
 from api import db, user_settings
 from api.apply import background, drafting
+from tasks import application as drafts
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.factories import f as f
-from tests.factories import make_user
+from tests.factories import make_user, user_id_for_subject
 from tests.resume_support import seed_text_resume
 
 PROFILE = {
@@ -135,9 +136,6 @@ def test_the_sweep_sends_each_question_its_form(client, user_headers, f, monkeyp
     not spend the same story."""
     import asyncio
     from types import SimpleNamespace
-
-    from tasks import application as drafts
-    from tests.factories import user_id_for_subject
 
     uid = user_id_for_subject("test-user")
     seed_text_resume(uid, "main", "Built a ledger.")

@@ -1,4 +1,5 @@
 from api import db
+from api.routers.job_board import NOT_APPLIED
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -172,8 +173,6 @@ def test_board_set_filters_scope_rows_total_and_ats_facets(client, user_headers,
 
 
 def test_board_legacy_statuses_alias_merges_into_canonical_echo(client, user_headers, f):
-    from api.routers.job_board import NOT_APPLIED
-
     uid = user_id_for_subject("test-user")
     jobs = [f.make_job(uploaded_by=uid) for _ in range(3)]
     for job_id, status in zip(jobs, ["applied", None, "rejected"], strict=True):

@@ -13,6 +13,8 @@ from api import db, hosts
 from api.ai import verdicts
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import AtsResult, Status
+from core.fetching.boards import formats
+from core.fetching.posting import JobPosting
 from tasks import ingest
 from tests.config_support import write_config
 from tests.factories import f as f
@@ -135,9 +137,6 @@ def test_ingest_counts_a_deferred_read_apart_from_a_failed_one(monkeypatch, f):
     """A pull caching its postings' pages behind other pulls of the host
     records them as deferred, not as failed fetches the fleet's
     worker_fetches_failing reads as a blocked address."""
-    from core.fetching.boards import formats
-    from core.fetching.posting import JobPosting
-
     asked = _asked(monkeypatch)
     f.make_source("wd_acme")
     posting = JobPosting(

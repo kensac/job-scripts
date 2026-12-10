@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import pytest
 
+from api import db, hosts
 from core.fetching import forms
+from tasks import application as drafts
 from tests.application_support import ASHBY, GREENHOUSE, LEVER, WORKABLE
 from tests.application_support import _available_owner_key as _available_owner_key
 
@@ -47,9 +49,6 @@ class TestReadingTheForm:
         """Greenhouse's form is read from boards-api.greenhouse.io, the host
         the listing pulls already pace under; keyed by the posting host the
         reads had their own row and ignored a Greenhouse backoff."""
-        from api import db, hosts
-        from tasks import application as drafts
-
         monkeypatch.setattr(forms, "_get", lambda url: GREENHOUSE)
         db.execute(
             "INSERT INTO host_budget (host, egress_group, pace_seconds, next_allowed_at) "

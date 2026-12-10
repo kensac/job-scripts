@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from api import db
+from api import ai, db
+from api.ai import verdicts
+from core import page_fetches
+from core.checks import JobClosedResponse
 from core.store import Page
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -58,9 +61,6 @@ def test_recheck_refetches_and_reports_gone_without_asking_the_model(
 ):
     """The reported bug: a recheck over cached text said 'open' for a posting
     that had since started redirecting to a careers page."""
-    from api.ai import verdicts
-    from core import page_fetches
-
     db.execute(
         "INSERT INTO jobs (url, source, company, title) VALUES "
         "('https://gone.test/jobs/1','s','HP IQ','SWE')"
@@ -106,10 +106,6 @@ def test_a_recheck_runs_on_the_chosen_model_and_that_choice_becomes_the_default(
     the one last used for that option. The choice is per check option,
     persisted on the user's prefs, and offered back with the models the
     caller may run."""
-    from api import ai
-    from api.ai import verdicts
-    from core.checks import JobClosedResponse
-
     db.execute(
         "INSERT INTO jobs (url, source, company, title) VALUES ('https://rc.test/1','s','C','T')"
     )

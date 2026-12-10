@@ -15,6 +15,8 @@ from __future__ import annotations
 import pytest
 
 from api import db
+from api.app import app
+from api.board import visibility
 from tests.auth_support import auth_headers
 
 
@@ -27,9 +29,6 @@ def client(request):
     the read itself triggers the recompute. A test that is ABOUT the timing
     opts out with the no_board_recompute marker."""
     from fastapi.testclient import TestClient
-
-    from api.app import app
-    from api.board import visibility
 
     tc = TestClient(app)
     if request.node.get_closest_marker("no_board_recompute"):

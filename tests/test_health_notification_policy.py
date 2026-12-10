@@ -4,14 +4,13 @@ import pytest
 
 from api import db, outbound_mail
 from api.health import alerts, detectors
+from api.health.notifications import select_due
 from tasks import health as health_task
 from tests.config_support import write_config
 from tests.factories import f as f
 
 
 def test_digest_catches_up_and_stall_ids_share_a_cooldown():
-    from api.health.notifications import select_due
-
     now = datetime(2026, 9, 23, 15, tzinfo=UTC)
     alert = {
         "kind": "task_progress_stalled",
@@ -34,8 +33,6 @@ def test_digest_catches_up_and_stall_ids_share_a_cooldown():
 
 
 def test_newer_stalls_cannot_postpone_an_already_due_incident():
-    from api.health.notifications import select_due
-
     now = datetime(2026, 9, 23, 15, tzinfo=UTC)
     older = {
         "id": 1,

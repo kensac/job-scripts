@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from api import db
+from api import crypto, db
+from core.filters import build_custom_instructions, compute_prompt_hash
 from tests.corpus_generator.rows import RowGenerator
 
 # --- the handful of columns whose value is a function of the corpus ---------
@@ -38,8 +39,6 @@ def specialise(table: str, rows: list[dict[str, Any]], gen: RowGenerator) -> Non
             row["url"] = f"https://corpus.invalid/{row['source']}/{i}"
             row["raw_url"] = row["url"] + "?utm_source=corpus"
     elif table == "user_filters":
-        from core.filters import build_custom_instructions, compute_prompt_hash
-
         for i, row in enumerate(rows):
             row["name"] = f"corpus filter {i}"
             # Distinct per filter, so distinct prompt_hashes: two enabled
@@ -78,8 +77,6 @@ def specialise(table: str, rows: list[dict[str, Any]], gen: RowGenerator) -> Non
             row["subject"] = f"Your application to Company {i % 97}"
             row["to_emails"] = [f"user{row['user_id']}@corpus.invalid"]
     elif table == "user_oauth_tokens":
-        from api import crypto
-
         for row in rows:
             # Real ciphertext under the suite's own key, so the paths that
             # decrypt a token are exercised rather than mocked. This answers
@@ -90,8 +87,6 @@ def specialise(table: str, rows: list[dict[str, Any]], gen: RowGenerator) -> Non
             row["provider"] = "google"
             row["account_email"] = f"user{row['user_id']}@corpus.invalid"
     elif table == "user_settings":
-        from api import crypto
-
         for row in rows:
             row["api_key_enc"] = crypto.encrypt("corpus-api-key")
             row["digest_token"] = f"corpus-digest-{row['user_id']}"

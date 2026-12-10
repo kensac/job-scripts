@@ -6,7 +6,9 @@ import logging
 
 import pytest
 
+import api.app  # noqa: F401  (the api guards its access log on import)
 from api import telemetry, worker
+from api.metrics import TELEMETRY_EXPORTS
 from tasks import runtime
 
 
@@ -120,8 +122,6 @@ def test_a_shipped_log_record_is_scrubbed_and_the_exporter_never_ships_its_own()
 def test_every_export_attempt_is_counted_by_outcome():
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-    from api.metrics import TELEMETRY_EXPORTS
-
     ok = TELEMETRY_EXPORTS.labels("traces", "ok")
     before = ok._value.get()
     exporter = telemetry._counted(InMemorySpanExporter(), "traces")
@@ -225,8 +225,6 @@ def test_a_stream_ticket_never_reaches_an_access_line():
     """A stream ticket opens a person's live feed until it expires, and it
     travels in the URL, so the request log names the request without it:
     on stdout and in what ships alike. The api guards its log on import."""
-    import api.app  # noqa: F401
-
     telemetry.guard_access_log()
     access = logging.getLogger("uvicorn.access")
     assert sum(isinstance(f, telemetry.AccessCredentials) for f in access.filters) == 1

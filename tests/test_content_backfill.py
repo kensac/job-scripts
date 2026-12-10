@@ -6,13 +6,12 @@ import logging
 
 import pytest
 
+from tasks import content
 from tests.factories import f as f
 
 
 @pytest.mark.asyncio
 async def test_a_fetch_that_raises_is_logged_with_its_traceback(monkeypatch, f, caplog):
-    from tasks import content
-
     source = f.make_source("bf-src")
     f.subscribe(f.make_user(), source)
     f.make_job(url="https://b.test/bf-raises", source=source)

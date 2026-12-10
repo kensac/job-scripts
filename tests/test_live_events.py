@@ -10,8 +10,10 @@ from typing import Any
 import pytest
 import pytest_asyncio
 
-from api import db, events, live_events, queue
+from api import db, events, live_events, queue, stream_tickets
+from api.app import app
 from api.live_events import ADMIN, Hub, Listener, user_scope
+from api.routers import live
 from core import pool
 from tests.auth_support import auth_headers
 from tests.client_support import client as client
@@ -287,7 +289,6 @@ async def _get(
     """GET a feed through the whole application, as the server would run
     it, and leave once `ready` and the given number of events arrived."""
     path, _, query = path.partition("?")
-    from api.app import app
 
     started: dict[str, Any] = {}
     body = ""
@@ -416,8 +417,6 @@ async def test_a_stream_past_the_limit_is_refused_with_a_retry(monkeypatch):
 
 
 def test_a_ticket_grants_its_person_and_feed_until_it_expires():
-    from api import stream_tickets
-
     ticket, expires_at = stream_tickets.mint(7, "own", admin=False, now=1000)
     assert expires_at.timestamp() == 1000 + stream_tickets.LIFETIME_SECONDS
     granted = stream_tickets.redeem(ticket, now=1000 + stream_tickets.LIFETIME_SECONDS - 1)
@@ -431,8 +430,6 @@ def test_a_ticket_grants_its_person_and_feed_until_it_expires():
 
 def test_a_tampered_or_foreign_ticket_grants_nothing(monkeypatch):
     import base64
-
-    from api import stream_tickets
 
     ticket, _ = stream_tickets.mint(7, "own", admin=False)
     body, _, signature = ticket.partition(".")
@@ -473,8 +470,6 @@ def test_a_ticket_is_minted_only_for_a_feed_the_caller_may_read(client):
 
 @pytest.mark.asyncio
 async def test_a_ticket_opens_its_own_feed_and_nothing_else(monkeypatch):
-    from api import stream_tickets
-
     opened: list[tuple[str, str | None]] = []
 
     class Watched(Hub):
@@ -504,9 +499,6 @@ async def test_a_ticket_opens_its_own_feed_and_nothing_else(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_only_the_listed_origins_may_read_the_ticket_stream(monkeypatch):
-    from api import stream_tickets
-    from api.routers import live
-
     monkeypatch.setattr(live, "STREAM_ORIGINS", frozenset({"https://allowed.example"}))
     ticket, _ = stream_tickets.mint(make_user(), "own", admin=False)
     url = f"/v1/stream?ticket={ticket}"

@@ -13,10 +13,13 @@ import datetime
 
 import pytest
 
-from api import db
+from api import budget, db
 from api.mail import store as mail_store
 from api.mail.store import ImportedMessage
+from core.batch import BatchSpec
+from tasks import runtime
 from tasks.mail.classification import handler as mail_classify
+from tasks.runtime import batching
 from tests import mail_log
 from tests.factories import f as f
 from tests.factories import finished
@@ -148,9 +151,6 @@ class TestTheSpendCapDoesNotStrandPaidWork:
     async def test_collection_is_not_refused_when_over_budget(self, monkeypatch, f):
         """The cap stops NEW spend. Refusing a resume would discard a batch
         the provider has already been paid for."""
-        from api import budget
-        from tasks import runtime
-
         tid = _task([], batch_ids=["batch_paid_for"])
 
         def refuse(projected_usd=None):
@@ -168,11 +168,6 @@ class TestTheSpendCapDoesNotStrandPaidWork:
 
     @pytest.mark.asyncio
     async def test_a_fresh_submission_is_still_refused_when_over_budget(self, monkeypatch, f):
-        from api import budget
-        from core.batch import BatchSpec
-        from tasks import runtime
-        from tasks.runtime import batching
-
         tid = _task([])
 
         def refuse(projected_usd=None):

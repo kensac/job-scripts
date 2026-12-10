@@ -6,7 +6,9 @@ import pytest
 
 from api import db
 from api.mail import store as mail_store
+from api.worker import AwaitingBatch
 from core.mail.importer import ImportedMessage
+from core.routing import resolve
 from tasks.mail.classification import handler as mail_classify
 from tests import mail_log
 from tests.factories import f as f
@@ -157,8 +159,6 @@ async def test_a_sweep_does_not_reselect_what_another_sweep_is_already_paying_fo
     submitted them again: three tasks an hour apart, each carrying an identical
     1,156 requests, all in flight at once. The cost is not queue depth - it is
     paying repeatedly for one answer."""
-    from api.worker import AwaitingBatch
-
     for i in range(3):
         store_one_message(f, mid=f"<inflight{i}@x>")
 
@@ -181,8 +181,6 @@ async def test_a_sweep_does_not_reselect_what_another_sweep_is_already_paying_fo
     second_claim: list[int] = []
 
     async def second_capture(task_id, shape, specs):
-        from core.routing import resolve
-
         second_claim.extend(int(s.custom_id) for s in specs)
         return [], resolve(shape)
 

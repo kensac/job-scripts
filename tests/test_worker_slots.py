@@ -18,6 +18,7 @@ import pytest
 
 from api import db, worker
 from tasks.runtime import lifecycle
+from tasks.runtime.limits import available_memory_mb
 from tests.factories import f as f
 
 KIND = "slots_probe"
@@ -197,8 +198,6 @@ def test_a_task_failing_on_exhaustion_halves_the_limit(monkeypatch, slots, f):
 
 
 def test_available_memory_is_the_tighter_of_cgroup_and_host(tmp_path: Path):
-    from tasks.runtime.limits import available_memory_mb
-
     proc, cg = tmp_path / "proc", tmp_path / "cg"
     proc.mkdir()
     cg.mkdir()

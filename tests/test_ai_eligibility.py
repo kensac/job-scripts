@@ -12,6 +12,7 @@ import pytest
 
 from api import db
 from core.store import AI_ELIGIBLE_JOB, SUBSCRIBED_SOURCE
+from tasks.derivations.requirements import _select
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories import f as f
@@ -87,8 +88,6 @@ def test_requirements_sweep_skips_unreachable_postings(population, f):
     Both postings have cached content, both are verified open, and neither
     has a stored answer, so the only thing that can separate them is the gate.
     """
-    from tasks.derivations.requirements import _select
-
     urls = {}
     for key in ("subscribed", "unsubscribed"):
         row = db.query_one("SELECT url FROM jobs WHERE id = %s", (population[key],))

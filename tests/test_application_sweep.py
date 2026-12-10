@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import db
+from api import db, hosts, worker
 from api.board import visibility
 from api.worker_lifecycle import scheduling
 from core.fetching import forms
@@ -145,8 +145,6 @@ async def test_the_sweep_needs_a_resume_and_respects_the_switch(
 async def test_a_busy_host_is_skipped_this_cycle_not_waited_on(
     client, user_headers, f, monkeypatch
 ):
-    from api import hosts
-
     uid = user_id_for_subject("test-user")
     _job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/13")
     create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
@@ -178,8 +176,6 @@ class _MidCycle(datetime.datetime):
 def test_the_cycle_queues_a_sweep_for_each_person_with_a_resume(
     client, user_headers, f, monkeypatch
 ):
-    from api import worker
-
     monkeypatch.setattr(
         scheduling, "datetime", SimpleNamespace(datetime=_MidCycle, UTC=datetime.UTC)
     )

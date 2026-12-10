@@ -5,6 +5,8 @@ and dashboard tiles."""
 from __future__ import annotations
 
 from api import db
+from api.routers.admin.posting_inspection import _POSTING_SORTS
+from api.routers.admin.query_ledger import _QUERY_SORT_COLUMNS
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -117,9 +119,6 @@ def test_sort_keys_the_frontend_depends_on_still_exist():
     If you are removing a key on purpose: update this list and tell whoever
     owns app/job-scripts, because a column needs to change with it.
     """
-    from api.routers.admin.posting_inspection import _POSTING_SORTS
-    from api.routers.admin.query_ledger import _QUERY_SORT_COLUMNS
-
     # /admin/jobs - the catalog table's columns.
     assert {"company", "failed", "total_tokens", "last_seen"} <= set(_POSTING_SORTS)
     # /admin/queries - the responses table's columns.

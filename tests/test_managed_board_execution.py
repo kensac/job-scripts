@@ -5,11 +5,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import db, managed_boards, run_configs
+from api import budget, db, managed_boards, run_configs
 from core import pricing
 from core.filters import compute_filter_hash
 from core.store import add_ai_result
 from tasks import managed_boards as managed_task
+from tasks.registry import HANDLERS
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories import board_config, user_id_for_subject
@@ -18,8 +19,6 @@ from tests.managed_board_support import allow_managed_board_runs, bootstrapped_b
 
 
 def test_worker_registry_declares_managed_board_handler():
-    from tasks.registry import HANDLERS
-
     assert HANDLERS["run_managed_board"] is managed_task.handle_run_managed_board
     assert HANDLERS["run_managed_board_batch"] is managed_task.handle_run_managed_board_batch
 
@@ -97,8 +96,6 @@ def test_sponsor_budget_reserves_across_managed_boards(client, admin_headers, f,
     boards = bootstrapped_board_and_job(client, admin_headers, f)[0]
     first = client.post(f"/v1/admin/managed-boards/{boards['id']}/run", headers=admin_headers)
     assert first.status_code == 200
-
-    from api import budget
 
     monkeypatch.setattr(
         budget, "owner_budget", lambda groups: (True, first.json()["reserved_tokens"])
@@ -322,8 +319,6 @@ def test_admission_overlap_includes_legacy_task_kind(client, admin_headers, f, m
 async def test_sponsor_filter_reuse_projects_only_exact_machine_results_without_calls(
     client, admin_headers, f, monkeypatch
 ):
-    from api import budget
-
     source = f.make_source("personal-source")
     other_source = f.make_source("person-only-source")
     sponsor = user_id_for_subject("test-admin")

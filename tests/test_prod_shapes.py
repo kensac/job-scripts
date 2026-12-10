@@ -10,6 +10,8 @@ from __future__ import annotations
 import pytest
 
 from api import db
+from api.board import criteria
+from api.board.visibility import FULL
 from tests.corpus import built_corpus as built_corpus
 
 
@@ -34,9 +36,6 @@ def test_the_catalog_is_big_enough_to_assert_anything_over():
 def test_visibility_predicate_runs_against_real_volume():
     """Not a correctness assertion - a smoke test that the board query still
     executes over the real catalog, which is 100x the size of any fixture."""
-    from api.board import criteria
-    from api.board.visibility import FULL
-
     user = db.query_one("SELECT id FROM users ORDER BY id LIMIT 1")
     assert user is not None, "the corpus holds five users"
     settings = db.query_one("SELECT * FROM user_settings WHERE user_id = %s", (user["id"],))

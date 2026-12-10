@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from api import db
+from api.ai.verdicts import Verdict, record_ai_verdict
 from core.batch import BatchSpec
 from tasks import verify
 from tasks.verification import new_postings
@@ -58,8 +59,6 @@ async def test_joint_verification_allocates_cost_once_and_survives_replay(f, mon
 
 
 def test_missing_usage_is_not_a_shared_call(f):
-    from api.ai.verdicts import Verdict, record_ai_verdict
-
     query = record_ai_verdict(
         Verdict(
             url="https://example.test/no-receipt",

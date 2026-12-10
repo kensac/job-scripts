@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import db
+from api import db, model_choice
 from core.fetching import forms
 from tasks import application as drafts
 from tests.application_support import GREENHOUSE, board_job_for, use_owner_config
@@ -133,8 +133,6 @@ class TestDrafting:
     async def test_a_persons_own_key_runs_live_one_question_at_a_time(
         self, client, user_headers, f, monkeypatch
     ):
-        from api import model_choice
-
         uid = user_id_for_subject("test-user")
         job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/2")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)

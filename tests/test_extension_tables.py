@@ -7,6 +7,7 @@ from __future__ import annotations
 import base64
 
 import pytest
+from tools.publish_tables import TABLES, tables
 
 from api import db
 from api.apply import tables as extension_tables
@@ -141,8 +142,6 @@ def test_the_retired_recipe_route_sends_extensions_to_their_bundled_table(client
 
 
 def test_every_bundled_table_is_publishable():
-    from tools.publish_tables import TABLES, tables
-
     bundled = tables()
     assert bundled, "an empty package must not make the check vacuously pass"
     assert len(bundled) == len(list(TABLES.glob("*.json")))

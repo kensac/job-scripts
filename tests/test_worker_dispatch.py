@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from api import ai, db, fetching, worker
+from api import ai, db, fetching, source_selection, worker
 from api.config_keys.fleet import TASK_MAX_ATTEMPTS
 from core import page_fetches
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import UNSUPPORTED
 from core.store import add_ai_result
 from tasks import content as tasks_content
 from tasks import runtime as tasks_runtime
@@ -164,10 +166,7 @@ async def test_chunked_run_all_filters_lifecycle(set_config, monkeypatch, user_h
 
 
 def test_worker_status_report_persists_current_claim_ids(monkeypatch):
-    from api import worker
-
     worker._report_worker_status()
-    from api import db
 
     row = db.query_one("SELECT * FROM worker_status WHERE name = %s", (worker.WORKER_NAME,))
     assert row is not None and row["current_task_id"] is None
@@ -217,10 +216,6 @@ async def test_non_transient_error_still_fails_immediately(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_content_backfill_caches_pages_and_skips_covered_jobs(monkeypatch):
-    from core.fetching.ats import resolvers
-    from core.fetching.ats.common import UNSUPPORTED
-    from core.store import add_ai_result
-
     db.execute(
         "INSERT INTO sources (name, listings_url) VALUES ('bf', 'https://x') ON CONFLICT DO NOTHING"
     )
@@ -266,10 +261,6 @@ async def test_content_backfill_reaches_a_published_boards_only_source(monkeypat
     """A source only a published board reads has no subscriber; its postings
     the board would verify still need page text. The ones its title gate skips
     and an unpublished board's do not."""
-    from api import source_selection
-    from core.fetching.ats import resolvers
-    from core.fetching.ats.common import UNSUPPORTED
-
     db.execute("INSERT INTO sources (name, listings_url) VALUES ('mbonly', 'https://mb')")
     db.execute("INSERT INTO users (sub, email) VALUES ('mb-sponsor', 'm@b.com')")
     board = db.query_one(
@@ -310,8 +301,6 @@ async def test_content_backfill_reaches_a_published_boards_only_source(monkeypat
 
 def test_worker_startup_seeds_alert_metrics_from_database():
     from prometheus_client import generate_latest
-
-    from api import worker
 
     db.execute(
         "INSERT INTO health_alerts (kind, subject, severity, message, first_seen, "

@@ -10,8 +10,13 @@ from __future__ import annotations
 
 import pytest
 
-from api import db
-from core.shapes import REQUIREMENTS_MODEL, SHAPES
+from api import db, task_config
+from api.routers import task_models
+from api.task_config import configured_model
+from core.routing import candidates_for
+from core.shapes import REQUIREMENTS_MODEL, REQUIREMENTS_TASK, SHAPES
+from tasks import runtime
+from tasks.runtime import batching
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -188,8 +193,6 @@ class TestEvidenceCannotBeOrphaned:
         """Evidence hangs off a candidate, so a finding about a model that is
         never offered would silently vanish - and it is the warnings that go
         missing, not the reassurances."""
-        from core.routing import candidates_for
-
         for purpose, shape in SHAPES.items():
             shown = {c.model for c in candidates_for(shape)}
             for e in shape.evidence:
@@ -272,8 +275,6 @@ class TestTakesEffect:
         """run_batched resolves per run, so a change lands on the next sweep.
         A batch already submitted finishes on the model that submitted it -
         the request is with the provider and cannot be recalled."""
-        from api.task_config import configured_model
-
         assert configured_model("requirements") is None
         _put(client, admin_headers, "requirements", model="gpt-5-nano")
         assert configured_model("requirements") == "gpt-5-nano"
@@ -285,10 +286,6 @@ class TestTakesEffect:
         """Under an override the batch carried the sanctioned candidate's
         effort: luna's "none" went to nano and 21,525 lines died on a 400 on
         2026-09-04, then 112 more on 2026-09-05."""
-        from core.shapes import REQUIREMENTS_TASK
-        from tasks import runtime
-        from tasks.runtime import batching
-
         sent = {}
 
         async def fake_submit(task_id, specs, model, effort, max_tokens, hook, **_kwargs):
@@ -304,8 +301,6 @@ class TestTakesEffect:
         assert sent["model"] == "gpt-5.6-luna" and sent["effort"] == "none"
 
     def test_an_unreadable_override_falls_back_rather_than_stopping_a_sweep(self, monkeypatch):
-        from api import db, task_config
-
         def boom(*a, **k):
             raise RuntimeError("database is having a moment")
 
@@ -314,8 +309,6 @@ class TestTakesEffect:
 
 
 def test_the_list_reads_model_health_once(client, admin_headers, monkeypatch):
-    from api.routers import task_models
-
     calls = []
     read = task_models._model_health
 

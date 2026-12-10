@@ -14,10 +14,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import db
+from api import db, fetching, hosts
 from api.ai import verdicts
 from api.health import detectors
-from core import batch, page_fetches
+from core import batch, page_fetches, store
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import UNSUPPORTED, AtsResult, Status
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.config_support import write_config
@@ -176,10 +178,6 @@ def test_a_paced_host_defers_once_its_hour_is_used(client, admin_headers):
 
 @pytest.mark.asyncio
 async def test_a_deferred_fetch_writes_nothing_so_the_next_cycle_retries(monkeypatch):
-    from api import fetching
-    from core.fetching.ats import resolvers
-    from core.fetching.ats.common import UNSUPPORTED
-
     write_config("fetch_host_limits", {"slow.example.com": 1})
     page_fetches.record("https://slow.example.com/1", "passed", "scraped")
     fetched: list[str] = []
@@ -243,8 +241,6 @@ async def test_a_hashed_line_answers_the_request_it_was_sent_for():
 
 @pytest.mark.asyncio
 async def test_a_later_collection_maps_a_hashed_line_through_the_frozen_requests(monkeypatch):
-    from core import store
-
     wire = batch._build_line(batch.BatchSpec(LONG_URL), "m", "low", 10)["custom_id"]
     monkeypatch.setattr(store, "submitted_custom_ids", lambda batch_id: ["u1", LONG_URL])
     fake = SimpleNamespace(
@@ -259,10 +255,6 @@ async def test_a_later_collection_maps_a_hashed_line_through_the_frozen_requests
 async def test_a_refused_posting_read_backs_the_host_off_instead_of_scraping(monkeypatch):
     """On 2026-11-21 Workday answered posting reads 429 from every fleet
     address, and each refusal went on to the browser against the same host."""
-    from api import fetching, hosts
-    from core.fetching.ats import resolvers
-    from core.fetching.ats.common import AtsResult, Status
-
     write_config("ingest_host_pace_seconds", {"myworkdayjobs.com": 2})
     fetched: list[str] = []
 

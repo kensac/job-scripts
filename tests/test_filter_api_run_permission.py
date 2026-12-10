@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from api import db
+from api import budget, db
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -12,8 +12,6 @@ def test_a_flagged_task_goes_past_the_cap_for_one_run_only(monkeypatch, user_hea
     """The shared weekly cap is a group setting; a task carrying ignore_budget
     goes past it for that run alone, the spend still recorded, and the cap
     never moves."""
-    from api import budget
-
     client.get("/v1/user/settings", headers=user_headers)
     uid = user_id_for_subject("test-user")
 

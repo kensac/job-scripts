@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from api import db
+from api.board import visibility
 from core import catalog
-from core.store import add_ai_result
+from core.store import AI_ELIGIBLE_JOB, add_ai_result
 from tasks import board as tasks_board
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -195,8 +196,6 @@ def test_the_working_set_is_scope_and_not_what_a_person_sees(user_headers):
     on 2026-09-10: deleting the row was said to remove the posting from the
     board, and it does not.
     """
-    from api.board import visibility
-
     user_id = user_id_for_subject("test-user")
     job_id = _make_passing_job(user_id, "https://scope.test/1")
 
@@ -221,8 +220,6 @@ def test_the_working_set_is_scope_and_not_what_a_person_sees(user_headers):
 def test_a_board_row_is_what_keeps_a_posting_worth_checking(user_headers):
     """The other half: the row is scope. A posting whose source nobody
     subscribes to stays AI-eligible while somebody keeps it."""
-    from core.store import AI_ELIGIBLE_JOB
-
     user_id = user_id_for_subject("test-user")
     job_id = _make_passing_job(user_id, "https://scope.test/2", source="unsubscribed-src")
     db.execute(

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from api import db, model_choice
+from core import store
 from core.filters import build_custom_input
 from core.store import Page
 from tasks.filtering import personal_runs as filters
@@ -190,8 +191,6 @@ async def test_interactive_child_keeps_live_execution(setup, f, monkeypatch):
 
 
 def test_bulk_content_preserves_single_url_raw_content_semantics(f):
-    from core import store
-
     urls = [f"https://content.test/{i}" for i in range(5)]
     f.make_fetch(urls[0], content="old raw")
     f.make_fetch(urls[1], content="raw first")

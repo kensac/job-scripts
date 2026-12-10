@@ -5,12 +5,11 @@ from decimal import Decimal
 import pytest
 
 from api import model_choice
-from core import pricing, providers
+from api.routers.users_routes.model_catalog import _catalog
+from core import batch, pricing, providers
 
 
 def test_catalog_distinguishes_vendor_batch_from_application_transport():
-    from api.routers.users_routes.model_catalog import _catalog
-
     anthropic = {m["model"]: m for m in _catalog("anthropic")}
     opus = anthropic["claude-opus-5"]
     assert opus["vendor_batch_supported"] is True
@@ -25,8 +24,6 @@ def test_catalog_distinguishes_vendor_batch_from_application_transport():
 
 @pytest.mark.asyncio
 async def test_unsupported_batch_never_uses_openai_credentials(monkeypatch):
-    from core import batch
-
     def wrong_provider_client():
         pytest.fail("a non-OpenAI model reached the OpenAI batch client")
 

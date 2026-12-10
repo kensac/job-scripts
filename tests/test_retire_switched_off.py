@@ -11,6 +11,8 @@ import asyncio
 
 from api import db, worker
 from core import catalog
+from core.catalog import observations
+from core.pool import pool
 from tasks import ingest
 from tests.factories import f as f
 
@@ -77,8 +79,6 @@ def test_the_task_reconciles_and_the_scheduler_queues_it_every_cycle(f):
 def test_a_row_an_ingest_holds_is_skipped_and_stored_next_cycle(f):
     """It runs beside every ingest. Waiting on a held row is how two writers
     deadlock; skipping it costs one cycle."""
-    from core.pool import pool
-
     f.make_source("off", active=False)
     held = f.make_job(source="off", url="https://jobs.test/held")
     free = f.make_job(source="off", url="https://jobs.test/free")
@@ -95,8 +95,6 @@ def test_a_row_an_ingest_holds_is_skipped_and_stored_next_cycle(f):
 def test_every_stale_row_is_written_across_batches_and_sparse_ids(f, monkeypatch):
     """The rows are found by one read and written in batches; a short batch
     and ids far apart make every slice and the last partial one count."""
-    from core.catalog import observations
-
     monkeypatch.setattr(observations, "_ROWS_PER_TRANSACTION", 2)
     f.make_source("off", active=False)
     jobs = [f.make_job(source="off") for _ in range(5)]

@@ -54,7 +54,13 @@ if os.environ.get("TEST_DATABASE_URL"):
 else:
     os.environ["DATABASE_URL"] = database_bootstrap.start_scratch_postgres()
 
-from api import db, schema  # noqa: E402  (import only after DATABASE_URL is set)
+# Imported only once DATABASE_URL is set.
+import core.fetching.scrape  # noqa: E402
+import core.payloads.objects  # noqa: E402
+import core.payloads.stores  # noqa: E402
+from api import db, schema, stale_cache  # noqa: E402
+from api.worker_lifecycle import capabilities  # noqa: E402
+from core import needs  # noqa: E402
 
 # One pytest process per database, enforced rather than assumed.
 #
@@ -204,11 +210,6 @@ def _payload_storage(monkeypatch, tmp_path):
     store behind the real configuration path, and never a configured real
     bucket. A test of storage itself passes its own store or replaces this
     one (tests.payload_store_support)."""
-    import os
-
-    import core.payloads.objects
-    import core.payloads.stores
-
     core.payloads.stores.forget_moves()
     for name in [n for n in os.environ if n.startswith("JOBTRACKER_S3_")]:
         monkeypatch.delenv(name)
@@ -223,9 +224,6 @@ def _one_machine_with_every_secret(monkeypatch):
     """Each test's worker holds every secret, as one machine does, and a task
     that reads a secret its kind does not declare fails the test that runs
     it (core.needs). A test of a worker without a secret sets its own."""
-    from api.worker_lifecycle import capabilities
-    from core import needs
-
     monkeypatch.setattr(capabilities, "_held", frozenset(needs.Need))
     monkeypatch.setattr(capabilities, "_cache", None)
     monkeypatch.setattr(needs, "strict", True)
@@ -235,8 +233,6 @@ def _one_machine_with_every_secret(monkeypatch):
 def _cold_stale_caches():
     """Admin totals are cached per process (api.stale_cache); each test reads
     its own rows, not the previous test's totals."""
-    from api import stale_cache
-
     stale_cache.clear_all()
 
 
@@ -248,7 +244,6 @@ def _no_browser(monkeypatch):
     that need this tier replace the stub explicitly. Raising identifies an
     accidental call instead of returning empty content.
     """
-    import core.fetching.scrape
 
     def refuse(url):
         raise RuntimeError(f"tests do not launch a browser (asked for {url})")

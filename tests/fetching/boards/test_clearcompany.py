@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 
 from core.fetching import client
+from core.fetching.boards import clearcompany
 from core.fetching.boards.clearcompany import (
     clearcompany_board_of,
     clearcompany_board_on_page,
@@ -101,8 +102,6 @@ def test_clearcompany_reads_a_site_with_its_text(monkeypatch):
 
 
 def test_clearcompany_pages_until_the_count(monkeypatch):
-    from core.fetching.boards import clearcompany
-
     monkeypatch.setattr(clearcompany, "_CLEARCOMPANY_PAGE", 2)
     asked = _serve(monkeypatch, _reply([_SALES, _RECRUITER], 3), _reply([_TECHNICIAN], 3, 1))
     assert len(read_clearcompany(_URL, "Musco")) == 3
@@ -110,8 +109,6 @@ def test_clearcompany_pages_until_the_count(monkeypatch):
 
 
 def test_clearcompany_page_short_of_the_count_is_partial(monkeypatch):
-    from core.fetching.boards import clearcompany
-
     monkeypatch.setattr(clearcompany, "_CLEARCOMPANY_PAGE", 2)
     _serve(monkeypatch, _reply([_SALES], 3))
     with pytest.raises(PartialPull) as pulled:

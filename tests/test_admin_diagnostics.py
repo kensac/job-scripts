@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 
 from api import app as app_module
+from api.routers.filtering import presets
 
 DIAGNOSTICS = {
     "/v1/admin/data-flow",
@@ -53,7 +54,6 @@ def _start(monkeypatch) -> list[bool]:
     monkeypatch.setattr(app_module.metrics, "serve", lambda: None)
     monkeypatch.setattr(app_module.telemetry, "init", lambda *args, **kwargs: None)
     monkeypatch.setattr(app_module.telemetry, "shutdown", lambda: None)
-    from api.routers.filtering import presets
 
     monkeypatch.setattr(presets, "warm_coverage", lambda: warmed.append(False))
 

@@ -16,9 +16,11 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
+from api import model_calls
 from core import batch, pricing
 from core.batch import gemini_batches
 from core.batch.specs import wire_id
+from core.fallback import ProviderExhausted, exhaustion_reason
 
 URL = "https://boards.greenhouse.io/acme/jobs/1234567?" + "gh_src=" + "x" * 600
 MODEL = "gemini-3.5-flash-lite"
@@ -223,8 +225,6 @@ async def test_thinking_is_billed_as_output_and_cache_reads_at_the_cached_rate(v
     assert usage["input_tokens_details"] == {"cached_tokens": 1200, "cache_write_tokens": 0}
     assert usage["output_tokens_details"] == {"reasoning_tokens": 300}
 
-    from api import model_calls
-
     normalized = model_calls.batch_usage(usage)
     assert normalized["reasoning_tokens"] == 300
     cost = pricing.estimate_cost_usd(
@@ -274,8 +274,6 @@ def test_an_unset_effort_takes_the_datasheet_default_not_the_vendors():
 
 
 def test_a_refused_call_keeps_the_body_for_exhaustion_matching():
-    from core.fallback import exhaustion_reason
-
     body = (
         '{"error": {"code": 402, "message": "Your Prepay credit balance is depleted.", '
         '"status": "PAYMENT_REQUIRED"}}'
@@ -287,8 +285,6 @@ def test_a_refused_call_keeps_the_body_for_exhaustion_matching():
 
 @pytest.mark.asyncio
 async def test_a_refused_submission_is_reported_as_exhaustion(monkeypatch):
-    from core.fallback import ProviderExhausted
-
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             402,

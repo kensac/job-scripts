@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from api import model_choice
 from tasks import application as drafts
 
 
@@ -156,8 +157,6 @@ def board_job_for(f, user_id: int, url: str) -> int:
 
 def use_owner_config(monkeypatch):
     """Make drafting load an owner-key OpenAI configuration."""
-    from api import model_choice
-
     cfg = model_choice.AIConfig(
         provider="openai", api_key="k", key_source="owner", model="gpt-5.6-luna"
     )

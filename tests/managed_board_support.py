@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from api import db
+from api import budget, db
 
 
 def allow_managed_board_runs(monkeypatch) -> None:
     """Give run admission a server key, a budget and the board's model, so a
     test of what a run does is not refused before it starts."""
-    from api import budget
-
     monkeypatch.setattr("core.routing.server_key", lambda provider: "test-server-key")
     monkeypatch.setattr(budget, "owner_budget", lambda groups: (True, 1_000_000))
     monkeypatch.setattr(budget, "owner_allowed_models", lambda groups: ["gpt-6-luna"])

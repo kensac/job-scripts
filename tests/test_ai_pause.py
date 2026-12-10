@@ -7,7 +7,8 @@ import datetime
 
 import pytest
 
-from api import ai, ai_pause, db, model_choice
+from api import ai, ai_pause, db, model_choice, worker
+from tasks.runtime import batching
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.factories import f as f
@@ -44,8 +45,6 @@ async def test_a_live_call_is_refused_before_the_provider(set_config, monkeypatc
 
 @pytest.mark.asyncio
 async def test_a_batch_is_not_submitted_but_paid_work_is_still_collected(set_config, monkeypatch):
-    from tasks.runtime import batching
-
     set_config("ai_paused", True)
 
     async def submit(*_args, **_kwargs):
@@ -72,8 +71,6 @@ def test_an_ai_route_says_it_is_paused(client, user_headers, set_config):
 
 
 def test_the_schedule_enqueues_no_ai_work_while_paused(set_config):
-    from api import worker
-
     set_config("ai_paused", True)
     worker.schedule_ingest_cycle()
     kinds = {r["kind"] for r in db.query("SELECT DISTINCT kind FROM tasks")}

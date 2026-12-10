@@ -5,7 +5,9 @@ from __future__ import annotations
 import datetime
 
 from api import db
+from api.ai import batch_results
 from api.mail import store as mail_store
+from core.batch import BatchResult
 from core.mail.importer import ImportedMessage
 from core.routing import resolve
 from tasks.mail.classification import handler as mail_classify
@@ -53,9 +55,6 @@ async def run_classify_mail(monkeypatch, payload, results):
     checkpointed as the batch's answers, as a collected batch would be."""
 
     async def fake(task_id, shape, specs):
-        from api.ai import batch_results
-        from core.batch import BatchResult
-
         chosen = resolve(shape)
         batch_results.snapshot_specs(task_id, specs)
         batch_results.checkpoint(

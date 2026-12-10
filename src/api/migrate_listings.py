@@ -27,6 +27,7 @@ def main() -> int:
     )
     from psycopg import Error
 
+    # Deferred: each of these loads core.pool, which connects on import with the PGOPTIONS above.
     from core.payloads.listings import migrate
     from core.payloads.objects import PayloadUnavailable
     from core.pool import pool

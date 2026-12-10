@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from api import stale_cache
 from api.routers.admin import ledger_stats
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -38,8 +39,6 @@ def test_stats_are_served_from_cache_within_the_window(client, admin_headers, mo
 
 
 def test_a_stale_cache_is_served_while_one_thread_recomputes(client, admin_headers, monkeypatch):
-    from api import stale_cache
-
     first = ledger_stats._compute_stats()
     ledger_stats._stats._value = (-1e9, first)  # long expired
     started: list[Callable[[], object]] = []

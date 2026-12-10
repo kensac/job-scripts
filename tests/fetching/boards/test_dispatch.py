@@ -7,7 +7,7 @@ import datetime
 import pytest
 import requests
 
-from core.fetching import client
+from core.fetching import client, listings
 from core.fetching.boards import common as board_common
 from core.fetching.boards import formats
 from core.fetching.boards.common import BoardNotFound, is_board_not_found
@@ -550,8 +550,6 @@ def test_any_other_refusal_is_not_a_missing_board(monkeypatch, url, body):
 
 
 def test_an_airtable_share_is_read_in_the_zone_it_is_given(monkeypatch):
-    from core.fetching import listings
-
     sent: list[dict] = []
 
     def get(url, headers=None, **kw):
@@ -566,8 +564,6 @@ def test_an_airtable_share_is_read_in_the_zone_it_is_given(monkeypatch):
 
 
 def test_an_airtable_date_without_an_offset_is_in_the_requested_zone():
-    from core.fetching import listings
-
     midnight_new_york = datetime.datetime(2026, 12, 5, 5, tzinfo=datetime.UTC)
     assert listings._parse_airtable_date("2026-12-05", "America/New_York") == int(
         midnight_new_york.timestamp()

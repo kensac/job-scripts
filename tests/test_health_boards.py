@@ -12,7 +12,8 @@ import math
 
 from api import db
 from api.health import detectors, subjects
-from api.health.boards import _detect_boards
+from api.health.boards import _detect_boards, _poisson_tail
+from api.health.evidence import MIN_CONTENT_SAMPLES
 from api.health.fleet import _detect_fleet
 from api.health.sources import _detect_sources
 from tests.factories import f as f
@@ -91,8 +92,6 @@ def test_a_feed_that_returned_nothing_fires_only_if_it_ever_returned_anything(f)
 def test_an_empty_feed_says_something_only_about_a_board_that_listed_enough(f):
     """124 of 173 empty-feed alerts in the 30 days to 2026-12-01 were boards
     of five postings or fewer going to none: companies with no open roles."""
-    from api.health.evidence import MIN_CONTENT_SAMPLES
-
     f.make_source("small")
     f.make_source("clear_break")
     for source, prior in (("small", MIN_CONTENT_SAMPLES - 1), ("clear_break", MIN_CONTENT_SAMPLES)):
@@ -469,8 +468,6 @@ def test_boards_leaving_a_format_are_not_its_churn(f):
 
 
 def test_poisson_tail():
-    from api.health.boards import _poisson_tail
-
     assert _poisson_tail(0, 3.0) == 1.0
     assert abs(_poisson_tail(1, 2.0) - (1 - math.exp(-2.0))) < 1e-12
     assert _poisson_tail(13, 0.9) < 1e-9

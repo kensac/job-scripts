@@ -19,7 +19,7 @@ from api.worker_lifecycle import scheduling
 from core import page_fetches
 from core.payloads import compression
 from core.payloads.backends import FilesystemObjects
-from core.payloads.collection import collect
+from core.payloads.collection import _REFERENCED_SIZES, REFERENCES, collect
 from core.payloads.compression import compress
 from core.payloads.objects import (
     ZSTD_FRAME,
@@ -424,8 +424,6 @@ def test_the_task_compresses_only_while_migrating(f, set_config, objects):
 
 
 def test_the_run_reads_the_references_the_collector_keeps():
-    from core.payloads.collection import _REFERENCED_SIZES, REFERENCES
-
     # One list for both: an object the collector keeps is one this rewrites.
     assert compression.referenced_sizes.__module__ == "core.payloads.collection"
     for reference in REFERENCES:

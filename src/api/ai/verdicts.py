@@ -25,7 +25,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
-from api import ai, ai_pause, budget, db, hosts, metrics, model_calls, telemetry
+from api import ai, ai_pause, budget, db, fetching, hosts, metrics, model_calls, telemetry
 from api.config_keys.fetching import (
     FETCH_ENGINE,
     FETCH_GIVE_UP_AFTER_FAILURES,
@@ -453,8 +453,6 @@ async def refresh_page(
     scrape_sem, when given, is held ONLY around the browser fetch. ATS
     resolution is cheap and is the common path, so gating it on the scrape
     budget would throttle the fast case behind the slow one."""
-    from api import fetching
-
     ats_url, listings_url = _board_read_target(url)
     if not await _read_slot(ats_url, on_deferred):
         return None, None
@@ -562,8 +560,6 @@ async def _fetch_page_itself(
     """Fetch the posting's own page, without a browser where the engine
     config allows and the browser otherwise; None, with a failed fetch
     recorded, when nothing came back."""
-    from api import fetching
-
     # The browserless tier, when the engine config asks for it or this host
     # has no browser: a fetch with a real Chrome fingerprint, accepted only
     # when the page plainly came back whole (api.fetching.fetch_static).

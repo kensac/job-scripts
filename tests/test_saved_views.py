@@ -7,6 +7,8 @@ import pytest
 from psycopg.errors import UniqueViolation
 
 from api import db
+from api.identity import AuthedUser
+from api.routers.saved_views import ViewCreate, ViewPatch, create_view, patch_view
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
@@ -184,9 +186,6 @@ def test_database_enforces_one_default_per_page(client, user_headers):
 def test_concurrent_default_selection_serializes_on_owner(client, user_headers, operation):
     import time
     from concurrent.futures import ThreadPoolExecutor
-
-    from api.identity import AuthedUser
-    from api.routers.saved_views import ViewCreate, ViewPatch, create_view, patch_view
 
     first = _create(client, user_headers, "First")
     second = _create(client, user_headers, "Second")

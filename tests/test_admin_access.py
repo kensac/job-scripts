@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from api import db
+from api import db, identity
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -116,8 +116,6 @@ def test_admin_signups_toggle_blocks_new_but_not_existing(client, admin_headers,
 
 
 def test_closed_signups_admit_the_configured_admin_groups(client, admin_headers, monkeypatch):
-    from api import identity
-
     client.put("/v1/admin/config/signups_enabled", json={"value": False}, headers=admin_headers)
     monkeypatch.setattr(identity, "ADMIN_GROUPS", frozenset({"ops"}))
     renamed = client.post(

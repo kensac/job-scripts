@@ -5,6 +5,7 @@ like a block or challenge, and a redirect that means the posting is gone
 from __future__ import annotations
 
 from api import fetching
+from api.fetching import redirected_away
 
 
 def test_looks_blocked_none_content():
@@ -34,8 +35,6 @@ def test_canonicalising_redirects_are_not_treated_as_closures():
 
     Both examples are the actual redirects those sites serve.
     """
-    from api.fetching import redirected_away
-
     # jobs.apple.com appends a title slug to the id.
     assert (
         redirected_away(
@@ -60,8 +59,6 @@ def test_canonicalising_redirects_are_not_treated_as_closures():
 
 
 def test_redirected_away_detects_board_index_bounce():
-    from api.fetching import redirected_away
-
     job = "https://job-boards.greenhouse.io/hpiq/jobs/6173700004"
     # The real failure: expired posting bounces to the board index.
     assert redirected_away(job, "https://job-boards.greenhouse.io/hpiq?error=true") is True

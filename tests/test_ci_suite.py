@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from tools.test_performance import compare, verify_manifest
 
 pytest_plugins = ["pytester"]
 
@@ -75,8 +76,6 @@ def test_report_preserves_failures_skips_and_phase_durations(pytester):
     "defect", ["missing", "duplicate", "outcome", "revision", "failed", "unreported"]
 )
 def test_comparison_rejects_incomplete_or_changed_coverage(defect):
-    from tools.test_performance import compare
-
     def report(lane, selected):
         return {
             "revision": "same-revision",
@@ -111,8 +110,6 @@ def test_comparison_rejects_incomplete_or_changed_coverage(defect):
 
 
 def test_manifest_requires_complete_same_revision_execution(pytester, monkeypatch):
-    from tools.test_performance import verify_manifest
-
     monkeypatch.setenv("TEST_REVISION", "manifest-revision")
     monkeypatch.setenv("TEST_LANE", "shard-0")
     monkeypatch.setenv("TEST_REPETITION", "1")

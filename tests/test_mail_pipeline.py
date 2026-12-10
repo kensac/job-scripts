@@ -12,6 +12,9 @@ import datetime
 
 from api import db
 from api.mail import pipeline as mail_pipeline
+from api.mail.pipeline import WITHDRAWN_STATUSES, settles_on, stage_for
+from api.mail.pipeline import events as pipeline_events
+from api.mail.pipeline.actions import _EVENT_TO_ACTION, _RESOLVING_EVENTS
 from tests import mail_log
 from tests.factories import f as f
 
@@ -218,8 +221,6 @@ def test_withdrawn_is_the_one_stage_only_the_person_can_assert(f):
     """It was declared vocabulary with no producer: TERMINAL named it, the API
     served it, the frontend rendered a column for it, and nothing could ever
     reach it - because no employer sends mail saying you pulled out."""
-    from api.mail.pipeline import WITHDRAWN_STATUSES, stage_for
-
     events = [_event_row(1, "acknowledgement")]
     assert stage_for(events) == "acknowledged"
     for status in WITHDRAWN_STATUSES:
@@ -230,8 +231,6 @@ def test_withdrawing_beats_a_later_acknowledgement(f):
     """ATS systems send acknowledgements on a schedule that has nothing to do
     with the decision. Withdrawal is asserted by the person rather than
     inferred from what an employer sent, so it outranks all of it."""
-    from api.mail.pipeline import stage_for
-
     events = [_event_row(1, "rejection"), _event_row(2, "acknowledgement")]
     assert stage_for(events) == "rejected"
     assert stage_for(events, "No Longer Interested") == "withdrawn"
@@ -240,9 +239,6 @@ def test_withdrawing_beats_a_later_acknowledgement(f):
 def test_every_declared_stage_has_something_that_produces_it():
     """A stage the API names and nothing can reach is a column the frontend
     renders forever at zero, and a total its parts never sum to."""
-    from api.mail import pipeline as mail_pipeline
-    from api.mail.pipeline import events as pipeline_events
-
     declared = set(mail_pipeline.STAGE_ORDER) | set(mail_pipeline.TERMINAL)
     from_events = set(pipeline_events._EVENT_TO_STAGE.values())
     # "applied" is the floor stage_for falls back to; "withdrawn" comes from the
@@ -261,8 +257,6 @@ def test_settles_on_separates_awaiting_from_never_closeable():
     because no email says "you accepted". Rendering both as open asserts a
     live obligation for the second that has never existed.
     """
-    from api.mail.pipeline import settles_on
-
     assert "acknowledgement" in settles_on("complete_assessment")
     assert "interview_scheduled" in settles_on("schedule_interview")
     # Deliberately never-closeable: nothing observable settles either.
@@ -275,8 +269,6 @@ def test_every_action_kind_declares_what_settles_it():
     """A kind that opens items but is absent from _RESOLVING_EVENTS would be
     silently never-closeable, which is the same defect as an empty list but
     without saying so."""
-    from api.mail.pipeline.actions import _EVENT_TO_ACTION, _RESOLVING_EVENTS
-
     assert set(_EVENT_TO_ACTION.values()) <= set(_RESOLVING_EVENTS), (
         "an action kind with no _RESOLVING_EVENTS entry cannot declare itself never-closeable"
     )

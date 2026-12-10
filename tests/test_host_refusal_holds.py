@@ -8,10 +8,12 @@ import datetime
 
 import pytest
 
-from api import db, hosts, worker
+from api import db, fetching, hosts, worker
 from api.ai import verdicts
 from api.health import subjects
 from api.health.queue import _detect_queue
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import AtsResult, Status
 from tests.config_support import write_config
 from tests.factories import f as f
 
@@ -144,9 +146,6 @@ async def test_posting_reads_report_refusals_and_answers(monkeypatch):
     refusal; one that is answered ends the streak, so the next refusal starts
     again at the first cooldown. (A read while held does not ask the host:
     tests/test_read_slots.py.)"""
-    from api import fetching
-    from core.fetching.ats import resolvers
-    from core.fetching.ats.common import AtsResult, Status
 
     async def no_browser(url):
         raise AssertionError("a refused read must not go on to the browser")

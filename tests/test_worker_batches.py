@@ -5,8 +5,13 @@ from __future__ import annotations
 import pytest
 
 from api import db, fetching, worker
+from core import batch as core_batch
 from core import page_fetches
+from core.batch import BatchProgress
+from core.fetching.ats import resolvers
+from core.fetching.ats.common import UNSUPPORTED
 from core.store import add_ai_result
+from tasks import batches as tasks_batches
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
 from tests.factories import f as f
@@ -33,8 +38,6 @@ async def test_reverify_jobs_skips_urls_with_fresh_closed_verdicts(monkeypatch):
         return "some job content", False
 
     async def fake_batch(specs, model, effort, max_out, on_event=None):
-        from core import batch as core_batch
-
         check_calls.extend(s.custom_id for s in specs)
         return {
             s.custom_id: core_batch.BatchResult(
@@ -71,7 +74,6 @@ def test_batch_event_hook_persists_status_and_unique_batch_ids():
     hook("batch_abc", "validating", {"requests": 10, "completed": 0, "failed": 0})
     hook("batch_abc", "in_progress", {"requests": 10, "completed": 4, "failed": 0})
     hook("batch_abc", "completed", {"requests": 10, "completed": 9, "failed": 1})
-    from api import db
 
     row = db.query_one("SELECT * FROM ai_batches WHERE provider_batch_id = 'batch_abc'")
     assert row["status"] == "completed" and row["completed"] == 9
@@ -85,9 +87,6 @@ def test_batch_event_hook_persists_status_and_unique_batch_ids():
 
 @pytest.mark.asyncio
 async def test_verify_new_records_both_verdicts(monkeypatch):
-    from api import db
-    from core import batch as core_batch
-
     db.execute(
         "INSERT INTO jobs (url, source, company, title, available) "
         "VALUES ('https://v.test/1', 's', 'Acme', 'SWE', true)"
@@ -134,9 +133,6 @@ async def test_batched_verdicts_record_their_reason(monkeypatch):
     100% of new verdicts across all three check types carried no reason at
     all. Each axis must persist its OWN reason - one shared sentence could not
     say which of the two it explained."""
-    from api import db
-    from core import batch as core_batch
-
     db.execute(
         "INSERT INTO jobs (url, source, company, title, available) "
         "VALUES ('https://r.test/1', 's', 'Acme', 'SWE', true)"
@@ -179,7 +175,6 @@ async def test_batched_verdicts_record_their_reason(monkeypatch):
 @pytest.mark.asyncio
 async def test_reverify_records_batch_verdicts_and_reattaches(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    from core import batch as core_batch
 
     async def fake_collect(batch_ids, on_event=None):
         return [
@@ -229,11 +224,6 @@ async def test_reverify_records_batch_verdicts_and_reattaches(monkeypatch):
 async def test_full_sweep_rechecks_even_fresh_verdicts(monkeypatch):
     """A forced sweep must overturn verdicts made today. Skipping them is
     exactly what would preserve the stale-evidence verdicts it exists to fix."""
-    from core import batch as core_batch
-    from core.fetching.ats import resolvers
-    from core.fetching.ats.common import UNSUPPORTED
-    from core.store import add_ai_result
-
     checked = []
 
     async def fake_batch(specs, model, effort, max_out, on_event=None):
@@ -279,8 +269,6 @@ async def test_polling_records_the_status_it_already_fetched(monkeypatch, f):
     'in_progress' at 446 of 501 requests. The column lied in both directions:
     live work read as stuck, and a genuinely stalled batch was indistinguishable
     from a healthy one."""
-    from tasks import batches as tasks_batches
-
     task_id = f.make_task("classify_mail", {"batch_ids": ["batch_live"]}, status="awaiting_batch")
     db.execute(
         "INSERT INTO ai_batches (provider_batch_id, task_id, purpose, model, status) "
@@ -289,8 +277,6 @@ async def test_polling_records_the_status_it_already_fetched(monkeypatch, f):
     )
 
     async def fake_progress(ids):
-        from core.batch import BatchProgress
-
         return {"batch_live": BatchProgress("in_progress", total=501, completed=446)}
 
     monkeypatch.setattr("core.batch.batch_progress", fake_progress)
@@ -318,8 +304,6 @@ async def test_polling_records_the_status_it_already_fetched(monkeypatch, f):
 
 @pytest.mark.asyncio
 async def test_polling_stamps_completed_at_once_terminal(monkeypatch, f):
-    from tasks import batches as tasks_batches
-
     task_id = f.make_task("classify_mail", {"batch_ids": ["batch_done"]}, status="awaiting_batch")
     db.execute(
         "INSERT INTO ai_batches (provider_batch_id, task_id, purpose, model, status) "
@@ -328,8 +312,6 @@ async def test_polling_stamps_completed_at_once_terminal(monkeypatch, f):
     )
 
     async def fake_progress(ids):
-        from core.batch import BatchProgress
-
         return {"batch_done": BatchProgress("completed", total=10, completed=10)}
 
     monkeypatch.setattr("core.batch.batch_progress", fake_progress)

@@ -15,10 +15,24 @@ from decimal import Decimal
 import pytest
 
 from api import db
-from core import routing
+from api.routers.filtering.prompt_assistance import IMPROVE_MODEL
+from core import providers, routing, shapes
 from core.providers.spec import StructuredOutput as SO
 from core.routing import NoEligibleModel, TaskShape, resolve
+from core.shapes import (
+    BACKFILL_MODEL,
+    BACKFILL_TASK,
+    ONGOING_MODEL,
+    ONGOING_TASK,
+    REQUIREMENTS_MODEL,
+    REQUIREMENTS_TASK,
+    SHAPES,
+)
 from core.store import add_ai_result, decided_custom_urls
+from tasks import verify
+from tasks.derivations import compensation as comp
+from tasks.filtering import execution as filter_execution
+from tasks.runtime import run_batched
 from tests.factories import f as f
 
 MON_PEAK = datetime.datetime(2026, 9, 7, 3, tzinfo=datetime.UTC)
@@ -187,10 +201,6 @@ class TestNoSilentSubstitution:
         """The property that makes this PR a no-op at runtime. A second
         candidate is not free - see the cache test below - so widening one is a
         decision someone should have to make deliberately."""
-        from core import shapes
-        from tasks import verify
-        from tasks.derivations import compensation as comp
-
         for shape in (
             comp.COMP_TASK,
             verify.VERIFY_TASK,
@@ -200,10 +210,6 @@ class TestNoSilentSubstitution:
             assert len(shape.candidates) == 1, shape.candidates
 
     def test_wired_extraction_defaults_use_the_requested_model(self):
-        from core import shapes
-        from tasks import verify
-        from tasks.derivations import compensation as comp
-
         for shape in (comp.COMP_TASK, verify.VERIFY_TASK, shapes.LOCATIONS_TASK):
             choice = resolve(shape)
             assert choice.model == "gpt-6-luna"
@@ -260,8 +266,6 @@ class TestCustomVerdictCostCliff:
         until two models are grouped."""
         import inspect
 
-        from tasks.filtering import execution as filter_execution
-
         source = inspect.getsource(filter_execution)
         assert 'snapshot.prompt_hash,\n            answering_models("custom", cfg.model)' in source
 
@@ -270,9 +274,6 @@ def test_no_call_site_still_hardcodes_a_batched_model():
     """The thing this PR is for: a model string at a call site is a choice
     nobody can review, price or capability-check."""
     import inspect
-
-    from tasks import verify
-    from tasks.derivations import compensation as comp
 
     for module in (comp, verify):
         source = inspect.getsource(module)
@@ -337,8 +338,6 @@ def test_the_standard_caller_cannot_run_without_a_purpose():
     import dataclasses
     import inspect
 
-    from tasks.runtime import run_batched
-
     assert "purpose" not in inspect.signature(run_batched).parameters
     field = next(f for f in dataclasses.fields(TaskShape) if f.name == "purpose")
     assert field.default is dataclasses.MISSING, "required, not defaulted"
@@ -347,8 +346,6 @@ def test_the_standard_caller_cannot_run_without_a_purpose():
 def test_every_registered_task_is_keyed_by_its_own_purpose():
     """One registry, so a task cannot be configurable under a name nothing
     reports, or reported under a name nothing configures."""
-    from core.shapes import SHAPES
-
     for key, shape in SHAPES.items():
         assert shape.purpose == key
 
@@ -357,13 +354,8 @@ def test_requirements_declares_a_shape_the_model_can_actually_serve():
     """Every batched extraction goes through the router so its model is checked
     against declared capability rather than assumed. Requirements was the last
     one naming a model straight into the batch call."""
-    from core import providers
-    from core.providers import StructuredOutput
-    from core.routing import resolve
-    from core.shapes import REQUIREMENTS_MODEL, REQUIREMENTS_TASK
-
     assert REQUIREMENTS_TASK.candidates == (REQUIREMENTS_MODEL,)
-    assert REQUIREMENTS_TASK.structured is StructuredOutput.JSON_SCHEMA
+    assert REQUIREMENTS_TASK.structured is SO.JSON_SCHEMA
     assert REQUIREMENTS_TASK.batched is True
 
     assert resolve(REQUIREMENTS_TASK).model == REQUIREMENTS_MODEL
@@ -384,9 +376,6 @@ def test_no_fleet_task_defaults_to_a_model_that_is_dropping_requests():
     Asserting on the defaults rather than on behaviour: a task pointed at a
     failing model works fine most of the time, which is exactly why this needs
     to be a fact about the configuration."""
-    from api.routers.filtering.prompt_assistance import IMPROVE_MODEL
-    from core.shapes import BACKFILL_MODEL, ONGOING_MODEL, REQUIREMENTS_MODEL
-
     for name, model in (
         ("requirements", REQUIREMENTS_MODEL),
         ("mail backfill", BACKFILL_MODEL),
@@ -401,10 +390,6 @@ def test_swapping_the_mail_or_requirements_model_carries_its_effort():
     the model unswappable - point a task at the other one and resolve() refuses,
     or a batch submits and fails whole on a 400. That is #179, and it broke the
     ongoing mail path while the backfill kept working."""
-    from core import providers
-    from core.routing import resolve
-    from core.shapes import BACKFILL_TASK, ONGOING_TASK, REQUIREMENTS_TASK
-
     for shape in (REQUIREMENTS_TASK, BACKFILL_TASK, ONGOING_TASK):
         chosen = resolve(shape)
         declared = providers.model(chosen.model)

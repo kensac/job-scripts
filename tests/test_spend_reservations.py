@@ -13,9 +13,14 @@ from decimal import Decimal
 import pytest
 
 from api import budget, db
+from api.ai import batch_results
+from api.budget import reservations
+from api.identity import AuthedUser
 from api.model_calls import Payer
 from core.batch import BatchResult, BatchSpec
 from core.batch.transport import emit_submitted
+from tasks.batches import handle_poll_batches
+from tasks.runtime import AwaitingBatch, batch_event_hook, batching
 from tests.factories import f as f
 
 pytestmark = pytest.mark.usefixtures("openai_key")
@@ -34,8 +39,6 @@ def _task(status: str = "running") -> int:
 def _accept(task_id: int, batch_id: str, specs: list[BatchSpec], payer: Payer = Payer()) -> None:
     """The provider accepts a batch: the submission event every vendor sends,
     through the hook submission wraps."""
-    from tasks.runtime import batch_event_hook, batching
-
     hook = batching._reserving(batch_event_hook(task_id, "filter", MODEL, payer=payer), MODEL, None)
     emit_submitted(hook, batch_id, "validating", specs, 100)
     db.execute(
@@ -60,8 +63,6 @@ class TestSubmissionsAreHeldToTheCapTogether:
     ):
         """Each fits on its own. Before reservations the second passed too,
         because the first had reached no ledger yet."""
-        from tasks.runtime import AwaitingBatch, batch_event_hook, batching
-
         per_spec = batching._projected(_specs(1), MODEL, None)
         n = int(Decimal("0.6") / per_spec) + 1
         specs = _specs(n)
@@ -98,8 +99,6 @@ class TestSubmissionsAreHeldToTheCapTogether:
         assert submitted == ["batch_0"]
 
     def test_the_reservation_is_what_the_pre_check_projected(self):
-        from tasks.runtime import batching
-
         specs = _specs()
         _accept(_task(), "batch_r", specs)
         row = db.query_one(
@@ -121,8 +120,6 @@ class TestSubmissionsAreHeldToTheCapTogether:
 
 class TestCollectionSettles:
     def test_settling_replaces_the_reservation_with_the_ledger(self):
-        from api.ai import batch_results
-
         task_id = _task()
         _accept(task_id, "batch_c", _specs())
         assert _reserved() > 0
@@ -135,8 +132,6 @@ class TestCollectionSettles:
         assert status["spent_usd"] > 0
 
     def test_a_batch_still_running_keeps_its_reservation(self):
-        from api.ai import batch_results
-
         task_id = _task()
         _accept(task_id, "batch_u", _specs())
         batch_results.checkpoint(task_id, [], ["batch_u"])
@@ -145,8 +140,6 @@ class TestCollectionSettles:
     def test_a_batch_that_ended_with_nothing_to_collect_is_released(self):
         """A provider that fails a whole batch returns no results; its
         collection still ends the reservation."""
-        from api.ai import batch_results
-
         task_id = _task()
         _accept(task_id, "batch_f", _specs())
         batch_results.checkpoint(task_id, [], [])
@@ -157,8 +150,6 @@ class TestReservationsNothingWillSettle:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("status", ["failed", "cancelled"])
     async def test_a_task_that_will_not_collect_releases_its_reservation(self, status):
-        from tasks.batches import handle_poll_batches
-
         task_id = _task()
         _accept(task_id, "batch_x", _specs())
         db.execute("UPDATE tasks SET status = %s WHERE id = %s", (status, task_id))
@@ -171,8 +162,6 @@ class TestReservationsNothingWillSettle:
 
     @pytest.mark.asyncio
     async def test_a_parked_task_keeps_its_reservation(self, monkeypatch):
-        from tasks.batches import handle_poll_batches
-
         task_id = _task()
         _accept(task_id, "batch_p", _specs())
         db.execute("UPDATE tasks SET status = 'awaiting_batch' WHERE id = %s", (task_id,))
@@ -187,8 +176,6 @@ class TestReservationsNothingWillSettle:
     def test_a_reservation_past_its_window_stops_counting(self):
         """A batch the provider lost holds spending off for its window and the
         collection grace, not forever."""
-        from api.budget import reservations
-
         task_id = _task("awaiting_batch")
         _accept(task_id, "batch_old", _specs())
         db.execute(
@@ -213,8 +200,6 @@ class TestThePersonsBudgetCountsReservations:
         assert budget.spent_this_week(user) == 0
 
     def test_a_reservation_can_exhaust_the_budget(self, f, monkeypatch):
-        from api.identity import AuthedUser
-
         user = f.make_user()
         monkeypatch.setattr(budget, "owner_budget", lambda _groups: (True, 1000))
         _accept(_task(), "batch_big", _specs(), payer=Payer(user_id=user))

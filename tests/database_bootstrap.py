@@ -21,6 +21,8 @@ import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
+from core.disposable_db import require_disposable_name
+
 # Set once a scratch server is running; stop_scratch_postgres calls it.
 _stop_scratch_server: Callable[[], None] | None = None
 
@@ -109,8 +111,6 @@ def worker_database(dsn: str, worker: str) -> str:
     An empty migration was measured at about 1.3 seconds. Derived names such
     as jobtracker_gw0_test satisfy the disposable database guard.
     """
-    from core.disposable_db import require_disposable_name
-
     base = str(conninfo_to_dict(dsn).get("dbname") or "")
     for suffix in ("_test", "_ci"):
         if base.endswith(suffix):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from api import db
+from api.routers.mail.conversation_identity import MAX_THREAD_FANOUT
 from tests import mail_log
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
@@ -50,8 +51,6 @@ def test_a_group_over_the_cap_assigns_only_the_message(client, user_headers):
     """A key holding more messages than one assignment may carry is a mailing
     list reusing a thread id, not a conversation. Moving the first forty of
     them by id attached unrelated mail to the application."""
-    from api.routers.mail.conversation_identity import MAX_THREAD_FANOUT
-
     uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
     app_id = insert_application(uid, company="Acme", title="Engineer")
     ids = insert_gmail_thread(uid, "thread-list", MAX_THREAD_FANOUT + 1)

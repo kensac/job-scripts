@@ -18,8 +18,13 @@ import pytest
 from api import db, fetching, model_choice
 from api.ai import verdicts
 from api.model_calls import Payer
+from core import catalog, page_fetches
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED
+from core.fetching.boards import formats
+from core.fetching.posting import JobPosting
+from tasks import content, ingest, verify
+from tasks.filtering import execution as filter_execution
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories import f as f
@@ -103,10 +108,6 @@ def test_the_tunables_are_registered_with_their_defaults(client, admin_headers):
 
 
 def test_ingest_does_not_fetch_a_given_up_posting(monkeypatch, f):
-    from core.fetching.boards import formats
-    from core.fetching.posting import JobPosting
-    from tasks import ingest
-
     f.make_source("acme")
     posting = JobPosting(
         company="Acme",
@@ -137,8 +138,6 @@ def test_ingest_does_not_fetch_a_given_up_posting(monkeypatch, f):
 
 @pytest.mark.asyncio
 async def test_the_content_backfill_does_not_fetch_a_given_up_posting(monkeypatch, f):
-    from tasks import content
-
     source = f.make_source("bf-src")
     f.subscribe(f.make_user(), source)
     f.make_job(url="https://b.test/bf-dead", source=source)
@@ -163,8 +162,6 @@ async def test_the_content_backfill_does_not_fetch_a_given_up_posting(monkeypatc
 @pytest.mark.asyncio
 async def test_the_content_backfill_reads_the_latest_closed_answer(monkeypatch, f):
     """Gone, then listed again: the board shows it open, so it has a page."""
-    from tasks import content
-
     source = f.make_source("bf-src")
     f.subscribe(f.make_user(), source)
     f.make_job(url="https://b.test/reopened", source=source)
@@ -191,8 +188,6 @@ async def test_the_content_backfill_reads_the_latest_closed_answer(monkeypatch, 
 
 @pytest.mark.asyncio
 async def test_filter_preparation_does_not_fetch_a_given_up_posting(f):
-    from tasks.filtering import execution as filter_execution
-
     _given_up("https://b.test/prep-dead")
     fetched = []
 
@@ -213,8 +208,6 @@ async def test_filter_preparation_does_not_fetch_a_given_up_posting(f):
 
 @pytest.mark.asyncio
 async def test_a_live_filter_run_does_not_fetch_a_given_up_posting(f, monkeypatch):
-    from tasks.filtering import execution as filter_execution
-
     _given_up("https://b.test/live-dead")
     fetched = []
 
@@ -250,8 +243,6 @@ async def test_a_live_filter_run_does_not_fetch_a_given_up_posting(f, monkeypatc
 
 @pytest.mark.asyncio
 async def test_reverify_does_not_fetch_a_given_up_posting(f, monkeypatch):
-    from tasks import verify
-
     _given_up("https://b.test/rv-dead")
     fetched = []
 
@@ -319,10 +310,6 @@ async def test_the_content_backfill_stores_a_listings_text_instead_of_the_page(m
     """A posting ingest left uncached whose board listing carried its text
     gets that text; its page is not fetched. A text too short to count is
     not stored, and that posting's page is fetched as before."""
-    from core import catalog, page_fetches
-    from core.fetching.posting import JobPosting
-    from tasks import content
-
     source = f.make_source("bf-src")
     f.subscribe(f.make_user(), source)
     body = "Build the trading platform. " * 20

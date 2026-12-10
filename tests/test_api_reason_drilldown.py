@@ -10,14 +10,13 @@ from __future__ import annotations
 import pytest
 
 from core import reason_taxonomy
+from core.store import add_ai_result
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 
 
 @pytest.fixture
 def reason_rows():
-    from core.store import add_ai_result
-
     add_ai_result(
         "https://r.test/1",
         "rejected",

@@ -4,6 +4,8 @@ import pytest
 
 from api import db, model_choice, run_configs
 from core.store import add_ai_result
+from tasks.board import submission_exclusions
+from tasks.filtering import personal_runs as filters
 from tests.factories import make_task
 
 
@@ -32,8 +34,6 @@ def _chunk(uid=7, prompt_hash="criteria", status="running"):
 
 
 def _blocked(task):
-    from tasks.board import submission_exclusions
-
     return submission_exclusions(task, 7, ["https://posting"], "criteria", "gpt-6-luna")
 
 
@@ -101,8 +101,6 @@ def test_failed_task_with_paid_batches_still_owns_its_work():
 
 @pytest.mark.asyncio
 async def test_handler_rechecks_after_content_preparation(monkeypatch):
-    from tasks.filtering import personal_runs as filters
-
     task = _chunk()
     payload = db.query_one("SELECT payload FROM tasks WHERE id=%s", (task,))["payload"]
     payload.update(parent_id=None, scheduled=True)

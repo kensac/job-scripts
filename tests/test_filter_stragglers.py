@@ -20,7 +20,7 @@ from tasks.board import in_flight_urls
 from tasks.filtering import personal_runs as tasks_filters
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import filter_config, make_task, user_id_for_subject
+from tests.factories import filter_config, make_batch_result, make_task, user_id_for_subject
 
 
 def _entitle(user_id: int) -> None:
@@ -96,8 +96,6 @@ async def test_a_chunk_publishes_its_passes_before_the_parent_finishes(monkeypat
     monkeypatch.setattr(ai, "parse", fake_parse)
 
     async def fake_batch(task_id, specs, *args, **_kwargs):
-        from tests.factories import make_batch_result
-
         return [
             make_batch_result(
                 task_id,

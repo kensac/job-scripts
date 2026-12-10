@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from api import db
 from api.config_keys.boards import BOARD_DEFAULT_COLUMN_LAYOUT
 from tests import mail_log
 from tests.client_support import admin_headers as admin_headers
@@ -170,8 +171,6 @@ def test_models_after_byo_key_only_that_provider_catalog(client, user_headers):
 
 
 def test_email_digest_toggle_generates_token_and_unsubscribe_works(client, user_headers):
-    from api import db
-
     resp = client.put("/v1/user/settings", json={"email_digest": True}, headers=user_headers)
     assert resp.status_code == 200
     row = db.query_one(
@@ -195,8 +194,6 @@ def test_email_digest_toggle_generates_token_and_unsubscribe_works(client, user_
 
 def _apply_event(f, user_id: int, job_id: int, kind: str) -> None:
     """A tracked application plus one classified message matched to it."""
-    from api import db
-
     app = db.query_one(
         "INSERT INTO applications (user_id, job_id, company_name, title, source_provenance) "
         "VALUES (%s, %s, 'Acme', 'Engineer', 'tracker') RETURNING id",
@@ -222,8 +219,6 @@ def _apply_event(f, user_id: int, job_id: int, kind: str) -> None:
 
 def test_funnel_counts_stages_with_their_denominator(client, user_headers, f):
     """ "299 of 714" is the sentence that matters, not "42%"."""
-    from api import db
-
     uid = user_id_for_subject("test-user")
     _apply_event(f, uid, f.make_job(source="board-a"), "acknowledgement")
     _apply_event(f, uid, f.make_job(source="board-a"), "rejection")
@@ -257,8 +252,6 @@ def test_a_stage_reached_then_superseded_still_counts(client, user_headers, f):
     an application acknowledged and then rejected belongs in both. That is
     what makes it a funnel rather than a snapshot, and why stages do not sum
     to the total."""
-    from api import db
-
     uid = user_id_for_subject("test-user")
     job_id = f.make_job(source="board-b")
     _apply_event(f, uid, job_id, "acknowledgement")
@@ -292,8 +285,6 @@ def test_a_corrected_kind_and_a_moved_message_reach_no_stage(client, user_header
     interview a message was corrected away from, and the offer of a message
     moved to another application: 114 of 2,589 applications on production
     (2026-10-10) read different stages."""
-    from api import db
-
     uid = user_id_for_subject("test-user")
     job_id = f.make_job(source="board-c")
     _apply_event(f, uid, job_id, "interview_invite")
@@ -348,8 +339,6 @@ def test_per_source_funnel_flags_a_sample_too_small_to_read(client, user_headers
 def test_criteria_are_served_in_full_shape_whatever_was_saved(client, user_headers):
     """A client reads support for a criterion by the key's presence, so the
     key is present with its default even on a row saved before it existed."""
-    from api import db
-
     fresh = client.get("/v1/user/settings", headers=user_headers).json()["criteria"]
     assert fresh == {
         "date_posted_after": None,

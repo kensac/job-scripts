@@ -11,7 +11,8 @@ from typing import Any
 
 import pytest
 
-from api import db, embedding_settings
+from api import db, embedding_settings, telemetry
+from api.worker_lifecycle import claims
 from core.derivations import company_text
 from core.derivations import embeddings as shared
 from core.derivations import llama_servers as core
@@ -216,8 +217,6 @@ def test_the_columns_take_a_vector_of_any_width():
 
 
 def test_a_host_claims_the_kind_only_with_something_to_embed_through(monkeypatch, set_config):
-    from api.worker_lifecycle import claims
-
     monkeypatch.delenv(URLS_ENV, raising=False)
     assert posting_embeddings.KIND in claims.excluded_kinds()
     monkeypatch.setenv(URLS_ENV, "http://emb:8080")
@@ -608,8 +607,6 @@ def test_a_walk_exhausted_by_an_empty_batch_starts_again_from_the_top(f, monkeyp
 def test_requests_to_the_embedding_servers_are_not_traced(f, monkeypatch, set_config):
     from opentelemetry.instrumentation.utils import is_instrumentation_enabled
 
-    from api import telemetry
-
     f.make_ready_job(content=CONTENT)
     monkeypatch.setattr(telemetry, "_tracer", object())
     traced: list[bool] = []
@@ -659,8 +656,6 @@ def _posting(role: str) -> str:
 
 
 def test_paragraphs_a_company_repeats_across_roles_are_shared_and_one_roles_are_not():
-    from core.derivations import company_text
-
     roles = ["Backend Engineer", "Account Executive", "Data Analyst", "Recruiter"]
     postings = [(r, _posting(r)) for r in roles] + [
         ("Backend Engineer", _posting("Backend Engineer"))
@@ -689,8 +684,6 @@ def test_a_role_requirement_repeated_by_a_few_titles_is_kept_and_unnamed_company
     company and repeats under a few of its titles, so it is the role's. The
     benefits line repeats under most of them without naming the company,
     and is the company's."""
-    from core.derivations import company_text
-
     nurse = ["RN - ICU", "RN - Emergency", "RN - Surgery"]
     other = ["Financial Analyst", "Security Officer", "Lab Technician", "Marketing Coordinator"]
     postings = [(t, f"{t} duties for this team.\n{LICENSE}\n{BENEFITS}") for t in nurse] + [
@@ -703,8 +696,6 @@ def test_a_role_requirement_repeated_by_a_few_titles_is_kept_and_unnamed_company
 
 
 def test_masking_the_name_keeps_the_field_words_in_it():
-    from core.derivations import company_text
-
     text = company_text.mask_company(
         "Acme Robotics builds robotics. At Acme we love it. ACME ROBOTICS, INC. hires.",
         "Acme Robotics, Inc.",
@@ -714,8 +705,6 @@ def test_masking_the_name_keeps_the_field_words_in_it():
 
 
 def test_a_posting_left_too_short_by_stripping_is_embedded_as_written():
-    from core.derivations import company_text
-
     shared = {company_text.paragraph_key(ABOUT), company_text.paragraph_key(EEO)}
     text = company_text.embedding_text(f"Intern\n{ABOUT}\n{EEO}", "Acme Robotics", shared)
     assert "warehouse robots" in text
@@ -773,8 +762,6 @@ def test_a_rebuilt_profile_re_embeds_the_postings_it_now_strips(f, monkeypatch):
 
 
 def test_a_profile_built_under_an_older_rule_is_rebuilt(f):
-    from core.derivations import company_text
-
     for role in ["Backend Engineer", "Account Executive", "Data Analyst"]:
         job_id, _ = f.make_ready_job(content=_posting(role) * 2)
         db.execute(
@@ -790,8 +777,6 @@ def test_a_profile_built_under_an_older_rule_is_rebuilt(f):
 def test_an_older_rules_profile_is_rebuilt_without_any_new_posting(f, monkeypatch):
     """A rule bump reaches companies whose postings are all embedded: the
     run rebuilds their profiles, and the next run re-selects the postings."""
-    from core.derivations import company_text
-
     job_id, url = f.make_ready_job(content=_posting("Backend Engineer") * 2)
     f.upload(job_id, f.make_user())
     db.execute(
@@ -817,8 +802,6 @@ def test_an_older_rules_profile_is_rebuilt_without_any_new_posting(f, monkeypatc
 
 
 def test_the_first_word_of_a_name_alone_does_not_name_the_company():
-    from core.derivations import company_text
-
     assert not company_text.names_company(
         "Advanced degree in Electrical Engineering preferred.", "Advanced Micro Devices, Inc."
     )
@@ -831,8 +814,6 @@ def test_a_small_companys_shared_duties_under_a_role_heading_are_kept():
     """A company whose few roles are all one kind shares its duties under
     most titles; under a role heading they are the role's, and only the
     benefits under a company heading go."""
-    from core.derivations import company_text
-
     duty = "Build evaluation sets that are representative and reproducible from real workflows."
     perk = "Free meals, coffee and snacks, and a generous learning budget every year."
     titles = [
@@ -851,8 +832,6 @@ def test_a_small_companys_shared_duties_under_a_role_heading_are_kept():
 
 
 def test_a_benefits_list_left_inside_one_unclosed_role_section_is_still_the_companys():
-    from core.derivations import company_text
-
     perk = "Competitive offer packages and a defined-benefit pension plan for every employee."
     closed = [
         (t, f"Responsibilities\nRun {t} reports for the clinical teams.\nWhy join us?\n{perk}")
@@ -865,24 +844,18 @@ def test_a_benefits_list_left_inside_one_unclosed_role_section_is_still_the_comp
 
 
 def _stripped(company: str, posting) -> set:
-    from core.derivations import company_text
-
     titles = ["Engineer", "Analyst", "Technician", "Coordinator"]
     _, shared = company_text.shared_paragraphs(company, [(t, posting(t)) for t in titles])
     return shared
 
 
 def test_an_eeo_statement_after_an_unclosed_role_section_is_still_the_companys():
-    from core.derivations import company_text
-
     eeo = "We are an equal opportunity employer and welcome applicants of every background."
     shared = _stripped("Acme", lambda t: f"Responsibilities\nRun {t} work for the plant.\n{eeo}")
     assert company_text.paragraph_key(eeo) in shared
 
 
 def test_about_heading_with_the_short_name_closes_the_role_section():
-    from core.derivations import company_text
-
     blurb = "We are building the evaluation layer that enterprise AI agents run on today."
     shared = _stripped(
         "Ambral Labs, Inc.",
@@ -895,8 +868,6 @@ def test_bullets_are_not_headings():
     """A requirement bullet with a role word stays in its section, a bullet
     with a company word does not close it, and pay text under a bullet that
     merely contains a role word is not protected."""
-    from core.derivations import company_text
-
     skill = "Strong written communication skills"
     duty = "Maintain cell lines and run assays for the discovery team every week."
     pay = "Reps earn a base plus uncapped commission with quarterly accelerators."

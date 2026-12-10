@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 
 from api import apply, db
+from api.apply import places
 from tests.apply_support import ada_profile
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -153,8 +154,6 @@ def test_a_question_about_the_posting_is_not_answered_from_where_the_person_live
 
 
 def _places(*texts):
-    from api.apply import places
-
     return [
         places.PostingPlace(t, CLASSIFIED[t][2], CLASSIFIED[t][1] or "", CLASSIFIED[t][0], False)
         for t in texts
@@ -183,13 +182,9 @@ def _places(*texts):
     ],
 )
 def test_an_option_names_a_posting_place_by_city_short_name_or_country(posting, options, picked):
-    from api.apply import places
-
     assert places.pick_place(_places(*posting), options) == picked
 
 
 def test_places_in_the_persons_state_then_country_come_first():
-    from api.apply import places
-
     ordered = places.nearest_first(_places("Toronto", "San Francisco", "Seattle, WA"), "WA", "US")
     assert [p.text for p in ordered] == ["Seattle, WA", "San Francisco", "Toronto"]
