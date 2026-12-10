@@ -7,6 +7,7 @@ from datetime import timedelta
 from typing import Any
 
 from api import budget, db, outbound_mail
+from api.config_keys.health import HEALTH_ALERT_EMAIL_ENABLED, TASK_PROGRESS_STALL_MINUTES
 from api.fleet import WORKER_FRESH
 from api.health.evidence import _int_from
 from api.queue import RETRIES_SPENT
@@ -123,7 +124,7 @@ def _stalled_tasks() -> list[dict[str, Any]]:
     # task_progress_stalled from 2026-11-26 to 2026-12-02 was a verify_new
     # writing a large batch's results (3,381 at about 43 a minute on
     # 12-01) with progress reported only once the last had landed.
-    stall_minutes = int(db.get_config("task_progress_stall_minutes"))
+    stall_minutes = TASK_PROGRESS_STALL_MINUTES.read()
     return [
         {
             "kind": "task_progress_stalled",
@@ -229,7 +230,7 @@ def _requeued_forever_tasks() -> list[dict[str, Any]]:
 def _unnotified_alerts() -> list[dict[str, Any]]:
     from api.health.notifications import due_alerts
 
-    if not db.get_config("health_alert_email_enabled") or not outbound_mail.configured():
+    if not HEALTH_ALERT_EMAIL_ENABLED.read() or not outbound_mail.configured():
         return []
     clock = db.query_one("SELECT now() AS now")
     assert clock is not None

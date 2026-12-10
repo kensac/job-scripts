@@ -38,6 +38,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any, TypedDict
 
 from api import db, embedding_settings
+from api.config import legacy_get_config
 from core.derivations.embeddings import KIND, EmbeddingUnavailable, Endpoint
 from core.derivations.llama_servers import server_urls
 from core.derivations.text_process import TextProcess
@@ -176,7 +177,7 @@ def run(task_id: int, endpoint: Endpoint) -> RunCounts:
                             f"no embedding server answers: {', '.join(unreachable)}"
                         )
                     break
-                cap = int(db.get_config("embedding_batch"))
+                cap = int(legacy_get_config("embedding_batch"))
                 if current is None:
                     current = batches.prepare(
                         endpoint.model,

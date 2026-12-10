@@ -24,6 +24,8 @@ from typing import Any, Literal, NamedTuple
 from api import budget, db, metrics, model_choice, prompt_screens, run_configs, task_jobs
 from api.ai import verdicts
 from api.budget import Entitlement, load_config
+from api.config_keys.boards import VERIFY_NEAR_COPY_REUSE
+from api.config_keys.fleet import FILTER_BATCH_CHUNK_SIZE, FILTER_CHUNK_SIZE
 from api.model_calls import Payer
 from api.task_jobs import run_jobs
 from api.verdict_equivalence import answering_models
@@ -146,7 +148,7 @@ def _take_twin_verdicts(
     twin holds when it is verified, and the filter answers later: 2,708 of
     60,799 paid filter reads in the 7 days to 2026-10-18 were a twin's second.
     """
-    if not todo or not db.get_config("verify_near_copy_reuse"):
+    if not todo or not VERIFY_NEAR_COPY_REUSE.read():
         return todo
     keys = {
         row["url"]: (row["source"], row["near_copy_key"])
@@ -231,8 +233,8 @@ def _plan_chunks(
     when a near copy answers for it (`_take_twin_verdicts`).
     """
     chunks: list[Chunk] = []
-    chunk_size = int(db.get_config("filter_chunk_size"))
-    batch_chunk_size = int(db.get_config("filter_batch_chunk_size"))
+    chunk_size = FILTER_CHUNK_SIZE.read()
+    batch_chunk_size = FILTER_BATCH_CHUNK_SIZE.read()
     recipes = prompt_screens.title()
     models = answering_models("custom", model)
     urls = [j["url"] for j in candidates]

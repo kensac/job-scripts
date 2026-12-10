@@ -1,5 +1,9 @@
 """The shapes an app_config entry is declared with (ConfigKey) and the
-structured values some entries hold. See docs/agents/config-registry.md."""
+structured values some entries hold. See docs/agents/config-registry.md.
+
+A ConfigKey is also how code reads its setting: each section module in
+api.config_keys declares one constant per key, typed by the value it holds,
+and `SESSION_DAYS.read()` returns that value as of now."""
 
 from __future__ import annotations
 
@@ -14,6 +18,8 @@ from pydantic import (
     PositiveInt,
     TypeAdapter,
 )
+
+from api import db
 
 
 class ColumnState(BaseModel):
@@ -57,7 +63,14 @@ Unit = Literal[
 
 
 @dataclass(frozen=True)
-class ConfigKey:
+class ConfigKey[T]:
+    """One persisted setting. T is the Python value read() returns; value_type
+    is the pydantic type that validates it (PositiveInt for an int, a model
+    for a record), declared together as `ConfigKey[int](value_type=PositiveInt)`
+    because a type checker cannot read T off an Annotated or Literal type."""
+
+    # The app_config row's key, also what the admin page and API name it by.
+    key: str
     default: JsonValue
     value_type: Any
     help: str
@@ -86,7 +99,7 @@ class ConfigKey:
     # A heading within the section for keys that belong together (sign-in,
     # spend, board pulls). None files the key under the section alone.
     group: str | None = None
-    _adapter: TypeAdapter = field(init=False, repr=False)
+    _adapter: TypeAdapter[T] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "_adapter", TypeAdapter(self.value_type))
@@ -119,8 +132,21 @@ class ConfigKey:
         enum = self._adapter.json_schema().get("enum")
         return tuple(enum) if isinstance(enum, list) else ()
 
+    def read(self) -> T:
+        """The setting's value now, as its value type: the stored row, or the
+        registered default when the row is absent.
+
+        api.schema seeds after migrating, so a container that migrates and
+        then dies leaves the row absent; the default is what a successful seed
+        would have written, where a caller's own fallback would silently turn
+        a feature gate off. Nothing is cached: each read is one query, so a
+        save applies on the next read, in whatever transaction is open."""
+        row = db.query_one("SELECT value FROM app_config WHERE key = %s", (self.key,))
+        return self._adapter.validate_python(self.default if row is None else row["value"])
+
     def validate(self, value: JsonValue) -> JsonValue:
-        parsed = self._adapter.validate_python(value, strict=True)
+        # Each kind below narrows the value to the shape it declares.
+        parsed: Any = self._adapter.validate_python(value, strict=True)
         if self.choices and parsed not in self.choices:
             raise ValueError(f"takes one of {', '.join(self.choices)}")
         if self.kind == "groups" and any(not group.strip() for group in parsed):
@@ -138,3 +164,13 @@ class ConfigKey:
                 raise ValueError("takes distinct column identifiers")
             return [column.model_dump(exclude_unset=True) for column in parsed]
         return self._adapter.dump_python(parsed, mode="json")
+
+
+def by_key(*settings: ConfigKey[Any]) -> dict[str, ConfigKey[Any]]:
+    """A section's registry: its settings by key, in display order."""
+    registry: dict[str, ConfigKey[Any]] = {}
+    for setting in settings:
+        if setting.key in registry:
+            raise ValueError(f"{setting.key} is declared twice")
+        registry[setting.key] = setting
+    return registry

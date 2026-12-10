@@ -24,6 +24,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from api import db
+from api.config_keys.mail import MAIL_CLASSIFICATION_ENABLED
 from api.mail import store as mail_store
 from api.queue import enqueue
 from core.mail.importer import ImportedMessage, read_archive
@@ -67,7 +68,7 @@ def import_archive(user_id: int, path: Path, progress: Progress) -> int:
 def queue_backfill_classification() -> None:
     """Backfill classification is a different model and a different cost
     profile from the ongoing trickle, so it is flagged rather than inferred."""
-    if db.get_config("mail_classification_enabled"):
+    if MAIL_CLASSIFICATION_ENABLED.read():
         enqueue("classify_mail", {"backfill": True}, dedupe_key=None)
 
 

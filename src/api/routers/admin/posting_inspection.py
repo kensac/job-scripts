@@ -12,6 +12,7 @@ from api import db, posting_path, sorting
 from api import params as params_
 from api.ai import verdicts
 from api.board import column_filters as column_filters_
+from api.config import legacy_get_config
 from api.connections import (
     MAX_FIRST,
     Keyset,
@@ -38,7 +39,7 @@ router = APIRouter(tags=[DIAGNOSTICS])
 _CHECKED_URLS_COUNT = "SELECT COUNT(DISTINCT url) AS c FROM ledger_rows WHERE url IS NOT NULL"
 _checked_urls = Stale(
     lambda: count_of(_CHECKED_URLS_COUNT),
-    lambda: int(db.get_config("admin_stats_cache_seconds")),
+    lambda: int(legacy_get_config("admin_stats_cache_seconds")),
 )
 
 # A posting's verdict is the roll-up of its checks: one rejection anywhere
@@ -95,7 +96,7 @@ def _verdict_total(verdict: str) -> int:
 # Through the list's HAVING the rejected count alone took 66 s on production
 # (2026-11-01), so the tab answered 503 before its page query started.
 _verdict_totals: StaleByKey[str, int] = StaleByKey(
-    lambda: int(db.get_config("admin_stats_cache_seconds"))
+    lambda: int(legacy_get_config("admin_stats_cache_seconds"))
 )
 
 
@@ -375,7 +376,7 @@ def list_jobs(
         r["url"]: order.position(values) for r, values in zip(rows, sort_values, strict=True)
     }
     nodes, page_info = page_of(rows, first, query, lambda r: positions[r["url"]])
-    give_up = int(db.get_config("fetch_give_up_after_failures"))
+    give_up = int(legacy_get_config("fetch_give_up_after_failures"))
     return CheckedPostings(
         nodes=[_checked_posting(r, give_up) for r in nodes],
         page_info=page_info,
@@ -575,7 +576,7 @@ def job_timeline(url: str, user: AuthedUser = Depends(require_admin)) -> Posting
     failures = verdicts.fetch_failure_streaks([url]).get(url, 0)
     return PostingTimeline(
         content_failures=failures,
-        unfetchable=failures >= int(db.get_config("fetch_give_up_after_failures")),
+        unfetchable=failures >= int(legacy_get_config("fetch_give_up_after_failures")),
         rows=db.query_as(
             TimelineEntry,
             "SELECT id, created_at, config_name, check_type, status, reason, model, "

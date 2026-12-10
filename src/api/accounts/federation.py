@@ -22,6 +22,7 @@ from typing import Literal
 from api import db, identity
 from api.accounts import users as accounts
 from api.accounts.oidc import Claims, Provider
+from api.config_keys.access import GROUPS_FOLLOW_IDENTITY_PROVIDER, SIGNUPS_ENABLED
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +95,7 @@ def _groups(provider: Provider, claims: Claims, current: list[str] | None) -> li
     instance made keeps the admin group."""
     if claims.groups is None:
         return None
-    if current is not None and not db.get_config("groups_follow_identity_provider"):
+    if current is not None and not GROUPS_FOLLOW_IDENTITY_PROVIDER.read():
         return None
     groups = _from_claim(provider, claims.groups)
     if current is not None and not provider.admin_group:
@@ -148,7 +149,7 @@ def sign_in(
 def _create(provider: Provider, claims: Claims, *, invite: str | None) -> SignedIn:
     groups = _groups(provider, claims, None) or []
     admitted = (
-        bool(db.get_config("signups_enabled"))
+        SIGNUPS_ENABLED.read()
         or bool(provider.user_group)
         or identity.may_enter_while_closed(groups)
     )

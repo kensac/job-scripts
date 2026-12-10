@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from api import ai_pause, db
+from api.config_keys.catalog import VERIFY_NEW_PER_CYCLE
 from core import catalog, verdict_reads
 from core.store import CONTENT_LATERAL, MIN_CONTENT_CHARS
 
@@ -136,7 +137,7 @@ def _select_postings(task_id: int, payload: dict[str, Any]) -> list[dict[str, An
         return db.query(listed_sql(), {"urls": payload["urls"], "in_flight": _in_flight(task_id)})
     candidate_params = {
         **verification_candidates.params(),
-        "cap": int(db.get_config("verify_new_per_cycle")),
+        "cap": VERIFY_NEW_PER_CYCLE.read(),
         "in_flight": _in_flight(task_id),
     }
     # Without JIT. Its cost estimate is in the millions, so JIT compiles

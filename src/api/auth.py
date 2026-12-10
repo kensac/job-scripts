@@ -37,6 +37,7 @@ from fastapi import Header, Request
 from api import db, instance, metrics, params
 from api.accounts import access_tokens, sessions
 from api.accounts import users as accounts_users
+from api.config_keys.access import GROUPS_FOLLOW_IDENTITY_PROVIDER, SIGNUPS_ENABLED
 from api.identity import AuthedUser, may_enter_while_closed
 from api.problem import refuse
 
@@ -176,7 +177,7 @@ def _proxied(
         # The proxy may keep forwarding a deleted person's subject: refused,
         # not given their account back (api.accounts.deletion).
         raise refuse(403, "ACCOUNT_DELETED", "this account has been deleted")
-    if existing is None and not db.get_config("signups_enabled"):
+    if existing is None and not SIGNUPS_ENABLED.read():
         if not may_enter_while_closed(groups) and not accounts_users.instance_is_empty():
             raise refuse(403, "SIGNUPS_DISABLED", "new signups are currently disabled")
     if existing is None and not (x_user_email or "").strip():
@@ -213,7 +214,7 @@ def _proxied(
             "email": x_user_email,
             "name": x_user_name,
             "groups": groups,
-            "sync": bool(db.get_config("groups_follow_identity_provider")),
+            "sync": GROUPS_FOLLOW_IDENTITY_PROVIDER.read(),
         },
     )
     assert row is not None

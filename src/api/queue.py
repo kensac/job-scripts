@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from typing import Any, LiteralString
 
 from api import db, events, pull_cadence, time_zone
+from api.config import legacy_get_config
 
 # The retry budget, which is not the claim count. Every claim increments
 # attempts, because (worker, attempts) is the generation stamp a claim's
@@ -164,7 +165,7 @@ def daily_pull_anchor(now: datetime.datetime) -> datetime.datetime:
     land."""
     local = now.astimezone(time_zone.zone())
     anchor = local.replace(
-        hour=int(db.get_config("daily_ingest_hour")), minute=0, second=0, microsecond=0
+        hour=int(legacy_get_config("daily_ingest_hour")), minute=0, second=0, microsecond=0
     )
     # Compared as instants: two times in one zone compare by their wall
     # clocks, which is wrong for an hour that a DST change skips or repeats.
@@ -179,7 +180,7 @@ def pull_wait_hours(interval_hours: int, failures: int) -> int:
     doubled for each further failure in the run, capped at
     ingest_retry_max_hours but never below the interval. So a failure counts
     toward the interval as a success does, and a run backs off from there."""
-    cap = int(db.get_config("ingest_retry_max_hours"))
+    cap = int(legacy_get_config("ingest_retry_max_hours"))
     return max(interval_hours, min(interval_hours * 2 ** (failures - 1), cap))
 
 
@@ -190,7 +191,7 @@ def backing_off(sources: list[str]) -> set[str]:
     switched back on by hand gets: one more pull, now."""
     if not sources:
         return set()
-    give_up = int(db.get_config("ingest_give_up_after_failures"))
+    give_up = int(legacy_get_config("ingest_give_up_after_failures"))
     now = datetime.datetime.now(datetime.UTC)
     waiting = set()
     for name, run in failure_runs(sources).items():

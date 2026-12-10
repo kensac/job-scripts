@@ -11,6 +11,7 @@ from typing import Any
 import psycopg
 
 from api import ai_pause, db, events, metrics, telemetry
+from api.config import legacy_get_config
 from core import needs
 from core.needs import NEEDS
 from core.payloads.objects import PayloadUnavailable
@@ -263,7 +264,9 @@ async def run_held(
     except Exception as exc:
         host_exhausted = _host_exhausted(exc)
         event_properties = {**_task_props(task, exc, worker_name), **span_ids}
-        if _is_transient(exc) and task["retries_spent"] < int(db.get_config("task_max_attempts")):
+        if _is_transient(exc) and task["retries_spent"] < int(
+            legacy_get_config("task_max_attempts")
+        ):
             _requeue_after_transient(task, claim, exc, event_properties)
         else:
             _fail(task, exc, event_properties)

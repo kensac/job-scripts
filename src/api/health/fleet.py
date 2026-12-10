@@ -19,6 +19,7 @@ from collections import Counter
 from typing import Any
 
 from api import db, fleet
+from api.config_keys.health import FLEET_ROLL_MINUTES, QUEUE_STALL_MINUTES
 from api.health.evidence import _int_from, _pct
 
 logger = logging.getLogger(__name__)
@@ -53,7 +54,7 @@ def _mixed_releases() -> list[dict[str, Any]]:
     every one cleared by the next roll. A commit cannot be ordered here, so
     the message names both releases and claims neither is older.
     """
-    roll_minutes = int(db.get_config("fleet_roll_minutes"))
+    roll_minutes = FLEET_ROLL_MINUTES.read()
     settled = db.query(
         """
         SELECT name, release, EXTRACT(EPOCH FROM now() - started_at) / 60 AS minutes
@@ -98,7 +99,7 @@ def _stalled_workers() -> list[dict[str, Any]]:
     """Idle, live workers with pending work they could claim older than
     `queue_stall_minutes`."""
     found: list[dict[str, Any]] = []
-    stall_minutes = int(db.get_config("queue_stall_minutes"))
+    stall_minutes = QUEUE_STALL_MINUTES.read()
     for r in db.query(
         """
         SELECT w.name, w.last_seen, o.n AS pending, o.kinds,

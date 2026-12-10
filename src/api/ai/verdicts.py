@@ -26,6 +26,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from api import ai, ai_pause, budget, db, hosts, metrics, model_calls, telemetry
+from api.config import legacy_get_config
 from api.model_choice import AIConfig
 from core import catalog, env, page_fetches, pricing
 from core import providers as core_providers
@@ -277,7 +278,7 @@ def host_paced(url: str) -> bool:
     served 12 pages in an hour on 2026-09-03 and then blocked 19 of the next
     32) is drip-fed at the rate it tolerates instead of being pulled off.
     """
-    limits = db.get_config("fetch_host_limits") or {}
+    limits = legacy_get_config("fetch_host_limits") or {}
     host = hostname(url)
     per_hour = limits.get(host)
     if not per_hour:
@@ -357,9 +358,9 @@ def fetch_parked_sql(url: str) -> str:
     ends the run. Thresholds are read on every call, so a change on the
     config page applies on the next cycle; they are validated positive ints,
     which is what makes formatting them in safe."""
-    base = int(db.get_config("fetch_retry_after_hours"))
-    cap = int(db.get_config("fetch_retry_max_hours"))
-    give_up = int(db.get_config("fetch_give_up_after_failures"))
+    base = int(legacy_get_config("fetch_retry_after_hours"))
+    cap = int(legacy_get_config("fetch_retry_max_hours"))
+    give_up = int(legacy_get_config("fetch_give_up_after_failures"))
     run, last = ("failures", "last_failed") if env.BROWSER_FETCH else ("misses", "last_missed")
     return f"""EXISTS (
         SELECT 1 FROM ({FETCH_STREAK.format(url=url)}) streak
@@ -567,9 +568,9 @@ async def _fetch_page_itself(
     # whose resolver did not answer goes straight to the browser.
     shell_without_browser = listings_url is not None or EIGHTFOLD.serves_shell(url)
     if not shell_without_browser and (
-        not env.BROWSER_FETCH or db.get_config("fetch_engine") == "static_first"
+        not env.BROWSER_FETCH or legacy_get_config("fetch_engine") == "static_first"
     ):
-        static = await fetching.fetch_static(url, int(db.get_config("static_fetch_min_chars")))
+        static = await fetching.fetch_static(url, int(legacy_get_config("static_fetch_min_chars")))
         if static:
             fetch_id = await asyncio.to_thread(page_fetches.record, url, "passed", "static", static)
             return await _page(fetch_id, static)

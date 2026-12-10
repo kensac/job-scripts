@@ -52,7 +52,23 @@ field and anything deeper as JSON, and the API is the validator either way.
 GET `/admin/config` serves all of it with each key, and a refusal on PUT
 says what was wrong in pydantic's words, per field, without its codes.
 
-Read the persisted value at the point of use. A host-specific deployment fact
+Each section module declares one constant per key, named for it
+(`session_days` is `SESSION_DAYS`) and typed by the value it holds:
+`ConfigKey[int](key="session_days", value_type=PositiveInt, ...)`. The
+type parameter is the Python value and `value_type` the pydantic type that
+validates it; both are written because a type checker cannot read `int` off
+`PositiveInt`. The section's `CONFIG_KEYS = by_key(...)` lists its constants
+in display order.
+
+Read the persisted value at the point of use, through its constant:
+`SESSION_DAYS.read()` returns an `int`, `EXTENSION_POLICY.read()` an
+`ExtensionPolicy`, so a caller neither casts nor validates. A read is one
+query of the key's row in whatever transaction is open, with nothing cached,
+and falls back to the registered default when the row is absent (the seed
+runs after the migration, so a container that dies between them leaves it
+absent). A stored value that no longer validates raises `ValueError` on
+read. Code holding a key's name as data (a derivation's switch, a task's
+per-cycle key) reads `api.config.CONFIG_KEYS[name].read()`. A host-specific deployment fact
 that the admin UI does not turn belongs in the host environment instead. Which
 task kinds a host claims is one: `JOBTRACKER_WORKER_KINDS` (allowlist) or
 `JOBTRACKER_WORKER_EXCLUDE_KINDS` (denylist) in that host's compose

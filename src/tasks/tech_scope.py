@@ -12,7 +12,8 @@ import asyncio
 import logging
 from typing import Any
 
-from api import db, embedding_settings
+from api import embedding_settings
+from api.config_keys.boards import RECOMMENDATION_WINDOW_DAYS
 from core import tech_scope
 from tasks.runtime import set_progress
 
@@ -20,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 async def handle_train_tech_scope(task_id: int, payload: dict[str, Any]) -> None:
-    window = int(db.get_config("recommendation_window_days"))
+    window = RECOMMENDATION_WINDOW_DAYS.read()
     set_progress(task_id, 0, 1, "fitting the tech scope model")
     model = embedding_settings.endpoint().model
     stored = await asyncio.to_thread(tech_scope.train, window, model)
@@ -35,7 +36,7 @@ async def handle_train_tech_scope(task_id: int, payload: dict[str, Any]) -> None
 
 
 async def handle_score_tech_scope(task_id: int, payload: dict[str, Any]) -> None:
-    window = int(db.get_config("recommendation_window_days"))
+    window = RECOMMENDATION_WINDOW_DAYS.read()
     model = embedding_settings.endpoint().model
     written = await asyncio.to_thread(tech_scope.score, window, model)
     set_progress(

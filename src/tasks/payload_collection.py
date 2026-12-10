@@ -24,7 +24,8 @@ import json
 import logging
 from typing import Any
 
-from api import db, metrics, telemetry
+from api import metrics, telemetry
+from api.config import legacy_get_config
 from core.payloads.collection import Summary, collect
 from core.payloads.objects import PayloadStore
 from tasks.runtime import cancelled, set_progress
@@ -51,8 +52,8 @@ def label(summary: Summary) -> str:
 
 
 def run(dry_run: bool, task_id: int | None = None) -> Summary:
-    grace = datetime.timedelta(days=int(db.get_config("payload_collection_grace_days")))
-    settle = datetime.timedelta(hours=int(db.get_config("payload_collection_settle_hours")))
+    grace = datetime.timedelta(days=int(legacy_get_config("payload_collection_grace_days")))
+    settle = datetime.timedelta(hours=int(legacy_get_config("payload_collection_settle_hours")))
 
     def report(summary: Summary) -> None:
         if task_id is not None:
@@ -84,7 +85,7 @@ def run(dry_run: bool, task_id: int | None = None) -> Summary:
 
 
 async def handle_collect_payloads(task_id: int, payload: dict[str, Any]) -> None:
-    mode = db.get_config("payload_collection_mode")
+    mode = legacy_get_config("payload_collection_mode")
     if mode == "off":
         set_progress(task_id, 0, 0, "payload collection is off")
         return

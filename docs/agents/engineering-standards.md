@@ -136,7 +136,7 @@ should say so.
 **A value an administrator might want to change lives in `app_config`, not
 in code.** Retry windows, caps, cycle sizes: one registry entry per key
 ([config-registry.md](config-registry.md)), read at the point of use with
-`db.get_config`. The admin config page renders every key from its metadata,
+its constant's `read()`. The admin config page renders every key from its metadata,
 so a new key needs no frontend entry: `kind` picks the control (`text` is a
 paragraph, `groups` a chip list, `hosts` a rate table, `columns` a JSON
 block), `section` files it under a heading, and `default` is what "changed"

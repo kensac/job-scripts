@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from starlette.responses import Response
 
 from api import db
+from api.config_keys.access import SESSION_DAYS
 from api.problem import refuse
 
 COOKIE = "jt_session"
@@ -47,7 +48,7 @@ def _hash(token: str) -> bytes:
 
 
 def lifetime() -> datetime.timedelta:
-    return datetime.timedelta(days=int(db.get_config("session_days")))
+    return datetime.timedelta(days=SESSION_DAYS.read())
 
 
 def issue(user_id: int, *, user_agent: str | None, address: str | None) -> Issued:

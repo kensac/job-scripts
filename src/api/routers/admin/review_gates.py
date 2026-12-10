@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from api import db, model_calls, prompt_screens, scoping
+from api.config import legacy_get_config
 from api.identity import AuthedUser
 from api.routers.admin.shared import DIAGNOSTICS, require_admin
 from api.stale_cache import StaleByKey
@@ -104,7 +105,7 @@ def report(
 
 
 _reports: StaleByKey[tuple, GateReport] = StaleByKey(
-    lambda: int(db.get_config("admin_stats_cache_seconds"))
+    lambda: int(legacy_get_config("admin_stats_cache_seconds"))
 )
 
 
