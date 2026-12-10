@@ -21,8 +21,9 @@ cannot lose its object:
    payload_collection_marks. Then it arms the marks it wrote with the next
    transaction id not yet handed out.
 2. Sweep. A later run takes the marks that are at least `settle` old and
-   whose arming id every transaction has since passed (no transaction that
-   could have written a reference before the mark existed is still open),
+   whose arming id every transaction in this database has since passed (no
+   transaction that could have written a reference before the mark existed
+   is still open),
    reads every reference again, releases the marks whose key is now
    referenced, moves the rest to deleting in one short transaction, deletes
    their objects, then their marks.
@@ -295,15 +296,35 @@ def _finish_deleting(objects: Objects, summary: Summary) -> None:
         summary.failed += failed
 
 
+# The transactions open in this database, by id. Transaction ids are
+# numbered across the server, so the oldest one still open anywhere
+# (pg_snapshot_xmin) is held back by every other database's transactions: a
+# parallel test worker's, or another application's sharing the server. Only a
+# transaction connected to this database can write a reference here, so the
+# server's open ids are narrowed to those: a session's own transaction
+# (pg_stat_activity, whose backend_xid and datid every role can read) or a
+# prepared one, which has no session.
+_OPEN_HERE: LiteralString = (
+    "SELECT open.xid::text::bigint AS xid "
+    "FROM pg_snapshot_xip(pg_current_snapshot()) AS open(xid) "
+    "WHERE EXISTS (SELECT 1 FROM pg_stat_activity a WHERE a.backend_xid = xid(open.xid) "
+    "AND a.datid = (SELECT oid FROM pg_database WHERE datname = current_database())) "
+    "OR EXISTS (SELECT 1 FROM pg_prepared_xacts p WHERE p.transaction = xid(open.xid) "
+    "AND p.database = current_database())"
+)
+
+
 def _due(settle: datetime.timedelta) -> tuple[list[tuple[str, int]], Counts]:
     """The marks a sweep may take now, and what waits: younger than
-    `settle`, unarmed, or armed while a transaction still open had begun."""
+    `settle`, unarmed, or armed while a transaction in this database that is
+    still open had begun."""
     due: list[tuple[str, int]] = []
     waiting = Counts()
     with statement() as conn:
         rows = conn.execute(
+            "WITH open AS (" + _OPEN_HERE + ") "
             "SELECT key, size, marked_at <= now() - %s AND armed_xmax IS NOT NULL "
-            "AND armed_xmax <= pg_snapshot_xmin(pg_current_snapshot())::text::bigint AS due "
+            "AND NOT EXISTS (SELECT 1 FROM open WHERE open.xid < armed_xmax) AS due "
             "FROM payload_collection_marks WHERE deleting_since IS NULL ORDER BY key",
             (settle,),
         ).fetchall()
@@ -417,8 +438,9 @@ def _arm() -> None:
     """Arm every mark written so far with the next transaction id not yet
     handed out. Its own statement, after the marks committed: any
     transaction that ran its claim before a mark existed has an id below
-    it, so once the oldest open transaction is past it, every reference
-    such a transaction wrote is committed and visible to the sweep."""
+    it, so once no transaction open in this database is below it, every
+    reference such a transaction wrote is committed and visible to the
+    sweep."""
     with statement() as conn:
         conn.execute(
             "UPDATE payload_collection_marks "
