@@ -1,19 +1,9 @@
 {
   "batches": [],
-  "dashboard_digest": "bc55b37fc2cfdb6a",
-  "dashboard_times_digest": "86a70465dbf91d28",
-  "dashboard_written_at": "2026-12-10T06:52:17+00:00",
-  "entries": {
-    "2295": {
-      "batch_limit": null,
-      "comment_id": 7577716955,
-      "enqueued_at": "2026-12-10T06:52:17+00:00",
-      "head": "31043413abdebf97568fd3be0e260879dca23696",
-      "pr": 2295,
-      "priority": 0,
-      "status_digest": "0e7f39cdd189ec14"
-    }
-  },
+  "dashboard_digest": "a8d36ee92ddc3bca",
+  "dashboard_times_digest": "377f1f85a71d308d",
+  "dashboard_written_at": "2026-12-10T06:54:08+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -304,6 +294,15 @@
       "pr": 2295,
       "queued_at": "2026-12-10T06:47:30+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Keep worker liveness with the fleet, as api.fleet"
+    },
+    {
+      "at": "2026-12-10T06:54:08+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2295,
+      "queued_at": "2026-12-10T06:52:17+00:00",
+      "reason": "a required check failed on the pull request's own head",
       "title": "Keep worker liveness with the fleet, as api.fleet"
     }
   ],
