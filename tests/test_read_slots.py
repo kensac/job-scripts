@@ -14,6 +14,7 @@ from api.ai import verdicts
 from core.fetching import ats
 from tasks import ingest
 from tests.config_support import write_config
+from tests.factories import f as f
 
 WORKDAY = "myworkdayjobs.com"
 POSTING = "https://acme.wd5.myworkdayjobs.com/Ext/job/NY/Engineer_1"

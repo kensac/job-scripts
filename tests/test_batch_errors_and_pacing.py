@@ -17,6 +17,8 @@ import pytest
 from api import db, health
 from api.ai import verdicts
 from core import batch, page_fetches
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 from tests.config_support import write_config
 
 ERROR_LINE = (

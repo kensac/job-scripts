@@ -11,6 +11,7 @@ from api import db, health, queue, worker
 from core import catalog
 from core.fetching import boards
 from tasks import ingest
+from tests.factories import f as f
 from tests.factories import pull_every
 
 

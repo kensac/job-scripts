@@ -3,6 +3,9 @@ import pytest
 from api import db
 from api.apply import drafting
 from tests.apply_support import owner_config
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+from tests.factories import f as f
 from tests.resume_support import seed_text_resume
 
 

@@ -6,6 +6,9 @@ import pytest
 
 from api import db, user_settings
 from api.apply import background, drafting
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+from tests.factories import f as f
 from tests.factories import make_user
 from tests.resume_support import seed_text_resume
 

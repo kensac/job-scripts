@@ -15,6 +15,7 @@ import pytest
 
 from api import db, health
 from api.health import evidence as health_evidence
+from tests.factories import f as f
 
 
 def _raise_on_nth(monkeypatch, n: int) -> None:

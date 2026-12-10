@@ -8,6 +8,8 @@ from core.reason_taxonomy import (
     is_evidence_missing,
     sql_pattern,
 )
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 from tests.filter_insights_support import reject_with_reason
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from api import db
 from core.store import AI_ELIGIBLE_JOB
+from tests.factories import f as f
 
 # The predicate before phase 2b's cutover, kept as the reference.
 OLD_AI_ELIGIBLE = AI_ELIGIBLE_JOB.replace(

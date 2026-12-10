@@ -7,7 +7,9 @@ from core import pricing
 from core.query_instructions import hydrate
 from tasks import application
 from tasks.filtering import personal_runs as filters
-from tests.factories import filter_config, ledger_input
+from tests.factories import f as f
+from tests.factories import filter_config
+from tests.ledger_support import ledger_input
 from tests.resume_support import seed_text_resume
 
 MODEL = "gpt-5-mini"

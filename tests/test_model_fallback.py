@@ -26,6 +26,8 @@ from core.fallback import (
     next_choice,
 )
 from core.shapes import COMP_TASK, VERIFY_TASK
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 
 _REQUEST = httpx2.Request("POST", "https://api.example.com/v1/batches")
 

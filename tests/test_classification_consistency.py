@@ -14,6 +14,8 @@ import pytest
 from api import db
 from tests import mail_log
 from tests.auth_support import auth_headers
+from tests.client_support import client as client
+from tests.factories import f as f
 
 BODY = "Thank you for applying. " * 20
 

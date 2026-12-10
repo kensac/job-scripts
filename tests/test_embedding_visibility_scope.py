@@ -1,5 +1,6 @@
 from api import db
 from api.board import visibility
+from tests.factories import f as f
 
 
 def test_scope_tracks_visibility_changes_and_matches_personal_reads(f):

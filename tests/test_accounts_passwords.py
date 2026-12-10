@@ -15,6 +15,7 @@ from api.accounts import access_tokens, mail_links, passwords
 from api.accounts import users as accounts
 from api.app import app
 from tests.auth_support import auth_headers
+from tests.client_support import client as client
 
 PASSWORD = "correct horse battery"
 

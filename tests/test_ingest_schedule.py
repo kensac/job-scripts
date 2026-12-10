@@ -6,6 +6,7 @@ import datetime
 
 from api import db, queue, time_zone
 from tests.config_support import write_config
+from tests.factories import f as f
 
 
 def _pending(source: str) -> int:

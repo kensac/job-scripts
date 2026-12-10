@@ -13,6 +13,7 @@ from core.store import add_ai_result
 from tasks.board import in_flight_urls, submission_exclusions
 from tasks.filtering import personal_runs as filters
 from tasks.runtime import payload_recovery
+from tests.factories import f as f
 from tests.factories import make_task
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects

@@ -13,6 +13,8 @@ from api import db
 from api.mail import applications
 from core import catalog
 from core.fetching.posting import JobPosting
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 from tests.factories import user_id_for_subject
 from tests.job_board_support import insert_job
 

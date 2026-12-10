@@ -3,6 +3,9 @@ from __future__ import annotations
 import pytest
 
 from api import db
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 
 
 @pytest.fixture(autouse=True)

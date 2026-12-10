@@ -17,6 +17,8 @@ import uuid
 from pathlib import Path
 
 from api.accounts import access_tokens
+from tests.client_support import client as client
+from tests.factories import f as f
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSION = ROOT / "extension"

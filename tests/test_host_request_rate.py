@@ -12,6 +12,7 @@ import pytest
 from api import db, hosts, pull_cadence
 from tasks import ingest
 from tests.config_support import write_config
+from tests.factories import f as f
 
 WORKDAY = "myworkdayjobs.com"
 LISTINGS = "https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/Ext/jobs"

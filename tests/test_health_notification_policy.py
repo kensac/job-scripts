@@ -5,6 +5,7 @@ import pytest
 from api import db, health, mail
 from tasks import health as health_task
 from tests.config_support import write_config
+from tests.factories import f as f
 
 
 def test_digest_catches_up_and_stall_ids_share_a_cooldown():

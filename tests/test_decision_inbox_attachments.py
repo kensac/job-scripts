@@ -3,6 +3,7 @@ from __future__ import annotations
 from api import db
 from api.mail import match as mail_match
 from tasks.mail.matching import handler as match_task
+from tests.client_support import client as client
 from tests.decision_inbox_support import (
     attach_by_matcher,
     choices_by_name,
@@ -11,6 +12,7 @@ from tests.decision_inbox_support import (
     queue_items,
 )
 from tests.decision_inbox_support import me as me
+from tests.factories import f as f
 
 
 def test_an_attachment_nobody_asked_about_is_a_question(client, me):

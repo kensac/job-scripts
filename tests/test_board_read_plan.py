@@ -5,6 +5,7 @@ import pytest
 from api import db
 from api.board import visibility
 from api.mail import applications
+from tests.factories import f as f
 
 
 def _nodes(plan):

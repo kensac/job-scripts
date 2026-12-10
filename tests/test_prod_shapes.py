@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from api import db
+from tests.corpus import built_corpus as built_corpus
 
 
 def _count(sql: str, params=None) -> int:

@@ -6,6 +6,8 @@ import json
 import pytest
 
 from api import db
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 from tests.job_board_support import LIKE_LITERALS
 from tests.managed_board_support import published_board
 

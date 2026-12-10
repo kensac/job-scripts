@@ -9,6 +9,7 @@ from api.mail import store as mail_store
 from core.mail.importer import ImportedMessage
 from tasks.mail.classification import handler as mail_classify
 from tests import mail_log
+from tests.factories import f as f
 from tests.mail_classify_support import ModelReply, events_of, run_classify_mail, store_one_message
 
 

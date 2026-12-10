@@ -14,6 +14,7 @@ from api import db, events, live_events, queue
 from api.live_events import ADMIN, Hub, Listener, user_scope
 from core import pool
 from tests.auth_support import auth_headers
+from tests.client_support import client as client
 from tests.factories import make_board_row, make_job, make_user
 
 

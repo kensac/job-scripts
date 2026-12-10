@@ -10,6 +10,7 @@ from core.store import add_ai_result
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
 from tests.config_support import write_config
+from tests.factories import f as f
 from tests.factories import finished, make_batch_result, make_task
 from tests.worker_queue_support import _clear_claim as _clear_claim
 from tests.worker_queue_support import (

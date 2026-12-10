@@ -10,6 +10,9 @@ from __future__ import annotations
 import pytest
 
 from core.mail.html import sanitise
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+from tests.factories import f as f
 from tests.factories import user_id_for_subject
 
 

@@ -7,8 +7,9 @@ production rows and supports multiple users in pull request tests.
 
 Do not encode writer invariants into generated rows: the fixture would make
 the assertions about them true by construction. Whether production holds such
-an invariant is a health detector's question (api.health). The `corpus` marker
-invokes build().
+an invariant is a health detector's question (api.health). A corpus-marked
+test's module imports `built_corpus`, which conftest's reset asks for in
+place of emptying the database.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ import json
 import os
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from api import db
 from api.mail import current as mail_current
@@ -177,3 +180,15 @@ def is_present() -> bool:
     """Whether the database holds a corpus built by this generator and profile."""
     row = db.query_one("SELECT value FROM app_config WHERE key = 'testdb_corpus_seed'")
     return bool(row) and row["value"].get("fingerprint") == fingerprint()
+
+
+@pytest.fixture
+def built_corpus() -> None:
+    """The corpus in the database, built only when it is absent or stale.
+
+    Requested by conftest's reset for a test marked `corpus`, not by the test:
+    the module imports it (`from tests.corpus import built_corpus as
+    built_corpus`) so that pytest can find it and the generator is a
+    dependency of that module alone."""
+    if not is_present():
+        build()

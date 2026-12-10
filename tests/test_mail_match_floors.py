@@ -4,6 +4,7 @@ import datetime
 
 from api import db
 from tasks.mail.matching import handler as task
+from tests.factories import f as f
 from tests.mail_match_support import insert_application, insert_event, insert_message
 
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from tests.auth_support import SERVICE_TOKEN
+from tests.client_support import client as client
 
 
 def test_missing_service_token_is_401(client):

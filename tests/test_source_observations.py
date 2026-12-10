@@ -11,6 +11,7 @@ from core import catalog
 from core.fetching import boards
 from core.fetching.posting import JobPosting
 from tasks import ingest
+from tests.factories import f as f
 
 A = "https://jobs.test/a"
 B = "https://jobs.test/b"

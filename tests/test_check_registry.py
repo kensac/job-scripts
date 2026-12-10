@@ -16,6 +16,9 @@ from pydantic import BaseModel, Field
 
 from api import db
 from core.store import Page
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 
 
 class HiringManagerNamedResponse(BaseModel):

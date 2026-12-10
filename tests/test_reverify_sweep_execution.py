@@ -11,6 +11,7 @@ from core.fetching import ats as core_ats
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
 from tasks.verification import reverification
+from tests.factories import f as f
 from tests.factories import make_batch_result
 from tests.reverify_sweep_support import age_closed_verdict
 

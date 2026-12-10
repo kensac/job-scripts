@@ -15,6 +15,8 @@ import pytest
 
 from api import db
 from tests import corpus
+from tests.client_support import client as client
+from tests.corpus import built_corpus as built_corpus
 from tests.corpus_generator.config import CONFIGURED_VALUES
 
 pytestmark = pytest.mark.corpus

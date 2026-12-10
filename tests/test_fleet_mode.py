@@ -9,6 +9,8 @@ import datetime
 
 from api import db, fleet_mode, health, worker
 from api.config import CONFIG_KEYS
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 from tests.config_support import write_config
 
 FLEET_KEYS = {

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from api import db
 from tasks.runtime import set_progress
+from tests.factories import f as f
 
 
 def _task(kind: str = "match_mail") -> int:

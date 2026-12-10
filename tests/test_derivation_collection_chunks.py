@@ -22,6 +22,7 @@ from api import db
 from tasks.derivations import locations, sweep
 from tasks.runtime import batching
 from tests.database_reset import reset_to_empty
+from tests.factories import f as f
 from tests.test_batch_collection_chunks import LatencyProxy, _through
 
 

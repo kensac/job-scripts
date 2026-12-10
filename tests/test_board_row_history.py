@@ -11,6 +11,7 @@ from api import db
 from api.board.person_state import write_board_row
 from api.mail import applications
 from core.pool import pool
+from tests.factories import f as f
 from tests.job_board_support import insert_job
 
 

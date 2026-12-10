@@ -7,6 +7,7 @@ import pytest
 
 from api import db
 from core import taste
+from tests.factories import f as f
 
 WINDOW = 30
 # Any width: a model's vectors are as wide as it makes them.

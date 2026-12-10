@@ -9,6 +9,7 @@ import threading
 from api import db, managed_boards
 from api.managed_boards import admission
 from core.pool import in_transaction
+from tests.factories import f as f
 from tests.managed_board_support import allow_managed_board_runs
 from tests.payload_store_support import objects as objects
 

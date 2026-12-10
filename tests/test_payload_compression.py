@@ -32,6 +32,7 @@ from core.payloads.objects import (
     put_values,
 )
 from tasks import payload_compression
+from tests.factories import f as f
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 

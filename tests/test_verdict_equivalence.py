@@ -9,6 +9,7 @@ from core.store import add_ai_result
 from core.verdict_equivalence import ModelEquivalence
 from tasks.verification import reverification
 from tasks.verification.questions import _verification_spec, question_sha256
+from tests.factories import f as f
 
 LUNA, HAIKU = "gpt-6-luna", "claude-haiku-5-5"
 

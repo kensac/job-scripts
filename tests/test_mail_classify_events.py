@@ -12,6 +12,7 @@ import pytest
 
 from api import db
 from core import shapes
+from tests.factories import f as f
 from tests.mail_classify_support import ModelReply, events_of, run_classify_mail, store_one_message
 
 

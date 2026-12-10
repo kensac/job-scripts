@@ -16,10 +16,14 @@ from alembic.runtime.migration import MigrationContext
 
 from api import db, pull_cadence, queue, worker
 from api.ai import verdicts
-from core.fetching import boards, client
+from core.fetching import boards
+from core.fetching import client as fetch_client
 from core.fetching.posting import JobPosting
 from tasks import ingest
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 from tests.config_support import write_config
+from tests.factories import f as f
 
 _MIGRATION = (
     Path(__file__).parents[1] / "alembic" / "versions" / "afcfe7d614a5_source_pull_cadence.py"
@@ -90,7 +94,7 @@ def _quiet_then_new(monkeypatch, postings: list[list[JobPosting]]) -> None:
     def fetch_listings(url, company=None, **_):
         # Three requests, two distinct: a pager re-asking a page adds nothing.
         for request in ("page=1", "page=2", "page=2"):
-            client.pace(url, f"{url}?{request}")
+            fetch_client.pace(url, f"{url}?{request}")
         return postings.pop(0)
 
     async def no_fetch(*a, **kw):

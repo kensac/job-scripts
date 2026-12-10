@@ -7,6 +7,7 @@ from api import db
 from core.batch import BatchSpec
 from tasks import verify
 from tasks.verification import new_postings
+from tests.factories import f as f
 from tests.factories import make_batch_result
 
 

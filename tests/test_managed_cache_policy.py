@@ -8,6 +8,7 @@ from core.answers import FilterDecision
 from core.store import Page
 from tasks.filtering import execution as filter_execution
 from tests.config_support import write_config
+from tests.factories import f as f
 
 
 @pytest.mark.parametrize("model", ["gpt-5.6-luna", "gpt-6-luna", "gpt-6-sol", "gpt-6-astra"])

@@ -10,6 +10,8 @@ import pytest
 from api import ai, db
 from api.routers.apply_routes import suggestions
 from tests.apply_support import owner_config
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 
 
 class _FakeMessages:

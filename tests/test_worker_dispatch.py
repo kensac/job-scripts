@@ -9,6 +9,8 @@ from core import page_fetches
 from core.store import add_ai_result
 from tasks import content as tasks_content
 from tasks import runtime as tasks_runtime
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 from tests.factories import user_id_for_subject
 from tests.worker_queue_support import _clear_claim as _clear_claim
 

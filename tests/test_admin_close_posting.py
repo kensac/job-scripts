@@ -4,6 +4,9 @@ the report about it says so."""
 
 from __future__ import annotations
 
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 from tests.factories import subscribe, user_id_for_subject
 from tests.job_board_support import board_job_ids, insert_job, pass_closed_check
 

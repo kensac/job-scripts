@@ -7,6 +7,9 @@ import pytest
 from psycopg.errors import UniqueViolation
 
 from api import db
+from tests.client_support import client as client
+from tests.client_support import other_user_headers as other_user_headers
+from tests.client_support import user_headers as user_headers
 from tests.factories import user_id_for_subject
 
 

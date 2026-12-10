@@ -10,6 +10,7 @@ import pytest
 from api import db
 from core.payloads import listings
 from core.payloads.listings import COLUMNS, migrate, resolve
+from tests.factories import f as f
 from tests.listings_support import LISTED, LONG_RAW, LONG_TEXT, ingest_listed
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects

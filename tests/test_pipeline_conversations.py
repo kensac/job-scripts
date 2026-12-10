@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from api import db
 from tests import mail_log
+from tests.client_support import client as client
+from tests.client_support import other_user_headers as other_user_headers
+from tests.client_support import user_headers as user_headers
 from tests.pipeline_data import (
     insert_application,
     insert_gmail_message,

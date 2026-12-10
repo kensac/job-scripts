@@ -10,6 +10,8 @@ import pytest
 
 from api import db
 from api.apply import tables as extension_tables
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 
 MANIFEST = "/v1/extension/table?schema_version=1&system=workable"
 

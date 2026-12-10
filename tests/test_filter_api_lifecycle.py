@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from api import db
 from core.filters import build_custom_instructions, compute_prompt_hash
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 from tests.config_support import write_config
 
 

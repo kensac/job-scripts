@@ -18,6 +18,7 @@ from api.mail import store as mail_store
 from api.mail.store import ImportedMessage
 from tasks.mail.classification import handler as mail_classify
 from tests import mail_log
+from tests.factories import f as f
 from tests.factories import finished
 
 pytestmark = pytest.mark.usefixtures("openai_key")

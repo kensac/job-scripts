@@ -12,6 +12,11 @@ from core import recommendations, tech_scope
 from core.tech_scope import SOFTWARE_DATA_ML
 from tasks.for_you import handle_rank_for_you
 from tasks.taste import handle_train_taste
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+from tests.embedding_support import embeddings_on as embeddings_on
+from tests.factories import f as f
 
 # Any width: a model's vectors are as wide as it makes them.
 DIMS = 768

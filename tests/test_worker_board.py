@@ -4,6 +4,9 @@ from api import db
 from core import catalog
 from core.store import add_ai_result
 from tasks import board as tasks_board
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+from tests.factories import f as f
 from tests.factories import user_id_for_subject
 
 

@@ -22,6 +22,7 @@ from core.store import add_ai_result
 from tasks import managed_boards as managed_task
 from tasks.filtering import execution as filter_execution
 from tests.factories import board_config
+from tests.factories import f as f
 
 
 def _per_job(url: str, prompt_hash: str, model: str | None = None) -> bool:

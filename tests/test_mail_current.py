@@ -15,6 +15,7 @@ import re
 from api import db
 from api.mail.current import current_event, current_match
 from tests import mail_log
+from tests.factories import f as f
 
 _SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 _OWNER = _SRC / "api" / "mail" / "current.py"

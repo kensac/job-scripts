@@ -6,6 +6,9 @@ from tools.evaluation import answer_eval
 
 from api import db
 from api.apply import fill_answers
+from tests.client_support import client as client
+from tests.client_support import other_user_headers as other_user_headers
+from tests.client_support import user_headers as user_headers
 from tests.factories import make_fetch, make_job, make_user, user_id_for_subject
 
 URL = "https://jobs.ashbyhq.com/acme/1/application"

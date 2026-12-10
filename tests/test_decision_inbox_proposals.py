@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from api import db
+from tests.client_support import client as client
 from tests.decision_inbox_support import (
     attach_by_matcher,
     insert_classified_message,
@@ -8,6 +9,7 @@ from tests.decision_inbox_support import (
     queue_items,
 )
 from tests.decision_inbox_support import me as me
+from tests.factories import f as f
 
 
 def test_a_proposal_reaches_an_application_with_no_board_row(client, me):

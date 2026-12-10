@@ -4,6 +4,7 @@ from api import ai, db
 from api.model_calls import Payer
 from core.store import Page
 from tasks.filtering import execution as filter_execution
+from tests.factories import f as f
 
 
 @pytest.mark.asyncio

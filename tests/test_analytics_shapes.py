@@ -17,6 +17,7 @@ import pytest
 from api import db
 from api.analytics.models import BoardAnalytics
 from api.routers import analytics
+from tests.corpus import built_corpus as built_corpus
 
 
 def _sources() -> list[BoardAnalytics]:

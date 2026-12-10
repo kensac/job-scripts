@@ -3,6 +3,9 @@ from copy import deepcopy
 import pytest
 
 from api import db
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 
 PATH = "/v1/extension/config?schema_version=1&adapter=ashby"
 ADMIN_PATH = "/v1/admin/config/extension_policy"

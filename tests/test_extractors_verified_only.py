@@ -12,6 +12,9 @@ import pytest
 
 from tasks.derivations import compensation as comp
 from tasks.derivations import requirements
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
+from tests.factories import f as f
 
 
 def _refused(f, task_id, specs):

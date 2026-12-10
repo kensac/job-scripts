@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from api import db
 from core import pay_screen
 from tasks.filtering import personal_runs
+from tests.factories import f as f
 
 BAR = "stated_base_under_150k_v1"
 

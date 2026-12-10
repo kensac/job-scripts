@@ -9,7 +9,9 @@ from api import db
 from core.answers import VERIFY_INPUT_CHARS
 from core.filters import build_custom_input
 from core.store import add_ai_result
-from tests.factories import ledger_input, paid_answer
+from tests.factories import f as f
+from tests.factories import paid_answer
+from tests.ledger_support import ledger_input
 
 PAGE = "a posting body that is long enough to be a page " * 10
 NANO = "gpt-5-nano"

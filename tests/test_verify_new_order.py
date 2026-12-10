@@ -18,6 +18,7 @@ from api import db
 from tasks import verify as tasks_verify
 from tasks.verification import new_postings
 from tests.config_support import write_config
+from tests.factories import f as f
 
 pytestmark = pytest.mark.usefixtures("openai_key")
 

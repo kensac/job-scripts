@@ -12,6 +12,7 @@ import asyncio
 from api import db, worker
 from core import catalog
 from tasks import ingest
+from tests.factories import f as f
 
 
 def _observe(job_id: int, source: str, kind: str = "appeared") -> None:

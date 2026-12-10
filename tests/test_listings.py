@@ -16,6 +16,9 @@ from core.fetching.posting import JobPosting
 from core.payloads.listings import resolve
 from core.payloads.objects import PayloadStore, PayloadUnavailable
 from tasks import ingest
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
+from tests.factories import f as f
 from tests.listings_support import (
     LISTED,
     LONG_RAW,

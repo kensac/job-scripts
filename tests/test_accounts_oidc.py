@@ -21,6 +21,7 @@ from api import admin_groups, db, instance, mail
 from api.accounts import federation, oidc, sessions
 from api.app import app
 from tests.auth_support import auth_headers
+from tests.client_support import client as client
 
 ISSUER = "https://idp.example.test/application/o/tracker/"
 PUBLIC = "https://tracker.example.test"

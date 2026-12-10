@@ -7,6 +7,8 @@ from __future__ import annotations
 from api import db, prompt_screens
 from core import search_presets
 from core.screening import screen
+from tests.client_support import client as client
+from tests.client_support import user_headers as user_headers
 
 # A preset is never edited in place: an adopter's filter holds the prompt as
 # it was, and its screens are found by that prompt's hash.

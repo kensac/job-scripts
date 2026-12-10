@@ -12,6 +12,8 @@ import pytest
 
 from api import db, sorting
 from api.routers.admin import query_ledger
+from tests.client_support import admin_headers as admin_headers
+from tests.client_support import client as client
 
 _OLD_OPTIONS = {
     "check_types": "SELECT DISTINCT check_type AS v FROM ai_queries "

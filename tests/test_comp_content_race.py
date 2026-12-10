@@ -6,6 +6,7 @@ import pytest
 from api import db
 from tasks import rescrape
 from tasks.derivations import compensation as comp
+from tests.factories import f as f
 
 
 @pytest.fixture(autouse=True)
