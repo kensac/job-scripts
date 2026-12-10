@@ -1,34 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "4aaefedeba7eb089fa17aa2773b62ecdc4fabd60",
-      "branch": "merge-queue/batch-318",
-      "commits": {
-        "2290": "dd02ae55fbbae09da32cf58a1ecc1dcc9630cdb9"
-      },
-      "created_at": "2026-12-10T07:24:03+00:00",
-      "head": "dd02ae55fbbae09da32cf58a1ecc1dcc9630cdb9",
-      "id": 318,
-      "prs": [
-        2290
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "6768708da727f37e",
-  "dashboard_times_digest": "3b748063ca73af71",
-  "dashboard_written_at": "2026-12-10T07:24:03+00:00",
-  "entries": {
-    "2290": {
-      "batch_limit": null,
-      "comment_id": 7578155047,
-      "enqueued_at": "2026-12-10T07:24:03+00:00",
-      "head": "3e9b1fbc21665d1447746a50e35f23611764ba7a",
-      "pr": 2290,
-      "priority": 0,
-      "status_digest": "b0a9c6be248f3a32"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "19d392a06c57dd58",
+  "dashboard_times_digest": "31a4429f155bdb9a",
+  "dashboard_written_at": "2026-12-10T07:26:26+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -436,6 +411,17 @@
       "queued_at": "2026-12-10T07:21:18+00:00",
       "tested_since": "2026-12-10T07:21:18+00:00",
       "title": "Take the admin and mail routers and the health detectors out of their package initializers"
+    },
+    {
+      "at": "2026-12-10T07:26:26+00:00",
+      "author": "kensac",
+      "batch": 318,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2290,
+      "queued_at": "2026-12-10T07:24:03+00:00",
+      "tested_since": "2026-12-10T07:24:03+00:00",
+      "title": "Bring the database to the release from api.schema, not the session module"
     }
   ],
   "landed": [
@@ -534,6 +520,10 @@
     {
       "head": "f99487f3502187da3a205179cc81ade28f3e1fc4",
       "pr": 2305
+    },
+    {
+      "head": "3e9b1fbc21665d1447746a50e35f23611764ba7a",
+      "pr": 2290
     }
   ],
   "next_batch": 319,
