@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from api import db, pagination, scoping, sorting
 from api import params as params_
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.orm.ai import AiQuery
 from api.problem import refuse
 from api.routers.admin.shared import count_of, require_admin

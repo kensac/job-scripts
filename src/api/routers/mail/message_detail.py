@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.mail.store import owned_message
 from api.problem import refuse
 from api.routers.mail.shared import (

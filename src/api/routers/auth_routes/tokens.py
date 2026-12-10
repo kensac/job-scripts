@@ -10,8 +10,9 @@ from pydantic import BaseModel, Field
 
 from api import db
 from api.accounts import access_tokens
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
+from api.identity import AuthedUser
 from api.models import Ok
 from api.problem import refuse
 from api.routers.admin.shared import count_of

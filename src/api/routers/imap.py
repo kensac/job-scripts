@@ -17,7 +17,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, SecretStr, StringConstraints
 
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.mail import imap, imap_accounts
 from api.models import Ok
 from api.problem import PROVIDER_REFUSALS, refuse

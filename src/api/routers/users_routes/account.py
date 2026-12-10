@@ -10,7 +10,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import budget, model_calls, user_settings
-from api.auth import AuthedUser, administers, require_user
+from api.auth import require_user
+from api.identity import AuthedUser, administers
 from api.routers.users_routes.settings import MAX_AGE_CAP_DAYS
 
 router = APIRouter()

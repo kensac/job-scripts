@@ -11,7 +11,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, ConfigDict, Field
 
 from api import db, managed_boards, source_selection
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.models import Criteria
 from api.problem import refuse
 from api.routers.admin.shared import require_admin

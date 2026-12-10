@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db, health
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.routers.admin.shared import require_admin
 from api.stale_cache import Stale
 from core import page_fetches

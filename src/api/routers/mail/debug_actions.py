@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 
 from api import db
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.mail import match as mail_match
 from api.problem import refuse
 from api.routers.admin import require_admin

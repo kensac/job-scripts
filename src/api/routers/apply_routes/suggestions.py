@@ -14,8 +14,9 @@ from api import ai, apply, budget, db
 from api.ai import access as ai_access
 from api.apply import drafting as drafts
 from api.apply import fill_answers, posting_context
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board.person_state import touchable_job_ids
+from api.identity import AuthedUser
 from api.problem import AI_REFUSALS, refuse
 from api.routers.apply_routes.events import record_apply_event
 from api.routers.apply_routes.models import Suggested

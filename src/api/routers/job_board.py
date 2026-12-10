@@ -16,10 +16,11 @@ from pydantic import BaseModel, Field
 
 from api import db, sorting
 from api import params as params_
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board import column_filters as column_filters_
 from api.board import visibility
 from api.board.ats import ATS_SQL, AtsName
+from api.identity import AuthedUser
 from api.mail import applications
 from api.reports import ReportKind, report_kinds
 from core import catalog, taste, verdict_reads

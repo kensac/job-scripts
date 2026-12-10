@@ -20,8 +20,8 @@ from typing import Any, LiteralString, cast
 from psycopg.types.json import Jsonb
 
 from api import database_requirements
-from api.admin_groups import ADMIN_GROUPS, INTERNAL_GROUPS
 from api.config import CONFIG_KEYS
+from api.identity import ADMIN_GROUPS, INTERNAL_GROUPS
 
 # The pool and its instrumentation live in core.pool, shared by store and
 # catalog writes.

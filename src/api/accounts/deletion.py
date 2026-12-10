@@ -61,7 +61,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from api import admin_groups, db, queue, task_admission
+from api import db, identity, queue, task_admission
 from core.payloads.blob_parts import BlobPart
 
 logger = logging.getLogger(__name__)
@@ -124,11 +124,9 @@ def request(user_id: int, *, actor_user_id: int) -> Requested:
     """Make the account `user_id` unusable and queue its deletion, as
     `actor_user_id` (the person, or an administrator). Raises NotFound,
     LastAdmin or NoSponsor and changes nothing."""
-    # The groups themselves, not api.auth: the worker imports this module,
-    # and api.auth would load fastapi into it (tests/test_lazy_imports.py).
-    admin = sorted(admin_groups.ADMIN_GROUPS)
+    admin = sorted(identity.ADMIN_GROUPS)
     with db.transaction():
-        db.execute("SELECT pg_advisory_xact_lock(%s)", (admin_groups.MEMBERSHIP_LOCK,))
+        db.execute("SELECT pg_advisory_xact_lock(%s)", (identity.MEMBERSHIP_LOCK,))
         person = db.query_one(
             "SELECT id, groups, deleting_at FROM users WHERE id = %s FOR UPDATE", (user_id,)
         )
@@ -151,7 +149,7 @@ def request(user_id: int, *, actor_user_id: int) -> Requested:
             "AND deleting_at IS NULL ORDER BY id = %(actor)s DESC, id LIMIT 1",
             {"admin": admin, "user_id": user_id, "actor": actor_user_id},
         )
-        if not admin_groups.ADMIN_GROUPS.isdisjoint(person["groups"] or ()) and successor is None:
+        if identity.is_admin(person["groups"]) and successor is None:
             raise LastAdmin
         sponsored = db.query_one(
             "SELECT count(*) AS n FROM managed_boards WHERE sponsor_user_id = %s", (user_id,)

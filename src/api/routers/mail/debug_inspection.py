@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query
 
 from api import db, pagination, scoping, sorting
 from api import params as params_
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.mail import match as mail_match
 from api.problem import refuse
 from api.routers.admin import require_admin

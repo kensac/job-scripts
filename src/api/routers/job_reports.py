@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board.access import require_visible_job
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.reports import REPORT_KINDS, request_recheck
 

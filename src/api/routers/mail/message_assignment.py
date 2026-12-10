@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from api import db
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.mail import applications
 from api.mail import match as mail_match
 from api.mail.store import owned_message

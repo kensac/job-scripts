@@ -24,7 +24,8 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from api import live_events, stream_tickets
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.problem import ProblemResponse, refuse
 from api.routers.admin import require_admin
 from core.env import env_list

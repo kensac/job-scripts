@@ -266,7 +266,7 @@ def test_host_limits_reject_boolean_rates_without_coercion(client, admin_headers
 
 def test_malformed_stored_group_flags_fail_closed():
     from api import oauth
-    from api.auth import AuthedUser
+    from api.identity import AuthedUser
     from api.routers.filtering import run_controls
 
     for key in ("gmail_connect_groups", "filter_rejudge_on_change_groups"):

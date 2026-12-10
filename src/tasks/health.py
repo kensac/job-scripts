@@ -6,9 +6,8 @@ import asyncio
 import logging
 from typing import Any
 
-from api import db, metrics
+from api import db, identity, metrics
 from tasks.runtime import set_progress
-lazy from api import auth
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +74,7 @@ def _notify(fresh: list[dict[str, Any]]) -> None:
 
     admins = db.query(
         "SELECT DISTINCT email FROM users WHERE email LIKE '%%@%%' AND groups && %s",
-        (sorted(auth.ADMIN_GROUPS),),
+        (sorted(identity.ADMIN_GROUPS),),
     )
     if not admins:
         logger.error("health alert NOT mailed: no admins with an address (ids=%s)", ids)

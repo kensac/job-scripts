@@ -3,8 +3,9 @@
 from fastapi import APIRouter, Depends
 
 from api import posting_path
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board.access import require_visible_job
+from api.identity import AuthedUser
 from api.problem import refuse
 
 router = APIRouter()

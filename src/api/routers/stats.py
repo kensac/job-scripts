@@ -15,9 +15,10 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db, grouped
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board import visibility
 from api.board.person_state import PERSON_STATE
+from api.identity import AuthedUser
 from api.mail import applications
 from api.mail.current import current_event, current_match
 

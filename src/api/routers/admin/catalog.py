@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field
 from api import db, pagination, scoping, task_admission
 from api import params as params_
 from api.ai import verdicts
-from api.auth import AuthedUser
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
+from api.identity import AuthedUser
 from api.locations import LocationExtract, Place, store
 from api.problem import refuse
 from api.reports import ReportKind, report_kinds

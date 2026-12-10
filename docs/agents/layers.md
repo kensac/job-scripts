@@ -69,9 +69,9 @@ Highest first. A layer may import any layer below it and nothing above it.
 
 ### The bands inside `api`
 
-From the `api layers` contract, highest first. This is the target: three
-modules named here (`applications`, `identity`, outbound mail) are created
-by the fixes under "Open violations".
+From the `api layers` contract, highest first. This is the target: two
+modules named here (`applications`, outbound mail) are created by the fixes
+under "Open violations".
 
 - **Read models and request authentication.** Modules that compose several
   contexts for one surface: `analytics`, `companies`, `posting_path`,
@@ -191,9 +191,6 @@ no import, and the `import ignores only shrink` contract fails until its
 ceiling in the same change. Never add a line: move the code. Delete a
 paragraph here when its tag has no lines left.
 
-- **identity**: the caller (`AuthedUser`, `administers`) and the admin-group
-  policy are values; they move with `api.admin_groups` into `api.identity`,
-  and `api.auth` keeps only turning a request into a caller.
 - **mail-split**: `api.mail`'s initializer is outbound SMTP while its
   modules are the inbound pipeline; the first becomes a platform module of
   its own, and `api.mail.applications` becomes `api.applications`.

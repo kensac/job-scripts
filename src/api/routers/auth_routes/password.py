@@ -19,7 +19,8 @@ from pydantic import BaseModel, Field
 from api import auth, db, mail
 from api.accounts import attempts, mail_links, passwords, reset_password, sessions
 from api.accounts import users as accounts
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser, is_admin
 from api.models import Ok
 from api.problem import SIGN_IN_REFUSALS, refuse
 from api.routers.auth_routes.shapes import CurrentSession, address, start_session
@@ -119,7 +120,7 @@ def _require_password_sign_in(user_id: int) -> None:
     if db.get_config("password_login_enabled"):
         return
     row = db.query_one("SELECT groups FROM users WHERE id = %s", (user_id,))
-    if row is None or not auth.is_admin(row["groups"]):
+    if row is None or not is_admin(row["groups"]):
         raise refuse(
             403, "PASSWORD_LOGIN_DISABLED", "sign in through this instance's sign-in provider"
         )

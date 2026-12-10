@@ -9,8 +9,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db, fleet_mode, health
-from api.auth import AuthedUser
 from api.fetching import REPORTED_BROWSER
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import SUMMARY_MAX_HOURS, require_admin
 from api.task_admission import TaskProgress

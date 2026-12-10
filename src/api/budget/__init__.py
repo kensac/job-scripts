@@ -26,8 +26,8 @@ from api.budget.cap import (
     instance_spend_this_week,
     spend_cap_status,
 )
+from api.identity import AuthedUser
 from core import pricing, providers, routing
-lazy from api.auth import AuthedUser
 
 if TYPE_CHECKING:
     from api import ai

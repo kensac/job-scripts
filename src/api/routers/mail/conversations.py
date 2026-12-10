@@ -9,8 +9,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from api import db
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
+from api.identity import AuthedUser
 from api.mail.current import current_event, current_match
 from api.mail.store import owned_message
 from api.routers.mail.conversation_identity import CONVERSATION_KEY_SQL, MAX_THREAD_FANOUT

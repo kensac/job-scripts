@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from api import db
 from api.board import visibility
+from api.identity import AuthedUser, administers
 from api.problem import refuse
-lazy from api.auth import AuthedUser, administers
 
 
 def _visible_job(user: AuthedUser, job_id: int, columns: str) -> dict | None:

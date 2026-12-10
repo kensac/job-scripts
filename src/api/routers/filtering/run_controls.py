@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import budget, db, filter_runs, task_admission
-from api.auth import AuthedUser, administers, require_user
+from api.auth import require_user
 from api.config import group_access_allowed
+from api.identity import AuthedUser, administers
 from api.problem import refuse
 
 router = APIRouter()

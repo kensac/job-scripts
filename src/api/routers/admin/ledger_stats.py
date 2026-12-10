@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db, grouped, ledger_rollup
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.routers.admin.query_ledger import distinct_query_values
 from api.routers.admin.shared import DIAGNOSTICS, require_admin
 from api.stale_cache import Stale

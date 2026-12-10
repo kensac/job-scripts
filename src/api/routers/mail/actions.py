@@ -10,7 +10,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.mail import pipeline as mail_pipeline
 from api.mail.pipeline import Proposal, ProposalAnswered
 from api.models import Ok

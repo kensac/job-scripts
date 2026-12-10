@@ -3,7 +3,7 @@
 from typing import Any
 
 from api import telemetry
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 
 
 def record_apply_event(event: str, user: AuthedUser, **properties: Any) -> None:

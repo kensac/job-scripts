@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from api import db, queue, scoping, task_admission
 from api import params as params_
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
 

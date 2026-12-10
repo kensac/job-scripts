@@ -24,7 +24,7 @@ import secrets
 from dataclasses import dataclass
 from typing import Any
 
-from api import db
+from api import db, identity
 from core.tech_scope import ForYouScope
 
 # A person with no row reads these. GET /user/settings and every reader below
@@ -168,14 +168,12 @@ def for_you_user_ids() -> list[int]:
     """The people whose For you ranks something and who can open it: For
     you is an administrator's page (api.routers.recommendations), so another
     person's scope, set by a search preset, keeps no model fitted."""
-    from api import auth
-
     return [
         r["user_id"]
         for r in db.query(
             "SELECT s.user_id FROM user_settings s JOIN users u ON u.id = s.user_id "
             "WHERE s.for_you_scope IS NOT NULL AND u.groups && %s ORDER BY s.user_id",
-            (sorted(auth.ADMIN_GROUPS),),
+            (sorted(identity.ADMIN_GROUPS),),
         )
     ]
 

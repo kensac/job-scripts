@@ -1,7 +1,7 @@
 """Creating an account through /v1/auth, and the first-run administrator.
 
 The first account on an empty instance gets in whatever the signup setting
-says and is put in the admin group (`api.admin_groups.GRANTED_ADMIN_GROUP`).
+says and is put in the admin group (`api.identity.GRANTED_ADMIN_GROUP`).
 Every creation takes one transaction-scoped advisory lock and decides
 "empty" under it, so of two first signups at the same moment exactly one
 sees no users and becomes the administrator.
@@ -15,8 +15,9 @@ import uuid
 from dataclasses import dataclass
 from typing import Literal
 
-from api import admin_groups, db, metrics
+from api import db, metrics
 from api.accounts import invites, passwords
+from api.identity import GRANTED_ADMIN_GROUP
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,7 @@ def create(
         if taken:
             raise IdentityTaken
         if first:
-            groups = sorted({*groups, admin_groups.GRANTED_ADMIN_GROUP})
+            groups = sorted({*groups, GRANTED_ADMIN_GROUP})
         user = db.query_one(
             "INSERT INTO users (sub, email, name, groups) VALUES (%s, %s, %s, %s) RETURNING id",
             (sub or uuid.uuid4().hex, email, name, groups),

@@ -33,7 +33,7 @@ if str(SRC) not in sys.path:
 # Must be set before api.auth / api.crypto are imported anywhere.
 os.environ.setdefault("JOBTRACKER_SERVICE_TOKEN", "test-service-token")
 os.environ.setdefault("APP_ENCRYPTION_KEY", Fernet.generate_key().decode())
-# The admin group is the default one (api.admin_groups); the suite's internal
+# The admin group is the default one (api.identity); the suite's internal
 # tier is named here, because an instance has none by default.
 os.environ.setdefault("JOBTRACKER_INTERNAL_GROUPS", "internal-testers")
 

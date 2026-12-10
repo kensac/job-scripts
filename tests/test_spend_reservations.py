@@ -213,7 +213,7 @@ class TestThePersonsBudgetCountsReservations:
         assert budget.spent_this_week(user) == 0
 
     def test_a_reservation_can_exhaust_the_budget(self, f, monkeypatch):
-        from api.auth import AuthedUser
+        from api.identity import AuthedUser
 
         user = f.make_user()
         monkeypatch.setattr(budget, "owner_budget", lambda _groups: (True, 1000))

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from api import db, model_calls, scoping
 from api import params as params_
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import count_of, require_admin
 from core import pricing

@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field
 
 from api import db
 from api.apply.report_storage import REPORT_CHUNK_BYTES
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.problem import SIZE_REFUSALS, refuse
 from api.routers.apply_routes.events import record_apply_event
 from api.routers.apply_routes.models import ReportCreated

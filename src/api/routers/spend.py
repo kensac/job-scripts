@@ -15,8 +15,8 @@ from pydantic import BaseModel, Field
 
 from api import budget, db, scoping
 from api import params as params_
-from api.auth import AuthedUser
 from api.budget.cap import SpendCap
+from api.identity import AuthedUser
 from api.routers.admin import require_admin
 from api.spend import balance
 from api.spend.ledger import (

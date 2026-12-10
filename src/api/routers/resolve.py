@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
 
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.resolve.commands import resolve as resolve_command
 from api.resolve.contracts import (

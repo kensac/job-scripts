@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from api import auth
 from api.accounts import sessions
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.models import Ok
 from api.routers.auth_routes.shapes import CurrentSession, signed_in_user
 

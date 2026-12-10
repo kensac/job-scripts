@@ -9,11 +9,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 
-from api import admin_groups, auth, budget, db, model_calls, scoping, sorting, user_settings
+from api import budget, db, identity, model_calls, scoping, sorting, user_settings
 from api.accounts import deletion, oidc, reset_password, sessions
-from api.auth import AuthedUser
 from api.board import populations
 from api.connections import MAX_FIRST, PageInfo, SortKey, SortStack, decode_cursor, page_of
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
 
@@ -388,7 +388,7 @@ class StoredGroups(BaseModel):
 
 
 def _overwritten_by(user_id: int) -> list[str]:
-    if not auth.groups_follow_identity_provider():
+    if not db.get_config("groups_follow_identity_provider"):
         return []
     rows = db.query(
         "SELECT kind, issuer FROM user_identities WHERE user_id = %s AND kind IN ('proxy', 'oidc')",
@@ -417,11 +417,11 @@ def put_user_groups(
     admin groups at sign-in is the identity provider's decision and is not
     checked here."""
     groups = sorted(set(body.groups))
-    admin = sorted(auth.ADMIN_GROUPS)
+    admin = sorted(identity.ADMIN_GROUPS)
     with db.transaction():
         # Serialise these edits so two administrators demoting each other at
         # once cannot both pass the check below.
-        db.execute("SELECT pg_advisory_xact_lock(%s)", (admin_groups.MEMBERSHIP_LOCK,))
+        db.execute("SELECT pg_advisory_xact_lock(%s)", (identity.MEMBERSHIP_LOCK,))
         before = db.query_one("SELECT groups FROM users WHERE id = %s FOR UPDATE", (user_id,))
         if before is None:
             raise refuse(404, "NOT_FOUND", "unknown user")
@@ -430,7 +430,7 @@ def put_user_groups(
             "SELECT EXISTS (SELECT 1 FROM users WHERE groups && %s AND deleting_at IS NULL) AS any",
             (admin,),
         )
-        if auth.is_admin(before["groups"] or []) and not (remaining and remaining["any"]):
+        if identity.is_admin(before["groups"] or []) and not (remaining and remaining["any"]):
             raise refuse(409, "LAST_ADMIN", "the instance must keep an administrator")
     return StoredGroups(groups=groups, overwritten_by=_overwritten_by(user_id))
 

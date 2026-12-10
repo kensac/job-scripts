@@ -14,8 +14,8 @@ from pydantic import BaseModel
 
 from api import db
 from api import params as params_
-from api.auth import AuthedUser
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import count_of, require_admin
 

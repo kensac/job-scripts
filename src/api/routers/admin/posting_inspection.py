@@ -11,7 +11,6 @@ from pydantic import BaseModel
 from api import db, posting_path, sorting
 from api import params as params_
 from api.ai import verdicts
-from api.auth import AuthedUser
 from api.board import column_filters as column_filters_
 from api.connections import (
     MAX_FIRST,
@@ -23,6 +22,7 @@ from api.connections import (
     page_of,
     position_of,
 )
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.query_ledger import QueryRecord, query_records
 from api.routers.admin.shared import DIAGNOSTICS, count_of, require_admin

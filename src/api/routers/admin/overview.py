@@ -22,8 +22,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from api import db, fleet_mode, health
-from api.auth import AuthedUser
 from api.budget.cap import SpendCap, spend_cap_status
+from api.identity import AuthedUser
 from api.routers.admin.shared import require_admin
 from api.spend.ledger import LedgerBucket, LedgerDay, read_ledger_breakdowns
 from api.stale_cache import Stale

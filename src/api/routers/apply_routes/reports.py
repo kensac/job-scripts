@@ -10,7 +10,8 @@ from pydantic import BaseModel, Field
 
 from api import apply, db
 from api.apply import submissions
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.problem import SIZE_REFUSALS, refuse
 from api.routers.apply_routes.models import (
     ApplyReport,

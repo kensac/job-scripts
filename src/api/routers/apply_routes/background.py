@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
 from api.apply import background
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.connections import MAX_FIRST, PageInfo, cursor_for, decode_cursor
+from api.identity import AuthedUser
 from api.models import Ok
 from api.problem import refuse
 

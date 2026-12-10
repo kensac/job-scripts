@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from api import ai, db
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.models import Ok
 from api.problem import refuse
 from api.routers.admin.shared import require_admin

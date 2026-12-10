@@ -14,8 +14,9 @@ from api import ai, budget, db, task_admission
 from api.ai import access as ai_access
 from api.apply import drafting as drafts
 from api.apply import writes as application_writes
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board.access import require_visible_job
+from api.identity import AuthedUser
 from api.models import Ok
 from api.problem import AI_REFUSALS, refuse
 from api.routers.application_resumes import ResumeRef

@@ -23,7 +23,7 @@ carry the session's CSRF token.
 A request with `Authorization: Bearer` is authenticated by a personal access
 token (api.accounts.access_tokens), for a device such as the extension.
 
-All three resolve to the same AuthedUser.
+All three resolve to the same AuthedUser (api.identity).
 """
 
 from __future__ import annotations
@@ -31,25 +31,18 @@ from __future__ import annotations
 import hmac
 import logging
 import os
-from dataclasses import dataclass
-from typing import Literal
 
 from fastapi import Header, Request
 
-from api import admin_groups, db, instance, metrics, params
+from api import db, instance, metrics, params
 from api.accounts import access_tokens, sessions
 from api.accounts import users as accounts_users
+from api.identity import AuthedUser, may_enter_while_closed
 from api.problem import refuse
 
 logger = logging.getLogger(__name__)
 
 SERVICE_TOKEN = os.environ.get("JOBTRACKER_SERVICE_TOKEN", "")
-
-# The one admin test. `require_admin` gates routes with it; anything else that
-# asks "is this person an admin" calls `is_admin`. The groups are
-# api.admin_groups.ADMIN_GROUPS, read here as a module global so a test can
-# replace them.
-ADMIN_GROUPS = admin_groups.ADMIN_GROUPS
 
 CSRF_HEADER = "X-CSRF-Token"
 
@@ -63,43 +56,6 @@ def equal(a: str, b: str) -> bool:
     headers as latin-1, and compare_digest refuses a non-ASCII str, so the
     bytes are compared: a stray byte is a mismatch, not a 500."""
     return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
-
-
-def is_admin(groups: list[str] | None) -> bool:
-    return not ADMIN_GROUPS.isdisjoint(groups or ())
-
-
-def administers(user: AuthedUser) -> bool:
-    """Whether this request may act as an administrator: the person is in an
-    admin group and did not authenticate with a personal access token."""
-    return user.via != "token" and is_admin(user.groups)
-
-
-def groups_follow_identity_provider() -> bool:
-    """Whether the proxy's `X-User-Groups` and a provider's groups claim
-    replace a person's stored groups at every request or sign-in. Off, they
-    give an account its groups when it is created, and from then on only an
-    administrator changes them."""
-    return bool(db.get_config("groups_follow_identity_provider"))
-
-
-def may_enter_while_closed(groups: list[str] | None) -> bool:
-    """Whether these groups get an account while signups are closed."""
-    return is_admin(groups) or not admin_groups.INTERNAL_GROUPS.isdisjoint(groups or ())
-
-
-@dataclass
-class AuthedUser:
-    id: int
-    sub: str
-    email: str
-    name: str
-    groups: list[str]
-    # How the request proved who it is. A personal access token is a
-    # device's credential: it may not administer or mint more tokens.
-    via: Literal["proxy", "session", "token"] = "proxy"
-    # The access token that authenticated the request, when via is "token".
-    token_id: int | None = None
 
 
 def require_user(
@@ -257,7 +213,7 @@ def _proxied(
             "email": x_user_email,
             "name": x_user_name,
             "groups": groups,
-            "sync": groups_follow_identity_provider(),
+            "sync": bool(db.get_config("groups_follow_identity_provider")),
         },
     )
     assert row is not None

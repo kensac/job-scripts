@@ -8,9 +8,9 @@ import datetime
 from fastapi import Request, Response
 from pydantic import BaseModel
 
-from api import auth
+from api import identity
 from api.accounts import sessions
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 
 
 class SignedInUser(BaseModel):
@@ -39,7 +39,7 @@ def signed_in_user(user: AuthedUser) -> SignedInUser:
         email=user.email,
         name=user.name,
         groups=user.groups,
-        is_admin=auth.administers(user),
+        is_admin=identity.administers(user),
     )
 
 

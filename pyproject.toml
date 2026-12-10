@@ -252,18 +252,11 @@ layers = [
     # Platform services every context uses.
     "crypto : events : fetching : fleet_mode : hosts : instance : metrics : pull_cadence : queue : run_configs : ssrf : task_admission : task_jobs : telemetry : time_zone : user_settings",
     # Persistence, settings and identity.
-    "admin_groups : config : config_keys : config_types : database_requirements : db : orm",
+    "config : config_keys : config_types : database_requirements : db : identity : orm",
     # Request and response vocabulary with no state.
     "connections : grouped : models : pagination : params : problem : rates : scoping : sorting : stale_cache : stream_tickets : updates : versioning",
 ]
 ignore_imports = [
-    # [identity] The caller and the admin-group policy are values every
-    # context reads; they move below the layers that import them.
-    "api.accounts.federation -> api.auth",
-    "api.ai.access -> api.auth",
-    "api.board.access -> api.auth",
-    "api.budget -> api.auth",
-    "api.user_settings -> api.auth",
     # [mail-split] `api.mail` is both outbound SMTP and the inbound pipeline,
     # and `applications` is a record of its own, not a mail concern.
     "api.accounts.mail_links -> api.mail",
@@ -321,8 +314,6 @@ name = "no import cycles"
 type = "acyclic_siblings"
 ancestors = ["api", "core", "tasks"]
 ignore_imports = [
-    # [identity]
-    "api.accounts.federation -> api.auth",
     # [model-calls] The model-call vocabulary sits in `api.ai`'s package,
     # above the budget and the ledger that need it.
     "api.budget -> api.ai",
@@ -341,4 +332,4 @@ ignore_imports = [
 name = "import ignores only shrink"
 type = "ignore_ceiling"
 contracts = ["api layers", "task layers", "no import cycles"]
-ceiling = 18
+ceiling = 12

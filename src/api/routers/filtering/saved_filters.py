@@ -9,8 +9,9 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel
 
 from api import budget, db, filter_runs, task_admission
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
 from api.board import visibility
+from api.identity import AuthedUser
 from api.models import FilterCreate, FilterPatch, Ok
 from api.problem import refuse
 from api.routers.filtering import run_controls as runs

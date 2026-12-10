@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from api import db, fetching, pull_cadence
-from api.auth import AuthedUser
+from api.identity import AuthedUser
 from api.routers.admin import require_admin
 from core.fetching import boards
 

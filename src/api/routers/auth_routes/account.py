@@ -16,7 +16,8 @@ from pydantic import BaseModel, Field
 
 from api import db
 from api.accounts import attempts, deletion, passwords, sessions
-from api.auth import AuthedUser, require_user
+from api.auth import require_user
+from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.auth_routes.shapes import address
 
