@@ -1,47 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "aa53e16af8beded5892b0a90f80e8f1116e90950",
-      "branch": "merge-queue/batch-325",
-      "commits": {
-        "2325": "73ff672b698b0d34dfeadfeb7447e2ecdf646414",
-        "2326": "beb21ade76145e33550eabbf4ea5565693ec7869"
-      },
-      "created_at": "2026-12-10T08:13:31+00:00",
-      "head": "beb21ade76145e33550eabbf4ea5565693ec7869",
-      "id": 325,
-      "prs": [
-        2325,
-        2326
-      ],
-      "why": "both ready entries"
-    }
-  ],
-  "dashboard_digest": "c7d69d3d00f79bdc",
-  "dashboard_times_digest": "d8a0bd2f9113ab8b",
-  "dashboard_written_at": "2026-12-10T08:13:31+00:00",
-  "entries": {
-    "2325": {
-      "batch_limit": null,
-      "comment_id": 7579574001,
-      "enqueued_at": "2026-12-10T08:10:15+00:00",
-      "head": "6bb0e4b84e57a01f42ebd49fea649e276f992cb6",
-      "own_checks_superseded": true,
-      "pr": 2325,
-      "priority": 0,
-      "status_digest": "118eda6c64a9bc42"
-    },
-    "2326": {
-      "batch_limit": null,
-      "comment_id": 7579651704,
-      "enqueued_at": "2026-12-10T08:13:31+00:00",
-      "head": "6f0d7518f3ede1b85ca4133021e338fe50c339bd",
-      "own_checks_superseded": true,
-      "pr": 2326,
-      "priority": 0,
-      "status_digest": "118eda6c64a9bc42"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "b77fcbe8e28de616",
+  "dashboard_times_digest": "59fc398e6067ce5e",
+  "dashboard_written_at": "2026-12-10T08:16:31+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -564,6 +526,28 @@
       "queued_at": "2026-12-10T08:05:00+00:00",
       "tested_since": "2026-12-10T08:05:00+00:00",
       "title": "Read model call, spend, judging and apply settings through their constants"
+    },
+    {
+      "at": "2026-12-10T08:16:31+00:00",
+      "author": "kensac",
+      "batch": 325,
+      "batch_size": 2,
+      "kind": "landed",
+      "pr": 2325,
+      "queued_at": "2026-12-10T08:10:15+00:00",
+      "tested_since": "2026-12-10T08:13:31+00:00",
+      "title": "Delete legacy_get_config now that every setting reads through its constant"
+    },
+    {
+      "at": "2026-12-10T08:16:31+00:00",
+      "author": "kensac",
+      "batch": 325,
+      "batch_size": 2,
+      "kind": "landed",
+      "pr": 2326,
+      "queued_at": "2026-12-10T08:13:31+00:00",
+      "tested_since": "2026-12-10T08:13:31+00:00",
+      "title": "Import the routers' first-party modules at module level"
     }
   ],
   "landed": [
@@ -694,6 +678,14 @@
     {
       "head": "a8a0a4c1f939cb9ab2ba52d596094e69a70283d5",
       "pr": 2318
+    },
+    {
+      "head": "6bb0e4b84e57a01f42ebd49fea649e276f992cb6",
+      "pr": 2325
+    },
+    {
+      "head": "6f0d7518f3ede1b85ca4133021e338fe50c339bd",
+      "pr": 2326
     }
   ],
   "next_batch": 326,
