@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from api import db
 from api.apply import policy as extension_policy
 from api.apply import tables as extension_tables
+from api.config_keys.extension import AdapterId, ExtensionPolicy
 from api.problem import refuse
 from api.versioning import deprecated
 
@@ -17,7 +18,7 @@ router = APIRouter()
 @router.get("/extension/config", response_model=extension_policy.ExtensionConfig)
 def extension_config(
     response: Response,
-    adapter: extension_policy.AdapterId,
+    adapter: AdapterId,
     schema_version: int = Query(ge=1),
 ):
     # Disablements must remain readable when the person's session expires.
@@ -27,7 +28,7 @@ def extension_config(
     if schema_version != 1:
         raise refuse(409, "UNSUPPORTED_CONFIG_SCHEMA", "this configuration schema is not supported")
     try:
-        policy = extension_policy.ExtensionPolicy.model_validate(db.get_config("extension_policy"))
+        policy = ExtensionPolicy.model_validate(db.get_config("extension_policy"))
     except ValueError as exc:
         raise refuse(
             503, "INVALID_EXTENSION_POLICY", "extension configuration is unavailable"
@@ -63,7 +64,7 @@ def extension_table(
             raise refuse(404, "NOT_FOUND", "unknown table chunk")
         return part
     try:
-        policy = extension_policy.ExtensionPolicy.model_validate(db.get_config("extension_policy"))
+        policy = ExtensionPolicy.model_validate(db.get_config("extension_policy"))
     except ValueError as exc:
         raise refuse(
             503, "INVALID_EXTENSION_POLICY", "extension configuration is unavailable"
@@ -120,7 +121,7 @@ class RecipeChunk(BaseModel):
 )
 def extension_recipe(
     response: Response,
-    adapter: extension_policy.AdapterId,
+    adapter: AdapterId,
     schema_version: int = Query(ge=1),
     revision: str | None = None,
     chunk_index: int | None = Query(default=None, ge=0),
