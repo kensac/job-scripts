@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "5cf277ee541e14621b44f98c1ebcc55f247e98c4",
-      "branch": "merge-queue/batch-328",
-      "commits": {
-        "2332": "8f0adf963a4891e8365d16a1d992708820157610"
-      },
-      "created_at": "2026-12-10T08:33:22+00:00",
-      "head": "8f0adf963a4891e8365d16a1d992708820157610",
-      "id": 328,
-      "prs": [
-        2332
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "f914bb3240a4acac",
-  "dashboard_times_digest": "d4fe3d8541f2b551",
-  "dashboard_written_at": "2026-12-10T08:33:22+00:00",
-  "entries": {
-    "2332": {
-      "batch_limit": null,
-      "comment_id": 7580109319,
-      "enqueued_at": "2026-12-10T08:33:22+00:00",
-      "head": "1bb2debfb71c98403f79a8ecfd49bd13b788140c",
-      "own_checks_superseded": true,
-      "pr": 2332,
-      "priority": 0,
-      "status_digest": "6a90cec912a09627"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "8a23d87a0d21ac3a",
+  "dashboard_times_digest": "0e177399cbc718e8",
+  "dashboard_written_at": "2026-12-10T08:35:41+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -596,6 +570,17 @@
       "queued_at": "2026-12-10T08:25:25+00:00",
       "tested_since": "2026-12-10T08:25:25+00:00",
       "title": "Import api and test dependencies at module level"
+    },
+    {
+      "at": "2026-12-10T08:35:41+00:00",
+      "author": "kensac",
+      "batch": 328,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2332,
+      "queued_at": "2026-12-10T08:33:22+00:00",
+      "tested_since": "2026-12-10T08:33:22+00:00",
+      "title": "Fail on a deferred first-party import that does not say why"
     }
   ],
   "landed": [
@@ -742,6 +727,10 @@
     {
       "head": "1deaef0474f50360da10ed10f6c29151cd3ad7d4",
       "pr": 2330
+    },
+    {
+      "head": "1bb2debfb71c98403f79a8ecfd49bd13b788140c",
+      "pr": 2332
     }
   ],
   "next_batch": 329,
