@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "2f873560917909eba74357db176d0528d3983672",
-      "branch": "merge-queue/batch-330",
-      "commits": {
-        "2336": "440c6c3cad329dbbf4b2b2e682b6e56002e08211"
-      },
-      "created_at": "2026-12-10T10:15:48+00:00",
-      "head": "440c6c3cad329dbbf4b2b2e682b6e56002e08211",
-      "id": 330,
-      "prs": [
-        2336
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "509eca2d9f48cd17",
-  "dashboard_times_digest": "bbe500d1266bd34d",
-  "dashboard_written_at": "2026-12-10T10:15:48+00:00",
-  "entries": {
-    "2336": {
-      "batch_limit": null,
-      "comment_id": 7582643700,
-      "enqueued_at": "2026-12-10T10:15:48+00:00",
-      "head": "77f3d99c7f4a727d1d517061b46f0adfcee77547",
-      "own_checks_superseded": true,
-      "pr": 2336,
-      "priority": 0,
-      "status_digest": "28db7b83ce52f35e"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "0d140aac5dcb5d83",
+  "dashboard_times_digest": "91c730120405ccf0",
+  "dashboard_written_at": "2026-12-10T10:18:03+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -618,6 +592,17 @@
       "queued_at": "2026-12-10T09:11:08+00:00",
       "tested_since": "2026-12-10T09:11:08+00:00",
       "title": "Update dependency posthog-js to v1.457.12"
+    },
+    {
+      "at": "2026-12-10T10:18:03+00:00",
+      "author": "renovate-hetzner",
+      "batch": 330,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2336,
+      "queued_at": "2026-12-10T10:15:48+00:00",
+      "tested_since": "2026-12-10T10:15:48+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
@@ -772,6 +757,10 @@
     {
       "head": "eab6505075abd8d1daab9d4604cb17d962623de2",
       "pr": 2334
+    },
+    {
+      "head": "77f3d99c7f4a727d1d517061b46f0adfcee77547",
+      "pr": 2336
     }
   ],
   "next_batch": 331,
