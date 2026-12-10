@@ -11,7 +11,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, ConfigDict, Field
 
 from api import db, managed_boards, source_selection
-from api.config import legacy_get_config
+from api.config_keys.access import PUBLIC_JOB_LISTS_ENABLED
 from api.identity import AuthedUser
 from api.models import Criteria
 from api.problem import refuse
@@ -416,7 +416,7 @@ def list_managed_boards(user: AuthedUser = Depends(require_admin)) -> ListedMana
         boards=[
             ListedManagedBoard(**row, latest_run=managed_boards.latest(row["id"])) for row in rows
         ],
-        public_lists_enabled=bool(legacy_get_config("public_job_lists_enabled")),
+        public_lists_enabled=PUBLIC_JOB_LISTS_ENABLED.read(),
     )
 
 

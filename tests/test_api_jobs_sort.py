@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import pytest
+
 from api import db
+from api.config_keys.boards import BOARD_DEFAULT_SORT
 from api.routers.job_board import default_sort
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -40,6 +43,16 @@ def test_a_default_of_nothing_usable_still_orders_the_board():
         assert default_sort() == [{"key": "added_at", "dir": "desc"}]
     finally:
         db.execute("DELETE FROM app_config WHERE key = 'board_default_sort'")
+
+
+def test_a_stored_order_its_type_refuses_raises_rather_than_reading_as_descending():
+    """Before the typed read, an entry with a direction other than "asc" read
+    as "desc" and an entry that was not an object was skipped. The registry
+    refuses both on save, so only a row edited by hand holds one, and the
+    read now says so instead of ordering the board by a guess."""
+    write_config(BOARD_DEFAULT_SORT.key, [{"key": "company", "dir": "ASC"}])
+    with pytest.raises(ValueError):
+        default_sort()
 
 
 def test_the_board_reports_the_sort_it_applied(client, user_headers):
