@@ -179,20 +179,16 @@ jobs:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/jobtracker_ci
       PYTHONPATH: src
     steps:
-      # Postgres starts in the background so its image pull overlaps the
-      # checkout and the dependency sync below. As a `services:` block the
-      # runner pulled and health-checked it before the job's first step,
-      # with nothing to overlap: 12-14 s of a 45 s lane, measured, of which
-      # 7.7 s was the pull. Here that time is spent while the job does its
-      # other setup, and the wait below is what is left of it.
-      - name: Start Postgres in the background
-        run: |
-          nohup docker run --rm -d --name pg -p 5432:5432 \
-            -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=jobtracker_ci \
-            pgvector/pgvector:pg18-trixie@sha256:78bf48b801e792f99e3ac62b5036fd3876e9be48afda16c1e331af1c75ceb2ff >/dev/null 2>&1 &
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
+      # Postgres starts in the background so its image pull overlaps the
+      # dependency sync and the type check below, as in test-run.yml.
+      - name: Start Postgres in the background
+        run: |
+          tools/ci/container start pg \
+            pgvector/pgvector:pg18-trixie@sha256:78bf48b801e792f99e3ac62b5036fd3876e9be48afda16c1e331af1c75ceb2ff \
+            -p 5432:5432 -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=jobtracker_ci
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
@@ -201,19 +197,10 @@ jobs:
       - name: Type check
         run: pyright
       # Whatever is left of the pull and the boot after the setup above.
-      # A container that never arrives fails here with its own logs rather
-      # than as a connection refused inside a test.
+      # A container that never arrives fails here with docker's own output
+      # rather than as a connection refused later.
       - name: Wait for Postgres
-        run: |
-          for _ in $(seq 1 90); do
-            if docker exec pg pg_isready -h 127.0.0.1 -U ci >/dev/null 2>&1; then
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "::error::Postgres never became ready"
-          docker logs pg 2>&1 | tail -50 || true
-          exit 1
+        run: tools/ci/container wait pg 60 docker exec pg pg_isready -h 127.0.0.1 -U ci
       - name: Import contract
         run: lint-imports
       - name: Compile all sources
