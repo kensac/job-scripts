@@ -198,8 +198,7 @@ paragraph here when its tag has no lines left.
   its own, and `api.mail.applications` becomes `api.applications`.
 - **settings**: `api.db` imports the setting registry to seed and default
   `app_config`. Reading and seeding a setting belongs to the registry, so
-  `api.db` knows no setting. A setting's value type (`ExtensionPolicy`)
-  lives with the setting, not in the context that reads it.
+  `api.db` knows no setting.
 - **model-calls**: the model-call vocabulary (`AIConfig`, the catalog and
   defaults) and the usage shape (`batch_usage`, `PaidParseError`) sit in
   `api.ai`, which the budget and the ledger it calls import back. They move

@@ -269,8 +269,6 @@ ignore_imports = [
     "api.board.column_filters -> api.mail.applications",
     "api.board.person_state -> api.mail.applications",
     "api.board.visibility -> api.mail.applications",
-    # [settings] A setting's value type belongs with the setting.
-    "api.config_keys.extension -> api.apply.policy",
     # [fleet-liveness] Worker freshness is a fleet fact, not a health one.
     "api.embedding_settings -> api.health.evidence",
     "api.fetching -> api.health.evidence",
@@ -334,7 +332,6 @@ ignore_imports = [
     "api.budget.booking -> api.ai",
     "api.model_calls -> api.ai",
     # [settings] The setting registry and the raw SQL import each other.
-    "api.config_keys.extension -> api.apply.policy",
     "api.db -> api.config",
     # [fleet-liveness]
     "api.hosts -> api.health.evidence",
@@ -351,4 +348,4 @@ ignore_imports = [
 name = "import ignores only shrink"
 type = "ignore_ceiling"
 contracts = ["api layers", "task layers", "no import cycles"]
-ceiling = 24
+ceiling = 22
