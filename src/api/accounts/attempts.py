@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Literal
 
 from api import db
+from api.config import legacy_get_config
 from api.problem import refuse
 
 Kind = Literal["login", "signup", "password_change", "password_reset"]
@@ -57,10 +58,10 @@ def begin(kind: Kind, email: str, address: str) -> int:
     # link guesses nothing, and it is the way out the refusal names, so only
     # the per-address limit applies to it.
     account_locked = kind != "password_reset" and counts["email_failures"] >= int(
-        db.get_config("login_failures_per_account_hourly")
+        legacy_get_config("login_failures_per_account_hourly")
     )
     if account_locked or counts["address_attempts"] >= int(
-        db.get_config("auth_attempts_per_address_hourly")
+        legacy_get_config("auth_attempts_per_address_hourly")
     ):
         raise refuse(
             429,

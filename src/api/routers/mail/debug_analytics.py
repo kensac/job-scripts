@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 
 from api import db, rates
+from api.config import legacy_get_config
 from api.identity import AuthedUser
 from api.mail.current import current_event, current_match
 from api.routers.admin.shared import DIAGNOSTICS, require_admin
@@ -83,7 +84,7 @@ def _consistency_groups() -> tuple[list[dict[str, Any]], int]:
 # so the groups are served stale (docs/agents/admin-query-reads.md) and
 # warmed at startup.
 _consistency: Stale[tuple[list[dict[str, Any]], int]] = Stale(
-    _consistency_groups, lambda: int(db.get_config("admin_stats_cache_seconds"))
+    _consistency_groups, lambda: int(legacy_get_config("admin_stats_cache_seconds"))
 )
 
 

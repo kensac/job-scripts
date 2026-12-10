@@ -11,6 +11,7 @@ from api import db, metrics, model_calls
 from api.ai import verdicts
 from api.ai.batch_results import progress_counts
 from api.board.person_state import UNTOUCHED
+from api.config import legacy_get_config
 from api.task_config import configured_shape
 from api.verdict_equivalence import answering_models
 from core import catalog, providers, routing, verdict_reads
@@ -351,7 +352,7 @@ def _stale_or_relisted() -> list[dict[str, Any]]:
     """Working-set postings whose closed verdict is older than reverify_days
     (capped at reverify_per_cycle), and postings a feed put back after a
     closed verdict."""
-    cap = int(db.get_config("reverify_per_cycle"))
+    cap = int(legacy_get_config("reverify_per_cycle"))
     cap_sql = "LIMIT %(cap)s" if cap else ""
     return db.query(
         f"""
@@ -401,7 +402,7 @@ def _stale_or_relisted() -> list[dict[str, Any]]:
               (SELECT MAX(q.created_at) FROM ai_queries q
                WHERE q.url = j.url AND q.check_type = 'closed')
         """,
-        {"days": int(db.get_config("reverify_days")), "cap": cap},
+        {"days": int(legacy_get_config("reverify_days")), "cap": cap},
     )
 
 
@@ -424,7 +425,7 @@ async def handle_reverify_open(task_id: int, payload: dict[str, Any]) -> None:
         set_progress(task_id, 0, 0, "nothing stale")
         demote_closed()
         return
-    chunk_size = int(db.get_config("filter_chunk_size"))
+    chunk_size = int(legacy_get_config("filter_chunk_size"))
     if len(rows) <= chunk_size:
         await _reverify_jobs(task_id, rows, force=full)
         demote_closed()

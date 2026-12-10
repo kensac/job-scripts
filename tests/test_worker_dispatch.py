@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from api import ai, db, fetching, worker
+from api.config import legacy_get_config
 from core import page_fetches
 from core.store import add_ai_result
 from tasks import content as tasks_content
@@ -194,7 +195,8 @@ async def test_transient_error_requeues_instead_of_failing(monkeypatch):
 
     # Past task_max_attempts it gives up rather than looping forever.
     db.execute(
-        "UPDATE tasks SET attempts = %s WHERE id = %s", (db.get_config("task_max_attempts"), tid)
+        "UPDATE tasks SET attempts = %s WHERE id = %s",
+        (legacy_get_config("task_max_attempts"), tid),
     )
     assert await worker.run_once() is True
     row = db.query_one("SELECT status FROM tasks WHERE id = %s", (tid,))

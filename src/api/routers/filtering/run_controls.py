@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from api import budget, db, filter_runs, task_admission
 from api.auth import require_user
 from api.config import group_access_allowed
+from api.config_keys.boards import FILTER_REJUDGE_ON_CHANGE_GROUPS, FILTER_RUN_GROUPS
 from api.identity import AuthedUser, administers
 from api.problem import refuse
 
@@ -22,8 +23,6 @@ class RunQueued(BaseModel):
     task_id: int | None
 
 
-REJUDGE_GROUPS_KEY = "filter_rejudge_on_change_groups"
-RUN_GROUPS_KEY = "filter_run_groups"
 NOT_PERMITTED_MESSAGE = (
     "Starting a run by hand is limited to admins. Your board is still re-judged "
     "by the hourly sweep, at batch price, and fills in as verdicts land."
@@ -35,7 +34,7 @@ DEFERRED_MESSAGE = (
 
 
 def _rejudge_on_change(user: AuthedUser) -> bool:
-    return group_access_allowed(REJUDGE_GROUPS_KEY, user.groups)
+    return group_access_allowed(FILTER_REJUDGE_ON_CHANGE_GROUPS, user.groups)
 
 
 def _may_run_by_hand(user: AuthedUser) -> bool:
@@ -53,7 +52,7 @@ def _may_run_by_hand(user: AuthedUser) -> bool:
     that id away for exactly the people who cannot start one, who still have
     the hourly sweep running for them and still want to watch it.
     """
-    return administers(user) or group_access_allowed(RUN_GROUPS_KEY, user.groups)
+    return administers(user) or group_access_allowed(FILTER_RUN_GROUPS, user.groups)
 
 
 def _refuse_unpermitted_run(user: AuthedUser) -> None:

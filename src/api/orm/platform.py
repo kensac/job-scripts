@@ -195,7 +195,7 @@ class AccountToken(Base):
 
 class AppConfig(Base):
     """One persisted app setting. Every key is declared in the registry
-    (docs/agents/config-registry.md) and read with db.get_config."""
+    (docs/agents/config-registry.md) and read with its constant's read()."""
 
     __tablename__ = "app_config"
 

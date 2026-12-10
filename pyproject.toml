@@ -305,10 +305,6 @@ layers = [
 name = "no import cycles"
 type = "acyclic_siblings"
 ancestors = ["api", "core", "tasks"]
-ignore_imports = [
-    # [settings] The setting registry and the raw SQL import each other.
-    "api.db -> api.config",
-]
 
 # The ignores above only shrink: this fails while the number of ignored
 # imports in these contracts differs from `ceiling`, so a change that removes
@@ -317,4 +313,4 @@ ignore_imports = [
 name = "import ignores only shrink"
 type = "ignore_ceiling"
 contracts = ["api layers", "task layers", "no import cycles"]
-ceiling = 1
+ceiling = 0

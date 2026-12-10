@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from api import db
+from api.config import legacy_get_config
 
 # What a new image writes into sources.ingest_interval_hours for a source
 # with no cap, so an image from before the computed interval, which reads
@@ -95,8 +96,8 @@ def served(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def cadence() -> Cadence:
     return Cadence(
-        target=int(db.get_config("ingest_target_hours")),
-        ceiling=int(db.get_config("ingest_ceiling_hours")),
+        target=int(legacy_get_config("ingest_target_hours")),
+        ceiling=int(legacy_get_config("ingest_ceiling_hours")),
     )
 
 

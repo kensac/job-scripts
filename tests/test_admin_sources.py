@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from api import db
+from api.config import legacy_get_config
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -284,7 +285,6 @@ def test_the_fetch_retry_window_is_persisted_config_with_a_floor(client, admin_h
     is its default, and the route refuses the values that would defeat it
     (zero hours is the hourly hammering the key exists to stop, and a bool is
     an int to isinstance)."""
-    from api import db
     from tasks.board import fetch_retry_interval
 
     assert (
@@ -299,7 +299,7 @@ def test_the_fetch_retry_window_is_persisted_config_with_a_floor(client, admin_h
         "/v1/admin/config/fetch_retry_after_hours", json={"value": 6}, headers=admin_headers
     )
     assert r.status_code == 200, r.text
-    assert db.get_config("fetch_retry_after_hours") == 6
+    assert legacy_get_config("fetch_retry_after_hours") == 6
     assert fetch_retry_interval() == "6 hours"
 
     for bad in (0, -3, True):
@@ -307,7 +307,7 @@ def test_the_fetch_retry_window_is_persisted_config_with_a_floor(client, admin_h
             "/v1/admin/config/fetch_retry_after_hours", json={"value": bad}, headers=admin_headers
         )
         assert r.status_code in (400, 422), (bad, r.text)
-    assert db.get_config("fetch_retry_after_hours") == 6
+    assert legacy_get_config("fetch_retry_after_hours") == 6
 
 
 def test_a_bundle_takes_a_cap_in_one_write(client, admin_headers, f):

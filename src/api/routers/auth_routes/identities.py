@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from api import db
 from api.accounts import oidc
 from api.auth import require_user
+from api.config import legacy_get_config
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.identity import AuthedUser, is_admin
 from api.models import Ok
@@ -84,7 +85,7 @@ def _usable(identity: dict, user: AuthedUser) -> bool:
     if identity["kind"] == "oidc":
         return any(p.issuer == identity["issuer"] for p in oidc.PROVIDERS.values())
     if identity["kind"] == "password":
-        return bool(db.get_config("password_login_enabled")) or is_admin(user.groups)
+        return bool(legacy_get_config("password_login_enabled")) or is_admin(user.groups)
     return False
 
 

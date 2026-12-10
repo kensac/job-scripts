@@ -11,6 +11,7 @@ import pytest
 from cryptography.fernet import Fernet
 
 from api import crypto, instance, oauth
+from api.config_keys.access import GMAIL_CONNECT_GROUPS
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -129,7 +130,7 @@ def test_gate_wildcard_opens_it_to_everyone(google, user_headers, client):
 
 def test_gate_is_editable_through_the_admin_config_endpoint(google, admin_headers, client):
     resp = client.put(
-        f"/v1/admin/config/{oauth.CONNECT_GROUPS_KEY}",
+        f"/v1/admin/config/{GMAIL_CONNECT_GROUPS.key}",
         json={"value": ["jobtracker-admins", "internal-testers"]},
         headers=admin_headers,
     )
@@ -140,7 +141,7 @@ def test_gate_is_editable_through_the_admin_config_endpoint(google, admin_header
 def test_admin_config_rejects_the_wrong_value_shape(admin_headers, client):
     assert (
         client.put(
-            f"/v1/admin/config/{oauth.CONNECT_GROUPS_KEY}",
+            f"/v1/admin/config/{GMAIL_CONNECT_GROUPS.key}",
             json={"value": True},
             headers=admin_headers,
         ).status_code
@@ -155,7 +156,7 @@ def test_admin_config_rejects_the_wrong_value_shape(admin_headers, client):
 
 
 def test_malformed_gate_config_denies_rather_than_crashes(google, user_headers, client):
-    write_config(oauth.CONNECT_GROUPS_KEY, "jobtracker-admins")
+    write_config(GMAIL_CONNECT_GROUPS.key, "jobtracker-admins")
     assert client.get("/v1/user/gmail/status", headers=user_headers).json()["available"] is False
 
 

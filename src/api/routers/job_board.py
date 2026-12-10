@@ -20,6 +20,7 @@ from api.auth import require_user
 from api.board import column_filters as column_filters_
 from api.board import visibility
 from api.board.ats import ATS_SQL, AtsName
+from api.config import legacy_get_config
 from api.identity import AuthedUser
 from api.reports import ReportKind, report_kinds
 from core import catalog, taste, verdict_reads
@@ -74,7 +75,7 @@ def default_sort() -> list[dict[str, str]]:
     path. An admin editing this should get a board that ignores the typo, not
     one that 500s.
     """
-    configured = db.get_config("board_default_sort") or []
+    configured = legacy_get_config("board_default_sort") or []
     kept = [
         {"key": s["key"], "dir": "asc" if s.get("dir") == "asc" else "desc"}
         for s in configured

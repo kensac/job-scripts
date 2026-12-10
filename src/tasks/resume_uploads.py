@@ -9,6 +9,7 @@ from typing import Any
 lazy from pypdf import PdfReader
 
 from api import db
+from api.config import legacy_get_config
 from api.resumes.revisions import archive_resume, lock_owner
 from api.resumes.text_versions import store_text
 from core.payloads.blob_parts import BlobPart, BlobPartStore
@@ -109,7 +110,7 @@ async def handle_process_resume_upload(payload: dict[str, Any]) -> None:
         (upload_id,),
     )
     try:
-        if not db.get_config("resume_pdf_uploads_enabled"):
+        if not legacy_get_config("resume_pdf_uploads_enabled"):
             raise RuntimeError("PDF uploads are paused")
         version_id = _extract(upload_id, row["user_id"], row["size"], row["next_part"])
         _save_resume(upload_id, row, version_id)

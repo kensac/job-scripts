@@ -196,9 +196,28 @@ no import, and the `import ignores only shrink` contract fails until its
 ceiling in the same change. Never add a line: move the code. Delete a
 paragraph here when its tag has no lines left.
 
-- **settings**: `api.db` imports the setting registry for `get_config`'s
-  fallback to a setting's default. Reading a setting belongs to the
-  registry, so `api.db` knows no setting.
+- **settings** (no ignore line left; one temporary function): a setting is
+  read through its typed constant in `api.config_keys`
+  ([config-registry.md](config-registry.md)), and `api.db` knows no
+  setting. Until every call site is converted, `api.config.legacy_get_config(name)`
+  stands in for the old `db.get_config` with its exact result (the stored
+  JSON, the default with no row). New code never calls it. To convert a
+  file: replace `legacy_get_config("session_days")` with
+  `SESSION_DAYS.read()`, importing the constant from the section module that
+  declares it (`grep -n '^SESSION_DAYS ' src/api/config_keys/*.py`); delete
+  what the type now does (`int(...)`, `bool(...)`, `Model.model_validate(...)`,
+  and an `or {}`, `or []`, `or ""` or `or 0` fallback, since no setting reads
+  as None); keep a guard the type does not prove (`max(1, ...)` on a
+  non-negative int). A model-typed value is the model: a caller that passes
+  it on as JSON dumps it, one that indexed the dict reads attributes.
+  `Stale(compute, lambda: int(legacy_get_config("x")))` becomes
+  `Stale(compute, X.read)`. A name held as data reads
+  `CONFIG_KEYS[name].read()`. Tests assert on `X.read()` and write with
+  `write_config(X.key, value)`. Each change keeps behaviour (same query,
+  same values) and runs ruff, pyright and `lint-imports`. The change that
+  leaves `git grep legacy_get_config` naming only `api/config.py` and
+  `tests/test_app_config_defaults.py` deletes the function, its test and this
+  paragraph.
 
 The worker's imports of `tasks` in `the services do not reach into the
 handlers` are the design (layer 1 above layer 2), not violations, and are not

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from api import db, pagination, scoping, sorting
 from api import params as params_
+from api.config import legacy_get_config
 from api.identity import AuthedUser
 from api.orm.ai import AiQuery
 from api.problem import refuse
@@ -236,7 +237,7 @@ def _compute_options() -> QueryFilterOptions:
     )
 
 
-_options = Stale(_compute_options, lambda: int(db.get_config("admin_stats_cache_seconds")))
+_options = Stale(_compute_options, lambda: int(legacy_get_config("admin_stats_cache_seconds")))
 
 
 class QueryListing(BaseModel):

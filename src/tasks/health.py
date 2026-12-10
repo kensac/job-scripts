@@ -7,6 +7,7 @@ import logging
 from typing import Any
 
 from api import db, identity, metrics, outbound_mail
+from api.config import legacy_get_config
 from api.health import alerts, detectors
 from tasks.runtime import set_progress
 
@@ -34,7 +35,7 @@ async def handle_data_health(task_id: int, payload: dict[str, Any]) -> None:
 def _notify_pending() -> None:
     from api.health.notifications import due_alerts
 
-    if not db.get_config("health_alert_email_enabled"):
+    if not legacy_get_config("health_alert_email_enabled"):
         return
     # One sender across workers; failed delivery leaves the original evidence
     # unacknowledged and eligible for the next health run.

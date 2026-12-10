@@ -32,6 +32,7 @@ import time
 from collections.abc import Mapping
 
 from api import db, outbound_mail
+from api.config import legacy_get_config
 from core import providers
 from core.needs import NEEDS, Need
 
@@ -102,7 +103,7 @@ def _read_others(worker_name: str) -> list[frozenset[Need]]:
         WHERE name <> %(me)s
           AND last_seen > now() - make_interval(mins => %(minutes)s)
         """,
-        {"me": worker_name, "minutes": int(db.get_config("task_heartbeat_timeout_minutes"))},
+        {"me": worker_name, "minutes": int(legacy_get_config("task_heartbeat_timeout_minutes"))},
     )
     return [
         _EVERYTHING

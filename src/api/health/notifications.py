@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from api import db
+from api.config import legacy_get_config
 
 
 def incident_key(alert: dict[str, Any]) -> tuple[str, str]:
@@ -46,7 +47,7 @@ def due_alerts() -> list[dict[str, Any]]:
     clock = db.query_one("SELECT now() AS now")
     assert clock is not None
     now = clock["now"]
-    repeat_hours = int(db.get_config("health_notification_repeat_hours"))
+    repeat_hours = int(legacy_get_config("health_notification_repeat_hours"))
     pending = db.query(
         "SELECT * FROM health_alerts WHERE resolved_at IS NULL AND notified_at IS NULL"
     )
@@ -59,6 +60,6 @@ def due_alerts() -> list[dict[str, Any]]:
         pending,
         delivered,
         now,
-        int(db.get_config("health_warning_digest_hour_utc")),
+        int(legacy_get_config("health_warning_digest_hour_utc")),
         repeat_hours,
     )

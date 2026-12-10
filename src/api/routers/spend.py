@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from api import budget, db, scoping
 from api import params as params_
 from api.budget.cap import SpendCap
+from api.config import legacy_get_config
 from api.identity import AuthedUser
 from api.routers.admin.shared import require_admin
 from api.spend import balance
@@ -96,7 +97,7 @@ def spend(
 
 
 _spend_pages: StaleByKey[int, Spend] = StaleByKey(
-    lambda: int(db.get_config("admin_stats_cache_seconds"))
+    lambda: int(legacy_get_config("admin_stats_cache_seconds"))
 )
 
 
@@ -328,7 +329,7 @@ def provider_spend(
 
 
 _provider_pages: StaleByKey[tuple[int, datetime.date], ProviderCosts] = StaleByKey(
-    lambda: int(db.get_config("admin_stats_cache_seconds"))
+    lambda: int(legacy_get_config("admin_stats_cache_seconds"))
 )
 
 
@@ -439,7 +440,7 @@ def provider_balances(user: AuthedUser = Depends(require_admin)) -> ProviderBala
 
 
 _balance_reads: StaleByKey[tuple[str, str | None, datetime.date], dict[str, Any]] = StaleByKey(
-    lambda: int(db.get_config("admin_stats_cache_seconds"))
+    lambda: int(legacy_get_config("admin_stats_cache_seconds"))
 )
 
 

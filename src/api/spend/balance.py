@@ -19,7 +19,7 @@ import datetime
 from decimal import Decimal
 from typing import Any
 
-from api import db
+from api.config import legacy_get_config
 from core import provider_costs
 
 PROVIDERS = ("openai", "anthropic")
@@ -283,13 +283,13 @@ def summarize(
 
 
 def thresholds() -> tuple[int, int]:
-    return int(db.get_config("provider_balance_alert_usd")), int(
-        db.get_config("provider_runway_alert_days")
+    return int(legacy_get_config("provider_balance_alert_usd")), int(
+        legacy_get_config("provider_runway_alert_days")
     )
 
 
 def prepaid_for(provider: str) -> dict[str, Any] | None:
-    return (db.get_config("provider_prepaid_credits") or {}).get(provider)
+    return (legacy_get_config("provider_prepaid_credits") or {}).get(provider)
 
 
 def report(provider: str, raw: dict[str, Any]) -> dict[str, Any]:

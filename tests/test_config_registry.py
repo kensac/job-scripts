@@ -8,7 +8,12 @@ from __future__ import annotations
 import pytest
 
 from api import db, schema
-from api.config import CONFIG_KEYS
+from api.config import CONFIG_KEYS, group_access_allowed
+from api.config_keys.access import PUBLIC_LISTS_CREDIT_URL
+from api.config_keys.applications import APPLICATION_DRAFT_INSTRUCTIONS
+from api.config_keys.boards import BOARD_DEFAULT_COLUMN_LAYOUT
+from api.config_keys.fetching import FETCH_HOST_LIMITS
+from api.config_types import ConfigKey
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 
@@ -169,11 +174,16 @@ def test_a_key_declared_without_metadata_is_still_served():
     """Keys are added by people who have not read this test: one declared
     with only a default, a type and help renders under a readable name, as
     advanced, with no unit and no bounds."""
-    from api.config_types import ConfigKey
     from api.routers.admin.config import tunable
 
-    bare = ConfigKey(default=3, value_type=int, help="Something new.", section="Fetching")
-    served = tunable("brand_new_thing_hours", bare)
+    bare = ConfigKey[int](
+        key="brand_new_thing_hours",
+        default=3,
+        value_type=int,
+        help="Something new.",
+        section="Fetching",
+    )
+    served = tunable(bare.key, bare)
     assert served.label == "Brand new thing hours"
     assert served.tier == "advanced"
     assert served.unit is None
@@ -234,14 +244,17 @@ def test_every_seeded_key_is_in_the_registry_and_the_reverse():
 
 
 def test_seeded_layout_round_trips_through_admin(client, admin_headers):
-    layout = db.get_config("board_default_column_layout")
+    layout = CONFIG_KEYS["board_default_column_layout"].default
     response = client.put(
         "/v1/admin/config/board_default_column_layout",
         headers=admin_headers,
         json={"value": layout},
     )
     assert response.status_code == 200, response.text
-    assert db.get_config("board_default_column_layout") == layout
+    stored = db.query_one(
+        "SELECT value FROM app_config WHERE key = %s", (BOARD_DEFAULT_COLUMN_LAYOUT.key,)
+    )
+    assert stored is not None and stored["value"] == layout
 
 
 def test_unrestricted_text_can_be_written(client, admin_headers):
@@ -251,7 +264,7 @@ def test_unrestricted_text_can_be_written(client, admin_headers):
         json={"value": "Use the person's experience."},
     )
     assert response.status_code == 200, response.text
-    assert db.get_config("application_draft_instructions") == "Use the person's experience."
+    assert APPLICATION_DRAFT_INSTRUCTIONS.read() == "Use the person's experience."
 
 
 def test_host_limits_reject_boolean_rates_without_coercion(client, admin_headers):
@@ -261,7 +274,7 @@ def test_host_limits_reject_boolean_rates_without_coercion(client, admin_headers
         json={"value": {"example.com": True}},
     )
     assert response.status_code == 400, response.text
-    assert db.get_config("fetch_host_limits") == {}
+    assert FETCH_HOST_LIMITS.read() == {}
 
 
 def test_malformed_stored_group_flags_fail_closed():
@@ -287,33 +300,25 @@ def test_malformed_stored_group_flags_fail_closed():
 
 
 def test_generic_mapping_preserves_case_and_whitespace():
-    from api.config import ConfigKey
-
-    spec = ConfigKey(default={}, value_type=dict[str, int], help="Named counters")
+    spec = ConfigKey[dict[str, int]](
+        key="named_counters", default={}, value_type=dict[str, int], help="Named counters"
+    )
     assert spec.validate({"MixedCase": 2, " spaced ": 3}) == {"MixedCase": 2, " spaced ": 3}
 
 
 def test_generic_string_list_accepts_empty_strings():
-    from api.config import ConfigKey
-
-    spec = ConfigKey(default=[], value_type=list[str], help="Text fragments")
+    spec = ConfigKey[list[str]](
+        key="text_fragments", default=[], value_type=list[str], help="Text fragments"
+    )
     assert spec.validate(["", " "]) == ["", " "]
 
 
-def test_group_access_refuses_a_non_policy_string_list(monkeypatch):
-    import pytest
-
-    from api.config import CONFIG_KEYS, ConfigKey, group_access_allowed
-
-    monkeypatch.setitem(
-        CONFIG_KEYS, "text_fragments", ConfigKey(default=[], value_type=list[str], help="Text")
-    )
-    db.execute(
-        "INSERT INTO app_config (key, value) VALUES (%s, %s)",
-        ("text_fragments", db.jsonb(["*"])),
+def test_group_access_refuses_a_non_policy_string_list():
+    fragments = ConfigKey[list[str]](
+        key="text_fragments", default=["*"], value_type=list[str], help="Text"
     )
     with pytest.raises(ValueError, match="not a group policy"):
-        group_access_allowed("text_fragments", ["jobtracker-admins"])
+        group_access_allowed(fragments, ["jobtracker-admins"])
 
 
 @pytest.mark.parametrize(
@@ -326,7 +331,7 @@ def test_the_lists_credit_url_refuses_anything_but_an_absolute_http_address(
         "/v1/admin/config/public_lists_credit_url", headers=admin_headers, json={"value": url}
     )
     assert response.status_code == 400, response.text
-    assert db.get_config("public_lists_credit_url") == ""
+    assert PUBLIC_LISTS_CREDIT_URL.read() == ""
 
 
 @pytest.mark.parametrize("url", ["https://example.com/", "http://example.com/about", ""])
@@ -335,4 +340,4 @@ def test_the_lists_credit_url_takes_an_http_address_or_nothing(client, admin_hea
         "/v1/admin/config/public_lists_credit_url", headers=admin_headers, json={"value": url}
     )
     assert response.status_code == 200, response.text
-    assert db.get_config("public_lists_credit_url") == url
+    assert PUBLIC_LISTS_CREDIT_URL.read() == url

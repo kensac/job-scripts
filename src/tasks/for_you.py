@@ -12,7 +12,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from api import db, for_you, user_settings
+from api import for_you, user_settings
+from api.config import legacy_get_config
 from api.queue import release_dedupe_key
 from tasks.runtime import set_progress
 
@@ -25,7 +26,7 @@ async def handle_rank_for_you(task_id: int, payload: dict[str, Any]) -> None:
         release_dedupe_key(task_id)
         set_progress(task_id, 0, 0, f"user {user_id}'s For you ranks nothing")
         return
-    window = int(db.get_config("recommendation_window_days"))
+    window = int(legacy_get_config("recommendation_window_days"))
     stored = await asyncio.to_thread(for_you.compute, user_id, task_id, window)
     set_progress(
         task_id,

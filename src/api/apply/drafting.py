@@ -27,6 +27,7 @@ from api import db, time_zone, user_settings
 from api.apply import background
 from api.apply.profile import Profile, load_profile
 from api.apply.writes import PURPOSE as PURPOSE
+from api.config import legacy_get_config
 from api.resumes.text_versions import text_prefix
 from core.answers import DEFAULT_STYLE, VERIFY_INPUT_CHARS
 
@@ -257,7 +258,9 @@ def system_text(rules: str, style: str | None, c: Candidate) -> str:
 
 
 def rules() -> str:
-    return (db.get_config("application_draft_instructions") or "").strip() or DEFAULT_INSTRUCTIONS
+    return (
+        legacy_get_config("application_draft_instructions") or ""
+    ).strip() or DEFAULT_INSTRUCTIONS
 
 
 def question_input(

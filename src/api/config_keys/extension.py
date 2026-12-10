@@ -11,7 +11,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.config_types import ConfigKey
+from api.config_types import ConfigKey, by_key
 
 AdapterId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,63}$")]
 
@@ -35,16 +35,19 @@ class ExtensionPolicy(BaseModel):
     max_age_seconds: int = Field(default=300, ge=0, le=86400)
 
 
-CONFIG_KEYS: dict[str, ConfigKey] = {
-    "extension_policy": ConfigKey(
-        label="Extension policy",
-        tier="basic",
-        kind="policy",
-        section="Extension",
-        default=ExtensionPolicy().model_dump(mode="json"),
-        value_type=ExtensionPolicy,
-        help="Controls bundled extension features and disables adapters by reader ID. "
-        "One atomic policy; no scripts, selectors or navigation commands. "
-        "Requires an extension supporting configuration schema 1; older releases ignore it.",
-    ),
-}
+EXTENSION_POLICY = ConfigKey[ExtensionPolicy](
+    key="extension_policy",
+    label="Extension policy",
+    tier="basic",
+    kind="policy",
+    section="Extension",
+    default=ExtensionPolicy().model_dump(mode="json"),
+    value_type=ExtensionPolicy,
+    help="Controls bundled extension features and disables adapters by reader ID. "
+    "One atomic policy; no scripts, selectors or navigation commands. "
+    "Requires an extension supporting configuration schema 1; older releases ignore it.",
+)
+
+CONFIG_KEYS = by_key(
+    EXTENSION_POLICY,
+)

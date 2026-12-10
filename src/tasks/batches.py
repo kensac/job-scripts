@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from api import db
 from api.budget import reservations
+from api.config import legacy_get_config
 from tasks.runtime import resume_parked, set_progress
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
     # rest have run past this many hours: the resumed handler collects the
     # finished ones and parks again on the rest (collect_pending). Without it
     # one straggler held every finished batch beside it for the whole window.
-    straggler_seconds = int(db.get_config("batch_straggler_hours")) * 3600
+    straggler_seconds = int(legacy_get_config("batch_straggler_hours")) * 3600
     polled = collections.Counter([await _poll(task, straggler_seconds) for task in parked])
     resumed, partial, expired = polled["resumed"], polled["partial"], polled["expired"]
     orphaned = _expire_orphans()

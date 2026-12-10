@@ -10,7 +10,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from api import db, embedding_settings, user_settings
+from api import embedding_settings, user_settings
+from api.config import legacy_get_config
 from api.queue import enqueue, release_dedupe_key
 from core import taste, tech_scope
 from tasks.runtime import set_progress
@@ -24,7 +25,7 @@ async def handle_train_taste(task_id: int, payload: dict[str, Any]) -> None:
         release_dedupe_key(task_id)
         set_progress(task_id, 0, 0, f"user {user_id}'s For you ranks nothing")
         return
-    window = int(db.get_config("recommendation_window_days"))
+    window = int(legacy_get_config("recommendation_window_days"))
     # The scope is fitted and scored only while an administrator's For you
     # ranks it, so a scope just turned back on can find it missing, or
     # postings from the pause unscored. The taste model is fitted against

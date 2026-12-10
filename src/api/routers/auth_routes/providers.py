@@ -5,9 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from api import db
 from api.accounts import mail_links
 from api.accounts import users as accounts
+from api.config import legacy_get_config
 from api.routers.auth_routes import oidc as oidc_routes
 
 router = APIRouter()
@@ -51,7 +51,7 @@ class SignInMethods(BaseModel):
 def providers() -> SignInMethods:
     mailing = mail_links.available()
     first_run = accounts.instance_is_empty()
-    passwords_on = bool(db.get_config("password_login_enabled")) or first_run
+    passwords_on = bool(legacy_get_config("password_login_enabled")) or first_run
     listed = [
         ProviderSignIn(id=p.id, name=p.name, start_path=f"/v1/auth/oidc/{p.id}/start")
         for p in oidc_routes.offered().values()
@@ -60,7 +60,7 @@ def providers() -> SignInMethods:
         first_run=first_run,
         password=PasswordSignIn(
             enabled=passwords_on,
-            signup_open=bool(db.get_config("signups_enabled")),
+            signup_open=bool(legacy_get_config("signups_enabled")),
             email_verification=mailing,
             password_reset=mailing,
         ),

@@ -21,6 +21,7 @@ import datetime
 from typing import Any
 
 from api import db
+from api.config import legacy_get_config
 
 
 class AIPaused(RuntimeError):
@@ -31,7 +32,7 @@ class AIPaused(RuntimeError):
 
 
 def paused() -> bool:
-    return bool(db.get_config("ai_paused"))
+    return bool(legacy_get_config("ai_paused"))
 
 
 def check() -> None:
@@ -43,7 +44,7 @@ def skip_windows() -> list[tuple[datetime.datetime, datetime.datetime]]:
     """[from, to) ranges of jobs.created_at the AI sweeps leave out: each
     ended pause, from when it began to `ai_resume_backlog_days` before it
     ended. A pause still on has no window; nothing is read while it lasts."""
-    keep = datetime.timedelta(days=int(db.get_config("ai_resume_backlog_days")))
+    keep = datetime.timedelta(days=int(legacy_get_config("ai_resume_backlog_days")))
     changes = db.query(
         "SELECT created_at, new_value FROM app_config_changes "
         "WHERE key = 'ai_paused' ORDER BY created_at, id"
