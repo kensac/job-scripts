@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "32b2c98c3f15b48e80d36e8c4545071ee71ddd48",
-      "branch": "merge-queue/batch-336",
-      "commits": {
-        "2349": "6f3203de7a6af9cf85334f09c1ae97e0e6efeb02"
-      },
-      "created_at": "2026-12-10T21:15:39+00:00",
-      "head": "6f3203de7a6af9cf85334f09c1ae97e0e6efeb02",
-      "id": 336,
-      "prs": [
-        2349
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "dc85ce41921e39ea",
-  "dashboard_times_digest": "2733edf2cdb15a10",
-  "dashboard_written_at": "2026-12-10T21:15:39+00:00",
-  "entries": {
-    "2349": {
-      "batch_limit": null,
-      "comment_id": 7600690131,
-      "enqueued_at": "2026-12-10T21:15:39+00:00",
-      "head": "6e26da124c5c2c5c03d1a727a396af33197db5d0",
-      "own_checks_superseded": true,
-      "pr": 2349,
-      "priority": 0,
-      "status_digest": "2edb18ef5b5f9a2e"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "cf1894fe894fef25",
+  "dashboard_times_digest": "3a11e87e32be4007",
+  "dashboard_written_at": "2026-12-10T21:18:08+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -693,6 +667,17 @@
       "queued_at": "2026-12-10T19:11:46+00:00",
       "tested_since": "2026-12-10T19:11:46+00:00",
       "title": "Update dependency anthropic to v2.18.0"
+    },
+    {
+      "at": "2026-12-10T21:18:08+00:00",
+      "author": "renovate-hetzner",
+      "batch": 336,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2349,
+      "queued_at": "2026-12-10T21:15:39+00:00",
+      "tested_since": "2026-12-10T21:15:39+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
@@ -871,6 +856,10 @@
     {
       "head": "1de15246e74357d7438a96d754fcbe8a9419796d",
       "pr": 2347
+    },
+    {
+      "head": "6e26da124c5c2c5c03d1a727a396af33197db5d0",
+      "pr": 2349
     }
   ],
   "next_batch": 337,
