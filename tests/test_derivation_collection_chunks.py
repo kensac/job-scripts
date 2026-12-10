@@ -10,12 +10,9 @@ fails, and serves as the oracle here.
 from __future__ import annotations
 
 import json
-import os
-import time
 from types import SimpleNamespace
 
 import pytest
-from psycopg.conninfo import conninfo_to_dict
 
 import api.locations
 from api import db
@@ -23,7 +20,7 @@ from tasks.derivations import locations, sweep
 from tasks.runtime import batching
 from tests.database_reset import reset_to_empty
 from tests.factories import f as f
-from tests.test_batch_collection_chunks import LatencyProxy, _through
+from tests.round_trips import counting
 
 
 def _answer(country: str, city: str) -> str:
@@ -155,40 +152,33 @@ async def test_an_admin_classification_made_meanwhile_is_kept(f, monkeypatch):
     assert outcomes == ["superseded", "written"]
 
 
-async def _timed(f, monkeypatch, n: int, delay: float) -> float:
+async def _round_trips(f, monkeypatch, n: int) -> int:
     reset_to_empty()
     texts = [f"Town {i}" for i in range(n)]
     _with_locations(f, texts)
     _answering(f, monkeypatch, {text: [_answer("US", text)] for text in texts})
     task = f.make_task("classify_locations", status="running")
-    target = conninfo_to_dict(os.environ["DATABASE_URL"])
-    proxy = LatencyProxy(
-        str(target.get("host") or "127.0.0.1"), int(target.get("port") or 5432), delay
-    )
     answering = sweep.run_batched
-    started = 0.0
 
-    # Submission and its fixtures are not what is timed: collection is.
-    async def timed_from_here(task_id, shape, specs):
-        nonlocal started
-        results = await answering(task_id, shape, specs)
-        started = time.monotonic()
-        return results
+    with counting(monkeypatch) as counter:
+        before = 0
 
-    try:
-        monkeypatch.setattr(sweep, "run_batched", timed_from_here)
-        with _through(proxy, monkeypatch):
-            await locations.LOCATIONS.handle(task, {})
-            return time.monotonic() - started
-    finally:
-        proxy.close()
+        # Submission and its fixtures are not what is counted: collection is.
+        async def counted_from_here(task_id, shape, specs):
+            nonlocal before
+            results = await answering(task_id, shape, specs)
+            before = counter.round_trips
+            return results
+
+        monkeypatch.setattr(sweep, "run_batched", counted_from_here)
+        await locations.LOCATIONS.handle(task, {})
+        return counter.round_trips - before
 
 
 @pytest.mark.asyncio
 async def test_round_trips_do_not_grow_with_the_results_in_a_chunk(f, monkeypatch):
-    """Sixteen more results in the chunk may not cost sixteen more round trips."""
-    delay = 0.025
-    small = await _timed(f, monkeypatch, 4, delay)
-    large = await _timed(f, monkeypatch, 20, delay)
-    # Per result this was ~6 round trips: 16 more results would be ~2.4 s here.
-    assert large - small < 8 * delay, (small, large)
+    """Sixteen more results in the chunk cost no more round trips."""
+    small = await _round_trips(f, monkeypatch, 4)
+    large = await _round_trips(f, monkeypatch, 20)
+    # Per result this was ~6 round trips: 16 more results would be ~96 more.
+    assert large == small, (small, large)

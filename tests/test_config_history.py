@@ -3,7 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.boards import MANAGED_BOARD_CACHE_WRITES_ENABLED
+from api.config_keys.fetching import FETCH_RETRY_AFTER_HOURS
 from api.identity import AuthedUser
 from api.routers.admin.config import ConfigPut, put_config
 from tests.client_support import admin_headers as admin_headers
@@ -96,22 +97,26 @@ def test_config_and_history_roll_back_together(monkeypatch, f):
 
     monkeypatch.setattr(db, "execute", fail_projection)
     with pytest.raises(RuntimeError, match="projection unavailable"):
-        put_config("managed_board_cache_writes_enabled", ConfigPut(value=False), actor)
-    assert legacy_get_config("managed_board_cache_writes_enabled") is True
+        put_config(MANAGED_BOARD_CACHE_WRITES_ENABLED.key, ConfigPut(value=False), actor)
+    assert MANAGED_BOARD_CACHE_WRITES_ENABLED.read() is True
     assert db.query("SELECT id FROM app_config_changes") == []
 
 
 def test_concurrent_saves_keep_a_serial_predecessor_chain(f):
     actor = AuthedUser(f.make_user(), "actor", "", "", ["jobtracker-admins"])
-    key = "fetch_retry_after_hours"
-    old = legacy_get_config(key)
+    old = FETCH_RETRY_AFTER_HOURS.read()
     with ThreadPoolExecutor(max_workers=2) as executor:
-        list(executor.map(lambda v: put_config(key, ConfigPut(value=v), actor), [17, 19]))
+        list(
+            executor.map(
+                lambda v: put_config(FETCH_RETRY_AFTER_HOURS.key, ConfigPut(value=v), actor),
+                [17, 19],
+            )
+        )
     rows = db.query("SELECT old_value, new_value FROM app_config_changes ORDER BY id")
     assert len(rows) == 2
     assert rows[0]["old_value"] == old
     assert rows[1]["old_value"] == rows[0]["new_value"]
-    assert legacy_get_config(key) == rows[1]["new_value"]
+    assert FETCH_RETRY_AFTER_HOURS.read() == rows[1]["new_value"]
 
 
 def test_filter_scope_options_are_named_scoped_and_revision_bound(client, admin_headers, f):

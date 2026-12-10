@@ -13,7 +13,7 @@ from typing import Any
 from api import db, metrics
 from api.board import criteria, visibility
 from api.board import eligibility as board_eligibility
-from api.config import legacy_get_config
+from api.config_keys.fetching import FETCH_RETRY_AFTER_HOURS
 from api.verdict_equivalence import answering_models
 from core import catalog, verdict_reads
 from tasks.runtime import set_progress
@@ -163,8 +163,8 @@ def fetch_retry_interval() -> str:
     """How long a posting whose fetch came back empty waits before any ingest
     or backfill tries it again, as a Postgres interval. Read from the persisted
     admin config on every call, so a change on the config page takes effect
-    on the next cycle; the seeded default is 24 hours (api/db.py)."""
-    return f"{int(legacy_get_config('fetch_retry_after_hours'))} hours"
+    on the next cycle."""
+    return f"{FETCH_RETRY_AFTER_HOURS.read()} hours"
 
 
 def demote_closed() -> int:

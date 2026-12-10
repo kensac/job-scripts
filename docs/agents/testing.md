@@ -235,6 +235,16 @@ url depends on which tests ran before. A test of the volume gate's 5% audit
 sample (`abs(hashtext(url)) % 100`) drew none of its 60 postings in about 8%
 of starting points and failed only inside larger runs.
 
+## Count what a test is about, never time it
+
+A test whose subject is round trips counts them: `tests/round_trips.py`
+routes the pool through a hop that counts the requests the client waits on,
+read off the wire protocol. The three collection-chunk tests used to time
+the code over a link slowed 25 ms a reply and compare the times. On a CI
+runner sharing four vCPUs with Postgres, CPU time alone sometimes exceeded
+the margin, and with eight CPU burners locally 6 of 120 runs failed. Counted,
+the same comparison is exact and holds as an equality.
+
 ## Diagnosing a failure
 
 Reproduce before fixing. An intermittent failure needs a deterministic

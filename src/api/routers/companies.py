@@ -34,7 +34,7 @@ from api.companies.queries import (
     _RESPONSE_SQL,
     _STATUS_SQL,
 )
-from api.config import legacy_get_config
+from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
 from api.connections import MAX_FIRST, decode_cursor, page_of
 from api.identity import AuthedUser
 from api.mail import pipeline as mail_pipeline
@@ -82,7 +82,7 @@ def list_companies(
 # admin_stats_cache_seconds; a search and each page after the first are cut
 # from it rather than regrouping the catalog for every scroll.
 _aggregates: StaleByKey[tuple[bool, bool, bool, int], list[_CompanyRow]] = StaleByKey(
-    lambda: int(legacy_get_config("admin_stats_cache_seconds"))
+    ADMIN_STATS_CACHE_SECONDS.read
 )
 
 

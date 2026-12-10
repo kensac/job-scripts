@@ -21,7 +21,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.fetching import INGEST_REQUESTS_PER_MINUTE
 from core.fetching.boards import formats
 from core.fetching.hosts import pace_key
 
@@ -50,7 +50,7 @@ def estimate(listings_url: str, measured: int | None) -> int:
 
 def cycle_budget(cycle_minutes: int) -> int:
     """The estimated requests one scheduling cycle may enqueue."""
-    return int(legacy_get_config("ingest_requests_per_minute")) * cycle_minutes
+    return INGEST_REQUESTS_PER_MINUTE.read() * cycle_minutes
 
 
 def spent(cycle: str, cycle_start: Any) -> int:

@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.boards import VERIFICATION_VOLUME_GATE
 from api.posting_path.catalog import _catalog_steps, _content_step, _verification_steps
 from api.posting_path.consumers import _filter_paths, _managed_board_path, _personal_board_path
 from api.posting_path.models import PathStep
@@ -34,7 +34,7 @@ def _shared_steps(job: dict[str, Any]) -> list[PathStep]:
 
 
 def _configured_volume_gate() -> VolumeGate:
-    return VolumeGate.model_validate(legacy_get_config("verification_volume_gate"))
+    return VERIFICATION_VOLUME_GATE.read()
 
 
 def for_user(job_id: int, user_id: int) -> PostingPath | None:

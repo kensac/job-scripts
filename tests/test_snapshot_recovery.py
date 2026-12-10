@@ -1,7 +1,7 @@
 import pytest
 
 from api import db, worker
-from api.config import legacy_get_config
+from api.config_keys.fleet import TASK_MAX_ATTEMPTS
 from core.payloads.objects import PayloadUnavailable
 from tasks import runtime
 from tests.factories import f as f
@@ -33,12 +33,12 @@ async def test_payload_outage_does_not_exhaust_attempt_budget(monkeypatch):
     task_id = runtime.enqueue("test_kind", {"batch_ids": ["paid"]})
     db.execute(
         "UPDATE tasks SET attempts=%s WHERE id=%s",
-        (legacy_get_config("task_max_attempts") - 1, task_id),
+        (TASK_MAX_ATTEMPTS.read() - 1, task_id),
     )
     await worker.run_once()
     assert (
         db.query_one("SELECT attempts FROM tasks WHERE id=%s", (task_id,))["attempts"]
-        == legacy_get_config("task_max_attempts") - 1
+        == TASK_MAX_ATTEMPTS.read() - 1
     )
 
 

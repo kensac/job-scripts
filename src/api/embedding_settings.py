@@ -19,7 +19,7 @@ from __future__ import annotations
 import time
 
 from api import db
-from api.config import legacy_get_config
+from api.config_keys.embeddings import EMBEDDING_ENDPOINT
 from api.fleet import WORKER_FRESH
 from core.derivations import llama_servers
 from core.derivations.embeddings import KIND, Endpoint
@@ -35,7 +35,7 @@ NO_WORKER = (
 
 
 def endpoint() -> Endpoint:
-    return Endpoint.model_validate(legacy_get_config("embedding_endpoint"))
+    return EMBEDDING_ENDPOINT.read()
 
 
 # How long a worker trusts its last read of whether the endpoint has a url.
