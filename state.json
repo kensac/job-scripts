@@ -1,43 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "aa4c455a9ec11d4496e2c00bde9e73f39160c093",
-      "branch": "merge-queue/batch-315",
-      "commits": {
-        "2301": "03474d98c3b5fcdfe7fca4d1f894f0ef826d3b01"
-      },
-      "created_at": "2026-12-10T07:12:31+00:00",
-      "head": "03474d98c3b5fcdfe7fca4d1f894f0ef826d3b01",
-      "id": 315,
-      "prs": [
-        2301
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "6555729a8ddc01ef",
-  "dashboard_times_digest": "12003202928c72f4",
-  "dashboard_written_at": "2026-12-10T07:12:31+00:00",
-  "entries": {
-    "2290": {
-      "batch_limit": null,
-      "comment_id": 7578155047,
-      "enqueued_at": "2026-12-10T07:11:08+00:00",
-      "head": "ae16d2729c840ae6df01e00fc690a0020d46641b",
-      "pr": 2290,
-      "priority": 0,
-      "status_digest": "21143fe6aefaf17a"
-    },
-    "2301": {
-      "batch_limit": null,
-      "comment_id": 7578075032,
-      "enqueued_at": "2026-12-10T07:12:31+00:00",
-      "head": "97dce630c91a5b211d0be69f34856e231ff9bffc",
-      "pr": 2301,
-      "priority": 0,
-      "status_digest": "91bb62d84cfb0951"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "040c5f1b9289f568",
+  "dashboard_times_digest": "f0bd5934d01544b6",
+  "dashboard_written_at": "2026-12-10T07:15:50+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -396,6 +362,35 @@
       "queued_at": "2026-12-10T07:07:59+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Bring the database to the release from api.schema, not the session module"
+    },
+    {
+      "at": "2026-12-10T07:15:50+00:00",
+      "author": "kensac",
+      "batch": 315,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2301,
+      "queued_at": "2026-12-10T07:12:31+00:00",
+      "tested_since": "2026-12-10T07:12:31+00:00",
+      "title": "Send mail from api.outbound_mail and keep applications as their own record"
+    },
+    {
+      "at": "2026-12-10T07:15:50+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2290,
+      "queued_at": "2026-12-10T07:11:08+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Bring the database to the release from api.schema, not the session module"
+    },
+    {
+      "at": "2026-12-10T07:15:50+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2305,
+      "queued_at": "2026-12-10T07:15:50+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Take the admin and mail routers and the health detectors out of their package initializers"
     }
   ],
   "landed": [
@@ -486,8 +481,12 @@
     {
       "head": "6cad6483b502b84d94623d5690e5fa8e35fffd12",
       "pr": 2303
+    },
+    {
+      "head": "97dce630c91a5b211d0be69f34856e231ff9bffc",
+      "pr": 2301
     }
   ],
-  "next_batch": 316,
+  "next_batch": 317,
   "version": 1
 }
