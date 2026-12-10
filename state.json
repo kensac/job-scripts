@@ -1,9 +1,35 @@
 {
-  "batches": [],
-  "dashboard_digest": "2d89b5efa04c902f",
-  "dashboard_times_digest": "a71d5e8d5c1e9ff8",
-  "dashboard_written_at": "2026-12-10T18:09:37+00:00",
-  "entries": {},
+  "batches": [
+    {
+      "base": "1ea9def9b5b50da24dd3d50184bdbb1ca85499a3",
+      "branch": "merge-queue/batch-334",
+      "commits": {
+        "2344": "3c32743b498d81d38fef0bf7031afc47e804731c"
+      },
+      "created_at": "2026-12-10T18:11:15+00:00",
+      "head": "3c32743b498d81d38fef0bf7031afc47e804731c",
+      "id": 334,
+      "prs": [
+        2344
+      ],
+      "why": "both ready entries"
+    }
+  ],
+  "dashboard_digest": "cc8db7b6f8e021c1",
+  "dashboard_times_digest": "88131adf17a834fe",
+  "dashboard_written_at": "2026-12-10T18:11:15+00:00",
+  "entries": {
+    "2344": {
+      "batch_limit": null,
+      "comment_id": 7595773188,
+      "enqueued_at": "2026-12-10T18:11:15+00:00",
+      "head": "0e566538dac3321cb9e2675d7cf50b6ca0b8b96d",
+      "own_checks_superseded": true,
+      "pr": 2344,
+      "priority": 0,
+      "status_digest": "3eb5d6f4a5da4757"
+    }
+  },
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -636,6 +662,15 @@
       "queued_at": "2026-12-10T15:14:24+00:00",
       "tested_since": "2026-12-10T15:14:24+00:00",
       "title": "Update dependency uvicorn to v0.56.0"
+    },
+    {
+      "at": "2026-12-10T18:11:15+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2345,
+      "queued_at": "2026-12-10T18:11:15+00:00",
+      "reason": "it changes .github/workflows, which the workflow token cannot push; merge it directly",
+      "title": "Fail CI on a uv.lock that no longer matches pyproject.toml"
     }
   ],
   "landed": [
@@ -808,6 +843,6 @@
       "pr": 2342
     }
   ],
-  "next_batch": 334,
+  "next_batch": 335,
   "version": 1
 }
