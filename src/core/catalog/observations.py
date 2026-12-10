@@ -13,12 +13,10 @@ observation announces.
 from __future__ import annotations
 
 from collections import Counter
-from typing import TYPE_CHECKING, Any, LiteralString
+from typing import Any, LiteralString
 
+from core.fetching.posting import JobPosting
 from core.pool import connection, pool, transaction
-
-if TYPE_CHECKING:
-    from core.fetching.posting import JobPosting
 
 # Rows per transaction for a catalog write that walks many jobs, so no
 # transaction holds row locks on more than this many.

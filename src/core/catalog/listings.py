@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import datetime
-from typing import TYPE_CHECKING, LiteralString
+from typing import LiteralString
 
 from psycopg.types.json import Jsonb
 
+from core.fetching.posting import JobPosting
 from core.payloads import listings
 from core.pool import in_transaction, pool
-
-if TYPE_CHECKING:
-    from core.fetching.posting import JobPosting
 
 # Whether the value an incoming row {e} carries for a field equals what the
 # stored row {l} holds, in either shape (core.payloads.listings). A digest is

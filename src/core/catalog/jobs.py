@@ -6,7 +6,7 @@ import datetime
 import logging
 import random
 import time
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 from psycopg import errors, sql
 
@@ -16,10 +16,8 @@ from core.catalog.observations import (
     IS_AVAILABLE,
     set_active,
 )
+from core.fetching.posting import JobPosting
 from core.pool import pool, statement, transaction
-
-if TYPE_CHECKING:
-    from core.fetching.posting import JobPosting
 
 logger = logging.getLogger(__name__)
 

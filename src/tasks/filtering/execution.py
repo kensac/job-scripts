@@ -23,6 +23,7 @@ from api.model_calls import Payer
 from api.verdict_equivalence import answering_models
 from core import providers, routing
 from core.answers import FilterDecision, FilterResult
+from core.batch import structured_response_spec
 from core.fallback import (
     FILTER_MAX_OUTPUT_TOKENS,
     FILTER_PURPOSE,
@@ -318,8 +319,6 @@ async def execute_batch(
     park the task, or, when the task resumes holding batch work, record each
     answer that landed. `cfg` is None only on that resume: the batch rows
     already say which model answered."""
-    from core.batch import structured_response_spec
-
     resuming = has_batch_work(task_id)
     cache_policy = None
     if not resuming and purpose == MANAGED_BOARD_PURPOSE and cfg:

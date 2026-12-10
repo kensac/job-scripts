@@ -17,7 +17,7 @@ from typing import Any, LiteralString, NamedTuple, cast
 
 from psycopg import Connection
 
-from core import query_instructions, verdict_reads
+from core import page_fetches, query_instructions, verdict_reads
 from core.env import WORKER_NAME
 from core.pool import connection
 
@@ -357,9 +357,7 @@ def get_contents(urls: list[str]) -> dict[str, Page]:
             "WHERE url = ANY(%s) ORDER BY url, id DESC",
             (urls,),
         ).fetchall()
-    from core.page_fetches import resolve
-
-    return {row["url"]: Page(row["id"], row["input_content"]) for row in resolve(rows)}
+    return {row["url"]: Page(row["id"], row["input_content"]) for row in page_fetches.resolve(rows)}
 
 
 def get_content(url: str) -> str | None:
@@ -370,9 +368,7 @@ def get_content(url: str) -> str | None:
             "WHERE url = %s ORDER BY id DESC LIMIT 1",
             (url,),
         ).fetchone()
-    from core.page_fetches import resolve
-
-    return resolve([row])[0]["input_content"] if row else None
+    return page_fetches.resolve([row])[0]["input_content"] if row else None
 
 
 def submitted_custom_ids(provider_batch_id: str) -> list[str]:

@@ -19,7 +19,7 @@ import re
 import socket
 import time
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from api import (
     ai_pause,
@@ -42,16 +42,15 @@ from api.config_keys.fetching import (
     INGEST_OTHER_ADDRESS_DAYS,
 )
 from api.fleet import WORKER_FRESH
-from core import env, page_fetches
+from core import catalog, env, page_fetches
+from core.fetching import client, redirects
 from core.fetching.boards import formats
 from core.fetching.boards.common import PartialPull
 from core.fetching.hosts import pace_key
+from core.fetching.posting import FALLBACK_CUTOFF_TS, JobPosting
 from core.payloads.objects import encode_payload
 from tasks.board import content_ready_urls
 from tasks.runtime import Deferred, cancelled, checkpoint, set_progress
-
-if TYPE_CHECKING:
-    from core.fetching.posting import JobPosting
 
 logger = logging.getLogger(__name__)
 
@@ -113,9 +112,6 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
     that it batches: the hourly verify_new task settles closed+clearance as
     one half-price call per job.
     """
-    from core.fetching import client
-    from core.fetching.posting import FALLBACK_CUTOFF_TS
-
     source = db.query_one("SELECT * FROM sources WHERE name = %s AND active", (payload["source"],))
     if not source:
         raise LookupError(queue.INACTIVE_SOURCE_ERROR)
@@ -212,8 +208,6 @@ def _record_pull(
     """Store what the board listed: every listing as evidence, the postings
     its title pattern admits in the catalog, and what the pull observed of
     each posting's availability."""
-    from core import catalog
-
     fetched = len(listed)
     pattern_enforced = SOURCE_TITLE_PATTERNS_ENABLED.read()
     if source["title_pattern"]:
@@ -286,8 +280,6 @@ def _resolve_redirects(listed: list[JobPosting]) -> tuple[list[JobPosting], list
     its own URL now. A link that could not be resolved stays as listed and
     is asked again next pull. Two links to one posting, or a link to a
     posting the pull also lists, are one posting."""
-    from core.fetching import redirects
-
     targets = redirects.resolve(p.url for p in listed if p.url)
     if not targets:
         return listed, []
@@ -436,8 +428,6 @@ async def _pull(
     """The board's postings, whether the pull saw all of them, and the
     distinct requests it made. A refusal defers the task; any other failure
     is recorded and raised."""
-    from core.fetching import client
-
     zone = time_zone.name()
     progress = _PullProgress(task_id, source["name"])
 
@@ -631,8 +621,6 @@ async def handle_retire_switched_off(task_id: int, payload: dict[str, Any]) -> N
     being available here, within the hour, unless a switched-on source lists
     them; so does a title pattern setting flip. The task keeps its name,
     which the worker's schedule and its history key on."""
-    from core import catalog
-
     reconciled = await asyncio.to_thread(catalog.reconcile_available)
     set_progress(
         task_id,
