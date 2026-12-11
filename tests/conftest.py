@@ -11,6 +11,9 @@ test module imports it by name (`from tests.client_support import client as
 client`): the API client and signed-in headers in tests/client_support.py,
 the row builders' `f` in tests/factories.py, the generated corpus in
 tests/corpus.py. A test that does not use the app then does not import it.
+The guards over what only some tests load (the browser fetch, payload
+storage, a worker's capabilities) name their modules by string and apply
+where a test loaded them (tests/module_guards.py).
 """
 
 from __future__ import annotations
@@ -55,12 +58,7 @@ else:
     os.environ["DATABASE_URL"] = database_bootstrap.start_scratch_postgres()
 
 # Imported only once DATABASE_URL is set.
-import core.fetching.scrape  # noqa: E402
-import core.payloads.objects  # noqa: E402
-import core.payloads.stores  # noqa: E402
 from api import db, schema, stale_cache  # noqa: E402
-from api.worker_lifecycle import capabilities  # noqa: E402
-from core import needs  # noqa: E402
 
 # One pytest process per database, enforced rather than assumed.
 #
@@ -186,6 +184,17 @@ def pytest_collection_modifyitems(config, items) -> None:
 
 from tests.config_support import write_config  # noqa: E402
 from tests.database_reset import reset_to_empty  # noqa: E402
+from tests.module_guards import guard_late_imports, loaded  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _late_imports_refused(request):
+    """The guards below apply to the product modules this process has
+    loaded, so a guarded module first imported during the test would go
+    unguarded; it raises instead (tests.module_guards). Every guard asks for
+    this fixture, so the refusal is on before any of them looks."""
+    with guard_late_imports(request.node.nodeid):
+        yield
 
 
 @pytest.fixture(autouse=True)
@@ -204,29 +213,39 @@ def _no_network_static_fetch(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _payload_storage(monkeypatch, tmp_path):
+def _payload_storage(monkeypatch, tmp_path, _late_imports_refused):
     """Every paid request is frozen in payload storage before submission, so
     any test that submits needs a store. Each test gets an empty directory
     store behind the real configuration path, and never a configured real
     bucket. A test of storage itself passes its own store or replaces this
-    one (tests.payload_store_support)."""
-    core.payloads.stores.forget_moves()
+    one (tests.payload_store_support).
+
+    The configuration is the environment, set for every test. What the
+    payload modules cached from an earlier test's is dropped only where they
+    are loaded: unloaded, they hold nothing."""
+    if stores := loaded("core.payloads.stores"):
+        stores.forget_moves()
     for name in [n for n in os.environ if n.startswith("JOBTRACKER_S3_")]:
         monkeypatch.delenv(name)
     monkeypatch.setenv("JOBTRACKER_DATA_DIR", str(tmp_path / "payloads"))
-    core.payloads.objects.forget_shared_stores()
+    objects = loaded("core.payloads.objects")
+    if objects:
+        objects.forget_shared_stores()
     yield
-    core.payloads.objects.forget_shared_stores()
+    if objects:
+        objects.forget_shared_stores()
 
 
 @pytest.fixture(autouse=True)
-def _one_machine_with_every_secret(monkeypatch):
+def _one_machine_with_every_secret(monkeypatch, _late_imports_refused):
     """Each test's worker holds every secret, as one machine does, and a task
     that reads a secret its kind does not declare fails the test that runs
     it (core.needs). A test of a worker without a secret sets its own."""
-    monkeypatch.setattr(capabilities, "_held", frozenset(needs.Need))
-    monkeypatch.setattr(capabilities, "_cache", None)
-    monkeypatch.setattr(needs, "strict", True)
+    if capabilities := loaded("api.worker_lifecycle.capabilities"):
+        monkeypatch.setattr(capabilities, "_held", frozenset(capabilities.Need))
+        monkeypatch.setattr(capabilities, "_cache", None)
+    if needs := loaded("core.needs"):
+        monkeypatch.setattr(needs, "strict", True)
 
 
 @pytest.fixture(autouse=True)
@@ -237,18 +256,22 @@ def _cold_stale_caches():
 
 
 @pytest.fixture(autouse=True)
-def _no_browser(monkeypatch):
+def _no_browser(monkeypatch, _late_imports_refused):
     """Fail if a test unexpectedly launches the browser tier.
 
     A measured suite run had zero browser calls across 1,353 tests. Tests
     that need this tier replace the stub explicitly. Raising identifies an
-    accidental call instead of returning empty content.
+    accidental call instead of returning empty content. A test that never
+    loads the browser fetch has none to refuse.
     """
+    scrape = loaded("core.fetching.scrape")
+    if scrape is None:
+        return
 
     def refuse(url):
         raise RuntimeError(f"tests do not launch a browser (asked for {url})")
 
-    monkeypatch.setattr(core.fetching.scrape, "extract_url_content_ex", refuse)
+    monkeypatch.setattr(scrape, "extract_url_content_ex", refuse)
 
 
 @pytest.fixture(autouse=True)
