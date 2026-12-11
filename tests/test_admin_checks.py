@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from api import ai, db
-from api.ai import verdicts
+from api import db
+from api.ai import live_calls, verdicts
 from core import page_fetches
 from core.checks import JobClosedResponse
 from core.store import Page
@@ -132,7 +132,7 @@ def test_a_recheck_runs_on_the_chosen_model_and_that_choice_becomes_the_default(
         return JobClosedResponse(is_closed=False, reason="still open"), usage
 
     monkeypatch.setattr(verdicts, "refresh_page", fake_refresh)
-    monkeypatch.setattr(ai, "parse", fake_parse)
+    monkeypatch.setattr(live_calls, "parse", fake_parse)
 
     opts = client.get("/v1/admin/checks/options", headers=admin_headers).json()
     assert "gpt-5.6-luna" in opts["models"] and opts["defaults"] == {}

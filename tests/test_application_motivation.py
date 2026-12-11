@@ -1,6 +1,7 @@
 import pytest
 
-from api import ai, db
+from api import db
+from api.ai import live_calls
 from api.apply import drafting
 from api.apply.posting_context import external_posting
 from core.fetching.ats import resolvers
@@ -48,7 +49,7 @@ def test_extension_suggestions_receive_posting_and_personal_style(
         captured.append((rules, text))
         return schema(answers=[]), {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
 
-    monkeypatch.setattr(ai, "parse", parse)
+    monkeypatch.setattr(live_calls, "parse", parse)
     monkeypatch.setattr(
         "api.budget.resolve_ai_config",
         lambda uid, ent: owner_config(),
@@ -112,7 +113,7 @@ def test_external_application_supplies_posting_without_creating_catalog_job(
         ), {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
 
     monkeypatch.setattr(resolvers, "resolve", resolve)
-    monkeypatch.setattr(ai, "parse", parse)
+    monkeypatch.setattr(live_calls, "parse", parse)
     monkeypatch.setattr(
         "api.budget.resolve_ai_config",
         lambda uid, ent: owner_config(),

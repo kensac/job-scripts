@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import ai, db, model_calls, model_choice
+from api import db, model_calls, model_choice
 from api.ai import access as ai_access
-from api.ai import verdicts
+from api.ai import live_calls, verdicts
 from core import pricing
 from core.checks import JobClosedResponse
 from core.store import Page
@@ -55,7 +55,7 @@ def test_live_usage_is_recorded_once_with_cache_even_without_usable_output(
         )
         return parsed, usage
 
-    monkeypatch.setattr(ai, "parse", response)
+    monkeypatch.setattr(live_calls, "parse", response)
     job_id, _url = f.make_ready_job()
     f.make_board_row(uid, job_id)
     if kind == "upload":

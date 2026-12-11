@@ -14,7 +14,8 @@ from decimal import Decimal
 import pytest
 from pydantic import BaseModel
 
-from api import ai, model_choice
+from api import model_choice
+from api.ai import live_calls
 from core import batch_capabilities, pricing, providers
 from core.fallback import exhaustion_reason
 from core.providers.spec import StructuredOutput
@@ -235,7 +236,7 @@ async def _parse(provider: str, model: str, **params) -> tuple[dict, dict]:
     cfg = model_choice.AIConfig(
         provider=provider, api_key="k", key_source="owner", model=model, params=params
     )
-    _, usage = await ai._parse_chat_completions(
+    _, usage = await live_calls._parse_chat_completions(
         _FakeClient(fake),  # type: ignore[arg-type]
         cfg,
         "Judge it.",

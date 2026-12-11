@@ -2,7 +2,7 @@
 
 Ingest, page fetches, availability and the boards' non-AI work keep running.
 New spend is refused at the two places every paid request passes through:
-`api.ai.parse` for live calls and `tasks.runtime.submit_or_collect` for
+`api.ai.live_calls.parse` for live calls and `tasks.runtime.submit_or_collect` for
 batches. Collecting a batch the provider already accepted is never refused,
 because that work is paid for.
 

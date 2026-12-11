@@ -7,7 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import ai, db, model_calls, model_choice
+from api import db, model_calls, model_choice
+from api.ai import live_calls
 from api.routers.apply_routes import suggestions
 from tests.apply_support import owner_config
 from tests.client_support import client as client
@@ -26,7 +27,9 @@ class _FakeMessages:
 
 def _anthropic(monkeypatch, reply) -> _FakeMessages:
     messages = _FakeMessages(reply)
-    monkeypatch.setattr(ai, "AsyncAnthropic", lambda **kwargs: SimpleNamespace(messages=messages))
+    monkeypatch.setattr(
+        live_calls, "AsyncAnthropic", lambda **kwargs: SimpleNamespace(messages=messages)
+    )
     return messages
 
 
@@ -50,7 +53,7 @@ CFG = model_choice.AIConfig("anthropic", "k", "owner", "claude-sonnet-5-5")
 async def test_a_reply_cut_at_the_limit_is_a_paid_failure(monkeypatch):
     _anthropic(monkeypatch, _reply('{"answers":[{"key":"a","answer":"glass knurl', "max_tokens"))
     with pytest.raises(model_calls.PaidParseError) as caught:
-        await ai._parse_anthropic(CFG, "rules", "input", suggestions.Suggestions, 30)
+        await live_calls._parse_anthropic(CFG, "rules", "input", suggestions.Suggestions, 30)
     assert caught.value.usage["total_tokens"] == 5000
 
 
@@ -59,7 +62,9 @@ async def test_a_complete_reply_parses_against_the_enforced_schema(monkeypatch):
     messages = _anthropic(
         monkeypatch, _reply('{"answers":[{"key":"a","answer":"Yes"}]}', "end_turn")
     )
-    parsed, usage = await ai._parse_anthropic(CFG, "rules", "input", suggestions.Suggestions, 30)
+    parsed, usage = await live_calls._parse_anthropic(
+        CFG, "rules", "input", suggestions.Suggestions, 30
+    )
     assert parsed == suggestions.Suggestions(answers=[{"key": "a", "answer": "Yes"}])
     assert messages.sent["output_config"]["format"]["type"] == "json_schema"
     assert usage["cached_tokens"] == 100
@@ -85,7 +90,7 @@ def test_a_cut_reply_is_booked_and_refused(client, user_headers, monkeypatch):
             {"prompt_tokens": 900, "completion_tokens": 4000, "total_tokens": 4900},
         )
 
-    monkeypatch.setattr(ai, "parse", cut)
+    monkeypatch.setattr(live_calls, "parse", cut)
     monkeypatch.setattr("api.budget.resolve_ai_config", lambda uid, ent: owner_config())
     res = client.post(
         "/v1/user/apply/suggest",

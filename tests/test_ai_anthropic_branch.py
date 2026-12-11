@@ -15,7 +15,8 @@ import pytest
 from anthropic import AsyncAnthropic
 from pydantic import BaseModel
 
-from api import ai, model_choice
+from api import model_choice
+from api.ai import live_calls
 
 RECORDED = {
     "id": "msg_recorded",
@@ -56,7 +57,7 @@ async def test_the_anthropic_branch_round_trips_a_recorded_response(monkeypatch)
             **kwargs, http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
         )
 
-    monkeypatch.setattr(ai, "AsyncAnthropic", client_with_mock_transport)
+    monkeypatch.setattr(live_calls, "AsyncAnthropic", client_with_mock_transport)
     cfg = model_choice.AIConfig(
         provider="anthropic",
         api_key="test-key",
@@ -64,7 +65,7 @@ async def test_the_anthropic_branch_round_trips_a_recorded_response(monkeypatch)
         model="claude-fable-5-1",
         params={"effort": "high", "max_output_tokens": 500},
     )
-    parsed, usage = await ai._parse(cfg, "Judge the posting.", "A posting.", Verdict)
+    parsed, usage = await live_calls._parse(cfg, "Judge the posting.", "A posting.", Verdict)
 
     assert parsed == Verdict(verdict="keep", reason="fits")
     # Anthropic's input count excludes cache reads; our normalized prompt

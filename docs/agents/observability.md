@@ -211,7 +211,7 @@ their implicit transaction.
 
 **`ai_paused` stops every paid model request, and nothing else.**
 `api.ai_pause.check()` sits at the two places every paid request passes:
-`api.ai.parse` for live calls and `tasks.runtime.submit_or_collect` before a
+`api.ai.live_calls.parse` for live calls and `tasks.runtime.submit_or_collect` before a
 batch is submitted. A batch the provider already accepted is still collected.
 A task refused there ends `done` with the reason, not `failed`. The scheduler
 enqueues no AI kind while it is on (verification, reverification, filter runs,

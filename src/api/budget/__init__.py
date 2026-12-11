@@ -263,7 +263,7 @@ def resolve_ai_config(user_id: int, entitlement: Entitlement) -> AIConfig:
     else:
         config = _owner_key_config(creds, entitlement)
     # Said here, where the person's settings page and every route gate read
-    # it, rather than only when the call is refused (api.ai.parse): a model
+    # it, rather than only when the call is refused (api.ai.live_calls.parse): a model
     # on their own key that no datasheet or administrator prices would run
     # uncounted.
     if pricing.rates_for(config.model) is None:

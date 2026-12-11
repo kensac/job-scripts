@@ -10,7 +10,8 @@ from decimal import Decimal
 import pytest
 from pydantic import BaseModel
 
-from api import ai, budget, crypto, db, model_choice
+from api import budget, crypto, db, model_choice
+from api.ai import live_calls
 from api.routers.admin.model_prices import ModelPriceBody
 from core import pricing, routing
 from core.providers.spec import StructuredOutput
@@ -53,9 +54,9 @@ async def test_a_call_to_an_unpriced_model_is_refused_before_it_is_made(monkeypa
         sent.append(cfg.model)
         return _Answer(ok=True), {"prompt_tokens": 10, "completion_tokens": 1, "total_tokens": 11}
 
-    monkeypatch.setattr(ai, "_parse", wire)
+    monkeypatch.setattr(live_calls, "_parse", wire)
     with pytest.raises(pricing.UnpricedModel) as refused:
-        await ai.parse(_cfg(LOCAL), "say ok", "", _Answer)
+        await live_calls.parse(_cfg(LOCAL), "say ok", "", _Answer)
     assert sent == []
     message = str(refused.value)
     assert LOCAL in message and f"/v1/admin/model-prices/{LOCAL}" in message
@@ -63,7 +64,7 @@ async def test_a_call_to_an_unpriced_model_is_refused_before_it_is_made(monkeypa
 
     # Priced at zero, it runs, and zero is a price rather than an unknown.
     _price(LOCAL, "0", "0")
-    answer, _usage = await ai.parse(_cfg(LOCAL), "say ok", "", _Answer)
+    answer, _usage = await live_calls.parse(_cfg(LOCAL), "say ok", "", _Answer)
     assert answer == _Answer(ok=True) and sent == [LOCAL]
     assert pricing.estimate_cost_usd(LOCAL, 1_000_000, 1_000_000) == Decimal(0)
 

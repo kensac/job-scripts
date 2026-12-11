@@ -14,8 +14,8 @@ import inspect
 import pytest
 from pydantic import BaseModel, Field
 
-from api import ai, db
-from api.ai import verdicts
+from api import db
+from api.ai import live_calls, verdicts
 from api.analytics.queries import _VERDICT_CHECKS
 from api.health import sources as health_sources
 from api.orm import AiQuery, Base
@@ -62,7 +62,7 @@ def _stub_model(monkeypatch, spec):
         return response_model(names_a_manager=True, reason="names Ada"), usage
 
     monkeypatch.setattr(verdicts, "refresh_page", fake_refresh)
-    monkeypatch.setattr(ai, "parse", fake_parse)
+    monkeypatch.setattr(live_calls, "parse", fake_parse)
     return seen
 
 

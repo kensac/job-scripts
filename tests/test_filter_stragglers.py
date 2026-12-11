@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import pytest
 
-from api import ai, db, fetching
+from api import db, fetching
+from api.ai import live_calls
 from core import page_fetches
 from core.store import add_ai_result
 from tasks import ingest as tasks_ingest
@@ -93,7 +94,7 @@ async def test_a_chunk_publishes_its_passes_before_the_parent_finishes(monkeypat
         }
 
     monkeypatch.setattr(fetching, "fetch_page", no_network)
-    monkeypatch.setattr(ai, "parse", fake_parse)
+    monkeypatch.setattr(live_calls, "parse", fake_parse)
 
     async def fake_batch(task_id, specs, *args, **_kwargs):
         return [

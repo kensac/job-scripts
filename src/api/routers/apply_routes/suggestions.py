@@ -10,8 +10,9 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import ai, apply, budget, db, model_calls, model_choice
+from api import apply, budget, db, model_calls, model_choice
 from api.ai import access as ai_access
+from api.ai import live_calls
 from api.apply import drafting as drafts
 from api.apply import fill_answers, posting_context
 from api.auth import require_user
@@ -262,7 +263,7 @@ async def suggest(body: SuggestBody, user: AuthedUser = Depends(require_user)) -
     cfg = _with_output_room(cfg, fields)
     try:
         with budget.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):
-            parsed, usage = await ai.parse(cfg, rules, prompt, Suggestions)
+            parsed, usage = await live_calls.parse(cfg, rules, prompt, Suggestions)
     except model_calls.PaidParseError as exc:
         # Booked by record_parse_failures; the form keeps what it has.
         raise refuse(502, "NO_ANSWER", "the model returned no usable answer; try again") from exc
