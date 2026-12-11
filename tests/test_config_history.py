@@ -21,9 +21,14 @@ def test_config_history_records_actual_changes_and_actor(client, admin_headers):
     response = client.get("/v1/admin/config/history", headers=admin_headers)
     assert response.status_code == 200
     rows = response.json()["items"]
-    assert [(r["old_value"], r["new_value"]) for r in rows] == [(False, True), (True, False)]
+    # Newest first. The first save was over no row: the key read as its
+    # registered default, and nothing was stored before it.
+    assert [(r["old_value"], r["new_value"], r["old_value_present"]) for r in rows] == [
+        (False, True, True),
+        (None, False, False),
+    ]
     admin = user_id_for_subject("test-admin")
-    assert all(r["actor_user_id"] == admin and r["old_value_present"] for r in rows)
+    assert all(r["actor_user_id"] == admin for r in rows)
     assert all("email" not in r and "name" not in r for r in rows)
     assert response.json()["next_before_id"] is None
 
@@ -102,7 +107,6 @@ def test_config_and_history_roll_back_together(monkeypatch):
 
 def test_concurrent_saves_keep_a_serial_predecessor_chain():
     actor = AuthedUser(make_user(), "actor", "", "", ["jobtracker-admins"])
-    old = FETCH_RETRY_AFTER_HOURS.read()
     with ThreadPoolExecutor(max_workers=2) as executor:
         list(
             executor.map(
@@ -110,10 +114,12 @@ def test_concurrent_saves_keep_a_serial_predecessor_chain():
                 [17, 19],
             )
         )
-    rows = db.query("SELECT old_value, new_value FROM app_config_changes ORDER BY id")
+    rows = db.query(
+        "SELECT old_value, new_value, old_value_present FROM app_config_changes ORDER BY id"
+    )
     assert len(rows) == 2
-    assert rows[0]["old_value"] == old
-    assert rows[1]["old_value"] == rows[0]["new_value"]
+    assert (rows[0]["old_value"], rows[0]["old_value_present"]) == (None, False)
+    assert (rows[1]["old_value"], rows[1]["old_value_present"]) == (rows[0]["new_value"], True)
     assert FETCH_RETRY_AFTER_HOURS.read() == rows[1]["new_value"]
 
 
