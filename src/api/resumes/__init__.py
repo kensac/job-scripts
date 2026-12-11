@@ -1,9 +1,9 @@
-"""Resume text and revision storage."""
+"""Resume text and revision storage.
 
-from __future__ import annotations
+`text_versions` stores a resume's text as ordered, immutable parts,
+`revisions` keeps the previous resume before a write replaces it, and
+`attachment` names the file a resume is attached under.
 
-
-def attached_name(filename: str | None) -> str:
-    """The name a resume's PDF is served under, and so the name the
-    extension attaches to a form and reads back at submit."""
-    return (filename or "resume.pdf").replace('"', "")
+This initializer imports nothing, so loading one member does not load the
+others (docs/agents/layers.md, "Package initializers").
+"""
