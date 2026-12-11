@@ -17,7 +17,7 @@ from api.auth import require_user
 from api.identity import AuthedUser
 from api.models import Ok
 from api.problem import ProblemResponse, refuse
-from api.resumes import attached_name
+from api.resumes.attachment import attached_name
 from api.resumes.revisions import archive_resume, lock_owner
 from core.payloads.blob_parts import BlobPart, BlobPartStore
 

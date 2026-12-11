@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from api import db
-from api.resumes import attached_name
+from api.resumes.attachment import attached_name
 
 
 def _filled_sibling(user_id: int, url: str, before_id: int) -> int | None:
