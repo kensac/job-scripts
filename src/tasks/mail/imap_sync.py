@@ -38,7 +38,8 @@ from api.config_keys.mail import (
 from api.mail import imap, imap_accounts
 from api.mail import store as mail_store
 from api.queue import enqueue
-from core.mail.importer import ImportedMessage, read_rfc822
+from core.mail.importer.message import ImportedMessage
+from core.mail.importer.rfc822 import read_rfc822
 from tasks.runtime import set_progress
 
 logger = logging.getLogger(__name__)

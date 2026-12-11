@@ -19,7 +19,7 @@ from typing import Any
 
 from api import db
 from api.problem import refuse
-from core.mail.importer import ImportedMessage
+from core.mail.importer.message import ImportedMessage
 from core.mail.prefilter import looks_job_related
 
 logger = logging.getLogger(__name__)

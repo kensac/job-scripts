@@ -11,7 +11,7 @@ import datetime
 
 from api import db
 from api.mail import store as mail_store
-from core.mail.importer import ImportedMessage
+from core.mail.importer.message import ImportedMessage
 from tests.factories import f as f
 
 

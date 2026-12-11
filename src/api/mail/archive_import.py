@@ -27,7 +27,8 @@ from api import db
 from api.config_keys.mail import MAIL_CLASSIFICATION_ENABLED
 from api.mail import store as mail_store
 from api.queue import enqueue
-from core.mail.importer import ImportedMessage, read_archive
+from core.mail.importer.archive import read_archive
+from core.mail.importer.message import ImportedMessage
 
 logger = logging.getLogger(__name__)
 
