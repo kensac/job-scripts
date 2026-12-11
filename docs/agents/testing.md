@@ -80,6 +80,26 @@ corpus-marked module imports `built_corpus`, which conftest's reset asks for
 in place of emptying the database. A missing import fails as "fixture not
 found" in every run, alone or in the whole suite.
 
+**A guard is not opt-in, and does not import what it guards.** The browser
+fetch, payload storage and a worker's capabilities are stubbed for every
+test that loads them: a test must never launch a browser, write to a
+configured bucket, or run with the secrets of the machine it runs on, and a
+fixture each module had to remember would be forgotten by the next one.
+conftest names those modules by string (`tests/module_guards.py`) and
+guards each where the process has loaded it, which costs the tests that
+never reach them nothing. A module only loads when a test's imports reach
+it, and that test depends on the module anyway, so selection stays sound.
+A guarded module first imported while a test runs raises `ImportedTooLate`
+instead of going unguarded: import it at the top of the test module. A new
+guard over a product module goes in `module_guards.GUARDED`, never in
+conftest's imports. Measured 2026-12-11: conftest reached 82 of 574 `src`
+modules with the guards importing their modules and 48 with them named by
+string, the 48 being the database setup's own (schema, migrations, the
+config registry).
+
+pytest's own configuration is `pytest.toml`, not `pyproject.toml`, so a
+dependency bump is not a change to every test's inputs.
+
 ## Re-verification sweep tests
 
 Keep re-verification sweep candidate selection and chunking in

@@ -1,0 +1,15 @@
+# pytest's configuration, kept out of pyproject.toml so that a dependency
+# bump there is not a change to every test's configuration.
+[pytest]
+testpaths = ["tests"]
+# No test uses an async fixture; set so the plugin stops warning that the
+# default will change.
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "corpus: runs against the generated corpus (tests/corpus.py), built on demand",
+    "no_board_recompute: the client fixture must not recompute the board before a read",
+]
+# No marker filter. `pytest tests` runs everything: the hermetic suite on a
+# truncated database and the corpus suite on generated data measured out of
+# production. No test reads production, so CI runs the whole thing on a pull
+# request with no production credential anywhere.
