@@ -168,6 +168,8 @@ py_library(
     deps = [
         ":api.ai_pause",
         ":api.budget",
+        ":api.budget.cap",
+        ":api.budget.entitlements",
         ":api.identity",
         ":api.model_choice",
         ":api.problem",
@@ -201,6 +203,7 @@ py_library(
     deps = [
         ":api.ai_pause",
         ":api.budget",
+        ":api.budget.cap",
         ":api.metrics",
         ":api.model_calls",
         ":api.model_choice",
@@ -212,6 +215,7 @@ py_library(
         ":core.fallback",
         ":core.pricing",
         ":core.providers",
+        ":core.providers.registry",
         ":core.providers.spec",
         "@py_deps//anthropic",
         "@py_deps//openai",
@@ -242,6 +246,8 @@ py_library(
         ":api.ai.live_calls",
         ":api.ai_pause",
         ":api.budget",
+        ":api.budget.booking",
+        ":api.budget.cap",
         ":api.config_keys",
         ":api.config_keys.fetching",
         ":api.db",
@@ -264,6 +270,7 @@ py_library(
         ":core.page_fetches",
         ":core.pricing",
         ":core.providers",
+        ":core.providers.registry",
         ":core.store",
         "@py_deps//pydantic",
     ],
@@ -344,6 +351,7 @@ py_library(
         ":api.board",
         ":api.board.visibility",
         ":api.budget",
+        ":api.budget.cap",
         ":api.db",
         ":api.live_events",
         ":api.metrics",
@@ -411,13 +419,6 @@ py_library(
     name = "api.apply",
     srcs = ["api/apply/__init__.py"],
     imports = ["."],
-    deps = [
-        ":api.apply.fields",
-        ":api.apply.options",
-        ":api.apply.profile",
-        ":api.apply.resolver",
-        ":api.apply.rules",
-    ],
 )
 
 py_library(
@@ -557,6 +558,7 @@ py_library(
     deps = [
         ":api.db",
         ":api.resumes",
+        ":api.resumes.attachment",
     ],
 )
 
@@ -578,6 +580,7 @@ py_library(
         ":api.ai",
         ":api.ai.batch_results",
         ":api.budget",
+        ":api.budget.booking",
         ":api.db",
         ":api.events",
         ":api.queue",
@@ -711,22 +714,6 @@ py_library(
     name = "api.budget",
     srcs = ["api/budget/__init__.py"],
     imports = ["."],
-    deps = [
-        ":api.budget.booking",
-        ":api.budget.cap",
-        ":api.budget.reservations",
-        ":api.config_keys",
-        ":api.config_keys.access",
-        ":api.crypto",
-        ":api.db",
-        ":api.identity",
-        ":api.model_choice",
-        ":api.user_settings",
-        ":core",
-        ":core.pricing",
-        ":core.providers",
-        ":core.routing",
-    ],
 )
 
 py_library(
@@ -750,6 +737,27 @@ py_library(
         ":api.db",
         ":api.stale_cache",
         "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.budget.entitlements",
+    srcs = ["api/budget/entitlements.py"],
+    imports = ["."],
+    deps = [
+        ":api.budget.reservations",
+        ":api.config_keys",
+        ":api.config_keys.access",
+        ":api.crypto",
+        ":api.db",
+        ":api.identity",
+        ":api.model_choice",
+        ":api.user_settings",
+        ":core",
+        ":core.pricing",
+        ":core.providers",
+        ":core.providers.registry",
+        ":core.routing",
     ],
 )
 
@@ -1102,6 +1110,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.db",
         ":api.events",
         ":api.task_admission",
@@ -1280,6 +1289,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.config_keys",
         ":api.config_keys.health",
         ":api.db",
@@ -1320,6 +1330,7 @@ py_library(
         ":api.task_config",
         ":core",
         ":core.providers",
+        ":core.providers.registry",
         ":core.routing",
         ":core.shapes",
     ],
@@ -1430,6 +1441,8 @@ py_library(
         ":core",
         ":core.mail",
         ":core.mail.importer",
+        ":core.mail.importer.archive",
+        ":core.mail.importer.message",
         ":core.pool",
     ],
 )
@@ -1454,9 +1467,12 @@ py_library(
     imports = ["."],
     deps = [
         ":api.oauth",
+        ":api.oauth.grants",
+        ":api.oauth.provider",
         ":core",
         ":core.mail",
         ":core.mail.importer",
+        ":core.mail.importer.message",
         ":core.mail.importer.text",
         "@py_deps//requests",
     ],
@@ -1588,6 +1604,7 @@ py_library(
         ":core",
         ":core.mail",
         ":core.mail.importer",
+        ":core.mail.importer.message",
         ":core.mail.prefilter",
     ],
 )
@@ -1609,6 +1626,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.clearance_check",
         ":api.db",
         ":api.events",
@@ -1622,6 +1640,7 @@ py_library(
         ":core.payloads.objects",
         ":core.pool",
         ":core.providers",
+        ":core.providers.registry",
         ":core.routing",
         ":core.screening",
         "@py_deps//pydantic",
@@ -1634,6 +1653,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api.budget",
+        ":api.budget.booking",
         ":api.db",
         ":api.managed_boards.admission",
         ":api.task_admission",
@@ -1660,6 +1680,7 @@ py_library(
         ":core.batch.specs",
         ":core.filters",
         ":core.providers",
+        ":core.providers.spec",
         ":core.routing",
         ":core.screening",
         ":core.shapes",
@@ -1714,6 +1735,7 @@ py_library(
         ":core",
         ":core.env",
         ":core.providers",
+        ":core.providers.registry",
         ":core.routing",
     ],
 )
@@ -1732,6 +1754,7 @@ py_library(
         ":core",
         ":core.fallback",
         ":core.providers",
+        ":core.providers.registry",
         ":core.routing",
     ],
 )
@@ -1752,14 +1775,6 @@ py_library(
     name = "api.oauth",
     srcs = ["api/oauth/__init__.py"],
     imports = ["."],
-    deps = [
-        ":api.crypto",
-        ":api.db",
-        ":api.oauth.authorization",
-        ":api.oauth.provider",
-        "@py_deps//psycopg",
-        "@py_deps//requests",
-    ],
 )
 
 py_library(
@@ -1770,6 +1785,20 @@ py_library(
         ":api.crypto",
         ":api.oauth.provider",
         "@py_deps//cryptography",
+    ],
+)
+
+py_library(
+    name = "api.oauth.grants",
+    srcs = ["api/oauth/grants.py"],
+    imports = ["."],
+    deps = [
+        ":api.crypto",
+        ":api.db",
+        ":api.oauth.authorization",
+        ":api.oauth.provider",
+        "@py_deps//psycopg",
+        "@py_deps//requests",
     ],
 )
 
@@ -1791,18 +1820,6 @@ py_library(
     name = "api.orm",
     srcs = ["api/orm/__init__.py"],
     imports = ["."],
-    deps = [
-        ":api.orm.ai",
-        ":api.orm.apply",
-        ":api.orm.base",
-        ":api.orm.board",
-        ":api.orm.catalog_derivations",
-        ":api.orm.catalog_postings",
-        ":api.orm.catalog_sources",
-        ":api.orm.mail",
-        ":api.orm.managed_boards",
-        ":api.orm.platform",
-    ],
 )
 
 py_library(
@@ -1904,6 +1921,24 @@ py_library(
 )
 
 py_library(
+    name = "api.orm.tables",
+    srcs = ["api/orm/tables.py"],
+    imports = ["."],
+    deps = [
+        ":api.orm.ai",
+        ":api.orm.apply",
+        ":api.orm.base",
+        ":api.orm.board",
+        ":api.orm.catalog_derivations",
+        ":api.orm.catalog_postings",
+        ":api.orm.catalog_sources",
+        ":api.orm.mail",
+        ":api.orm.managed_boards",
+        ":api.orm.platform",
+    ],
+)
+
+py_library(
     name = "api.outbound_mail",
     srcs = ["api/outbound_mail.py"],
     imports = ["."],
@@ -1944,6 +1979,12 @@ py_library(
 py_library(
     name = "api.posting_path",
     srcs = ["api/posting_path/__init__.py"],
+    imports = ["."],
+)
+
+py_library(
+    name = "api.posting_path.assembly",
+    srcs = ["api/posting_path/assembly.py"],
     imports = ["."],
     deps = [
         ":api.config_keys",
@@ -2242,6 +2283,12 @@ py_library(
 )
 
 py_library(
+    name = "api.resumes.attachment",
+    srcs = ["api/resumes/attachment.py"],
+    imports = ["."],
+)
+
+py_library(
     name = "api.resumes.revisions",
     srcs = ["api/resumes/revisions.py"],
     imports = ["."],
@@ -2322,6 +2369,8 @@ py_library(
         ":api.ai",
         ":api.ai.verdicts",
         ":api.budget",
+        ":api.budget.booking",
+        ":api.budget.entitlements",
         ":api.db",
         ":api.identity",
         ":api.model_calls",
@@ -2335,6 +2384,7 @@ py_library(
         ":core.checks",
         ":core.filters",
         ":core.providers",
+        ":core.providers.registry",
         ":core.routing",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
@@ -2547,6 +2597,7 @@ py_library(
         ":core",
         ":core.filters",
         ":core.providers",
+        ":core.providers.registry",
         ":core.screening",
         ":core.search_presets",
         "@py_deps//fastapi",
@@ -2567,6 +2618,7 @@ py_library(
         ":api.routers.admin.shared",
         ":core",
         ":core.providers",
+        ":core.providers.registry",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
     ],
@@ -2655,6 +2707,7 @@ py_library(
         ":api.board",
         ":api.board.populations",
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.config_keys",
         ":api.config_keys.access",
         ":api.connections",
@@ -2688,6 +2741,8 @@ py_library(
         ":api.identity",
         ":api.params",
         ":api.posting_path",
+        ":api.posting_path.assembly",
+        ":api.posting_path.models",
         ":api.problem",
         ":api.routers.admin.query_ledger",
         ":api.routers.admin.shared",
@@ -2782,6 +2837,7 @@ py_library(
         ":core",
         ":core.pricing",
         ":core.providers",
+        ":core.providers.registry",
         ":core.routing",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
@@ -2911,6 +2967,7 @@ py_library(
         ":api.board",
         ":api.board.access",
         ":api.budget",
+        ":api.budget.booking",
         ":api.db",
         ":api.identity",
         ":api.models",
@@ -2939,6 +2996,7 @@ py_library(
         ":api.models",
         ":api.problem",
         ":api.resumes",
+        ":api.resumes.attachment",
         ":api.resumes.revisions",
         ":core",
         ":core.payloads",
@@ -2955,7 +3013,11 @@ py_library(
     deps = [
         ":api.applications",
         ":api.apply",
+        ":api.apply.fields",
         ":api.apply.fill_answers",
+        ":api.apply.profile",
+        ":api.apply.resolver",
+        ":api.apply.rules",
         ":api.apply.submissions",
         ":api.auth",
         ":api.board",
@@ -3043,6 +3105,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api.apply",
+        ":api.apply.fields",
         ":core",
         ":core.derivations",
         ":core.derivations.compensation",
@@ -3058,6 +3121,7 @@ py_library(
     deps = [
         ":api.applications",
         ":api.apply",
+        ":api.apply.profile",
         ":api.auth",
         ":api.db",
         ":api.identity",
@@ -3123,6 +3187,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api.apply",
+        ":api.apply.rules",
         ":api.apply.submissions",
         ":api.auth",
         ":api.db",
@@ -3145,12 +3210,17 @@ py_library(
         ":api.ai.live_calls",
         ":api.apply",
         ":api.apply.drafting",
+        ":api.apply.fields",
         ":api.apply.fill_answers",
+        ":api.apply.options",
         ":api.apply.posting_context",
+        ":api.apply.profile",
+        ":api.apply.rules",
         ":api.auth",
         ":api.board",
         ":api.board.person_state",
         ":api.budget",
+        ":api.budget.booking",
         ":api.config_keys",
         ":api.config_keys.applications",
         ":api.db",
@@ -3162,6 +3232,7 @@ py_library(
         ":api.routers.apply_routes.models",
         ":core",
         ":core.providers",
+        ":core.providers.registry",
         ":core.store",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
@@ -3452,6 +3523,7 @@ py_library(
         ":api.ai.live_calls",
         ":api.auth",
         ":api.budget",
+        ":api.budget.booking",
         ":api.identity",
         ":api.model_choice",
         ":api.models",
@@ -3468,6 +3540,7 @@ py_library(
     deps = [
         ":api.auth",
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.config",
         ":api.config_keys",
         ":api.config_keys.boards",
@@ -3490,6 +3563,7 @@ py_library(
         ":api.board",
         ":api.board.visibility",
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.db",
         ":api.filter_runs",
         ":api.identity",
@@ -3550,6 +3624,9 @@ py_library(
         ":api.identity",
         ":api.models",
         ":api.oauth",
+        ":api.oauth.authorization",
+        ":api.oauth.grants",
+        ":api.oauth.provider",
         ":api.problem",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
@@ -3641,6 +3718,7 @@ py_library(
         ":api.board",
         ":api.board.access",
         ":api.budget",
+        ":api.budget.booking",
         ":api.clearance_check",
         ":api.db",
         ":api.identity",
@@ -3668,6 +3746,8 @@ py_library(
         ":api.board.access",
         ":api.identity",
         ":api.posting_path",
+        ":api.posting_path.assembly",
+        ":api.posting_path.models",
         ":api.problem",
         "@py_deps//fastapi",
     ],
@@ -3778,6 +3858,7 @@ py_library(
         ":api.models",
         ":api.problem",
         ":api.routers.mail.shared",
+        ":api.routers.mail.shared.evidence",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
     ],
@@ -3834,6 +3915,8 @@ py_library(
         ":api.routers.admin.shared",
         ":api.routers.mail.debug_models",
         ":api.routers.mail.shared",
+        ":api.routers.mail.shared.candidates",
+        ":api.routers.mail.shared.classification",
         "@py_deps//fastapi",
     ],
 )
@@ -3924,6 +4007,7 @@ py_library(
         ":api.problem",
         ":api.routers.mail.conversation_identity",
         ":api.routers.mail.shared",
+        ":api.routers.mail.shared.candidates",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
     ],
@@ -3941,6 +4025,7 @@ py_library(
         ":api.mail.store",
         ":api.problem",
         ":api.routers.mail.shared",
+        ":api.routers.mail.shared.classification",
         ":core",
         ":core.answers",
         ":core.mail",
@@ -4022,6 +4107,7 @@ py_library(
         ":api.problem",
         ":api.routers.mail.pipeline_rows",
         ":api.routers.mail.shared",
+        ":api.routers.mail.shared.evidence",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
     ],
@@ -4031,11 +4117,6 @@ py_library(
     name = "api.routers.mail.shared",
     srcs = ["api/routers/mail/shared/__init__.py"],
     imports = ["."],
-    deps = [
-        ":api.routers.mail.shared.candidates",
-        ":api.routers.mail.shared.classification",
-        ":api.routers.mail.shared.evidence",
-    ],
 )
 
 py_library(
@@ -4470,6 +4551,7 @@ py_library(
         ":core",
         ":core.fallback",
         ":core.providers",
+        ":core.providers.registry",
         ":core.providers.spec",
         ":core.routing",
         ":core.shapes",
@@ -4504,6 +4586,7 @@ py_library(
     deps = [
         ":api.auth",
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.identity",
         ":api.model_calls",
         ":api.routers.users_routes.settings",
@@ -4520,6 +4603,7 @@ py_library(
     deps = [
         ":api.auth",
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.identity",
         ":api.model_choice",
         ":api.user_settings",
@@ -4527,6 +4611,7 @@ py_library(
         ":core.batch_capabilities",
         ":core.pricing",
         ":core.providers",
+        ":core.providers.registry",
         ":core.routing",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
@@ -4542,6 +4627,7 @@ py_library(
         ":api.board",
         ":api.board.visibility",
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.clearance_check",
         ":api.config_keys",
         ":api.config_keys.boards",
@@ -4589,6 +4675,7 @@ py_library(
         ":api.db",
         ":api.identity",
         ":api.orm",
+        ":api.orm.tables",
         ":core",
         ":core.connection_settings",
         ":core.migration_locks",
@@ -4811,6 +4898,7 @@ py_library(
         ":api.board",
         ":api.board.criteria",
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.config_keys",
         ":api.config_keys.boards",
         ":api.config_keys.catalog",
@@ -4885,6 +4973,7 @@ py_library(
         ":core",
         ":core.needs",
         ":core.providers",
+        ":core.providers.registry",
     ],
 )
 
@@ -5012,6 +5101,7 @@ py_library(
         ":core.batch.transport",
         ":core.needs",
         ":core.providers",
+        ":core.providers.registry",
         "@py_deps//anthropic",
     ],
 )
@@ -5041,6 +5131,7 @@ py_library(
         ":core.batch_capabilities",
         ":core.fallback",
         ":core.providers",
+        ":core.providers.registry",
         ":core.store",
         "@py_deps//openai",
     ],
@@ -5057,6 +5148,7 @@ py_library(
         ":core.batch.transport",
         ":core.needs",
         ":core.providers",
+        ":core.providers.registry",
         "@py_deps//httpx",
     ],
 )
@@ -5074,6 +5166,7 @@ py_library(
     imports = ["."],
     deps = [
         ":core.providers",
+        ":core.providers.registry",
         "@py_deps//openai",
         "@py_deps//pydantic",
     ],
@@ -5094,7 +5187,10 @@ py_library(
     name = "core.batch_capabilities",
     srcs = ["core/batch_capabilities.py"],
     imports = ["."],
-    deps = [":core.providers"],
+    deps = [
+        ":core.providers",
+        ":core.providers.registry",
+    ],
 )
 
 py_library(
@@ -5251,6 +5347,7 @@ py_library(
     imports = ["."],
     deps = [
         ":core.providers",
+        ":core.providers.registry",
         ":core.providers.spec",
         ":core.routing",
         ":core.shapes",
@@ -6331,11 +6428,16 @@ py_library(
     name = "core.mail.importer",
     srcs = ["core/mail/importer/__init__.py"],
     imports = ["."],
+)
+
+py_library(
+    name = "core.mail.importer.archive",
+    srcs = ["core/mail/importer/archive.py"],
+    imports = ["."],
     deps = [
         ":core.mail.importer.mbox",
         ":core.mail.importer.message",
         ":core.mail.importer.olm",
-        ":core.mail.importer.rfc822",
     ],
 )
 
@@ -6536,6 +6638,7 @@ py_library(
     deps = [
         ":core.pool",
         ":core.providers",
+        ":core.providers.registry",
         ":core.providers.spec",
     ],
 )
@@ -6554,14 +6657,6 @@ py_library(
     name = "core.providers",
     srcs = ["core/providers/__init__.py"],
     imports = ["."],
-    deps = [
-        ":core.providers.anthropic",
-        ":core.providers.deepseek",
-        ":core.providers.gemini",
-        ":core.providers.openai",
-        ":core.providers.spec",
-        ":core.providers.xai",
-    ],
 )
 
 py_library(
@@ -6590,6 +6685,20 @@ py_library(
     srcs = ["core/providers/openai.py"],
     imports = ["."],
     deps = [":core.providers.spec"],
+)
+
+py_library(
+    name = "core.providers.registry",
+    srcs = ["core/providers/registry.py"],
+    imports = ["."],
+    deps = [
+        ":core.providers.anthropic",
+        ":core.providers.deepseek",
+        ":core.providers.gemini",
+        ":core.providers.openai",
+        ":core.providers.spec",
+        ":core.providers.xai",
+    ],
 )
 
 py_library(
@@ -6640,6 +6749,7 @@ py_library(
         ":core.needs",
         ":core.pricing",
         ":core.providers",
+        ":core.providers.registry",
         ":core.providers.spec",
     ],
 )
@@ -6730,6 +6840,7 @@ py_library(
     imports = ["."],
     deps = [
         ":core.providers",
+        ":core.providers.registry",
         "@py_deps//pydantic",
     ],
 )
@@ -6767,6 +6878,7 @@ py_library(
         ":api.accounts.deletion",
         ":api.db",
         ":api.oauth",
+        ":api.oauth.grants",
         ":core",
         ":core.payloads",
         ":core.payloads.objects",
@@ -6788,6 +6900,8 @@ py_library(
         ":api.board",
         ":api.board.visibility",
         ":api.budget",
+        ":api.budget.booking",
+        ":api.budget.entitlements",
         ":api.config_keys",
         ":api.config_keys.applications",
         ":api.db",
@@ -6833,6 +6947,8 @@ py_library(
         ":core",
         ":core.batch_capabilities",
         ":core.providers",
+        ":core.providers.registry",
+        ":core.providers.spec",
         ":tasks.runtime",
     ],
 )
@@ -6918,6 +7034,7 @@ py_library(
     deps = [
         ":api",
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.clearance_check",
         ":api.compensation_candidates",
         ":api.config_keys",
@@ -6961,22 +7078,6 @@ py_library(
     name = "tasks.derivations.posting_embeddings",
     srcs = ["tasks/derivations/posting_embeddings/__init__.py"],
     imports = ["."],
-    deps = [
-        ":api",
-        ":api.config_keys",
-        ":api.config_keys.embeddings",
-        ":api.db",
-        ":api.embedding_settings",
-        ":core",
-        ":core.derivations",
-        ":core.derivations.embeddings",
-        ":core.derivations.llama_servers",
-        ":core.derivations.text_process",
-        ":tasks.derivations.posting_embeddings.batches",
-        ":tasks.derivations.posting_embeddings.servers",
-        ":tasks.derivations.posting_embeddings.storage",
-        ":tasks.runtime",
-    ],
 )
 
 py_library(
@@ -6995,6 +7096,28 @@ py_library(
         ":core.store",
         ":tasks.derivations.posting_embeddings.profiles",
         ":tasks.derivations.posting_embeddings.texts",
+    ],
+)
+
+py_library(
+    name = "tasks.derivations.posting_embeddings.handler",
+    srcs = ["tasks/derivations/posting_embeddings/handler.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys",
+        ":api.config_keys.embeddings",
+        ":api.db",
+        ":api.embedding_settings",
+        ":core",
+        ":core.derivations",
+        ":core.derivations.embeddings",
+        ":core.derivations.llama_servers",
+        ":core.derivations.text_process",
+        ":tasks.derivations.posting_embeddings.batches",
+        ":tasks.derivations.posting_embeddings.servers",
+        ":tasks.derivations.posting_embeddings.storage",
+        ":tasks.runtime",
     ],
 )
 
@@ -7138,6 +7261,9 @@ py_library(
         ":api.ai.verdicts",
         ":api.ai_pause",
         ":api.budget",
+        ":api.budget.booking",
+        ":api.budget.cap",
+        ":api.budget.entitlements",
         ":api.config_keys",
         ":api.config_keys.boards",
         ":api.db",
@@ -7152,6 +7278,7 @@ py_library(
         ":core.fallback",
         ":core.filters",
         ":core.providers",
+        ":core.providers.registry",
         ":core.routing",
         ":core.store",
         ":tasks.runtime",
@@ -7168,6 +7295,8 @@ py_library(
         ":api.ai",
         ":api.ai.verdicts",
         ":api.budget",
+        ":api.budget.booking",
+        ":api.budget.entitlements",
         ":api.config_keys",
         ":api.config_keys.boards",
         ":api.config_keys.fleet",
@@ -7238,6 +7367,7 @@ py_library(
         ":api.ai.verdicts",
         ":api.ai_pause",
         ":api.budget",
+        ":api.budget.entitlements",
         ":api.config_keys",
         ":api.config_keys.catalog",
         ":api.config_keys.fetching",
@@ -7372,6 +7502,8 @@ py_library(
         ":core",
         ":core.mail",
         ":core.mail.importer",
+        ":core.mail.importer.message",
+        ":core.mail.importer.rfc822",
         ":tasks.runtime",
     ],
 )
@@ -7451,10 +7583,13 @@ py_library(
         ":api.mail.gmail",
         ":api.mail.store",
         ":api.oauth",
+        ":api.oauth.grants",
+        ":api.oauth.provider",
         ":api.queue",
         ":core",
         ":core.mail",
         ":core.mail.importer",
+        ":core.mail.importer.message",
         ":tasks.runtime",
     ],
 )
@@ -7476,6 +7611,7 @@ py_library(
         ":core.filters",
         ":core.page_fetches",
         ":core.providers",
+        ":core.providers.registry",
         ":core.routing",
         ":core.store",
         ":tasks.filtering",
@@ -7552,6 +7688,7 @@ py_library(
         ":tasks.derivations.compensation",
         ":tasks.derivations.locations",
         ":tasks.derivations.posting_embeddings",
+        ":tasks.derivations.posting_embeddings.handler",
         ":tasks.derivations.requirements",
         ":tasks.derivations.sweep",
         ":tasks.digests",
@@ -7649,6 +7786,7 @@ py_library(
         ":api.ai.batch_results",
         ":api.ai_pause",
         ":api.budget",
+        ":api.budget.cap",
         ":api.budget.reservations",
         ":api.db",
         ":api.events",
@@ -7665,6 +7803,7 @@ py_library(
         ":core.payloads.objects",
         ":core.pricing",
         ":core.providers",
+        ":core.providers.registry",
         ":core.routing",
         ":tasks.runtime.lifecycle",
     ],
@@ -7754,6 +7893,8 @@ py_library(
         ":api.ai.live_calls",
         ":api.ai.verdicts",
         ":api.budget",
+        ":api.budget.booking",
+        ":api.budget.entitlements",
         ":api.db",
         ":core",
         ":core.answers",
@@ -7860,6 +8001,7 @@ py_library(
         ":core.batch.specs",
         ":core.catalog",
         ":core.providers",
+        ":core.providers.registry",
         ":core.routing",
         ":core.shapes",
         ":core.store",
