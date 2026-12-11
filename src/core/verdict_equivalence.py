@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel, model_validator
 
-from core import providers
+from core.providers import registry
 
 
 class Group(BaseModel):
@@ -35,7 +35,7 @@ class ModelEquivalence(RootModel[list[Group]]):
             if len(set(group.models)) != len(group.models):
                 raise ValueError(f"{group.kind}: a group repeats a model")
             for name in group.models:
-                if name not in providers.MODELS:
+                if name not in registry.MODELS:
                     raise ValueError(f"{group.kind}: unknown model {name!r}")
                 if (group.kind, name) in seen:
                     raise ValueError(f"{group.kind}: {name!r} is in two groups")

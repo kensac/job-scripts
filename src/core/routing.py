@@ -27,8 +27,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
 
-from core import batch_capabilities, needs, providers
+from core import batch_capabilities, needs
 from core.pricing import estimate_cost_usd, is_off_peak, owner_rates
+from core.providers import registry
 from core.providers.spec import Model, StructuredOutput
 
 # Weakest to strongest; a task declares the minimum mode it requires.
@@ -50,13 +51,13 @@ def server_key(provider: str) -> str:
     provider credentials on the host.
     """
     needs.use(needs.Need.MODEL)
-    known = providers.PROVIDERS.get(provider)
+    known = registry.PROVIDERS.get(provider)
     return os.environ.get(known.api_key_env, "") if known else ""
 
 
 def keyed_providers() -> frozenset[str]:
     """The providers this host holds a server key for."""
-    return frozenset(name for name in providers.PROVIDERS if server_key(name))
+    return frozenset(name for name in registry.PROVIDERS if server_key(name))
 
 
 class ModelChangeEffect(StrEnum):
@@ -120,7 +121,7 @@ class TaskShape:
 
     def resolved_effort(self) -> str | None:
         """Effort this shape sends to its first candidate, without needing a key."""
-        declared = providers.model(self.candidates[0]) if self.candidates else None
+        declared = registry.model(self.candidates[0]) if self.candidates else None
         if declared is None:
             return None
         return self.effort or _preferred_effort(self, declared)
@@ -217,7 +218,7 @@ def candidates_for(shape: TaskShape, at: datetime.datetime | None = None) -> lis
     """Evaluate every selectable model for `shape`, cheapest eligible first, then
     ineligible alphabetically (ordered server-side since prices serialize as strings)."""
     out: list[Candidacy] = []
-    for name, (provider, declared) in sorted(providers.MODELS.items()):
+    for name, (provider, declared) in sorted(registry.MODELS.items()):
         if not declared.selectable:
             continue
         why = _rejection(shape, name, declared, provider)
@@ -267,14 +268,14 @@ def _judge(
     shape: TaskShape, name: str, keyed: Collection[str] | None, at: datetime.datetime | None
 ) -> tuple[str, Model, Decimal] | str:
     """(provider, model, estimate) when `name` can run `shape` here, else why not."""
-    declared = providers.model(name)
-    provider = providers.provider_of(name)
+    declared = registry.model(name)
+    provider = registry.provider_of(name)
     why = _rejection(shape, name, declared, provider)
     if why:
         return why
     assert provider is not None and declared is not None
     if keyed is not None and provider not in keyed:
-        return f"{providers.PROVIDERS[provider].api_key_env} is not set on this instance"
+        return f"{registry.PROVIDERS[provider].api_key_env} is not set on this instance"
     cost = _estimate(shape, name, at)
     assert cost is not None
     return provider, declared, cost
@@ -358,8 +359,8 @@ def resolve(
 
 def _resolve_override(shape: TaskShape, override: str, at: datetime.datetime | None) -> Choice:
     """Resolve an admin override: bypasses `shape.candidates` but still enforces capability."""
-    declared = providers.model(override)
-    provider = providers.provider_of(override)
+    declared = registry.model(override)
+    provider = registry.provider_of(override)
     why = _rejection(shape, override, declared, provider)
     if why:
         raise NoEligibleModel(f"{override} cannot run this task - {why}")

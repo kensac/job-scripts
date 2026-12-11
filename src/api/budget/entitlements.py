@@ -18,7 +18,8 @@ from api.config_keys.access import DEFAULT_WEEKLY_TOKEN_BUDGET
 from api.identity import AuthedUser
 from api.model_choice import AIConfig
 from api.user_settings import Credentials
-from core import pricing, providers, routing
+from core import pricing, routing
+from core.providers import registry
 
 
 @dataclass
@@ -272,7 +273,7 @@ def _owner_key_config(creds: Credentials, entitlement: Entitlement) -> AIConfig:
             )
     if not model:
         raise AIConfigUnavailable("NO_API_KEY", entitlement)
-    provider = providers.provider_of(model) or "openai"
+    provider = registry.provider_of(model) or "openai"
     return AIConfig(
         provider=provider,
         api_key=routing.server_key(provider),

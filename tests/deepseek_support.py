@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from api import model_choice
 from api.ai import live_calls
-from core import providers
+from core.providers import registry
 
 FLASH = "deepseek-v4-flash"
 
@@ -52,7 +52,7 @@ class FakeClient:
 async def parse_json_object(fake: FakeCompletions, instructions="Extract the fields.", **params):
     """Parse through the JSON-object path with `fake` answering, as
     deepseek-v4-flash on an owner key with `params`."""
-    declared = providers.model(FLASH)
+    declared = registry.model(FLASH)
     assert declared is not None
     return await live_calls._parse_json_object(
         FakeClient(fake),

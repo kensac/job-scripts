@@ -12,12 +12,13 @@ from decimal import Decimal
 import pytest
 
 from api import model_choice
-from core import pricing, providers
+from core import pricing
+from core.providers import registry
 from core.providers.spec import Rates, Source, Tier
 
 
 def _all_models():
-    for name, provider in providers.PROVIDERS.items():
+    for name, provider in registry.PROVIDERS.items():
         for m in provider.models:
             yield name, m
 
@@ -196,7 +197,7 @@ def test_without_a_model_the_provider_union_still_applies():
 
 
 def test_catalog_and_defaults_are_projected_from_the_registry():
-    for name, provider in providers.PROVIDERS.items():
+    for name, provider in registry.PROVIDERS.items():
         assert [m["model"] for m in model_choice.MODEL_CATALOG[name]] == [
             m.name for m in provider.models if m.selectable
         ]
@@ -215,7 +216,7 @@ def test_an_internal_model_is_priced_but_never_offered():
     embedding model has no chat interface to put in a picker, and it still
     costs money - conflating the two would either expose it as a filter model
     or make its spend invisible."""
-    embedding = providers.model("text-embedding-3-small")
+    embedding = registry.model("text-embedding-3-small")
     assert embedding is not None and embedding.selectable is False
     assert pricing.rates_for("text-embedding-3-small") is not None
     offered = {m["model"] for models in model_choice.MODEL_CATALOG.values() for m in models}
@@ -251,8 +252,8 @@ def test_two_models_of_one_provider_disagree_about_reasoning():
 def test_temperature_follows_the_declared_capability_not_a_provider_name():
     """xAI accepts temperature and OpenAI's Responses API does not. Confirmed
     live for xAI; the gate reads the descriptor rather than naming providers."""
-    assert providers.PROVIDERS["xai"].supports_temperature is True
-    assert providers.PROVIDERS["openai"].supports_temperature is False
+    assert registry.PROVIDERS["xai"].supports_temperature is True
+    assert registry.PROVIDERS["openai"].supports_temperature is False
     assert model_choice.validate_params("xai", {"temperature": 0.5}) is None
     assert model_choice.validate_params("openai", {"temperature": 0.5}) is not None
 
@@ -261,7 +262,7 @@ def test_xai_batch_discount_follows_the_vendor_list():
     """The November vendor docs discount every listed Grok model 20% and say
     "Models not listed above have no batch discount"; grok-build-0.1 is not
     listed."""
-    assert providers.PROVIDERS["xai"].batch_endpoint == "/v1/batches"
+    assert registry.PROVIDERS["xai"].batch_endpoint == "/v1/batches"
     for model in ("grok-4.5", "grok-4.6", "grok-4.7"):
         rates = pricing.rates_for(model)
         assert rates is not None and rates.batch_rate == Decimal("0.8")
@@ -305,9 +306,9 @@ def test_validate_params_temperature_follows_the_declared_capability():
 
 
 def test_provider_of_model():
-    assert providers.provider_of("gpt-5-nano") == "openai"
-    assert providers.provider_of("claude-sonnet-5") == "anthropic"
-    assert providers.provider_of("no-such-model") is None
+    assert registry.provider_of("gpt-5-nano") == "openai"
+    assert registry.provider_of("claude-sonnet-5") == "anthropic"
+    assert registry.provider_of("no-such-model") is None
 
 
 def test_prices_cover_every_catalog_model():

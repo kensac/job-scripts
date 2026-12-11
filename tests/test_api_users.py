@@ -1,6 +1,6 @@
 from api.budget import entitlements
 from api.routers.users_routes.model_catalog import _catalog, _provider_params
-from core import providers
+from core.providers import registry
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 
@@ -11,7 +11,7 @@ def test_every_modelled_provider_is_offerable_on_the_owner_key(client, user_head
     seen = []
 
     def fake_allowed(groups):
-        for p in providers.PROVIDERS.values():
+        for p in registry.PROVIDERS.values():
             for m in p.models:
                 if m.selectable:
                     seen.append(m.name)

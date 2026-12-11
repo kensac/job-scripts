@@ -10,7 +10,7 @@ import pytest
 from api import db, embedding_settings, instance, outbound_mail
 from api.accounts import access_tokens
 from api.oauth.provider import GOOGLE
-from core import providers
+from core.providers import registry
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -23,7 +23,7 @@ URL = "https://jobs.example.test"
 @pytest.fixture
 def bare(monkeypatch):
     """An instance as compose up leaves it: no address, no keys, no mail."""
-    for p in providers.PROVIDERS.values():
+    for p in registry.PROVIDERS.values():
         monkeypatch.delenv(p.api_key_env, raising=False)
     monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_ID", raising=False)
     monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_SECRET", raising=False)

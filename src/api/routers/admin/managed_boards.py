@@ -17,8 +17,8 @@ from api.models import Criteria
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
 from api.updates import NonNullUpdate
-from core import providers
 from core.filters import ON_AMBIGUOUS_VALUES, compute_filter_hash
+from core.providers import registry
 from core.screening import TitleGateConfig
 from core.search_presets import ANY_FIELD_PRESET, SOFTWARE_DATA_ML_PRESET, SearchPreset
 
@@ -214,7 +214,7 @@ def _validate_ambiguity(value: str) -> None:
 
 
 def _validate_model(value: str) -> None:
-    if value not in providers.MODELS:
+    if value not in registry.MODELS:
         raise refuse(400, "UNKNOWN_MODEL", "unknown requested model")
 
 

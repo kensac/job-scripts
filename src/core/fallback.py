@@ -21,7 +21,7 @@ from collections.abc import Sequence
 
 from pydantic import RootModel, model_validator
 
-from core import providers
+from core.providers import registry
 from core.providers.spec import StructuredOutput
 from core.routing import Choice, NoEligibleModel, TaskShape, resolve
 from core.shapes import SHAPES
@@ -72,7 +72,7 @@ def exhaustion_reason(provider: str | None, error: BaseException | str) -> str |
     them apart from the message: OpenAI's text holds only the message, so
     insufficient_quota is found in the code.
     """
-    known = providers.PROVIDERS.get(provider or "")
+    known = registry.PROVIDERS.get(provider or "")
     if known is None or not known.exhaustion_markers:
         return None
     message = str(error)
@@ -122,7 +122,7 @@ class FallbackChains(RootModel[dict[str, list[str]]]):
             if len(set(models)) != len(models):
                 raise ValueError(f"{purpose}: a chain repeats a model")
             for name in models:
-                if name not in providers.MODELS:
+                if name not in registry.MODELS:
                     raise ValueError(f"{purpose}: unknown model {name!r}")
         return self
 
@@ -140,7 +140,7 @@ def next_choice(
     tried, or when routing rejects it for this shape.
     """
     for name in chain:
-        if name in tried or providers.provider_of(name) in blocked:
+        if name in tried or registry.provider_of(name) in blocked:
             continue
         try:
             choice = resolve(dataclasses.replace(shape, candidates=(name,), alternates=()), at)

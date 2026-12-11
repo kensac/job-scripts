@@ -18,8 +18,8 @@ import datetime
 from decimal import Decimal
 from urllib.parse import quote
 
-from core import providers
 from core.pool import connection
+from core.providers import registry
 from core.providers.spec import RateChange, Rates, Source, Tier
 
 _PER_MTOK = Decimal(1_000_000)
@@ -114,13 +114,13 @@ def owner_priced_models() -> dict[str, Rates]:
             "effective_from, note FROM model_prices WHERE effective_from <= now() "
             "ORDER BY model, effective_from DESC, id DESC"
         ).fetchall()
-    return {r["model"]: _owner_rates(r) for r in rows if providers.model(r["model"]) is None}
+    return {r["model"]: _owner_rates(r) for r in rows if registry.model(r["model"]) is None}
 
 
 def rates_for(model: str | None, at: datetime.datetime | None = None) -> Rates | None:
     """A model's rates: its datasheet's, else the owner's price in force at
     `at`, else None."""
-    entry = providers.model(model)
+    entry = registry.model(model)
     if entry is not None:
         return entry.rates
     return owner_rates(model, at) if model else None

@@ -16,7 +16,8 @@ import pytest
 
 from api import db
 from api.routers.filtering.prompt_assistance import IMPROVE_MODEL
-from core import providers, routing, shapes
+from core import routing, shapes
+from core.providers import registry
 from core.providers.spec import StructuredOutput as SO
 from core.routing import NoEligibleModel, TaskShape, resolve
 from core.shapes import (
@@ -363,7 +364,7 @@ def test_requirements_declares_a_shape_the_model_can_actually_serve():
     # rejects "none", so a literal here makes the model unswappable and a
     # batch fails whole on a 400 - #179. Assert it is legal for whichever
     # model the shape resolves to, not that it equals a particular string.
-    declared = providers.model(resolve(REQUIREMENTS_TASK).model)
+    declared = registry.model(resolve(REQUIREMENTS_TASK).model)
     assert declared is not None
     assert REQUIREMENTS_TASK.resolved_effort() in declared.reasoning.accepts
 
@@ -392,7 +393,7 @@ def test_swapping_the_mail_or_requirements_model_carries_its_effort():
     ongoing mail path while the backfill kept working."""
     for shape in (REQUIREMENTS_TASK, BACKFILL_TASK, ONGOING_TASK):
         chosen = resolve(shape)
-        declared = providers.model(chosen.model)
+        declared = registry.model(chosen.model)
         assert declared is not None
         effort = shape.resolved_effort()
         assert effort not in declared.reasoning.rejects, (

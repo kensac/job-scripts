@@ -17,7 +17,7 @@ from core.filters import (
     build_custom_input,
     custom_criteria_instructions,
 )
-from core.providers import StructuredOutput
+from core.providers.spec import StructuredOutput
 from core.routing import NoEligibleModel, TaskShape, resolve
 from core.screening import Recipe, TitleGateConfig, screen
 from core.store import decided_custom_urls

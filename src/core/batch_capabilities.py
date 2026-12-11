@@ -1,6 +1,6 @@
 """Vendor batch availability and this application's implemented transports."""
 
-from core import providers
+from core.providers import registry
 
 # The vendors whose batch protocol core.batch implements, each collected on the
 # server's own key for that vendor. A compatible live API does not make
@@ -9,22 +9,22 @@ TRANSPORTS = ("openai", "anthropic", "gemini")
 
 
 def vendor_support(model: str) -> bool | None:
-    declared = providers.model(model)
-    provider = providers.provider_of(model)
+    declared = registry.model(model)
+    provider = registry.provider_of(model)
     if declared is None or provider is None:
         return None
     if declared.batch_supported is not None:
         return declared.batch_supported
     if provider == "openai":
-        return providers.PROVIDERS[provider].batch_endpoint is not None
+        return registry.PROVIDERS[provider].batch_endpoint is not None
     return None
 
 
 def unavailable_reason(model: str) -> str | None:
-    provider = providers.provider_of(model)
+    provider = registry.provider_of(model)
     if provider is None:
         return "model is not declared"
-    if providers.PROVIDERS[provider].batch_endpoint is None:
+    if registry.PROVIDERS[provider].batch_endpoint is None:
         return "provider has no batch endpoint"
     supported = vendor_support(model)
     if supported is False:

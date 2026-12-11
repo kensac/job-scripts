@@ -6,9 +6,10 @@ import pytest
 
 from api import model_choice
 from api.routers.users_routes.model_catalog import _catalog
-from core import pricing, providers
+from core import pricing
 from core.batch import dispatch
 from core.batch.specs import BatchSpec
+from core.providers import registry
 
 
 def test_catalog_distinguishes_vendor_batch_from_application_transport():
@@ -59,7 +60,7 @@ def test_gpt56_long_context_prices_the_full_request(model):
     ],
 )
 def test_current_models_have_vendor_verified_prices(name, input_rate, output_rate, cached_rate):
-    model = providers.model(name)
+    model = registry.model(name)
     assert model is not None
     assert model.rates.source.vendor
     assert model.rates.source.read_on is not None
@@ -81,20 +82,20 @@ def test_haiku_does_not_accept_an_effort_control():
 
 
 def test_grok_discount_is_model_specific():
-    assert providers.model("grok-4.3").rates.batch_rate == Decimal("0.8")
-    assert providers.model("grok-4.7").rates.batch_rate == Decimal("0.8")
-    assert providers.model("grok-build-0.1").rates.batch_rate is None
+    assert registry.model("grok-4.3").rates.batch_rate == Decimal("0.8")
+    assert registry.model("grok-4.7").rates.batch_rate == Decimal("0.8")
+    assert registry.model("grok-build-0.1").rates.batch_rate is None
 
 
 def test_retired_grok_build_stays_priced_but_off_the_picker():
-    model = providers.model("grok-build-0.1")
+    model = registry.model("grok-build-0.1")
     assert model is not None and not model.selectable
 
 
 @pytest.mark.parametrize("model", ["gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra"])
 def test_gpt61_and_62_cache_reads_bill_at_five_percent(model):
     """Read 2026-11-28: these four cache-read at 0.05x input, GPT-6 at 0.1x."""
-    for tier in providers.model(model).rates.tiers:
+    for tier in registry.model(model).rates.tiers:
         assert tier.rate_cached_in == tier.rate_in * Decimal("0.05")
         assert tier.rate_cache_write_in == tier.rate_in * Decimal("1.25")
 

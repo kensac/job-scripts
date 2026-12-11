@@ -14,7 +14,8 @@ import pytest
 
 from api import db
 from api.health.task_models import _detect_task_models
-from core import providers, routing
+from core import routing
+from core.providers import registry
 from core.routing import NoEligibleModel
 from core.shapes import SHAPES, VERIFY_TASK
 from tasks.verification.questions import _submission_model
@@ -28,7 +29,7 @@ def keys(monkeypatch):
     """Hold exactly the named providers' keys, whatever the environment holds."""
 
     def hold(*names: str) -> None:
-        for name, provider in providers.PROVIDERS.items():
+        for name, provider in registry.PROVIDERS.items():
             if name in names:
                 monkeypatch.setenv(provider.api_key_env, f"{name}-test")
             else:
@@ -55,13 +56,13 @@ def test_an_anthropic_key_alone_runs_verification_on_anthropic(f, keys):
     defaults = _defaults()
     assert defaults["verify"] == "claude-haiku-5-5"
     for purpose, model in defaults.items():
-        assert providers.provider_of(model) == "anthropic", (purpose, model)
+        assert registry.provider_of(model) == "anthropic", (purpose, model)
     assert _detect_task_models() == []
 
 
 def test_another_providers_key_alone_runs_it_too(f, keys):
     keys("gemini")
-    assert {providers.provider_of(m) for m in _defaults().values()} == {"gemini"}
+    assert {registry.provider_of(m) for m in _defaults().values()} == {"gemini"}
 
 
 @pytest.mark.parametrize("held", [("openai",), ("openai", "anthropic")])
@@ -72,7 +73,7 @@ def test_an_openai_key_keeps_todays_models(f, keys, held):
     expected = {
         p: s.candidates[0]
         for p, s in SHAPES.items()
-        if providers.provider_of(s.candidates[0]) in held
+        if registry.provider_of(s.candidates[0]) in held
     }
     assert {p: m for p, m in _defaults().items() if p in expected} == expected
     assert _detect_task_models() == []

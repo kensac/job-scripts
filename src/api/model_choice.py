@@ -13,28 +13,29 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from core import providers, routing
+from core import routing
 from core.env import env_list
+from core.providers import registry
 
-PROVIDERS = (*providers.PROVIDERS, "openai_compatible")
+PROVIDERS = (*registry.PROVIDERS, "openai_compatible")
 
 # The first model a provider declares is its default.
 DEFAULT_MODELS: dict[str, str | None] = {
-    name: p.models[0].name if p.models else None for name, p in providers.PROVIDERS.items()
+    name: p.models[0].name if p.models else None for name, p in registry.PROVIDERS.items()
 } | {"openai_compatible": None}
 
 # The server's own workhorse model. Separate from DEFAULT_MODELS because that
 # map is legitimately nullable (openai_compatible has no default, the user
 # supplies one), while the internal batch paths need a concrete model and
 # should not each re-assert that this particular entry is not None.
-DEFAULT_OPENAI_MODEL: str = providers.PROVIDERS["openai"].models[0].name
+DEFAULT_OPENAI_MODEL: str = registry.PROVIDERS["openai"].models[0].name
 
 # Shown in the UI model picker; openai_compatible accepts any model string.
 # Projected from the registry rather than maintained beside it: a second list
 # of models is a second list to forget to update.
 MODEL_CATALOG: dict[str, list[dict[str, str]]] = {
     name: [{"model": m.name, "note": m.note} for m in p.models if m.selectable]
-    for name, p in providers.PROVIDERS.items()
+    for name, p in registry.PROVIDERS.items()
 } | {"openai_compatible": []}
 
 # gpt-6-luna is in the default because the system's own tasks run on it
@@ -48,7 +49,7 @@ def owner_models(unlimited: bool) -> list[str]:
     users, the allowlist for budgeted ones, from each provider with a key
     configured."""
     usable = []
-    for provider in providers.PROVIDERS:
+    for provider in registry.PROVIDERS:
         if not routing.server_key(provider):
             continue
         for entry in MODEL_CATALOG[provider]:
@@ -66,7 +67,7 @@ def _declared_efforts(provider: str, model: str | None) -> tuple[tuple[str, ...]
     Without a model name, derive the accepted efforts from the provider's
     model declarations. Keep one source of truth for incompatible models.
     """
-    declared = providers.model(model)
+    declared = registry.model(model)
     if declared is not None:
         return declared.reasoning.accepts, declared.reasoning.rejects
     if model:
@@ -75,7 +76,7 @@ def _declared_efforts(provider: str, model: str | None) -> tuple[tuple[str, ...]
         # model that shipped after the table was last read must not be blocked
         # by the table's ignorance.
         return (), ()
-    known = providers.PROVIDERS.get(provider)
+    known = registry.PROVIDERS.get(provider)
     if known is None:
         return (), ()
     accepts: set[str] = set()
@@ -128,7 +129,7 @@ def validate_params(provider: str, params: dict[str, Any], model: str | None = N
     for key in ("reasoning_effort", "effort"):
         if key not in params:
             continue
-        declared = providers.model(model)
+        declared = registry.model(model)
         if declared is not None and declared.reasoning.param is None:
             return f"{model} does not support an effort parameter"
         value = params[key]
@@ -141,7 +142,7 @@ def validate_params(provider: str, params: dict[str, Any], model: str | None = N
         if not isinstance(max_output, int) or not 256 <= max_output <= 64000:
             return "max_output_tokens must be an integer between 256 and 64000"
     if "temperature" in params:
-        known = providers.PROVIDERS.get(provider)
+        known = registry.PROVIDERS.get(provider)
         supported = provider == "openai_compatible" or (
             known is not None and known.supports_temperature
         )

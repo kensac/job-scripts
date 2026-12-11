@@ -15,9 +15,10 @@ from api.config_keys.catalog import REVERIFY_DAYS, REVERIFY_PER_CYCLE
 from api.config_keys.fleet import FILTER_CHUNK_SIZE
 from api.task_config import configured_shape
 from api.verdict_equivalence import answering_models
-from core import catalog, providers, routing, verdict_reads
+from core import catalog, routing, verdict_reads
 from core.answers import VERIFICATION_REQUEST
 from core.batch.specs import BatchResult
+from core.providers import registry
 from core.shapes import VERIFY_TASK
 from core.store import AI_ELIGIBLE_JOB, Page, add_ai_results, ai_result_row
 from tasks.board import demote_closed
@@ -290,7 +291,7 @@ async def _reverify_jobs(
         return
     # The model and effort verify_new submits with, configured override included.
     model, effort, routed = _submission_model()
-    provider = providers.provider_of(model)
+    provider = registry.provider_of(model)
     if not routing.server_key(provider or ""):
         raise LookupError(f"no server key for {provider}, which reverification's {model} needs")
     by_url = {r["url"]: r for r in rows}

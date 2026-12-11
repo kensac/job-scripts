@@ -1,7 +1,9 @@
 """Scheduled work requires an implemented batch transport for its credentials."""
 
 from api import db, model_choice
-from core import batch_capabilities, providers
+from core import batch_capabilities
+from core.providers import registry
+from core.providers.spec import StructuredOutput
 from tasks.runtime import set_progress
 
 
@@ -32,7 +34,7 @@ def require_transport(task_id: int, cfg: model_choice.AIConfig) -> None:
     if (
         cfg.key_source != "owner"
         or cfg.provider not in batch_capabilities.TRANSPORTS
-        or providers.PROVIDERS[cfg.provider].batch_endpoint is None
+        or registry.PROVIDERS[cfg.provider].batch_endpoint is None
     ):
         _unsupported(task_id, cfg)
 
@@ -55,10 +57,10 @@ def transport(task_id: int, cfg: model_choice.AIConfig) -> str:
 
 def require_config(task_id: int, cfg: model_choice.AIConfig) -> None:
     require_transport(task_id, cfg)
-    declared = providers.model(cfg.model)
+    declared = registry.model(cfg.model)
     if (
         declared is None
         or batch_capabilities.unavailable_reason(cfg.model) is not None
-        or declared.structured_output.mode is not providers.StructuredOutput.JSON_SCHEMA
+        or declared.structured_output.mode is not StructuredOutput.JSON_SCHEMA
     ):
         _unsupported(task_id, cfg)

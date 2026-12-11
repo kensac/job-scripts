@@ -24,8 +24,9 @@ from typing import Any
 from api import db, metrics, telemetry
 from api.config_keys.fleet import INGEST_INTERVAL_MINUTES, MODEL_FALLBACK_CHAINS
 from api.verdict_equivalence import answering_models
-from core import providers, routing
+from core import routing
 from core.fallback import FILTER_PURPOSE, MANAGED_BOARD_PURPOSE, next_choice
+from core.providers import registry
 from core.routing import Choice, TaskShape, resolve
 
 logger = logging.getLogger(__name__)
@@ -141,11 +142,11 @@ def next_for(shape: TaskShape, primary: str, tried: set[str], blocked: set[str])
     if not models:
         return None
     # A provider this host holds no key for cannot take the work either.
-    unkeyed = {name for name in providers.PROVIDERS if not routing.server_key(name)}
+    unkeyed = {name for name in registry.PROVIDERS if not routing.server_key(name)}
     choice = next_choice(shape, models, blocked | unkeyed, tried)
     if not choice:
         return None
-    provider = providers.provider_of(primary)
+    provider = registry.provider_of(primary)
     return replace(
         choice,
         fallback_from=primary,

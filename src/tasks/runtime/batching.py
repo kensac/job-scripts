@@ -22,7 +22,7 @@ from api.ai.batch_results import snapshot_specs as snapshot_specs
 from api.budget import cap, reservations
 from api.model_calls import FLEET, Payer
 from api.task_config import configured_model, configured_shape
-from core import providers, routing
+from core import routing
 from core.batch import dispatch
 from core.batch.dispatch import completion_window_seconds
 from core.batch.specs import BATCH_CHARS_PER_TOKEN, BatchResult, BatchSpec
@@ -30,6 +30,7 @@ from core.batch.transport import BatchEventCounts, BatchEventHook
 from core.fallback import OUTPUT_RESERVED, ProviderExhausted, exhaustion_reason
 from core.payloads.objects import BundleCache
 from core.pricing import estimate_cost_usd
+from core.providers import registry
 from core.routing import Choice, TaskShape
 from tasks.runtime.lifecycle import claim_guard
 
@@ -363,7 +364,7 @@ async def _submit(
             model_fallback.mark(exc.provider, exc.reason, model=model, purpose=purpose)
         sent = len(specs) - len(unsent)
         if accepted:
-            provider = providers.provider_of(model)
+            provider = registry.provider_of(model)
             # Only a submission accepted whole clears the mark: waves accepted
             # before a refusal predate it.
             if provider and refused is None:
@@ -393,7 +394,7 @@ async def _submit(
             f"exhaustion; resubmitting on {choice.model}"
         )
         specs, model = unsent, choice.model
-        declared = providers.model(model)
+        declared = registry.model(model)
         param = declared.reasoning.param if declared else None
         effort = str(choice.params.get(param) or "") if param else ""
         tried.add(model)
@@ -457,7 +458,7 @@ def _mark_exhausted_results(results: list[BatchResult]) -> None:
     request errors."""
     seen: set[str] = set()
     for result in results:
-        provider = providers.provider_of(result.model)
+        provider = registry.provider_of(result.model)
         if not result.error or provider is None or provider in seen:
             continue
         reason = exhaustion_reason(provider, result.error)
