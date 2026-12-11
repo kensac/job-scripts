@@ -7,6 +7,7 @@ import contextlib
 import threading
 
 from api import db, managed_boards
+from api.budget import entitlements
 from api.managed_boards import admission
 from core.pool import in_transaction
 from tests.factories import f as f
@@ -27,7 +28,7 @@ def _board(sponsor: int, slug: str) -> int:
 def test_two_boards_of_one_sponsor_cannot_both_spend_one_allowance(f, monkeypatch, objects):
     allow_managed_board_runs(monkeypatch)
     # Room for one run's reservation, not two.
-    monkeypatch.setattr(admission.budget, "owner_budget", lambda groups: (True, RESERVED * 3 // 2))
+    monkeypatch.setattr(entitlements, "owner_budget", lambda groups: (True, RESERVED * 3 // 2))
     monkeypatch.setattr(admission, "_reservation", lambda board, candidates: RESERVED)
     sponsor = f.make_user(sub="shared-sponsor")
     boards = [_board(sponsor, "one"), _board(sponsor, "two")]
@@ -61,5 +62,5 @@ def test_two_boards_of_one_sponsor_cannot_both_spend_one_allowance(f, monkeypatc
     for thread in threads:
         thread.join(30)
 
-    assert sorted(outcomes) == sorted(["queued", admission.budget.BUDGET_EXCEEDED])
+    assert sorted(outcomes) == sorted(["queued", entitlements.BUDGET_EXCEEDED])
     assert db.query_one("SELECT count(*) AS n FROM tasks")["n"] == 1

@@ -15,11 +15,11 @@ import logging
 from decimal import Decimal
 from typing import Any
 
-from api import ai_pause, budget, db, events, model_fallback
+from api import ai_pause, db, events, model_fallback
 from api.ai import batch_results
 from api.ai.batch_results import consume_result as consume_result
 from api.ai.batch_results import snapshot_specs as snapshot_specs
-from api.budget import reservations
+from api.budget import cap, reservations
 from api.model_calls import FLEET, Payer
 from api.task_config import configured_model, configured_shape
 from core import providers, routing
@@ -298,7 +298,7 @@ async def submit_or_collect(
     # after the money is gone. Before the snapshot, so a refused sweep
     # uploads nothing.
     if specs:
-        budget.check_spend_cap(_projected(specs, model, fallback))
+        cap.check_spend_cap(_projected(specs, model, fallback))
     specs = snapshot_specs(task_id, specs)
     if not specs:
         return []
@@ -382,8 +382,8 @@ async def _submit(
                 return ids
             raise refused
         try:
-            budget.check_spend_cap(_projected(unsent, choice.model, shape))
-        except budget.SpendCapReached:
+            cap.check_spend_cap(_projected(unsent, choice.model, shape))
+        except cap.SpendCapReached:
             if ids:
                 logger.warning(f"Task {task_id}: fallback to {choice.model} over the spend cap")
                 return ids

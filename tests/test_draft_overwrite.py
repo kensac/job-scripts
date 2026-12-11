@@ -2,9 +2,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import budget, db, model_choice
+from api import db, model_choice
 from api.ai import live_calls
 from api.apply import writes as application_writes
+from api.budget import entitlements
 from api.routers import application_answers as routes
 from core.batch.specs import BatchSpec
 from tasks import application
@@ -28,7 +29,7 @@ async def test_parked_sweep_cannot_overwrite_newer_answer(f, monkeypatch, interv
     monkeypatch.setattr(
         application,
         "load_config",
-        lambda *args: (budget.Entitlement(True, None, 0, False, []), cfg),
+        lambda *args: (entitlements.Entitlement(True, None, 0, False, []), cfg),
     )
     monkeypatch.setattr(routes, "_visible_job", lambda *args: job)
     expected = None if intervening == "user_clear" else "Newer answer"
@@ -270,7 +271,7 @@ async def test_draft_uses_question_read_under_reservation(f, monkeypatch):
     monkeypatch.setattr(
         application,
         "load_config",
-        lambda *args: (budget.Entitlement(True, None, 0, False, []), cfg),
+        lambda *args: (entitlements.Entitlement(True, None, 0, False, []), cfg),
     )
 
     async def provider(*args, **kwargs):

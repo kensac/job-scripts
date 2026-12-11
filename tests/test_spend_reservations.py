@@ -12,9 +12,9 @@ from decimal import Decimal
 
 import pytest
 
-from api import budget, db
+from api import db
 from api.ai import batch_results
-from api.budget import reservations
+from api.budget import cap, entitlements, reservations
 from api.identity import AuthedUser
 from api.model_calls import Payer
 from core.batch.specs import BatchResult, BatchSpec
@@ -53,7 +53,7 @@ def _specs(n: int = 3) -> list[BatchSpec]:
 
 
 def _reserved() -> Decimal:
-    return budget.spend_cap_status()["reserved_usd"]
+    return cap.spend_cap_status()["reserved_usd"]
 
 
 class TestSubmissionsAreHeldToTheCapTogether:
@@ -94,7 +94,7 @@ class TestSubmissionsAreHeldToTheCapTogether:
         with pytest.raises(AwaitingBatch):
             await submit(_task())
         assert _reserved() > Decimal("0.6")
-        with pytest.raises(budget.SpendCapReached, match="still running hold"):
+        with pytest.raises(cap.SpendCapReached, match="still running hold"):
             await submit(_task())
         assert submitted == ["batch_0"]
 
@@ -112,7 +112,7 @@ class TestSubmissionsAreHeldToTheCapTogether:
     def test_the_status_shows_reserved_apart_from_spent(self, set_config):
         set_config("weekly_spend_cap_usd", 20)
         _accept(_task(), "batch_s", _specs())
-        status = budget.spend_cap_status()
+        status = cap.spend_cap_status()
         assert status["spent_usd"] == 0
         assert status["reserved_usd"] > 0
         assert status["headroom_usd"] == 20 - status["reserved_usd"]
@@ -127,7 +127,7 @@ class TestCollectionSettles:
         batch_results.checkpoint(
             task_id, [BatchResult("c-0", text="{}", usage=usage, batch_id="batch_c")], []
         )
-        status = budget.spend_cap_status()
+        status = cap.spend_cap_status()
         assert status["reserved_usd"] == 0
         assert status["spent_usd"] > 0
 
@@ -191,17 +191,19 @@ class TestThePersonsBudgetCountsReservations:
         user = f.make_user()
         _accept(_task(), "batch_user", _specs(), payer=Payer(user_id=user))
         held = 3 * (40_000 + len("a posting")) // 4
-        assert budget.spent_this_week(user) == held
+        assert entitlements.spent_this_week(user) == held
 
     def test_another_persons_or_the_fleets_batch_does_not(self, f):
         user = f.make_user()
         _accept(_task(), "batch_other", _specs(), payer=Payer(user_id=f.make_user()))
         _accept(_task(), "batch_fleet", _specs())
-        assert budget.spent_this_week(user) == 0
+        assert entitlements.spent_this_week(user) == 0
 
     def test_a_reservation_can_exhaust_the_budget(self, f, monkeypatch):
         user = f.make_user()
-        monkeypatch.setattr(budget, "owner_budget", lambda _groups: (True, 1000))
+        monkeypatch.setattr(entitlements, "owner_budget", lambda _groups: (True, 1000))
         _accept(_task(), "batch_big", _specs(), payer=Payer(user_id=user))
-        ent = budget.get_entitlement(AuthedUser(id=user, sub="s", email="", name="", groups=[]))
+        ent = entitlements.get_entitlement(
+            AuthedUser(id=user, sub="s", email="", name="", groups=[])
+        )
         assert ent.budget_exhausted

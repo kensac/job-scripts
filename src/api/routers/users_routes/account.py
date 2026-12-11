@@ -9,8 +9,9 @@ import datetime
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import budget, model_calls, user_settings
+from api import model_calls, user_settings
 from api.auth import require_user
+from api.budget import entitlements
 from api.identity import AuthedUser, administers
 from api.routers.users_routes.settings import MAX_AGE_CAP_DAYS
 
@@ -86,14 +87,14 @@ class Usage(Grants):
 
 
 def _grants(user: AuthedUser) -> Grants:
-    ent = budget.get_entitlement(user)
+    ent = entitlements.get_entitlement(user)
     return Grants(
         owner_key=ent.owner_key,
         weekly_token_budget=ent.weekly_token_budget,
         spent_this_week=ent.spent_this_week,
         has_byo_key=ent.has_byo_key,
         key_source=ent.key_source,
-        owner_key_models=budget.owner_allowed_models(user.groups) if ent.owner_key else [],
+        owner_key_models=entitlements.owner_allowed_models(user.groups) if ent.owner_key else [],
         limits=GrantLimits(
             enabled_filters=1,
             max_age_days=None if administers(user) else MAX_AGE_CAP_DAYS,

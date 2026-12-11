@@ -12,7 +12,8 @@ from __future__ import annotations
 
 import pytest
 
-from api import budget, db
+from api import db
+from api.budget import entitlements
 from api.identity import AuthedUser
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -54,7 +55,7 @@ class TestASubstitutionIsReported:
     def test_an_allowed_choice_reports_no_substitution(self, client, user_headers, f):
         """A correction on a screen where nothing was corrected is its own
         kind of lie."""
-        allowed = budget.owner_allowed_models(["internal-testers"])
+        allowed = entitlements.owner_allowed_models(["internal-testers"])
         assert allowed
         _choose(user_id_for_subject("test-user"), allowed[0])
         body = client.get("/v1/user/settings", headers=user_headers).json()
@@ -91,7 +92,7 @@ class TestItComesFromTheSamePlaceTheWorkDoes:
             name="test-user",
             groups=["internal-testers"],
         )
-        cfg = budget.resolve_ai_config(user_id, budget.get_entitlement(user))
+        cfg = entitlements.resolve_ai_config(user_id, entitlements.get_entitlement(user))
         body = client.get("/v1/user/settings", headers=user_headers).json()
         assert body["effective_model"] == cfg.model
         assert body["substituted_from"] == cfg.substituted_from

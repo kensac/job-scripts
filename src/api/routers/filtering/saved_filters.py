@@ -8,9 +8,10 @@ from fastapi import APIRouter, Depends
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel
 
-from api import budget, db, filter_runs, task_admission
+from api import db, filter_runs, task_admission
 from api.auth import require_user
 from api.board import visibility
+from api.budget import entitlements
 from api.identity import AuthedUser
 from api.models import FilterCreate, FilterPatch, Ok
 from api.problem import refuse
@@ -114,7 +115,7 @@ def list_filters(user: AuthedUser = Depends(require_user)) -> FilterList:
         f"SELECT {FILTER_COLS} FROM user_filters WHERE user_id = %s ORDER BY id",
         (user.id,),
     )
-    access_failure = budget.access_failure(user)
+    access_failure = entitlements.access_failure(user)
     may_run = runs._may_run_by_hand(user)
     return FilterList(
         filters=[

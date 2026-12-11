@@ -2,8 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import budget, db, model_choice
+from api import db, model_choice
 from api.ai import live_calls
+from api.budget import entitlements
 from core import pricing
 from core.query_instructions import hydrate
 from tasks import application
@@ -84,7 +85,7 @@ async def test_every_consumed_filter_result_records_transport_and_cached_usage(
 ):
     uid = f.make_user()
     cfg = _config(batched)
-    ent = budget.Entitlement(True, None, 0, False, [])
+    ent = entitlements.Entitlement(True, None, 0, False, [])
     job = _job_with_page(f)
     text = _answer_live(monkeypatch, outcome, '{"should_filter": false}')
     flt = f.make_filter(uid, on_ambiguous="keep")
@@ -129,7 +130,7 @@ async def test_every_consumed_application_result_records_transport_and_cached_us
 ):
     uid = f.make_user()
     cfg = _config(batched)
-    ent = budget.Entitlement(True, None, 0, False, [])
+    ent = entitlements.Entitlement(True, None, 0, False, [])
     job = _job_with_page(f)
     text = _answer_live(monkeypatch, outcome, '{"answer": "Fits."}')
     seed_text_resume(uid, "main", "Python")

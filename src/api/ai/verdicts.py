@@ -25,8 +25,10 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
-from api import ai_pause, budget, db, fetching, hosts, metrics, model_calls, telemetry
+from api import ai_pause, db, fetching, hosts, metrics, model_calls, telemetry
 from api.ai import live_calls
+from api.budget.booking import Booking, book_live
+from api.budget.cap import SpendCapReached
 from api.config_keys.fetching import (
     FETCH_ENGINE,
     FETCH_GIVE_UP_AFTER_FAILURES,
@@ -60,7 +62,7 @@ async def run_check[T: BaseModel](
     input_text: str,
     response_model: type[T],
     verdict_of: Callable[[T], tuple[bool, str | None]],
-    booking: budget.Booking,
+    booking: Booking,
     page_fetch_id: int | None,
     company: str = "",
     job_title: str = "",
@@ -98,13 +100,13 @@ async def run_check[T: BaseModel](
     def record(usage: dict[str, int | None], **outcome: Any) -> None:
         duration_ms = int((time.monotonic() - start) * 1000)
         with db.transaction():
-            call_id = budget.book_live(booking, cfg.model, usage, duration_ms)
+            call_id = book_live(booking, cfg.model, usage, duration_ms)
             record_ai_verdict(Verdict(usage=usage, model_call_id=call_id, **common, **outcome))
 
     start = time.monotonic()
     try:
         parsed, usage = await live_calls.parse(cfg, instructions, input_text, response_model)
-    except ai_pause.AIPaused, budget.SpendCapReached:
+    except ai_pause.AIPaused, SpendCapReached:
         # Refused before any request: nothing was asked, so there is no
         # verdict to record, failed or otherwise.
         raise

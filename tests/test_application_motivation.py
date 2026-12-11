@@ -51,7 +51,7 @@ def test_extension_suggestions_receive_posting_and_personal_style(
 
     monkeypatch.setattr(live_calls, "parse", parse)
     monkeypatch.setattr(
-        "api.budget.resolve_ai_config",
+        "api.budget.entitlements.resolve_ai_config",
         lambda uid, ent: owner_config(),
     )
     # Seed through the same raw-content cache read by the application drafts.
@@ -115,7 +115,7 @@ def test_external_application_supplies_posting_without_creating_catalog_job(
     monkeypatch.setattr(resolvers, "resolve", resolve)
     monkeypatch.setattr(live_calls, "parse", parse)
     monkeypatch.setattr(
-        "api.budget.resolve_ai_config",
+        "api.budget.entitlements.resolve_ai_config",
         lambda uid, ent: owner_config(),
     )
     response = client.post(

@@ -9,8 +9,9 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import budget, db, model_calls, model_choice, user_settings
+from api import db, model_calls, model_choice, user_settings
 from api.ai import verdicts
+from api.budget import booking, entitlements
 from api.identity import AuthedUser
 from api.problem import PROVIDER_REFUSALS, UNAVAILABLE_REFUSALS, refuse
 from api.routers.admin.shared import require_admin
@@ -37,7 +38,7 @@ def _recheck_models(user: AuthedUser) -> list[str]:
     """The models a manual re-check may run: what this caller is allowed on
     the server key, intersected with the keys the server holds. Same rule as
     everything else that spends on the owner key; not a second list."""
-    return budget.owner_allowed_models(user.groups)
+    return entitlements.owner_allowed_models(user.groups)
 
 
 def _recheck_defaults(user_id: int) -> dict[str, str]:
@@ -246,7 +247,7 @@ async def run_single_check(
         input_text=fresh.text[:LIVE_CHECK_INPUT_CHARS],
         response_model=target.response_model,
         verdict_of=target.verdict_of,
-        booking=budget.Booking(model_calls.Payer(user_id=user.id), "owner", "manual"),
+        booking=booking.Booking(model_calls.Payer(user_id=user.id), "owner", "manual"),
         page_fetch_id=fresh.fetch_id,
         company=job["company"],
         job_title=job["title"],

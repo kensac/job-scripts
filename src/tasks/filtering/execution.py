@@ -15,9 +15,10 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-from api import ai_pause, budget, db, model_calls, model_choice, model_fallback
+from api import ai_pause, db, model_calls, model_choice, model_fallback
 from api.ai import batch_results, verdicts
 from api.ai.batch_results import progress_counts
+from api.budget import booking, cap, entitlements
 from api.config_keys.boards import MANAGED_BOARD_CACHE_WRITES_ENABLED
 from api.model_calls import Payer
 from api.verdict_equivalence import answering_models
@@ -135,7 +136,7 @@ async def check_filter(
         input_text=build_custom_input(job["company"], job["title"], page.text),
         response_model=FilterDecision,
         verdict_of=lambda parsed: (parsed.should_filter, None),
-        booking=budget.Booking(hooks.payer, hooks.key_source, hooks.purpose),
+        booking=booking.Booking(hooks.payer, hooks.key_source, hooks.purpose),
         page_fetch_id=page.fetch_id,
         company=job["company"],
         job_title=job["title"],
@@ -218,7 +219,7 @@ async def execute_live(
             done += 1
             try:
                 future.result()
-            except ai_pause.AIPaused, budget.SpendCapReached:
+            except ai_pause.AIPaused, cap.SpendCapReached:
                 # A refusal for the whole run, not this posting: every other
                 # check would meet it too.
                 for other in pending:
@@ -240,7 +241,7 @@ async def execute_live(
         if hooks.budget_exceeded():
             for future in pending:
                 future.cancel()
-            raise PermissionError(f"{budget.BUDGET_EXCEEDED} after {done}/{total} checks")
+            raise PermissionError(f"{entitlements.BUDGET_EXCEEDED} after {done}/{total} checks")
     hooks.progress(total, total, snapshot.name)
     hooks.complete()
 

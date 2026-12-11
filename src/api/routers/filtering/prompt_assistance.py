@@ -5,10 +5,11 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import budget, model_choice
+from api import model_choice
 from api.ai import access as ai_access
 from api.ai import live_calls
 from api.auth import require_user
+from api.budget import booking
 from api.identity import AuthedUser
 from api.models import ImprovePromptRequest
 from api.problem import AI_REFUSALS, refuse
@@ -37,7 +38,7 @@ async def improve_prompt(
 
     if cfg.key_source == "owner":
         cfg.model = IMPROVE_MODEL if IMPROVE_MODEL in model_choice.OWNER_KEY_MODELS else cfg.model
-    with budget.record_parse_failures(user.id, cfg.key_source, "improve_prompt", cfg.model):
+    with booking.record_parse_failures(user.id, cfg.key_source, "improve_prompt", cfg.model):
         parsed, usage = await live_calls.parse(
             cfg,
             (
@@ -67,7 +68,7 @@ async def improve_prompt(
             ImprovedPrompt,
             timeout=60.0,
         )
-    budget.record_tokens(
+    booking.record_tokens(
         user.id,
         cfg.key_source,
         "improve_prompt",

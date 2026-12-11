@@ -10,13 +10,14 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import budget, db, task_admission
+from api import db, task_admission
 from api.ai import access as ai_access
 from api.ai import live_calls
 from api.apply import drafting as drafts
 from api.apply import writes as application_writes
 from api.auth import require_user
 from api.board.access import require_visible_job
+from api.budget import booking
 from api.identity import AuthedUser
 from api.models import Ok
 from api.problem import AI_REFUSALS, refuse
@@ -321,7 +322,7 @@ async def refine_answer(
     )
     if held is None:
         raise refuse(404, "NOT_FOUND", "unknown question")
-    with budget.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):
+    with booking.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):
         parsed, usage = await live_calls.parse(
             cfg,
             w.instructions,
@@ -340,7 +341,7 @@ async def refine_answer(
             ),
             drafts.Draft,
         )
-    budget.record_tokens(user.id, cfg.key_source, drafts.PURPOSE, cfg.model, usage)
+    booking.record_tokens(user.id, cfg.key_source, drafts.PURPOSE, cfg.model, usage)
     answer = drafts.answer_text(parsed) if parsed is not None else ""
     if parsed is None or (not answer and parsed.answer.strip()):
         # A reply about its evidence rather than a rewrite keeps their draft.

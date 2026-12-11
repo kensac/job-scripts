@@ -10,9 +10,10 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import budget, clearance_check, crypto, model_choice, ssrf, user_settings
+from api import clearance_check, crypto, model_choice, ssrf, user_settings
 from api.auth import require_user
 from api.board import visibility
+from api.budget import entitlements
 from api.config_keys.boards import BOARD_DEFAULT_COLUMN_LAYOUT
 from api.identity import AuthedUser, administers
 from api.models import ApiKeyPut, Criteria, Ok, SettingsPut
@@ -92,8 +93,8 @@ def _effective_model(user: AuthedUser) -> EffectiveModel:
     that does not happen.
     """
     try:
-        cfg = budget.resolve_ai_config(user.id, budget.get_entitlement(user))
-    except budget.AIAccessError as exc:
+        cfg = entitlements.resolve_ai_config(user.id, entitlements.get_entitlement(user))
+    except entitlements.AIAccessError as exc:
         # No model, or out of budget. Both are real answers about what will
         # run - nothing - and neither is a substitution.
         return EffectiveModel(
@@ -167,8 +168,10 @@ def put_settings(body: SettingsPut, user: AuthedUser = Depends(require_user)) ->
             catalog = {m["model"] for m in model_choice.MODEL_CATALOG[provider]}
             valid = provider == "openai_compatible" or body.ai_model in catalog
         else:
-            ent = budget.get_entitlement(user)
-            valid = ent.owner_key and body.ai_model in budget.owner_allowed_models(user.groups)
+            ent = entitlements.get_entitlement(user)
+            valid = ent.owner_key and body.ai_model in entitlements.owner_allowed_models(
+                user.groups
+            )
         if not valid:
             raise refuse(400, "INVALID_MODEL", "that model is not available with your current key")
     sent = body.model_fields_set

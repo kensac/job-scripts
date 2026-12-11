@@ -7,7 +7,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import budget, clearance_check, db, events, prompt_screens, run_configs, task_jobs
+from api import clearance_check, db, events, prompt_screens, run_configs, task_jobs
+from api.budget import entitlements
 from api.managed_boards.selection import (
     MANAGED_FILTER_EXECUTION_VERSION,
     MANAGED_FILTER_TRANSPORT,
@@ -115,7 +116,9 @@ def _refuse_active(board_id: int) -> None:
 def _refuse_over_budget(sponsor_id: int, cap: int | None, reserved: int) -> None:
     position = _usage_position(sponsor_id)
     if cap is not None and position.spent + position.reserved + reserved > cap:
-        raise RunRefusal(budget.BUDGET_EXCEEDED, "sponsor weekly allowance cannot cover this run")
+        raise RunRefusal(
+            entitlements.BUDGET_EXCEEDED, "sponsor weekly allowance cannot cover this run"
+        )
 
 
 @dataclass(frozen=True)
@@ -158,8 +161,8 @@ def _select_for_reuse(sponsor: _Sponsor) -> _Selection:
     """A run that reuses the sponsor's own filter verdicts, on the model their
     personal filters resolve to."""
     try:
-        _entitlement, config = budget.load_config(sponsor.id, ignore_budget=True)
-    except budget.AIAccessError as exc:
+        _entitlement, config = entitlements.load_config(sponsor.id, ignore_budget=True)
+    except entitlements.AIAccessError as exc:
         detail = (
             exc.message
             if exc.reason == "NO_PRICE"
@@ -171,11 +174,11 @@ def _select_for_reuse(sponsor: _Sponsor) -> _Selection:
 
 def _select_for_managed_filter(board: _Board, sponsor: _Sponsor) -> _Selection:
     """A batched run on the server key, within the sponsor's allowance."""
-    owner, cap = budget.owner_budget(sponsor.groups)
+    owner, cap = entitlements.owner_budget(sponsor.groups)
     provider = providers.provider_of(board.requested_model)
     if not owner or provider is None or not routing.server_key(provider):
         raise RunRefusal("NO_SERVER_KEY", "the sponsor has no server-key allowance")
-    if board.requested_model not in budget.owner_allowed_models(sponsor.groups):
+    if board.requested_model not in entitlements.owner_allowed_models(sponsor.groups):
         raise RunRefusal("MODEL_NOT_ALLOWED", "requested model is not allowed for the sponsor")
     try:
         choice = resolve(_batch_shape(board.requested_model))

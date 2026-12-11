@@ -117,7 +117,7 @@ def test_refinement_uses_saved_feedback_and_bills_a_superseded_result(
 
     monkeypatch.setattr(live_calls, "parse", parse)
     monkeypatch.setattr(
-        "api.budget.resolve_ai_config",
+        "api.budget.entitlements.resolve_ai_config",
         lambda uid, ent: owner_config(),
     )
     body = {
