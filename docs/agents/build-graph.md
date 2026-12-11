@@ -50,31 +50,25 @@ it. The files outside those four directories
 (`MODULE.bazel`, the root, `extension/`, `web/` and `packages/api-client/`
 BUILD files) are written by hand.
 
-It is not Gazelle. Gazelle's Python plugin writes one target per file or per
-directory and has no way to merge an import cycle, and Bazel refuses a cycle
-between targets, while this code has many (below). Its parser is also
-tree-sitter-python 0.25, whose grammar has no rule for PEP 810's
-`lazy import`, the form every heavy SDK here is imported in; what its error
-recovery makes of one was not tried. The generator parses with Python 3.15's
-own `ast`, which reads both.
+It is not Gazelle. Gazelle's Python plugin is tree-sitter-python 0.25, whose
+grammar has no rule for PEP 810's `lazy import`, the form every heavy SDK
+here is imported in; what its error recovery makes of one was not tried. The
+generator parses with Python 3.15's own `ast`.
 
-A module depends on what it imports, including imports inside functions and
-under `TYPE_CHECKING`, and on its package's `__init__.py`, because importing
-`a.b.c` runs `a/__init__.py` and `a/b/__init__.py` first. Modules in an import
-cycle are one target, named for the shallowest member, with an `alias` for
-each of the others. Packages whose `__init__.py` re-exports their submodules
-are cycles by that rule, which is why `tasks`, `core.fetching.boards` and the
-admin routers are each one target. On 2026-12-08 that was 18 cycles holding
-284 of the 557 modules under `src/`, the largest `tasks` with 59, and 1,058
-modules in all four directories made 792 targets.
-
-A target per package instead of per module does not work here: 38 of the 49
-packages under `src/` are one cycle once a package depends on its parents.
+A module depends on what it imports, including a `# Deferred:` import inside
+a function and a `lazy import`, and on the packages above each module it
+imports, because importing `a.b.c` runs `a/__init__.py` and
+`a/b/__init__.py` first. It does not depend on its own packages: whatever
+loaded it ran them already. So a package whose `__init__.py` re-exports its
+submodules (a facade, layers.md) is not a cycle, and every module is a
+target of its own. An import cycle fails the generator, naming it: Bazel
+refuses a cycle between targets, and the `no import cycles` contract already
+refuses one under `src/`.
 
 A module that executes files rather than importing them depends on what
-those files import: `api.db` runs `alembic/env.py` and every migration, so
-a migration that imports `core.migration_locks` makes it a dependency of
-`api.db` (`EXECUTES` in the generator).
+those files import: `api.schema` runs `alembic/env.py` and every migration,
+so a migration that imports `core.migration_locks` makes it a dependency of
+`api.schema` (`EXECUTES` in the generator).
 
 Third-party imports resolve through the files each installed distribution
 owns, so `opentelemetry.sdk` and `opentelemetry.instrumentation` resolve to
@@ -93,11 +87,9 @@ bazel query 'kind(py_library, //src:*)' --output=graph \
 docker run --rm -i nshine/dot dot -Tsvg < /tmp/packages.dot > docs/images/src-package-graph.svg
 ```
 
-Most of its edges sit inside one cycle (above), so the readable picture is
-the condensed one: the 49 packages are 7 nodes once each cycle is one node,
-with `api` and `tasks` (38 packages) above `core.fetching.boards`,
-`core.batch`, `core.derivations` and `core.mail.importer`, all of them above
-`core` and its five subpackages.
+Folding modules into packages loses the layering inside a package, so the
+package graph can show a cycle (`api` and `api.accounts`: `api.auth` imports
+`api.accounts`, which imports `api.db`) where the module graph has none.
 
 ## Measuring it
 
@@ -164,20 +156,24 @@ To ask the same question locally for a set of changed files:
 bazel query 'rdeps(tests(//...), set(//src:api/auth.py //tests:test_accounts_tokens.py))'
 ```
 
-Today that set is nearly every Python test for nearly any change under
-`src/`. pytest loads `tests/conftest.py` for every test, so every test
-depends on what conftest imports, and that reaches 543 of the 557 modules
-under `src/` (measured 2026-12-08 from the generated graph). The `client`
-fixture imports `api.app`, which alone reaches 472; `tests.factories`
-reaches 308 and `tests.corpus` 340. A test that never asks for `client` still
-depends on the whole app, because a static graph cannot see which fixtures a
-test uses. A migration reaches everything the same way, through `api.db`.
+pytest loads `tests/conftest.py` for every test, so every test depends on
+what conftest imports, and a change to any of that selects every Python
+test. On 2026-12-11 conftest reached 94 of the 574 modules under `src/`:
+`api.schema` and every migration (it runs them), the setting registry and
+`api.orm` it seeds from, and the modules its autouse fixtures patch
+(`core.payloads.objects`, `core.fetching.scrape`,
+`api.worker_lifecycle.capabilities`). Every test also reads
+`//:pyproject.toml`, pytest's configuration, so editing it selects
+everything. A migration reaching every test that uses the database is a real
+dependency; the patched modules and `pyproject.toml` are not, and moving the
+fixtures beside the tests that need them and pytest's configuration into a
+file of its own would take them out.
 
-Narrowing it is a change to the tests, not to Bazel: move `client`, the
-factories and the corpus out of conftest into fixture modules that a test
-imports (or names with `pytest_plugins`), so each test depends on what it
-uses. The changes that already select few tests are those confined to
-`tests/`, `tools/`, `scripts/`, the extension or the API client.
+The next widest edge is a package initializer that holds code. Importing any
+module of `api.ai` runs `api/ai/__init__.py`, the model call itself, which
+reaches 71 modules. `tests.factories` imports `api.ai.batch_results`, so
+the 240 tests that reach the factories reach the model call, and 312 of 460
+reach it one way or another.
 
 ## Things that do not fit, measured
 
@@ -244,7 +240,6 @@ which is exactly when one can break the other. What stands in the way:
 - the graph is the base's, so a pull request that adds an import has edges
   the base graph lacks. The lane must be computed from the pull request's own
   BUILD files;
-- a migration, conftest, or the `api.db` cycle reaches every test, so most
-  backend pull requests would share one lane until that cycle is broken. The
-  number to watch is the share of pull requests whose affected set is not
-  everything.
+- a migration, conftest, or what conftest imports reaches every test, so
+  those pull requests share one lane. The number to watch is the share of
+  pull requests whose affected set is not everything.

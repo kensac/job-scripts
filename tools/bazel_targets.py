@@ -16,21 +16,23 @@ modules a wheel provides are read from the installed distributions, which
 `uv sync --frozen` makes exactly the ones uv.lock names, the same set
 `pip.parse(uv_lock = ...)` gives Bazel.
 
-Modules that import each other in a cycle become one target: Bazel refuses a
-cycle between targets, and Python allows one. A submodule depends on its
-package's `__init__.py`, because importing it runs that file first, so a
-package whose `__init__.py` re-exports its submodules is one cycle. The
-docs/agents/build-graph.md section on cycles says what that costs.
+Importing `a.b.c` runs `a/__init__.py` and `a/b/__init__.py` first, so a
+module depends on the packages above each module it imports, not only on
+that module. It does not depend on its own packages: whatever loaded it
+loaded them first. That keeps a package whose `__init__.py` re-exports its
+submodules from being a cycle. An import cycle fails the generator: Bazel
+refuses a cycle between targets, and the `no import cycles` contract
+(docs/agents/layers.md) refuses one between modules under `src/`.
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import graphlib
 import importlib.metadata
 import re
 import sys
-import textwrap
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -45,8 +47,8 @@ TREES = (("src", "src"), ("tests", "."), ("tools", "."), ("scripts", "."))
 # Files a module reads at run time, keyed by module. Each is an input of the
 # module's target, so changing one reruns every test that can reach it.
 MODULE_DATA = {
-    # db.init_schema() runs the migrations from alembic.ini's script location.
-    "api.db": ["//:migrations"],
+    # schema.init_schema() runs the migrations from alembic.ini's script location.
+    "api.schema": ["//:migrations"],
     "api.routers.source_management.starter_catalog": [
         "api/routers/source_management/starter_catalog.toml"
     ],
@@ -66,6 +68,7 @@ TEST_DATA = {
     "test_availability_readers": [SRC_PY],
     "test_catalog_one_writer": [SRC_PY],
     "test_comma_lists": [SRC_PY],
+    "test_deferred_imports": [SRC_PY, "//tests:py_files"],
     "test_compose_settings": ["//:docker-compose.yml", "//:example.env"],
     "test_env_example": [
         SRC_PY,
@@ -85,6 +88,7 @@ TEST_DATA = {
     "test_mail_current": [SRC_PY],
     "test_mail_pointers": [SRC_PY],
     "test_merge_queue_workflow": ["//:workflows"],
+    "test_migration_locks": ["//:migrations"],
     "test_model_calls": [SRC_PY, TOOLS_PY],
     "test_openapi_current": ["//:openapi.json"],
     "test_page_texts_view": [SRC_PY],
@@ -178,9 +182,9 @@ def discover() -> dict[str, Module]:
 
 
 # Python files a module executes from a directory rather than importing:
-# db.init_schema() runs alembic/env.py and every migration, and what those
-# import is what api.db needs at run time.
-EXECUTES = {"api.db": ["alembic"]}
+# schema.init_schema() runs alembic/env.py and every migration, and what those
+# import is what api.schema needs at run time.
+EXECUTES = {"api.schema": ["alembic"]}
 
 
 def imported_names(module: Module) -> set[str]:
@@ -244,6 +248,12 @@ def longest_prefix(name: str, known) -> str | None:
     return None
 
 
+def packages(name: str, modules: dict[str, Module]) -> list[str]:
+    """The packages above a module, whose `__init__.py` runs before it does."""
+    parts = name.split(".")
+    return [p for i in range(1, len(parts)) if (p := ".".join(parts[:i])) in modules]
+
+
 def resolve(modules: dict[str, Module]) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
     owners = distributions_by_module()
     stdlib = set(sys.stdlib_module_names) | {"__future__"}
@@ -256,8 +266,10 @@ def resolve(modules: dict[str, Module]) -> tuple[dict[str, set[str]], dict[str, 
                 continue
             local = longest_prefix(name, modules)
             if local:
-                if local != module.name:
-                    first[module.name].add(local)
+                # The module's own packages ran before it, so whatever
+                # loaded it already depends on them.
+                own = {module.name, *packages(module.name, modules)}
+                first[module.name].update({local, *packages(local, modules)} - own)
                 continue
             top = name.partition(".")[0]
             if top in stdlib:
@@ -267,13 +279,9 @@ def resolve(modules: dict[str, Module]) -> tuple[dict[str, set[str]], dict[str, 
                 third[module.name].add(dist)
             else:
                 unresolved.append(f"{module.path.relative_to(ROOT)}: {name}")
-        # Importing a.b.c runs a/__init__.py and a/b/__init__.py first.
-        parent = module.name.rpartition(".")[0]
-        while parent:
-            if parent in modules:
-                first[module.name].add(parent)
-                break
-            parent = parent.rpartition(".")[0]
+        # Nothing imports a test: pytest loads it, after its packages.
+        if is_test(module) or module.name == "tests.conftest":
+            first[module.name].update(packages(module.name, modules))
     if unresolved:
         raise SystemExit(
             "No module or installed distribution provides these imports:\n  "
@@ -282,45 +290,17 @@ def resolve(modules: dict[str, Module]) -> tuple[dict[str, set[str]], dict[str, 
     return first, third
 
 
-def components(nodes: list[str], edges: dict[str, set[str]]) -> list[list[str]]:
-    """Strongly connected components, iteratively (Tarjan)."""
-    index: dict[str, int] = {}
-    low: dict[str, int] = {}
-    stack: list[str] = []
-    on_stack: set[str] = set()
-    found: list[list[str]] = []
-    for start in nodes:
-        if start in index:
-            continue
-        work = [(start, iter(sorted(edges.get(start, ()))))]
-        index[start] = low[start] = len(index)
-        stack.append(start)
-        on_stack.add(start)
-        while work:
-            node, children = work[-1]
-            for child in children:
-                if child not in index:
-                    index[child] = low[child] = len(index)
-                    stack.append(child)
-                    on_stack.add(child)
-                    work.append((child, iter(sorted(edges.get(child, ())))))
-                    break
-                if child in on_stack:
-                    low[node] = min(low[node], index[child])
-            else:
-                work.pop()
-                if work:
-                    low[work[-1][0]] = min(low[work[-1][0]], low[node])
-                if low[node] == index[node]:
-                    group = []
-                    while True:
-                        member = stack.pop()
-                        on_stack.discard(member)
-                        group.append(member)
-                        if member == node:
-                            break
-                    found.append(sorted(group))
-    return found
+def refuse_cycles(edges: dict[str, set[str]]) -> None:
+    """Fail on an import cycle, naming it: Bazel refuses a cycle between targets."""
+    try:
+        graphlib.TopologicalSorter(edges).prepare()
+    except graphlib.CycleError as error:
+        cycle = " -> ".join(error.args[1])
+        raise SystemExit(
+            f"Import cycle: {cycle}.\n"
+            "Bazel refuses a cycle between targets. Move the code that two modules share "
+            "below both (docs/agents/layers.md, 'Where code goes when unsure')."
+        ) from None
 
 
 def label_name(module: Module) -> str:
@@ -356,89 +336,55 @@ def is_test(module: Module) -> bool:
 
 def render(modules: dict[str, Module]) -> dict[str, str]:
     first, third = resolve(modules)
-    groups = components(sorted(modules), first)
-    # A cycle's target is named for its shallowest member, which for a
-    # package and its submodules is the package.
-    groups = [sorted(g, key=lambda m: (m.count("."), m)) for g in groups]
-    owner = {member: group[0] for group in groups for member in group}
-    members = {group[0]: sorted(group) for group in groups}
+    refuse_cycles(first)
     imported = {dep for deps in first.values() for dep in deps}
 
     out: dict[str, list[str]] = defaultdict(list)
     for tree, _ in TREES:
-        if tree == "src":
-            out[tree].append(
-                'load("@rules_python//python:defs.bzl", "py_library")\n\n'
-                'package(default_visibility = ["//visibility:public"])\n\n'
-                "# What the repository-scanning tests read.\n"
-                'filegroup(\n    name = "py_files",\n    srcs = glob(["**/*.py"]),\n)\n'
-            )
-        elif tree == "tests":
-            out[tree].append(
-                'load("@bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")\n'
-                'load("@rules_python//python:defs.bzl", "py_library", "py_test")\n\n'
-                'package(default_visibility = ["//visibility:public"])\n\n'
+        rules = '"py_library", "py_test"' if tree == "tests" else '"py_library"'
+        preamble = [
+            f'load("@rules_python//python:defs.bzl", {rules})\n\n'
+            'package(default_visibility = ["//visibility:public"])\n\n'
+            "# What the repository-scanning tests read.\n"
+            'filegroup(\n    name = "py_files",\n    srcs = glob(["**/*.py"]),\n)\n'
+        ]
+        if tree == "tests":
+            preamble[0] = 'load("@bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")\n' + preamble[0]
+            preamble.append(
                 "# The extension's own tests read these (extension/BUILD.bazel), and\n"
                 "# JavaScript tools run in the output tree.\n"
                 'copy_to_bin(\n    name = "extension_fixtures",\n'
                 '    srcs = glob(["extension/**"]),\n)\n'
             )
-        else:
-            out[tree].append(
-                'load("@rules_python//python:defs.bzl", "py_library")\n\n'
-                'package(default_visibility = ["//visibility:public"])\n\n'
-                'filegroup(\n    name = "py_files",\n    srcs = glob(["**/*.py"]),\n)\n'
-            )
+        out[tree].extend(preamble)
 
-    for head, group in sorted(members.items()):
-        lead = modules[head]
-        tree = lead.tree
-        if len(group) == 1 and is_test(lead):
+    for module in sorted(modules.values(), key=lambda m: m.name):
+        if is_test(module):
             continue
-        deps = {owner[d] for m in group for d in first.get(m, ())} - {head}
+        tree = module.tree
         dep_labels = sorted(
-            {label(modules[d], tree) for d in deps}
-            | {f"@py_deps//{d}" for m in group for d in third.get(m, ())},
+            {label(modules[d], tree) for d in first.get(module.name, ())}
+            | {f"@py_deps//{d}" for d in third.get(module.name, ())},
             key=label_order,
         )
-        srcs = sorted(modules[m].path.relative_to(ROOT / tree).as_posix() for m in group)
-        data = sorted({d for m in group for d in MODULE_DATA.get(m, ())})
-        name = label_name(lead)
-        lines = [f'py_library(\n    name = "{name}",\n    srcs = {starlark_list(srcs)},\n']
+        src = module.path.relative_to(ROOT / tree).as_posix()
+        lines = [f'py_library(\n    name = "{label_name(module)}",\n    srcs = ["{src}"],\n']
         if tree == "tests":
             lines.append("    testonly = True,\n")
-        if data:
-            lines.append(f"    data = {starlark_list(data)},\n")
+        if module_data := MODULE_DATA.get(module.name):
+            lines.append(f"    data = {starlark_list(sorted(module_data))},\n")
         lines.append(f'    imports = ["{"." if tree == "src" else ".."}"],\n')
         if dep_labels:
             lines.append(f"    deps = {starlark_list(dep_labels)},\n")
         lines.append(")\n")
-        if len(group) > 1:
-            cycle = textwrap.fill(
-                "An import cycle, so one target: " + ", ".join(group) + ".",
-                width=78,
-                initial_indent="# ",
-                subsequent_indent="# ",
-                break_on_hyphens=False,
-            )
-            out[tree].append(cycle + "\n" + "".join(lines))
-            for member in (m for m in group if m != head):
-                out[tree].append(
-                    f'alias(\n    name = "{label_name(modules[member])}",\n'
-                    f'    actual = ":{name}",\n)\n'
-                )
-        else:
-            out[tree].append("".join(lines))
+        out[tree].append("".join(lines))
 
     for module in sorted((m for m in modules.values() if is_test(m)), key=lambda m: m.name):
         name = label_name(module)
         key = name
-        if owner[module.name] != module.name or len(members.get(module.name, [])) > 1:
-            raise SystemExit(f"{module.path}: a test file in an import cycle is not supported")
-        conftest = modules[owner["tests.conftest"]]
         deps = sorted(
-            {label(modules[owner[d]], "tests") for d in first.get(module.name, ())}
-            | {label(conftest, "tests"), *TEST_RUNTIME}
+            {label(modules[d], "tests") for d in first.get(module.name, ())}
+            | {":conftest", *TEST_RUNTIME}
             | {f"@py_deps//{d}" for d in third.get(module.name, ())},
             key=label_order,
         )

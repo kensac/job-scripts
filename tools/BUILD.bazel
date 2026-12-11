@@ -5,6 +5,7 @@ load("@rules_python//python:defs.bzl", "py_library")
 
 package(default_visibility = ["//visibility:public"])
 
+# What the repository-scanning tests read.
 filegroup(
     name = "py_files",
     srcs = glob(["**/*.py"]),
@@ -39,9 +40,9 @@ py_library(
     srcs = ["evaluation/answer_eval.py"],
     imports = [".."],
     deps = [
-        ":evaluation",
         "//src:api",
         "//src:api.db",
+        "//src:core",
         "//src:core.store",
         "@py_deps//pydantic",
     ],
@@ -52,13 +53,13 @@ py_library(
     srcs = ["evaluation/experiments.py"],
     imports = [".."],
     deps = [
-        ":evaluation",
         "//src:api",
         "//src:api.clearance_check",
         "//src:api.db",
         "//src:core",
         "//src:core.answers",
         "//src:core.catalog",
+        "//src:core.derivations",
         "//src:core.derivations.compensation",
         "//src:core.derivations.requirements",
         "//src:core.filters",
@@ -77,9 +78,9 @@ py_library(
     srcs = ["evaluation/run_answer_eval.py"],
     imports = [".."],
     deps = [
-        ":evaluation",
         ":evaluation.answer_eval",
         ":evaluation.experiments",
+        "//src:api",
         "//src:api.apply",
         "//src:api.apply.background",
         "//src:api.apply.drafting",
@@ -95,7 +96,6 @@ py_library(
     srcs = ["evaluation/run_experiment.py"],
     imports = [".."],
     deps = [
-        ":evaluation",
         ":evaluation.experiments",
         "//src:core",
         "//src:core.batch",
@@ -118,6 +118,7 @@ py_library(
     srcs = ["publish_tables.py"],
     imports = [".."],
     deps = [
+        "//src:api",
         "//src:api.apply",
         "//src:api.apply.tables",
     ],

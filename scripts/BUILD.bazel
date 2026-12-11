@@ -5,6 +5,7 @@ load("@rules_python//python:defs.bzl", "py_library")
 
 package(default_visibility = ["//visibility:public"])
 
+# What the repository-scanning tests read.
 filegroup(
     name = "py_files",
     srcs = glob(["**/*.py"]),

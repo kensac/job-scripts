@@ -15,7 +15,7 @@ from alembic.script import ScriptDirectory
 
 from core.migration_locks import HOT_TABLES, LockUnavailable, run_locked
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).absolute().parents[1]
 
 # The last revision before every migration had to take a busy table's lock
 # through run_locked. Revisions up to it are applied everywhere and frozen.
