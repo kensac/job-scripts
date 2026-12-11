@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "2f415f012b14f1b9dd971195bd4e73ebf1c8b336",
-      "branch": "merge-queue/batch-353",
-      "commits": {
-        "2386": "8ed995421e20d06d000566858ddcc6a941802f83"
-      },
-      "created_at": "2026-12-11T10:00:40+00:00",
-      "head": "8ed995421e20d06d000566858ddcc6a941802f83",
-      "id": 353,
-      "prs": [
-        2386
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "d9dde24613562037",
-  "dashboard_times_digest": "d091bcf26565260e",
-  "dashboard_written_at": "2026-12-11T10:00:40+00:00",
-  "entries": {
-    "2386": {
-      "batch_limit": null,
-      "comment_id": 7616785347,
-      "enqueued_at": "2026-12-11T10:00:40+00:00",
-      "head": "ba656946dad41c15a5ef7820feb6153dcc49d8e8",
-      "own_checks_superseded": true,
-      "pr": 2386,
-      "priority": 0,
-      "status_digest": "f765bdbcdcc16157"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "fac3805e4efda101",
+  "dashboard_times_digest": "08f04ec3d6c1335d",
+  "dashboard_written_at": "2026-12-11T10:02:53+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -902,6 +876,17 @@
       "queued_at": "2026-12-11T08:56:10+00:00",
       "tested_since": "2026-12-11T08:56:10+00:00",
       "title": "Hold package initializers to a docstring or a facade, with a test"
+    },
+    {
+      "at": "2026-12-11T10:02:53+00:00",
+      "author": "kensac",
+      "batch": 353,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2386,
+      "queued_at": "2026-12-11T10:00:40+00:00",
+      "tested_since": "2026-12-11T10:00:40+00:00",
+      "title": "Split the test row builders by what they make"
     }
   ],
   "landed": [
@@ -1156,6 +1141,10 @@
     {
       "head": "f061843f2b0c230a314dbb4d5675d06b49dda868",
       "pr": 2383
+    },
+    {
+      "head": "ba656946dad41c15a5ef7820feb6153dcc49d8e8",
+      "pr": 2386
     }
   ],
   "next_batch": 354,
