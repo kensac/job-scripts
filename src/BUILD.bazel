@@ -26,13 +26,25 @@ py_library(
 )
 
 py_library(
+    name = "api.accounts.access_tokens",
+    srcs = ["api/accounts/access_tokens.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.accounts",
+        ":api.db",
+    ],
+)
+
+py_library(
     name = "api.accounts.attempts",
     srcs = ["api/accounts/attempts.py"],
     imports = ["."],
     deps = [
         ":api",
         ":api.accounts",
-        ":api.apply",
+        ":api.config_keys.access",
+        ":api.db",
         ":api.problem",
     ],
 )
@@ -44,8 +56,8 @@ py_library(
     deps = [
         ":api",
         ":api.accounts",
-        ":api.admin_groups",
-        ":api.apply",
+        ":api.db",
+        ":api.identity",
         ":api.queue",
         ":api.task_admission",
         ":core.payloads.blob_parts",
@@ -60,8 +72,22 @@ py_library(
         ":api",
         ":api.accounts",
         ":api.accounts.oidc",
-        ":api.admin_groups",
-        ":api.apply",
+        ":api.accounts.users",
+        ":api.config_keys.access",
+        ":api.db",
+        ":api.identity",
+    ],
+)
+
+py_library(
+    name = "api.accounts.invites",
+    srcs = ["api/accounts/invites.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.accounts",
+        ":api.db",
+        ":api.instance",
     ],
 )
 
@@ -72,9 +98,9 @@ py_library(
     deps = [
         ":api",
         ":api.accounts",
-        ":api.apply",
+        ":api.db",
         ":api.instance",
-        ":api.mail",
+        ":api.outbound_mail",
     ],
 )
 
@@ -91,84 +117,83 @@ py_library(
 )
 
 py_library(
+    name = "api.accounts.passwords",
+    srcs = ["api/accounts/passwords.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.accounts",
+        ":api.accounts.access_tokens",
+        ":api.accounts.sessions",
+        ":api.db",
+        "@py_deps//argon2_cffi",
+    ],
+)
+
+py_library(
     name = "api.accounts.reset_password",
     srcs = ["api/accounts/reset_password.py"],
     imports = ["."],
     deps = [
         ":api",
         ":api.accounts",
-        ":api.apply",
+        ":api.accounts.passwords",
+        ":api.db",
         ":core.pool",
     ],
 )
 
 py_library(
-    name = "api.admin_groups",
-    srcs = ["api/admin_groups.py"],
+    name = "api.accounts.sessions",
+    srcs = ["api/accounts/sessions.py"],
     imports = ["."],
     deps = [
         ":api",
-        ":core.env",
+        ":api.accounts",
+        ":api.config_keys.access",
+        ":api.db",
+        ":api.problem",
+        "@py_deps//starlette",
     ],
 )
 
-# An import cycle, so one target: api.ai, api.budget, api.budget.booking,
-# api.budget.cap, api.budget.reservations, api.model_calls.
+py_library(
+    name = "api.accounts.users",
+    srcs = ["api/accounts/users.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.accounts",
+        ":api.accounts.invites",
+        ":api.accounts.passwords",
+        ":api.db",
+        ":api.identity",
+        ":api.metrics",
+    ],
+)
+
 py_library(
     name = "api.ai",
-    srcs = [
-        "api/ai/__init__.py",
-        "api/budget/__init__.py",
-        "api/budget/booking.py",
-        "api/budget/cap.py",
-        "api/budget/reservations.py",
-        "api/model_calls.py",
-    ],
+    srcs = ["api/ai/__init__.py"],
     imports = ["."],
     deps = [
         ":api",
         ":api.ai_pause",
-        ":api.apply",
-        ":api.crypto",
+        ":api.budget",
+        ":api.metrics",
+        ":api.model_calls",
+        ":api.model_choice",
         ":api.model_fallback",
         ":api.ssrf",
-        ":api.stale_cache",
         ":core",
         ":core.batch",
-        ":core.env",
         ":core.fallback",
         ":core.pricing",
         ":core.providers",
-        ":core.routing",
         "@py_deps//anthropic",
         "@py_deps//openai",
         "@py_deps//pydantic",
     ],
-)
-
-alias(
-    name = "api.budget",
-    actual = ":api.ai",
-)
-
-alias(
-    name = "api.budget.booking",
-    actual = ":api.ai",
-)
-
-alias(
-    name = "api.budget.cap",
-    actual = ":api.ai",
-)
-
-alias(
-    name = "api.budget.reservations",
-    actual = ":api.ai",
-)
-
-alias(
-    name = "api.model_calls",
-    actual = ":api.ai",
 )
 
 py_library(
@@ -179,7 +204,9 @@ py_library(
         ":api",
         ":api.ai",
         ":api.ai_pause",
-        ":api.apply",
+        ":api.budget",
+        ":api.identity",
+        ":api.model_choice",
         ":api.problem",
     ],
 )
@@ -192,7 +219,9 @@ py_library(
         ":api",
         ":api.ai",
         ":api.ai.request_snapshots",
-        ":api.apply",
+        ":api.budget",
+        ":api.db",
+        ":api.model_calls",
         ":api.queue",
         ":core.batch",
         ":core.payloads.objects",
@@ -207,7 +236,7 @@ py_library(
     deps = [
         ":api",
         ":api.ai",
-        ":api.apply",
+        ":api.db",
         ":core.batch",
         ":core.payloads.objects",
         ":core.pool",
@@ -222,15 +251,23 @@ py_library(
         ":api",
         ":api.ai",
         ":api.ai_pause",
-        ":api.apply",
+        ":api.budget",
+        ":api.config_keys.fetching",
+        ":api.db",
         ":api.fetching",
-        ":api.health",
+        ":api.hosts",
+        ":api.metrics",
+        ":api.model_calls",
+        ":api.model_choice",
         ":api.telemetry",
         ":core",
         ":core.catalog",
         ":core.env",
-        ":core.fetching",
         ":core.fetching.ats",
+        ":core.fetching.ats.common",
+        ":core.fetching.ats.eightfold",
+        ":core.fetching.ats.google",
+        ":core.fetching.ats.resolvers",
         ":core.fetching.hosts",
         ":core.page_fetches",
         ":core.pricing",
@@ -246,7 +283,8 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.fleet",
+        ":api.db",
     ],
 )
 
@@ -266,7 +304,8 @@ py_library(
         ":api.analytics",
         ":api.analytics.models",
         ":api.analytics.queries",
-        ":api.apply",
+        ":api.config_keys.health",
+        ":api.db",
         ":api.rates",
         ":api.stale_cache",
     ],
@@ -291,9 +330,8 @@ py_library(
     deps = [
         ":api",
         ":api.analytics",
+        ":api.applications",
         ":api.board.person_state",
-        ":api.mail",
-        ":api.mail.applications",
         ":api.signals",
         ":core",
         ":core.checks",
@@ -309,25 +347,37 @@ py_library(
     deps = [
         ":api",
         ":api.accounts",
+        ":api.accounts.users",
         ":api.ai",
         ":api.ai.access",
         ":api.ai_pause",
         ":api.analytics",
         ":api.analytics.assembly",
-        ":api.apply",
+        ":api.auth",
         ":api.board",
         ":api.board.visibility",
+        ":api.budget",
+        ":api.db",
         ":api.live_events",
+        ":api.metrics",
         ":api.models",
         ":api.problem",
         ":api.prompt_screens",
         ":api.routers",
         ":api.routers.accounts",
         ":api.routers.admin",
+        ":api.routers.admin.catalog",
+        ":api.routers.admin.health",
+        ":api.routers.admin.ledger_stats",
+        ":api.routers.admin.posting_inspection",
+        ":api.routers.admin.query_ledger",
+        ":api.routers.admin.review_gates",
+        ":api.routers.administration",
         ":api.routers.analytics",
         ":api.routers.application",
         ":api.routers.apply",
         ":api.routers.companies",
+        ":api.routers.correspondence",
         ":api.routers.filter_insights",
         ":api.routers.filtering",
         ":api.routers.filtering.admin_insights",
@@ -338,6 +388,7 @@ py_library(
         ":api.routers.jobs",
         ":api.routers.live",
         ":api.routers.mail",
+        ":api.routers.mail.debug_analytics",
         ":api.routers.public_job_list_feedback",
         ":api.routers.public_job_lists",
         ":api.routers.requirements",
@@ -350,112 +401,49 @@ py_library(
         ":api.routers.task_models",
         ":api.routers.users",
         ":api.routers.version",
+        ":api.schema",
         ":api.telemetry",
         ":api.versioning",
         ":core",
         ":core.payloads",
         ":core.payloads.stores",
-        ":core.store",
         "@py_deps//fastapi",
         "@py_deps//starlette",
     ],
 )
 
-# An import cycle, so one target: api.accounts.access_tokens,
-# api.accounts.invites, api.accounts.passwords, api.accounts.sessions,
-# api.accounts.users, api.apply, api.apply.fields, api.apply.options,
-# api.apply.places, api.apply.policy, api.apply.profile, api.apply.resolver,
-# api.apply.rules, api.auth, api.config, api.config_keys.extension, api.db,
-# api.metrics, api.time_zone, api.user_settings.
+py_library(
+    name = "api.applications",
+    srcs = ["api/applications.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+    ],
+)
+
+# An import cycle, so one target: api.apply, api.apply.fields,
+# api.apply.options, api.apply.places, api.apply.profile, api.apply.resolver,
+# api.apply.rules.
 py_library(
     name = "api.apply",
     srcs = [
-        "api/accounts/access_tokens.py",
-        "api/accounts/invites.py",
-        "api/accounts/passwords.py",
-        "api/accounts/sessions.py",
-        "api/accounts/users.py",
         "api/apply/__init__.py",
         "api/apply/fields.py",
         "api/apply/options.py",
         "api/apply/places.py",
-        "api/apply/policy.py",
         "api/apply/profile.py",
         "api/apply/resolver.py",
         "api/apply/rules.py",
-        "api/auth.py",
-        "api/config.py",
-        "api/config_keys/extension.py",
-        "api/db.py",
-        "api/metrics.py",
-        "api/time_zone.py",
-        "api/user_settings.py",
     ],
-    data = ["//:migrations"],
     imports = ["."],
     deps = [
         ":api",
-        ":api.accounts",
-        ":api.admin_groups",
-        ":api.config_keys",
-        ":api.config_keys.access",
-        ":api.config_keys.applications",
-        ":api.config_keys.boards",
-        ":api.config_keys.catalog",
-        ":api.config_keys.embeddings",
-        ":api.config_keys.fetching",
-        ":api.config_keys.fleet",
-        ":api.config_keys.health",
-        ":api.config_keys.instance",
-        ":api.config_keys.mail",
-        ":api.config_types",
-        ":api.database_requirements",
-        ":api.instance",
-        ":api.orm",
-        ":api.params",
-        ":api.problem",
-        ":core.connection_settings",
-        ":core.migration_locks",
-        ":core.paths",
-        ":core.pool",
-        ":core.pricing",
-        ":core.providers",
-        ":core.tech_scope",
-        "@py_deps//alembic",
-        "@py_deps//argon2_cffi",
-        "@py_deps//fastapi",
-        "@py_deps//pgvector",
-        "@py_deps//prometheus_client",
-        "@py_deps//psycopg",
+        ":api.db",
+        ":api.time_zone",
+        ":api.user_settings",
         "@py_deps//pydantic",
-        "@py_deps//sqlalchemy",
-        "@py_deps//starlette",
     ],
-)
-
-alias(
-    name = "api.accounts.access_tokens",
-    actual = ":api.apply",
-)
-
-alias(
-    name = "api.accounts.invites",
-    actual = ":api.apply",
-)
-
-alias(
-    name = "api.accounts.passwords",
-    actual = ":api.apply",
-)
-
-alias(
-    name = "api.accounts.sessions",
-    actual = ":api.apply",
-)
-
-alias(
-    name = "api.accounts.users",
-    actual = ":api.apply",
 )
 
 alias(
@@ -474,11 +462,6 @@ alias(
 )
 
 alias(
-    name = "api.apply.policy",
-    actual = ":api.apply",
-)
-
-alias(
     name = "api.apply.profile",
     actual = ":api.apply",
 )
@@ -493,41 +476,6 @@ alias(
     actual = ":api.apply",
 )
 
-alias(
-    name = "api.auth",
-    actual = ":api.apply",
-)
-
-alias(
-    name = "api.config",
-    actual = ":api.apply",
-)
-
-alias(
-    name = "api.config_keys.extension",
-    actual = ":api.apply",
-)
-
-alias(
-    name = "api.db",
-    actual = ":api.apply",
-)
-
-alias(
-    name = "api.metrics",
-    actual = ":api.apply",
-)
-
-alias(
-    name = "api.time_zone",
-    actual = ":api.apply",
-)
-
-alias(
-    name = "api.user_settings",
-    actual = ":api.apply",
-)
-
 py_library(
     name = "api.apply.background",
     srcs = ["api/apply/background.py"],
@@ -535,6 +483,7 @@ py_library(
     deps = [
         ":api",
         ":api.apply",
+        ":api.db",
         "@py_deps//psycopg",
         "@py_deps//pydantic",
     ],
@@ -549,7 +498,11 @@ py_library(
         ":api.apply",
         ":api.apply.background",
         ":api.apply.writes",
+        ":api.config_keys.applications",
+        ":api.db",
         ":api.resumes.text_versions",
+        ":api.time_zone",
+        ":api.user_settings",
         ":core.answers",
         "@py_deps//pydantic",
     ],
@@ -562,7 +515,19 @@ py_library(
     deps = [
         ":api",
         ":api.apply",
+        ":api.db",
         ":api.problem",
+    ],
+)
+
+py_library(
+    name = "api.apply.policy",
+    srcs = ["api/apply/policy.py"],
+    imports = ["."],
+    deps = [
+        ":api.apply",
+        ":api.config_keys.extension",
+        "@py_deps//pydantic",
     ],
 )
 
@@ -573,9 +538,10 @@ py_library(
     deps = [
         ":api",
         ":api.apply",
-        ":api.health",
-        ":core.fetching",
+        ":api.db",
+        ":api.hosts",
         ":core.fetching.ats",
+        ":core.fetching.ats.resolvers",
         ":core.fetching.forms",
         ":core.fetching.hosts",
     ],
@@ -595,6 +561,7 @@ py_library(
     deps = [
         ":api",
         ":api.apply",
+        ":api.db",
         ":api.resumes",
     ],
 )
@@ -606,6 +573,7 @@ py_library(
     deps = [
         ":api",
         ":api.apply",
+        ":api.db",
         "@py_deps//pydantic",
     ],
 )
@@ -619,8 +587,33 @@ py_library(
         ":api.ai",
         ":api.ai.batch_results",
         ":api.apply",
+        ":api.budget",
+        ":api.db",
+        ":api.events",
         ":api.queue",
+        ":api.task_admission",
         ":core.shapes",
+    ],
+)
+
+py_library(
+    name = "api.auth",
+    srcs = ["api/auth.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.accounts",
+        ":api.accounts.access_tokens",
+        ":api.accounts.sessions",
+        ":api.accounts.users",
+        ":api.config_keys.access",
+        ":api.db",
+        ":api.identity",
+        ":api.instance",
+        ":api.metrics",
+        ":api.params",
+        ":api.problem",
+        "@py_deps//fastapi",
     ],
 )
 
@@ -637,9 +630,10 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
         ":api.board",
         ":api.board.visibility",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
     ],
 )
@@ -657,10 +651,9 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.applications",
         ":api.board",
-        ":api.mail",
-        ":api.mail.applications",
+        ":api.db",
         ":api.problem",
         ":core",
         ":core.catalog",
@@ -682,10 +675,10 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
         ":api.board",
         ":api.board.criteria",
         ":api.clearance_check",
+        ":api.user_settings",
         ":core",
         ":core.catalog",
         ":core.store",
@@ -699,11 +692,11 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.applications",
         ":api.board",
+        ":api.db",
         ":api.events",
-        ":api.mail",
-        ":api.mail.applications",
+        ":api.time_zone",
     ],
 )
 
@@ -724,17 +717,62 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.applications",
         ":api.board",
         ":api.board.criteria",
         ":api.board.eligibility",
-        ":api.mail",
-        ":api.mail.applications",
+        ":api.db",
         ":api.queue",
         ":core",
         ":core.verdict_reads",
         "@py_deps//psycopg",
     ],
+)
+
+# An import cycle, so one target: api.budget, api.budget.booking,
+# api.budget.cap, api.budget.reservations.
+py_library(
+    name = "api.budget",
+    srcs = [
+        "api/budget/__init__.py",
+        "api/budget/booking.py",
+        "api/budget/cap.py",
+        "api/budget/reservations.py",
+    ],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.access",
+        ":api.config_keys.fleet",
+        ":api.crypto",
+        ":api.db",
+        ":api.identity",
+        ":api.metrics",
+        ":api.model_calls",
+        ":api.model_choice",
+        ":api.stale_cache",
+        ":api.user_settings",
+        ":core",
+        ":core.pricing",
+        ":core.providers",
+        ":core.routing",
+        "@py_deps//pydantic",
+    ],
+)
+
+alias(
+    name = "api.budget.booking",
+    actual = ":api.budget",
+)
+
+alias(
+    name = "api.budget.cap",
+    actual = ":api.budget",
+)
+
+alias(
+    name = "api.budget.reservations",
+    actual = ":api.budget",
 )
 
 py_library(
@@ -743,7 +781,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.catalog",
     ],
 )
 
@@ -797,14 +835,36 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
         ":api.board",
         ":api.board.criteria",
         ":api.board.person_state",
+        ":api.user_settings",
         ":api.verification_candidates",
         ":core",
         ":core.store",
         ":core.verdict_reads",
+    ],
+)
+
+py_library(
+    name = "api.config",
+    srcs = ["api/config.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys",
+        ":api.config_keys.access",
+        ":api.config_keys.applications",
+        ":api.config_keys.boards",
+        ":api.config_keys.catalog",
+        ":api.config_keys.embeddings",
+        ":api.config_keys.extension",
+        ":api.config_keys.fetching",
+        ":api.config_keys.fleet",
+        ":api.config_keys.health",
+        ":api.config_keys.instance",
+        ":api.config_keys.mail",
+        ":api.config_types",
     ],
 )
 
@@ -877,6 +937,17 @@ py_library(
 )
 
 py_library(
+    name = "api.config_keys.extension",
+    srcs = ["api/config_keys/extension.py"],
+    imports = ["."],
+    deps = [
+        ":api.config_keys",
+        ":api.config_types",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
     name = "api.config_keys.fetching",
     srcs = ["api/config_keys/fetching.py"],
     imports = ["."],
@@ -939,6 +1010,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
+        ":api.db",
         "@py_deps//pydantic",
     ],
 )
@@ -977,15 +1049,35 @@ py_library(
 )
 
 py_library(
+    name = "api.db",
+    srcs = ["api/db.py"],
+    data = ["//:migrations"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.orm",
+        ":core.connection_settings",
+        ":core.migration_locks",
+        ":core.pool",
+        ":core.pricing",
+        ":core.providers",
+        "@py_deps//alembic",
+        "@py_deps//pgvector",
+        "@py_deps//psycopg",
+        "@py_deps//sqlalchemy",
+    ],
+)
+
+py_library(
     name = "api.devseed",
     srcs = ["api/devseed.py"],
     imports = ["."],
     deps = [
         ":api",
-        ":api.admin_groups",
-        ":api.apply",
+        ":api.applications",
+        ":api.db",
+        ":api.identity",
         ":api.mail",
-        ":api.mail.applications",
         ":api.mail.events",
         ":api.mail.match",
         ":api.source_selection",
@@ -1000,8 +1092,9 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
-        ":api.health",
+        ":api.config_keys.embeddings",
+        ":api.db",
+        ":api.fleet",
         ":core.derivations",
         ":core.derivations.embeddings",
         ":core.derivations.llama_servers",
@@ -1014,7 +1107,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":core.pool",
     ],
 )
@@ -1035,10 +1128,12 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
-        ":api.health",
+        ":api.db",
+        ":api.fleet",
+        ":api.metrics",
         ":api.ssrf",
-        ":core.fetching.ats",
+        ":core.fetching",
+        ":core.fetching.ats.common",
         ":core.fetching.scrape",
         "@py_deps//curl_cffi",
     ],
@@ -1050,8 +1145,8 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
-        ":api.apply",
+        ":api.budget",
+        ":api.db",
         ":api.events",
         ":api.task_admission",
         "@py_deps//pydantic",
@@ -1059,12 +1154,13 @@ py_library(
 )
 
 py_library(
-    name = "api.fleet_mode",
-    srcs = ["api/fleet_mode.py"],
+    name = "api.fleet",
+    srcs = ["api/fleet.py"],
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.fleet",
+        ":api.db",
     ],
 )
 
@@ -1074,10 +1170,10 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
         ":api.board",
         ":api.board.criteria",
         ":api.board.eligibility",
+        ":api.db",
         ":api.embedding_settings",
         ":core",
         ":core.catalog",
@@ -1097,120 +1193,197 @@ py_library(
     ],
 )
 
-# An import cycle, so one target: api.health, api.health.billing,
-# api.health.boards, api.health.evidence, api.health.fleet, api.health.mail,
-# api.health.notifications, api.health.queue, api.health.releases,
-# api.health.silent, api.health.sources, api.health.subjects,
-# api.health.task_models, api.hosts.
 py_library(
     name = "api.health",
-    srcs = [
-        "api/health/__init__.py",
-        "api/health/billing.py",
-        "api/health/boards.py",
-        "api/health/evidence.py",
-        "api/health/fleet.py",
-        "api/health/mail.py",
-        "api/health/notifications.py",
-        "api/health/queue.py",
-        "api/health/releases.py",
-        "api/health/silent.py",
-        "api/health/sources.py",
-        "api/health/subjects.py",
-        "api/health/task_models.py",
-        "api/hosts.py",
-    ],
+    srcs = ["api/health/__init__.py"],
+    imports = ["."],
+    deps = [":api"],
+)
+
+py_library(
+    name = "api.health.alerts",
+    srcs = ["api/health/alerts.py"],
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
-        ":api.apply",
-        ":api.fleet_mode",
-        ":api.mail",
-        ":api.mail.current",
-        ":api.pull_cadence",
-        ":api.queue",
+        ":api.db",
+        ":api.health",
+        ":api.health.detectors",
+        ":api.telemetry",
+    ],
+)
+
+py_library(
+    name = "api.health.billing",
+    srcs = ["api/health/billing.py"],
+    imports = ["."],
+    deps = [
+        ":api.health",
         ":api.spend",
         ":api.spend.balance",
-        ":api.task_config",
-        ":api.telemetry",
+    ],
+)
+
+py_library(
+    name = "api.health.boards",
+    srcs = ["api/health/boards.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.fetching",
+        ":api.db",
+        ":api.health",
+        ":api.health.evidence",
+        ":api.queue",
+        ":core.fetching.boards.common",
+        ":core.fetching.boards.formats",
+    ],
+)
+
+py_library(
+    name = "api.health.detectors",
+    srcs = ["api/health/detectors.py"],
+    imports = ["."],
+    deps = [
+        ":api.health",
+        ":api.health.billing",
+        ":api.health.boards",
+        ":api.health.fleet",
+        ":api.health.mail",
+        ":api.health.queue",
+        ":api.health.releases",
+        ":api.health.silent",
+        ":api.health.sources",
+        ":api.health.task_models",
+    ],
+)
+
+py_library(
+    name = "api.health.evidence",
+    srcs = ["api/health/evidence.py"],
+    imports = ["."],
+    deps = [":api.health"],
+)
+
+py_library(
+    name = "api.health.fleet",
+    srcs = ["api/health/fleet.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.fleet",
+        ":api.health",
+        ":api.health.evidence",
+        ":api.hosts",
+    ],
+)
+
+py_library(
+    name = "api.health.mail",
+    srcs = ["api/health/mail.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.health",
+        ":api.mail",
+        ":api.mail.current",
+    ],
+)
+
+py_library(
+    name = "api.health.notifications",
+    srcs = ["api/health/notifications.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.health",
+    ],
+)
+
+py_library(
+    name = "api.health.queue",
+    srcs = ["api/health/queue.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.fleet",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.health",
+    ],
+)
+
+py_library(
+    name = "api.health.releases",
+    srcs = ["api/health/releases.py"],
+    imports = ["."],
+    deps = [
+        ":api.config_keys.instance",
+        ":api.health",
         ":core",
-        ":core.batch",
         ":core.build",
-        ":core.checks",
-        ":core.fetching",
-        ":core.fetching.boards",
-        ":core.page_fetches",
-        ":core.providers",
-        ":core.routing",
-        ":core.shapes",
         "@py_deps//httpx",
     ],
 )
 
-alias(
-    name = "api.health.billing",
-    actual = ":api.health",
-)
-
-alias(
-    name = "api.health.boards",
-    actual = ":api.health",
-)
-
-alias(
-    name = "api.health.evidence",
-    actual = ":api.health",
-)
-
-alias(
-    name = "api.health.fleet",
-    actual = ":api.health",
-)
-
-alias(
-    name = "api.health.mail",
-    actual = ":api.health",
-)
-
-alias(
-    name = "api.health.notifications",
-    actual = ":api.health",
-)
-
-alias(
-    name = "api.health.queue",
-    actual = ":api.health",
-)
-
-alias(
-    name = "api.health.releases",
-    actual = ":api.health",
-)
-
-alias(
+py_library(
     name = "api.health.silent",
-    actual = ":api.health",
+    srcs = ["api/health/silent.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.budget",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.fleet",
+        ":api.health",
+        ":api.health.evidence",
+        ":api.health.notifications",
+        ":api.outbound_mail",
+        ":api.queue",
+    ],
 )
 
-alias(
+py_library(
     name = "api.health.sources",
-    actual = ":api.health",
+    srcs = ["api/health/sources.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.health",
+        ":api.health.evidence",
+        ":core",
+        ":core.batch",
+        ":core.checks",
+        ":core.page_fetches",
+    ],
 )
 
-alias(
+py_library(
     name = "api.health.subjects",
-    actual = ":api.health",
+    srcs = ["api/health/subjects.py"],
+    imports = ["."],
+    deps = [":api.health"],
 )
 
-alias(
+py_library(
     name = "api.health.task_models",
-    actual = ":api.health",
-)
-
-alias(
-    name = "api.hosts",
-    actual = ":api.health",
+    srcs = ["api/health/task_models.py"],
+    imports = ["."],
+    deps = [
+        ":api.health",
+        ":api.task_config",
+        ":core",
+        ":core.providers",
+        ":core.routing",
+        ":core.shapes",
+    ],
 )
 
 py_library(
@@ -1218,6 +1391,29 @@ py_library(
     srcs = ["api/healthcheck.py"],
     imports = ["."],
     deps = [":api"],
+)
+
+py_library(
+    name = "api.hosts",
+    srcs = ["api/hosts.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.fetching",
+        ":api.db",
+        ":api.fleet",
+        ":api.pull_budget",
+    ],
+)
+
+py_library(
+    name = "api.identity",
+    srcs = ["api/identity.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":core.env",
+    ],
 )
 
 py_library(
@@ -1233,8 +1429,8 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
         ":api.board.person_state",
+        ":api.db",
         ":api.events",
         ":api.problem",
         ":api.task_admission",
@@ -1249,7 +1445,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
     ],
 )
 
@@ -1259,9 +1455,10 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
         ":api.board.person_state",
+        ":api.db",
         ":api.events",
+        ":api.metrics",
         ":core",
         ":core.connection_settings",
         ":core.pool",
@@ -1276,7 +1473,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         "@py_deps//pydantic",
     ],
 )
@@ -1285,23 +1482,7 @@ py_library(
     name = "api.mail",
     srcs = ["api/mail/__init__.py"],
     imports = ["."],
-    deps = [
-        ":api",
-        ":api.instance",
-        ":core",
-        ":core.needs",
-    ],
-)
-
-py_library(
-    name = "api.mail.applications",
-    srcs = ["api/mail/applications.py"],
-    imports = ["."],
-    deps = [
-        ":api",
-        ":api.apply",
-        ":api.mail",
-    ],
+    deps = [":api"],
 )
 
 py_library(
@@ -1310,7 +1491,8 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.mail",
+        ":api.db",
         ":api.mail",
         ":api.mail.store",
         ":api.queue",
@@ -1325,7 +1507,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.mail",
     ],
 )
@@ -1336,7 +1518,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.mail",
     ],
 )
@@ -1372,8 +1554,8 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
         ":api.crypto",
+        ":api.db",
         ":api.mail",
         ":api.mail.imap",
     ],
@@ -1385,11 +1567,11 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.mail",
         ":api.mail.match_decision",
         ":api.mail.match_sweeps",
-        ":core.fetching.ats",
+        ":core.fetching.ats.resolvers",
         "@py_deps//pydantic",
     ],
 )
@@ -1407,7 +1589,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.mail",
     ],
 )
@@ -1427,12 +1609,12 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.mail",
         ":api.mail.current",
         ":core",
-        ":core.fetching",
         ":core.fetching.ats",
+        ":core.fetching.ats.mail_domains",
         ":core.taste",
         "@py_deps//pydantic",
     ],
@@ -1464,7 +1646,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.mail",
         ":api.problem",
         ":core.mail.importer",
@@ -1486,12 +1668,12 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
-        ":api.apply",
         ":api.board",
         ":api.board.criteria",
         ":api.board.eligibility",
+        ":api.budget",
         ":api.clearance_check",
+        ":api.db",
         ":api.events",
         ":api.prompt_screens",
         ":api.run_configs",
@@ -1529,6 +1711,18 @@ alias(
 )
 
 py_library(
+    name = "api.metrics",
+    srcs = ["api/metrics.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        "@py_deps//fastapi",
+        "@py_deps//prometheus_client",
+    ],
+)
+
+py_library(
     name = "api.migrate_listings",
     srcs = ["api/migrate_listings.py"],
     imports = ["."],
@@ -1542,12 +1736,40 @@ py_library(
 )
 
 py_library(
+    name = "api.model_calls",
+    srcs = ["api/model_calls.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":core",
+        ":core.batch",
+        ":core.pricing",
+    ],
+)
+
+py_library(
+    name = "api.model_choice",
+    srcs = ["api/model_choice.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":core",
+        ":core.env",
+        ":core.providers",
+        ":core.routing",
+    ],
+)
+
+py_library(
     name = "api.model_fallback",
     srcs = ["api/model_fallback.py"],
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.fleet",
+        ":api.db",
+        ":api.metrics",
         ":api.telemetry",
         ":api.verdict_equivalence",
         ":core",
@@ -1581,8 +1803,10 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config",
+        ":api.config_keys.access",
         ":api.crypto",
+        ":api.db",
         ":api.instance",
         ":core",
         ":core.needs",
@@ -1680,6 +1904,18 @@ alias(
 )
 
 py_library(
+    name = "api.outbound_mail",
+    srcs = ["api/outbound_mail.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.instance",
+        ":core",
+        ":core.needs",
+    ],
+)
+
+py_library(
     name = "api.pagination",
     srcs = ["api/pagination.py"],
     imports = ["."],
@@ -1699,7 +1935,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":core.payloads",
         ":core.payloads.backends",
         ":core.payloads.objects",
@@ -1726,13 +1962,15 @@ py_library(
         ":api",
         ":api.ai",
         ":api.ai.verdicts",
-        ":api.apply",
+        ":api.applications",
         ":api.board",
         ":api.board.criteria",
         ":api.clearance_check",
-        ":api.mail",
-        ":api.mail.applications",
+        ":api.config_keys.boards",
+        ":api.config_keys.fetching",
+        ":api.db",
         ":api.prompt_screens",
+        ":api.user_settings",
         ":core",
         ":core.catalog",
         ":core.page_fetches",
@@ -1785,11 +2023,25 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.boards",
         ":core",
         ":core.pay_screen",
         ":core.screening",
         ":core.search_presets",
+    ],
+)
+
+py_library(
+    name = "api.pull_budget",
+    srcs = ["api/pull_budget.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.fetching",
+        ":api.db",
+        ":core.fetching.boards",
+        ":core.fetching.boards.formats",
+        ":core.fetching.hosts",
     ],
 )
 
@@ -1799,10 +2051,8 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
-        ":core.fetching",
-        ":core.fetching.boards",
-        ":core.fetching.hosts",
+        ":api.config_keys.fetching",
+        ":api.db",
     ],
 )
 
@@ -1812,9 +2062,11 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.fetching",
+        ":api.db",
         ":api.events",
         ":api.pull_cadence",
+        ":api.time_zone",
     ],
 )
 
@@ -1852,7 +2104,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.mail",
         ":api.mail.match",
         ":api.resolve",
@@ -1866,7 +2118,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.mail",
         ":api.mail.events",
         ":api.mail.match",
@@ -1894,7 +2146,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.mail.current",
         ":api.resolve",
     ],
@@ -1906,7 +2158,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.resolve",
         ":api.resolve.choice_policy",
         ":api.resolve.contracts",
@@ -1923,7 +2175,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.mail",
         ":api.mail.pipeline",
         ":api.resolve",
@@ -1940,7 +2192,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.mail",
         ":api.mail.match",
         ":api.mail.pipeline",
@@ -1976,7 +2228,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.resolve",
     ],
 )
@@ -1994,7 +2246,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.resumes",
     ],
 )
@@ -2005,7 +2257,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.resumes",
     ],
 )
@@ -2035,53 +2287,397 @@ py_library(
     ],
 )
 
-# An import cycle, so one target: api.routers.admin,
-# api.routers.admin.catalog, api.routers.admin.checks,
-# api.routers.admin.config, api.routers.admin.data_flow,
-# api.routers.admin.filters, api.routers.admin.fleet,
-# api.routers.admin.fleet_batches, api.routers.admin.fleet_tasks,
-# api.routers.admin.fleet_workers, api.routers.admin.health,
-# api.routers.admin.job_list_feedback, api.routers.admin.ledger_stats,
-# api.routers.admin.managed_boards, api.routers.admin.model_prices,
-# api.routers.admin.overview, api.routers.admin.people,
-# api.routers.admin.people_budgets, api.routers.admin.people_invites,
-# api.routers.admin.people_users, api.routers.admin.posting_inspection,
-# api.routers.admin.queries, api.routers.admin.query_ledger,
-# api.routers.admin.review_gates, api.routers.admin.setup,
-# api.routers.admin.shared, api.routers.admin.sources,
-# api.routers.admin.storage.
 py_library(
     name = "api.routers.admin",
-    srcs = [
-        "api/routers/admin/__init__.py",
-        "api/routers/admin/catalog.py",
-        "api/routers/admin/checks.py",
-        "api/routers/admin/config.py",
-        "api/routers/admin/data_flow.py",
-        "api/routers/admin/filters.py",
-        "api/routers/admin/fleet.py",
-        "api/routers/admin/fleet_batches.py",
-        "api/routers/admin/fleet_tasks.py",
-        "api/routers/admin/fleet_workers.py",
-        "api/routers/admin/health.py",
-        "api/routers/admin/job_list_feedback.py",
-        "api/routers/admin/ledger_stats.py",
-        "api/routers/admin/managed_boards.py",
-        "api/routers/admin/model_prices.py",
-        "api/routers/admin/overview.py",
-        "api/routers/admin/people.py",
-        "api/routers/admin/people_budgets.py",
-        "api/routers/admin/people_invites.py",
-        "api/routers/admin/people_users.py",
-        "api/routers/admin/posting_inspection.py",
-        "api/routers/admin/queries.py",
-        "api/routers/admin/query_ledger.py",
-        "api/routers/admin/review_gates.py",
-        "api/routers/admin/setup.py",
-        "api/routers/admin/shared.py",
-        "api/routers/admin/sources.py",
-        "api/routers/admin/storage.py",
+    srcs = ["api/routers/admin/__init__.py"],
+    imports = ["."],
+    deps = [":api.routers"],
+)
+
+py_library(
+    name = "api.routers.admin.catalog",
+    srcs = ["api/routers/admin/catalog.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.verdicts",
+        ":api.config_keys.health",
+        ":api.connections",
+        ":api.db",
+        ":api.identity",
+        ":api.locations",
+        ":api.pagination",
+        ":api.params",
+        ":api.problem",
+        ":api.reports",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.scoping",
+        ":api.stale_cache",
+        ":api.task_admission",
+        ":api.updates",
+        ":core",
+        ":core.catalog",
+        ":core.verdict_reads",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
     ],
+)
+
+py_library(
+    name = "api.routers.admin.checks",
+    srcs = ["api/routers/admin/checks.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.verdicts",
+        ":api.budget",
+        ":api.db",
+        ":api.identity",
+        ":api.model_calls",
+        ":api.model_choice",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.user_settings",
+        ":core",
+        ":core.answer_inputs",
+        ":core.answers",
+        ":core.checks",
+        ":core.filters",
+        ":core.providers",
+        ":core.routing",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.config",
+    srcs = ["api/routers/admin/config.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config",
+        ":api.config_types",
+        ":api.db",
+        ":api.fleet",
+        ":api.identity",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.scoping",
+        ":core",
+        ":core.screening",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.data_flow",
+    srcs = ["api/routers/admin/data_flow.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.board",
+        ":api.board.criteria",
+        ":api.board.eligibility",
+        ":api.clearance_check",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.identity",
+        ":api.problem",
+        ":api.prompt_screens",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.stale_cache",
+        ":api.user_settings",
+        ":core",
+        ":core.catalog",
+        ":core.screening",
+        ":core.store",
+        ":core.verdict_reads",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.filters",
+    srcs = ["api/routers/admin/filters.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.identity",
+        ":api.models",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.updates",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.fleet",
+    srcs = ["api/routers/admin/fleet.py"],
+    imports = ["."],
+    deps = [
+        ":api.routers.admin",
+        ":api.routers.admin.fleet_batches",
+        ":api.routers.admin.fleet_tasks",
+        ":api.routers.admin.fleet_workers",
+        "@py_deps//fastapi",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.fleet_batches",
+    srcs = ["api/routers/admin/fleet_batches.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.identity",
+        ":api.model_calls",
+        ":api.params",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.scoping",
+        ":core",
+        ":core.pricing",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.fleet_tasks",
+    srcs = ["api/routers/admin/fleet_tasks.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.identity",
+        ":api.params",
+        ":api.problem",
+        ":api.queue",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.scoping",
+        ":api.task_admission",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.fleet_workers",
+    srcs = ["api/routers/admin/fleet_workers.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.fetching",
+        ":api.fleet",
+        ":api.identity",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.task_admission",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.health",
+    srcs = ["api/routers/admin/health.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.health",
+        ":api.health.alerts",
+        ":api.health.detectors",
+        ":api.health.subjects",
+        ":api.identity",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.stale_cache",
+        ":core",
+        ":core.page_fetches",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.job_list_feedback",
+    srcs = ["api/routers/admin/job_list_feedback.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.connections",
+        ":api.db",
+        ":api.identity",
+        ":api.params",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.ledger_stats",
+    srcs = ["api/routers/admin/ledger_stats.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.grouped",
+        ":api.identity",
+        ":api.ledger_rollup",
+        ":api.routers.admin",
+        ":api.routers.admin.query_ledger",
+        ":api.routers.admin.shared",
+        ":api.stale_cache",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.managed_boards",
+    srcs = ["api/routers/admin/managed_boards.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.access",
+        ":api.db",
+        ":api.identity",
+        ":api.managed_boards",
+        ":api.models",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.source_selection",
+        ":api.updates",
+        ":core",
+        ":core.filters",
+        ":core.providers",
+        ":core.screening",
+        ":core.search_presets",
+        "@py_deps//fastapi",
+        "@py_deps//psycopg",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.model_prices",
+    srcs = ["api/routers/admin/model_prices.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.connections",
+        ":api.db",
+        ":api.identity",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":core",
+        ":core.providers",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.overview",
+    srcs = ["api/routers/admin/overview.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.budget",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.fleet",
+        ":api.identity",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.spend.ledger",
+        ":api.stale_cache",
+        ":core.batch",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.people",
+    srcs = ["api/routers/admin/people.py"],
+    imports = ["."],
+    deps = [
+        ":api.routers.admin",
+        ":api.routers.admin.people_budgets",
+        ":api.routers.admin.people_invites",
+        ":api.routers.admin.people_users",
+        "@py_deps//fastapi",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.people_budgets",
+    srcs = ["api/routers/admin/people_budgets.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.identity",
+        ":api.model_choice",
+        ":api.models",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.people_invites",
+    srcs = ["api/routers/admin/people_invites.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.accounts",
+        ":api.accounts.invites",
+        ":api.identity",
+        ":api.models",
+        ":api.outbound_mail",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        "@py_deps//fastapi",
+        "@py_deps//httpx",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.admin.people_users",
+    srcs = ["api/routers/admin/people_users.py"],
     imports = ["."],
     deps = [
         ":api",
@@ -2089,207 +2685,226 @@ py_library(
         ":api.accounts.deletion",
         ":api.accounts.oidc",
         ":api.accounts.reset_password",
-        ":api.admin_groups",
-        ":api.ai",
-        ":api.ai.verdicts",
-        ":api.apply",
+        ":api.accounts.sessions",
         ":api.board",
-        ":api.board.column_filters",
-        ":api.board.criteria",
-        ":api.board.eligibility",
         ":api.board.populations",
-        ":api.clearance_check",
-        ":api.config_types",
+        ":api.budget",
+        ":api.config_keys.access",
         ":api.connections",
-        ":api.embedding_settings",
-        ":api.fetching",
-        ":api.fleet_mode",
-        ":api.grouped",
-        ":api.health",
-        ":api.instance",
-        ":api.ledger_rollup",
-        ":api.locations",
-        ":api.mail",
-        ":api.managed_boards",
-        ":api.models",
-        ":api.oauth",
-        ":api.orm",
-        ":api.pagination",
-        ":api.params",
-        ":api.posting_path",
+        ":api.db",
+        ":api.identity",
+        ":api.model_calls",
         ":api.problem",
-        ":api.prompt_screens",
-        ":api.pull_cadence",
-        ":api.queue",
-        ":api.reports",
-        ":api.routers",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.scoping",
         ":api.sorting",
-        ":api.source_selection",
-        ":api.spend.ledger",
-        ":api.stale_cache",
-        ":api.task_admission",
-        ":api.updates",
-        ":core",
-        ":core.answer_inputs",
-        ":core.answers",
-        ":core.batch",
-        ":core.catalog",
-        ":core.checks",
-        ":core.filters",
-        ":core.page_fetches",
-        ":core.payloads",
-        ":core.payloads.backends",
-        ":core.payloads.stores",
-        ":core.pricing",
-        ":core.providers",
-        ":core.query_instructions",
-        ":core.reason_taxonomy",
-        ":core.routing",
-        ":core.screening",
-        ":core.search_presets",
-        ":core.store",
-        ":core.verdict_reads",
+        ":api.user_settings",
         "@py_deps//fastapi",
-        "@py_deps//httpx",
-        "@py_deps//psycopg",
         "@py_deps//pydantic",
     ],
 )
 
-alias(
-    name = "api.routers.admin.catalog",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.checks",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.config",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.data_flow",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.filters",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.fleet",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.fleet_batches",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.fleet_tasks",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.fleet_workers",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.health",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.job_list_feedback",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.ledger_stats",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.managed_boards",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.model_prices",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.overview",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.people",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.people_budgets",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.people_invites",
-    actual = ":api.routers.admin",
-)
-
-alias(
-    name = "api.routers.admin.people_users",
-    actual = ":api.routers.admin",
-)
-
-alias(
+py_library(
     name = "api.routers.admin.posting_inspection",
-    actual = ":api.routers.admin",
+    srcs = ["api/routers/admin/posting_inspection.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.verdicts",
+        ":api.board",
+        ":api.board.column_filters",
+        ":api.config_keys.fetching",
+        ":api.config_keys.health",
+        ":api.connections",
+        ":api.db",
+        ":api.identity",
+        ":api.params",
+        ":api.posting_path",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.query_ledger",
+        ":api.routers.admin.shared",
+        ":api.sorting",
+        ":api.stale_cache",
+        ":core",
+        ":core.catalog",
+        ":core.verdict_reads",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
 )
 
-alias(
+py_library(
     name = "api.routers.admin.queries",
-    actual = ":api.routers.admin",
+    srcs = ["api/routers/admin/queries.py"],
+    imports = ["."],
+    deps = [
+        ":api.routers.admin",
+        ":api.routers.admin.ledger_stats",
+        ":api.routers.admin.posting_inspection",
+        ":api.routers.admin.query_ledger",
+        "@py_deps//fastapi",
+    ],
 )
 
-alias(
+py_library(
     name = "api.routers.admin.query_ledger",
-    actual = ":api.routers.admin",
+    srcs = ["api/routers/admin/query_ledger.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.identity",
+        ":api.orm",
+        ":api.pagination",
+        ":api.params",
+        ":api.problem",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.scoping",
+        ":api.sorting",
+        ":api.stale_cache",
+        ":core",
+        ":core.answer_inputs",
+        ":core.page_fetches",
+        ":core.query_instructions",
+        ":core.reason_taxonomy",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
 )
 
-alias(
+py_library(
     name = "api.routers.admin.review_gates",
-    actual = ":api.routers.admin",
+    srcs = ["api/routers/admin/review_gates.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.identity",
+        ":api.model_calls",
+        ":api.prompt_screens",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.scoping",
+        ":api.stale_cache",
+        ":core",
+        ":core.screening",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
 )
 
-alias(
+py_library(
     name = "api.routers.admin.setup",
-    actual = ":api.routers.admin",
+    srcs = ["api/routers/admin/setup.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.fleet",
+        ":api.db",
+        ":api.embedding_settings",
+        ":api.fetching",
+        ":api.fleet",
+        ":api.identity",
+        ":api.instance",
+        ":api.oauth",
+        ":api.outbound_mail",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":core",
+        ":core.pricing",
+        ":core.providers",
+        ":core.routing",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
 )
 
-alias(
+py_library(
     name = "api.routers.admin.shared",
-    actual = ":api.routers.admin",
+    srcs = ["api/routers/admin/shared.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
+        ":api.problem",
+        ":api.routers.admin",
+        "@py_deps//fastapi",
+    ],
 )
 
-alias(
+py_library(
     name = "api.routers.admin.sources",
-    actual = ":api.routers.admin",
+    srcs = ["api/routers/admin/sources.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.connections",
+        ":api.db",
+        ":api.hosts",
+        ":api.identity",
+        ":api.params",
+        ":api.problem",
+        ":api.pull_cadence",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":api.scoping",
+        ":api.source_selection",
+        ":api.task_admission",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
 )
 
-alias(
+py_library(
     name = "api.routers.admin.storage",
-    actual = ":api.routers.admin",
+    srcs = ["api/routers/admin/storage.py"],
+    imports = ["."],
+    deps = [
+        ":api.identity",
+        ":api.routers.admin",
+        ":api.routers.admin.shared",
+        ":core.payloads",
+        ":core.payloads.backends",
+        ":core.payloads.stores",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.administration",
+    srcs = ["api/routers/administration.py"],
+    imports = ["."],
+    deps = [
+        ":api.routers",
+        ":api.routers.admin",
+        ":api.routers.admin.catalog",
+        ":api.routers.admin.checks",
+        ":api.routers.admin.config",
+        ":api.routers.admin.data_flow",
+        ":api.routers.admin.filters",
+        ":api.routers.admin.fleet",
+        ":api.routers.admin.health",
+        ":api.routers.admin.job_list_feedback",
+        ":api.routers.admin.managed_boards",
+        ":api.routers.admin.model_prices",
+        ":api.routers.admin.overview",
+        ":api.routers.admin.people",
+        ":api.routers.admin.queries",
+        ":api.routers.admin.review_gates",
+        ":api.routers.admin.setup",
+        ":api.routers.admin.sources",
+        ":api.routers.admin.storage",
+        "@py_deps//fastapi",
+    ],
 )
 
 py_library(
@@ -2299,12 +2914,12 @@ py_library(
     deps = [
         ":api.analytics.assembly",
         ":api.analytics.models",
-        ":api.apply",
         ":api.connections",
+        ":api.identity",
         ":api.problem",
         ":api.rates",
         ":api.routers",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         "@py_deps//fastapi",
     ],
 )
@@ -2333,7 +2948,12 @@ py_library(
         ":api.ai.access",
         ":api.apply",
         ":api.apply.drafting",
+        ":api.apply.writes",
+        ":api.auth",
         ":api.board.access",
+        ":api.budget",
+        ":api.db",
+        ":api.identity",
         ":api.models",
         ":api.problem",
         ":api.routers",
@@ -2355,7 +2975,9 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
         ":api.models",
         ":api.problem",
         ":api.resumes",
@@ -2373,14 +2995,16 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
+        ":api.applications",
         ":api.apply",
         ":api.apply.fill_answers",
         ":api.apply.submissions",
+        ":api.auth",
         ":api.board.person_state",
+        ":api.db",
         ":api.events",
+        ":api.identity",
         ":api.job_imports",
-        ":api.mail",
-        ":api.mail.applications",
         ":api.problem",
         ":api.routers",
         ":api.routers.apply_routes",
@@ -2396,6 +3020,7 @@ py_library(
         ":api.ssrf",
         ":core.fetching",
         ":core.fetching.ats",
+        ":core.fetching.ats.resolvers",
         ":core.fetching.forms",
         ":core.fetching.urls",
         "@py_deps//fastapi",
@@ -2417,7 +3042,9 @@ py_library(
     deps = [
         ":api.apply",
         ":api.apply.background",
+        ":api.auth",
         ":api.connections",
+        ":api.identity",
         ":api.models",
         ":api.problem",
         ":api.routers.apply_routes",
@@ -2432,7 +3059,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.identity",
         ":api.routers.apply_routes",
         ":api.telemetry",
     ],
@@ -2443,9 +3070,10 @@ py_library(
     srcs = ["api/routers/apply_routes/extension.py"],
     imports = ["."],
     deps = [
-        ":api",
         ":api.apply",
+        ":api.apply.policy",
         ":api.apply.tables",
+        ":api.config_keys.extension",
         ":api.problem",
         ":api.routers.apply_routes",
         ":api.versioning",
@@ -2474,13 +3102,16 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
+        ":api.applications",
         ":api.apply",
-        ":api.mail",
-        ":api.mail.applications",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
         ":api.models",
         ":api.problem",
         ":api.routers.apply_routes",
         ":api.routers.apply_routes.models",
+        ":api.user_settings",
         ":core",
         ":core.fetching.forms",
         ":core.verdict_reads",
@@ -2495,13 +3126,14 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.applications",
+        ":api.auth",
         ":api.board",
         ":api.board.ats",
         ":api.board.visibility",
         ":api.connections",
-        ":api.mail",
-        ":api.mail.applications",
+        ":api.db",
+        ":api.identity",
         ":api.params",
         ":api.problem",
         ":api.routers.apply_routes",
@@ -2520,8 +3152,10 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
         ":api.apply.report_storage",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.routers.apply_routes",
         ":api.routers.apply_routes.events",
@@ -2539,6 +3173,9 @@ py_library(
         ":api",
         ":api.apply",
         ":api.apply.submissions",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.routers.apply_routes",
         ":api.routers.apply_routes.models",
@@ -2560,7 +3197,14 @@ py_library(
         ":api.apply.drafting",
         ":api.apply.fill_answers",
         ":api.apply.posting_context",
+        ":api.auth",
         ":api.board.person_state",
+        ":api.budget",
+        ":api.config_keys.applications",
+        ":api.db",
+        ":api.identity",
+        ":api.model_calls",
+        ":api.model_choice",
         ":api.problem",
         ":api.routers.apply_routes",
         ":api.routers.apply_routes.events",
@@ -2589,7 +3233,12 @@ py_library(
         ":api.accounts",
         ":api.accounts.attempts",
         ":api.accounts.deletion",
-        ":api.apply",
+        ":api.accounts.passwords",
+        ":api.accounts.sessions",
+        ":api.auth",
+        ":api.config_keys.access",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.routers.auth_routes",
         ":api.routers.auth_routes.shapes",
@@ -2606,11 +3255,14 @@ py_library(
         ":api",
         ":api.accounts",
         ":api.accounts.oidc",
-        ":api.apply",
+        ":api.auth",
+        ":api.config_keys.access",
         ":api.connections",
+        ":api.db",
+        ":api.identity",
         ":api.models",
         ":api.problem",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.routers.auth_routes",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
@@ -2626,8 +3278,10 @@ py_library(
         ":api.accounts",
         ":api.accounts.federation",
         ":api.accounts.oidc",
-        ":api.apply",
+        ":api.accounts.sessions",
+        ":api.auth",
         ":api.crypto",
+        ":api.identity",
         ":api.instance",
         ":api.problem",
         ":api.routers.auth_routes",
@@ -2647,10 +3301,16 @@ py_library(
         ":api.accounts",
         ":api.accounts.attempts",
         ":api.accounts.mail_links",
+        ":api.accounts.passwords",
         ":api.accounts.reset_password",
-        ":api.apply",
-        ":api.mail",
+        ":api.accounts.sessions",
+        ":api.accounts.users",
+        ":api.auth",
+        ":api.config_keys.access",
+        ":api.db",
+        ":api.identity",
         ":api.models",
+        ":api.outbound_mail",
         ":api.problem",
         ":api.routers.auth_routes",
         ":api.routers.auth_routes.shapes",
@@ -2664,10 +3324,10 @@ py_library(
     srcs = ["api/routers/auth_routes/providers.py"],
     imports = ["."],
     deps = [
-        ":api",
         ":api.accounts",
         ":api.accounts.mail_links",
-        ":api.apply",
+        ":api.accounts.users",
+        ":api.config_keys.access",
         ":api.routers.auth_routes",
         ":api.routers.auth_routes.oidc",
         "@py_deps//fastapi",
@@ -2682,7 +3342,9 @@ py_library(
     deps = [
         ":api",
         ":api.accounts",
-        ":api.apply",
+        ":api.accounts.sessions",
+        ":api.auth",
+        ":api.identity",
         ":api.models",
         ":api.routers.auth_routes",
         ":api.routers.auth_routes.shapes",
@@ -2697,7 +3359,8 @@ py_library(
     deps = [
         ":api",
         ":api.accounts",
-        ":api.apply",
+        ":api.accounts.sessions",
+        ":api.identity",
         ":api.routers.auth_routes",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
@@ -2711,11 +3374,14 @@ py_library(
     deps = [
         ":api",
         ":api.accounts",
-        ":api.apply",
+        ":api.accounts.access_tokens",
+        ":api.auth",
         ":api.connections",
+        ":api.db",
+        ":api.identity",
         ":api.models",
         ":api.problem",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.routers.auth_routes",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
@@ -2728,20 +3394,37 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
         ":api.companies.models",
         ":api.companies.projection",
         ":api.companies.queries",
+        ":api.config_keys.health",
         ":api.connections",
+        ":api.db",
+        ":api.identity",
         ":api.mail",
         ":api.mail.pipeline",
         ":api.params",
         ":api.problem",
         ":api.rates",
         ":api.routers",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.signals",
         ":api.stale_cache",
+        "@py_deps//fastapi",
+    ],
+)
+
+py_library(
+    name = "api.routers.correspondence",
+    srcs = ["api/routers/correspondence.py"],
+    imports = ["."],
+    deps = [
+        ":api.routers",
+        ":api.routers.mail",
+        ":api.routers.mail.actions",
+        ":api.routers.mail.debug",
+        ":api.routers.mail.messages",
+        ":api.routers.mail.pipeline",
         "@py_deps//fastapi",
     ],
 )
@@ -2770,10 +3453,12 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.identity",
         ":api.params",
         ":api.problem",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.routers.filtering",
         ":api.routers.filtering.insight_breakdowns",
         ":api.scoping",
@@ -2801,8 +3486,11 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
         ":api.clearance_check",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.routers.filtering",
         ":api.routers.filtering.saved_filters",
@@ -2824,7 +3512,10 @@ py_library(
         ":api",
         ":api.ai",
         ":api.ai.access",
-        ":api.apply",
+        ":api.auth",
+        ":api.budget",
+        ":api.identity",
+        ":api.model_choice",
         ":api.models",
         ":api.problem",
         ":api.routers.filtering",
@@ -2839,9 +3530,13 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
-        ":api.apply",
+        ":api.auth",
+        ":api.budget",
+        ":api.config",
+        ":api.config_keys.boards",
+        ":api.db",
         ":api.filter_runs",
+        ":api.identity",
         ":api.problem",
         ":api.routers.filtering",
         ":api.task_admission",
@@ -2856,11 +3551,13 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
-        ":api.apply",
+        ":api.auth",
         ":api.board",
         ":api.board.visibility",
+        ":api.budget",
+        ":api.db",
         ":api.filter_runs",
+        ":api.identity",
         ":api.models",
         ":api.problem",
         ":api.routers.filtering",
@@ -2879,10 +3576,13 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.routers.filtering",
         ":api.routers.filtering.saved_filters",
+        ":api.user_settings",
         ":core",
         ":core.pay_screen",
         ":core.screening",
@@ -2915,7 +3615,8 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
+        ":api.identity",
         ":api.models",
         ":api.oauth",
         ":api.problem",
@@ -2930,7 +3631,8 @@ py_library(
     srcs = ["api/routers/imap.py"],
     imports = ["."],
     deps = [
-        ":api.apply",
+        ":api.auth",
+        ":api.identity",
         ":api.mail",
         ":api.mail.imap",
         ":api.mail.imap_accounts",
@@ -2949,13 +3651,15 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.applications",
+        ":api.auth",
         ":api.board",
         ":api.board.ats",
         ":api.board.column_filters",
         ":api.board.visibility",
-        ":api.mail",
-        ":api.mail.applications",
+        ":api.config_keys.boards",
+        ":api.db",
+        ":api.identity",
         ":api.params",
         ":api.reports",
         ":api.routers",
@@ -2976,11 +3680,13 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.applications",
+        ":api.auth",
         ":api.board.access",
         ":api.clearance_check",
+        ":api.db",
+        ":api.identity",
         ":api.mail",
-        ":api.mail.applications",
         ":api.mail.pipeline",
         ":api.routers",
         ":api.signals",
@@ -3003,9 +3709,13 @@ py_library(
         ":api.ai",
         ":api.ai.access",
         ":api.ai.verdicts",
-        ":api.apply",
+        ":api.auth",
         ":api.board.access",
+        ":api.budget",
         ":api.clearance_check",
+        ":api.db",
+        ":api.identity",
+        ":api.model_calls",
         ":api.problem",
         ":api.reports",
         ":api.routers",
@@ -3026,8 +3736,9 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
         ":api.board.access",
+        ":api.identity",
         ":api.posting_path",
         ":api.problem",
         ":api.routers",
@@ -3041,8 +3752,10 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
         ":api.board.access",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.reports",
         ":api.routers",
@@ -3057,7 +3770,9 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.routers",
         ":api.task_admission",
@@ -3072,7 +3787,8 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
+        ":api.identity",
         ":api.job_imports",
         ":api.models",
         ":api.routers",
@@ -3108,11 +3824,12 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
+        ":api.identity",
         ":api.live_events",
         ":api.problem",
         ":api.routers",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.stream_tickets",
         ":core.env",
         "@py_deps//fastapi",
@@ -3120,37 +3837,296 @@ py_library(
     ],
 )
 
-# An import cycle, so one target: api.routers.mail, api.routers.mail.actions,
-# api.routers.mail.conversation_identity, api.routers.mail.conversations,
-# api.routers.mail.debug, api.routers.mail.debug_actions,
-# api.routers.mail.debug_analytics, api.routers.mail.debug_inspection,
-# api.routers.mail.debug_models, api.routers.mail.mailbox,
-# api.routers.mail.message_assignment, api.routers.mail.message_detail,
-# api.routers.mail.messages, api.routers.mail.pipeline,
-# api.routers.mail.pipeline_actions, api.routers.mail.pipeline_rows,
-# api.routers.mail.pipeline_views, api.routers.mail.shared,
+py_library(
+    name = "api.routers.mail",
+    srcs = ["api/routers/mail/__init__.py"],
+    imports = ["."],
+    deps = [":api.routers"],
+)
+
+py_library(
+    name = "api.routers.mail.actions",
+    srcs = ["api/routers/mail/actions.py"],
+    imports = ["."],
+    deps = [
+        ":api.auth",
+        ":api.identity",
+        ":api.mail",
+        ":api.mail.pipeline",
+        ":api.models",
+        ":api.problem",
+        ":api.routers.mail",
+        ":api.routers.mail.shared",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.conversation_identity",
+    srcs = ["api/routers/mail/conversation_identity.py"],
+    imports = ["."],
+    deps = [":api.routers.mail"],
+)
+
+py_library(
+    name = "api.routers.mail.conversations",
+    srcs = ["api/routers/mail/conversations.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.auth",
+        ":api.connections",
+        ":api.db",
+        ":api.identity",
+        ":api.mail.current",
+        ":api.mail.store",
+        ":api.routers.mail",
+        ":api.routers.mail.conversation_identity",
+        ":api.routers.mail.message_detail",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.debug",
+    srcs = ["api/routers/mail/debug.py"],
+    imports = ["."],
+    deps = [
+        ":api.routers.mail",
+        ":api.routers.mail.debug_actions",
+        ":api.routers.mail.debug_analytics",
+        ":api.routers.mail.debug_inspection",
+        "@py_deps//fastapi",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.debug_actions",
+    srcs = ["api/routers/mail/debug_actions.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.identity",
+        ":api.mail",
+        ":api.mail.match",
+        ":api.problem",
+        ":api.routers.admin.shared",
+        ":api.routers.mail",
+        ":api.routers.mail.debug_models",
+        ":api.routers.mail.shared",
+        "@py_deps//fastapi",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.debug_analytics",
+    srcs = ["api/routers/mail/debug_analytics.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.identity",
+        ":api.mail.current",
+        ":api.rates",
+        ":api.routers.admin.shared",
+        ":api.routers.mail",
+        ":api.routers.mail.debug_models",
+        ":api.stale_cache",
+        "@py_deps//fastapi",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.debug_inspection",
+    srcs = ["api/routers/mail/debug_inspection.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.identity",
+        ":api.mail",
+        ":api.mail.match",
+        ":api.pagination",
+        ":api.params",
+        ":api.problem",
+        ":api.routers.admin.shared",
+        ":api.routers.mail",
+        ":api.routers.mail.debug_models",
+        ":api.scoping",
+        ":api.sorting",
+        "@py_deps//fastapi",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.debug_models",
+    srcs = ["api/routers/mail/debug_models.py"],
+    imports = ["."],
+    deps = [
+        ":api.mail.match",
+        ":api.rates",
+        ":api.routers.mail",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.mailbox",
+    srcs = ["api/routers/mail/mailbox.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.auth",
+        ":api.connections",
+        ":api.db",
+        ":api.identity",
+        ":api.mail",
+        ":api.mail.current",
+        ":api.mail.match",
+        ":api.params",
+        ":api.routers.mail",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.message_assignment",
+    srcs = ["api/routers/mail/message_assignment.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.applications",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
+        ":api.mail",
+        ":api.mail.match",
+        ":api.mail.store",
+        ":api.problem",
+        ":api.routers.mail",
+        ":api.routers.mail.conversation_identity",
+        ":api.routers.mail.shared",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.message_detail",
+    srcs = ["api/routers/mail/message_detail.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
+        ":api.mail.store",
+        ":api.problem",
+        ":api.routers.mail",
+        ":api.routers.mail.shared",
+        ":core.answers",
+        ":core.mail.html",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.messages",
+    srcs = ["api/routers/mail/messages.py"],
+    imports = ["."],
+    deps = [
+        ":api.routers.mail",
+        ":api.routers.mail.conversations",
+        ":api.routers.mail.mailbox",
+        ":api.routers.mail.message_assignment",
+        ":api.routers.mail.message_detail",
+        "@py_deps//fastapi",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.pipeline",
+    srcs = ["api/routers/mail/pipeline.py"],
+    imports = ["."],
+    deps = [
+        ":api.routers.mail",
+        ":api.routers.mail.pipeline_actions",
+        ":api.routers.mail.pipeline_views",
+        "@py_deps//fastapi",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.pipeline_actions",
+    srcs = ["api/routers/mail/pipeline_actions.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
+        ":api.mail",
+        ":api.mail.match",
+        ":api.models",
+        ":api.problem",
+        ":api.routers.mail",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.pipeline_rows",
+    srcs = ["api/routers/mail/pipeline_rows.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.mail",
+        ":api.mail.current",
+        ":api.mail.match",
+        ":api.mail.pipeline",
+        ":api.routers.mail",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "api.routers.mail.pipeline_views",
+    srcs = ["api/routers/mail/pipeline_views.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.auth",
+        ":api.connections",
+        ":api.db",
+        ":api.identity",
+        ":api.mail",
+        ":api.mail.current",
+        ":api.mail.match",
+        ":api.mail.pipeline",
+        ":api.params",
+        ":api.problem",
+        ":api.routers.mail",
+        ":api.routers.mail.pipeline_rows",
+        ":api.routers.mail.shared",
+        "@py_deps//fastapi",
+        "@py_deps//pydantic",
+    ],
+)
+
+# An import cycle, so one target: api.routers.mail.shared,
 # api.routers.mail.shared.candidates, api.routers.mail.shared.classification,
 # api.routers.mail.shared.evidence.
 py_library(
-    name = "api.routers.mail",
+    name = "api.routers.mail.shared",
     srcs = [
-        "api/routers/mail/__init__.py",
-        "api/routers/mail/actions.py",
-        "api/routers/mail/conversation_identity.py",
-        "api/routers/mail/conversations.py",
-        "api/routers/mail/debug.py",
-        "api/routers/mail/debug_actions.py",
-        "api/routers/mail/debug_analytics.py",
-        "api/routers/mail/debug_inspection.py",
-        "api/routers/mail/debug_models.py",
-        "api/routers/mail/mailbox.py",
-        "api/routers/mail/message_assignment.py",
-        "api/routers/mail/message_detail.py",
-        "api/routers/mail/messages.py",
-        "api/routers/mail/pipeline.py",
-        "api/routers/mail/pipeline_actions.py",
-        "api/routers/mail/pipeline_rows.py",
-        "api/routers/mail/pipeline_views.py",
         "api/routers/mail/shared/__init__.py",
         "api/routers/mail/shared/candidates.py",
         "api/routers/mail/shared/classification.py",
@@ -3159,132 +4135,34 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
-        ":api.connections",
+        ":api.db",
         ":api.mail",
-        ":api.mail.applications",
         ":api.mail.current",
         ":api.mail.events",
         ":api.mail.match",
         ":api.mail.pipeline",
-        ":api.mail.store",
-        ":api.models",
-        ":api.pagination",
-        ":api.params",
         ":api.problem",
-        ":api.rates",
         ":api.resolve.choice_policy",
         ":api.resolve.contracts",
-        ":api.routers",
-        ":api.routers.admin",
-        ":api.scoping",
-        ":api.sorting",
-        ":api.stale_cache",
+        ":api.routers.mail",
         ":core.answers",
-        ":core.mail.html",
-        "@py_deps//fastapi",
         "@py_deps//pydantic",
     ],
 )
 
 alias(
-    name = "api.routers.mail.actions",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.conversation_identity",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.conversations",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.debug",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.debug_actions",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.debug_analytics",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.debug_inspection",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.debug_models",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.mailbox",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.message_assignment",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.message_detail",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.messages",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.pipeline",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.pipeline_actions",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.pipeline_rows",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.pipeline_views",
-    actual = ":api.routers.mail",
-)
-
-alias(
-    name = "api.routers.mail.shared",
-    actual = ":api.routers.mail",
-)
-
-alias(
     name = "api.routers.mail.shared.candidates",
-    actual = ":api.routers.mail",
+    actual = ":api.routers.mail.shared",
 )
 
 alias(
     name = "api.routers.mail.shared.classification",
-    actual = ":api.routers.mail",
+    actual = ":api.routers.mail.shared",
 )
 
 alias(
     name = "api.routers.mail.shared.evidence",
-    actual = ":api.routers.mail",
+    actual = ":api.routers.mail.shared",
 )
 
 py_library(
@@ -3293,9 +4171,11 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
         ":api.board.person_state",
+        ":api.db",
         ":api.events",
+        ":api.identity",
         ":api.models",
         ":api.problem",
         ":api.routers",
@@ -3310,7 +4190,8 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.access",
+        ":api.db",
         ":api.problem",
         ":api.reports",
         ":api.routers",
@@ -3326,11 +4207,12 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
         ":api.board",
         ":api.board.ats",
         ":api.board.column_filters",
         ":api.clearance_check",
+        ":api.config_keys.access",
+        ":api.db",
         ":api.params",
         ":api.problem",
         ":api.reports",
@@ -3351,15 +4233,17 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
         ":api.connections",
+        ":api.db",
         ":api.embedding_settings",
         ":api.for_you",
+        ":api.identity",
         ":api.problem",
         ":api.queue",
         ":api.routers",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.task_admission",
+        ":api.user_settings",
         ":core",
         ":core.recommendations",
         ":core.taste",
@@ -3375,12 +4259,14 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
         ":api.board",
         ":api.board.access",
         ":api.board.visibility",
+        ":api.db",
         ":api.embedding_settings",
         ":api.grouped",
+        ":api.identity",
         ":api.problem",
         ":api.routers",
         ":core.derivations.requirements",
@@ -3394,7 +4280,8 @@ py_library(
     srcs = ["api/routers/resolve.py"],
     imports = ["."],
     deps = [
-        ":api.apply",
+        ":api.auth",
+        ":api.identity",
         ":api.problem",
         ":api.resolve.commands",
         ":api.resolve.contracts",
@@ -3402,7 +4289,7 @@ py_library(
         ":api.resolve.queue",
         ":api.resolve.review_rates",
         ":api.routers",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         "@py_deps//fastapi",
     ],
 )
@@ -3413,7 +4300,9 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.resumes.revisions",
         ":api.routers",
@@ -3428,7 +4317,10 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
+        ":api.config_keys.applications",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.queue",
         ":api.routers",
@@ -3444,7 +4336,9 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.routers",
         ":api.updates",
@@ -3483,13 +4377,14 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.pull_cadence",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.routers.source_management",
-        ":core.fetching",
         ":core.fetching.boards",
+        ":core.fetching.boards.formats",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
     ],
@@ -3501,15 +4396,16 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
         ":api.pull_cadence",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.routers.source_management",
         ":api.source_selection",
         ":api.updates",
-        ":core.fetching",
         ":core.fetching.boards",
+        ":core.fetching.boards.formats",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
     ],
@@ -3521,13 +4417,14 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.fetching",
+        ":api.identity",
         ":api.pull_cadence",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.routers.source_management",
-        ":core.fetching",
         ":core.fetching.boards",
+        ":core.fetching.boards.formats",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
     ],
@@ -3540,13 +4437,14 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
-        ":api.routers.admin",
+        ":api.db",
+        ":api.identity",
+        ":api.routers.admin.shared",
         ":api.routers.source_management",
         ":api.routers.source_management.catalog",
         ":api.source_selection",
-        ":core.fetching",
         ":core.fetching.boards",
+        ":core.fetching.boards.formats",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
     ],
@@ -3558,9 +4456,11 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.catalog",
+        ":api.db",
+        ":api.identity",
         ":api.problem",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.routers.source_management",
         ":api.routers.source_management.catalog",
         ":core",
@@ -3576,16 +4476,18 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.auth",
         ":api.board",
         ":api.board.visibility",
+        ":api.db",
         ":api.fetching",
+        ":api.identity",
         ":api.models",
         ":api.problem",
         ":api.routers",
         ":api.source_selection",
-        ":core.fetching",
         ":core.fetching.boards",
+        ":core.fetching.boards.formats",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
     ],
@@ -3597,11 +4499,13 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
-        ":api.apply",
+        ":api.budget",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.identity",
         ":api.params",
         ":api.routers",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.scoping",
         ":api.spend",
         ":api.spend.balance",
@@ -3609,6 +4513,7 @@ py_library(
         ":api.spend.verdicts",
         ":api.spend.window",
         ":api.stale_cache",
+        ":core",
         ":core.provider_costs",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
@@ -3621,13 +4526,14 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.applications",
+        ":api.auth",
         ":api.board",
         ":api.board.person_state",
         ":api.board.visibility",
+        ":api.db",
         ":api.grouped",
-        ":api.mail",
-        ":api.mail.applications",
+        ":api.identity",
         ":api.mail.current",
         ":api.routers",
         "@py_deps//fastapi",
@@ -3641,11 +4547,12 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
+        ":api.identity",
         ":api.model_fallback",
         ":api.problem",
         ":api.routers",
-        ":api.routers.admin",
+        ":api.routers.admin.shared",
         ":api.task_config",
         ":core",
         ":core.fallback",
@@ -3684,10 +4591,13 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
-        ":api.apply",
+        ":api.auth",
+        ":api.budget",
+        ":api.identity",
+        ":api.model_calls",
         ":api.routers.users_routes",
         ":api.routers.users_routes.settings",
+        ":api.user_settings",
         "@py_deps//fastapi",
         "@py_deps//pydantic",
     ],
@@ -3699,9 +4609,12 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
-        ":api.apply",
+        ":api.auth",
+        ":api.budget",
+        ":api.identity",
+        ":api.model_choice",
         ":api.routers.users_routes",
+        ":api.user_settings",
         ":core",
         ":core.batch_capabilities",
         ":core.pricing",
@@ -3718,16 +4631,20 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
-        ":api.apply",
+        ":api.auth",
         ":api.board",
         ":api.board.visibility",
+        ":api.budget",
         ":api.clearance_check",
+        ":api.config_keys.boards",
         ":api.crypto",
+        ":api.identity",
+        ":api.model_choice",
         ":api.models",
         ":api.problem",
         ":api.routers.users_routes",
         ":api.ssrf",
+        ":api.user_settings",
         ":core.answers",
         ":core.tech_scope",
         "@py_deps//fastapi",
@@ -3754,7 +4671,23 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
+    ],
+)
+
+py_library(
+    name = "api.schema",
+    srcs = ["api/schema.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config",
+        ":api.database_requirements",
+        ":api.db",
+        ":api.identity",
+        ":core.paths",
+        ":core.pool",
+        "@py_deps//alembic",
     ],
 )
 
@@ -3774,7 +4707,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         "@py_deps//pydantic",
     ],
 )
@@ -3792,7 +4725,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
     ],
 )
 
@@ -3808,8 +4741,7 @@ py_library(
     srcs = ["api/spend/balance.py"],
     imports = ["."],
     deps = [
-        ":api",
-        ":api.apply",
+        ":api.config_keys.health",
         ":api.spend",
         ":core",
         ":core.provider_costs",
@@ -3822,7 +4754,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.db",
         ":api.spend",
         ":api.spend.window",
         "@py_deps//pydantic",
@@ -3835,10 +4767,10 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
-        ":api.apply",
+        ":api.db",
         ":api.grouped",
         ":api.ledger_rollup",
+        ":api.model_calls",
         ":api.spend",
         ":api.spend.window",
         ":core.store",
@@ -3852,7 +4784,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
+        ":api.model_calls",
         ":api.spend",
     ],
 )
@@ -3887,12 +4819,12 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
-        ":api.apply.writes",
+        ":api.db",
         ":api.events",
         ":api.pull_cadence",
         ":core",
         ":core.catalog",
+        ":core.pool",
         "@py_deps//pydantic",
     ],
 )
@@ -3903,7 +4835,10 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.catalog",
+        ":api.config_keys.mail",
+        ":api.config_types",
+        ":api.db",
         ":core.routing",
     ],
 )
@@ -3925,7 +4860,7 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.metrics",
         "@py_deps//opentelemetry_api",
         "@py_deps//opentelemetry_exporter_otlp_proto_http",
         "@py_deps//opentelemetry_instrumentation",
@@ -3935,6 +4870,16 @@ py_library(
         "@py_deps//opentelemetry_instrumentation_threading",
         "@py_deps//opentelemetry_sdk",
         "@py_deps//posthog",
+    ],
+)
+
+py_library(
+    name = "api.time_zone",
+    srcs = ["api/time_zone.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.instance",
     ],
 )
 
@@ -3949,13 +4894,24 @@ py_library(
 )
 
 py_library(
+    name = "api.user_settings",
+    srcs = ["api/user_settings.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.identity",
+        ":core.tech_scope",
+    ],
+)
+
+py_library(
     name = "api.verdict_equivalence",
     srcs = ["api/verdict_equivalence.py"],
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
-        ":core.verdict_equivalence",
+        ":api.config_keys.boards",
     ],
 )
 
@@ -3965,12 +4921,15 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.ai",
         ":api.ai_pause",
-        ":api.apply",
         ":api.board",
         ":api.board.criteria",
+        ":api.budget",
+        ":api.config_keys.boards",
+        ":api.config_keys.catalog",
+        ":api.db",
         ":api.prompt_screens",
+        ":api.user_settings",
         ":core",
         ":core.screening",
         ":core.store",
@@ -3997,10 +4956,13 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
-        ":api.fleet_mode",
-        ":api.health",
+        ":api.config_keys.fleet",
+        ":api.db",
+        ":api.fleet",
+        ":api.hosts",
+        ":api.metrics",
         ":api.queue",
+        ":api.schema",
         ":api.telemetry",
         ":api.worker_lifecycle",
         ":api.worker_lifecycle.capabilities",
@@ -4012,7 +4974,8 @@ py_library(
         ":core.payloads",
         ":core.payloads.stores",
         ":core.pool",
-        ":tasks",
+        ":tasks.registry",
+        ":tasks.runtime",
     ],
 )
 
@@ -4029,8 +4992,9 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
-        ":api.mail",
+        ":api.config_keys.fleet",
+        ":api.db",
+        ":api.outbound_mail",
         ":api.worker_lifecycle",
         ":core",
         ":core.needs",
@@ -4044,16 +5008,18 @@ py_library(
     imports = ["."],
     deps = [
         ":api",
-        ":api.apply",
+        ":api.config_keys.fleet",
+        ":api.db",
         ":api.embedding_settings",
-        ":api.health",
+        ":api.hosts",
+        ":api.metrics",
         ":api.pull_cadence",
         ":api.queue",
         ":api.telemetry",
         ":api.worker_lifecycle",
         ":api.worker_lifecycle.capabilities",
         ":core.env",
-        ":tasks",
+        ":tasks.registry",
     ],
 )
 
@@ -4064,15 +5030,18 @@ py_library(
     deps = [
         ":api",
         ":api.ai_pause",
-        ":api.apply",
+        ":api.config_keys.fleet",
+        ":api.db",
         ":api.events",
+        ":api.metrics",
         ":api.telemetry",
         ":api.worker_lifecycle",
         ":core",
         ":core.needs",
         ":core.payloads.objects",
         ":core.pool",
-        ":tasks",
+        ":tasks.registry",
+        ":tasks.runtime",
         "@py_deps//psycopg",
     ],
 )
@@ -4084,24 +5053,30 @@ py_library(
     deps = [
         ":api",
         ":api.ai_pause",
-        ":api.apply",
         ":api.board",
         ":api.board.visibility",
+        ":api.config_keys.boards",
+        ":api.config_keys.fleet",
+        ":api.config_keys.instance",
+        ":api.config_keys.mail",
+        ":api.db",
         ":api.embedding_settings",
-        ":api.health",
+        ":api.hosts",
         ":api.mail",
         ":api.mail.match",
         ":api.managed_boards",
+        ":api.pull_budget",
         ":api.pull_cadence",
         ":api.queue",
         ":api.telemetry",
+        ":api.user_settings",
         ":api.worker_lifecycle",
         ":api.worker_lifecycle.capabilities",
         ":core.derivations.embeddings",
         ":core.env",
         ":core.fetching.hosts",
         ":core.needs",
-        ":tasks",
+        ":tasks.registry",
     ],
 )
 
@@ -4387,549 +5362,865 @@ py_library(
     deps = [":core"],
 )
 
-# An import cycle, so one target: core.fetching.ats, core.fetching.ats.adp,
-# core.fetching.ats.apple, core.fetching.ats.ashby,
-# core.fetching.ats.brassring, core.fetching.ats.common,
-# core.fetching.ats.eightfold, core.fetching.ats.gem,
-# core.fetching.ats.goldman, core.fetching.ats.google,
-# core.fetching.ats.greenhouse, core.fetching.ats.ibm,
-# core.fetching.ats.icims, core.fetching.ats.lever, core.fetching.ats.oracle,
-# core.fetching.ats.phenom, core.fetching.ats.rippling,
-# core.fetching.ats.smartrecruiters, core.fetching.ats.ukg,
-# core.fetching.ats.workable, core.fetching.ats.workday.
 py_library(
     name = "core.fetching.ats",
-    srcs = [
-        "core/fetching/ats/__init__.py",
-        "core/fetching/ats/adp.py",
-        "core/fetching/ats/apple.py",
-        "core/fetching/ats/ashby.py",
-        "core/fetching/ats/brassring.py",
-        "core/fetching/ats/common.py",
-        "core/fetching/ats/eightfold.py",
-        "core/fetching/ats/gem.py",
-        "core/fetching/ats/goldman.py",
-        "core/fetching/ats/google.py",
-        "core/fetching/ats/greenhouse.py",
-        "core/fetching/ats/ibm.py",
-        "core/fetching/ats/icims.py",
-        "core/fetching/ats/lever.py",
-        "core/fetching/ats/oracle.py",
-        "core/fetching/ats/phenom.py",
-        "core/fetching/ats/rippling.py",
-        "core/fetching/ats/smartrecruiters.py",
-        "core/fetching/ats/ukg.py",
-        "core/fetching/ats/workable.py",
-        "core/fetching/ats/workday.py",
-    ],
+    srcs = ["core/fetching/ats/__init__.py"],
+    imports = ["."],
+    deps = [":core.fetching"],
+)
+
+py_library(
+    name = "core.fetching.ats.adp",
+    srcs = ["core/fetching/ats/adp.py"],
     imports = ["."],
     deps = [
-        ":core.fetching",
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
         ":core.fetching.client",
-        ":core.fetching.hosts",
+        "@py_deps//requests",
+    ],
+)
+
+py_library(
+    name = "core.fetching.ats.apple",
+    srcs = ["core/fetching/ats/apple.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
+)
+
+py_library(
+    name = "core.fetching.ats.ashby",
+    srcs = ["core/fetching/ats/ashby.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
+)
+
+py_library(
+    name = "core.fetching.ats.brassring",
+    srcs = ["core/fetching/ats/brassring.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
+)
+
+py_library(
+    name = "core.fetching.ats.common",
+    srcs = ["core/fetching/ats/common.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.client",
         "@py_deps//beautifulsoup4",
         "@py_deps//ftfy",
         "@py_deps//requests",
     ],
 )
 
-alias(
-    name = "core.fetching.ats.adp",
-    actual = ":core.fetching.ats",
-)
-
-alias(
-    name = "core.fetching.ats.apple",
-    actual = ":core.fetching.ats",
-)
-
-alias(
-    name = "core.fetching.ats.ashby",
-    actual = ":core.fetching.ats",
-)
-
-alias(
-    name = "core.fetching.ats.brassring",
-    actual = ":core.fetching.ats",
-)
-
-alias(
-    name = "core.fetching.ats.common",
-    actual = ":core.fetching.ats",
-)
-
-alias(
+py_library(
     name = "core.fetching.ats.eightfold",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/eightfold.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+        ":core.fetching.hosts",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.gem",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/gem.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.goldman",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/goldman.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.google",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/google.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.greenhouse",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/greenhouse.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.ibm",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/ibm.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.icims",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/icims.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.lever",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/lever.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
+    name = "core.fetching.ats.mail_domains",
+    srcs = ["core/fetching/ats/mail_domains.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.resolvers",
+    ],
+)
+
+py_library(
     name = "core.fetching.ats.oracle",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/oracle.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.phenom",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/phenom.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+        ":core.fetching.hosts",
+    ],
 )
 
-alias(
+py_library(
+    name = "core.fetching.ats.resolvers",
+    srcs = ["core/fetching/ats/resolvers.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.adp",
+        ":core.fetching.ats.apple",
+        ":core.fetching.ats.ashby",
+        ":core.fetching.ats.brassring",
+        ":core.fetching.ats.common",
+        ":core.fetching.ats.eightfold",
+        ":core.fetching.ats.gem",
+        ":core.fetching.ats.goldman",
+        ":core.fetching.ats.google",
+        ":core.fetching.ats.greenhouse",
+        ":core.fetching.ats.ibm",
+        ":core.fetching.ats.icims",
+        ":core.fetching.ats.lever",
+        ":core.fetching.ats.oracle",
+        ":core.fetching.ats.phenom",
+        ":core.fetching.ats.rippling",
+        ":core.fetching.ats.smartrecruiters",
+        ":core.fetching.ats.ukg",
+        ":core.fetching.ats.workable",
+        ":core.fetching.ats.workday",
+        ":core.fetching.hosts",
+    ],
+)
+
+py_library(
     name = "core.fetching.ats.rippling",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/rippling.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.smartrecruiters",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/smartrecruiters.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.ukg",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/ukg.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.workable",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/workable.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.ats.workday",
-    actual = ":core.fetching.ats",
+    srcs = ["core/fetching/ats/workday.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats",
+        ":core.fetching.ats.common",
+        ":core.fetching.client",
+        "@py_deps//requests",
+    ],
 )
 
-# An import cycle, so one target: core.fetching.boards,
-# core.fetching.boards.adp, core.fetching.boards.amazon,
-# core.fetching.boards.apple, core.fetching.boards.applicantpro,
-# core.fetching.boards.ashby, core.fetching.boards.avature,
-# core.fetching.boards.bamboohr, core.fetching.boards.brassring,
-# core.fetching.boards.breezy, core.fetching.boards.bytedance,
-# core.fetching.boards.careerplug, core.fetching.boards.clearcompany,
-# core.fetching.boards.comeet, core.fetching.boards.common,
-# core.fetching.boards.curately, core.fetching.boards.dates,
-# core.fetching.boards.dayforce, core.fetching.boards.dover,
-# core.fetching.boards.eightfold, core.fetching.boards.formats,
-# core.fetching.boards.freshteam, core.fetching.boards.gem,
-# core.fetching.boards.goldman, core.fetching.boards.google,
-# core.fetching.boards.greenhouse, core.fetching.boards.gusto,
-# core.fetching.boards.harri, core.fetching.boards.hirebridge,
-# core.fetching.boards.ibm, core.fetching.boards.icims,
-# core.fetching.boards.jazzhr, core.fetching.boards.jibe,
-# core.fetching.boards.jobscore, core.fetching.boards.jobvite,
-# core.fetching.boards.join, core.fetching.boards.lever,
-# core.fetching.boards.markdown, core.fetching.boards.oracle,
-# core.fetching.boards.pageup, core.fetching.boards.paycom,
-# core.fetching.boards.paycor, core.fetching.boards.paylocity,
-# core.fetching.boards.phenom, core.fetching.boards.pinpoint,
-# core.fetching.boards.recruitcrm, core.fetching.boards.recruitee,
-# core.fetching.boards.rippling, core.fetching.boards.smartrecruiters,
-# core.fetching.boards.successfactors, core.fetching.boards.talentlyft,
-# core.fetching.boards.taleo, core.fetching.boards.teamtailor,
-# core.fetching.boards.trinet, core.fetching.boards.ukg,
-# core.fetching.boards.workable, core.fetching.boards.workday,
-# core.fetching.boards.ycombinator, core.fetching.boards.zoho.
 py_library(
     name = "core.fetching.boards",
-    srcs = [
-        "core/fetching/boards/__init__.py",
-        "core/fetching/boards/adp.py",
-        "core/fetching/boards/amazon.py",
-        "core/fetching/boards/apple.py",
-        "core/fetching/boards/applicantpro.py",
-        "core/fetching/boards/ashby.py",
-        "core/fetching/boards/avature.py",
-        "core/fetching/boards/bamboohr.py",
-        "core/fetching/boards/brassring.py",
-        "core/fetching/boards/breezy.py",
-        "core/fetching/boards/bytedance.py",
-        "core/fetching/boards/careerplug.py",
-        "core/fetching/boards/clearcompany.py",
-        "core/fetching/boards/comeet.py",
-        "core/fetching/boards/common.py",
-        "core/fetching/boards/curately.py",
-        "core/fetching/boards/dates.py",
-        "core/fetching/boards/dayforce.py",
-        "core/fetching/boards/dover.py",
-        "core/fetching/boards/eightfold.py",
-        "core/fetching/boards/formats.py",
-        "core/fetching/boards/freshteam.py",
-        "core/fetching/boards/gem.py",
-        "core/fetching/boards/goldman.py",
-        "core/fetching/boards/google.py",
-        "core/fetching/boards/greenhouse.py",
-        "core/fetching/boards/gusto.py",
-        "core/fetching/boards/harri.py",
-        "core/fetching/boards/hirebridge.py",
-        "core/fetching/boards/ibm.py",
-        "core/fetching/boards/icims.py",
-        "core/fetching/boards/jazzhr.py",
-        "core/fetching/boards/jibe.py",
-        "core/fetching/boards/jobscore.py",
-        "core/fetching/boards/jobvite.py",
-        "core/fetching/boards/join.py",
-        "core/fetching/boards/lever.py",
-        "core/fetching/boards/markdown.py",
-        "core/fetching/boards/oracle.py",
-        "core/fetching/boards/pageup.py",
-        "core/fetching/boards/paycom.py",
-        "core/fetching/boards/paycor.py",
-        "core/fetching/boards/paylocity.py",
-        "core/fetching/boards/phenom.py",
-        "core/fetching/boards/pinpoint.py",
-        "core/fetching/boards/recruitcrm.py",
-        "core/fetching/boards/recruitee.py",
-        "core/fetching/boards/rippling.py",
-        "core/fetching/boards/smartrecruiters.py",
-        "core/fetching/boards/successfactors.py",
-        "core/fetching/boards/talentlyft.py",
-        "core/fetching/boards/taleo.py",
-        "core/fetching/boards/teamtailor.py",
-        "core/fetching/boards/trinet.py",
-        "core/fetching/boards/ukg.py",
-        "core/fetching/boards/workable.py",
-        "core/fetching/boards/workday.py",
-        "core/fetching/boards/ycombinator.py",
-        "core/fetching/boards/zoho.py",
+    srcs = ["core/fetching/boards/__init__.py"],
+    imports = ["."],
+    deps = [":core.fetching"],
+)
+
+py_library(
+    name = "core.fetching.boards.adp",
+    srcs = ["core/fetching/boards/adp.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.adp",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
     ],
+)
+
+py_library(
+    name = "core.fetching.boards.amazon",
+    srcs = ["core/fetching/boards/amazon.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.boards.dates",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.apple",
+    srcs = ["core/fetching/boards/apple.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.applicantpro",
+    srcs = ["core/fetching/boards/applicantpro.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.ashby",
+    srcs = ["core/fetching/boards/ashby.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.avature",
+    srcs = ["core/fetching/boards/avature.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+        "@py_deps//beautifulsoup4",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.bamboohr",
+    srcs = ["core/fetching/boards/bamboohr.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.brassring",
+    srcs = ["core/fetching/boards/brassring.py"],
     imports = ["."],
     deps = [
         ":core.env",
-        ":core.fetching",
-        ":core.fetching.ats",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.breezy",
+    srcs = ["core/fetching/boards/breezy.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.bytedance",
+    srcs = ["core/fetching/boards/bytedance.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.careerplug",
+    srcs = ["core/fetching/boards/careerplug.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+        "@py_deps//beautifulsoup4",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.clearcompany",
+    srcs = ["core/fetching/boards/clearcompany.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.comeet",
+    srcs = ["core/fetching/boards/comeet.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.common",
+    srcs = ["core/fetching/boards/common.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
         ":core.fetching.client",
-        ":core.fetching.hosts",
-        ":core.fetching.listings",
         ":core.fetching.posting",
         ":core.fetching.urls",
-        "@py_deps//beautifulsoup4",
         "@py_deps//ftfy",
         "@py_deps//requests",
     ],
 )
 
-alias(
-    name = "core.fetching.boards.adp",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.amazon",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.apple",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.applicantpro",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.ashby",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.avature",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.bamboohr",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.brassring",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.breezy",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.bytedance",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.careerplug",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.clearcompany",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.comeet",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.common",
-    actual = ":core.fetching.boards",
-)
-
-alias(
+py_library(
     name = "core.fetching.boards.curately",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/curately.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.dates",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/dates.py"],
+    imports = ["."],
+    deps = [":core.fetching.boards"],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.dayforce",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/dayforce.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.dover",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/dover.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.eightfold",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/eightfold.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.hosts",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.formats",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/formats.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.adp",
+        ":core.fetching.boards",
+        ":core.fetching.boards.adp",
+        ":core.fetching.boards.amazon",
+        ":core.fetching.boards.apple",
+        ":core.fetching.boards.applicantpro",
+        ":core.fetching.boards.ashby",
+        ":core.fetching.boards.avature",
+        ":core.fetching.boards.bamboohr",
+        ":core.fetching.boards.brassring",
+        ":core.fetching.boards.breezy",
+        ":core.fetching.boards.bytedance",
+        ":core.fetching.boards.careerplug",
+        ":core.fetching.boards.clearcompany",
+        ":core.fetching.boards.comeet",
+        ":core.fetching.boards.common",
+        ":core.fetching.boards.curately",
+        ":core.fetching.boards.dayforce",
+        ":core.fetching.boards.dover",
+        ":core.fetching.boards.eightfold",
+        ":core.fetching.boards.freshteam",
+        ":core.fetching.boards.gem",
+        ":core.fetching.boards.goldman",
+        ":core.fetching.boards.google",
+        ":core.fetching.boards.greenhouse",
+        ":core.fetching.boards.gusto",
+        ":core.fetching.boards.harri",
+        ":core.fetching.boards.hirebridge",
+        ":core.fetching.boards.ibm",
+        ":core.fetching.boards.icims",
+        ":core.fetching.boards.jazzhr",
+        ":core.fetching.boards.jibe",
+        ":core.fetching.boards.jobscore",
+        ":core.fetching.boards.jobvite",
+        ":core.fetching.boards.join",
+        ":core.fetching.boards.lever",
+        ":core.fetching.boards.markdown",
+        ":core.fetching.boards.oracle",
+        ":core.fetching.boards.pageup",
+        ":core.fetching.boards.paycom",
+        ":core.fetching.boards.paycor",
+        ":core.fetching.boards.paylocity",
+        ":core.fetching.boards.phenom",
+        ":core.fetching.boards.pinpoint",
+        ":core.fetching.boards.recruitcrm",
+        ":core.fetching.boards.recruitee",
+        ":core.fetching.boards.rippling",
+        ":core.fetching.boards.smartrecruiters",
+        ":core.fetching.boards.successfactors",
+        ":core.fetching.boards.talentlyft",
+        ":core.fetching.boards.taleo",
+        ":core.fetching.boards.teamtailor",
+        ":core.fetching.boards.trinet",
+        ":core.fetching.boards.ukg",
+        ":core.fetching.boards.workable",
+        ":core.fetching.boards.workday",
+        ":core.fetching.boards.ycombinator",
+        ":core.fetching.boards.zoho",
+        ":core.fetching.hosts",
+        ":core.fetching.listings",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.freshteam",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/freshteam.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.gem",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/gem.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.goldman",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/goldman.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.google",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/google.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.greenhouse",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/greenhouse.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.gusto",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/gusto.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+        "@py_deps//beautifulsoup4",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.harri",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/harri.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.hirebridge",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/hirebridge.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.ibm",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/ibm.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.icims",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/icims.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+        "@py_deps//beautifulsoup4",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.jazzhr",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/jazzhr.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.jibe",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/jibe.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.jobscore",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/jobscore.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.jobvite",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/jobvite.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.join",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/join.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.lever",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/lever.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.markdown",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/markdown.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.boards.dates",
+        ":core.fetching.posting",
+        "@py_deps//ftfy",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.oracle",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/oracle.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.pageup",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/pageup.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.paycom",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/paycom.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.paycor",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/paycor.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.paylocity",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/paylocity.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.phenom",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/phenom.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.phenom",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.hosts",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.pinpoint",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/pinpoint.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.recruitcrm",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/recruitcrm.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
-alias(
+py_library(
     name = "core.fetching.boards.recruitee",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.rippling",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.smartrecruiters",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.successfactors",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.talentlyft",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.taleo",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.teamtailor",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.trinet",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.ukg",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.workable",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.workday",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.ycombinator",
-    actual = ":core.fetching.boards",
-)
-
-alias(
-    name = "core.fetching.boards.zoho",
-    actual = ":core.fetching.boards",
+    srcs = ["core/fetching/boards/recruitee.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
 )
 
 py_library(
@@ -4950,11 +6241,153 @@ py_library(
     deps = [
         ":core.fetching",
         ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.boards.formats",
         ":core.fetching.boards.rendered",
         ":core.fetching.client",
         ":core.fetching.posting",
         "@py_deps//beautifulsoup4",
         "@py_deps//requests",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.rippling",
+    srcs = ["core/fetching/boards/rippling.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.smartrecruiters",
+    srcs = ["core/fetching/boards/smartrecruiters.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.successfactors",
+    srcs = ["core/fetching/boards/successfactors.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.talentlyft",
+    srcs = ["core/fetching/boards/talentlyft.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+        "@py_deps//beautifulsoup4",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.taleo",
+    srcs = ["core/fetching/boards/taleo.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.teamtailor",
+    srcs = ["core/fetching/boards/teamtailor.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.trinet",
+    srcs = ["core/fetching/boards/trinet.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+        "@py_deps//beautifulsoup4",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.ukg",
+    srcs = ["core/fetching/boards/ukg.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.workable",
+    srcs = ["core/fetching/boards/workable.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.workday",
+    srcs = ["core/fetching/boards/workday.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.boards.dates",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.ycombinator",
+    srcs = ["core/fetching/boards/ycombinator.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
+    ],
+)
+
+py_library(
+    name = "core.fetching.boards.zoho",
+    srcs = ["core/fetching/boards/zoho.py"],
+    imports = ["."],
+    deps = [
+        ":core.fetching.ats.common",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.posting",
     ],
 )
 
@@ -4976,7 +6409,7 @@ py_library(
     imports = ["."],
     deps = [
         ":core.fetching",
-        ":core.fetching.ats",
+        ":core.fetching.ats.resolvers",
         ":core.fetching.client",
         ":core.fetching.hosts",
         ":core.fetching.urls",
@@ -5031,6 +6464,7 @@ py_library(
         ":core.env",
         ":core.fetching",
         ":core.fetching.ats",
+        ":core.fetching.ats.resolvers",
         "@py_deps//ftfy",
         "@py_deps//selenium",
     ],
@@ -5043,6 +6477,7 @@ py_library(
     deps = [
         ":core.fetching",
         ":core.fetching.ats",
+        ":core.fetching.ats.resolvers",
     ],
 )
 
@@ -5136,7 +6571,7 @@ py_library(
     srcs = ["core/mail/prefilter.py"],
     imports = ["."],
     deps = [
-        ":core.fetching.ats",
+        ":core.fetching.ats.resolvers",
         ":core.mail",
     ],
 )
@@ -5519,497 +6954,816 @@ py_library(
     ],
 )
 
-# An import cycle, so one target: tasks, tasks.account_deletion,
-# tasks.application, tasks.application_forms, tasks.batch_policy,
-# tasks.batches, tasks.board, tasks.content, tasks.derivations,
-# tasks.derivations.compensation, tasks.derivations.locations,
-# tasks.derivations.posting_embeddings,
+py_library(
+    name = "tasks",
+    srcs = ["tasks/__init__.py"],
+    imports = ["."],
+)
+
+py_library(
+    name = "tasks.account_deletion",
+    srcs = ["tasks/account_deletion.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.accounts",
+        ":api.accounts.deletion",
+        ":api.db",
+        ":api.oauth",
+        ":core.payloads.objects",
+        ":tasks",
+        ":tasks.runtime",
+    ],
+)
+
+py_library(
+    name = "tasks.application",
+    srcs = ["tasks/application.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.apply",
+        ":api.apply.drafting",
+        ":api.apply.writes",
+        ":api.board",
+        ":api.board.visibility",
+        ":api.budget",
+        ":api.config_keys.applications",
+        ":api.db",
+        ":api.model_calls",
+        ":api.model_choice",
+        ":api.user_settings",
+        ":core",
+        ":core.batch",
+        ":core.catalog",
+        ":core.shapes",
+        ":core.store",
+        ":tasks",
+        ":tasks.application_forms",
+        ":tasks.batch_policy",
+        ":tasks.runtime",
+    ],
+)
+
+py_library(
+    name = "tasks.application_forms",
+    srcs = ["tasks/application_forms.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.hosts",
+        ":core.fetching",
+        ":core.fetching.forms",
+        ":core.fetching.hosts",
+        ":tasks",
+        ":tasks.runtime",
+    ],
+)
+
+py_library(
+    name = "tasks.batch_policy",
+    srcs = ["tasks/batch_policy.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.model_choice",
+        ":core",
+        ":core.batch_capabilities",
+        ":core.providers",
+        ":tasks",
+        ":tasks.runtime",
+    ],
+)
+
+py_library(
+    name = "tasks.batches",
+    srcs = ["tasks/batches.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.budget",
+        ":api.config_keys.health",
+        ":api.db",
+        ":core",
+        ":core.batch",
+        ":tasks",
+        ":tasks.runtime",
+    ],
+)
+
+py_library(
+    name = "tasks.board",
+    srcs = ["tasks/board.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.board",
+        ":api.board.criteria",
+        ":api.board.eligibility",
+        ":api.board.visibility",
+        ":api.config_keys.fetching",
+        ":api.db",
+        ":api.metrics",
+        ":api.verdict_equivalence",
+        ":core",
+        ":core.catalog",
+        ":core.verdict_reads",
+        ":tasks",
+        ":tasks.runtime",
+    ],
+)
+
+py_library(
+    name = "tasks.content",
+    srcs = ["tasks/content.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.verdicts",
+        ":api.config_keys.fetching",
+        ":api.db",
+        ":api.prompt_screens",
+        ":api.verification_candidates",
+        ":core",
+        ":core.catalog",
+        ":core.page_fetches",
+        ":core.payloads",
+        ":core.payloads.listings",
+        ":core.payloads.objects",
+        ":core.screening",
+        ":core.store",
+        ":core.verdict_reads",
+        ":tasks",
+        ":tasks.board",
+        ":tasks.runtime",
+    ],
+)
+
+py_library(
+    name = "tasks.derivations",
+    srcs = ["tasks/derivations/__init__.py"],
+    imports = ["."],
+    deps = [":tasks"],
+)
+
+py_library(
+    name = "tasks.derivations.compensation",
+    srcs = ["tasks/derivations/compensation.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.budget",
+        ":api.clearance_check",
+        ":api.compensation_candidates",
+        ":api.config_keys.catalog",
+        ":api.db",
+        ":core",
+        ":core.batch",
+        ":core.catalog",
+        ":core.derivations.compensation",
+        ":core.page_fetches",
+        ":core.shapes",
+        ":core.store",
+        ":core.verdict_reads",
+        ":tasks.derivations",
+        ":tasks.derivations.sweep",
+    ],
+)
+
+py_library(
+    name = "tasks.derivations.locations",
+    srcs = ["tasks/derivations/locations.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai_pause",
+        ":api.db",
+        ":api.locations",
+        ":api.user_settings",
+        ":core",
+        ":core.batch",
+        ":core.catalog",
+        ":core.shapes",
+        ":tasks.derivations",
+        ":tasks.derivations.sweep",
+        "@py_deps//pydantic",
+    ],
+)
+
+# An import cycle, so one target: tasks.derivations.posting_embeddings,
 # tasks.derivations.posting_embeddings.batches,
 # tasks.derivations.posting_embeddings.profiles,
 # tasks.derivations.posting_embeddings.servers,
 # tasks.derivations.posting_embeddings.storage,
-# tasks.derivations.posting_embeddings.texts, tasks.derivations.requirements,
-# tasks.derivations.sweep, tasks.digests, tasks.filtering,
-# tasks.filtering.execution, tasks.filtering.personal_runs, tasks.for_you,
-# tasks.health, tasks.ingest, tasks.latest_posting_checks,
-# tasks.ledger_rollup, tasks.mail, tasks.mail.classification,
-# tasks.mail.classification.dates, tasks.mail.classification.handler,
-# tasks.mail.classification.identity, tasks.mail.classification.spec,
-# tasks.mail.imap_sync, tasks.mail.matching, tasks.mail.matching.derived,
-# tasks.mail.matching.handler, tasks.mail.matching.sweep, tasks.mail.pointers,
-# tasks.mail.sync, tasks.managed_boards, tasks.page_text_judging,
-# tasks.payload_collection, tasks.payload_compression, tasks.rescrape,
-# tasks.resume_uploads, tasks.runtime, tasks.runtime.batching,
-# tasks.runtime.lifecycle, tasks.runtime.limits, tasks.taste,
-# tasks.tech_scope, tasks.uploads, tasks.verification,
-# tasks.verification.near_copies, tasks.verification.new_postings,
-# tasks.verification.questions, tasks.verification.reverification,
-# tasks.verification.selection, tasks.verify.
+# tasks.derivations.posting_embeddings.texts.
 py_library(
-    name = "tasks",
+    name = "tasks.derivations.posting_embeddings",
     srcs = [
-        "tasks/__init__.py",
-        "tasks/account_deletion.py",
-        "tasks/application.py",
-        "tasks/application_forms.py",
-        "tasks/batch_policy.py",
-        "tasks/batches.py",
-        "tasks/board.py",
-        "tasks/content.py",
-        "tasks/derivations/__init__.py",
-        "tasks/derivations/compensation.py",
-        "tasks/derivations/locations.py",
         "tasks/derivations/posting_embeddings/__init__.py",
         "tasks/derivations/posting_embeddings/batches.py",
         "tasks/derivations/posting_embeddings/profiles.py",
         "tasks/derivations/posting_embeddings/servers.py",
         "tasks/derivations/posting_embeddings/storage.py",
         "tasks/derivations/posting_embeddings/texts.py",
-        "tasks/derivations/requirements.py",
-        "tasks/derivations/sweep.py",
-        "tasks/digests.py",
-        "tasks/filtering/__init__.py",
-        "tasks/filtering/execution.py",
-        "tasks/filtering/personal_runs.py",
-        "tasks/for_you.py",
-        "tasks/health.py",
-        "tasks/ingest.py",
-        "tasks/latest_posting_checks.py",
-        "tasks/ledger_rollup.py",
-        "tasks/mail/__init__.py",
-        "tasks/mail/classification/__init__.py",
-        "tasks/mail/classification/dates.py",
-        "tasks/mail/classification/handler.py",
-        "tasks/mail/classification/identity.py",
-        "tasks/mail/classification/spec.py",
-        "tasks/mail/imap_sync.py",
-        "tasks/mail/matching/__init__.py",
-        "tasks/mail/matching/derived.py",
-        "tasks/mail/matching/handler.py",
-        "tasks/mail/matching/sweep.py",
-        "tasks/mail/pointers.py",
-        "tasks/mail/sync.py",
-        "tasks/managed_boards.py",
-        "tasks/page_text_judging.py",
-        "tasks/payload_collection.py",
-        "tasks/payload_compression.py",
-        "tasks/rescrape.py",
-        "tasks/resume_uploads.py",
-        "tasks/runtime/__init__.py",
-        "tasks/runtime/batching.py",
-        "tasks/runtime/lifecycle.py",
-        "tasks/runtime/limits.py",
-        "tasks/taste.py",
-        "tasks/tech_scope.py",
-        "tasks/uploads.py",
-        "tasks/verification/__init__.py",
-        "tasks/verification/near_copies.py",
-        "tasks/verification/new_postings.py",
-        "tasks/verification/questions.py",
-        "tasks/verification/reverification.py",
-        "tasks/verification/selection.py",
-        "tasks/verify.py",
     ],
     imports = ["."],
     deps = [
         ":api",
-        ":api.accounts",
-        ":api.accounts.deletion",
-        ":api.ai",
-        ":api.ai.batch_results",
-        ":api.ai.verdicts",
-        ":api.ai_pause",
-        ":api.apply",
-        ":api.apply.drafting",
-        ":api.apply.writes",
         ":api.board",
-        ":api.board.criteria",
-        ":api.board.eligibility",
-        ":api.board.person_state",
         ":api.board.visibility",
-        ":api.clearance_check",
-        ":api.compensation_candidates",
+        ":api.config_keys.embeddings",
+        ":api.db",
         ":api.embedding_settings",
-        ":api.events",
-        ":api.filter_runs",
-        ":api.for_you",
-        ":api.health",
-        ":api.instance",
-        ":api.ledger_rollup",
-        ":api.locations",
-        ":api.mail",
-        ":api.mail.current",
-        ":api.mail.events",
-        ":api.mail.gmail",
-        ":api.mail.imap",
-        ":api.mail.imap_accounts",
-        ":api.mail.match",
-        ":api.mail.match_decision",
-        ":api.mail.store",
-        ":api.managed_boards",
-        ":api.model_fallback",
-        ":api.oauth",
-        ":api.prompt_screens",
-        ":api.pull_cadence",
-        ":api.queue",
-        ":api.resumes.revisions",
-        ":api.resumes.text_versions",
-        ":api.run_configs",
-        ":api.task_admission",
-        ":api.task_config",
-        ":api.task_jobs",
+        ":api.model_calls",
         ":api.telemetry",
-        ":api.verdict_equivalence",
-        ":api.verification_candidates",
         ":core",
-        ":core.answers",
-        ":core.batch",
-        ":core.batch_capabilities",
-        ":core.catalog",
         ":core.derivations",
         ":core.derivations.company_text",
-        ":core.derivations.compensation",
         ":core.derivations.embeddings",
         ":core.derivations.llama_servers",
-        ":core.derivations.requirements",
-        ":core.derivations.skills",
         ":core.derivations.text_process",
-        ":core.env",
-        ":core.fallback",
-        ":core.fetching",
-        ":core.fetching.boards",
-        ":core.fetching.client",
-        ":core.fetching.forms",
-        ":core.fetching.hosts",
-        ":core.fetching.posting",
-        ":core.fetching.redirects",
-        ":core.filters",
-        ":core.identity",
-        ":core.latest_posting_checks",
-        ":core.mail.importer",
-        ":core.near_copy",
         ":core.page_fetches",
-        ":core.pay_screen",
-        ":core.payloads",
-        ":core.payloads.blob_parts",
-        ":core.payloads.collection",
-        ":core.payloads.compression",
-        ":core.payloads.listings",
         ":core.payloads.objects",
-        ":core.pool",
-        ":core.pricing",
-        ":core.providers",
-        ":core.routing",
-        ":core.screening",
-        ":core.shapes",
         ":core.store",
-        ":core.taste",
-        ":core.tech_scope",
-        ":core.verdict_reads",
-        "@py_deps//pydantic",
-        "@py_deps//pypdf",
+        ":tasks.derivations",
+        ":tasks.runtime",
         "@py_deps//requests",
     ],
 )
 
 alias(
-    name = "tasks.account_deletion",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.application",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.application_forms",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.batch_policy",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.batches",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.board",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.content",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.derivations",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.derivations.compensation",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.derivations.locations",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.derivations.posting_embeddings",
-    actual = ":tasks",
-)
-
-alias(
     name = "tasks.derivations.posting_embeddings.batches",
-    actual = ":tasks",
+    actual = ":tasks.derivations.posting_embeddings",
 )
 
 alias(
     name = "tasks.derivations.posting_embeddings.profiles",
-    actual = ":tasks",
+    actual = ":tasks.derivations.posting_embeddings",
 )
 
 alias(
     name = "tasks.derivations.posting_embeddings.servers",
-    actual = ":tasks",
+    actual = ":tasks.derivations.posting_embeddings",
 )
 
 alias(
     name = "tasks.derivations.posting_embeddings.storage",
-    actual = ":tasks",
+    actual = ":tasks.derivations.posting_embeddings",
 )
 
 alias(
     name = "tasks.derivations.posting_embeddings.texts",
-    actual = ":tasks",
+    actual = ":tasks.derivations.posting_embeddings",
 )
 
-alias(
+py_library(
     name = "tasks.derivations.requirements",
-    actual = ":tasks",
+    srcs = ["tasks/derivations/requirements.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.clearance_check",
+        ":api.db",
+        ":core",
+        ":core.batch",
+        ":core.derivations",
+        ":core.derivations.requirements",
+        ":core.derivations.skills",
+        ":core.page_fetches",
+        ":core.shapes",
+        ":core.store",
+        ":core.verdict_reads",
+        ":tasks.derivations",
+        ":tasks.derivations.sweep",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.derivations.sweep",
-    actual = ":tasks",
+    srcs = ["tasks/derivations/sweep.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.batch_results",
+        ":api.config",
+        ":api.db",
+        ":api.queue",
+        ":api.task_admission",
+        ":core.batch",
+        ":core.routing",
+        ":tasks",
+        ":tasks.derivations",
+        ":tasks.rescrape",
+        ":tasks.runtime",
+        "@py_deps//pydantic",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.digests",
-    actual = ":tasks",
+    srcs = ["tasks/digests.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.instance",
+        ":api.outbound_mail",
+        ":api.user_settings",
+        ":tasks",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.filtering",
-    actual = ":tasks",
+    srcs = ["tasks/filtering/__init__.py"],
+    imports = ["."],
+    deps = [":tasks"],
 )
 
-alias(
+py_library(
     name = "tasks.filtering.execution",
-    actual = ":tasks",
+    srcs = ["tasks/filtering/execution.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.batch_results",
+        ":api.ai.verdicts",
+        ":api.ai_pause",
+        ":api.budget",
+        ":api.config_keys.boards",
+        ":api.db",
+        ":api.model_calls",
+        ":api.model_choice",
+        ":api.model_fallback",
+        ":api.verdict_equivalence",
+        ":core",
+        ":core.answers",
+        ":core.batch",
+        ":core.fallback",
+        ":core.filters",
+        ":core.providers",
+        ":core.routing",
+        ":core.store",
+        ":tasks.filtering",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.filtering.personal_runs",
-    actual = ":tasks",
+    srcs = ["tasks/filtering/personal_runs.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.verdicts",
+        ":api.budget",
+        ":api.config_keys.boards",
+        ":api.config_keys.fleet",
+        ":api.db",
+        ":api.metrics",
+        ":api.model_calls",
+        ":api.model_choice",
+        ":api.prompt_screens",
+        ":api.run_configs",
+        ":api.task_jobs",
+        ":api.verdict_equivalence",
+        ":core",
+        ":core.pay_screen",
+        ":core.payloads.objects",
+        ":core.screening",
+        ":core.store",
+        ":core.verdict_reads",
+        ":tasks",
+        ":tasks.batch_policy",
+        ":tasks.board",
+        ":tasks.filtering",
+        ":tasks.filtering.execution",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.for_you",
-    actual = ":tasks",
+    srcs = ["tasks/for_you.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.boards",
+        ":api.for_you",
+        ":api.queue",
+        ":api.user_settings",
+        ":tasks",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.health",
-    actual = ":tasks",
+    srcs = ["tasks/health.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.health",
+        ":api.db",
+        ":api.health",
+        ":api.health.alerts",
+        ":api.health.detectors",
+        ":api.health.notifications",
+        ":api.identity",
+        ":api.metrics",
+        ":api.outbound_mail",
+        ":tasks",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.ingest",
-    actual = ":tasks",
+    srcs = ["tasks/ingest.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.verdicts",
+        ":api.ai_pause",
+        ":api.budget",
+        ":api.config_keys.catalog",
+        ":api.config_keys.fetching",
+        ":api.db",
+        ":api.filter_runs",
+        ":api.fleet",
+        ":api.hosts",
+        ":api.metrics",
+        ":api.pull_budget",
+        ":api.pull_cadence",
+        ":api.queue",
+        ":api.telemetry",
+        ":api.time_zone",
+        ":core",
+        ":core.catalog",
+        ":core.env",
+        ":core.fetching",
+        ":core.fetching.boards",
+        ":core.fetching.boards.common",
+        ":core.fetching.boards.formats",
+        ":core.fetching.client",
+        ":core.fetching.hosts",
+        ":core.fetching.posting",
+        ":core.fetching.redirects",
+        ":core.page_fetches",
+        ":core.payloads.objects",
+        ":tasks",
+        ":tasks.board",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.latest_posting_checks",
-    actual = ":tasks",
+    srcs = ["tasks/latest_posting_checks.py"],
+    imports = ["."],
+    deps = [
+        ":core",
+        ":core.latest_posting_checks",
+        ":tasks",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.ledger_rollup",
-    actual = ":tasks",
+    srcs = ["tasks/ledger_rollup.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ledger_rollup",
+        ":tasks",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.mail",
-    actual = ":tasks",
+    srcs = ["tasks/mail/__init__.py"],
+    imports = ["."],
+    deps = [":tasks"],
 )
 
-alias(
+py_library(
     name = "tasks.mail.classification",
-    actual = ":tasks",
+    srcs = ["tasks/mail/classification/__init__.py"],
+    imports = ["."],
+    deps = [":tasks.mail"],
 )
 
-alias(
+py_library(
     name = "tasks.mail.classification.dates",
-    actual = ":tasks",
+    srcs = ["tasks/mail/classification/dates.py"],
+    imports = ["."],
+    deps = [":tasks.mail.classification"],
 )
 
-alias(
+py_library(
     name = "tasks.mail.classification.handler",
-    actual = ":tasks",
+    srcs = ["tasks/mail/classification/handler.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai.batch_results",
+        ":api.db",
+        ":api.mail",
+        ":api.mail.events",
+        ":api.task_config",
+        ":core.batch",
+        ":core.shapes",
+        ":tasks.mail.classification",
+        ":tasks.mail.classification.dates",
+        ":tasks.mail.classification.identity",
+        ":tasks.mail.classification.spec",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.mail.classification.identity",
-    actual = ":tasks",
+    srcs = ["tasks/mail/classification/identity.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.mail",
+        ":api.mail.current",
+        ":api.mail.events",
+        ":core.identity",
+        ":tasks.mail.classification",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.mail.classification.spec",
-    actual = ":tasks",
+    srcs = ["tasks/mail/classification/spec.py"],
+    imports = ["."],
+    deps = [
+        ":tasks.mail.classification",
+        "@py_deps//pydantic",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.mail.imap_sync",
-    actual = ":tasks",
+    srcs = ["tasks/mail/imap_sync.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.mail",
+        ":api.db",
+        ":api.mail",
+        ":api.mail.imap",
+        ":api.mail.imap_accounts",
+        ":api.mail.store",
+        ":api.queue",
+        ":core.mail.importer",
+        ":tasks.mail",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.mail.matching",
-    actual = ":tasks",
+    srcs = ["tasks/mail/matching/__init__.py"],
+    imports = ["."],
+    deps = [":tasks.mail"],
 )
 
-alias(
+py_library(
     name = "tasks.mail.matching.derived",
-    actual = ":tasks",
+    srcs = ["tasks/mail/matching/derived.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.mail",
+        ":api.mail.current",
+        ":api.mail.match",
+        ":api.mail.match_decision",
+        ":tasks.mail.matching",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.mail.matching.handler",
-    actual = ":tasks",
+    srcs = ["tasks/mail/matching/handler.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.mail",
+        ":api.mail.match",
+        ":tasks.mail.matching",
+        ":tasks.mail.matching.derived",
+        ":tasks.mail.matching.sweep",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.mail.matching.sweep",
-    actual = ":tasks",
+    srcs = ["tasks/mail/matching/sweep.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.mail",
+        ":api.mail.current",
+        ":api.mail.match",
+        ":tasks.mail.matching",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.mail.pointers",
-    actual = ":tasks",
+    srcs = ["tasks/mail/pointers.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.mail",
+        ":api.mail.current",
+        ":api.mail.events",
+        ":tasks.mail",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.mail.sync",
-    actual = ":tasks",
+    srcs = ["tasks/mail/sync.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.mail",
+        ":api.db",
+        ":api.mail",
+        ":api.mail.gmail",
+        ":api.mail.store",
+        ":api.oauth",
+        ":api.queue",
+        ":core.mail.importer",
+        ":tasks.mail",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.managed_boards",
-    actual = ":tasks",
+    srcs = ["tasks/managed_boards.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.managed_boards",
+        ":api.model_calls",
+        ":api.model_choice",
+        ":api.run_configs",
+        ":api.verdict_equivalence",
+        ":core",
+        ":core.fallback",
+        ":core.filters",
+        ":core.page_fetches",
+        ":core.providers",
+        ":core.routing",
+        ":core.store",
+        ":tasks",
+        ":tasks.filtering.execution",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.page_text_judging",
-    actual = ":tasks",
+    srcs = ["tasks/page_text_judging.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":core",
+        ":core.page_fetches",
+        ":core.payloads.objects",
+        ":core.pool",
+        ":tasks",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.payload_collection",
-    actual = ":tasks",
+    srcs = ["tasks/payload_collection.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.instance",
+        ":api.metrics",
+        ":api.telemetry",
+        ":core.payloads.collection",
+        ":core.payloads.objects",
+        ":core.pool",
+        ":tasks",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.payload_compression",
-    actual = ":tasks",
+    srcs = ["tasks/payload_compression.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.instance",
+        ":api.metrics",
+        ":api.telemetry",
+        ":core.payloads.compression",
+        ":core.payloads.objects",
+        ":core.pool",
+        ":tasks",
+        ":tasks.runtime",
+    ],
 )
 
-alias(
+py_library(
+    name = "tasks.registry",
+    srcs = ["tasks/registry.py"],
+    imports = ["."],
+    deps = [
+        ":tasks",
+        ":tasks.account_deletion",
+        ":tasks.application",
+        ":tasks.batches",
+        ":tasks.board",
+        ":tasks.content",
+        ":tasks.derivations.compensation",
+        ":tasks.derivations.locations",
+        ":tasks.derivations.posting_embeddings",
+        ":tasks.derivations.requirements",
+        ":tasks.derivations.sweep",
+        ":tasks.digests",
+        ":tasks.filtering.personal_runs",
+        ":tasks.for_you",
+        ":tasks.health",
+        ":tasks.ingest",
+        ":tasks.latest_posting_checks",
+        ":tasks.ledger_rollup",
+        ":tasks.mail.classification.handler",
+        ":tasks.mail.imap_sync",
+        ":tasks.mail.matching.handler",
+        ":tasks.mail.pointers",
+        ":tasks.mail.sync",
+        ":tasks.managed_boards",
+        ":tasks.page_text_judging",
+        ":tasks.payload_collection",
+        ":tasks.payload_compression",
+        ":tasks.resume_uploads",
+        ":tasks.runtime",
+        ":tasks.taste",
+        ":tasks.tech_scope",
+        ":tasks.uploads",
+        ":tasks.verify",
+    ],
+)
+
+py_library(
     name = "tasks.rescrape",
-    actual = ":tasks",
+    srcs = ["tasks/rescrape.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":core.store",
+        ":tasks",
+    ],
 )
 
-alias(
+py_library(
     name = "tasks.resume_uploads",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.runtime",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.runtime.batching",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.runtime.lifecycle",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.runtime.limits",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.taste",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.tech_scope",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.uploads",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.verification",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.verification.near_copies",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.verification.new_postings",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.verification.questions",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.verification.reverification",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.verification.selection",
-    actual = ":tasks",
-)
-
-alias(
-    name = "tasks.verify",
-    actual = ":tasks",
+    srcs = ["tasks/resume_uploads.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.applications",
+        ":api.db",
+        ":api.resumes.revisions",
+        ":api.resumes.text_versions",
+        ":core.payloads.blob_parts",
+        ":tasks",
+        "@py_deps//pypdf",
+    ],
 )
 
 py_library(
@@ -6023,6 +7777,56 @@ py_library(
     ],
 )
 
+# An import cycle, so one target: tasks.runtime, tasks.runtime.batching,
+# tasks.runtime.lifecycle, tasks.runtime.limits.
+py_library(
+    name = "tasks.runtime",
+    srcs = [
+        "tasks/runtime/__init__.py",
+        "tasks/runtime/batching.py",
+        "tasks/runtime/lifecycle.py",
+        "tasks/runtime/limits.py",
+    ],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.batch_results",
+        ":api.ai_pause",
+        ":api.budget",
+        ":api.db",
+        ":api.events",
+        ":api.metrics",
+        ":api.model_calls",
+        ":api.model_fallback",
+        ":api.queue",
+        ":api.task_config",
+        ":core",
+        ":core.batch",
+        ":core.fallback",
+        ":core.payloads.objects",
+        ":core.pricing",
+        ":core.providers",
+        ":core.routing",
+        ":tasks",
+    ],
+)
+
+alias(
+    name = "tasks.runtime.batching",
+    actual = ":tasks.runtime",
+)
+
+alias(
+    name = "tasks.runtime.lifecycle",
+    actual = ":tasks.runtime",
+)
+
+alias(
+    name = "tasks.runtime.limits",
+    actual = ":tasks.runtime",
+)
+
 py_library(
     name = "tasks.runtime.payload_recovery",
     srcs = ["tasks/runtime/payload_recovery.py"],
@@ -6032,11 +7836,202 @@ py_library(
         ":api.ai",
         ":api.ai.batch_results",
         ":api.ai.request_snapshots",
-        ":api.apply",
+        ":api.db",
         ":api.events",
         ":api.task_jobs",
         ":core.payloads.objects",
         ":core.pool",
+        ":tasks.runtime",
+    ],
+)
+
+py_library(
+    name = "tasks.taste",
+    srcs = ["tasks/taste.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.boards",
+        ":api.embedding_settings",
+        ":api.queue",
+        ":api.user_settings",
+        ":core",
+        ":core.taste",
+        ":core.tech_scope",
         ":tasks",
+        ":tasks.runtime",
+    ],
+)
+
+py_library(
+    name = "tasks.tech_scope",
+    srcs = ["tasks/tech_scope.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.config_keys.boards",
+        ":api.embedding_settings",
+        ":core",
+        ":core.tech_scope",
+        ":tasks",
+        ":tasks.runtime",
+    ],
+)
+
+py_library(
+    name = "tasks.uploads",
+    srcs = ["tasks/uploads.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.verdicts",
+        ":api.budget",
+        ":api.db",
+        ":core",
+        ":core.answers",
+        ":core.catalog",
+        ":core.store",
+        ":tasks",
+        "@py_deps//pydantic",
+    ],
+)
+
+py_library(
+    name = "tasks.verification",
+    srcs = ["tasks/verification/__init__.py"],
+    imports = ["."],
+    deps = [":tasks"],
+)
+
+py_library(
+    name = "tasks.verification.near_copies",
+    srcs = ["tasks/verification/near_copies.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.db",
+        ":api.metrics",
+        ":core",
+        ":core.catalog",
+        ":core.near_copy",
+        ":core.store",
+        ":core.verdict_reads",
+        ":tasks.verification",
+        ":tasks.verification.selection",
+    ],
+)
+
+py_library(
+    name = "tasks.verification.new_postings",
+    srcs = ["tasks/verification/new_postings.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.batch_results",
+        ":api.ai.verdicts",
+        ":api.config_keys.boards",
+        ":api.db",
+        ":api.managed_boards",
+        ":api.model_calls",
+        ":api.verdict_equivalence",
+        ":core",
+        ":core.answers",
+        ":core.batch",
+        ":core.page_fetches",
+        ":core.shapes",
+        ":core.store",
+        ":tasks.runtime",
+        ":tasks.verification",
+        ":tasks.verification.near_copies",
+        ":tasks.verification.questions",
+        ":tasks.verification.selection",
+    ],
+)
+
+py_library(
+    name = "tasks.verification.questions",
+    srcs = ["tasks/verification/questions.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.managed_boards",
+        ":api.model_fallback",
+        ":api.task_config",
+        ":core",
+        ":core.answers",
+        ":core.batch",
+        ":core.filters",
+        ":core.routing",
+        ":core.shapes",
+        ":tasks.verification",
+    ],
+)
+
+py_library(
+    name = "tasks.verification.reverification",
+    srcs = ["tasks/verification/reverification.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai",
+        ":api.ai.batch_results",
+        ":api.ai.verdicts",
+        ":api.board.person_state",
+        ":api.config_keys.catalog",
+        ":api.config_keys.fleet",
+        ":api.db",
+        ":api.metrics",
+        ":api.model_calls",
+        ":api.task_config",
+        ":api.verdict_equivalence",
+        ":core",
+        ":core.answers",
+        ":core.batch",
+        ":core.catalog",
+        ":core.providers",
+        ":core.routing",
+        ":core.shapes",
+        ":core.store",
+        ":core.verdict_reads",
+        ":tasks.board",
+        ":tasks.runtime",
+        ":tasks.verification",
+        ":tasks.verification.questions",
+    ],
+)
+
+py_library(
+    name = "tasks.verification.selection",
+    srcs = ["tasks/verification/selection.py"],
+    imports = ["."],
+    deps = [
+        ":api",
+        ":api.ai_pause",
+        ":api.config_keys.catalog",
+        ":api.db",
+        ":api.verification_candidates",
+        ":core",
+        ":core.catalog",
+        ":core.store",
+        ":core.verdict_reads",
+        ":tasks.verification",
+    ],
+)
+
+py_library(
+    name = "tasks.verify",
+    srcs = ["tasks/verify.py"],
+    imports = ["."],
+    deps = [
+        ":core.routing",
+        ":core.shapes",
+        ":tasks",
+        ":tasks.verification.near_copies",
+        ":tasks.verification.new_postings",
+        ":tasks.verification.questions",
+        ":tasks.verification.reverification",
+        ":tasks.verification.selection",
     ],
 )

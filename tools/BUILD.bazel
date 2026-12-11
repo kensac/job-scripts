@@ -41,7 +41,7 @@ py_library(
     deps = [
         ":evaluation",
         "//src:api",
-        "//src:api.apply",
+        "//src:api.db",
         "//src:core.store",
         "@py_deps//pydantic",
     ],
@@ -54,8 +54,8 @@ py_library(
     deps = [
         ":evaluation",
         "//src:api",
-        "//src:api.apply",
         "//src:api.clearance_check",
+        "//src:api.db",
         "//src:core",
         "//src:core.answers",
         "//src:core.catalog",
@@ -100,6 +100,16 @@ py_library(
         "//src:core",
         "//src:core.batch",
         "//src:core.pricing",
+    ],
+)
+
+py_library(
+    name = "import_ceiling",
+    srcs = ["import_ceiling.py"],
+    imports = [".."],
+    deps = [
+        "@py_deps//grimp",
+        "@py_deps//import_linter",
     ],
 )
 
