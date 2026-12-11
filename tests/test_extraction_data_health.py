@@ -9,7 +9,9 @@ import pytest
 from api import db
 from tasks.derivations import compensation as comp
 from tasks.derivations import requirements
-from tests.factories import f as f
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_comp, make_ready_job, make_requirements
+from tests.factories.tasks import make_task
 
 
 @pytest.fixture(autouse=True)
@@ -36,18 +38,18 @@ def test_negative_experience_is_unknown_without_reordering_the_valid_bound(low, 
 
 @pytest.mark.asyncio
 async def test_existing_negative_years_are_reextracted_even_when_the_page_hash_matches(
-    f, monkeypatch, set_config
+    monkeypatch, set_config
 ):
     set_config("requirements_extraction_enabled", True)
     content = "This position requires five years of experience. " * 20
-    _, url = f.make_ready_job(content=content)
-    f.make_requirements(
+    _, url = make_ready_job(content=content)
+    make_requirements(
         url, yoe_min=-1, yoe_max=5, content_hash=hashlib.sha256(content.encode()).hexdigest()
     )
 
     async def answer(task_id, shape, specs):
         return [
-            f.make_batch_result(
+            make_batch_result(
                 task_id,
                 spec,
                 model="test-model",
@@ -58,7 +60,7 @@ async def test_existing_negative_years_are_reextracted_even_when_the_page_hash_m
         ], SimpleNamespace(model="test-model")
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", answer)
-    task_id = f.make_task("extract_requirements", status="running")
+    task_id = make_task("extract_requirements", status="running")
     await requirements.REQUIREMENTS.handle(task_id, {})
     row = db.query_one("SELECT yoe_min, yoe_max FROM job_requirements WHERE url = %s", (url,))
     assert row == {"yoe_min": 5, "yoe_max": None}
@@ -72,19 +74,17 @@ async def test_existing_negative_years_are_reextracted_even_when_the_page_hash_m
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", must_not_repeat)
     db.execute("UPDATE tasks SET status = 'done' WHERE status <> 'done'")
-    await requirements.REQUIREMENTS.handle(
-        f.make_task("extract_requirements", status="running"), {}
-    )
+    await requirements.REQUIREMENTS.handle(make_task("extract_requirements", status="running"), {})
 
 
 @pytest.mark.asyncio
-async def test_legacy_annual_compensation_is_repaired_from_the_cached_posting_once(f, monkeypatch):
-    _, url = f.make_ready_job(content="Salary is CAD 2000 per week. " * 20)
-    f.make_comp(url, comp_min=2000, comp_max=2000, comp_text="$2000/week")
+async def test_legacy_annual_compensation_is_repaired_from_the_cached_posting_once(monkeypatch):
+    _, url = make_ready_job(content="Salary is CAD 2000 per week. " * 20)
+    make_comp(url, comp_min=2000, comp_max=2000, comp_text="$2000/week")
 
     async def answer(task_id, shape, specs):
         return [
-            f.make_batch_result(
+            make_batch_result(
                 task_id,
                 spec,
                 model="test-model",
@@ -105,7 +105,7 @@ async def test_legacy_annual_compensation_is_repaired_from_the_cached_posting_on
         ], SimpleNamespace(model="test-model")
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", answer)
-    task_id = f.make_task("extract_comp", status="running")
+    task_id = make_task("extract_comp", status="running")
     await comp.PAY.handle(task_id, {})
     row = db.query_one(
         "SELECT comp_min, comp_max, comp_period, comp_currency FROM job_comp WHERE url = %s",
@@ -123,16 +123,16 @@ async def test_legacy_annual_compensation_is_repaired_from_the_cached_posting_on
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", must_not_repeat)
     db.execute("UPDATE tasks SET status = 'done' WHERE status <> 'done'")
-    await comp.PAY.handle(f.make_task("extract_comp", status="running"), {})
+    await comp.PAY.handle(make_task("extract_comp", status="running"), {})
 
 
 @pytest.mark.asyncio
-async def test_a_nonfinite_compensation_answer_does_not_mark_extraction_complete(f, monkeypatch):
-    _, url = f.make_ready_job()
+async def test_a_nonfinite_compensation_answer_does_not_mark_extraction_complete(monkeypatch):
+    _, url = make_ready_job()
 
     async def answer(task_id, shape, specs):
         return [
-            f.make_batch_result(
+            make_batch_result(
                 task_id,
                 spec,
                 model="test-model",
@@ -143,7 +143,7 @@ async def test_a_nonfinite_compensation_answer_does_not_mark_extraction_complete
         ], SimpleNamespace(model="test-model")
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", answer)
-    task_id = f.make_task("extract_comp", status="running")
+    task_id = make_task("extract_comp", status="running")
     await comp.PAY.handle(task_id, {})
     assert db.query_one("SELECT url FROM job_comp WHERE url = %s", (url,)) is None
     assert (

@@ -14,7 +14,7 @@ from core import catalog
 from core.fetching.posting import JobPosting
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 from tests.job_board_support import insert_job
 
 FORM = "https://jobs.ashbyhq.com/ivo-inc/b31e7195-37dd-4631-8648-422cecbb3f83/application"

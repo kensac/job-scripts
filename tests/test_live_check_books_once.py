@@ -17,7 +17,9 @@ from core.store import Page
 from tasks.filtering import execution as filter_execution
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.jobs import make_fetch
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user
 
 USAGE = {"prompt_tokens": 1000, "completion_tokens": 100, "total_tokens": 1100}
 
@@ -70,10 +72,10 @@ def test_an_admin_recheck_is_one_call_and_spend_counts_it_once(
 
 
 @pytest.mark.asyncio
-async def test_a_live_filter_check_is_one_call(f, monkeypatch):
-    payer, purpose = Payer(user_id=f.make_user()), "filter"
+async def test_a_live_filter_check_is_one_call(monkeypatch):
+    payer, purpose = Payer(user_id=make_user()), "filter"
     url = "https://once.test/filter"
-    fetch = f.make_fetch(url, content="a posting body " * 30)
+    fetch = make_fetch(url, content="a posting body " * 30)
 
     async def parse(cfg, instructions, input_text, response_model):
         return response_model(should_filter=False), USAGE
@@ -92,7 +94,7 @@ async def test_a_live_filter_check_is_one_call(f, monkeypatch):
         complete=lambda: None,
     )
     await filter_execution.execute_live(
-        f.make_task("run_filter_chunk"),
+        make_task("run_filter_chunk"),
         model_choice.AIConfig("openai", "key", "owner", "gpt-5-nano"),
         filter_execution.FilterSnapshot("once", "prompt", "keep", "once-hash"),
         [{"url": url, "company": "C", "title": "T"}],

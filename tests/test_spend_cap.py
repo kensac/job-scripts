@@ -23,7 +23,7 @@ from tasks.runtime.batching import _per_call, _projected
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 pytestmark = pytest.mark.usefixtures("openai_key")
 
@@ -105,19 +105,19 @@ class TestTheCapAtTheSpend:
         assert "$1.50" in str(exc.value)
         assert "weekly_spend_cap_usd" in str(exc.value)
 
-    def test_a_persons_work_on_the_shared_key_counts(self, set_config, f):
+    def test_a_persons_work_on_the_shared_key_counts(self, set_config):
         """The instance pays for it, so the one cap holds it; a person's group
         budget is a separate, finer limit."""
         set_config("weekly_spend_cap_usd", 1)
-        _spend("2", user_id=f.make_user(), key_source="owner")
+        _spend("2", user_id=make_user(), key_source="owner")
         with pytest.raises(cap.SpendCapReached):
             cap.check_spend_cap()
 
-    def test_a_persons_own_key_does_not_count(self, set_config, f):
+    def test_a_persons_own_key_does_not_count(self, set_config):
         """Their bill, not the instance's: counting it would let one person's
         own spending stop everyone's work on the shared key."""
         set_config("weekly_spend_cap_usd", 1)
-        _spend("9999", user_id=f.make_user(), key_source="byo")
+        _spend("9999", user_id=make_user(), key_source="byo")
         cap.check_spend_cap()
 
     def test_last_weeks_spend_does_not_count(self, set_config):
@@ -175,9 +175,7 @@ class TestTheCapCountsWhatIsAboutToBeSpent:
 
 class TestEveryPaidRequestMeetsTheCap:
     @pytest.mark.asyncio
-    async def test_a_batch_on_any_payer_is_refused_before_it_is_sent(
-        self, set_config, monkeypatch, f
-    ):
+    async def test_a_batch_on_any_payer_is_refused_before_it_is_sent(self, set_config, monkeypatch):
         """Managed boards and a person's filter run go through
         submit_or_collect without a shape; they spend the instance's money
         too. After submission is too late: the provider bills the batch."""
@@ -202,7 +200,7 @@ class TestEveryPaidRequestMeetsTheCap:
                 "",
                 100,
                 lambda *_args: None,
-                payer=Payer(user_id=f.make_user()),
+                payer=Payer(user_id=make_user()),
             )
 
     def test_a_shapeless_submission_is_priced_on_its_prompts(self):
@@ -272,8 +270,8 @@ class TestFilterWorkIsBookedOnce:
             "SELECT * FROM model_calls WHERE user_id IS NULL AND purpose = %s", (purpose,)
         )
 
-    def test_work_charged_to_a_user_is_not_charged_to_the_fleet_as_well(self, f):
-        self._fire("filter", payer=Payer(user_id=f.make_user()))
+    def test_work_charged_to_a_user_is_not_charged_to_the_fleet_as_well(self):
+        self._fire("filter", payer=Payer(user_id=make_user()))
         assert self._fleet_rows("filter") == []
 
     def test_fleet_work_still_books_against_the_fleet(self):
@@ -282,8 +280,8 @@ class TestFilterWorkIsBookedOnce:
         self._fire("comp")
         assert len(self._fleet_rows("comp")) == 1
 
-    def test_the_batch_row_records_who_pays(self, f):
-        user = f.make_user()
+    def test_the_batch_row_records_who_pays(self):
+        user = make_user()
         self._fire("filter", payer=Payer(user_id=user))
         row = db.query_one(
             "SELECT payer, payer_id FROM ai_batches WHERE provider_batch_id = 'b-usage'"

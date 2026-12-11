@@ -14,7 +14,9 @@ from core.reason_taxonomy import GROUPS
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.users import make_filter, make_user
+from tests.factories.verdicts import make_verdict
 
 # Reasons chosen against the real taxonomy, not invented:
 #   two groups at once, and evidence-missing
@@ -28,12 +30,12 @@ NEITHER = "the moon is made of cheese"
 _urls = iter(f"https://jobs.test/fi-{n}" for n in range(1, 10_000))
 
 
-def _reject(f, prompt_hash: str, reason: str) -> str:
+def _reject(prompt_hash: str, reason: str) -> str:
     """A rejected custom verdict on a job of its own. Returns the url so a
     caller can assert on distinct-job counts."""
     url = next(_urls)
-    f.make_job(url=url)
-    f.make_verdict(url, "custom", "rejected", prompt_hash=prompt_hash, reason=reason)
+    make_job(url=url)
+    make_verdict(url, "custom", "rejected", prompt_hash=prompt_hash, reason=reason)
     return url
 
 
@@ -64,12 +66,12 @@ def test_the_admin_views_refuse_a_regular_user(client, user_headers, path, param
     assert client.get(path, params=params, headers=user_headers).status_code == 403
 
 
-def test_a_reason_in_two_groups_is_still_one_decision(client, admin_headers, f):
+def test_a_reason_in_two_groups_is_still_one_decision(client, admin_headers):
     """The documented invariant: a reason can land in several groups, so the
     evidence-missing total is carried per hash rather than summed from the
     groups. Summing would count this rejection twice."""
-    filt = f.make_filter(f.make_user())
-    _reject(f, filt["prompt_hash"], BOTH)
+    filt = make_filter(make_user())
+    _reject(filt["prompt_hash"], BOTH)
 
     body = client.get(
         "/v1/admin/filter-insights/rejection-reasons",
@@ -89,9 +91,9 @@ def test_a_reason_in_two_groups_is_still_one_decision(client, admin_headers, f):
     assert body["overlapping_groups"] is True
 
 
-def test_a_reason_matching_no_group_lands_in_ungrouped(client, admin_headers, f):
-    filt = f.make_filter(f.make_user())
-    _reject(f, filt["prompt_hash"], NEITHER)
+def test_a_reason_matching_no_group_lands_in_ungrouped(client, admin_headers):
+    filt = make_filter(make_user())
+    _reject(filt["prompt_hash"], NEITHER)
 
     row = _version(
         client.get(
@@ -109,12 +111,12 @@ def test_a_reason_matching_no_group_lands_in_ungrouped(client, admin_headers, f)
     assert row["totals"]["evidence_missing_decisions"] == 0
 
 
-def test_sufficient_tracks_min_decisions_and_the_threshold_ships_with_it(client, admin_headers, f):
+def test_sufficient_tracks_min_decisions_and_the_threshold_ships_with_it(client, admin_headers):
     """A share is only worth rendering when one decision cannot swing it much.
     The caller gets the threshold back so the UI draws the same line."""
-    filt = f.make_filter(f.make_user())
+    filt = make_filter(make_user())
     for _ in range(3):
-        _reject(f, filt["prompt_hash"], SENIORITY)
+        _reject(filt["prompt_hash"], SENIORITY)
 
     def ask(min_decisions: int) -> dict:
         return _version(
@@ -137,11 +139,11 @@ def test_sufficient_tracks_min_decisions_and_the_threshold_ships_with_it(client,
     assert default["min_decisions"] == 50
 
 
-def test_an_unowned_prompt_hash_says_unknown_rather_than_guessing(client, admin_headers, f):
+def test_an_unowned_prompt_hash_says_unknown_rather_than_guessing(client, admin_headers):
     """Editing a prompt orphans every verdict the old one produced. The payload
     is required to say so rather than attribute them to whoever holds the
     current text."""
-    _reject(f, "0" * 64, SENIORITY)
+    _reject("0" * 64, SENIORITY)
 
     row = _version(
         client.get(
@@ -159,10 +161,10 @@ def test_an_unowned_prompt_hash_says_unknown_rather_than_guessing(client, admin_
     assert row["owner"]["enabled"] is None
 
 
-def test_phrasings_drills_into_a_group_and_into_ungrouped(client, admin_headers, f):
-    filt = f.make_filter(f.make_user())
-    _reject(f, filt["prompt_hash"], SENIORITY)
-    _reject(f, filt["prompt_hash"], NEITHER)
+def test_phrasings_drills_into_a_group_and_into_ungrouped(client, admin_headers):
+    filt = make_filter(make_user())
+    _reject(filt["prompt_hash"], SENIORITY)
+    _reject(filt["prompt_hash"], NEITHER)
 
     def ask(group: str) -> dict:
         return client.get(

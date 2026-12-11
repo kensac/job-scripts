@@ -11,7 +11,8 @@ import datetime
 
 from api import db
 from api.mail import match as mail_match
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.users import make_user
 
 
 def _application(user_id: int, *, company=None, title=None, job_id=None, applied_at=None) -> int:
@@ -26,12 +27,12 @@ def _application(user_id: int, *, company=None, title=None, job_id=None, applied
     return row["id"]
 
 
-def test_exact_link_beats_everything(f):
+def test_exact_link_beats_everything():
     """ATS mail links back to the posting, and core.fetching.ats reduces both sides to
     the same canonical form - so this tier agrees by construction rather than
     by a parallel spelling."""
-    uid = f.make_user()
-    job_id = f.make_job(url="https://job-boards.greenhouse.io/acme/jobs/4041")
+    uid = make_user()
+    job_id = make_job(url="https://job-boards.greenhouse.io/acme/jobs/4041")
     app = _application(uid, company="Acme", title="Engineer", job_id=job_id)
     match = mail_match.match_message(
         uid,
@@ -44,21 +45,21 @@ def test_exact_link_beats_everything(f):
     assert match.confidence == "high"
 
 
-def test_company_name_variants_agree(f):
+def test_company_name_variants_agree():
     """'Stripe' and 'Stripe, Inc.' are the same employer. Exact equality would
     treat them as different - the weakness that makes the reposted-role count
     an undercount elsewhere in this codebase."""
-    uid = f.make_user()
+    uid = make_user()
     app = _application(uid, company="Stripe, Inc.", title="Backend Engineer")
     match = mail_match.match_message(uid, body="", company="Stripe", title=None)
     assert match.application_id == app
     assert match.method == mail_match.ATS_COMPANY
 
 
-def test_two_applications_at_one_company_is_not_guessed(f):
+def test_two_applications_at_one_company_is_not_guessed():
     """The case a human or a model should settle. Guessing produces a
     confident wrong answer that nothing downstream can question."""
-    uid = f.make_user()
+    uid = make_user()
     _application(uid, company="Acme", title="Backend Engineer")
     _application(uid, company="Acme", title="Frontend Engineer")
     match = mail_match.match_message(uid, body="", company="Acme", title=None)
@@ -66,8 +67,8 @@ def test_two_applications_at_one_company_is_not_guessed(f):
     assert match.method == mail_match.UNMATCHED
 
 
-def test_title_disambiguates_where_company_alone_cannot(f):
-    uid = f.make_user()
+def test_title_disambiguates_where_company_alone_cannot():
+    uid = make_user()
     _application(uid, company="Acme", title="Backend Engineer")
     wanted = _application(uid, company="Acme", title="Frontend Engineer")
     match = mail_match.match_message(uid, body="", company="Acme", title="Frontend Engineer")
@@ -75,29 +76,29 @@ def test_title_disambiguates_where_company_alone_cannot(f):
     assert match.method == mail_match.COMPANY_TITLE
 
 
-def test_no_candidate_is_a_recorded_outcome_not_a_gap(f):
+def test_no_candidate_is_a_recorded_outcome_not_a_gap():
     """UNMATCHED with a NULL application_id means "we looked and found
     nothing", which differs from never having looked - and is what lets a
     later re-run improve on it."""
-    uid = f.make_user()
+    uid = make_user()
     match = mail_match.match_message(uid, body="", company="Nobody", title=None)
     assert match.application_id is None
     assert match.method == mail_match.UNMATCHED
     assert match.rationale
 
 
-def test_an_application_with_no_job_still_matches(f):
+def test_an_application_with_no_job_still_matches():
     """The 2022 Outlook case. The posting was never in the catalog and never
     will be, and the application is still real."""
-    uid = f.make_user()
+    uid = make_user()
     app = _application(uid, company="OldCo", title="Intern", job_id=None)
     match = mail_match.match_message(uid, body="", company="OldCo", title=None)
     assert match.application_id == app
 
 
-def test_a_message_predating_the_application_does_not_match(f):
+def test_a_message_predating_the_application_does_not_match():
     """Mail sent before you applied is not about that application."""
-    uid = f.make_user()
+    uid = make_user()
     _application(
         uid,
         company="Acme",
@@ -114,12 +115,12 @@ def test_a_message_predating_the_application_does_not_match(f):
     assert match.application_id is None
 
 
-def test_matches_are_append_only(f):
+def test_matches_are_append_only():
     """Matching re-runs as new board rows appear, so a message unmatchable in
     March can match in September. A column on the message would destroy that;
     the newest row wins, as with the verdict log."""
-    uid = f.make_user()
-    f.make_job(url="https://x.test/m1")
+    uid = make_user()
+    make_job(url="https://x.test/m1")
     row = db.query_one(
         "INSERT INTO email_messages (user_id, provider_message_id, source) "
         "VALUES (%s, %s, %s) RETURNING id",
@@ -143,7 +144,7 @@ def test_matches_are_append_only(f):
     assert n is not None and n["c"] == 2
 
 
-def test_canonical_urls_ignores_non_ats_links(f):
+def test_canonical_urls_ignores_non_ats_links():
     """A signature link or a tracking pixel must not become a match."""
     found = mail_match.canonical_urls(
         "see https://example.com/blog and https://job-boards.greenhouse.io/acme/jobs/7"
@@ -152,12 +153,12 @@ def test_canonical_urls_ignores_non_ats_links(f):
     assert not any("example.com" in u for u in found)
 
 
-def test_an_internship_rejection_does_not_attach_to_a_full_time_application(f):
+def test_an_internship_rejection_does_not_attach_to_a_full_time_application():
     """The company tier matched on employer alone and never consulted the role
     it already had, so an internship rejection attached itself to a full-time
     application whenever that was the only one on file - a Data Science
     internship onto "Software Development Engineer I"."""
-    uid = f.make_user()
+    uid = make_user()
     _application(
         uid,
         company="Acme",
@@ -175,10 +176,10 @@ def test_an_internship_rejection_does_not_attach_to_a_full_time_application(f):
     assert match.method == mail_match.UNMATCHED
 
 
-def test_the_veto_is_silent_when_either_title_is_missing(f):
+def test_the_veto_is_silent_when_either_title_is_missing():
     """A veto, not a requirement. 330 of this tier's matches have no title on
     one side, and those were never the problem."""
-    uid = f.make_user()
+    uid = make_user()
     app = _application(
         uid,
         company="Acme",
@@ -195,10 +196,10 @@ def test_the_veto_is_silent_when_either_title_is_missing(f):
     assert match.application_id == app
 
 
-def test_two_internships_still_match_each_other(f):
+def test_two_internships_still_match_each_other():
     """It tests a categorical contradiction, not similarity. Both sides being
     internships is agreement, however differently they are worded."""
-    uid = f.make_user()
+    uid = make_user()
     app = _application(
         uid,
         company="Acme",

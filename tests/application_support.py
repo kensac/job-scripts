@@ -13,6 +13,8 @@ import pytest
 
 from api import model_choice
 from tasks import application as drafts
+from tests.factories.jobs import make_ready_job
+from tests.factories.users import make_board_row
 
 
 @pytest.fixture(autouse=True)
@@ -148,10 +150,10 @@ WORKABLE = json.dumps(
 )
 
 
-def board_job_for(f, user_id: int, url: str) -> int:
+def board_job_for(user_id: int, url: str) -> int:
     """A ready posting at `url` saved on the person's board."""
-    job_id, _ = f.make_ready_job(url=url, company="Anthropic", title="Engineer")
-    f.make_board_row(user_id, job_id)
+    job_id, _ = make_ready_job(url=url, company="Anthropic", title="Engineer")
+    make_board_row(user_id, job_id)
     return job_id
 
 

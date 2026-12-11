@@ -8,7 +8,6 @@ from core.providers import registry
 from core.routing import resolve
 from tasks.mail.classification import handler as mail_classify
 from tasks.registry import HANDLERS
-from tests.factories import f as f
 from tests.mail_classify_support import store_one_message
 
 # Probed against the live APIs. Each model REJECTS the other's cheapest value,
@@ -105,7 +104,7 @@ def test_the_budget_prices_the_cap_the_handler_applies(set_config):
 
 
 @pytest.mark.asyncio
-async def test_the_cap_is_clamped_not_trusted(set_config, monkeypatch, f):
+async def test_the_cap_is_clamped_not_trusted(set_config, monkeypatch):
     """An enqueuer asking for the whole mailbox would build a spec list far
     larger than a wave can carry, and that failure arrives as memory pressure
     on a worker rather than as a rejected parameter."""
@@ -116,7 +115,7 @@ async def test_the_cap_is_clamped_not_trusted(set_config, monkeypatch, f):
         return [], resolve(shape)
 
     for i in range(3):
-        store_one_message(f, mid=f"<cap{i}@x>")
+        store_one_message(mid=f"<cap{i}@x>")
     monkeypatch.setattr(mail_classify, "run_batched", fake)
     monkeypatch.setattr(mail_classify, "set_progress", lambda *a, **k: None)
     set_config("mail_classify_per_cycle", 2)

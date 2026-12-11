@@ -17,7 +17,7 @@ from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
 from tests.config_support import write_config
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 from tests.payload_store_support import MemoryObjects
 from tests.resume_support import seed_text_resume
 

@@ -12,8 +12,10 @@ from api.health.boards import _detect_boards
 from core import catalog
 from core.fetching.boards import formats
 from tasks import ingest
-from tests.factories import f as f
-from tests.factories import pull_every
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source, pull_every
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user
 
 
 def _pull(source: str, status: str, age_hours: float, error: str | None = None, **counts) -> None:
@@ -56,9 +58,9 @@ def test_the_wait_doubles_from_the_interval_up_to_the_cap():
     assert queue.pull_wait_hours(168, 1) == 168
 
 
-def test_a_failed_pull_counts_toward_the_interval_and_a_run_backs_off(f):
+def test_a_failed_pull_counts_toward_the_interval_and_a_run_backs_off():
     for name in ("failed_once", "failed_twice", "waited_enough", "healthy", "given_up"):
-        f.make_source(name)
+        make_source(name)
         _interval(name, 24)
     # One failure 30 hours ago: a daily board's wait is its interval, so due.
     _pull("waited_enough", "failed", 30)
@@ -79,8 +81,8 @@ def test_a_failed_pull_counts_toward_the_interval_and_a_run_backs_off(f):
     assert _scheduled() == {"waited_enough", "healthy", "given_up"}
 
 
-def test_a_pull_that_never_asked_the_board_is_not_a_failure(f):
-    f.make_source("was_off")
+def test_a_pull_that_never_asked_the_board_is_not_a_failure():
+    make_source("was_off")
     for h in range(1, 10):
         _pull("was_off", "failed", h / 10, error=queue.INACTIVE_SOURCE_ERROR)
     assert queue.failure_runs(["was_off"]) == {}
@@ -96,8 +98,8 @@ def _failing_fetch(monkeypatch):
     monkeypatch.setattr(formats, "fetch_listings", fetch_listings)
 
 
-def _ingest(f, source: str) -> None:
-    task = f.make_task("ingest_source", {"source": source}, status="running")
+def _ingest(source: str) -> None:
+    task = make_task("ingest_source", {"source": source}, status="running")
     with pytest.raises(requests.HTTPError):
         asyncio.run(ingest.handle_ingest_source(task, {"source": source}))
 
@@ -106,26 +108,26 @@ def _active(source: str) -> bool:
     return db.query_one("SELECT active FROM sources WHERE name = %s", (source,))["active"]
 
 
-def test_the_failure_that_reaches_the_give_up_count_switches_the_board_off(f, monkeypatch):
+def test_the_failure_that_reaches_the_give_up_count_switches_the_board_off(monkeypatch):
     _failing_fetch(monkeypatch)
-    f.make_source("dead")
-    f.make_source("flaky")
+    make_source("dead")
+    make_source("flaky")
     for h in range(7, 0, -1):
         _pull("dead", "failed", h, error="404")
         _pull("flaky", "failed", h, error="404")
     _pull("flaky", "done", 0.5, fetched=4)
 
-    _ingest(f, "dead")
-    _ingest(f, "flaky")
+    _ingest("dead")
+    _ingest("flaky")
 
     assert not _active("dead"), "the eighth failure in a row switches it off"
     assert _active("flaky"), "a success ended its run, so this is its first failure"
 
 
-def test_a_switched_off_board_is_listed_until_it_is_switched_back_on(f):
-    f.make_source("dead", active=False)
-    f.make_source("failing")
-    f.make_source("off_by_hand", active=False)
+def test_a_switched_off_board_is_listed_until_it_is_switched_back_on():
+    make_source("dead", active=False)
+    make_source("failing")
+    make_source("off_by_hand", active=False)
     for h in range(8, 0, -1):
         _pull("dead", "failed", h, error="404 Client Error")
     for h in (3, 2, 1):
@@ -144,16 +146,16 @@ def test_a_switched_off_board_is_listed_until_it_is_switched_back_on(f):
     assert ("ingest_failing", "dead") in kinds
 
 
-def test_a_board_that_never_listed_anything_is_surfaced_once_for_the_set(f):
+def test_a_board_that_never_listed_anything_is_surfaced_once_for_the_set():
     for name in ("empty_a", "empty_b", "has_jobs", "new_board", "once_listed"):
-        f.make_source(name)
+        make_source(name)
     db.execute(
         "UPDATE sources SET created_at = now() - interval '30 days' WHERE name <> 'new_board'"
     )
     for name in ("empty_a", "empty_b", "has_jobs", "new_board", "once_listed"):
         _pull(name, "done", 2, fetched=0, kept=0)
         _pull(name, "done", 50, fetched=0, kept=0)
-    f.make_job(source="has_jobs")
+    make_job(source="has_jobs")
     db.execute(
         "INSERT INTO listings (url, source, pattern_id, kept) "
         "VALUES ('https://jobs.test/x', 'once_listed', %s, false)",
@@ -165,13 +167,13 @@ def test_a_board_that_never_listed_anything_is_surfaced_once_for_the_set(f):
     assert found[0]["detail"]["sources"] == ["empty_a", "empty_b"]
 
 
-def test_a_board_that_reaches_nobody_is_surfaced(f):
+def test_a_board_that_reaches_nobody_is_surfaced():
     for name in ("held", "bundled", "managed", "nobody", "switched_off", "just_added"):
-        f.make_source(name, active=name != "switched_off")
+        make_source(name, active=name != "switched_off")
     db.execute(
         "UPDATE sources SET created_at = now() - interval '2 days' WHERE name <> 'just_added'"
     )
-    user = f.make_user()
+    user = make_user()
     source_selection.change(user, ["held"], [])
     source_selection.save_group("g", ["bundled"], None, True)
     source_selection.join_group(user, "g", only=False)

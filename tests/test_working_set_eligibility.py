@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from api import db
 from core.store import AI_ELIGIBLE_JOB
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
+from tests.factories.users import make_board_row, make_user
 
 # The predicate before phase 2b's cutover, kept as the reference.
 OLD_AI_ELIGIBLE = AI_ELIGIBLE_JOB.replace(
@@ -19,15 +21,15 @@ def _eligible(predicate: str) -> set[int]:
     return {row["id"] for row in rows}
 
 
-def test_working_set_and_person_rows_each_carry_an_unsubscribed_posting(f):
+def test_working_set_and_person_rows_each_carry_an_unsubscribed_posting():
     assert OLD_AI_ELIGIBLE != AI_ELIGIBLE_JOB, "the reference must differ from the cutover"
-    source = f.make_source()
-    uid = f.make_user()
-    picked = f.make_job(source=source)
-    acted = f.make_job(source=source)
-    neither = f.make_job(source=source)
+    source = make_source()
+    uid = make_user()
+    picked = make_job(source=source)
+    acted = make_job(source=source)
+    neither = make_job(source=source)
     db.execute("INSERT INTO user_job_working_set (user_id, job_id) VALUES (%s, %s)", (uid, picked))
-    f.make_board_row(uid, acted)
+    make_board_row(uid, acted)
 
     assert _eligible(AI_ELIGIBLE_JOB) == {picked, acted}
     assert neither not in _eligible(AI_ELIGIBLE_JOB)

@@ -9,17 +9,18 @@ from core.store import add_ai_result
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
+from tests.factories.users import user_id_for_subject
 
 
-def _sources(f):
+def _sources():
     for name, url in (
         ("gh_stripe", "https://boards-api.greenhouse.io/v1/boards/stripe/jobs"),
         ("ashby_ramp", "https://api.ashbyhq.com/posting-api/job-board/ramp"),
         ("fulltime", "https://raw.githubusercontent.com/x/y/dev/.github/scripts/listings.json"),
     ):
-        f.make_source(name)
+        make_source(name)
         db.execute("UPDATE sources SET listings_url = %s WHERE name = %s", (url, name))
     db.execute("UPDATE sources SET company = 'Stripe' WHERE name = 'gh_stripe'")
     db.execute("UPDATE sources SET company = 'Ramp' WHERE name = 'ashby_ramp'")
@@ -29,8 +30,8 @@ def _sources(f):
     )
 
 
-def test_a_person_sees_format_employer_and_bundle_on_every_board(client, user_headers, f):
-    _sources(f)
+def test_a_person_sees_format_employer_and_bundle_on_every_board(client, user_headers):
+    _sources()
     rows = {s["name"]: s for s in client.get("/v1/sources", headers=user_headers).json()["sources"]}
     assert (rows["gh_stripe"]["kind"], rows["gh_stripe"]["company"]) == ("greenhouse", "Stripe")
     assert rows["gh_stripe"]["groups"] == ["top_tech"]
@@ -39,19 +40,19 @@ def test_a_person_sees_format_employer_and_bundle_on_every_board(client, user_he
     assert rows["ashby_ramp"]["kind"] == "ashby"
 
 
-def test_a_large_list_travels_compressed(client, user_headers, f):
+def test_a_large_list_travels_compressed(client, user_headers):
     for _ in range(20):
-        f.make_source()
+        make_source()
     listed = client.get("/v1/sources", headers={**user_headers, "Accept-Encoding": "gzip"})
     assert listed.headers["content-encoding"] == "gzip"
     assert len(listed.json()["sources"]) >= 20
 
 
-def test_a_subscription_changes_by_delta_not_by_replacing_the_whole_set(client, user_headers, f):
+def test_a_subscription_changes_by_delta_not_by_replacing_the_whole_set(client, user_headers):
     """One toggle used to PUT every enabled name; with 389 boards two toggles
     in flight overwrote each other. A delta touches only what it names, and
     a bundle can be left as well as joined."""
-    _sources(f)
+    _sources()
     r = client.patch(
         "/v1/user/sources", json={"add": ["gh_stripe", "fulltime"]}, headers=user_headers
     )
@@ -84,8 +85,8 @@ def test_a_subscription_changes_by_delta_not_by_replacing_the_whole_set(client, 
     assert sorted(s["name"] for s in enabled if s["enabled"]) == ["ashby_ramp", "fulltime"]
 
 
-def test_admin_rows_carry_bundle_membership(client, admin_headers, f):
-    _sources(f)
+def test_admin_rows_carry_bundle_membership(client, admin_headers):
+    _sources()
     rows = {
         s["name"]: s["groups"]
         for s in client.get("/v1/admin/sources", headers=admin_headers).json()["sources"]
@@ -98,12 +99,12 @@ def test_admin_rows_carry_bundle_membership(client, admin_headers, f):
 
 
 def test_the_queue_cuts_to_one_board_and_the_requests_badge_counts_everything(
-    client, admin_headers, user_headers, f
+    client, admin_headers, user_headers
 ):
-    _sources(f)
+    _sources()
     for name in ("gh_stripe", "gh_stripe", "fulltime"):
-        f.make_task("ingest_source", {"source": name}, status="done")
-    f.make_task("verify_new", {}, status="done")
+        make_task("ingest_source", {"source": name}, status="done")
+    make_task("verify_new", {}, status="done")
     rows = client.get(
         "/v1/admin/tasks", params={"source": "gh_stripe"}, headers=admin_headers
     ).json()["rows"]
@@ -142,11 +143,11 @@ def test_a_batch_drill_down_is_paged(client, admin_headers):
     assert {r["url"] for r in first["rows"]}.isdisjoint({r["url"] for r in last["rows"]})
 
 
-def test_a_board_switched_off_under_a_subscriber_still_saves(client, user_headers, f):
+def test_a_board_switched_off_under_a_subscriber_still_saves(client, user_headers):
     """Eight feeds went inactive on 2026-09-05 while subscribed; the page's
     next save named them and was refused whole. Held stays held, leaving is
     always allowed, and only a NEW subscription needs the board on."""
-    _sources(f)
+    _sources()
     client.patch("/v1/user/sources", json={"add": ["gh_stripe", "fulltime"]}, headers=user_headers)
     db.execute("UPDATE sources SET active = false WHERE name = 'fulltime'")
     # The whole-set write the page falls back to, naming the off board it holds.

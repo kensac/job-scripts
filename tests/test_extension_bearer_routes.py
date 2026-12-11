@@ -18,7 +18,7 @@ from pathlib import Path
 
 from api.accounts import access_tokens
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTENSION = ROOT / "extension"
@@ -110,8 +110,8 @@ def test_the_extension_routes_are_found():
     assert len(routes) >= 10
 
 
-def test_every_route_the_extension_calls_takes_a_personal_access_token(client, f):
-    user_id = f.make_user(sub="extension-person", email="e@example.test", groups=[])
+def test_every_route_the_extension_calls_takes_a_personal_access_token(client):
+    user_id = make_user(sub="extension-person", email="e@example.test", groups=[])
     _, token = access_tokens.mint(user_id, "Extension in Chrome")
     bearer = {"Authorization": f"Bearer {token}", "Origin": "chrome-extension://abcdef"}
 

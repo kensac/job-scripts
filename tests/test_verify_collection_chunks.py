@@ -21,8 +21,11 @@ from tasks.runtime import batching
 from tasks.verification import new_postings
 from tests.config_support import write_config
 from tests.database_reset import reset_to_empty
-from tests.factories import f as f
-from tests.factories import make_batch_result
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
+from tests.factories.verdicts import make_verdict
 from tests.round_trips import counting
 from tests.verification_support import published_board_for_source
 from tests.verification_support import submitted as submitted
@@ -50,18 +53,18 @@ def _answer(spec, *, closed: bool) -> str:
     )
 
 
-async def _posted(f, submitted, n: int, name: str):
+async def _posted(submitted, n: int, name: str):
     """`n` postings a board admits, swept: their board, urls, specs by url
     and the model the sweep asked."""
     # Their pages are alike, and near-copy reuse would ask about one.
     write_config("verify_near_copy_reuse", False)
-    source = f.make_source(name)
-    board = published_board_for_source(f, source)
+    source = make_source(name)
+    board = published_board_for_source(source)
     urls = [
-        f.make_ready_job(source=source, closed="", clearance="", title=f"Engineer {i}")[1]
+        make_ready_job(source=source, closed="", clearance="", title=f"Engineer {i}")[1]
         for i in range(n)
     ]
-    sweep = f.make_task("verify_new", {}, status="running")
+    sweep = make_task("verify_new", {}, status="running")
     await verify.handle_verify_new(sweep, {})
     specs = {spec.custom_id: spec for spec in submitted}
     assert set(specs) == set(urls)
@@ -77,10 +80,10 @@ def _collecting(monkeypatch, results, model) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["chunked", "per_result"])
-async def test_a_chunk_writes_what_each_result_would(f, submitted, monkeypatch, mode):
-    board, urls, specs, model = await _posted(f, submitted, 5, "chunk-src")
+async def test_a_chunk_writes_what_each_result_would(submitted, monkeypatch, mode):
+    board, urls, specs, model = await _posted(submitted, 5, "chunk-src")
 
-    task = f.make_task("verify_new", {"batch_ids": ["b1", "b2"]})
+    task = make_task("verify_new", {"batch_ids": ["b1", "b2"]})
     a, b, c, d, e = urls
     results = [
         make_batch_result(
@@ -120,7 +123,7 @@ async def test_a_chunk_writes_what_each_result_would(f, submitted, monkeypatch, 
         ),
     ]
     # Settled after submission: closed stands, only clearance is written.
-    f.make_verdict(e, "closed", "passed")
+    make_verdict(e, "closed", "passed")
 
     _collecting(monkeypatch, results, model)
     monkeypatch.setattr(batching, "COLLECT_CHUNK", 4)
@@ -173,7 +176,7 @@ async def test_a_chunk_writes_what_each_result_would(f, submitted, monkeypatch, 
     assert (progress["done"], progress["label"]) == (3, "verified")
 
 
-async def _round_trips(f, submitted, monkeypatch, submitting, n: int) -> int:
+async def _round_trips(submitted, monkeypatch, submitting, n: int) -> int:
     # The sweep submits through the fixture's fake; the last run collected
     # through another.
     monkeypatch.setattr(new_postings, "run_batched", submitting)
@@ -181,8 +184,8 @@ async def _round_trips(f, submitted, monkeypatch, submitting, n: int) -> int:
     # The reset takes the `submitted` fixture's setting with it.
     write_config("verification_reachability_gate_enabled", True)
     submitted.clear()
-    _, urls, specs, model = await _posted(f, submitted, n, f"timed-{n}")
-    task = f.make_task("verify_new", {"batch_ids": ["timed"]})
+    _, urls, specs, model = await _posted(submitted, n, f"timed-{n}")
+    task = make_task("verify_new", {"batch_ids": ["timed"]})
     results = [
         make_batch_result(
             task,
@@ -202,10 +205,10 @@ async def _round_trips(f, submitted, monkeypatch, submitting, n: int) -> int:
 
 
 @pytest.mark.asyncio
-async def test_round_trips_do_not_grow_with_the_results_in_a_chunk(f, submitted, monkeypatch):
+async def test_round_trips_do_not_grow_with_the_results_in_a_chunk(submitted, monkeypatch):
     """Sixteen more results in the chunk cost no more round trips."""
     submitting = new_postings.run_batched
-    small = await _round_trips(f, submitted, monkeypatch, submitting, 4)
-    large = await _round_trips(f, submitted, monkeypatch, submitting, 20)
+    small = await _round_trips(submitted, monkeypatch, submitting, 4)
+    large = await _round_trips(submitted, monkeypatch, submitting, 20)
     # Per result this was ~13 round trips: 16 more results would be ~208 more.
     assert large == small, (small, large)

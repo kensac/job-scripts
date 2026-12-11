@@ -7,7 +7,7 @@ from api import crypto, db
 from api.routers.users_routes.model_catalog import NEEDS_OWN_KEY, NOT_ON_ALLOWLIST
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 
 def _by_provider(body: dict) -> dict[str, dict[str, dict]]:

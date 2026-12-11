@@ -12,7 +12,7 @@ from api.routers.saved_views import ViewCreate, ViewPatch, create_view, patch_vi
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 
 def test_views_are_per_page_ordered_with_one_default(client, user_headers, other_user_headers):

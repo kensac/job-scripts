@@ -4,8 +4,8 @@ from api import db
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_comp, make_job
+from tests.factories.users import user_id_for_subject
 
 
 def _catalog(client, headers, **params):
@@ -15,9 +15,9 @@ def _catalog(client, headers, **params):
     return response.json()
 
 
-def test_catalog_lists_unchecked_postings_under_typed_filters(client, admin_headers, f):
-    ramp = f.make_job(company="Ramp", source="ashby_ramp")
-    other = f.make_job(company="Stripe", source="gh_stripe", active=False)
+def test_catalog_lists_unchecked_postings_under_typed_filters(client, admin_headers):
+    ramp = make_job(company="Ramp", source="ashby_ramp")
+    other = make_job(company="Stripe", source="gh_stripe", active=False)
     db.execute("UPDATE jobs SET locations = %s WHERE id = %s", (["New York, NY"], ramp))
 
     body = _catalog(client, admin_headers)
@@ -40,13 +40,13 @@ def test_catalog_lists_unchecked_postings_under_typed_filters(client, admin_head
     assert [row["job_id"] for row in body["nodes"]] == [other]
 
 
-def test_catalog_joins_pay_only_for_a_pay_filter(client, admin_headers, f):
+def test_catalog_joins_pay_only_for_a_pay_filter(client, admin_headers):
     """The read joins job_comp only when a filter names pay; a pay filter
     still narrows the rows and the total to postings with that pay."""
-    paid = f.make_job(company="Paid")
-    f.make_job(company="Unpaid")
+    paid = make_job(company="Paid")
+    make_job(company="Unpaid")
     url = db.query_one("SELECT url FROM jobs WHERE id = %s", (paid,))["url"]
-    f.make_comp(url, comp_min=150000, comp_currency="USD")
+    make_comp(url, comp_min=150000, comp_currency="USD")
 
     rules = [{"field": "comp_currency", "operator": "equals", "value": "usd"}]
     body = _catalog(client, admin_headers, column_filters=json.dumps(rules), with_total="true")
@@ -67,9 +67,9 @@ def test_catalog_refuses_a_persons_own_fields(client, admin_headers):
     assert response.json()["detail"]["code"] == "INVALID_COLUMN_FILTER"
 
 
-def test_catalog_reports_and_filters_one_persons_board(client, admin_headers, user_headers, f):
+def test_catalog_reports_and_filters_one_persons_board(client, admin_headers, user_headers):
     uid = user_id_for_subject("test-user")
-    shown, hidden = f.make_job(), f.make_job()
+    shown, hidden = make_job(), make_job()
     db.execute("INSERT INTO board_visible (user_id, job_id) VALUES (%s, %s)", (uid, shown))
 
     body = _catalog(client, admin_headers, board_user=uid, on_board="true")
@@ -91,9 +91,9 @@ def test_catalog_reports_and_filters_one_persons_board(client, admin_headers, us
     assert "board" in [consumer["kind"] for consumer in path.json()["consumers"]]
 
 
-def test_catalog_reads_every_order_a_cursor_at_a_time(client, admin_headers, f):
+def test_catalog_reads_every_order_a_cursor_at_a_time(client, admin_headers):
     """Each sort walks every posting once, NULLs last, whichever way it runs."""
-    made = [f.make_job(company=name) for name in ("Beta", "Alpha", "Gamma", "Delta")]
+    made = [make_job(company=name) for name in ("Beta", "Alpha", "Gamma", "Delta")]
     db.execute("UPDATE jobs SET date_posted = NULL WHERE id = %s", (made[1],))
     db.execute("UPDATE jobs SET date_posted = now() - interval '2 days' WHERE id = %s", (made[0],))
     db.execute(

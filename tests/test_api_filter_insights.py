@@ -5,7 +5,7 @@ from core.reason_taxonomy import GROUP_KEYS
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
+from tests.factories.users import make_user
 from tests.filter_insights_support import get_phrasings, get_rejection_reasons, reject_with_reason
 
 
@@ -73,9 +73,9 @@ def test_counts_are_decisions_and_distinct_jobs_differ(client, admin_headers):
     assert row["totals"]["distinct_jobs_rejected"] == 1
 
 
-def test_owner_states_resolved_shared_and_unknown(client, admin_headers, f):
-    one = f.make_user(email="one@example.test")
-    two = f.make_user(email="two@example.test")
+def test_owner_states_resolved_shared_and_unknown(client, admin_headers):
+    one = make_user(email="one@example.test")
+    two = make_user(email="two@example.test")
     for user_id, name, phash, enabled in (
         (one, "solo", "hash_solo", True),
         (one, "shared", "hash_shared", False),
@@ -184,11 +184,11 @@ def test_prompt_hash_filter_composes_with_the_reason_group(client, admin_headers
     assert resp.json()["total"] == 1, "both predicates must apply, not either"
 
 
-def test_one_user_with_two_identical_filters_is_not_two_owners(client, admin_headers, f):
+def test_one_user_with_two_identical_filters_is_not_two_owners(client, admin_headers):
     """Counting user_filters rows instead of people reported a prompt as shared
     between two users when it belongs to one who wrote it twice. That is a
     claim about who to go and talk to, so it has to be right."""
-    owner = f.make_user(email="solo@example.test")
+    owner = make_user(email="solo@example.test")
     for name in ("default", "general"):
         db.execute(
             "INSERT INTO user_filters (user_id, name, prompt, prompt_hash, enabled) "
@@ -205,12 +205,12 @@ def test_one_user_with_two_identical_filters_is_not_two_owners(client, admin_hea
     assert [x["name"] for x in row["owner"]["filters"]] == ["default", "general"]
 
 
-def test_enabled_says_whether_this_prompt_can_still_reject_anything(client, admin_headers, f):
+def test_enabled_says_whether_this_prompt_can_still_reject_anything(client, admin_headers):
     """`resolved` does not answer it: a disabled filter is still a current row,
     so a retired prompt resolves to its owner exactly like a live one. A page
     ranking by misfire rate would otherwise lead with a filter that cannot
     fire."""
-    user = f.make_user()
+    user = make_user()
     db.execute(
         "INSERT INTO user_filters (user_id, name, prompt, prompt_hash, enabled) "
         "VALUES (%s, %s, %s, %s, %s)",

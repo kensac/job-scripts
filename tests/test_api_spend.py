@@ -16,8 +16,7 @@ from core import pricing
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import paid_answer
+from tests.factories.answers import paid_answer
 
 NANO = "gpt-5-nano"
 
@@ -48,7 +47,7 @@ def _fleet_call(purpose: str, model: str | None, prompt: int, completion: int) -
 
 
 @pytest.fixture
-def spend_rows(f):
+def spend_rows():
     """Three calls with hand-checkable costs:
     sync   1M in / 1M out          -> 0.45
     batch  1M in / 1M out          -> 0.225  (half price)

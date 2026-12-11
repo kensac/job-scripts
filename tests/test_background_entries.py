@@ -4,7 +4,7 @@ from api.apply import background
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 ENTRY = {
     "kind": "project",

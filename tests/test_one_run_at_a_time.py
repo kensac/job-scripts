@@ -10,7 +10,8 @@ from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
 
 
 @pytest.fixture(autouse=True)
@@ -84,12 +85,12 @@ def test_another_persons_run_does_not_block_mine(
     assert client.post(f"/v1/user/filters/{fid}/run", headers=user_headers).status_code == 200
 
 
-def test_an_admin_pull_already_queued_is_reported_not_queued_again(client, admin_headers, f):
+def test_an_admin_pull_already_queued_is_reported_not_queued_again(client, admin_headers):
     """A pull of a board whose task is still queued would wait behind it and
     pull the same listings; the request says which boards were skipped, and
     is refused whole only when every board named is in flight."""
-    f.make_source("a")
-    f.make_source("b")
+    make_source("a")
+    make_source("b")
     first = client.post("/v1/admin/ingest", json={"sources": ["a"]}, headers=admin_headers)
     assert first.status_code == 200, first.text
     a_task = first.json()["tasks"][0]["task_id"]
@@ -113,8 +114,8 @@ def test_an_admin_pull_already_queued_is_reported_not_queued_again(client, admin
     )
 
 
-def test_a_reparse_already_queued_is_refused(client, admin_headers, f):
-    job_id = f.make_job()
+def test_a_reparse_already_queued_is_refused(client, admin_headers):
+    job_id = make_job()
     r = client.post(f"/v1/admin/jobs/{job_id}/reparse", headers=admin_headers)
     assert r.status_code == 200, r.text
     again = client.post(f"/v1/admin/jobs/{job_id}/reparse", headers=admin_headers)
@@ -142,8 +143,8 @@ def test_repeated_uploads_share_extraction_and_admin_admission(
     assert refused.json()["detail"]["task_id"] == rows[0]["id"]
 
 
-def test_repeated_sources_are_one_manual_admission(client, admin_headers, f):
-    f.make_source("single")
+def test_repeated_sources_are_one_manual_admission(client, admin_headers):
+    make_source("single")
     response = client.post(
         "/v1/admin/ingest", json={"sources": ["single", "single"]}, headers=admin_headers
     )
@@ -152,11 +153,11 @@ def test_repeated_sources_are_one_manual_admission(client, admin_headers, f):
     assert len(db.query("SELECT id FROM tasks WHERE kind = 'ingest_source'")) == 1
 
 
-def test_concurrent_reparses_check_conflicts_under_the_job_lock(client, admin_headers, f):
+def test_concurrent_reparses_check_conflicts_under_the_job_lock(client, admin_headers):
     import time
     from concurrent.futures import ThreadPoolExecutor
 
-    job_id = f.make_job()
+    job_id = make_job()
     with ThreadPoolExecutor(max_workers=2) as workers:
         with db.transaction():
             db.query_one("SELECT id FROM jobs WHERE id = %s FOR UPDATE", (job_id,))

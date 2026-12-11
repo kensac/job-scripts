@@ -10,7 +10,9 @@ from api.health.fleet import _detect_fleet
 from api.health.queue import _detect_queue
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
 
 
 def _worker(name: str, *, idle: bool, seen_minutes_ago: float = 0.5) -> None:
@@ -103,15 +105,15 @@ def test_ingest_pending_past_two_cycles_is_a_backlog_and_within_one_is_not(set_c
     assert _queue_alerts() == set()
 
 
-def test_the_queue_summary_says_what_waits_who_works_and_how_fast(client, admin_headers, f):
-    f.make_source("acme")
+def test_the_queue_summary_says_what_waits_who_works_and_how_fast(client, admin_headers):
+    make_source("acme")
     _pending("ingest_source", 40, {"source": "acme"})
     _pending("ingest_source", 5, {"source": "acme"})
     _pending("verify_new", 1)
-    running = f.make_task("ingest_source", {"source": "acme"}, status="running")
+    running = make_task("ingest_source", {"source": "acme"}, status="running")
     db.execute("UPDATE tasks SET worker = 'host-a', started_at = now() WHERE id = %s", (running,))
     for status, secs in (("done", 30), ("done", 90), ("failed", 10)):
-        tid = f.make_task("ingest_source", {"source": "acme"}, status=status)
+        tid = make_task("ingest_source", {"source": "acme"}, status=status)
         db.execute(
             "UPDATE tasks SET worker = 'host-b', started_at = now() - make_interval(secs => %s), "
             "finished_at = now() WHERE id = %s",
@@ -147,25 +149,25 @@ def test_the_queue_summary_says_what_waits_who_works_and_how_fast(client, admin_
     )
 
 
-def test_the_ingest_summary_reads_the_counts_each_pull_left_behind(client, admin_headers, f):
-    f.make_source("board")
-    f.make_source("mirror")
+def test_the_ingest_summary_reads_the_counts_each_pull_left_behind(client, admin_headers):
+    make_source("board")
+    make_source("mirror")
     db.execute("INSERT INTO source_groups (name, members) VALUES ('b', ARRAY['board'])")
     for name, progress in (
         ("board", {"fetched": 400, "kept": 40, "cached": 12, "fetch_failed": 3, "gone": 1}),
         ("board", {"fetched": 410, "kept": 42, "cached": 2, "fetch_failed": 0, "gone": 0}),
         ("mirror", {"fetched": 2900, "kept": 2900, "cached": 0, "fetch_failed": 0, "gone": 0}),
     ):
-        tid = f.make_task("ingest_source", {"source": name}, status="done")
+        tid = make_task("ingest_source", {"source": name}, status="done")
         db.execute(
             "UPDATE tasks SET finished_at = now(), progress = %s WHERE id = %s",
             (db.jsonb({"done": 0, "total": 0, "label": name, **progress}), tid),
         )
     # A failed pull counts as a pull and leaves no counts.
-    tid = f.make_task("ingest_source", {"source": "board"}, status="failed")
+    tid = make_task("ingest_source", {"source": "board"}, status="failed")
     db.execute("UPDATE tasks SET finished_at = now() WHERE id = %s", (tid,))
-    f.make_job(source="board", url="https://board.test/1")
-    f.make_job(source="board", url="https://board.test/2")
+    make_job(source="board", url="https://board.test/1")
+    make_job(source="board", url="https://board.test/2")
 
     body = client.get("/v1/admin/ingest", params={"hours": 24}, headers=admin_headers).json()
     rows = {r["name"]: r for r in body["rows"]}

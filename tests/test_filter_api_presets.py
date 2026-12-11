@@ -5,8 +5,9 @@ from core.filters import build_custom_instructions, compute_filter_hash, compute
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_ready_job
+from tests.factories.users import user_id_for_subject
+from tests.factories.verdicts import make_verdict
 
 
 def test_presets_list_returns_seeded_presets(client, admin_headers, user_headers):
@@ -86,18 +87,18 @@ def _preset(name: str, prompt: str) -> int:
     return row["id"]
 
 
-def test_preset_coverage_says_what_it_would_show_before_spending_anything(client, user_headers, f):
+def test_preset_coverage_says_what_it_would_show_before_spending_anything(client, user_headers):
     """A preset's cached verdicts are reusable across users because
     prompt_hash is computed from the prompt and on_ambiguous alone. Nothing
     user-specific. That is what lets someone with no API key see a real board
     on day one instead of 7,397 undifferentiated postings."""
     preset_id = _preset("cached", "backend roles only")
     phash = compute_prompt_hash(build_custom_instructions("backend roles only", "keep"))
-    _, shown = f.make_ready_job(source="s")
-    _, hidden = f.make_ready_job(source="s")
-    f.make_ready_job(source="s")  # eligible, never judged by this preset
-    f.make_verdict(shown, "custom", "passed", prompt_hash=phash)
-    f.make_verdict(hidden, "custom", "rejected", prompt_hash=phash)
+    _, shown = make_ready_job(source="s")
+    _, hidden = make_ready_job(source="s")
+    make_ready_job(source="s")  # eligible, never judged by this preset
+    make_verdict(shown, "custom", "passed", prompt_hash=phash)
+    make_verdict(hidden, "custom", "rejected", prompt_hash=phash)
 
     body = client.get("/v1/filter-presets", headers=user_headers).json()
     cov = next(p for p in body["presets"] if p["id"] == preset_id)["coverage"]
@@ -107,12 +108,12 @@ def test_preset_coverage_says_what_it_would_show_before_spending_anything(client
     assert cov["needs_ai"] == 1
 
 
-def test_an_uncovered_preset_reports_zero_rather_than_looking_ready(client, user_headers, f):
+def test_an_uncovered_preset_reports_zero_rather_than_looking_ready(client, user_headers):
     """Adopting a preset with no cached verdicts shows an EMPTY board until AI
     runs, which is worse than the wall it replaces. The numbers ship with the
     preset so the choice is not made blind."""
     preset_id = _preset("uncached", "aerospace only")
-    f.make_ready_job(source="s")
+    make_ready_job(source="s")
 
     body = client.get("/v1/filter-presets", headers=user_headers).json()
     cov = next(p for p in body["presets"] if p["id"] == preset_id)["coverage"]
@@ -121,15 +122,15 @@ def test_an_uncovered_preset_reports_zero_rather_than_looking_ready(client, user
     assert cov["needs_ai"] == body["eligible_postings"] == 1
 
 
-def test_coverage_counts_only_postings_that_clear_both_gates(client, user_headers, f):
+def test_coverage_counts_only_postings_that_clear_both_gates(client, user_headers):
     """A posting the closed check rejected is not eligible for anyone, so it
     must not inflate what a preset promises."""
     preset_id = _preset("gated", "anything")
     phash = compute_prompt_hash(build_custom_instructions("anything", "keep"))
-    _, live = f.make_ready_job(source="s", closed="passed", clearance="passed")
-    _, dead = f.make_ready_job(source="s", closed="rejected", clearance="passed")
+    _, live = make_ready_job(source="s", closed="passed", clearance="passed")
+    _, dead = make_ready_job(source="s", closed="rejected", clearance="passed")
     for url in (live, dead):
-        f.make_verdict(url, "custom", "passed", prompt_hash=phash)
+        make_verdict(url, "custom", "passed", prompt_hash=phash)
 
     body = client.get("/v1/filter-presets", headers=user_headers).json()
     cov = next(p for p in body["presets"] if p["id"] == preset_id)["coverage"]
@@ -138,15 +139,15 @@ def test_coverage_counts_only_postings_that_clear_both_gates(client, user_header
 
 
 def test_coverage_holds_postings_to_the_clearance_gate_only_where_it_applies(
-    client, user_headers, f, set_config
+    client, user_headers, set_config
 ):
     """Off, a restricted posting is shown on boards, so it is eligible too."""
     preset_id = _preset("restricted", "restricted roles")
     phash = compute_prompt_hash(build_custom_instructions("restricted roles", "keep"))
-    _, live = f.make_ready_job(source="s")
-    _, restricted = f.make_ready_job(source="s", clearance="rejected")
+    _, live = make_ready_job(source="s")
+    _, restricted = make_ready_job(source="s", clearance="rejected")
     for url in (live, restricted):
-        f.make_verdict(url, "custom", "passed", prompt_hash=phash)
+        make_verdict(url, "custom", "passed", prompt_hash=phash)
 
     def coverage() -> tuple[int, int]:
         body = client.get("/v1/filter-presets", headers=user_headers).json()
@@ -159,12 +160,12 @@ def test_coverage_holds_postings_to_the_clearance_gate_only_where_it_applies(
     assert coverage() == (2, 2)
 
 
-def test_coverage_reads_the_latest_custom_verdict(client, user_headers, f):
+def test_coverage_reads_the_latest_custom_verdict(client, user_headers):
     preset_id = _preset("revised", "changed mind")
     phash = compute_prompt_hash(build_custom_instructions("changed mind", "keep"))
-    _, url = f.make_ready_job(source="s")
-    f.make_verdict(url, "custom", "passed", prompt_hash=phash)
-    f.make_verdict(url, "custom", "rejected", prompt_hash=phash)
+    _, url = make_ready_job(source="s")
+    make_verdict(url, "custom", "passed", prompt_hash=phash)
+    make_verdict(url, "custom", "rejected", prompt_hash=phash)
 
     body = client.get("/v1/filter-presets", headers=user_headers).json()
     cov = next(p for p in body["presets"] if p["id"] == preset_id)["coverage"]
@@ -173,7 +174,7 @@ def test_coverage_reads_the_latest_custom_verdict(client, user_headers, f):
 
 
 def test_preset_coverage_counts_judged_postings_among_the_eligible(
-    client, admin_headers, user_headers, f
+    client, admin_headers, user_headers
 ):
     preset = client.post(
         "/v1/admin/filter-presets",
@@ -186,14 +187,14 @@ def test_preset_coverage_counts_judged_postings_among_the_eligible(
         headers=admin_headers,
     ).json()
     hash_ = compute_filter_hash(preset["prompt"], preset["on_ambiguous"])
-    _, kept = f.make_ready_job()
-    _, dropped = f.make_ready_job()
-    f.make_ready_job()
+    _, kept = make_ready_job()
+    _, dropped = make_ready_job()
+    make_ready_job()
     # Judged but not eligible: one gate rejected, so it counts nowhere.
-    _, closed = f.make_ready_job(closed="rejected")
-    f.make_verdict(kept, "custom", "passed", prompt_hash=hash_)
-    f.make_verdict(dropped, "custom", "rejected", prompt_hash=hash_)
-    f.make_verdict(closed, "custom", "passed", prompt_hash=hash_)
+    _, closed = make_ready_job(closed="rejected")
+    make_verdict(kept, "custom", "passed", prompt_hash=hash_)
+    make_verdict(dropped, "custom", "rejected", prompt_hash=hash_)
+    make_verdict(closed, "custom", "passed", prompt_hash=hash_)
 
     listed = client.get("/v1/filter-presets", headers=user_headers).json()
     offers = {p["name"]: p["coverage"] for p in listed["presets"]}

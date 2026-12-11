@@ -14,8 +14,16 @@ from tasks import managed_boards as managed_task
 from tasks.registry import HANDLERS
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import board_config, user_id_for_subject
-from tests.factories import f as f
+from tests.factories.jobs import make_job, make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import board_config, make_task
+from tests.factories.users import (
+    make_board_row,
+    make_filter,
+    make_user,
+    subscribe,
+    user_id_for_subject,
+)
 from tests.managed_board_support import allow_managed_board_runs, bootstrapped_board_and_job
 
 
@@ -25,10 +33,10 @@ def test_worker_registry_declares_managed_board_handler():
 
 
 def test_run_admission_snapshots_board_candidates_and_refuses_overlap(
-    client, admin_headers, f, monkeypatch
+    client, admin_headers, monkeypatch
 ):
     allow_managed_board_runs(monkeypatch)
-    board, job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
+    board, job_id, _url = bootstrapped_board_and_job(client, admin_headers)
 
     response = client.post(f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers)
     assert response.status_code == 200, response.text
@@ -67,7 +75,7 @@ def test_run_admission_snapshots_board_candidates_and_refuses_overlap(
 
 
 def test_a_board_on_an_anthropic_model_is_admitted_with_the_transport_effort(
-    client, admin_headers, f, monkeypatch
+    client, admin_headers, monkeypatch
 ):
     """Haiku declares no default effort; the run task requires one, so the
     batch transport's own default, medium, is snapshotted."""
@@ -76,7 +84,7 @@ def test_a_board_on_an_anthropic_model_is_admitted_with_the_transport_effort(
         "api.budget.entitlements.owner_allowed_models",
         lambda groups: ["gpt-6-luna", "claude-haiku-5-5"],
     )
-    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
+    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers)
     patched = client.patch(
         f"/v1/admin/managed-boards/{board['id']}",
         headers=admin_headers,
@@ -93,9 +101,9 @@ def test_a_board_on_an_anthropic_model_is_admitted_with_the_transport_effort(
     assert payload["reasoning_effort"] == "medium"
 
 
-def test_sponsor_budget_reserves_across_managed_boards(client, admin_headers, f, monkeypatch):
+def test_sponsor_budget_reserves_across_managed_boards(client, admin_headers, monkeypatch):
     allow_managed_board_runs(monkeypatch)
-    boards = bootstrapped_board_and_job(client, admin_headers, f)[0]
+    boards = bootstrapped_board_and_job(client, admin_headers)[0]
     first = client.post(f"/v1/admin/managed-boards/{boards['id']}/run", headers=admin_headers)
     assert first.status_code == 200
 
@@ -113,13 +121,13 @@ def test_sponsor_budget_reserves_across_managed_boards(client, admin_headers, f,
 
 
 @pytest.mark.asyncio
-async def test_handler_attributes_usage_and_atomically_replaces_projection(f, monkeypatch):
+async def test_handler_attributes_usage_and_atomically_replaces_projection(monkeypatch):
     """A pre-cutover payload remains receivable through its original live path."""
 
     monkeypatch.setattr("core.routing.server_key", lambda provider: "test-server-key")
-    sponsor = f.make_user(groups=["jobtracker-admins"])
-    source = f.make_source("managed-source")
-    job_id, url = f.make_ready_job(source=source)
+    sponsor = make_user(groups=["jobtracker-admins"])
+    source = make_source("managed-source")
+    job_id, url = make_ready_job(source=source)
     board = db.query_one(
         "INSERT INTO managed_boards (slug, name, sponsor_user_id, prompt, prompt_hash, "
         "requested_model, on_ambiguous, fail_closed, criteria) "
@@ -156,7 +164,7 @@ async def test_handler_attributes_usage_and_atomically_replaces_projection(f, mo
         ],
     }
     payload = board_config(payload)
-    task_id = f.make_task("run_managed_board", payload, status="running")
+    task_id = make_task("run_managed_board", payload, status="running")
 
     async def fake_execute(task_id, cfg, snapshot, jobs, hooks, decided=None):
         add_ai_result(
@@ -183,12 +191,12 @@ async def test_handler_attributes_usage_and_atomically_replaces_projection(f, mo
 
 
 @pytest.mark.asyncio
-async def test_new_execution_contract_uses_batch_only_and_prices_batch(f, monkeypatch):
+async def test_new_execution_contract_uses_batch_only_and_prices_batch(monkeypatch):
 
     monkeypatch.setattr("core.routing.server_key", lambda provider: "test-server-key")
-    sponsor = f.make_user(groups=["jobtracker-admins"])
-    source = f.make_source("managed-batch-source")
-    job_id, url = f.make_ready_job(source=source)
+    sponsor = make_user(groups=["jobtracker-admins"])
+    source = make_source("managed-batch-source")
+    job_id, url = make_ready_job(source=source)
     prompt_hash = compute_filter_hash("prompt", "filter")
     board = db.query_one(
         "INSERT INTO managed_boards (slug, name, sponsor_user_id, prompt, prompt_hash, "
@@ -229,7 +237,7 @@ async def test_new_execution_contract_uses_batch_only_and_prices_batch(f, monkey
         ],
     }
     payload = board_config(payload)
-    task_id = f.make_task("run_managed_board_batch", payload, status="running")
+    task_id = make_task("run_managed_board_batch", payload, status="running")
 
     async def fake_batch(task_id, cfg, snapshot, jobs, hooks, **kwargs):
         assert kwargs["purpose"] == "managed_board"
@@ -277,7 +285,7 @@ async def test_new_execution_contract_uses_batch_only_and_prices_batch(f, monkey
 
 
 @pytest.mark.asyncio
-async def test_versioned_managed_run_never_falls_back_for_an_unknown_contract(f):
+async def test_versioned_managed_run_never_falls_back_for_an_unknown_contract():
     payload = {
         "execution_mode": "managed_filter",
         "execution_version": 2,
@@ -285,12 +293,12 @@ async def test_versioned_managed_run_never_falls_back_for_an_unknown_contract(f)
     }
     with pytest.raises(ValueError, match="unsupported execution contract"):
         await managed_task.handle_run_managed_board_batch(
-            f.make_task("run_managed_board_batch", payload), payload
+            make_task("run_managed_board_batch", payload), payload
         )
 
 
 @pytest.mark.asyncio
-async def test_legacy_handler_refuses_versioned_managed_work(f):
+async def test_legacy_handler_refuses_versioned_managed_work():
     payload = {
         "execution_mode": "managed_filter",
         "execution_version": 2,
@@ -298,14 +306,14 @@ async def test_legacy_handler_refuses_versioned_managed_work(f):
     }
     with pytest.raises(ValueError, match="requires the batch task kind"):
         await managed_task.handle_run_managed_board(
-            f.make_task("run_managed_board", payload), payload
+            make_task("run_managed_board", payload), payload
         )
 
 
-def test_admission_overlap_includes_legacy_task_kind(client, admin_headers, f, monkeypatch):
+def test_admission_overlap_includes_legacy_task_kind(client, admin_headers, monkeypatch):
     allow_managed_board_runs(monkeypatch)
-    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
-    legacy = f.make_task(
+    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers)
+    legacy = make_task(
         "run_managed_board",
         {"managed_board_id": board["id"]},
         status="awaiting_batch",
@@ -319,18 +327,18 @@ def test_admission_overlap_includes_legacy_task_kind(client, admin_headers, f, m
 
 @pytest.mark.asyncio
 async def test_sponsor_filter_reuse_projects_only_exact_machine_results_without_calls(
-    client, admin_headers, f, monkeypatch
+    client, admin_headers, monkeypatch
 ):
-    source = f.make_source("personal-source")
-    other_source = f.make_source("person-only-source")
+    source = make_source("personal-source")
+    other_source = make_source("person-only-source")
     sponsor = user_id_for_subject("test-admin")
-    f.subscribe(sponsor, source)
-    flt = f.make_filter(sponsor, prompt="backend only", enabled=True)
-    included_id, included_url = f.make_ready_job(source=source)
-    rejected_id, rejected_url = f.make_ready_job(source=source)
-    wrong_model_id, wrong_model_url = f.make_ready_job(source=source)
-    person_only_id, _person_only_url = f.make_ready_job(source=other_source, uploaded_by=sponsor)
-    f.make_board_row(sponsor, person_only_id, status="Saved")
+    subscribe(sponsor, source)
+    flt = make_filter(sponsor, prompt="backend only", enabled=True)
+    included_id, included_url = make_ready_job(source=source)
+    rejected_id, rejected_url = make_ready_job(source=source)
+    wrong_model_id, wrong_model_url = make_ready_job(source=source)
+    person_only_id, _person_only_url = make_ready_job(source=other_source, uploaded_by=sponsor)
+    make_board_row(sponsor, person_only_id, status="Saved")
     add_ai_result(
         included_url,
         "passed",
@@ -386,11 +394,11 @@ async def test_sponsor_filter_reuse_projects_only_exact_machine_results_without_
     assert cost.json()["calls"] == 0 and cost.json()["total_tokens"] == 0
 
 
-def test_projection_revision_cas_preserves_previous_projection(f):
-    sponsor = f.make_user()
-    source = f.make_source()
-    old_job = f.make_job(source=source)
-    new_job = f.make_job(source=source)
+def test_projection_revision_cas_preserves_previous_projection():
+    sponsor = make_user()
+    source = make_source()
+    old_job = make_job(source=source)
+    new_job = make_job(source=source)
     board = db.query_one(
         "INSERT INTO managed_boards (slug, name, sponsor_user_id, prompt, prompt_hash, requested_model) "
         "VALUES ('cas', 'CAS', %s, 'p', %s, 'gpt-5.6-luna') RETURNING id",
@@ -416,13 +424,13 @@ def test_projection_revision_cas_preserves_previous_projection(f):
     assert db.query_one("SELECT job_id FROM managed_board_jobs")["job_id"] == old_job
 
 
-def test_latest_and_cost_routes_are_board_scoped(client, admin_headers, f, monkeypatch):
+def test_latest_and_cost_routes_are_board_scoped(client, admin_headers, monkeypatch):
     allow_managed_board_runs(monkeypatch)
-    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
+    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers)
     queued = client.post(
         f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers
     ).json()
-    legacy_id = f.make_task(
+    legacy_id = make_task(
         "run_managed_board",
         {
             "managed_board_id": board["id"],

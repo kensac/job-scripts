@@ -18,7 +18,6 @@ from api.health import alerts, detectors
 from api.health import evidence as health_evidence
 from api.health.boards import _detect_boards
 from api.health.fleet import _detect_fleet
-from tests.factories import f as f
 
 
 def _raise_on_nth(monkeypatch, n: int) -> None:
@@ -117,7 +116,7 @@ def test_an_alert_with_unknown_detector_ownership_never_false_clears():
     )
 
 
-def test_a_task_whose_progress_is_not_a_number_does_not_break_a_detector(f):
+def test_a_task_whose_progress_is_not_a_number_does_not_break_a_detector():
     """`(progress->>'total')::int` in a WHERE clause is not safe: Postgres does
     not promise to filter before it casts, so one row like this failed the
     whole query and the detector reported detector_failed every hour.
@@ -141,7 +140,7 @@ def test_a_task_whose_progress_is_not_a_number_does_not_break_a_detector(f):
     ], "a non-numeric progress value must drop out of the comparison, not raise"
 
 
-def test_a_non_numeric_fetch_failure_count_does_not_break_board_detection(f, set_config):
+def test_a_non_numeric_fetch_failure_count_does_not_break_board_detection(set_config):
     set_config("fleet_mode", "on")
     db.execute(
         "INSERT INTO tasks (kind, status, payload, progress, worker, finished_at) "

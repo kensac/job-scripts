@@ -11,7 +11,7 @@ from api import db
 from core.payloads import listings
 from core.payloads.listings import COLUMNS, migrate, resolve
 from core.pool import DATABASE_URL
-from tests.factories import f as f
+from tests.factories.sources import make_source
 from tests.listings_support import LISTED, LONG_RAW, LONG_TEXT, ingest_listed
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
@@ -24,12 +24,12 @@ TEXTED = [
 
 
 @pytest.fixture
-def inline(monkeypatch, f, objects):
+def inline(monkeypatch, objects):
     """Three rows written inline, as a pull during an outage or before the
     reference writer leaves them; every row exactly as stored."""
-    f.make_source("acme")
+    make_source("acme")
     memory(objects).fail_put = True
-    ingest_listed(monkeypatch, f, TEXTED)
+    ingest_listed(monkeypatch, TEXTED)
     memory(objects).fail_put = False
     return _rows()
 

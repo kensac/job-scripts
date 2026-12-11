@@ -14,7 +14,8 @@ from core.providers import registry
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import make_source, subscribe, user_id_for_subject
+from tests.factories.sources import make_source
+from tests.factories.users import subscribe, user_id_for_subject
 
 SECRET = "sk-very-secret-value"
 URL = "https://jobs.example.test"

@@ -20,7 +20,7 @@ from core.mail.importer.message import ImportedMessage
 from tasks.mail import sync as mail_sync
 from tests import mail_log
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 
 def _connect(user_id: int, *, invalid: bool = False) -> None:
@@ -52,8 +52,8 @@ def _start_cursor(user_id: int, ranges: list[list[int]]) -> None:
     )
 
 
-def test_connected_users_excludes_dead_credentials(f):
-    live, dead = f.make_user(), f.make_user()
+def test_connected_users_excludes_dead_credentials():
+    live, dead = make_user(), make_user()
     _connect(live)
     _connect(dead, invalid=True)
     ids = mail_sync.connected_user_ids()
@@ -62,11 +62,11 @@ def test_connected_users_excludes_dead_credentials(f):
 
 
 @pytest.mark.asyncio
-async def test_probe_lets_needsreconnect_propagate(monkeypatch, f):
+async def test_probe_lets_needsreconnect_propagate(monkeypatch):
     """The whole point. Catching it here would restore exactly the silence
     the probe exists to break - a no-touch system that quietly stops
     touching."""
-    uid = f.make_user()
+    uid = make_user()
     _connect(uid)
 
     def boom(user_id, provider=GOOGLE):
@@ -79,9 +79,9 @@ async def test_probe_lets_needsreconnect_propagate(monkeypatch, f):
 
 
 @pytest.mark.asyncio
-async def test_probe_discards_the_token(monkeypatch, f):
+async def test_probe_discards_the_token(monkeypatch):
     """It asks only so that a refusal is discovered. Nothing uses the answer."""
-    uid = f.make_user()
+    uid = make_user()
     _connect(uid)
     calls = []
     monkeypatch.setattr(
@@ -92,16 +92,16 @@ async def test_probe_discards_the_token(monkeypatch, f):
     assert calls == [uid]
 
 
-def test_sync_window_is_none_on_an_empty_mailbox(f):
-    uid = f.make_user()
+def test_sync_window_is_none_on_an_empty_mailbox():
+    uid = make_user()
     assert mail_sync._since(uid) is None
 
 
-def test_sync_window_overlaps_rather_than_advancing_to_the_newest(f):
+def test_sync_window_overlaps_rather_than_advancing_to_the_newest():
     """A cursor at the newest message would permanently skip mail delivered
     late or out of order. The window reaches back so those still land, and
     the re-read messages dedupe on write."""
-    uid = f.make_user()
+    uid = make_user()
     newest = datetime.datetime(2026, 9, 10, tzinfo=datetime.UTC)
     mail_store.store_messages(
         uid,
@@ -121,10 +121,10 @@ def test_sync_window_overlaps_rather_than_advancing_to_the_newest(f):
     assert since < newest.strftime("%Y/%m/%d")
 
 
-def test_import_rejects_a_missing_file(f, capsys):
+def test_import_rejects_a_missing_file(capsys):
     """Fail loudly rather than importing zero messages and reporting success -
     a silent no-op here looks identical to an empty archive."""
-    f.make_user(email="owner@example.test")
+    make_user(email="owner@example.test")
     assert archive_import.main(["owner@example.test", "/nope/absent.mbox"]) == 1
     assert "archive not found" in capsys.readouterr().err
 
@@ -136,8 +136,8 @@ def test_import_refuses_an_email_no_account_has(tmp_path, capsys):
     assert "ghost@example.test" in capsys.readouterr().err
 
 
-def test_import_reads_an_archive_and_queues_backfill(monkeypatch, tmp_path, f, capsys):
-    uid = f.make_user(email="owner@example.test")
+def test_import_reads_an_archive_and_queues_backfill(monkeypatch, tmp_path, capsys):
+    uid = make_user(email="owner@example.test")
     mbox = tmp_path / "a.mbox"
     mbox.write_text(
         "From b@x Mon Sep  1 10:00:00 2026\n"
@@ -199,7 +199,7 @@ def _message(mid: str, *, subject: str = "hi") -> ImportedMessage:
 
 
 @pytest.mark.asyncio
-async def test_a_second_sync_re_fetches_but_stores_nothing(monkeypatch, f):
+async def test_a_second_sync_re_fetches_but_stores_nothing(monkeypatch):
     """The archives overlap live Gmail heavily, so the first live sync re-sees
     thousands of already-imported messages.
 
@@ -209,7 +209,7 @@ async def test_a_second_sync_re_fetches_but_stores_nothing(monkeypatch, f):
     saved a write. That is bounded by the two-day window rather than by the
     mailbox, which is what makes it affordable; it is not free.
     """
-    uid = f.make_user()
+    uid = make_user()
     _connect(uid)
     messages = [_message(f"<dup{i}@x>") for i in range(5)]
     calls = _gmail_stub(monkeypatch, messages)
@@ -230,10 +230,10 @@ async def test_a_second_sync_re_fetches_but_stores_nothing(monkeypatch, f):
 
 
 @pytest.mark.asyncio
-async def test_resync_does_not_requeue_already_classified_mail(monkeypatch, f):
+async def test_resync_does_not_requeue_already_classified_mail(monkeypatch):
     """Dedupe on write is only half of it. Re-seeing a message must also not
     put it back in front of the classifier, which is where the cost is."""
-    uid = f.make_user()
+    uid = make_user()
     _connect(uid)
     _gmail_stub(monkeypatch, [_message("<seen@x>")])
     await mail_sync.handle_sync_gmail(1, {"user_id": uid})
@@ -257,8 +257,8 @@ async def test_resync_does_not_requeue_already_classified_mail(monkeypatch, f):
 
 
 @pytest.mark.asyncio
-async def test_sync_does_not_queue_classification_when_switched_off(monkeypatch, f):
-    uid = f.make_user()
+async def test_sync_does_not_queue_classification_when_switched_off(monkeypatch):
+    uid = make_user()
     _connect(uid)
     _gmail_stub(monkeypatch, [])
     queued: list[str] = []
@@ -271,11 +271,11 @@ async def test_sync_does_not_queue_classification_when_switched_off(monkeypatch,
 
 
 @pytest.mark.asyncio
-async def test_sync_lets_needsreconnect_propagate(monkeypatch, f):
+async def test_sync_lets_needsreconnect_propagate(monkeypatch):
     """The probe is not the only path that can discover a dead grant, and the
     sync must not be the one that swallows it. A no-touch system that silently
     stops touching is the worst outcome."""
-    uid = f.make_user()
+    uid = make_user()
     _connect(uid)
 
     def boom(user_id, message_id=None, **kw):
@@ -289,11 +289,11 @@ async def test_sync_lets_needsreconnect_propagate(monkeypatch, f):
 
 
 @pytest.mark.asyncio
-async def test_sync_lets_providererror_propagate_without_killing_the_grant(monkeypatch, f):
+async def test_sync_lets_providererror_propagate_without_killing_the_grant(monkeypatch):
     """Retryable is not dead. A transient provider failure must fail the task
     and leave the credential alone, or a bad afternoon at Google disconnects
     the mailbox."""
-    uid = f.make_user()
+    uid = make_user()
     _connect(uid)
 
     def boom(user_id, **kw):
@@ -311,11 +311,11 @@ async def test_sync_lets_providererror_propagate_without_killing_the_grant(monke
 
 
 @pytest.mark.asyncio
-async def test_a_sync_that_stops_short_resumes_rather_than_skipping(set_config, monkeypatch, f):
+async def test_a_sync_that_stops_short_resumes_rather_than_skipping(set_config, monkeypatch):
     """The cursor is the absence of a row, so a capped sweep leaves the rest
     for next time instead of advancing past it. A stored cursor would have
     skipped everything after the cap permanently."""
-    uid = f.make_user()
+    uid = make_user()
     _connect(uid)
     set_config("mail_sync_per_cycle", 3)
     _gmail_stub(monkeypatch, [_message(f"<m{i}@x>") for i in range(7)])
@@ -328,8 +328,8 @@ async def test_a_sync_that_stops_short_resumes_rather_than_skipping(set_config, 
 
 
 @pytest.mark.asyncio
-async def test_full_sweep_finds_mail_older_than_recent_window(monkeypatch, f, set_config):
-    uid = f.make_user()
+async def test_full_sweep_finds_mail_older_than_recent_window(monkeypatch, set_config):
+    uid = make_user()
     _connect(uid)
     set_config("mail_reconciliation_ranges_per_cycle", 1)
     set_config("mail_reconciliation_messages_per_cycle", 3)
@@ -386,8 +386,8 @@ async def test_full_sweep_finds_mail_older_than_recent_window(monkeypatch, f, se
 
 
 @pytest.mark.asyncio
-async def test_reconciliation_keeps_unfinished_page_after_fetch_failure(monkeypatch, f, set_config):
-    uid = f.make_user()
+async def test_reconciliation_keeps_unfinished_page_after_fetch_failure(monkeypatch, set_config):
+    uid = make_user()
     _connect(uid)
     set_config("mail_reconciliation_ranges_per_cycle", 1)
     set_config("mail_reconciliation_messages_per_cycle", 2)
@@ -443,8 +443,8 @@ def test_reconciliation_search_ranges_overlap_exact_second_boundaries(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_reconciliation_refuses_unsplittable_provider_page(monkeypatch, f, set_config):
-    uid = f.make_user()
+async def test_reconciliation_refuses_unsplittable_provider_page(monkeypatch, set_config):
+    uid = make_user()
     _connect(uid)
     set_config("mail_reconciliation_ranges_per_cycle", 1)
     _start_cursor(uid, [[10, 11]])
@@ -458,8 +458,8 @@ async def test_reconciliation_refuses_unsplittable_provider_page(monkeypatch, f,
 
 
 @pytest.mark.asyncio
-async def test_reconciliation_keeps_unfetched_ids_after_cycle_budget(monkeypatch, f, set_config):
-    uid = f.make_user()
+async def test_reconciliation_keeps_unfetched_ids_after_cycle_budget(monkeypatch, set_config):
+    uid = make_user()
     _connect(uid)
     set_config("mail_reconciliation_ranges_per_cycle", 1)
     set_config("mail_reconciliation_messages_per_cycle", 1)
@@ -488,8 +488,8 @@ async def test_reconciliation_keeps_unfetched_ids_after_cycle_budget(monkeypatch
     assert _stored_count(uid) == 2
 
 
-def test_new_mail_in_completed_range_is_seen_on_next_sweep(monkeypatch, f, set_config):
-    uid = f.make_user()
+def test_new_mail_in_completed_range_is_seen_on_next_sweep(monkeypatch, set_config):
+    uid = make_user()
     set_config("mail_reconciliation_ranges_per_cycle", 1)
     set_config("mail_reconciliation_messages_per_cycle", 3)
     _start_cursor(uid, [[0, 20]])

@@ -9,7 +9,7 @@ from tests.decision_inbox_support import (
     queue_items,
 )
 from tests.decision_inbox_support import me as me
-from tests.factories import f as f
+from tests.factories.jobs import make_ready_job
 
 
 def test_a_proposal_reaches_an_application_with_no_board_row(client, me):
@@ -64,9 +64,9 @@ def test_accepting_a_proposal_reports_what_it_actually_touched(client, me):
     )
 
 
-def test_accepting_moves_a_board_that_exists(client, me, f):
+def test_accepting_moves_a_board_that_exists(client, me):
     headers, uid = me
-    job, _url = f.make_ready_job()
+    job, _url = make_ready_job()
     db.execute(
         "INSERT INTO user_jobs (user_id, job_id, status) VALUES (%s, %s, 'Application Submitted')",
         (uid, job),
@@ -93,13 +93,13 @@ def test_accepting_moves_a_board_that_exists(client, me, f):
     )
 
 
-def test_a_proposal_carries_what_a_person_needs_to_check_it(client, me, f):
+def test_a_proposal_carries_what_a_person_needs_to_check_it(client, me):
     """A proposal row shipped with a bare message id and a null stage. The
     person was shown a company, a proposed status, and nothing to check either
     against: not the subject, not the sender, not what the application's other
     mail had already put it at, not the posting it would move."""
     headers, uid = me
-    job, _url = f.make_ready_job()
+    job, _url = make_ready_job()
     db.execute(
         "INSERT INTO user_jobs (user_id, job_id, status) VALUES (%s, %s, 'Application Submitted')",
         (uid, job),

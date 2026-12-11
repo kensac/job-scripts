@@ -22,14 +22,14 @@ from tasks import runtime
 from tasks.mail.classification import handler as mail_classify
 from tasks.runtime import batching
 from tests import mail_log
-from tests.factories import f as f
-from tests.factories import finished
+from tests.factories.batches import finished
+from tests.factories.users import make_user
 
 pytestmark = pytest.mark.usefixtures("openai_key")
 
 
-def _msg(f, mid: str = "<r1@x>") -> tuple[int, int]:
-    uid = f.make_user()
+def _msg(mid: str = "<r1@x>") -> tuple[int, int]:
+    uid = make_user()
     mail_store.store_messages(
         uid,
         [
@@ -62,10 +62,10 @@ def _task(claimed: list[int], batch_ids: list[str] | None = None) -> int:
 
 
 class TestASelfClaimDoesNotHideTheWork:
-    def test_a_task_does_not_exclude_its_own_claims(self, f):
+    def test_a_task_does_not_exclude_its_own_claims(self):
         """On resume the task is 'running' and its claims are its own. Without
         excluding itself it selects nothing and there is no work to do."""
-        mid, _ = _msg(f)
+        mid, _ = _msg()
         tid = _task([mid])
         rows = db.query(
             mail_classify._SELECTION,
@@ -73,9 +73,9 @@ class TestASelfClaimDoesNotHideTheWork:
         )
         assert [r["id"] for r in rows] == [mid]
 
-    def test_another_tasks_claims_still_hide_the_work(self, f):
+    def test_another_tasks_claims_still_hide_the_work(self):
         """The guard's actual job: two sweeps must not pay for one message."""
-        mid, _ = _msg(f)
+        mid, _ = _msg()
         other = _task([mid])
         mine = _task([])
         rows = db.query(
@@ -88,10 +88,10 @@ class TestASelfClaimDoesNotHideTheWork:
 
 class TestAResumeReachesCollection:
     @pytest.mark.asyncio
-    async def test_a_resume_with_nothing_new_still_collects(self, monkeypatch, f):
+    async def test_a_resume_with_nothing_new_still_collects(self, monkeypatch):
         """The bug, exactly: no new mail, batches in flight, and the handler
         returned before run_batched. The provider had already been paid."""
-        mid, _ = _msg(f)
+        mid, _ = _msg()
         tid = _task([mid], batch_ids=["batch_paid_for"])
         mail_log.execute(
             "INSERT INTO email_events (message_id, kind, confidence, detail, model) "
@@ -110,7 +110,7 @@ class TestAResumeReachesCollection:
         assert collected == ["reached"], "returned before collecting a paid-for batch"
 
     @pytest.mark.asyncio
-    async def test_with_no_batches_and_no_work_it_still_returns_early(self, monkeypatch, f):
+    async def test_with_no_batches_and_no_work_it_still_returns_early(self, monkeypatch):
         """The early return is right when there is genuinely nothing to do -
         the fix must not turn every idle sweep into a provider call."""
         called: list[str] = []
@@ -125,12 +125,12 @@ class TestAResumeReachesCollection:
         assert called == []
 
     @pytest.mark.asyncio
-    async def test_a_resume_does_not_rewrite_the_claim_ledger(self, monkeypatch, f):
+    async def test_a_resume_does_not_rewrite_the_claim_ledger(self, monkeypatch):
         """run_batched short-circuits to collecting the existing batches and
         never submits the rebuilt specs, so writing them would leave the ledger
         naming messages nobody paid for and un-naming the ones in flight."""
-        in_flight, _ = _msg(f, "<inflight@x>")
-        fresh, _ = _msg(f, "<fresh@x>")
+        in_flight, _ = _msg("<inflight@x>")
+        fresh, _ = _msg("<fresh@x>")
         tid = _task([in_flight], batch_ids=["batch_paid_for"])
 
         async def fake_run_batched(task_id, shape, specs):
@@ -149,7 +149,7 @@ class TestAResumeReachesCollection:
 
 class TestTheSpendCapDoesNotStrandPaidWork:
     @pytest.mark.asyncio
-    async def test_collection_is_not_refused_when_over_budget(self, monkeypatch, f):
+    async def test_collection_is_not_refused_when_over_budget(self, monkeypatch):
         """The cap stops NEW spend. Refusing a resume would discard a batch
         the provider has already been paid for."""
         tid = _task([], batch_ids=["batch_paid_for"])
@@ -168,7 +168,7 @@ class TestTheSpendCapDoesNotStrandPaidWork:
         assert results == []
 
     @pytest.mark.asyncio
-    async def test_a_fresh_submission_is_still_refused_when_over_budget(self, monkeypatch, f):
+    async def test_a_fresh_submission_is_still_refused_when_over_budget(self, monkeypatch):
         tid = _task([])
 
         def refuse(projected_usd=None):

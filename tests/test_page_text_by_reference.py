@@ -14,7 +14,7 @@ from core.payloads.objects import PayloadUnavailable
 from tasks.derivations import compensation
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.jobs import make_fetch
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
@@ -22,8 +22,8 @@ TEXT = "Senior engineer. Build the data platform. " * 20
 URL = "https://example.test/held"
 
 
-def test_a_held_fetch_reads_as_its_text_through_every_helper(f, objects):
-    fetch_id = f.make_fetch(URL, content=TEXT)
+def test_a_held_fetch_reads_as_its_text_through_every_helper(objects):
+    fetch_id = make_fetch(URL, content=TEXT)
 
     assert db.query_one("SELECT input_content FROM page_texts WHERE id = %s", (fetch_id,)) == {
         "input_content": None
@@ -42,21 +42,21 @@ def test_a_held_fetch_reads_as_its_text_through_every_helper(f, objects):
     assert (row["id"], row["input_content"]) == (fetch_id, TEXT)
 
 
-def test_a_link_that_cannot_be_read_fails_instead_of_reading_empty(f, objects):
-    f.make_fetch(URL, content=TEXT)
+def test_a_link_that_cannot_be_read_fails_instead_of_reading_empty(objects):
+    make_fetch(URL, content=TEXT)
     memory(objects).stored.clear()
     with pytest.raises(PayloadUnavailable):
         store.get_content(URL)
 
 
-def test_a_half_moved_row_is_refused(f, objects):
-    fetch_id = f.make_fetch(URL, content=TEXT)
+def test_a_half_moved_row_is_refused(objects):
+    fetch_id = make_fetch(URL, content=TEXT)
     with pytest.raises(psycopg.errors.CheckViolation):
         db.execute("UPDATE page_fetches SET content = %s WHERE id = %s", (TEXT, fetch_id))
 
 
-def test_the_admin_detail_rebuilds_an_answer_from_held_text(client, admin_headers, f, objects):
-    fetch_id = f.make_fetch(URL, content=TEXT)
+def test_the_admin_detail_rebuilds_an_answer_from_held_text(client, admin_headers, objects):
+    fetch_id = make_fetch(URL, content=TEXT)
     answer_id = store.add_ai_result(
         URL,
         "passed",

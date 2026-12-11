@@ -10,7 +10,7 @@ import pytest
 from api import db
 from core.payloads.listings import COLUMNS, resolve
 from core.payloads.objects import PayloadStore, PayloadUnavailable, payload_digest
-from tests.factories import f as f
+from tests.factories.sources import make_source
 from tests.listings_support import LISTED, LONG_RAW, LONG_TEXT, ingest_listed, row_versions
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
@@ -46,9 +46,9 @@ def _hold_by_reference(store: PayloadStore, url: str) -> None:
     )
 
 
-def test_a_referenced_row_resolves_to_what_was_written(monkeypatch, f, objects):
-    f.make_source("acme")
-    ingest_listed(monkeypatch, f, [POSTING])
+def test_a_referenced_row_resolves_to_what_was_written(monkeypatch, objects):
+    make_source("acme")
+    ingest_listed(monkeypatch, [POSTING])
     _hold_by_reference(objects, POSTING.url)
 
     row = _row(POSTING.url)
@@ -57,9 +57,9 @@ def test_a_referenced_row_resolves_to_what_was_written(monkeypatch, f, objects):
     assert (resolved["description"], resolved["raw"]) == (LONG_TEXT, LONG_RAW)
 
 
-def test_a_reference_that_reads_something_else_fails_closed(monkeypatch, f, objects):
-    f.make_source("acme")
-    ingest_listed(monkeypatch, f, [POSTING])
+def test_a_reference_that_reads_something_else_fails_closed(monkeypatch, objects):
+    make_source("acme")
+    ingest_listed(monkeypatch, [POSTING])
     _hold_by_reference(objects, POSTING.url)
     # The row names a member of the bundle that is not its own value.
     db.execute("UPDATE listings SET description_sha256 = raw_sha256 WHERE url = %s", (POSTING.url,))
@@ -71,38 +71,38 @@ def test_a_reference_that_reads_something_else_fails_closed(monkeypatch, f, obje
         resolve([_row(POSTING.url)])
 
 
-def test_a_pull_without_text_keeps_a_referenced_description(monkeypatch, f, objects):
+def test_a_pull_without_text_keeps_a_referenced_description(monkeypatch, objects):
     """An empty description is the listing not carrying the text, whichever
     shape holds the stored one."""
-    f.make_source("acme")
-    ingest_listed(monkeypatch, f, [POSTING])
+    make_source("acme")
+    ingest_listed(monkeypatch, [POSTING])
     _hold_by_reference(objects, POSTING.url)
 
-    ingest_listed(monkeypatch, f, [dataclasses.replace(POSTING, description="", title="Renamed")])
+    ingest_listed(monkeypatch, [dataclasses.replace(POSTING, description="", title="Renamed")])
 
     [resolved] = resolve([_row(POSTING.url)])
     assert resolved["description"] == LONG_TEXT
 
 
 def test_a_changed_value_replaces_a_referenced_one_and_never_leaves_a_stale_reference(
-    monkeypatch, f, objects
+    monkeypatch, objects
 ):
     """A writer that stores the new value inline must drop the reference with
     it, or every reader keeps resolving the old value."""
-    f.make_source("acme")
-    ingest_listed(monkeypatch, f, [POSTING])
+    make_source("acme")
+    ingest_listed(monkeypatch, [POSTING])
     _hold_by_reference(objects, POSTING.url)
 
     changed = dataclasses.replace(POSTING, description="New text", raw={"id": 8})
-    ingest_listed(monkeypatch, f, [changed])
+    ingest_listed(monkeypatch, [changed])
 
     [resolved] = resolve([_row(POSTING.url)])
     assert (resolved["description"], resolved["raw"]) == ("New text", {"id": 8})
 
 
-def _pull(monkeypatch, f, listed) -> dict:
+def _pull(monkeypatch, listed) -> dict:
     """One ingest of `listed`; the counts it left on its task."""
-    ingest_listed(monkeypatch, f, listed)
+    ingest_listed(monkeypatch, listed)
     task = db.query_one("SELECT progress FROM tasks ORDER BY id DESC LIMIT 1")
     assert task is not None
     return task["progress"]
@@ -126,12 +126,10 @@ def _referenced(url: str) -> tuple[bool, bool]:
     return row["description_object"] is not None, row["raw_object"] is not None
 
 
-def test_a_pull_stores_text_and_raw_as_one_verified_object_and_nothing_inline(
-    monkeypatch, f, objects
-):
-    f.make_source("acme")
+def test_a_pull_stores_text_and_raw_as_one_verified_object_and_nothing_inline(monkeypatch, objects):
+    make_source("acme")
     untexted = LISTED[1]
-    progress = _pull(monkeypatch, f, [POSTING, untexted])
+    progress = _pull(monkeypatch, [POSTING, untexted])
 
     # One object for the whole pull, not one per value.
     assert len(_listing_objects(objects)) == 1
@@ -149,28 +147,28 @@ def test_a_pull_stores_text_and_raw_as_one_verified_object_and_nothing_inline(
     assert (resolved[untexted.url]["description"], resolved[untexted.url]["raw"]) == ("", {})
 
 
-def test_a_repull_of_identical_content_uploads_and_writes_nothing(monkeypatch, f, objects):
+def test_a_repull_of_identical_content_uploads_and_writes_nothing(monkeypatch, objects):
     """Unchanged content is recognised by its digest: no object, no new row
     version, and an empty description still keeps the stored text."""
-    f.make_source("acme")
-    _pull(monkeypatch, f, [POSTING, LISTED[1]])
+    make_source("acme")
+    _pull(monkeypatch, [POSTING, LISTED[1]])
     before = row_versions()
     stored = dict(memory(objects).stored)
     assert len(_listing_objects(objects)) == 1
 
-    _pull(monkeypatch, f, [POSTING, LISTED[1]])
-    _pull(monkeypatch, f, [dataclasses.replace(POSTING, description=""), LISTED[1]])
+    _pull(monkeypatch, [POSTING, LISTED[1]])
+    _pull(monkeypatch, [dataclasses.replace(POSTING, description=""), LISTED[1]])
 
     assert row_versions() == before
     assert memory(objects).stored == stored
 
 
-def test_a_changed_raw_record_uploads_only_itself(monkeypatch, f, objects):
-    f.make_source("acme")
-    _pull(monkeypatch, f, [POSTING])
+def test_a_changed_raw_record_uploads_only_itself(monkeypatch, objects):
+    make_source("acme")
+    _pull(monkeypatch, [POSTING])
     description_object = _row(POSTING.url)["description_object"]
 
-    _pull(monkeypatch, f, [dataclasses.replace(POSTING, raw={"id": 9})])
+    _pull(monkeypatch, [dataclasses.replace(POSTING, raw={"id": 9})])
 
     assert len(_listing_objects(objects)) == 2
     [new] = [raw for raw in _listing_objects(objects).values() if LONG_TEXT.encode() not in raw]
@@ -181,15 +179,15 @@ def test_a_changed_raw_record_uploads_only_itself(monkeypatch, f, objects):
     assert (resolved["description"], resolved["raw"]) == (LONG_TEXT, {"id": 9})
 
 
-def test_a_storage_outage_keeps_the_pull_inline_and_the_next_pull_moves_it(monkeypatch, f, objects):
+def test_a_storage_outage_keeps_the_pull_inline_and_the_next_pull_moves_it(monkeypatch, objects):
     """Listings are an archive nothing downstream reads, so an outage must not
     fail the pull that also feeds the catalog. The values go inline, the
     pull says how many, and nothing is left half moved: the next pull that
     lists the row moves it, and the backfill reaches any it never lists."""
-    f.make_source("acme")
+    make_source("acme")
     memory(objects).fail_put = True
 
-    progress = _pull(monkeypatch, f, [POSTING, LISTED[1]])
+    progress = _pull(monkeypatch, [POSTING, LISTED[1]])
 
     # The text, its raw record, and the untexted posting's raw record.
     assert progress["listings_inline"] == 3
@@ -199,7 +197,7 @@ def test_a_storage_outage_keeps_the_pull_inline_and_the_next_pull_moves_it(monke
     assert db.query_one("SELECT count(*) AS n FROM jobs WHERE source = 'acme'")["n"] == 2
 
     memory(objects).fail_put = False
-    progress = _pull(monkeypatch, f, [POSTING, LISTED[1]])
+    progress = _pull(monkeypatch, [POSTING, LISTED[1]])
 
     assert progress["listings_inline"] == 0
     assert _referenced(POSTING.url) == (True, True)
@@ -207,15 +205,15 @@ def test_a_storage_outage_keeps_the_pull_inline_and_the_next_pull_moves_it(monke
     assert (resolved["description"], resolved["raw"]) == (LONG_TEXT, LONG_RAW)
 
 
-def test_a_pull_without_text_leaves_an_inline_description_for_the_backfill(monkeypatch, f, objects):
+def test_a_pull_without_text_leaves_an_inline_description_for_the_backfill(monkeypatch, objects):
     """Nothing in hand to compare it with, so the stored text stays where it
     is; the raw record beside it moves."""
-    f.make_source("acme")
+    make_source("acme")
     memory(objects).fail_put = True
-    _pull(monkeypatch, f, [POSTING])
+    _pull(monkeypatch, [POSTING])
     memory(objects).fail_put = False
 
-    _pull(monkeypatch, f, [dataclasses.replace(POSTING, description="")])
+    _pull(monkeypatch, [dataclasses.replace(POSTING, description="")])
 
     assert _referenced(POSTING.url) == (False, True)
     [resolved] = resolve([_row(POSTING.url)])

@@ -11,6 +11,7 @@ from api.ai import verdicts
 from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
 from tasks import ingest
+from tests.factories.tasks import make_task
 
 TODAY = 2_000_000_000
 
@@ -41,7 +42,7 @@ LONG_TEXT = "".join(hashlib.sha256(b"text%d" % i).hexdigest() for i in range(150
 LONG_RAW = {"id": 7, "metadata": [hashlib.sha256(b"raw%d" % i).hexdigest() for i in range(150)]}
 
 
-def ingest_listed(monkeypatch, f, listed):
+def ingest_listed(monkeypatch, listed):
     """Run the ingest handler for source 'acme' with the board returning
     `listed` and no posting page fetched."""
 
@@ -50,7 +51,7 @@ def ingest_listed(monkeypatch, f, listed):
 
     monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: listed)
     monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
-    task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
+    task_id = make_task("ingest_source", {"source": "acme"}, status="running")
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "acme"}))
 
 

@@ -13,7 +13,7 @@ import re
 
 from api import crypto, db, user_settings
 from api.board import eligibility
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 _SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 _OWNER = _SRC / "api" / "user_settings.py"
@@ -35,8 +35,8 @@ def test_no_sql_against_user_settings_outside_the_owner():
     )
 
 
-def test_a_person_without_a_row_reads_the_defaults(f):
-    uid = f.make_user()
+def test_a_person_without_a_row_reads_the_defaults():
+    uid = make_user()
     assert user_settings.served(uid) == user_settings.SERVED_DEFAULTS
     assert user_settings.criteria(uid) == user_settings.Criteria(
         criteria={}, bypass_sponsorship_filter=True
@@ -49,8 +49,8 @@ def test_a_person_without_a_row_reads_the_defaults(f):
     assert eligibility.settings_params(uid)["bypass_sponsorship"] is True
 
 
-def test_every_kind_round_trips(f):
-    uid = f.make_user()
+def test_every_kind_round_trips():
+    uid = make_user()
     user_settings.ensure(uid)
     user_settings.save(
         uid,

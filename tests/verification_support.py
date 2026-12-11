@@ -14,16 +14,17 @@ from api import db
 from core.filters import compute_filter_hash
 from tasks.verification import new_postings
 from tests.config_support import write_config
+from tests.factories.users import make_user
 
 BOARD_PROMPT = "Entry-level software engineering roles."
 
 
 def published_board_for_source(
-    f, source: str, *, slug: str = "joint-board", title_gate: dict | None = None
+    source: str, *, slug: str = "joint-board", title_gate: dict | None = None
 ) -> dict:
     """A published managed board reading `source`, sponsored by a new user.
     Returns its id and prompt_hash."""
-    sponsor = f.make_user()
+    sponsor = make_user()
     board = db.query_one(
         "INSERT INTO managed_boards (slug, name, sponsor_user_id, prompt, prompt_hash, "
         "requested_model, title_gate, published, published_at, public_revision) "

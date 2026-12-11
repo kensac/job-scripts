@@ -8,7 +8,7 @@ import datetime
 from api import db, signals
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 from tests.job_board_support import insert_job
 
 

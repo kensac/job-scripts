@@ -21,7 +21,7 @@ from core.batch.specs import BatchResult, BatchSpec
 from core.batch.transport import emit_submitted
 from tasks.batches import handle_poll_batches
 from tasks.runtime import AwaitingBatch, batch_event_hook, batching
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 pytestmark = pytest.mark.usefixtures("openai_key")
 
@@ -187,20 +187,20 @@ class TestReservationsNothingWillSettle:
 
 
 class TestThePersonsBudgetCountsReservations:
-    def test_a_running_batch_counts_toward_the_weekly_token_budget(self, f):
-        user = f.make_user()
+    def test_a_running_batch_counts_toward_the_weekly_token_budget(self):
+        user = make_user()
         _accept(_task(), "batch_user", _specs(), payer=Payer(user_id=user))
         held = 3 * (40_000 + len("a posting")) // 4
         assert entitlements.spent_this_week(user) == held
 
-    def test_another_persons_or_the_fleets_batch_does_not(self, f):
-        user = f.make_user()
-        _accept(_task(), "batch_other", _specs(), payer=Payer(user_id=f.make_user()))
+    def test_another_persons_or_the_fleets_batch_does_not(self):
+        user = make_user()
+        _accept(_task(), "batch_other", _specs(), payer=Payer(user_id=make_user()))
         _accept(_task(), "batch_fleet", _specs())
         assert entitlements.spent_this_week(user) == 0
 
-    def test_a_reservation_can_exhaust_the_budget(self, f, monkeypatch):
-        user = f.make_user()
+    def test_a_reservation_can_exhaust_the_budget(self, monkeypatch):
+        user = make_user()
         monkeypatch.setattr(entitlements, "owner_budget", lambda _groups: (True, 1000))
         _accept(_task(), "batch_big", _specs(), payer=Payer(user_id=user))
         ent = entitlements.get_entitlement(

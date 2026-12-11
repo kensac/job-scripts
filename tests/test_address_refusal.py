@@ -12,7 +12,7 @@ from core.fetching.boards import formats
 from tasks import ingest
 from tasks.runtime import Deferred
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.sources import make_source
 
 ELSEWHERE = "elsewhere"
 
@@ -56,8 +56,8 @@ def _forbidden(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_403_another_address_does_not_get_goes_to_that_address(monkeypatch, f):
-    f.make_source("inova")
+async def test_a_403_another_address_does_not_get_goes_to_that_address(monkeypatch):
+    make_source("inova")
     _worker("host-b", ELSEWHERE)
     _pulled("inova", "host-b")
     task = _running("inova")
@@ -73,9 +73,9 @@ async def test_a_403_another_address_does_not_get_goes_to_that_address(monkeypat
 
 
 @pytest.mark.asyncio
-async def test_a_403_every_address_gets_is_the_boards_and_fails(monkeypatch, f):
+async def test_a_403_every_address_gets_is_the_boards_and_fails(monkeypatch):
     """No other address has pulled it lately, so nothing says it is up."""
-    f.make_source("gone")
+    make_source("gone")
     _worker("host-b", ELSEWHERE)
     _pulled("gone", "host-b", days_ago=31)
     task = _running("gone")
@@ -86,8 +86,8 @@ async def test_a_403_every_address_gets_is_the_boards_and_fails(monkeypatch, f):
 
 
 @pytest.mark.asyncio
-async def test_an_address_already_refused_on_this_task_does_not_count_as_elsewhere(monkeypatch, f):
-    f.make_source("inova")
+async def test_an_address_already_refused_on_this_task_does_not_count_as_elsewhere(monkeypatch):
+    make_source("inova")
     _worker("host-b", ELSEWHERE)
     _pulled("inova", "host-b")
     task = _running("inova", refused_by=[ELSEWHERE])
@@ -98,8 +98,8 @@ async def test_an_address_already_refused_on_this_task_does_not_count_as_elsewhe
 
 
 @pytest.mark.asyncio
-async def test_this_addresss_own_good_pulls_are_not_elsewhere(monkeypatch, f):
-    f.make_source("inova")
+async def test_this_addresss_own_good_pulls_are_not_elsewhere(monkeypatch):
+    make_source("inova")
     _worker("me", hosts.EGRESS_GROUP)
     _pulled("inova", "me")
     task = _running("inova")
@@ -109,8 +109,8 @@ async def test_this_addresss_own_good_pulls_are_not_elsewhere(monkeypatch, f):
         await ingest.handle_ingest_source(task, {"source": "inova"})
 
 
-def test_the_claim_skips_a_pull_this_address_was_refused(f):
-    f.make_source("inova")
+def test_the_claim_skips_a_pull_this_address_was_refused():
+    make_source("inova")
     task = _running("inova", refused_by=[hosts.EGRESS_GROUP])
     db.execute("UPDATE tasks SET status = 'pending' WHERE id = %s", (task,))
     assert worker._claim_task() is None
@@ -122,7 +122,7 @@ def test_the_claim_skips_a_pull_this_address_was_refused(f):
     assert claimed is not None and claimed["id"] == task
 
 
-def test_an_idle_worker_beside_a_pull_it_was_refused_is_not_stalled(f):
+def test_an_idle_worker_beside_a_pull_it_was_refused_is_not_stalled():
     write_config("queue_stall_minutes", 1)
     write_config("fleet_mode", "on")
     _worker("w1", "w1")
@@ -137,10 +137,10 @@ def test_an_idle_worker_beside_a_pull_it_was_refused_is_not_stalled(f):
 
 
 @pytest.mark.asyncio
-async def test_an_address_with_no_live_worker_left_is_not_elsewhere(monkeypatch, f):
+async def test_an_address_with_no_live_worker_left_is_not_elsewhere(monkeypatch):
     """Deferred to an address nobody can claim from, the pull would wait
     forever and no new one would be made while it is pending."""
-    f.make_source("inova")
+    make_source("inova")
     _worker("host-b", ELSEWHERE)
     db.execute(
         "UPDATE worker_status SET last_seen = now() - interval '1 hour' WHERE name = 'host-b'"
@@ -154,8 +154,8 @@ async def test_an_address_with_no_live_worker_left_is_not_elsewhere(monkeypatch,
 
 
 @pytest.mark.asyncio
-async def test_an_address_that_no_longer_claims_ingest_is_not_elsewhere(monkeypatch, f):
-    f.make_source("inova")
+async def test_an_address_that_no_longer_claims_ingest_is_not_elsewhere(monkeypatch):
+    make_source("inova")
     _worker("host-b", ELSEWHERE)
     db.execute(
         "UPDATE worker_status SET excluded_kinds = ARRAY['ingest_source'] WHERE name = 'host-b'"
@@ -168,8 +168,8 @@ async def test_an_address_that_no_longer_claims_ingest_is_not_elsewhere(monkeypa
         await ingest.handle_ingest_source(task, {"source": "inova"})
 
 
-def test_a_task_that_is_no_longer_ours_is_not_written(f):
-    f.make_source("inova")
+def test_a_task_that_is_no_longer_ours_is_not_written():
+    make_source("inova")
     _worker("host-b", ELSEWHERE)
     _pulled("inova", "host-b")
     task = _running("inova")

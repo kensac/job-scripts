@@ -10,12 +10,13 @@ from core.batch.specs import BatchResult, BatchSpec
 from tasks import application, runtime
 from tasks.filtering import personal_runs as filters
 from tasks.runtime import batching
-from tests.factories import f as f
-from tests.factories import filter_config
+from tests.factories.jobs import make_job
+from tests.factories.tasks import filter_config, make_task
+from tests.factories.users import make_filter, make_user
 
 
-def _parked(f, kind, payload, model):
-    task_id = f.make_task(kind, {**payload, "batch_ids": ["batch-old"]}, status="running")
+def _parked(kind, payload, model):
+    task_id = make_task(kind, {**payload, "batch_ids": ["batch-old"]}, status="running")
     if model == "absent":
         return task_id
     db.execute(
@@ -45,9 +46,9 @@ def _collector(monkeypatch, custom_id, text):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("model", ["gpt-5-mini", None, "absent"])
 async def test_resume_prices_persisted_model_without_resolving_current_configuration(
-    f, monkeypatch, model
+    monkeypatch, model
 ):
-    task_id = _parked(f, "application_draft", {}, model)
+    task_id = _parked("application_draft", {}, model)
     model = None if model == "absent" else model
     _collector(monkeypatch, "answer", '{"answer":"original"}')
 
@@ -72,13 +73,13 @@ async def test_resume_prices_persisted_model_without_resolving_current_configura
 
 
 @pytest.mark.asyncio
-async def test_filter_collects_paid_results_without_current_key_or_content(f, monkeypatch):
-    uid = f.make_user()
-    job_id = f.make_job()
+async def test_filter_collects_paid_results_without_current_key_or_content(monkeypatch):
+    uid = make_user()
+    job_id = make_job()
     job = db.query_one("SELECT id, url, company, title FROM jobs WHERE id = %s", (job_id,))
-    flt = f.make_filter(uid, on_ambiguous="keep")
+    flt = make_filter(uid, on_ambiguous="keep")
     payload = {"user_id": uid, "config_id": filter_config(flt), "jobs": [job], "parent_id": None}
-    task_id = _parked(f, "run_filter_batch_chunk", payload, "gpt-5-mini")
+    task_id = _parked("run_filter_batch_chunk", payload, "gpt-5-mini")
     _collector(monkeypatch, job["url"], '{"should_filter":false,"reason":"fits"}')
 
     def no_key(*args):
@@ -102,17 +103,17 @@ async def test_filter_collects_paid_results_without_current_key_or_content(f, mo
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", ["application_draft", "application_sweep"])
 async def test_application_collects_paid_drafts_after_resume_removed_and_auto_draft_disabled(
-    f, monkeypatch, kind
+    monkeypatch, kind
 ):
-    uid = f.make_user()
-    job_id = f.make_job()
+    uid = make_user()
+    job_id = make_job()
     application.ensure_answer_rows(uid, job_id, [{"key": "why", "label": "Why us?"}])
     db.execute(
         "INSERT INTO user_settings (user_id, prefs) VALUES (%s, %s)",
         (uid, db.jsonb({"auto_draft": False})),
     )
     payload = {"user_id": uid, "job_id": job_id}
-    task_id = _parked(f, kind, payload, "gpt-5-mini")
+    task_id = _parked(kind, payload, "gpt-5-mini")
 
     reserve_task(task_id, uid, [{"job_id": job_id, "key": "why"}])
     _collector(monkeypatch, f"{job_id}|why", '{"answer":"Already paid for."}')

@@ -13,7 +13,7 @@ from api.posting_path.verdict_provenance import _LATEST
 from core.store import add_ai_result
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import subscribe, user_id_for_subject
+from tests.factories.users import subscribe, user_id_for_subject
 from tests.job_board_support import board_job_ids, insert_job
 
 _URL = "https://x.test/restricted"

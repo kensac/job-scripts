@@ -24,8 +24,9 @@ from core.derivations.requirements import (
 )
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import subscribe, user_id_for_subject
+from tests.factories.jobs import make_ready_job, make_requirements
+from tests.factories.sources import make_source
+from tests.factories.users import subscribe, user_id_for_subject
 from tests.job_board_support import insert_job, pass_closed_check
 
 
@@ -190,10 +191,10 @@ def _old_market(uid: int, seniority: str | None, employment_type: str | None) ->
     }
 
 
-def test_market_cuts_match_the_per_cut_sql(client, user_headers, f):
+def test_market_cuts_match_the_per_cut_sql(client, user_headers):
     uid = user_id_for_subject(user_headers["X-User-Sub"])
-    source = f.make_source()
-    f.subscribe(uid, source)
+    source = make_source()
+    subscribe(uid, source)
     # Counts differ within every cut, and every field has a stated and an
     # unstated row, so each ORDER BY and each FILTER is exercised.
     specs: list[dict[str, Any]] = [
@@ -207,8 +208,8 @@ def test_market_cuts_match_the_per_cut_sql(client, user_headers, f):
         {"sponsorship": "offered", "clearance": "public_trust"},
     ]
     for spec in specs:
-        _, url = f.make_ready_job(source=source, content="a long job description " * 20)
-        f.make_requirements(url, skills_required=["Python"], **spec)
+        _, url = make_ready_job(source=source, content="a long job description " * 20)
+        make_requirements(url, skills_required=["Python"], **spec)
     visibility.recompute(uid)
 
     for query in ({}, {"seniority": "entry"}, {"employment_type": "full_time"}):

@@ -26,7 +26,7 @@ from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.config_support import write_config
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 from tests.gmail_support import (
     CLIENT_ID,
     CLIENT_SECRET,

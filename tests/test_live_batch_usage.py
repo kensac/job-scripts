@@ -9,8 +9,11 @@ from core import pricing
 from core.query_instructions import hydrate
 from tasks import application
 from tasks.filtering import personal_runs as filters
-from tests.factories import f as f
-from tests.factories import filter_config
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_fetch, make_job
+from tests.factories.tasks import filter_config, make_task
+from tests.factories.users import make_filter, make_user
+from tests.factories.verdicts import make_verdict
 from tests.ledger_support import ledger_input
 from tests.resume_support import seed_text_resume
 
@@ -30,12 +33,12 @@ def _config(batched: bool) -> model_choice.AIConfig:
     )
 
 
-def _job_with_page(f) -> dict:
-    job_id = f.make_job()
+def _job_with_page() -> dict:
+    job_id = make_job()
     job = db.query_one("SELECT id, url, company, title FROM jobs WHERE id = %s", (job_id,))
     assert job is not None
-    f.make_verdict(job["url"], "closed")
-    f.make_fetch(job["url"], content="Build useful software.")
+    make_verdict(job["url"], "closed")
+    make_fetch(job["url"], content="Build useful software.")
     return job
 
 
@@ -81,25 +84,25 @@ def _one_priced_call(uid: int, batched: bool) -> dict:
 @pytest.mark.parametrize("batched", [True, False], ids=["batch", "live"])
 @pytest.mark.parametrize("outcome", ["success", "empty", "invalid"])
 async def test_every_consumed_filter_result_records_transport_and_cached_usage(
-    f, monkeypatch, outcome, batched
+    monkeypatch, outcome, batched
 ):
-    uid = f.make_user()
+    uid = make_user()
     cfg = _config(batched)
     ent = entitlements.Entitlement(True, None, 0, False, [])
-    job = _job_with_page(f)
+    job = _job_with_page()
     text = _answer_live(monkeypatch, outcome, '{"should_filter": false}')
-    flt = f.make_filter(uid, on_ambiguous="keep")
+    flt = make_filter(uid, on_ambiguous="keep")
     payload = {
         "user_id": uid,
         "config_id": filter_config(flt),
         "jobs": [job],
         "parent_id": None,
     }
-    task_id = f.make_task("run_filter_batch_chunk", payload, status="running")
+    task_id = make_task("run_filter_batch_chunk", payload, status="running")
     monkeypatch.setattr(filters, "load_config", lambda *args: (ent, cfg))
 
     async def submitted(*args, **_kwargs):
-        return [f.make_batch_result(task_id, args[1][0], text=text, usage=RAW_USAGE, model=MODEL)]
+        return [make_batch_result(task_id, args[1][0], text=text, usage=RAW_USAGE, model=MODEL)]
 
     monkeypatch.setattr(filters, "submit_or_collect", submitted)
     if batched:
@@ -126,21 +129,21 @@ async def test_every_consumed_filter_result_records_transport_and_cached_usage(
 @pytest.mark.parametrize("batched", [True, False], ids=["batch", "live"])
 @pytest.mark.parametrize("outcome", ["success", "empty", "invalid"])
 async def test_every_consumed_application_result_records_transport_and_cached_usage(
-    f, monkeypatch, outcome, batched
+    monkeypatch, outcome, batched
 ):
-    uid = f.make_user()
+    uid = make_user()
     cfg = _config(batched)
     ent = entitlements.Entitlement(True, None, 0, False, [])
-    job = _job_with_page(f)
+    job = _job_with_page()
     text = _answer_live(monkeypatch, outcome, '{"answer": "Fits."}')
     seed_text_resume(uid, "main", "Python")
     application.ensure_answer_rows(uid, job["id"], [{"key": "why", "label": "Why us?"}])
-    task_id = f.make_task("application_draft", {"user_id": uid}, status="running")
+    task_id = make_task("application_draft", {"user_id": uid}, status="running")
     monkeypatch.setattr(application, "load_config", lambda *args: (ent, cfg))
 
     async def drafted(*args, **kwargs):
         return [
-            f.make_batch_result(task_id, args[2][0], text=text, usage=RAW_USAGE, model=MODEL)
+            make_batch_result(task_id, args[2][0], text=text, usage=RAW_USAGE, model=MODEL)
         ], SimpleNamespace(model=MODEL)
 
     monkeypatch.setattr(application, "run_batched", drafted)

@@ -14,7 +14,7 @@ from core.fetching.ats import resolvers
 from core.fetching.ats.common import Status
 from core.fetching.ats.google import GOOGLE
 from core.fetching.ats.mail_domains import is_ats_email_domain
-from tests.factories import f as f
+from tests.factories.jobs import make_job
 from tests.fetching.ats.responses import AtsResponse
 
 JOB_ID = "81598080377332422"
@@ -146,11 +146,9 @@ def _no_page(monkeypatch):
     "text",
     ["<html><body>How we hire</body></html>", _page([["1", *ROW[1:]]])],
 )
-async def test_a_posting_the_resolver_cannot_read_never_stores_the_site(
-    f, monkeypatch, engine, text
-):
+async def test_a_posting_the_resolver_cannot_read_never_stores_the_site(monkeypatch, engine, text):
     db.execute("UPDATE app_config SET value = %s WHERE key = 'fetch_engine'", (db.jsonb(engine),))
-    f.make_job(url=PAGE)
+    make_job(url=PAGE)
     _serve(monkeypatch, text)
     _no_page(monkeypatch)
     assert await verdicts.refresh_content(PAGE) == (None, None)
@@ -159,8 +157,8 @@ async def test_a_posting_the_resolver_cannot_read_never_stores_the_site(
 
 
 @pytest.mark.asyncio
-async def test_a_posting_the_resolver_reads_is_stored_as_its_own_text(f, monkeypatch):
-    f.make_job(url=PAGE)
+async def test_a_posting_the_resolver_reads_is_stored_as_its_own_text(monkeypatch):
+    make_job(url=PAGE)
     _serve(monkeypatch, _page([ROW]))
     _no_page(monkeypatch)
     text, closure = await verdicts.refresh_content(PAGE)

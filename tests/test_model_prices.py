@@ -20,7 +20,7 @@ from core.routing import TaskShape
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 LOCAL = "acme/local-llm-8b"
 

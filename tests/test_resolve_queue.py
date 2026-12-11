@@ -17,8 +17,7 @@ from api.mail import pipeline as mail_pipeline
 from tests import mail_log
 from tests.auth_support import auth_headers
 from tests.client_support import client as client
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.users import make_user, user_id_for_subject
 
 
 def _msg(uid: int, mid: str, kind: str, company: str | None, thread: str | None = None) -> int:
@@ -153,13 +152,13 @@ def test_not_job_related_retracts_the_match_as_well_as_the_kind(client, me):
     assert match["application_id"] is None, "the match is retracted with the kind"
 
 
-def test_assigning_needs_a_target_and_refuses_someone_elses(client, me, f):
+def test_assigning_needs_a_target_and_refuses_someone_elses(client, me):
     headers, uid = me
     mid = _msg(uid, "<tgt@x>", "rejection", "Acme")
     theirs = db.query_one(
         "INSERT INTO applications (user_id, company_name, source_provenance) "
         "VALUES (%s, 'Acme', 'tracker') RETURNING id",
-        (f.make_user(),),
+        (make_user(),),
     )
 
     assert (
@@ -180,9 +179,9 @@ def test_assigning_needs_a_target_and_refuses_someone_elses(client, me, f):
     )
 
 
-def test_one_user_cannot_resolve_anothers_item(client, me, f):
+def test_one_user_cannot_resolve_anothers_item(client, me):
     headers, _uid = me
-    mid = _msg(f.make_user(), "<other@x>", "rejection", "Acme")
+    mid = _msg(make_user(), "<other@x>", "rejection", "Acme")
     resp = client.post(
         f"/v1/user/resolve/message:{mid}",
         json={"choice": "not_an_application"},
@@ -191,7 +190,7 @@ def test_one_user_cannot_resolve_anothers_item(client, me, f):
     assert resp.status_code == 404
 
 
-def test_the_admin_queue_takes_the_owner_as_a_parameter(client, me, f):
+def test_the_admin_queue_takes_the_owner_as_a_parameter(client, me):
     admin = auth_headers("resolve-admin", "resadmin@example.com", ["jobtracker-admins"])
     assert client.post("/v1/users/bootstrap", headers=admin).status_code == 200
     _headers, uid = me
@@ -381,10 +380,10 @@ def _event(message_id: int, kind: str = "rejection") -> int:
     return row["id"]
 
 
-def test_one_user_cannot_resolve_anothers_match(client, me, f):
+def test_one_user_cannot_resolve_anothers_match(client, me):
     """_resolve_match binds through applications.user_id, not the match id."""
     headers, _uid = me
-    other = f.make_user()
+    other = make_user()
     mid = _msg(other, "<other-match@x>", "rejection", "Acme")
     app_id = _app(other, "Acme")
     _attach(mid, app_id)
@@ -399,11 +398,11 @@ def test_one_user_cannot_resolve_anothers_match(client, me, f):
     assert resp.status_code == 404, resp.text
 
 
-def test_one_user_cannot_resolve_anothers_proposal(client, me, f):
+def test_one_user_cannot_resolve_anothers_proposal(client, me):
     """_resolve_proposal goes through answer_proposal, which scopes the
     application to the caller."""
     headers, _uid = me
-    other = f.make_user()
+    other = make_user()
     mid = _msg(other, "<other-proposal@x>", "rejection", "Acme")
     app_id = _app(other, "Acme")
     _attach(mid, app_id)
@@ -417,10 +416,10 @@ def test_one_user_cannot_resolve_anothers_proposal(client, me, f):
     assert resp.status_code == 404, resp.text
 
 
-def test_one_user_cannot_resolve_anothers_action(client, me, f):
+def test_one_user_cannot_resolve_anothers_action(client, me):
     """An ask is found through the asker's own applications."""
     headers, _uid = me
-    other = f.make_user()
+    other = make_user()
     mid = _msg(other, "<other-action@x>", "offer", "Acme")
     app_id = _app(other, "Acme")
     event_id = _event(mid, "offer")

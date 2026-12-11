@@ -1,9 +1,9 @@
 from api import db, managed_boards, worker
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 
-def _board(f, slug: str, *, published: bool) -> int:
-    user_id = f.make_user(sub=f"sponsor-{slug}")
+def _board(slug: str, *, published: bool) -> int:
+    user_id = make_user(sub=f"sponsor-{slug}")
     row = db.query_one(
         "INSERT INTO managed_boards "
         "(slug,name,sponsor_user_id,prompt,prompt_hash,requested_model,published,published_at,public_revision) "
@@ -13,10 +13,10 @@ def _board(f, slug: str, *, published: bool) -> int:
     return row["id"]
 
 
-def test_scheduler_admits_every_published_board_and_isolates_refusals(f, monkeypatch):
-    first = _board(f, "first", published=True)
-    hidden = _board(f, "hidden", published=False)
-    second = _board(f, "second", published=True)
+def test_scheduler_admits_every_published_board_and_isolates_refusals(monkeypatch):
+    first = _board("first", published=True)
+    hidden = _board("hidden", published=False)
+    second = _board("second", published=True)
     calls = []
 
     def admit(board_id, *, dedupe_key=None):
@@ -34,9 +34,9 @@ def test_scheduler_admits_every_published_board_and_isolates_refusals(f, monkeyp
     assert all(key and key.startswith(f"managed-board:{board_id}:") for board_id, key in calls)
 
 
-def test_an_admission_error_does_not_stop_the_cycle(f, monkeypatch):
-    first = _board(f, "first", published=True)
-    second = _board(f, "second", published=True)
+def test_an_admission_error_does_not_stop_the_cycle(monkeypatch):
+    first = _board("first", published=True)
+    second = _board("second", published=True)
     calls = []
 
     def admit(board_id, *, dedupe_key=None):
@@ -53,8 +53,8 @@ def test_an_admission_error_does_not_stop_the_cycle(f, monkeypatch):
     assert db.query_one("SELECT 1 FROM tasks WHERE kind = 'send_digests'")
 
 
-def test_scheduler_with_no_published_boards_never_calls_admission(f, monkeypatch):
-    _board(f, "draft", published=False)
+def test_scheduler_with_no_published_boards_never_calls_admission(monkeypatch):
+    _board("draft", published=False)
     monkeypatch.setattr(
         managed_boards,
         "admit",

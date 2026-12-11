@@ -6,7 +6,8 @@ from tools.evaluation import answer_eval, run_answer_eval
 
 from api import db
 from api.apply import drafting
-from tests.factories import make_fetch, make_job, make_user
+from tests.factories.jobs import make_fetch, make_job
+from tests.factories.users import make_user
 from tests.resume_support import seed_text_resume
 
 

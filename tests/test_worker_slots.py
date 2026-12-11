@@ -19,7 +19,7 @@ import pytest
 from api import db, worker
 from tasks.runtime import lifecycle
 from tasks.runtime.limits import available_memory_mb
-from tests.factories import f as f
+from tests.factories.tasks import make_task
 
 KIND = "slots_probe"
 MAIN_KIND = "slots_main_probe"
@@ -62,8 +62,8 @@ def _row(task_id: int):
     return db.query_one("SELECT status, attempts, worker FROM tasks WHERE id = %s", (task_id,))
 
 
-def test_each_task_runs_once_and_several_run_at_once(monkeypatch, slots, f):
-    ids = [f.make_task(KIND) for _ in range(7)]
+def test_each_task_runs_once_and_several_run_at_once(monkeypatch, slots):
+    ids = [make_task(KIND) for _ in range(7)]
     runs: list[int] = []
     claims: dict[int, int | None] = {}
     lock = threading.Lock()
@@ -95,11 +95,11 @@ def test_each_task_runs_once_and_several_run_at_once(monkeypatch, slots, f):
     assert 1 < now["peak"] <= 3
 
 
-def test_a_lost_claim_stops_only_its_own_task(monkeypatch, slots, f):
+def test_a_lost_claim_stops_only_its_own_task(monkeypatch, slots):
     """Task A is reclaimed elsewhere mid-run; its finish must be refused while
     B, running beside it, finishes. A process-wide claim would guard both
     writes with whichever claim was set last."""
-    a, b = f.make_task(KIND, {"lose": True}), f.make_task(KIND)
+    a, b = make_task(KIND, {"lose": True}), make_task(KIND)
     both = threading.Barrier(2, timeout=5)
 
     async def probe(task_id, payload):
@@ -115,9 +115,9 @@ def test_a_lost_claim_stops_only_its_own_task(monkeypatch, slots, f):
     assert _row(a) == {"status": "running", "attempts": 2, "worker": "other-host"}
 
 
-def test_sigterm_releases_every_task_it_holds(monkeypatch, slots, f):
-    held = [f.make_task(KIND) for _ in range(2)]
-    gone = f.make_task(KIND, {"lose": True})
+def test_sigterm_releases_every_task_it_holds(monkeypatch, slots):
+    held = [make_task(KIND) for _ in range(2)]
+    gone = make_task(KIND, {"lose": True})
     release = threading.Event()
     started = threading.Barrier(4, timeout=5)
 
@@ -157,9 +157,9 @@ def test_sigterm_releases_every_task_it_holds(monkeypatch, slots, f):
     assert all(_row(t)["status"] == "pending" for t in held)
 
 
-def test_memory_pressure_halves_the_limit_and_stops_claims(monkeypatch, slots, f):
-    running = [f.make_task(KIND) for _ in range(2)]
-    waiting = f.make_task(KIND)
+def test_memory_pressure_halves_the_limit_and_stops_claims(monkeypatch, slots):
+    running = [make_task(KIND) for _ in range(2)]
+    waiting = make_task(KIND)
     release = threading.Event()
 
     async def probe(task_id, payload):
@@ -186,8 +186,8 @@ def test_memory_pressure_halves_the_limit_and_stops_claims(monkeypatch, slots, f
     _drive(slots, lambda: _row(waiting)["status"] == "done")
 
 
-def test_a_task_failing_on_exhaustion_halves_the_limit(monkeypatch, slots, f):
-    f.make_task(KIND)
+def test_a_task_failing_on_exhaustion_halves_the_limit(monkeypatch, slots):
+    make_task(KIND)
 
     async def probe(task_id, payload):
         raise OSError("[Errno 12] Cannot allocate memory")
@@ -235,13 +235,13 @@ def test_host_task_slots_set_the_ceiling_and_the_start(
     assert (s.limiter.limit if s else None) == start
 
 
-def test_host_task_slots_still_back_off_on_memory(monkeypatch, set_config, f):
+def test_host_task_slots_still_back_off_on_memory(monkeypatch, set_config):
     monkeypatch.setattr(worker, "TASK_SLOTS", 4)
     monkeypatch.setattr(worker, "THREADED_KINDS", frozenset({KIND}))
     monkeypatch.setattr(worker, "POLL_SECONDS", 0.02)
     monkeypatch.setattr(worker, "available_memory_mb", lambda: None)
-    running = [f.make_task(KIND) for _ in range(2)]
-    waiting = f.make_task(KIND)
+    running = [make_task(KIND) for _ in range(2)]
+    waiting = make_task(KIND)
     release = threading.Event()
 
     async def probe(task_id, payload):
@@ -278,12 +278,12 @@ def test_a_slow_task_does_not_walk_the_limit_down(slots):
     assert slots.limiter.limit == slots.limiter.max_c // 2
 
 
-def test_pulls_keep_starting_while_a_main_loop_task_runs(monkeypatch, slots, f):
+def test_pulls_keep_starting_while_a_main_loop_task_runs(monkeypatch, slots):
     """A main-loop kind ran on the claiming thread, so a worker in a filter
     run started no pull until it ended (3 of 10 slots, 2026-11-22)."""
     release = threading.Event()
-    main_id = f.make_task(MAIN_KIND)
-    pulls = [f.make_task(KIND) for _ in range(4)]
+    main_id = make_task(MAIN_KIND)
+    pulls = [make_task(KIND) for _ in range(4)]
 
     async def main_probe(task_id, payload):
         await asyncio.to_thread(release.wait, 10)

@@ -8,8 +8,8 @@ from core.providers import registry
 from core.search_presets import ANY_FIELD_PRESET, SOFTWARE_DATA_ML_PRESET
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_ready_job
+from tests.factories.users import user_id_for_subject
 
 
 def _source(name: str) -> None:
@@ -344,7 +344,7 @@ def test_bootstrap_drift_refuses_and_rolls_back_both_boards(client, admin_header
 
 
 def test_a_board_that_bypasses_the_clearance_gate_admits_restricted_postings(
-    client, admin_headers, f, set_config
+    client, admin_headers, set_config
 ):
     """Aerospace postings are mostly citizenship, clearance or ITAR bound: 94 of
     117 decided in a week of production. A board for that field opts out of
@@ -353,9 +353,9 @@ def test_a_board_that_bypasses_the_clearance_gate_admits_restricted_postings(
     set_config("clearance_check_enabled", True)
     _source("source-a")
     _source("source-b")
-    _, open_url = f.make_ready_job(source="source-a")
-    _, restricted_url = f.make_ready_job(source="source-a", clearance="rejected")
-    _, closed_url = f.make_ready_job(source="source-a", closed="rejected")
+    _, open_url = make_ready_job(source="source-a")
+    _, restricted_url = make_ready_job(source="source-a", clearance="rejected")
+    _, closed_url = make_ready_job(source="source-a", closed="rejected")
     board = _create(client, admin_headers).json()
 
     def candidate_urls() -> set[str]:

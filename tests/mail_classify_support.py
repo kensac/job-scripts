@@ -11,7 +11,8 @@ from core.batch.specs import BatchResult
 from core.mail.importer.message import ImportedMessage
 from core.routing import resolve
 from tasks.mail.classification import handler as mail_classify
-from tests.factories import make_task
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user
 
 
 class ModelReply:
@@ -24,10 +25,10 @@ class ModelReply:
         self.batch_id = "b1"
 
 
-def store_one_message(f, **kw) -> tuple[int, int]:
+def store_one_message(**kw) -> tuple[int, int]:
     """Store one Gmail message for a new user; returns (user_id, message_id).
     Keyword arguments override the message's id, sender, subject and body."""
-    uid = f.make_user()
+    uid = make_user()
     mail_store.store_messages(
         uid,
         [

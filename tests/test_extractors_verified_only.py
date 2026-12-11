@@ -14,20 +14,22 @@ from tasks.derivations import compensation as comp
 from tasks.derivations import requirements
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_ready_job
+from tests.factories.tasks import make_task
 
 
-def _refused(f, task_id, specs):
-    return [f.make_batch_result(task_id, s, error="not run", model="gpt-5-nano") for s in specs]
+def _refused(task_id, specs):
+    return [make_batch_result(task_id, s, error="not run", model="gpt-5-nano") for s in specs]
 
 
-def _jobs(f):
-    open_id, open_url = f.make_ready_job(url="https://x.test/open")
-    closed_id, closed_url = f.make_ready_job(url="https://x.test/closed", closed="rejected")
-    restricted_id, restricted_url = f.make_ready_job(
+def _jobs():
+    open_id, open_url = make_ready_job(url="https://x.test/open")
+    closed_id, closed_url = make_ready_job(url="https://x.test/closed", closed="rejected")
+    restricted_id, restricted_url = make_ready_job(
         url="https://x.test/restricted", clearance="rejected"
     )
-    unverified_id, unverified_url = f.make_ready_job(
+    unverified_id, unverified_url = make_ready_job(
         url="https://x.test/unverified", closed="", clearance=""
     )
     # src-test has no sources row, which AI_ELIGIBLE_JOB admits; the only
@@ -39,20 +41,20 @@ def _jobs(f):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("clearance_applied", [True, False])
 async def test_comp_extracts_only_from_verified_open_postings(
-    client, user_headers, f, monkeypatch, set_config, clearance_applied
+    client, user_headers, monkeypatch, set_config, clearance_applied
 ):
     # Every verified-open posting is a candidate with the demand gate off.
     set_config("compensation_demand_gate_enabled", False)
     set_config("clearance_check_enabled", clearance_applied)
-    open_url, restricted_url, others = _jobs(f)
+    open_url, restricted_url, others = _jobs()
     asked = []
 
     async def fake(task_id, shape, specs):
         asked.extend(s.custom_id for s in specs)
-        return _refused(f, task_id, specs), SimpleNamespace(model="gpt-5-nano")
+        return _refused(task_id, specs), SimpleNamespace(model="gpt-5-nano")
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", fake)
-    task = f.make_task("extract_comp", status="running")
+    task = make_task("extract_comp", status="running")
     await comp.PAY.handle(task, {})
     assert sorted(asked) == sorted([open_url] + ([] if clearance_applied else [restricted_url]))
     assert not (set(asked) & others)
@@ -61,19 +63,19 @@ async def test_comp_extracts_only_from_verified_open_postings(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("clearance_applied", [True, False])
 async def test_requirements_extracts_only_from_verified_open_postings(
-    client, user_headers, f, monkeypatch, set_config, clearance_applied
+    client, user_headers, monkeypatch, set_config, clearance_applied
 ):
     set_config("requirements_extraction_enabled", True)
     set_config("clearance_check_enabled", clearance_applied)
-    open_url, restricted_url, others = _jobs(f)
+    open_url, restricted_url, others = _jobs()
     asked = []
 
     async def fake(task_id, shape, specs):
         asked.extend(s.custom_id for s in specs)
-        return _refused(f, task_id, specs), SimpleNamespace(model="gpt-5-nano")
+        return _refused(task_id, specs), SimpleNamespace(model="gpt-5-nano")
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", fake)
-    task = f.make_task("extract_requirements", status="running")
+    task = make_task("extract_requirements", status="running")
     await requirements.REQUIREMENTS.handle(task, {})
     assert sorted(asked) == sorted([open_url] + ([] if clearance_applied else [restricted_url]))
     assert not (set(asked) & others)

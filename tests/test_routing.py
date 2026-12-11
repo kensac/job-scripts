@@ -34,7 +34,7 @@ from tasks import verify
 from tasks.derivations import compensation as comp
 from tasks.filtering import execution as filter_execution
 from tasks.runtime import run_batched
-from tests.factories import f as f
+from tests.factories.jobs import make_ready_job
 
 MON_PEAK = datetime.datetime(2026, 9, 7, 3, tzinfo=datetime.UTC)
 MON_OFF = datetime.datetime(2026, 9, 7, 12, tzinfo=datetime.UTC)
@@ -240,7 +240,7 @@ class TestKeyAvailability:
 
 
 class TestCustomVerdictCostCliff:
-    def test_a_model_change_hides_every_decided_custom_verdict(self, f):
+    def test_a_model_change_hides_every_decided_custom_verdict(self):
         """Keep decided custom verdicts scoped to their model.
 
         A model switch leaves board resolution keys unchanged but makes the
@@ -248,7 +248,7 @@ class TestCustomVerdictCostCliff:
         estimate was $1.32 for one enabled filter or $6.19 for all ten. This
         test detects removal of the model condition from cached verdict reads.
         """
-        _, url = f.make_ready_job(content="a long job description " * 20)
+        _, url = make_ready_job(content="a long job description " * 20)
         add_ai_result(
             url, "passed", "looks good", "custom", model="gpt-5-nano", prompt_hash="hash-1"
         )
@@ -281,7 +281,7 @@ def test_no_call_site_still_hardcodes_a_batched_model():
         assert "DEFAULT_OPENAI_MODEL" not in source, module.__name__
 
 
-def test_db_is_reachable_so_the_cliff_test_means_something(f):
+def test_db_is_reachable_so_the_cliff_test_means_something():
     assert db.query_one("SELECT 1 AS ok")["ok"] == 1
 
 

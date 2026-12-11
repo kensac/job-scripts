@@ -10,7 +10,7 @@ from api import db, managed_boards
 from api.budget import entitlements
 from api.managed_boards import admission
 from core.pool import in_transaction
-from tests.factories import f as f
+from tests.factories.users import make_user
 from tests.managed_board_support import allow_managed_board_runs
 from tests.payload_store_support import objects as objects
 
@@ -25,12 +25,12 @@ def _board(sponsor: int, slug: str) -> int:
     )["id"]
 
 
-def test_two_boards_of_one_sponsor_cannot_both_spend_one_allowance(f, monkeypatch, objects):
+def test_two_boards_of_one_sponsor_cannot_both_spend_one_allowance(monkeypatch, objects):
     allow_managed_board_runs(monkeypatch)
     # Room for one run's reservation, not two.
     monkeypatch.setattr(entitlements, "owner_budget", lambda groups: (True, RESERVED * 3 // 2))
     monkeypatch.setattr(admission, "_reservation", lambda board, candidates: RESERVED)
-    sponsor = f.make_user(sub="shared-sponsor")
+    sponsor = make_user(sub="shared-sponsor")
     boards = [_board(sponsor, "one"), _board(sponsor, "two")]
 
     # Each admission waits after its locked recheck until the other has made

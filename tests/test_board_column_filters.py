@@ -5,17 +5,17 @@ import pytest
 from api import db
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_comp, make_job
+from tests.factories.users import user_id_for_subject
 
 
 @pytest.mark.parametrize("field,value", [("locations", "Toronto"), ("terms", "internship")])
 def test_array_backed_posting_fields_support_text_and_empty_filters(
-    client, user_headers, f, field, value
+    client, user_headers, field, value
 ):
     uid = user_id_for_subject("test-user")
-    matching = f.make_job()
-    empty = f.make_job()
+    matching = make_job()
+    empty = make_job()
     db.execute(f"UPDATE jobs SET {field}=%s WHERE id=%s", ([value], matching))
     for jid in [matching, empty]:
         db.execute(
@@ -81,16 +81,16 @@ def test_invalid_filters_are_rejected_not_silently_ignored(client, user_headers,
 
 
 @pytest.mark.parametrize("period", ["year", "yearly"])
-def test_a_pay_minimum_matches_a_yearly_posting(client, user_headers, f, period):
+def test_a_pay_minimum_matches_a_yearly_posting(client, user_headers, period):
     """job_comp stores 'yearly'; the board's form sends 'year'. Both must reach
     it, and an hourly posting above the number must not."""
     uid = user_id_for_subject("test-user")
-    yearly = f.make_job(url="https://example.com/yearly")
-    hourly = f.make_job(url="https://example.com/hourly")
-    f.make_comp(
+    yearly = make_job(url="https://example.com/yearly")
+    hourly = make_job(url="https://example.com/hourly")
+    make_comp(
         "https://example.com/yearly", comp_max=150000, comp_currency="USD", comp_period="yearly"
     )
-    f.make_comp(
+    make_comp(
         "https://example.com/hourly", comp_max=200000, comp_currency="USD", comp_period="hourly"
     )
     for jid in [yearly, hourly]:
@@ -111,10 +111,10 @@ def test_a_pay_minimum_matches_a_yearly_posting(client, user_headers, f, period)
     assert [row["job_id"] for row in response.json()["rows"]] == [yearly]
 
 
-def test_column_filters_apply_before_pagination_and_totals(client, user_headers, f):
+def test_column_filters_apply_before_pagination_and_totals(client, user_headers):
     uid = user_id_for_subject("test-user")
     for company in ["Acme", "Other", "Acme"]:
-        jid = f.make_job(company=company)
+        jid = make_job(company=company)
         db.execute(
             "INSERT INTO user_jobs (user_id,job_id,status) VALUES (%s,%s,'saved')", (uid, jid)
         )
@@ -145,11 +145,11 @@ def test_column_filters_apply_before_pagination_and_totals(client, user_headers,
     ],
 )
 def test_text_filters_keep_literal_wildcards_and_explicit_empty_semantics(
-    client, user_headers, f, operator, value, expected
+    client, user_headers, operator, value, expected
 ):
     uid = user_id_for_subject("test-user")
     for company in ["100%_ Inc", "100XX Inc", "Acme", "", "   "]:
-        jid = f.make_job(company=company)
+        jid = make_job(company=company)
         db.execute(
             "INSERT INTO user_jobs (user_id,job_id,status) VALUES (%s,%s,'saved')", (uid, jid)
         )
@@ -168,12 +168,12 @@ def test_text_filters_keep_literal_wildcards_and_explicit_empty_semantics(
     assert set(actual) == set(expected)
 
 
-def test_private_column_predicates_cannot_read_another_users_notes(client, user_headers, f):
+def test_private_column_predicates_cannot_read_another_users_notes(client, user_headers):
     uid = user_id_for_subject("test-user")
     other = db.query_one(
         "INSERT INTO users (sub,email) VALUES ('other-filter-user','other@example.test') RETURNING id"
     )["id"]
-    jid = f.make_job(company="Acme")
+    jid = make_job(company="Acme")
     db.execute(
         "INSERT INTO user_jobs (user_id,job_id,status,notes) VALUES (%s,%s,'saved','mine'), (%s,%s,'saved','private')",
         (uid, jid, other, jid),
@@ -193,8 +193,8 @@ def test_private_column_predicates_cannot_read_another_users_notes(client, user_
         assert response.json()["total"] == count
 
 
-def _board_job(f, company: str, locations: list[str]) -> int:
-    jid = f.make_job(company=company)
+def _board_job(company: str, locations: list[str]) -> int:
+    jid = make_job(company=company)
     db.execute("UPDATE jobs SET locations=%s WHERE id=%s", (locations, jid))
     db.execute(
         "INSERT INTO user_jobs(user_id,job_id,status) VALUES (%s,%s,'saved')",
@@ -211,17 +211,17 @@ def _place(text: str, places: list[dict], remote: bool = False) -> None:
 
 
 @pytest.fixture
-def placed_board(f):
+def placed_board():
     _place("San Francisco, CA", [{"country": "US", "region": "CA", "city": "San Francisco"}])
     _place("NYC", [{"country": "US", "region": "NY", "city": "New York"}])
     _place("London", [{"country": "GB", "region": None, "city": "London"}])
     _place("Remote (Canada)", [{"country": "CA", "region": None, "city": None}], remote=True)
     return {
-        "sf": _board_job(f, "Acme", ["San Francisco, CA"]),
-        "ny": _board_job(f, "acme ", ["NYC", "London"]),
-        "london": _board_job(f, "Globex", ["London"]),
-        "remote": _board_job(f, "Initech", ["Remote (Canada)"]),
-        "unclassified": _board_job(f, "Hooli", ["Somewhere new"]),
+        "sf": _board_job("Acme", ["San Francisco, CA"]),
+        "ny": _board_job("acme ", ["NYC", "London"]),
+        "london": _board_job("Globex", ["London"]),
+        "remote": _board_job("Initech", ["Remote (Canada)"]),
+        "unclassified": _board_job("Hooli", ["Somewhere new"]),
     }
 
 

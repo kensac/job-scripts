@@ -14,10 +14,10 @@ from api import db
 from api.mail import pipeline as mail_pipeline
 from core.fetching.ats.mail_domains import is_ats_email_domain
 from tests import mail_log
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 
-def _app(f, uid: int, company: str, domain: str, day: int) -> int:
+def _app(uid: int, company: str, domain: str, day: int) -> int:
     row = db.query_one(
         "INSERT INTO applications (user_id, company_name, source_provenance) "
         "VALUES (%s, %s, 'email') RETURNING id",
@@ -75,12 +75,12 @@ def test_a_lookalike_domain_is_not_an_ats():
 # --- the spread half -----------------------------------------------------
 
 
-def test_a_domain_serving_many_companies_is_flagged_for_review(f):
+def test_a_domain_serving_many_companies_is_flagged_for_review():
     """psu.edu was the first sender for 33 different company names across 103
     applications. One employer's own mail server sends about one company."""
-    uid = f.make_user()
+    uid = make_user()
     for i, company in enumerate(("Programme A", "Programme B", "Programme C"), start=1):
-        _app(f, uid, company, "university.test", i)
+        _app(uid, company, "university.test", i)
 
     signal = mail_pipeline.sender_signal(uid)
     assert len(signal) == 3
@@ -90,13 +90,13 @@ def test_a_domain_serving_many_companies_is_flagged_for_review(f):
         assert "3 different companies" in value.why
 
 
-def test_an_employers_own_domain_is_not_flagged(f):
+def test_an_employers_own_domain_is_not_flagged():
     """Epic Games, MathWorks, Lockheed Martin and Citadel all mail from their
     own domains and are all real. Flagging non-ATS senders would have discarded
     5.7 real applications per junk one."""
-    uid = f.make_user()
+    uid = make_user()
     for day in (1, 2, 3, 4):
-        _app(f, uid, "Epic Games", "epicgames.test", day)
+        _app(uid, "Epic Games", "epicgames.test", day)
 
     signal = mail_pipeline.sender_signal(uid)
     assert len(signal) == 4
@@ -106,13 +106,13 @@ def test_an_employers_own_domain_is_not_flagged(f):
         assert value.sender_company_count == 1
 
 
-def test_an_ats_serving_many_companies_is_never_flagged(f):
+def test_an_ats_serving_many_companies_is_never_flagged():
     """An ATS is an intermediary BY DESIGN and serves hundreds of employers, so
     the spread rule would flag every real application if the ATS check did not
     come first. This is the case that decides the order of the two rules."""
-    uid = f.make_user()
+    uid = make_user()
     for i, company in enumerate(("Acme", "Globex", "Initech", "Umbrella"), start=1):
-        _app(f, uid, company, "us.greenhouse-mail.io", i)
+        _app(uid, company, "us.greenhouse-mail.io", i)
 
     signal = mail_pipeline.sender_signal(uid)
     for value in signal.values():
@@ -121,27 +121,27 @@ def test_an_ats_serving_many_companies_is_never_flagged(f):
         assert value.sender_company_count == 4
 
 
-def test_two_companies_is_below_the_threshold(f):
+def test_two_companies_is_below_the_threshold():
     """The junk rate is 4% at one company name and 9% at two - the base rate -
     then 41% at three. The threshold sits where the data jumps, not where it
     looked tidy."""
-    uid = f.make_user()
-    _app(f, uid, "Company One", "shared.test", 1)
-    _app(f, uid, "Company Two", "shared.test", 2)
+    uid = make_user()
+    _app(uid, "Company One", "shared.test", 1)
+    _app(uid, "Company Two", "shared.test", 2)
 
     signal = mail_pipeline.sender_signal(uid)
     assert all(v.review_suggested is False for v in signal.values())
     assert all(v.sender_company_count == 2 for v in signal.values())
 
 
-def test_the_signal_is_scoped_to_one_user(f):
+def test_the_signal_is_scoped_to_one_user():
     """The spread is a fact about THIS user's mail. Another user's applications
     through the same domain must not push it over the threshold."""
-    mine = f.make_user()
-    theirs = f.make_user()
-    _app(f, mine, "Only Mine", "shared.test", 1)
+    mine = make_user()
+    theirs = make_user()
+    _app(mine, "Only Mine", "shared.test", 1)
     for i, company in enumerate(("A", "B", "C", "D"), start=2):
-        _app(f, theirs, company, "shared.test", i)
+        _app(theirs, company, "shared.test", i)
 
     signal = mail_pipeline.sender_signal(mine)
     assert len(signal) == 1
@@ -150,15 +150,15 @@ def test_the_signal_is_scoped_to_one_user(f):
     assert only.review_suggested is False
 
 
-def test_it_recomputes_rather_than_freezing_at_match_time(f):
+def test_it_recomputes_rather_than_freezing_at_match_time():
     """A domain that becomes an intermediary AFTER a match was made has to
     change the answer for matches already written. That is why this is read
     time and not a column."""
-    uid = f.make_user()
-    first = _app(f, uid, "Looks Legit", "later.test", 1)
+    uid = make_user()
+    first = _app(uid, "Looks Legit", "later.test", 1)
     assert mail_pipeline.sender_signal(uid)[first].review_suggested is False
 
-    _app(f, uid, "Second Name", "later.test", 2)
-    _app(f, uid, "Third Name", "later.test", 3)
+    _app(uid, "Second Name", "later.test", 2)
+    _app(uid, "Third Name", "later.test", 3)
 
     assert mail_pipeline.sender_signal(uid)[first].review_suggested is True

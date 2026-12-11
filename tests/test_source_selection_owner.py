@@ -12,7 +12,8 @@ import pathlib
 import re
 
 from api import db, source_selection
-from tests.factories import f as f
+from tests.factories.sources import make_source
+from tests.factories.users import make_user
 
 _SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 _OWNER = _SRC / "api" / "source_selection.py"
@@ -52,10 +53,10 @@ def _picks(uid: int) -> list[str]:
     ]
 
 
-def test_change_join_replace_and_forget(f):
-    uid = f.make_user()
+def test_change_join_replace_and_forget():
+    uid = make_user()
     for name, active in (("a", True), ("b", True), ("off", False)):
-        f.make_source(name, active=active)
+        make_source(name, active=active)
     source_selection.replace(uid, ["off", "a"])
 
     assert source_selection.change(uid, ["b", "a"], ["a", "off"]) == (["b"], ["off"])
@@ -79,10 +80,10 @@ def test_change_join_replace_and_forget(f):
     assert not source_selection.delete_group("g")
 
 
-def test_a_followed_bundle_reaches_members_added_later(f):
-    uid = f.make_user()
+def test_a_followed_bundle_reaches_members_added_later():
+    uid = make_user()
     for name, active in (("a", True), ("b", True), ("c", True), ("off", False), ("solo", True)):
-        f.make_source(name, active=active)
+        make_source(name, active=active)
     source_selection.save_group("g", ["a", "off"], "", None)
     source_selection.change(uid, ["solo"], [])
     source_selection.join_group(uid, "g", only=False)

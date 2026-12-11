@@ -6,7 +6,7 @@ import pytest
 
 from api import db, worker
 from tasks import runtime as tasks_runtime
-from tests.factories import make_source, pull_every
+from tests.factories.sources import make_source, pull_every
 from tests.worker_queue_support import _clear_claim as _clear_claim
 
 pytestmark = pytest.mark.usefixtures("_clear_claim")

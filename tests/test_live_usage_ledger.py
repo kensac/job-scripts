@@ -14,14 +14,15 @@ from core.store import Page
 from tasks import uploads
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.answers import answer_pointers
+from tests.factories.jobs import make_fetch, make_ready_job
+from tests.factories.users import make_board_row, user_id_for_subject
 
 
 @pytest.mark.parametrize("kind", ["explain", "suggest", "improve", "upload"])
 @pytest.mark.parametrize("usable", [True, False, "paid_error"])
 def test_live_usage_is_recorded_once_with_cache_even_without_usable_output(
-    client, user_headers, f, monkeypatch, kind, usable
+    client, user_headers, monkeypatch, kind, usable
 ):
     uid = user_id_for_subject("test-user")
     cfg = model_choice.AIConfig("openai", "test-key", "user", "gpt-5-nano")
@@ -56,8 +57,8 @@ def test_live_usage_is_recorded_once_with_cache_even_without_usable_output(
         return parsed, usage
 
     monkeypatch.setattr(live_calls, "parse", response)
-    job_id, _url = f.make_ready_job()
-    f.make_board_row(uid, job_id)
+    job_id, _url = make_ready_job()
+    make_board_row(uid, job_id)
     if kind == "upload":
         monkeypatch.setattr(uploads, "load_config", lambda user_id: (None, cfg))
         if usable == "paid_error":
@@ -74,7 +75,7 @@ def test_live_usage_is_recorded_once_with_cache_even_without_usable_output(
 
             async def fresh(url, **kwargs):
                 text = "current posting " * 20
-                return Page(f.make_fetch(url, content=text), text), None
+                return Page(make_fetch(url, content=text), text), None
 
             # The real run_check, which books the call with its verdict.
             monkeypatch.setattr(verdicts, "refresh_page", fresh)
@@ -115,7 +116,7 @@ def test_live_usage_is_recorded_once_with_cache_even_without_usable_output(
     if kind == "explain":
         # The verdict names the call it booked and the page it read, and the
         # page it was asked about rebuilds from that fetch.
-        [answer] = [a for a in f.answer_pointers(_url) if a["check_type"] == "explain:closed"]
+        [answer] = [a for a in answer_pointers(_url) if a["check_type"] == "explain:closed"]
         call = db.query_one("SELECT id, duration_ms FROM model_calls")
         assert answer["model_call_id"] == call["id"] and call["duration_ms"] is not None
         assert answer["page_fetch_id"] is not None

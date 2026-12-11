@@ -10,7 +10,8 @@ from api.routers.admin.query_ledger import _QUERY_SORT_COLUMNS
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
 
 
 def test_mail_list_states_has_more(client, admin_headers):
@@ -38,13 +39,13 @@ def test_admin_users_by_ids_skips_junk_ids_and_an_empty_list_is_empty(
     )
 
 
-def test_sources_has_a_names_shape_a_counts_shape_and_the_full_list(client, admin_headers, f):
-    f.make_source("acme")
+def test_sources_has_a_names_shape_a_counts_shape_and_the_full_list(client, admin_headers):
+    make_source("acme")
     db.execute(
         "UPDATE sources SET listings_url = 'https://boards-api.greenhouse.io/v1/boards/acme/jobs' "
         "WHERE name = 'acme'"
     )
-    f.make_source("dormant", active=False)
+    make_source("dormant", active=False)
     db.execute(
         "INSERT INTO source_groups (name, members) VALUES ('boards', ARRAY['acme']) "
         "ON CONFLICT (name) DO UPDATE SET members = EXCLUDED.members"
@@ -56,9 +57,9 @@ def test_sources_has_a_names_shape_a_counts_shape_and_the_full_list(client, admi
     assert by_name["acme"]["kind"] == "greenhouse" and by_name["acme"]["groups"] == ["boards"]
     assert by_name["dormant"]["active"] is False and by_name["dormant"]["groups"] == []
 
-    f.make_source("fresh")
-    f.make_source("old")
-    f.make_source("broken")
+    make_source("fresh")
+    make_source("old")
+    make_source("broken")
     for name, status, hours_ago, error in (
         ("acme", "failed", 30, "earlier failure"),
         ("acme", "done", 1, None),
@@ -68,7 +69,7 @@ def test_sources_has_a_names_shape_a_counts_shape_and_the_full_list(client, admi
         ("broken", "failed", 2, "HTTP 403"),
         ("dormant", "failed", 1, "ignored, inactive"),
     ):
-        task = f.make_task("ingest_source", {"source": name}, status=status)
+        task = make_task("ingest_source", {"source": name}, status=status)
         db.execute(
             "UPDATE tasks SET finished_at = now() - make_interval(hours => %s), error = %s "
             "WHERE id = %s",

@@ -4,7 +4,7 @@ from api import db
 from core.store import add_ai_result
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import paid_answer
+from tests.factories.answers import paid_answer
 
 
 def test_admin_failures_breakdown_grouped_by_worker_and_host(client, admin_headers):

@@ -8,18 +8,19 @@ from api import db
 from api.routers.admin import data_flow
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
+from tests.factories.users import make_user
+from tests.factories.verdicts import make_verdict
 
 
 @pytest.mark.parametrize("clearance_applied", [True, False])
-def test_a_board_counts_each_posting_at_the_first_gate_it_stops_at(
-    f, set_config, clearance_applied
-):
+def test_a_board_counts_each_posting_at_the_first_gate_it_stops_at(set_config, clearance_applied):
     """Off, the clearance verdict is absent: the restricted posting goes on
     to wait for the board's question instead of stopping."""
     set_config("clearance_check_enabled", clearance_applied)
-    uid = f.make_user()
-    source = f.make_source()
+    uid = make_user()
+    source = make_source()
     board = db.query_one(
         "INSERT INTO managed_boards (slug, name, sponsor_user_id, prompt, prompt_hash, "
         "requested_model, title_gate) VALUES ('flow', 'Flow', %s, 'interns', 'flow-hash', "
@@ -32,10 +33,10 @@ def test_a_board_counts_each_posting_at_the_first_gate_it_stops_at(
     )
 
     def job(title: str, *, active: bool = True, **verdicts: str) -> int:
-        job_id = f.make_job(source=source, title=title, active=active)
+        job_id = make_job(source=source, title=title, active=active)
         url = db.query_one("SELECT url FROM jobs WHERE id = %s", (job_id,))["url"]
         for check, status in verdicts.items():
-            f.make_verdict(
+            make_verdict(
                 url,
                 check,
                 status,
@@ -81,11 +82,11 @@ def test_a_board_counts_each_posting_at_the_first_gate_it_stops_at(
     assert flow.entered == 7
 
 
-def test_a_person_counts_each_posting_at_the_first_gate_it_stops_at(f):
-    uid = f.make_user()
-    source = f.make_source()
+def test_a_person_counts_each_posting_at_the_first_gate_it_stops_at():
+    uid = make_user()
+    source = make_source()
     db.execute("INSERT INTO user_sources (user_id, source) VALUES (%s, %s)", (uid, source))
-    f.make_job(source=f.make_source(), title="Not followed")
+    make_job(source=make_source(), title="Not followed")
     db.execute(
         "INSERT INTO user_filters (user_id, name, prompt, prompt_hash, enabled) "
         "VALUES (%s, 'mine', 'p', 'hash-a', TRUE)",
@@ -93,11 +94,11 @@ def test_a_person_counts_each_posting_at_the_first_gate_it_stops_at(f):
     )
 
     def job(title: str, **verdicts: str) -> int:
-        job_id = f.make_job(source=source, title=title)
+        job_id = make_job(source=source, title=title)
         url = db.query_one("SELECT url FROM jobs WHERE id = %s", (job_id,))["url"]
         for key, status in verdicts.items():
             check, _, prompt_hash = key.partition("_")
-            f.make_verdict(
+            make_verdict(
                 url,
                 check,
                 status,

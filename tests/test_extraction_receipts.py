@@ -9,11 +9,13 @@ from core.batch.specs import BatchSpec
 from tasks import runtime
 from tasks.derivations import compensation as comp
 from tasks.derivations import requirements
-from tests.factories import f as f
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_ready_job
+from tests.factories.tasks import make_task
 
 
-def test_requirements_and_skills_rollback_with_the_consuming_transaction(f):
-    _, url = f.make_ready_job()
+def test_requirements_and_skills_rollback_with_the_consuming_transaction():
+    _, url = make_ready_job()
     with pytest.raises(RuntimeError, match="consumer interrupted"), db.transaction():
         requirements._store(
             url,
@@ -30,17 +32,17 @@ def test_requirements_and_skills_rollback_with_the_consuming_transaction(f):
 @pytest.mark.parametrize("family", ["comp", "requirements"])
 @pytest.mark.parametrize("changed", [False, True])
 async def test_saved_extraction_result_collects_without_new_candidates(
-    f, monkeypatch, family, changed
+    monkeypatch, family, changed
 ):
     content = (
         "The role requires five years of Python experience and pays USD 100000 per year. " * 20
     )
-    job_id, url = f.make_ready_job(content=content)
+    job_id, url = make_ready_job(content=content)
     content_row = db.query_one(
         "SELECT id FROM page_texts WHERE url = %s ORDER BY id DESC LIMIT 1",
         (url,),
     )["id"]
-    task_id = f.make_task(f"extract_{family}", status="running")
+    task_id = make_task(f"extract_{family}", status="running")
     context = {
         "job_id": job_id,
         "content_row_id": content_row,
@@ -52,7 +54,7 @@ async def test_saved_extraction_result_collects_without_new_candidates(
         if family == "comp"
         else {"has_requirements": True, "yoe_min": 5, "skills_required": ["Python"]}
     )
-    result = f.make_batch_result(task_id, spec, text=json.dumps(text), model="submitted-model")
+    result = make_batch_result(task_id, spec, text=json.dumps(text), model="submitted-model")
     db.execute("UPDATE jobs SET active = false WHERE id = %s", (job_id,))
     if changed:
         db.execute(

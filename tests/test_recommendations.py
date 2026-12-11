@@ -16,7 +16,9 @@ from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.embedding_support import embeddings_on as embeddings_on
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.tasks import make_task
+from tests.factories.verdicts import make_verdict
 
 # Any width: a model's vectors are as wide as it makes them.
 DIMS = 768
@@ -45,7 +47,6 @@ def _vector(weights: dict[int, float]) -> str:
 
 
 def _posting(
-    f,
     name: str,
     weights: dict[int, float],
     *,
@@ -54,7 +55,7 @@ def _posting(
     company: str = "Acme",
 ) -> int:
     url = f"https://jobs.test/{name}"
-    job_id = f.make_job(url=url, title=title or f"Software Engineer {name}", company=company)
+    job_id = make_job(url=url, title=title or f"Software Engineer {name}", company=company)
     db.execute(
         "INSERT INTO posting_embeddings (url, embedding, model) VALUES (%s, %s::halfvec, 'm')",
         (url, _vector(weights)),
@@ -117,10 +118,10 @@ def test_with_a_model_no_worker_can_embed_with_the_page_says_why(
     assert body["unavailable"] is None
 
 
-def test_another_models_vectors_are_not_ranked_or_compared(client, admin_headers, scoped, f):
+def test_another_models_vectors_are_not_ranked_or_compared(client, admin_headers, scoped):
     admin = _admin_id()
-    shown = _posting(f, "shown", {0: 1.0})
-    other = f.make_job(url="https://jobs.test/other", title="Software Engineer other")
+    shown = _posting("shown", {0: 1.0})
+    other = make_job(url="https://jobs.test/other", title="Software Engineer other")
     db.execute(
         "INSERT INTO posting_embeddings (url, embedding, model) VALUES (%s, '[1,0]', 'other')",
         ("https://jobs.test/other",),
@@ -154,8 +155,8 @@ def _rank(user_id: int, run_id: int = 1) -> None:
     for_you.compute(user_id, run_id, 30)
 
 
-def test_a_model_without_a_ranking_asks_for_one(client, admin_headers, scoped, f):
-    _posting(f, "a", {0: 1.0})
+def test_a_model_without_a_ranking_asks_for_one(client, admin_headers, scoped):
+    _posting("a", {0: 1.0})
     model = _taste(_admin_id(), {0: 1.0})
     body = client.get("/v1/user/recommendations", headers=admin_headers).json()
     assert body["nodes"] == [] and body["training"] is True
@@ -165,23 +166,23 @@ def test_a_model_without_a_ranking_asks_for_one(client, admin_headers, scoped, f
     )
 
 
-def test_postings_come_in_taste_order_with_why(client, admin_headers, scoped, f):
+def test_postings_come_in_taste_order_with_why(client, admin_headers, scoped):
     admin = _admin_id()
     platform = "Software Engineer, Platform"
-    applied = _posting(f, "applied", {0: 1.0}, title=platform)
+    applied = _posting("applied", {0: 1.0}, title=platform)
     db.execute(
         "INSERT INTO applications (user_id, job_id, company_name, title) "
         "VALUES (%s, %s, 'Acme', 'Software Engineer')",
         (admin, applied),
     )
-    best = _posting(f, "best", {0: 0.9, 1: 0.1}, title=f"{platform} (Remote)")
-    repost = _posting(f, "repost", {0: 1.0}, title=platform)
+    best = _posting("best", {0: 0.9, 1: 0.1}, title=f"{platform} (Remote)")
+    repost = _posting("repost", {0: 1.0}, title=platform)
     # Its text is as near as the repost's, but it is another of the
     # company's roles.
-    sibling = _posting(f, "sibling", {0: 0.95, 1: 0.05}, title="Security Engineer, Platform")
-    middling = _posting(f, "middling", {0: 0.5, 1: 0.5})
-    worst = _posting(f, "worst", {1: 1.0})
-    _posting(f, "out of scope", {0: 1.0}, in_scope=False)
+    sibling = _posting("sibling", {0: 0.95, 1: 0.05}, title="Security Engineer, Platform")
+    middling = _posting("middling", {0: 0.5, 1: 0.5})
+    worst = _posting("worst", {1: 1.0})
+    _posting("out of scope", {0: 1.0}, in_scope=False)
     _taste(admin, {0: 1.0})
     _rank(admin)
 
@@ -209,10 +210,10 @@ def test_postings_come_in_taste_order_with_why(client, admin_headers, scoped, f)
     assert first["model"]["held_out_in_top_share"] == 0.8
 
 
-def test_a_cursor_from_an_older_ranking_is_refused(client, admin_headers, scoped, f):
+def test_a_cursor_from_an_older_ranking_is_refused(client, admin_headers, scoped):
     admin = _admin_id()
-    _posting(f, "a", {0: 1.0})
-    _posting(f, "b", {1: 1.0})
+    _posting("a", {0: 1.0})
+    _posting("b", {1: 1.0})
     _taste(admin, {0: 1.0})
     _rank(admin, run_id=1)
     after = client.get("/v1/user/recommendations?first=1", headers=admin_headers).json()[
@@ -223,18 +224,18 @@ def test_a_cursor_from_an_older_ranking_is_refused(client, admin_headers, scoped
     assert response.status_code == 400
 
 
-def test_the_persons_filter_holds(client, admin_headers, scoped, f):
+def test_the_persons_filter_holds(client, admin_headers, scoped):
     admin = _admin_id()
-    kept = _posting(f, "kept", {0: 1.0})
-    rejected = _posting(f, "rejected", {0: 0.8, 1: 0.6})
-    unchecked = _posting(f, "unchecked", {1: 1.0})
+    kept = _posting("kept", {0: 1.0})
+    rejected = _posting("rejected", {0: 0.8, 1: 0.6})
+    unchecked = _posting("unchecked", {1: 1.0})
     db.execute(
         "INSERT INTO user_filters (user_id, name, prompt, prompt_hash) "
         "VALUES (%s, 'pay', 'pay well', 'h1')",
         (admin,),
     )
-    f.make_verdict("https://jobs.test/kept", "custom", "passed", prompt_hash="h1")
-    f.make_verdict("https://jobs.test/rejected", "custom", "rejected", prompt_hash="h1")
+    make_verdict("https://jobs.test/kept", "custom", "passed", prompt_hash="h1")
+    make_verdict("https://jobs.test/rejected", "custom", "rejected", prompt_hash="h1")
     _taste(admin, {0: 1.0})
     _rank(admin)
 
@@ -248,15 +249,15 @@ def test_the_persons_filter_holds(client, admin_headers, scoped, f):
     assert [n["job_id"] for n in only["nodes"]] == [kept]
 
 
-def test_similar_postings_leave_out_the_fold(client, admin_headers, scoped, f):
+def test_similar_postings_leave_out_the_fold(client, admin_headers, scoped):
     """Another row is another job however near its text, so it is listed;
     the posting's own fold is not."""
     admin = _admin_id()
-    source = _posting(f, "source", {0: 1.0, 1: 0.01}, title="Data Engineer")
-    copy = _posting(f, "copy", {0: 1.0}, title="Data Engineer")
-    sibling = _posting(f, "sibling", {0: 0.97, 1: 0.03}, title="Privacy Engineer")
-    near = _posting(f, "near", {0: 0.8, 1: 0.6})
-    far = _posting(f, "far", {1: 1.0})
+    source = _posting("source", {0: 1.0, 1: 0.01}, title="Data Engineer")
+    copy = _posting("copy", {0: 1.0}, title="Data Engineer")
+    sibling = _posting("sibling", {0: 0.97, 1: 0.03}, title="Privacy Engineer")
+    near = _posting("near", {0: 0.8, 1: 0.6})
+    far = _posting("far", {1: 1.0})
     _taste(admin, {0: 1.0})
     _rank(admin)
     body = client.get(f"/v1/user/jobs/{copy}/similar", headers=admin_headers).json()
@@ -266,40 +267,38 @@ def test_similar_postings_leave_out_the_fold(client, admin_headers, scoped, f):
     assert [n["job_id"] for n in body["nodes"]] == [sibling, near, far]
 
 
-def test_similar_leaves_out_copies_of_a_posting_outside_the_ranking(
-    client, admin_headers, scoped, f
-):
+def test_similar_leaves_out_copies_of_a_posting_outside_the_ranking(client, admin_headers, scoped):
     """A posting the person applied to is not in their ranking, and its
     repost, which is, is no other job."""
     admin = _admin_id()
-    applied = _posting(f, "applied", {0: 1.0}, title="Data Engineer")
+    applied = _posting("applied", {0: 1.0}, title="Data Engineer")
     db.execute(
         "INSERT INTO applications (user_id, job_id, company_name, title) "
         "VALUES (%s, %s, 'Acme', 'Data Engineer')",
         (admin, applied),
     )
-    _posting(f, "repost", {0: 1.0, 1: 0.01}, title="Data Engineer - Remote")
-    sibling = _posting(f, "sibling", {0: 0.97, 1: 0.03}, title="Privacy Engineer")
+    _posting("repost", {0: 1.0, 1: 0.01}, title="Data Engineer - Remote")
+    sibling = _posting("sibling", {0: 0.97, 1: 0.03}, title="Privacy Engineer")
     _taste(admin, {0: 1.0})
     _rank(admin)
     body = client.get(f"/v1/user/jobs/{applied}/similar", headers=admin_headers).json()
     assert [n["job_id"] for n in body["nodes"]] == [sibling]
 
 
-def test_applied_copy_reaches_past_a_nearer_sibling(client, admin_headers, scoped, f):
+def test_applied_copy_reaches_past_a_nearer_sibling(client, admin_headers, scoped):
     """The nearest application is another role; a farther one is this job."""
     admin = _admin_id()
     for name, weights, title in (
         ("applied sibling", {0: 1.0}, "Security Engineer"),
         ("applied job", {0: 0.96, 1: 0.28}, "Data Engineer"),
     ):
-        job = _posting(f, name, weights, title=title)
+        job = _posting(name, weights, title=title)
         db.execute(
             "INSERT INTO applications (user_id, job_id, company_name, title) "
             "VALUES (%s, %s, 'Acme', %s)",
             (admin, job, title),
         )
-    repost = _posting(f, "repost", {0: 0.99, 1: 0.1}, title="Data Engineer")
+    repost = _posting("repost", {0: 0.99, 1: 0.1}, title="Data Engineer")
     _taste(admin, {0: 1.0})
     _rank(admin)
     body = client.get("/v1/user/recommendations", headers=admin_headers).json()
@@ -308,7 +307,7 @@ def test_applied_copy_reaches_past_a_nearer_sibling(client, admin_headers, scope
     assert node["applied_copy"] is True
 
 
-def test_a_copy_of_a_folded_posting_joins_its_row(f):
+def test_a_copy_of_a_folded_posting_joins_its_row():
     """h, i and j are one job; j is near i but not h, and i is folded into h."""
     import numpy as np
 
@@ -354,10 +353,10 @@ def test_only_admins_rebuild(client, user_headers):
     assert client.post("/v1/user/recommendations/rebuild", headers=user_headers).status_code == 403
 
 
-def test_with_no_scope_nothing_is_fitted_ranked_or_listed(client, admin_headers, f):
+def test_with_no_scope_nothing_is_fitted_ranked_or_listed(client, admin_headers):
     """A person whose For you ranks nothing (no settings row, or a null scope)
     gets an empty page that says so, and nothing is asked for on their behalf."""
-    _posting(f, "a", {0: 1.0})
+    _posting("a", {0: 1.0})
     body = client.get("/v1/user/recommendations", headers=admin_headers).json()
     assert body["scope"] is None and body["nodes"] == [] and body["training"] is False
     assert not db.query_one("SELECT 1 FROM tasks WHERE kind IN ('train_taste', 'rank_for_you')")
@@ -366,10 +365,10 @@ def test_with_no_scope_nothing_is_fitted_ranked_or_listed(client, admin_headers,
     assert refused.json()["detail"]["code"] == "FOR_YOU_OFF"
 
 
-def test_turning_the_scope_off_stops_the_page_and_the_tasks(client, admin_headers, scoped, f):
+def test_turning_the_scope_off_stops_the_page_and_the_tasks(client, admin_headers, scoped):
     admin = _admin_id()
-    job = _posting(f, "a", {0: 1.0})
-    _posting(f, "b", {0: 0.9, 1: 0.1})
+    job = _posting("a", {0: 1.0})
+    _posting("b", {0: 0.9, 1: 0.1})
     _taste(admin, {0: 1.0})
     _rank(admin)
     assert client.get("/v1/user/recommendations", headers=admin_headers).json()["total_count"] == 2
@@ -384,14 +383,14 @@ def test_turning_the_scope_off_stops_the_page_and_the_tasks(client, admin_header
 
 @pytest.mark.asyncio
 async def test_a_task_queued_before_the_scope_was_turned_off_does_nothing(
-    client, admin_headers, scoped, f
+    client, admin_headers, scoped
 ):
     admin = _admin_id()
     off = client.put("/v1/user/settings", json={"for_you_scope": None}, headers=admin_headers)
     assert off.json()["for_you_scope"] is None
-    _posting(f, "a", {0: 1.0})
+    _posting("a", {0: 1.0})
     model = _taste(admin, {0: 1.0})
-    task = f.make_task("rank_for_you", status="running")
+    task = make_task("rank_for_you", status="running")
     await handle_rank_for_you(task, {"user_id": admin, "model_id": model})
     assert not db.query_one("SELECT 1 FROM recommendation_runs WHERE user_id = %s", (admin,))
     key = f"train-taste:{admin}:test"

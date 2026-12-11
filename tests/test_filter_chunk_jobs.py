@@ -13,8 +13,9 @@ from core.store import add_ai_result
 from tasks.board import in_flight_urls, submission_exclusions
 from tasks.filtering import personal_runs as filters
 from tasks.runtime import payload_recovery
-from tests.factories import f as f
-from tests.factories import make_task
+from tests.factories.jobs import make_job
+from tests.factories.tasks import make_task
+from tests.factories.users import make_filter, make_user
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
@@ -178,15 +179,15 @@ def test_an_unreadable_chunk_list_is_held_for_payload_recovery(objects):
     assert payload_recovery.retry(task, objects) == "pending"
 
 
-def _split(f, monkeypatch, n_jobs: int):
-    uid = f.make_user()
+def _split(monkeypatch, n_jobs: int):
+    uid = make_user()
     cfg = model_choice.AIConfig("openai", "test-key", "owner", "gpt-5-nano")
     monkeypatch.setattr(
         filters, "load_config", lambda *args: (SimpleNamespace(weekly_token_budget=None), cfg)
     )
-    flt = f.make_filter(uid)
+    flt = make_filter(uid)
     jobs = [
-        db.query_one("SELECT url, company, title FROM jobs WHERE id = %s", (f.make_job(),))
+        db.query_one("SELECT url, company, title FROM jobs WHERE id = %s", (make_job(),))
         for _ in range(n_jobs)
     ]
     monkeypatch.setattr(filters, "candidates_for", lambda _uid: jobs)
@@ -196,10 +197,10 @@ def _split(f, monkeypatch, n_jobs: int):
 
 @pytest.mark.asyncio
 async def test_a_split_writes_each_batch_chunk_list_as_a_verified_object(
-    set_config, f, monkeypatch, objects
+    set_config, monkeypatch, objects
 ):
     set_config("filter_batch_chunk_size", 2)
-    uid, flt, jobs, parent = _split(f, monkeypatch, 3)
+    uid, flt, jobs, parent = _split(monkeypatch, 3)
 
     await filters._run_filters(parent, uid, [flt], batched=True)
 
@@ -226,15 +227,13 @@ async def test_a_split_writes_each_batch_chunk_list_as_a_verified_object(
 
 
 @pytest.mark.asyncio
-async def test_a_title_the_review_gate_screens_is_never_chunked(
-    set_config, f, monkeypatch, objects
-):
+async def test_a_title_the_review_gate_screens_is_never_chunked(set_config, monkeypatch, objects):
     """A screened posting has no verdict. Left in the candidates, every run
     chunked it, read its page and skipped it again."""
-    uid, flt, _jobs, parent = _split(f, monkeypatch, 0)
+    uid, flt, _jobs, parent = _split(monkeypatch, 0)
     nurse, engineer = (
         db.query_one(
-            "SELECT url, company, title, source FROM jobs WHERE id = %s", (f.make_job(title=t),)
+            "SELECT url, company, title, source FROM jobs WHERE id = %s", (make_job(title=t),)
         )
         for t in ("Registered Nurse", "Software Engineer")
     )
@@ -256,9 +255,9 @@ async def test_a_title_the_review_gate_screens_is_never_chunked(
 
 
 @pytest.mark.asyncio
-async def test_a_storage_outage_at_split_enqueues_no_chunk(set_config, f, monkeypatch, objects):
+async def test_a_storage_outage_at_split_enqueues_no_chunk(set_config, monkeypatch, objects):
     set_config("filter_batch_chunk_size", 2)
-    uid, flt, _jobs, parent = _split(f, monkeypatch, 3)
+    uid, flt, _jobs, parent = _split(monkeypatch, 3)
     memory(objects).fail_put = True
 
     with pytest.raises(PayloadUnavailable):
@@ -269,14 +268,12 @@ async def test_a_storage_outage_at_split_enqueues_no_chunk(set_config, f, monkey
 
 
 @pytest.mark.asyncio
-async def test_a_near_copy_takes_its_twins_filter_verdict_instead_of_a_read(
-    f, monkeypatch, objects
-):
+async def test_a_near_copy_takes_its_twins_filter_verdict_instead_of_a_read(monkeypatch, objects):
     """One store role posted at many places is one read for a filter, as it is
     for verification (core.near_copy)."""
-    uid, flt, _jobs, parent = _split(f, monkeypatch, 0)
+    uid, flt, _jobs, parent = _split(monkeypatch, 0)
     decided, copy, first, second, held_twin, waits, alone = (
-        db.query_one("SELECT url, company, title, source FROM jobs WHERE id = %s", (f.make_job(),))
+        db.query_one("SELECT url, company, title, source FROM jobs WHERE id = %s", (make_job(),))
         for _ in range(7)
     )
     for job, key in [

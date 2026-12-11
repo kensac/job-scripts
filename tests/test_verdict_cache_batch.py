@@ -21,8 +21,10 @@ from core.query_instructions import InstructionUnavailable
 from core.store import add_ai_result
 from tasks import managed_boards as managed_task
 from tasks.filtering import execution as filter_execution
-from tests.factories import board_config
-from tests.factories import f as f
+from tests.factories.jobs import make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import board_config, make_task
+from tests.factories.users import make_user
 
 
 def _per_job(url: str, prompt_hash: str, model: str | None = None) -> bool:
@@ -140,14 +142,14 @@ N = 40
 
 
 @pytest.mark.asyncio
-async def test_managed_batch_admission_reads_the_cache_once_for_n_candidates(f, monkeypatch):
+async def test_managed_batch_admission_reads_the_cache_once_for_n_candidates(monkeypatch):
     monkeypatch.setattr("core.routing.server_key", lambda provider: "test-server-key")
-    sponsor = f.make_user(groups=["jobtracker-admins"])
-    source = f.make_source("managed-cache-source")
+    sponsor = make_user(groups=["jobtracker-admins"])
+    source = make_source("managed-cache-source")
     prompt_hash = compute_filter_hash("prompt", "filter")
     jobs = []
     for index in range(N):
-        job_id, url = f.make_ready_job(source=source)
+        job_id, url = make_ready_job(source=source)
         jobs.append(
             {
                 "id": job_id,
@@ -189,7 +191,7 @@ async def test_managed_batch_admission_reads_the_cache_once_for_n_candidates(f, 
         "jobs": jobs,
     }
     payload = board_config(payload)
-    task_id = f.make_task("run_managed_board_batch", payload, status="running")
+    task_id = make_task("run_managed_board_batch", payload, status="running")
     submitted = []
 
     async def fake_batch(task_id, cfg, snapshot, inference_jobs, hooks, **kwargs):
@@ -204,10 +206,10 @@ async def test_managed_batch_admission_reads_the_cache_once_for_n_candidates(f, 
 
 
 @pytest.mark.asyncio
-async def test_live_execution_reads_cache_and_content_once_for_n_candidates(f, monkeypatch):
+async def test_live_execution_reads_cache_and_content_once_for_n_candidates(monkeypatch):
     jobs = []
     for index in range(N):
-        _, url = f.make_ready_job()
+        _, url = make_ready_job()
         jobs.append({"url": url, "company": "Acme", "title": "Engineer"})
         if index % 2:
             _custom(url, prompt_hash="live-hash", model="gpt-5.6-luna")
@@ -231,7 +233,7 @@ async def test_live_execution_reads_cache_and_content_once_for_n_candidates(f, m
     )
     statements = _record_statements(monkeypatch)
     await filter_execution.execute_live(
-        f.make_task("run_filter_chunk"),
+        make_task("run_filter_chunk"),
         model_choice.AIConfig("openai", "key", "owner", "gpt-5.6-luna"),
         filter_execution.FilterSnapshot("live", "prompt", "filter", "live-hash"),
         jobs,

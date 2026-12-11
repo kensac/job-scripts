@@ -12,7 +12,8 @@ from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
 from api import db, source_selection
-from tests.factories import f as f
+from tests.factories.sources import make_source
+from tests.factories.users import make_user
 
 _PATH = (
     Path(__file__).parents[1]
@@ -46,10 +47,10 @@ def _picks(uid: int) -> list[str]:
     ]
 
 
-def test_join_does_not_copy_and_old_copies_go(f):
-    uid = f.make_user()
+def test_join_does_not_copy_and_old_copies_go():
+    uid = make_user()
     for name in ("a", "b", "solo"):
-        f.make_source(name)
+        make_source(name)
     source_selection.save_group("g", ["a", "b"], "", None)
     source_selection.join_group(uid, "g", only=False)
     assert _picks(uid) == []

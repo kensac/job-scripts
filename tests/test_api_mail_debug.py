@@ -18,8 +18,7 @@ from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.users import make_user, user_id_for_subject
 
 
 def _msg(uid: int, mid: str, **kw) -> int:
@@ -187,10 +186,10 @@ def test_pipeline_hides_closed_by_default(client, user_headers):
     ]
 
 
-def test_analytics_reports_where_the_matcher_refuses(client, admin_headers, f):
+def test_analytics_reports_where_the_matcher_refuses(client, admin_headers):
     """Finding a pattern by reading a hundred messages is work a GROUP BY does
     in a second. The distribution is the point."""
-    uid = f.make_user()
+    uid = make_user()
     for kind, method in (
         ("rejection", "ats_company"),
         ("rejection", "unmatched"),
@@ -224,11 +223,11 @@ def test_analytics_reports_where_the_matcher_refuses(client, admin_headers, f):
     assert body["classification"][0]["model"] == "gpt-5.6-luna"
 
 
-def test_analytics_measures_what_a_prefilter_gate_would_have_cost(client, admin_headers, f):
+def test_analytics_measures_what_a_prefilter_gate_would_have_cost(client, admin_headers):
     """The prefilter gates nothing on purpose: a filtered-out email is the one
     unrecoverable failure, because the posting is closed and the thread is not
     coming back. It survives to answer this question and only this question."""
-    uid = f.make_user()
+    uid = make_user()
     for hit, kind in ((False, "rejection"), (True, "rejection"), (False, "not_job_related")):
         mid = db.query_one(
             "INSERT INTO email_messages (user_id, provider_message_id, source, from_email, "
@@ -246,7 +245,7 @@ def test_analytics_measures_what_a_prefilter_gate_would_have_cost(client, admin_
     assert body["prefilter"]["job_related_total"] == 2
 
 
-def test_corpus_block_describes_one_population_under_any_window(client, admin_headers, f):
+def test_corpus_block_describes_one_population_under_any_window(client, admin_headers):
     """The whole block is corpus-wide, including by_source.
 
     by_source used to interpolate the window while the totals above it did
@@ -255,7 +254,7 @@ def test_corpus_block_describes_one_population_under_any_window(client, admin_he
     on a screen labelled "last 30 days". Not a wrong number - a number
     counting a different population than its label claims.
     """
-    uid = f.make_user()
+    uid = make_user()
     for i, (source, days_ago) in enumerate((("takeout", 900), ("gmail", 900), ("gmail", 1))):
         db.execute(
             "INSERT INTO email_messages (user_id, provider_message_id, source, from_email, "
@@ -277,12 +276,12 @@ def test_corpus_block_describes_one_population_under_any_window(client, admin_he
     assert whole["window_days"] is None and windowed["window_days"] == 30
 
 
-def test_each_section_ships_the_population_it_counts(client, admin_headers, f):
+def test_each_section_ships_the_population_it_counts(client, admin_headers):
     """classification counts every classified message; matching and
     sender_domains exclude not_job_related. Side by side those invite a
     subtraction that means nothing, so the denominators travel with the rows
     instead of being hardcoded by whoever renders them."""
-    uid = f.make_user()
+    uid = make_user()
     for i, kind in enumerate(("rejection", "rejection", "not_job_related")):
         mid = db.query_one(
             "INSERT INTO email_messages (user_id, provider_message_id, source, from_email, "
@@ -318,7 +317,7 @@ def test_analytics_literal_route_reaches_its_handler(client, admin_headers):
     assert "corpus" in response.json()
 
 
-def _msg_with(f, uid, kind, method, mid_suffix):
+def _msg_with(uid, kind, method, mid_suffix):
     mid = db.query_one(
         "INSERT INTO email_messages (user_id, provider_message_id, source, from_email, subject, "
         "sent_at) VALUES (%s,%s,'takeout','a@b.com','s',now()) RETURNING id",
@@ -336,25 +335,25 @@ def _msg_with(f, uid, kind, method, mid_suffix):
     return mid
 
 
-def test_the_list_filters_on_how_a_message_matched(client, admin_headers, f):
+def test_the_list_filters_on_how_a_message_matched(client, admin_headers):
     """The distributions point at a tier; without this a person can only see
     which tier fired by opening every message one at a time."""
-    uid = f.make_user()
-    _msg_with(f, uid, "rejection", "company_title", "a")
-    _msg_with(f, uid, "rejection", "unmatched", "b")
+    uid = make_user()
+    _msg_with(uid, "rejection", "company_title", "a")
+    _msg_with(uid, "rejection", "unmatched", "b")
 
     body = client.get("/v1/admin/mail?method=company_title", headers=admin_headers).json()
     assert body["total"] == 1
     assert body["rows"][0]["method"] == "company_title"
 
 
-def test_refusing_to_match_is_filterable_apart_from_failing_to(client, admin_headers, f):
+def test_refusing_to_match_is_filterable_apart_from_failing_to(client, admin_headers):
     """unmatched and not_an_application look identical in any aggregate and
     mean opposite things: the matcher failing to find a home, and the matcher
     correctly refusing to give one."""
-    uid = f.make_user()
-    _msg_with(f, uid, "rejection", "unmatched", "c")
-    _msg_with(f, uid, "recruiter_outreach", "not_an_application", "d")
+    uid = make_user()
+    _msg_with(uid, "rejection", "unmatched", "c")
+    _msg_with(uid, "recruiter_outreach", "not_an_application", "d")
 
     assert client.get("/v1/admin/mail?method=unmatched", headers=admin_headers).json()["total"] == 1
     refused = client.get("/v1/admin/mail?method=not_an_application", headers=admin_headers).json()
@@ -362,26 +361,26 @@ def test_refusing_to_match_is_filterable_apart_from_failing_to(client, admin_hea
     assert refused["rows"][0]["kind"] == "recruiter_outreach"
 
 
-def test_never_attempted_has_a_name_rather_than_being_an_absence(client, admin_headers, f):
+def test_never_attempted_has_a_name_rather_than_being_an_absence(client, admin_headers):
     """A third state, and the one worth filtering for when hunting failures.
     Reachable only as a gap in a list is not reachable."""
-    uid = f.make_user()
-    _msg_with(f, uid, "rejection", None, "e")
-    _msg_with(f, uid, "rejection", "unmatched", "g")
+    uid = make_user()
+    _msg_with(uid, "rejection", None, "e")
+    _msg_with(uid, "rejection", "unmatched", "g")
 
     body = client.get(f"/v1/admin/mail?method={NEVER_ATTEMPTED}", headers=admin_headers).json()
     assert body["total"] == 1
     assert body["rows"][0]["method"] is None
 
 
-def test_matched_false_is_failures_not_refusals(client, admin_headers, f):
+def test_matched_false_is_failures_not_refusals(client, admin_headers):
     """A recruiter approach belongs to no application by design, so counting it
     as a matching failure turns correct behaviour into a defect on screen - and
     it is 1,374 rows, which would swamp the real failures in the pile a person
     goes to when hunting them."""
-    uid = f.make_user()
-    _msg_with(f, uid, "rejection", "unmatched", "mf-a")
-    _msg_with(f, uid, "recruiter_outreach", "not_an_application", "mf-b")
+    uid = make_user()
+    _msg_with(uid, "rejection", "unmatched", "mf-a")
+    _msg_with(uid, "recruiter_outreach", "not_an_application", "mf-b")
 
     body = client.get("/v1/admin/mail?matched=false", headers=admin_headers).json()
     assert body["total"] == 1
@@ -392,14 +391,14 @@ def test_matched_false_is_failures_not_refusals(client, admin_headers, f):
     assert refused["total"] == 1
 
 
-def test_job_related_is_filterable_because_kind_alone_cannot_express_it(client, admin_headers, f):
+def test_job_related_is_filterable_because_kind_alone_cannot_express_it(client, admin_headers):
     """`kind` is an equality filter, so a person could open "prefilter did not
     match" and not "job-related AND prefilter did not match" - which IS the
     2,244 messages a gate would have dropped, and the number the whole gate
     decision rests on."""
-    uid = f.make_user()
-    _msg_with(f, uid, "rejection", "unmatched", "jr-a")
-    _msg_with(f, uid, "not_job_related", None, "jr-b")
+    uid = make_user()
+    _msg_with(uid, "rejection", "unmatched", "jr-a")
+    _msg_with(uid, "not_job_related", None, "jr-b")
 
     assert client.get("/v1/admin/mail?job_related=true", headers=admin_headers).json()["total"] == 1
     assert (
@@ -411,17 +410,17 @@ def test_job_related_is_filterable_because_kind_alone_cannot_express_it(client, 
     assert both["total"] >= 0, "the two compose, which is the point"
 
 
-def test_unclassified_mail_is_reachable(client, admin_headers, f):
+def test_unclassified_mail_is_reachable(client, admin_headers):
     """16,182 messages have no classification and the count was not clickable
     anywhere. Nothing has classified them, so they are not evidence either
     way - but they are exactly the population someone wants to see."""
-    uid = f.make_user()
+    uid = make_user()
     db.query_one(
         "INSERT INTO email_messages (user_id, provider_message_id, source, from_email, subject, "
         "sent_at) VALUES (%s,'unclassified-1','takeout','a@b.com','s',now()) RETURNING id",
         (uid,),
     )
-    _msg_with(f, uid, "rejection", "unmatched", "jr-c")
+    _msg_with(uid, "rejection", "unmatched", "jr-c")
 
     # `classified=false`, not `job_related=false`. Three states, not two:
     # "not job related" is what the classifier SAID, and this is the pile it

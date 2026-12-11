@@ -21,15 +21,18 @@ from core.filters import build_custom_decision_instructions
 from tasks import verify as task_verify
 from tasks.derivations import compensation as task_comp
 from tasks.verification import new_postings
-from tests.factories import f as f
+from tests.factories.jobs import make_ready_job, make_requirements
+from tests.factories.tasks import make_task
+from tests.factories.users import make_filter, make_user
+from tests.factories.verdicts import make_verdict
 
 pytestmark = pytest.mark.usefixtures("openai_key")
 
 
-def _sample(f, n: int) -> list[str]:
+def _sample(n: int) -> list[str]:
     urls = []
     for i in range(n):
-        _, url = f.make_ready_job(url=f"https://x.test/exp{i}", content="a real posting body " * 40)
+        _, url = make_ready_job(url=f"https://x.test/exp{i}", content="a real posting body " * 40)
         urls.append(url)
     return urls
 
@@ -69,7 +72,7 @@ def test_verify_experiment_step_consumes_the_production_request_recipe():
     [("comp", COMP_INPUT_CHARS), ("verify", VERIFY_INPUT_CHARS)],
 )
 async def test_task_and_experiment_inputs_share_the_derivation_cap(
-    f, monkeypatch, set_config, family, cap
+    monkeypatch, set_config, family, cap
 ):
     content = "x" * (cap + 137)
     captured = []
@@ -81,25 +84,25 @@ async def test_task_and_experiment_inputs_share_the_derivation_cap(
     if family == "comp":
         # With the demand gate off, the ready posting is a candidate.
         set_config("compensation_demand_gate_enabled", False)
-        f.make_ready_job(content=content)
+        make_ready_job(content=content)
         monkeypatch.setattr("tasks.derivations.sweep.run_batched", capture)
-        await task_comp.PAY.handle(f.make_task("extract_comp", status="running"), {})
+        await task_comp.PAY.handle(make_task("extract_comp", status="running"), {})
     else:
-        f.make_ready_job(content=content, closed="", clearance="")
+        make_ready_job(content=content, closed="", clearance="")
         monkeypatch.setattr(new_postings, "run_batched", capture)
-        await task_verify.handle_verify_new(f.make_task("verify_new", status="running"), {})
+        await task_verify.handle_verify_new(make_task("verify_new", status="running"), {})
 
     assert len(captured) == 1
     experiment_input = exp.steps()[family].build_input({"input_content": content})
     assert captured[0].input == experiment_input == content[:cap]
 
 
-def test_requirements_answers_are_scored_on_the_stored_row_and_skills_between_arms(f):
+def test_requirements_answers_are_scored_on_the_stored_row_and_skills_between_arms():
     """The first requirements run failed on a column that does not exist;
     production's row has the scalars and no skills, so skills compare
     between arms only and never count as a disagreement with production."""
-    _, url = f.make_ready_job(url="https://x.test/req1")
-    f.make_requirements(url, seniority="senior", clearance="", skills_required=["Python"])
+    _, url = make_ready_job(url="https://x.test/req1")
+    make_requirements(url, seniority="senior", clearance="", skills_required=["Python"])
     deployed = exp.deployed_verdicts("requirements", [url], {})
     assert deployed[url]["seniority"] == "senior" and "skills_required" not in deployed[url]
     mine = exp._requirements_fields(
@@ -115,8 +118,8 @@ def test_requirements_answers_are_scored_on_the_stored_row_and_skills_between_ar
     )
 
 
-def test_the_sample_is_fixed_by_its_seed(f):
-    urls = _sample(f, 6)
+def test_the_sample_is_fixed_by_its_seed():
+    urls = _sample(6)
     first = [r["url"] for r in exp.sample(3, "seed-a")]
     assert first == [r["url"] for r in exp.sample(3, "seed-a")]
     assert set(first) <= set(urls) and len(first) == 3
@@ -132,14 +135,12 @@ def test_an_arm_the_model_refuses_is_named_before_submission():
     assert exp.arm_refusal("no-such-model", "low") == "unknown model"
 
 
-def test_a_filter_run_is_scored_against_production_and_the_dearer_arm(f):
+def test_a_filter_run_is_scored_against_production_and_the_dearer_arm():
     """Luna agrees with production; nano rejects everything."""
-    urls = _sample(f, 4)
-    flt = f.make_filter(f.make_user(), name="strict", prompt="only backend")
+    urls = _sample(4)
+    flt = make_filter(make_user(), name="strict", prompt="only backend")
     for i, u in enumerate(urls):
-        f.make_verdict(
-            u, "custom", "passed" if i < 2 else "rejected", prompt_hash=flt["prompt_hash"]
-        )
+        make_verdict(u, "custom", "passed" if i < 2 else "rejected", prompt_hash=flt["prompt_hash"])
     rows = [
         {
             "arm": f"{model}@{effort}",
@@ -220,12 +221,12 @@ def test_run_summary_scales_cost_before_display_rounding():
 
 
 def test_the_agent_cli_sends_nothing_without_submit_and_scores_runs_side_by_side(
-    f, monkeypatch, tmp_path, capsys
+    monkeypatch, tmp_path, capsys
 ):
     """`python -m tools.evaluation.run_experiment` is the agent's path: the same step
     declarations, answers to files, nothing written to the database. Two
     labelled runs on the same seed are a before and after."""
-    urls = _sample(f, 3)
+    urls = _sample(3)
     sent: list[tuple[str, str, int, int]] = []
     recipe = answers.VERIFICATION_REQUEST
     answer = {
@@ -275,7 +276,7 @@ def test_the_agent_cli_sends_nothing_without_submit_and_scores_runs_side_by_side
     assert branch["cost_usd"] is not None and branch["cost_usd"] > 0
 
 
-def test_a_filter_run_can_measure_a_search_preset_without_a_filter_row(f):
+def test_a_filter_run_can_measure_a_search_preset_without_a_filter_row():
     """A preset's prompt lives in code; its run asks exactly what an adopter's
     unedited filter asks, and is scored against that filter's verdicts."""
     preset = search_presets.SOFTWARE_DATA_ML_PRESET
@@ -283,8 +284,8 @@ def test_a_filter_run_can_measure_a_search_preset_without_a_filter_row(f):
     assert exp.steps()["filter"].instructions(params) == build_custom_decision_instructions(
         preset.prompt, preset.on_ambiguous
     )
-    urls = _sample(f, 2)
-    f.make_verdict(urls[0], "custom", "rejected", prompt_hash=preset.prompt_hash)
+    urls = _sample(2)
+    make_verdict(urls[0], "custom", "rejected", prompt_hash=preset.prompt_hash)
     rows = [
         _row(
             "claude-haiku-5-5@low",

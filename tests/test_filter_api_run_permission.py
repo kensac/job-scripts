@@ -6,7 +6,7 @@ from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.config_support import write_config
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 
 def test_a_flagged_task_goes_past_the_cap_for_one_run_only(monkeypatch, user_headers, client):

@@ -7,12 +7,11 @@ import datetime
 
 from api import db
 from tasks import runtime as tasks_runtime
-from tests import factories
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
-from tests.factories import user_id_for_subject
+from tests.factories.users import make_board_row, user_id_for_subject
 from tests.job_board_support import insert_job
 
 
@@ -23,8 +22,8 @@ def test_reports_tasks_batches_scope_by_user(
     j1 = insert_job("src-sc", "https://x.test/sc1")
     j2 = insert_job("src-sc", "https://x.test/sc2")
     # A report addresses a job the person can see, like every per-job route.
-    factories.make_board_row(me, j1)
-    factories.make_board_row(other, j2)
+    make_board_row(me, j1)
+    make_board_row(other, j2)
     assert (
         client.post(
             f"/v1/user/jobs/{j1}/report", json={"kind": "other"}, headers=user_headers

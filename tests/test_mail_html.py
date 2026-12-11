@@ -13,8 +13,7 @@ from api import db
 from core.mail.html import sanitise
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 
 @pytest.mark.parametrize(
@@ -132,7 +131,7 @@ def test_empty_and_garbage_inputs_do_not_raise():
         assert isinstance(safe, str) and blocked == 0
 
 
-def test_the_reader_never_receives_the_raw_markup(client, user_headers, f):
+def test_the_reader_never_receives_the_raw_markup(client, user_headers):
     """Sanitised on read, and the raw is not also returned. A caller holding
     the original will eventually render it."""
     uid = user_id_for_subject("test-user")
@@ -158,7 +157,7 @@ def test_the_reader_never_receives_the_raw_markup(client, user_headers, f):
     assert body["body_text"] == "Interview scheduled."
 
 
-def test_a_message_with_no_markup_reports_nothing_to_load(client, user_headers, f):
+def test_a_message_with_no_markup_reports_nothing_to_load(client, user_headers):
     uid = user_id_for_subject("test-user")
     row = db.query_one(
         "INSERT INTO email_messages (user_id, provider_message_id, source, from_email, "
@@ -171,7 +170,7 @@ def test_a_message_with_no_markup_reports_nothing_to_load(client, user_headers, 
     assert body["blocked_remote_content"] == 0
 
 
-def test_a_thread_serves_the_same_safe_markup_as_a_single_message(client, user_headers, f):
+def test_a_thread_serves_the_same_safe_markup_as_a_single_message(client, user_headers):
     """A thread is where a person reads mail in context. Serving stripped text
     there and rendered mail one click away would be the same message in two
     shapes, and the thread is the one that gets read first."""

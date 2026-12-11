@@ -13,7 +13,7 @@ import pytest
 
 from api import db, identity
 from tasks import health as health_task
-from tests import factories as f
+from tests.factories.users import make_user
 
 
 @pytest.fixture
@@ -81,8 +81,8 @@ def test_no_admins_leaves_it_unrecorded(alert_row, monkeypatch, caplog):
 def test_alerts_go_to_the_configured_admin_groups(alert_row, monkeypatch):
     """The recipients come from JOBTRACKER_ADMIN_GROUPS, not a literal group name.
     A member of only the default group must not be mailed once it is renamed."""
-    f.make_user(email="ops@example.com", groups=["ops"])
-    f.make_user(email="old@example.com", groups=["jobtracker-admins"])
+    make_user(email="ops@example.com", groups=["ops"])
+    make_user(email="old@example.com", groups=["jobtracker-admins"])
     monkeypatch.setattr(identity, "ADMIN_GROUPS", frozenset({"ops"}))
     sent: list[str] = []
     monkeypatch.setattr("api.outbound_mail.missing", list)

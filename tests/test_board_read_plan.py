@@ -4,7 +4,8 @@ import pytest
 
 from api import applications, db
 from api.board import visibility
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.users import make_user
 
 
 def _nodes(plan):
@@ -14,9 +15,9 @@ def _nodes(plan):
 
 
 @pytest.mark.no_board_recompute
-def test_small_board_read_does_not_walk_unrelated_catalog(f):
-    owner = f.make_user()
-    visible = f.make_job()
+def test_small_board_read_does_not_walk_unrelated_catalog():
+    owner = make_user()
+    visible = make_job()
     db.execute("INSERT INTO board_visible(user_id,job_id) VALUES (%s,%s)", (owner, visible))
     # Catalog growth must not enlarge one person's membership lookup.
     db.execute(
@@ -43,10 +44,10 @@ def test_small_board_read_does_not_walk_unrelated_catalog(f):
 
 
 @pytest.mark.no_board_recompute
-def test_membership_branches_deduplicate_and_keep_private_state_scoped(f):
-    owner, other = f.make_user(), f.make_user()
-    overlap = f.make_job(uploaded_by=owner)
-    noted, applied, untouched, foreign, hidden = [f.make_job() for _ in range(5)]
+def test_membership_branches_deduplicate_and_keep_private_state_scoped():
+    owner, other = make_user(), make_user()
+    overlap = make_job(uploaded_by=owner)
+    noted, applied, untouched, foreign, hidden = [make_job() for _ in range(5)]
     db.execute(
         "INSERT INTO board_visible(user_id,job_id) VALUES (%s,%s),(%s,%s),(%s,%s)",
         (owner, overlap, owner, hidden, other, foreign),

@@ -6,13 +6,13 @@ from api import db
 from api.ai import batch_results
 from core.batch.specs import BatchResult, BatchSpec
 from core.payloads.objects import PayloadRef, PayloadStore, PayloadUnavailable
-from tests.factories import f as f
+from tests.factories.tasks import make_task
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
 
-def receipt(f):
-    task_id = f.make_task("extract_comp", {}, status="done")
+def receipt():
+    task_id = make_task("extract_comp", {}, status="done")
     batch_results.snapshot_specs(task_id, [BatchSpec("answer", "rules", "page")])
     result = BatchResult(
         "answer",
@@ -79,16 +79,16 @@ def test_store_rejects_empty_credentials_before_sdk_discovery(monkeypatch):
         PayloadStore.from_env()
 
 
-def test_receipt_holds_only_the_reference(f):
-    task_id, result = receipt(f)
+def test_receipt_holds_only_the_reference():
+    task_id, result = receipt()
     stored = row(task_id)
     assert stored["response"] is None and stored["response_object"] is not None
     [resolved] = batch_results.resolve_responses([stored])
     assert resolved["response"]["text"] == result.text
 
 
-def test_required_receipt_loading_raises_without_acknowledging(f, objects):
-    task_id, result = receipt(f)
+def test_required_receipt_loading_raises_without_acknowledging(objects):
+    task_id, result = receipt()
     assert batch_results.unconsumed(task_id)[0].text == result.text
     memory(objects).stored.clear()
     with pytest.raises(PayloadUnavailable):
@@ -97,8 +97,8 @@ def test_required_receipt_loading_raises_without_acknowledging(f, objects):
     assert row(task_id)["consumed_at"] is None
 
 
-def test_a_response_with_fields_a_response_does_not_hold_is_refused(f):
-    task_id, _ = receipt(f)
+def test_a_response_with_fields_a_response_does_not_hold_is_refused():
+    task_id, _ = receipt()
     stored = row(task_id)
     [resolved] = batch_results.resolve_responses([stored])
     with pytest.raises(PayloadUnavailable):

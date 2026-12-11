@@ -12,8 +12,7 @@ from tasks.ingest import schedule_filter_runs
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.users import make_filter, make_user, subscribe, user_id_for_subject
 
 
 @pytest.fixture(autouse=True)
@@ -21,17 +20,17 @@ def _available_owner_key(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-owner-test")
 
 
-def test_database_refuses_multiple_enabled_filters(f):
-    uid = f.make_user()
-    f.make_filter(uid, name="first", enabled=True)
+def test_database_refuses_multiple_enabled_filters():
+    uid = make_user()
+    make_filter(uid, name="first", enabled=True)
     with pytest.raises(UniqueViolation):
-        f.make_filter(uid, name="second", enabled=True)
+        make_filter(uid, name="second", enabled=True)
 
 
 @pytest.mark.parametrize("status", ["pending", "running", "waiting", "awaiting_batch"])
-def test_run_all_refuses_existing_individual(client, user_headers, f, status, runs_permitted):
+def test_run_all_refuses_existing_individual(client, user_headers, status, runs_permitted):
     uid = user_id_for_subject("test-user")
-    flt = f.make_filter(uid, enabled=True)
+    flt = make_filter(uid, enabled=True)
     task = db.query_one(
         "INSERT INTO tasks (kind, payload, status) VALUES ('run_filter', %s, %s) RETURNING id",
         (db.jsonb({"user_id": uid, "filter_id": flt["id"]}), status),
@@ -61,10 +60,10 @@ def test_concurrent_filter_creation_has_one_winner(client, user_headers):
     assert db.query_one("SELECT count(*) AS n FROM user_filters WHERE enabled")["n"] == 1
 
 
-def test_scheduler_refuses_pending_individual_run(f):
-    uid = f.make_user(groups=["internal-testers"])
-    f.subscribe(uid, "test-source")
-    flt = f.make_filter(uid, enabled=True)
+def test_scheduler_refuses_pending_individual_run():
+    uid = make_user(groups=["internal-testers"])
+    subscribe(uid, "test-source")
+    flt = make_filter(uid, enabled=True)
     db.execute(
         "INSERT INTO tasks (kind, payload) VALUES ('run_filter', %s)",
         (db.jsonb({"user_id": uid, "filter_id": flt["id"]}),),
@@ -73,9 +72,9 @@ def test_scheduler_refuses_pending_individual_run(f):
     assert db.query_one("SELECT count(*) AS n FROM tasks WHERE kind = 'run_all_filters'")["n"] == 0
 
 
-def test_save_defers_when_an_overlapping_run_exists(client, user_headers, f):
+def test_save_defers_when_an_overlapping_run_exists(client, user_headers):
     uid = user_id_for_subject("test-user")
-    flt = f.make_filter(uid, enabled=True)
+    flt = make_filter(uid, enabled=True)
     db.execute(
         "UPDATE app_config SET value = %s WHERE key = %s",
         (db.jsonb(["*"]), "filter_rejudge_on_change_groups"),
@@ -93,9 +92,9 @@ def test_save_defers_when_an_overlapping_run_exists(client, user_headers, f):
     assert db.query_one("SELECT count(*) AS n FROM tasks WHERE kind = 'run_filter'")["n"] == 0
 
 
-def test_filter_list_reports_run_all_admission(client, user_headers, f):
+def test_filter_list_reports_run_all_admission(client, user_headers):
     uid = user_id_for_subject("test-user")
-    flt = f.make_filter(uid, enabled=True)
+    flt = make_filter(uid, enabled=True)
     task = db.query_one(
         "INSERT INTO tasks (kind, payload) VALUES ('run_filter', %s) RETURNING id",
         (db.jsonb({"user_id": uid, "filter_id": flt["id"]}),),
@@ -120,9 +119,9 @@ def test_concurrent_run_all_requests_have_one_winner(client, user_headers, runs_
     assert db.query_one("SELECT count(*) AS n FROM tasks WHERE kind = 'run_all_filters'")["n"] == 1
 
 
-def test_concurrent_enable_and_adopt_have_one_winner(client, user_headers, admin_headers, f):
+def test_concurrent_enable_and_adopt_have_one_winner(client, user_headers, admin_headers):
     uid = user_id_for_subject("test-user")
-    flt = f.make_filter(uid, enabled=False)
+    flt = make_filter(uid, enabled=False)
     preset = client.post(
         "/v1/admin/filter-presets",
         json={"name": "new preset", "prompt": "remote"},
@@ -147,7 +146,7 @@ def test_concurrent_enable_and_adopt_have_one_winner(client, user_headers, admin
     assert db.query_one("SELECT count(*) AS n FROM user_filters WHERE enabled")["n"] == 1
 
 
-def test_migration_refuses_ambiguous_choices_without_changing_them(f):
+def test_migration_refuses_ambiguous_choices_without_changing_them():
     import importlib.util
     import os
     from pathlib import Path
@@ -156,8 +155,8 @@ def test_migration_refuses_ambiguous_choices_without_changing_them(f):
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
 
-    uid = f.make_user()
-    first = f.make_filter(uid, enabled=True)
+    uid = make_user()
+    first = make_filter(uid, enabled=True)
     path = (
         Path(__file__).parents[1]
         / "alembic/versions/3ffc161e4389_enforce_one_enabled_filter_per_user.py"
@@ -205,9 +204,9 @@ def test_migration_refuses_ambiguous_choices_without_changing_them(f):
         engine.dispose()
 
 
-def test_repeating_enabled_filter_save_does_not_queue_another_judgement(client, user_headers, f):
+def test_repeating_enabled_filter_save_does_not_queue_another_judgement(client, user_headers):
     uid = user_id_for_subject("test-user")
-    flt = f.make_filter(uid, enabled=True)
+    flt = make_filter(uid, enabled=True)
     db.execute(
         "UPDATE app_config SET value = %s WHERE key = 'filter_rejudge_on_change_groups'",
         (db.jsonb(["*"]),),

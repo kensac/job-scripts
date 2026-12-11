@@ -19,7 +19,7 @@ from tasks.runtime import Deferred
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.sources import make_source
 
 
 @pytest.fixture(autouse=True)
@@ -231,8 +231,8 @@ def test_retry_after_reads_an_http_date():
     assert hosts.retry_after(response) == pytest.approx(300, abs=5)
 
 
-def test_the_claim_skips_a_throttled_host_and_a_task_that_is_not_due(f):
-    f.make_source("wb")
+def test_the_claim_skips_a_throttled_host_and_a_task_that_is_not_due():
+    make_source("wb")
     db.execute(
         "INSERT INTO tasks (kind, payload, status) VALUES ('ingest_source', %s, 'pending')",
         (db.jsonb({"source": "wb", "host": "apply.workable.com"}),),
@@ -258,11 +258,11 @@ def test_the_claim_skips_a_throttled_host_and_a_task_that_is_not_due(f):
     assert worker._claim_task() is not None
 
 
-def test_a_deferred_pull_waits_behind_pulls_made_after_it(f):
+def test_a_deferred_pull_waits_behind_pulls_made_after_it():
     """A refused pull is due again in seconds. Counted from its creation it was
     the oldest again and took every slot the host opened."""
     for name in ("old", "young"):
-        f.make_source(name)
+        make_source(name)
     refused = db.query_one(
         "INSERT INTO tasks (kind, payload, status, created_at, not_before) "
         "VALUES ('ingest_source', %s, 'pending', now() - interval '2 days', "
@@ -321,8 +321,8 @@ async def test_a_deferral_does_not_requeue_the_run_that_took_the_claim(monkeypat
 
 
 @pytest.mark.asyncio
-async def test_a_429_from_the_board_defers_the_pull_and_teaches_the_budget(monkeypatch, f):
-    f.make_source("wb")
+async def test_a_429_from_the_board_defers_the_pull_and_teaches_the_budget(monkeypatch):
+    make_source("wb")
     db.execute(
         "UPDATE sources SET listings_url = 'https://apply.workable.com/api/v3/accounts/wb/jobs' "
         "WHERE name = 'wb'"
@@ -350,11 +350,11 @@ async def test_a_429_from_the_board_defers_the_pull_and_teaches_the_budget(monke
 
 
 @pytest.mark.asyncio
-async def test_a_waf_challenge_is_a_refusal_not_a_failed_pull(monkeypatch, f):
+async def test_a_waf_challenge_is_a_refusal_not_a_failed_pull(monkeypatch):
     """Eightfold's answer once an address asked too much, 2026-10-05: 405 from
     CloudFront with x-amzn-waf-action: captcha. A failure would count toward
     switching the board off; a refusal defers the pull and widens the gap."""
-    f.make_source("ngc")
+    make_source("ngc")
     db.execute(
         "UPDATE sources SET listings_url = "
         "'https://jobs.northropgrumman.com/api/pcsx/search?domain=ngc.com' WHERE name = 'ngc'"
@@ -378,7 +378,7 @@ async def test_a_waf_challenge_is_a_refusal_not_a_failed_pull(monkeypatch, f):
     assert _budget("jobs.northropgrumman.com", hosts.EGRESS_GROUP) is None
 
 
-def test_an_idle_worker_beside_only_throttled_or_deferred_work_is_not_stalled(f):
+def test_an_idle_worker_beside_only_throttled_or_deferred_work_is_not_stalled():
     write_config("queue_stall_minutes", 1)
     write_config("fleet_mode", "on")
     db.execute(

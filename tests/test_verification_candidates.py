@@ -5,8 +5,11 @@ from api.locations import store as store_location
 from core import catalog, verdict_reads
 from core.store import AI_ELIGIBLE_JOB, CONTENT_LATERAL, ON_A_BOARD
 from tasks import verify as tasks_verify
-from tests import factories as f
 from tests.config_support import write_config
+from tests.factories.jobs import make_job, make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.users import make_board_row, make_filter, make_user, subscribe
+from tests.factories.verdicts import make_verdict
 
 
 def _disable() -> None:
@@ -20,18 +23,18 @@ def test_a_person_without_a_filter_reads_their_subscriptions_within_their_criter
     (api.board.visibility.FULL), and the board shows only verified postings,
     so a gate that left them out would leave the board empty for good."""
     _enable()
-    source, unread = f.make_source(), f.make_source()
-    user = f.make_user(groups=["budgeted"])
+    source, unread = make_source(), make_source()
+    user = make_user(groups=["budgeted"])
     db.execute("INSERT INTO group_budgets (group_name) VALUES ('budgeted')")
-    f.subscribe(user, source)
+    subscribe(user, source)
     db.execute(
         "INSERT INTO user_settings (user_id, criteria) VALUES (%s, %s)",
         (user, db.jsonb({"max_age_days": 7})),
     )
-    recent = f.make_job(source=source)
-    old = f.make_job(source=source)
+    recent = make_job(source=source)
+    old = make_job(source=source)
     db.execute("UPDATE jobs SET date_posted = current_date - 8 WHERE id = %s", (old,))
-    f.make_job(source=unread)
+    make_job(source=unread)
     assert _reachable() == {recent}
 
     # In no budgeted group they run on the instance's default budget, as
@@ -49,21 +52,21 @@ def test_a_person_without_a_filter_reads_their_subscriptions_within_their_criter
 
 def test_a_person_without_a_filter_is_in_no_volume_gate_scope():
     _enable()
-    source = f.make_source()
-    user = f.make_user()
-    f.subscribe(user, source)
+    source = make_source()
+    user = make_user()
+    subscribe(user, source)
     db.execute("INSERT INTO user_settings (user_id, api_key_enc) VALUES (%s, %s)", (user, b"own"))
-    nurse = f.make_job(source=source, title="Registered Nurse")
+    nurse = make_job(source=source, title="Registered Nurse")
     _gate(["some-prompt"], occupation_titles=True)
     assert _reachable() == {nurse}
 
 
 def test_another_personal_target_can_admit_a_job_outside_one_users_window():
     _enable()
-    source = f.make_source()
+    source = make_source()
     _paid_personal_target(source, {"max_age_days": 7})
     _paid_personal_target(source, {"max_age_days": 30})
-    job = f.make_job(source=source)
+    job = make_job(source=source)
     db.execute("UPDATE jobs SET date_posted = current_date - 14 WHERE id = %s", (job,))
     assert _reachable() == {job}
 
@@ -90,9 +93,9 @@ def _enable() -> None:
 
 
 def _paid_personal_target(source: str, criteria: dict) -> int:
-    user_id = f.make_user()
-    f.subscribe(user_id, source)
-    f.make_filter(user_id)
+    user_id = make_user()
+    subscribe(user_id, source)
+    make_filter(user_id)
     db.execute(
         "INSERT INTO user_settings (user_id, api_key_enc, criteria) VALUES (%s, %s, %s)",
         (user_id, b"paid", db.jsonb(criteria)),
@@ -102,11 +105,11 @@ def _paid_personal_target(source: str, criteria: dict) -> int:
 
 def test_gate_uses_personal_date_and_terms_before_verification():
     _enable()
-    source = f.make_source()
+    source = make_source()
     _paid_personal_target(source, {"max_age_days": 7, "included_terms": ["Full-time"]})
-    kept = f.make_job(source=source)
-    wrong_term = f.make_job(source=source)
-    old = f.make_job(source=source)
+    kept = make_job(source=source)
+    wrong_term = make_job(source=source)
+    old = make_job(source=source)
     db.execute("UPDATE jobs SET terms = ARRAY['Full-time'] WHERE id = %s", (kept,))
     db.execute("UPDATE jobs SET terms = ARRAY['Internship'] WHERE id = %s", (wrong_term,))
     db.execute(
@@ -119,19 +122,19 @@ def test_gate_uses_personal_date_and_terms_before_verification():
 
 def test_gate_keeps_tracked_job_outside_current_filter_criteria():
     _enable()
-    source = f.make_source()
+    source = make_source()
     user_id = _paid_personal_target(source, {"max_age_days": 7})
-    old = f.make_job(source=source)
+    old = make_job(source=source)
     db.execute("UPDATE jobs SET date_posted = current_date - 8 WHERE id = %s", (old,))
-    f.make_board_row(user_id, old)
+    make_board_row(user_id, old)
 
     assert _reachable() == {old}
 
 
 def test_gate_applies_a_managed_title_gate():
     _enable()
-    source = f.make_source()
-    sponsor = f.make_user()
+    source = make_source()
+    sponsor = make_user()
     board = db.query_one(
         """
         INSERT INTO managed_boards
@@ -147,8 +150,8 @@ def test_gate_applies_a_managed_title_gate():
         "INSERT INTO managed_board_sources (managed_board_id, source) VALUES (%s, %s)",
         (board["id"], source),
     )
-    internship = f.make_job(source=source, title="Software Engineering Intern")
-    full_time = f.make_job(source=source, title="Software Engineer")
+    internship = make_job(source=source, title="Software Engineering Intern")
+    full_time = make_job(source=source, title="Software Engineer")
 
     assert _reachable() == {internship}
     db.execute("UPDATE managed_boards SET title_gate = NULL WHERE id = %s", (board["id"],))
@@ -168,9 +171,9 @@ def _scoped_target(source: str) -> str:
 
 def _judged(source: str, n: int, status: str = "rejected") -> None:
     for _ in range(n):
-        job = f.make_job(source=source)
+        job = make_job(source=source)
         url = db.query_one("SELECT url FROM jobs WHERE id = %s", (job,))["url"]
-        f.make_verdict(url, "custom", status)
+        make_verdict(url, "custom", status)
         db.execute("UPDATE jobs SET active = false WHERE id = %s", (job,))
 
 
@@ -180,11 +183,11 @@ def _audited(url: str) -> bool:
 
 def test_an_unlisted_target_and_a_tracked_posting_read_everything():
     _enable()
-    source = f.make_source()
+    source = make_source()
     user_id = _paid_personal_target(source, {})
     _gate(["some-other-prompt"])
     _judged(source, 50)
-    job = f.make_job(source=source)
+    job = make_job(source=source)
     assert _reachable() == {job}
 
     _gate(
@@ -194,19 +197,19 @@ def test_an_unlisted_target_and_a_tracked_posting_read_everything():
             ]
         ]
     )
-    nurse = f.make_job(source=f.make_source(), title="Registered Nurse")
-    f.make_board_row(user_id, nurse)
+    nurse = make_job(source=make_source(), title="Registered Nurse")
+    make_board_row(user_id, nurse)
     assert nurse in _reachable(), "a posting someone tracks is always read"
 
 
 def test_occupation_titles_are_skipped_unless_a_technical_word_wins():
     _enable()
-    source = f.make_source()
+    source = make_source()
     _gate([_scoped_target(source)])
-    nurse = f.make_job(source=source, title="Registered Nurse - ICU Nights")
-    cook = f.make_job(source=source, title="Line Cook")
-    informatics = f.make_job(source=source, title="Nurse Informatics Software Engineer")
-    nursery = f.make_job(source=source, title="Nursery Associate")
+    nurse = make_job(source=source, title="Registered Nurse - ICU Nights")
+    cook = make_job(source=source, title="Line Cook")
+    informatics = make_job(source=source, title="Nurse Informatics Software Engineer")
+    nursery = make_job(source=source, title="Nursery Associate")
 
     assert _reachable() == {informatics, nursery}
     _gate([_scoped_target(source)], occupation_titles=False)
@@ -215,22 +218,22 @@ def test_occupation_titles_are_skipped_unless_a_technical_word_wins():
 
 def test_a_title_judged_often_with_no_keep_is_skipped_except_its_audit_sample():
     _enable()
-    source = f.make_source()
+    source = make_source()
     _gate(
         [_scoped_target(source)], title_min_judged=50, occupation_titles=False, source_min_judged=0
     )
     for _ in range(50):
-        job = f.make_job(source=source, title="Store  Associate")
+        job = make_job(source=source, title="Store  Associate")
         url = db.query_one("SELECT url FROM jobs WHERE id = %s", (job,))["url"]
-        f.make_verdict(url, "custom", "rejected")
+        make_verdict(url, "custom", "rejected")
         db.execute("UPDATE jobs SET active = false WHERE id = %s", (job,))
     # Named urls: the factory's counter runs across the whole session, so its
     # urls, and which of them hash into the audit sample, depend on test order.
     same = {
-        f.make_job(source=source, title="store associate", url=f"https://jobs.test/title-audit-{i}")
+        make_job(source=source, title="store associate", url=f"https://jobs.test/title-audit-{i}")
         for i in range(40)
     }
-    other = f.make_job(source=source, title="Software Engineer")
+    other = make_job(source=source, title="Software Engineer")
     urls = {
         r["id"]: r["url"]
         for r in db.query("SELECT id, url FROM jobs WHERE id = ANY(%s)", (list(same),))
@@ -244,29 +247,29 @@ def test_a_title_judged_often_with_no_keep_is_skipped_except_its_audit_sample():
 
 def test_a_title_with_one_keep_is_read():
     _enable()
-    source = f.make_source()
+    source = make_source()
     _gate(
         [_scoped_target(source)], title_min_judged=50, occupation_titles=False, source_min_judged=0
     )
     for status in ["rejected"] * 49 + ["passed"]:
-        job = f.make_job(source=source, title="Data Analyst")
+        job = make_job(source=source, title="Data Analyst")
         url = db.query_one("SELECT url FROM jobs WHERE id = %s", (job,))["url"]
-        f.make_verdict(url, "custom", status)
+        make_verdict(url, "custom", status)
         db.execute("UPDATE jobs SET active = false WHERE id = %s", (job,))
-    job = f.make_job(source=source, title="Data Analyst")
+    job = make_job(source=source, title="Data Analyst")
 
     assert job in _reachable()
 
 
 def test_a_source_boards_never_keep_is_skipped_except_its_audit_sample():
     _enable()
-    source = f.make_source()
+    source = make_source()
     _gate([_scoped_target(source)], title_min_judged=0, occupation_titles=False)
     _judged(source, 50)
     # Named urls, five of which hash into the 5% sample. With the factory's
     # session-wide counter the sample depended on test order, and about one
     # order in twenty drew none of 60 and failed the second assertion.
-    jobs = {f.make_job(source=source, url=f"https://jobs.test/source-audit-{i}") for i in range(60)}
+    jobs = {make_job(source=source, url=f"https://jobs.test/source-audit-{i}") for i in range(60)}
     urls = {
         r["id"]: r["url"]
         for r in db.query("SELECT id, url FROM jobs WHERE id = ANY(%s)", (list(jobs),))
@@ -280,7 +283,7 @@ def test_a_source_boards_never_keep_is_skipped_except_its_audit_sample():
 
 def test_a_source_over_the_keep_rate_is_read():
     _enable()
-    source = f.make_source()
+    source = make_source()
     _gate(
         [_scoped_target(source)],
         title_min_judged=0,
@@ -289,17 +292,17 @@ def test_a_source_over_the_keep_rate_is_read():
     )
     _judged(source, 98)
     _judged(source, 2, "passed")
-    job = f.make_job(source=source)
+    job = make_job(source=source)
 
     assert job in _reachable(), "2 keeps in 100 is above a 1% rate"
 
 
 def test_a_title_the_review_gate_screens_is_not_read_for_its_prompt():
     _enable()
-    source = f.make_source()
+    source = make_source()
     prompt_hash = _scoped_target(source)
-    nurse = f.make_job(source=source, title="Registered Nurse")
-    engineer = f.make_job(source=source, title="Software Engineer")
+    nurse = make_job(source=source, title="Registered Nurse")
+    engineer = make_job(source=source, title="Software Engineer")
 
     _title_screens({prompt_hash: "nontechnical_occupations_v1"})
     assert _reachable() == {engineer}
@@ -355,7 +358,7 @@ _OLD_CANDIDATES = f"""
 def _posting(
     source: str, title: str, days_ago: int | None, places: list[str] | None = None, **verdicts: str
 ) -> tuple[int, str]:
-    job, url = f.make_ready_job(
+    job, url = make_ready_job(
         source=source, title=title, **{"closed": "", "clearance": "", **verdicts}
     )
     db.execute(
@@ -379,7 +382,7 @@ def test_the_restructured_sweep_selects_exactly_what_the_old_one_did():
         "London": LocationExtract(country="GB", city="London"),
     }.items():
         store_location(text, place, "t")
-    subscribed, board_source, lonely = f.make_source(), f.make_source(), f.make_source()
+    subscribed, board_source, lonely = make_source(), make_source(), make_source()
     user_id = _paid_personal_target(
         subscribed,
         {
@@ -390,14 +393,14 @@ def test_the_restructured_sweep_selects_exactly_what_the_old_one_did():
     )
     # Another prompt, outside the volume gate's scopes: it reads the nurse's
     # title, and its places refuse the nurse's location.
-    other = f.make_user()
-    f.subscribe(other, subscribed)
-    f.make_filter(other, prompt="must be a data role")
+    other = make_user()
+    subscribe(other, subscribed)
+    make_filter(other, prompt="must be a data role")
     db.execute(
         "INSERT INTO user_settings (user_id, api_key_enc, criteria) VALUES (%s, %s, %s)",
         (other, b"paid", db.jsonb({"max_age_days": 30, "included_locations": ["Canada"]})),
     )
-    sponsor = f.make_user()
+    sponsor = make_user()
     board = db.query_one(
         """
         INSERT INTO managed_boards
@@ -430,13 +433,13 @@ def test_the_restructured_sweep_selects_exactly_what_the_old_one_did():
     _, in_flight = _posting(subscribed, "in flight", 5, us)
     inactive, _ = _posting(subscribed, "inactive", 6, us)
     db.execute("UPDATE jobs SET available = false WHERE id = %s", (inactive,))
-    no_text = f.make_job(source=subscribed, title="no page text")
+    no_text = make_job(source=subscribed, title="no page text")
     db.execute("UPDATE jobs SET date_posted = current_date - 7 WHERE id = %s", (no_text,))
     _posting(board_source, "Software Engineering Intern", 8)
     _posting(board_source, "Staff Software Engineer", 9)
     _posting("source-with-no-row", "no sources row", 10)
     tracked, _ = _posting(lonely, "tracked", 11)
-    f.make_board_row(user_id, tracked)
+    make_board_row(user_id, tracked)
     working, _ = _posting(lonely, "working set", 12)
     db.execute(
         "INSERT INTO user_job_working_set (user_id, job_id) VALUES (%s, %s)", (user_id, working)

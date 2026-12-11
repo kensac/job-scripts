@@ -18,7 +18,6 @@ from core.batch import dispatch
 from core.batch.dispatch import completion_window_seconds
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
 
 
 def _park(kind: str, hours: float = 0.5, batch_ids: list[str] | None = None) -> int:
@@ -64,17 +63,17 @@ class TestVerifyNewDoesNotOverlapItself:
     def _verify_tasks(self):
         return db.query("SELECT id, status FROM tasks WHERE kind = 'verify_new' ORDER BY id")
 
-    def test_a_cycle_enqueues_it_when_nothing_is_in_flight(self, f):
+    def test_a_cycle_enqueues_it_when_nothing_is_in_flight(self):
         self._schedule()
         assert len(self._verify_tasks()) == 1
 
-    def test_a_parked_sweep_does_not_block_the_next(self, f):
+    def test_a_parked_sweep_does_not_block_the_next(self):
         # It excludes what the parked one submitted instead (tasks.verify._in_flight).
         parked = _park("verify_new")
         self._schedule()
         assert len(self._verify_tasks()) == 2 and self._verify_tasks()[0]["id"] == parked
 
-    def test_a_cycle_does_not_enqueue_it_while_one_is_running(self, f):
+    def test_a_cycle_does_not_enqueue_it_while_one_is_running(self):
         db.execute(
             "INSERT INTO tasks (kind, payload, status) VALUES ('verify_new', '{}'::jsonb, 'running')"
         )
@@ -91,25 +90,25 @@ class TestAStalledSweepIsVisible:
     def _alerts(self):
         return [f for f in detectors.detect() if f["kind"] == "batch_parked_too_long"]
 
-    def test_a_task_parked_within_the_window_is_not_an_alert(self, f):
+    def test_a_task_parked_within_the_window_is_not_an_alert(self):
         """Inside the window, waiting is what a batch is supposed to do."""
         _park("extract_comp", hours=1)
         assert self._alerts() == []
 
-    def test_a_task_parked_past_the_window_is_critical(self, f):
+    def test_a_task_parked_past_the_window_is_critical(self):
         _park("extract_comp", hours=completion_window_seconds() / 3600 + 2)
         alerts = self._alerts()
         assert len(alerts) == 1
         assert alerts[0]["severity"] == "critical"
         assert alerts[0]["subject"] == "extract_comp"
 
-    def test_the_message_says_the_sweep_is_not_running(self, f):
+    def test_the_message_says_the_sweep_is_not_running(self):
         """The consequence, not just the symptom - 'parked' means nothing to
         someone who does not know a guard stops the next one starting."""
         _park("verify_new", hours=completion_window_seconds() / 3600 + 2)
         assert "not running at all" in self._alerts()[0]["message"]
 
-    def test_the_threshold_is_the_providers_own_window(self, f, monkeypatch):
+    def test_the_threshold_is_the_providers_own_window(self, monkeypatch):
         """Derived, not picked: inside the window the provider has promised
         nothing yet, and past it both it and poll_batches have failed."""
         _park("extract_comp", hours=7)
@@ -117,7 +116,7 @@ class TestAStalledSweepIsVisible:
         monkeypatch.setattr(dispatch, "completion_window_seconds", lambda batch_id=None: 6 * 3600)
         assert len(self._alerts()) == 1
 
-    def test_a_gemini_batch_is_allowed_its_48_hours(self, f):
+    def test_a_gemini_batch_is_allowed_its_48_hours(self):
         """Gemini expires a job at 48 hours; its 24-hour target is best effort."""
         _park("extract_comp", hours=30, batch_ids=["batches/abc"])
         assert self._alerts() == []
@@ -126,7 +125,7 @@ class TestAStalledSweepIsVisible:
         assert [a["subject"] for a in alerts] == ["classify_mail"]
         assert "48h completion window" in alerts[0]["message"]
 
-    def test_each_kind_is_its_own_alert(self, f):
+    def test_each_kind_is_its_own_alert(self):
         over = completion_window_seconds() / 3600 + 2
         _park("extract_comp", hours=over)
         _park("classify_mail", hours=over)
@@ -143,31 +142,31 @@ class TestABatchThatFailedEveryRequestIsVisible:
     def _alerts(self):
         return [f for f in detectors.detect() if f["kind"] == "batch_failed_whole"]
 
-    def test_a_batch_that_failed_every_request_is_critical(self, f):
+    def test_a_batch_that_failed_every_request_is_critical(self):
         _batch("mail_classify", requests=499, failed=499)
         alerts = self._alerts()
         assert len(alerts) == 1
         assert alerts[0]["severity"] == "critical"
         assert alerts[0]["subject"] == "mail_classify"
 
-    def test_a_batch_that_succeeded_is_not_an_alert(self, f):
+    def test_a_batch_that_succeeded_is_not_an_alert(self):
         _batch("mail_classify", requests=499, failed=0)
         assert self._alerts() == []
 
-    def test_a_partial_failure_is_a_different_event_and_does_not_alert(self, f):
+    def test_a_partial_failure_is_a_different_event_and_does_not_alert(self):
         """A batch fails WHOLE when the submission is rejected. Some requests
         failing means bad inputs, which is not certainly a defect - and giving
         it a failure-rate threshold would be inventing one."""
         _batch("mail_classify", requests=499, failed=498)
         assert self._alerts() == []
 
-    def test_an_empty_batch_is_not_a_whole_failure(self, f):
+    def test_an_empty_batch_is_not_a_whole_failure(self):
         """0 = 0 satisfies failed_count = requests arithmetically and is not a
         failure of anything."""
         _batch("mail_classify", requests=0, failed=0)
         assert self._alerts() == []
 
-    def test_it_stops_alerting_once_the_work_can_no_longer_be_resubmitted(self, f):
+    def test_it_stops_alerting_once_the_work_can_no_longer_be_resubmitted(self):
         """Bounded to one completion window, like the parked detector: inside
         it the batch can still be resubmitted, so the alert is actionable."""
         _batch(
@@ -175,12 +174,12 @@ class TestABatchThatFailedEveryRequestIsVisible:
         )
         assert self._alerts() == []
 
-    def test_the_message_says_why_nothing_else_reports_it(self, f):
+    def test_the_message_says_why_nothing_else_reports_it(self):
         _batch("extract_comp", requests=10, failed=10)
         message = self._alerts()[0]["message"]
         assert "done" in message and "no cost" in message
 
-    def test_each_model_is_its_own_alert(self, f):
+    def test_each_model_is_its_own_alert(self):
         """One model rejecting a parameter is the case this exists for, so a
         second model failing must not be folded into the first."""
         _batch("extract_comp", requests=10, failed=10, model="gpt-5-mini")
@@ -258,11 +257,11 @@ class TestPollBatchesDoesNotPileUp:
     def _polls(self):
         return db.query("SELECT id, status FROM tasks WHERE kind = 'poll_batches' ORDER BY id")
 
-    def test_one_is_enqueued_when_none_is_waiting(self, f):
+    def test_one_is_enqueued_when_none_is_waiting(self):
         self._schedule()
         assert len(self._polls()) == 1
 
-    def test_a_second_is_not_enqueued_from_a_later_bucket(self, f):
+    def test_a_second_is_not_enqueued_from_a_later_bucket(self):
         """Across buckets is the case that matters. The dedupe key already
         stops two polls in the same bucket, so a test that calls the scheduler
         twice in one minute passes without the guard - which is what my first
@@ -274,7 +273,7 @@ class TestPollBatchesDoesNotPileUp:
         self._schedule()
         assert len(self._polls()) == 1
 
-    def test_a_second_is_not_enqueued_while_one_is_running(self, f):
+    def test_a_second_is_not_enqueued_while_one_is_running(self):
         db.execute(
             "INSERT INTO tasks (kind, payload, status) "
             "VALUES ('poll_batches', '{}'::jsonb, 'running')"
@@ -282,7 +281,7 @@ class TestPollBatchesDoesNotPileUp:
         self._schedule()
         assert len(self._polls()) == 1
 
-    def test_a_finished_poll_does_not_block_the_next(self, f):
+    def test_a_finished_poll_does_not_block_the_next(self):
         """The guard must not stop polling altogether - a parked task waits on
         it, and batches expire."""
         db.execute(

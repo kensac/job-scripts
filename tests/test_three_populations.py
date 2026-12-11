@@ -16,20 +16,21 @@ from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.corpus import built_corpus as built_corpus
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
+from tests.factories.users import make_board_row, user_id_for_subject
 
 
-def _seed(f, uid: int) -> None:
-    source = f.make_source("pop-src")
-    picked = f.make_job(source=source)  # filters picked it; on the computed board
-    applied = f.make_job(source=source)  # the person applied; no filter picked it
-    hidden = f.make_job(source=source)  # the person hid it
-    left = f.make_job(source=source)  # a machine row whose posting left the board
+def _seed(uid: int) -> None:
+    source = make_source("pop-src")
+    picked = make_job(source=source)  # filters picked it; on the computed board
+    applied = make_job(source=source)  # the person applied; no filter picked it
+    hidden = make_job(source=source)  # the person hid it
+    left = make_job(source=source)  # a machine row whose posting left the board
     db.execute("INSERT INTO user_jobs (user_id, job_id) VALUES (%s, %s)", (uid, picked))
     db.execute("INSERT INTO user_job_working_set (user_id, job_id) VALUES (%s, %s)", (uid, picked))
     db.execute("INSERT INTO board_visible (user_id, job_id) VALUES (%s, %s)", (uid, picked))
-    f.make_board_row(uid, applied, status="Applied")
+    make_board_row(uid, applied, status="Applied")
     db.execute(
         "INSERT INTO user_jobs (user_id, job_id, hidden, person_touched_at) "
         "VALUES (%s, %s, true, now())",
@@ -38,9 +39,9 @@ def _seed(f, uid: int) -> None:
     db.execute("INSERT INTO user_jobs (user_id, job_id) VALUES (%s, %s)", (uid, left))
 
 
-def test_person_stats_name_visible_and_acted_on_beside_the_old_counts(client, user_headers, f):
+def test_person_stats_name_visible_and_acted_on_beside_the_old_counts(client, user_headers):
     uid = user_id_for_subject("test-user")
-    _seed(f, uid)
+    _seed(uid)
 
     totals = client.get("/v1/user/stats", headers=user_headers).json()["totals"]
 
@@ -49,9 +50,9 @@ def test_person_stats_name_visible_and_acted_on_beside_the_old_counts(client, us
     assert "tracked" not in totals
 
 
-def test_admin_surfaces_name_all_three(client, admin_headers, user_headers, f):
+def test_admin_surfaces_name_all_three(client, admin_headers, user_headers):
     uid = user_id_for_subject("test-user")
-    _seed(f, uid)
+    _seed(uid)
 
     users = client.get("/v1/admin/users", params={"first": 50}, headers=admin_headers).json()[
         "nodes"

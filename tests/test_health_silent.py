@@ -9,7 +9,7 @@ from api.health import detectors
 from api.health.boards import _detect_boards
 from api.health.silent import _detect_silent
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.sources import make_source
 
 
 def _task(kind, status, *, progress=None, attempts=0, age_hours=1, error=None, resumes=0):
@@ -161,9 +161,9 @@ def test_an_alert_nobody_was_told_about_fires_only_when_mail_is_on_and_configure
     assert _silent() == {("alerts_unnotified", "_notify")}
 
 
-def test_a_pattern_that_admits_everything_fires(f):
-    f.make_source("loose")
-    f.make_source("small")
+def test_a_pattern_that_admits_everything_fires():
+    make_source("loose")
+    make_source("small")
     db.execute("UPDATE sources SET title_pattern = '.*' WHERE name IN ('loose', 'small')")
     db.execute(
         """

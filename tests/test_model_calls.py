@@ -10,7 +10,8 @@ from api.model_calls import FLEET, Payer
 from core import pricing
 from core.batch.specs import BatchResult
 from tasks import runtime
-from tests.factories import f as f
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user
 
 MODEL = "gpt-5-mini"
 
@@ -25,8 +26,8 @@ def _usage(i: int) -> dict:
     }
 
 
-def _collect(f, payer: Payer) -> tuple[int, list]:
-    task_id = f.make_task("run_filter_batch", {})
+def _collect(payer: Payer) -> tuple[int, list]:
+    task_id = make_task("run_filter_batch", {})
     hook = runtime.batch_event_hook(task_id, "filter", MODEL, payer=payer)
     hook("b-1", "submitted", {"requests": 4})
     results = [
@@ -38,9 +39,9 @@ def _collect(f, payer: Payer) -> tuple[int, list]:
     return task_id, results
 
 
-def _unrecorded_batch(f) -> int:
+def _unrecorded_batch() -> int:
     """A batch submitted by an image that did not record payers."""
-    task_id = f.make_task("run_filter_batch", {})
+    task_id = make_task("run_filter_batch", {})
     db.execute(
         "INSERT INTO ai_batches (provider_batch_id, task_id, purpose, model) "
         "VALUES ('b-1', %s, 'filter', %s)",
@@ -53,9 +54,9 @@ def _calls() -> list[dict]:
     return db.query("SELECT * FROM model_calls ORDER BY custom_id")
 
 
-def test_each_collected_item_is_one_call_priced_on_its_own(f):
-    user = f.make_user()
-    task_id, results = _collect(f, Payer(user_id=user))
+def test_each_collected_item_is_one_call_priced_on_its_own():
+    user = make_user()
+    task_id, results = _collect(Payer(user_id=user))
     calls = _calls()
     assert [c["custom_id"] for c in calls] == ["item-0", "item-1", "item-2"]
     assert {(c["user_id"], c["managed_board_id"], c["key_source"]) for c in calls} == {
@@ -81,34 +82,34 @@ def test_each_collected_item_is_one_call_priced_on_its_own(f):
     assert len(_calls()) == 3, "a replayed receipt is not a second call"
 
 
-def test_fleet_items_are_on_the_server_key(f):
-    _collect(f, FLEET)
+def test_fleet_items_are_on_the_server_key():
+    _collect(FLEET)
     assert {(c["user_id"], c["managed_board_id"], c["key_source"]) for c in _calls()} == {
         (None, None, "server")
     }
 
 
-def test_a_board_pays_for_its_own_batch(f):
+def test_a_board_pays_for_its_own_batch():
     board = db.query_one(
         "INSERT INTO managed_boards (slug, name, sponsor_user_id, prompt, prompt_hash, "
         "requested_model) VALUES ('ledger', 'ledger', %s, 'p', 'h', %s) RETURNING id",
-        (f.make_user(), MODEL),
+        (make_user(), MODEL),
     )["id"]
-    _collect(f, Payer(managed_board_id=board))
+    _collect(Payer(managed_board_id=board))
     assert {(c["user_id"], c["managed_board_id"]) for c in _calls()} == {(None, board)}
 
 
-def test_a_batch_with_no_recorded_payer_writes_no_call(f):
+def test_a_batch_with_no_recorded_payer_writes_no_call():
     """Its calls are the backfill's, not a guess at who paid."""
-    task_id = _unrecorded_batch(f)
+    task_id = _unrecorded_batch()
     batch_results.checkpoint(task_id, [BatchResult("item-0", usage=_usage(0), batch_id="b-1")], [])
     assert _calls() == []
 
 
-def test_the_task_collecting_an_unrecorded_batch_records_its_payer(f):
+def test_the_task_collecting_an_unrecorded_batch_records_its_payer():
     """The collector is the task that submitted it, so it knows who pays."""
-    user = f.make_user()
-    task_id = _unrecorded_batch(f)
+    user = make_user()
+    task_id = _unrecorded_batch()
     hook = runtime.batch_event_hook(task_id, "filter", MODEL, payer=Payer(user_id=user))
     hook("b-1", "in_progress", {"requests": 1})
     hook("b-1", "in_progress", {"requests": 1})
@@ -120,8 +121,8 @@ def test_the_task_collecting_an_unrecorded_batch_records_its_payer(f):
     assert (row["payer"], row["payer_id"]) == ("user", user), "a recorded payer never changes"
 
 
-def test_live_calls_are_recorded_and_batched_bookings_are_not(f):
-    user = f.make_user()
+def test_live_calls_are_recorded_and_batched_bookings_are_not():
+    user = make_user()
     usage = {
         "prompt_tokens": 500,
         "completion_tokens": 40,
@@ -142,7 +143,7 @@ def test_live_calls_are_recorded_and_batched_bookings_are_not(f):
     )
 
 
-def test_a_call_with_no_tokens_is_not_a_row(f):
+def test_a_call_with_no_tokens_is_not_a_row():
     model_calls.record([model_calls.Call("explain", MODEL, FLEET, "server", {})])
     assert _calls() == []
 

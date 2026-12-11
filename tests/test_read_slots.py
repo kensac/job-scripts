@@ -17,7 +17,8 @@ from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
 from tasks import ingest
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
 
 WORKDAY = "myworkdayjobs.com"
 POSTING = "https://acme.wd5.myworkdayjobs.com/Ext/job/NY/Engineer_1"
@@ -133,12 +134,12 @@ def test_a_read_does_not_wait_on_a_pull_this_address_cannot_take(monkeypatch):
     assert hosts.take_read(WORKDAY) is None
 
 
-def test_ingest_counts_a_deferred_read_apart_from_a_failed_one(monkeypatch, f):
+def test_ingest_counts_a_deferred_read_apart_from_a_failed_one(monkeypatch):
     """A pull caching its postings' pages behind other pulls of the host
     records them as deferred, not as failed fetches the fleet's
     worker_fetches_failing reads as a blocked address."""
     asked = _asked(monkeypatch)
-    f.make_source("wd_acme")
+    make_source("wd_acme")
     posting = JobPosting(
         company="Acme",
         locations=["Remote"],
@@ -152,7 +153,7 @@ def test_ingest_counts_a_deferred_read_apart_from_a_failed_one(monkeypatch, f):
     monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: [posting])
     _live_ingest_worker()
     _pending_pull(source="wd_other")
-    task_id = f.make_task("ingest_source", {"source": "wd_acme"}, status="running")
+    task_id = make_task("ingest_source", {"source": "wd_acme"}, status="running")
 
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "wd_acme"}))
 

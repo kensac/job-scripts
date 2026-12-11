@@ -5,7 +5,8 @@ from __future__ import annotations
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import make_source, subscribe, user_id_for_subject
+from tests.factories.sources import make_source
+from tests.factories.users import subscribe, user_id_for_subject
 
 
 def test_users_sort_by_a_computed_column_and_echo_the_sort(client, admin_headers, user_headers):

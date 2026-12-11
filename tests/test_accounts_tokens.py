@@ -9,12 +9,12 @@ from api import db
 from api.accounts import access_tokens, passwords, sessions
 from tests.auth_support import auth_headers
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 
-def _browser(client, f, groups: list[str]) -> dict[str, str]:
+def _browser(client, groups: list[str]) -> dict[str, str]:
     """A signed-in browser's cookie, and the CSRF header its writes carry."""
-    user_id = f.make_user(sub="token-person", email="t@example.test", groups=groups)
+    user_id = make_user(sub="token-person", email="t@example.test", groups=groups)
     issued = sessions.issue(user_id, user_agent=None, address=None)
     client.cookies.set(sessions.COOKIE, issued.token)
     return {"X-CSRF-Token": sessions.csrf_token(issued.token)}
@@ -31,8 +31,8 @@ def _revoked(token_id: int) -> bool:
     return row["revoked_at"] is not None
 
 
-def test_a_minted_token_authenticates_its_person_without_csrf(client, f):
-    csrf = _browser(client, f, [])
+def test_a_minted_token_authenticates_its_person_without_csrf(client):
+    csrf = _browser(client, [])
     minted = _mint(client, csrf)
     assert minted["token"].startswith("jt_")
     stored = db.query_one("SELECT token_hash FROM access_tokens")
@@ -46,8 +46,8 @@ def test_a_minted_token_authenticates_its_person_without_csrf(client, f):
     assert db.query_one("SELECT last_used_at FROM access_tokens")["last_used_at"] is not None
 
 
-def test_the_list_shows_names_and_last_use_but_never_the_token(client, f):
-    csrf = _browser(client, f, [])
+def test_the_list_shows_names_and_last_use_but_never_the_token(client):
+    csrf = _browser(client, [])
     first = _mint(client, csrf, "one")
     second = _mint(client, csrf, "two")
     page = client.get("/v1/auth/tokens", params={"first": 1}).json()
@@ -62,8 +62,8 @@ def test_the_list_shows_names_and_last_use_but_never_the_token(client, f):
     assert second["id"] != first["id"]
 
 
-def test_a_revoked_token_stops_working(client, f):
-    csrf = _browser(client, f, [])
+def test_a_revoked_token_stops_working(client):
+    csrf = _browser(client, [])
     minted = _mint(client, csrf)
     assert client.delete(f"/v1/auth/tokens/{minted['id']}", headers=csrf).status_code == 200
     client.cookies.clear()
@@ -72,8 +72,8 @@ def test_a_revoked_token_stops_working(client, f):
     assert client.get("/v1/auth/tokens", params={"first": 5}).status_code == 401
 
 
-def test_a_token_cannot_administer_or_mint_another(client, f):
-    csrf = _browser(client, f, ["jobtracker-admins"])
+def test_a_token_cannot_administer_or_mint_another(client):
+    csrf = _browser(client, ["jobtracker-admins"])
     minted = _mint(client, csrf)
     client.cookies.clear()
     bearer = {"Authorization": f"Bearer {minted['token']}"}
@@ -85,8 +85,8 @@ def test_a_token_cannot_administer_or_mint_another(client, f):
     assert again.status_code == 403
 
 
-def test_a_person_cannot_revoke_someone_elses_token(client, f):
-    csrf = _browser(client, f, [])
+def test_a_person_cannot_revoke_someone_elses_token(client):
+    csrf = _browser(client, [])
     minted = _mint(client, csrf)
     client.cookies.clear()
     other = auth_headers("other-person", "o@example.test", ["internal-testers"])
@@ -94,8 +94,8 @@ def test_a_person_cannot_revoke_someone_elses_token(client, f):
     assert db.query_one("SELECT revoked_at FROM access_tokens")["revoked_at"] is None
 
 
-def test_a_token_revokes_itself_but_not_a_sibling(client, f):
-    csrf = _browser(client, f, [])
+def test_a_token_revokes_itself_but_not_a_sibling(client):
+    csrf = _browser(client, [])
     laptop = _mint(client, csrf, "laptop")
     phone = _mint(client, csrf, "phone")
     client.cookies.clear()
@@ -110,8 +110,8 @@ def test_a_token_revokes_itself_but_not_a_sibling(client, f):
     assert client.get("/v1/auth/session", headers=phone_bearer).status_code == 200
 
 
-def test_a_signed_in_browser_revokes_any_of_its_persons_tokens(client, f):
-    csrf = _browser(client, f, [])
+def test_a_signed_in_browser_revokes_any_of_its_persons_tokens(client):
+    csrf = _browser(client, [])
     minted = [_mint(client, csrf, name) for name in ("one", "two")]
     for token in minted:
         assert client.delete(f"/v1/auth/tokens/{token['id']}", headers=csrf).status_code == 200
@@ -119,11 +119,11 @@ def test_a_signed_in_browser_revokes_any_of_its_persons_tokens(client, f):
     assert live["n"] == 0
 
 
-def test_a_token_cannot_revoke_someone_elses_token(client, f):
-    csrf = _browser(client, f, [])
+def test_a_token_cannot_revoke_someone_elses_token(client):
+    csrf = _browser(client, [])
     theirs = _mint(client, csrf)
     client.cookies.clear()
-    other_id = f.make_user(sub="other-person", email="o@example.test")
+    other_id = make_user(sub="other-person", email="o@example.test")
     _, other_token = access_tokens.mint(other_id, "other device")
     other = {"Authorization": f"Bearer {other_token}"}
     assert client.delete(f"/v1/auth/tokens/{theirs['id']}", headers=other).status_code == 403
@@ -136,8 +136,8 @@ def test_an_unknown_bearer_token_is_refused(client):
         assert resp.status_code == 401
 
 
-def test_a_password_change_revokes_every_token_and_a_token_cannot_make_one(client, f):
-    csrf = _browser(client, f, [])
+def test_a_password_change_revokes_every_token_and_a_token_cannot_make_one(client):
+    csrf = _browser(client, [])
     user_id = db.query_one("SELECT id FROM users")["id"]
     db.execute(
         "INSERT INTO user_identities (user_id, kind, subject, password_hash) "
@@ -154,8 +154,8 @@ def test_a_password_change_revokes_every_token_and_a_token_cannot_make_one(clien
     assert client.get("/v1/auth/session", headers=bearer).status_code == 401
 
 
-def test_a_token_cannot_remove_a_way_of_signing_in(client, f):
-    csrf = _browser(client, f, [])
+def test_a_token_cannot_remove_a_way_of_signing_in(client):
+    csrf = _browser(client, [])
     user_id = db.query_one("SELECT id FROM users")["id"]
     db.execute(
         "INSERT INTO user_identities (user_id, kind, subject, password_hash) "

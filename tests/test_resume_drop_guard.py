@@ -13,7 +13,7 @@ from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
 from api import db
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 _PATH = (
     Path(__file__).parents[1]
@@ -41,8 +41,8 @@ def _check() -> None:
         engine.dispose()
 
 
-def test_text_and_pdf_gaps_cannot_pass_matching_counts_and_sizes(f):
-    user_id = f.make_user()
+def test_text_and_pdf_gaps_cannot_pass_matching_counts_and_sizes():
+    user_id = make_user()
     version_id = uuid.uuid4()
     db.execute(
         "INSERT INTO resume_text_versions (id, user_id, chars, part_count, ready) "
@@ -88,8 +88,8 @@ def test_text_and_pdf_gaps_cannot_pass_matching_counts_and_sizes(f):
         _check()
 
 
-def test_cleared_source_passes_with_historical_failed_run(f):
-    user_id = f.make_user()
+def test_cleared_source_passes_with_historical_failed_run():
+    user_id = make_user()
     version_id = uuid.uuid4()
     db.execute(
         "INSERT INTO resume_text_versions (id, user_id, chars, part_count, ready) "

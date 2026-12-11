@@ -27,7 +27,11 @@ from tasks import content, ingest, verify
 from tasks.filtering import execution as filter_execution
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user, subscribe
+from tests.factories.verdicts import make_verdict
 
 
 def _failures(url: str, *hours_ago: int) -> None:
@@ -107,8 +111,8 @@ def test_the_tunables_are_registered_with_their_defaults(client, admin_headers):
     assert config["fetch_give_up_after_failures"] == 6
 
 
-def test_ingest_does_not_fetch_a_given_up_posting(monkeypatch, f):
-    f.make_source("acme")
+def test_ingest_does_not_fetch_a_given_up_posting(monkeypatch):
+    make_source("acme")
     posting = JobPosting(
         company="Acme",
         locations=[],
@@ -129,7 +133,7 @@ def test_ingest_does_not_fetch_a_given_up_posting(monkeypatch, f):
     monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: [posting])
     monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
-    task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
+    task_id = make_task("ingest_source", {"source": "acme"}, status="running")
 
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "acme"}))
 
@@ -137,11 +141,11 @@ def test_ingest_does_not_fetch_a_given_up_posting(monkeypatch, f):
 
 
 @pytest.mark.asyncio
-async def test_the_content_backfill_does_not_fetch_a_given_up_posting(monkeypatch, f):
-    source = f.make_source("bf-src")
-    f.subscribe(f.make_user(), source)
-    f.make_job(url="https://b.test/bf-dead", source=source)
-    f.make_job(url="https://b.test/bf-new", source=source)
+async def test_the_content_backfill_does_not_fetch_a_given_up_posting(monkeypatch):
+    source = make_source("bf-src")
+    subscribe(make_user(), source)
+    make_job(url="https://b.test/bf-dead", source=source)
+    make_job(url="https://b.test/bf-new", source=source)
     _given_up("https://b.test/bf-dead")
     fetched = []
 
@@ -153,23 +157,23 @@ async def test_the_content_backfill_does_not_fetch_a_given_up_posting(monkeypatc
     monkeypatch.setattr(fetching, "fetch_page", no_page)
 
     await content.handle_fetch_missing_content(
-        f.make_task("fetch_missing_content", status="running"), {}
+        make_task("fetch_missing_content", status="running"), {}
     )
 
     assert fetched == ["https://b.test/bf-new"]
 
 
 @pytest.mark.asyncio
-async def test_the_content_backfill_reads_the_latest_closed_answer(monkeypatch, f):
+async def test_the_content_backfill_reads_the_latest_closed_answer(monkeypatch):
     """Gone, then listed again: the board shows it open, so it has a page."""
-    source = f.make_source("bf-src")
-    f.subscribe(f.make_user(), source)
-    f.make_job(url="https://b.test/reopened", source=source)
-    f.make_verdict("https://b.test/reopened", "closed", "rejected")
-    f.make_verdict("https://b.test/reopened", "closed", "passed")
-    f.make_job(url="https://b.test/gone", source=source)
-    f.make_verdict("https://b.test/gone", "closed", "passed")
-    f.make_verdict("https://b.test/gone", "closed", "rejected")
+    source = make_source("bf-src")
+    subscribe(make_user(), source)
+    make_job(url="https://b.test/reopened", source=source)
+    make_verdict("https://b.test/reopened", "closed", "rejected")
+    make_verdict("https://b.test/reopened", "closed", "passed")
+    make_job(url="https://b.test/gone", source=source)
+    make_verdict("https://b.test/gone", "closed", "passed")
+    make_verdict("https://b.test/gone", "closed", "rejected")
     fetched = []
 
     async def no_page(url):
@@ -180,14 +184,14 @@ async def test_the_content_backfill_reads_the_latest_closed_answer(monkeypatch, 
     monkeypatch.setattr(fetching, "fetch_page", no_page)
 
     await content.handle_fetch_missing_content(
-        f.make_task("fetch_missing_content", status="running"), {}
+        make_task("fetch_missing_content", status="running"), {}
     )
 
     assert fetched == ["https://b.test/reopened"]
 
 
 @pytest.mark.asyncio
-async def test_filter_preparation_does_not_fetch_a_given_up_posting(f):
+async def test_filter_preparation_does_not_fetch_a_given_up_posting():
     _given_up("https://b.test/prep-dead")
     fetched = []
 
@@ -197,7 +201,7 @@ async def test_filter_preparation_does_not_fetch_a_given_up_posting(f):
 
     jobs = [{"url": "https://b.test/prep-dead"}, {"url": "https://b.test/prep-new"}]
     await filter_execution.prepare_content(
-        f.make_task("run_filter_batch_chunk"),
+        make_task("run_filter_batch_chunk"),
         jobs,
         cancelled=lambda: False,
         refresh_page=refresh,
@@ -207,7 +211,7 @@ async def test_filter_preparation_does_not_fetch_a_given_up_posting(f):
 
 
 @pytest.mark.asyncio
-async def test_a_live_filter_run_does_not_fetch_a_given_up_posting(f, monkeypatch):
+async def test_a_live_filter_run_does_not_fetch_a_given_up_posting(monkeypatch):
     _given_up("https://b.test/live-dead")
     fetched = []
 
@@ -228,7 +232,7 @@ async def test_a_live_filter_run_does_not_fetch_a_given_up_posting(f, monkeypatc
         complete=lambda: None,
     )
     await filter_execution.execute_live(
-        f.make_task("run_managed_board"),
+        make_task("run_managed_board"),
         model_choice.AIConfig("openai", "key", "owner", "gpt-5.6-luna"),
         filter_execution.FilterSnapshot("managed", "prompt", "filter", "hash"),
         [
@@ -242,7 +246,7 @@ async def test_a_live_filter_run_does_not_fetch_a_given_up_posting(f, monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_reverify_does_not_fetch_a_given_up_posting(f, monkeypatch):
+async def test_reverify_does_not_fetch_a_given_up_posting(monkeypatch):
     _given_up("https://b.test/rv-dead")
     fetched = []
 
@@ -258,14 +262,14 @@ async def test_reverify_does_not_fetch_a_given_up_posting(f, monkeypatch):
         {"url": "https://b.test/rv-new", "company": "C", "title": "T"},
     ]
 
-    await verify._reverify_jobs(f.make_task("reverify_chunk", status="running"), rows)
+    await verify._reverify_jobs(make_task("reverify_chunk", status="running"), rows)
 
     assert fetched == ["https://b.test/rv-new"]
 
 
-def test_an_admin_recheck_still_fetches_a_given_up_posting(client, admin_headers, f, monkeypatch):
+def test_an_admin_recheck_still_fetches_a_given_up_posting(client, admin_headers, monkeypatch):
     url = "https://b.test/manual"
-    job_id = f.make_job(url=url)
+    job_id = make_job(url=url)
     _given_up(url)
     fetched = []
 
@@ -306,12 +310,12 @@ def test_the_admin_jobs_list_and_timeline_say_a_posting_is_unfetchable(client, a
 
 
 @pytest.mark.asyncio
-async def test_the_content_backfill_stores_a_listings_text_instead_of_the_page(monkeypatch, f):
+async def test_the_content_backfill_stores_a_listings_text_instead_of_the_page(monkeypatch):
     """A posting ingest left uncached whose board listing carried its text
     gets that text; its page is not fetched. A text too short to count is
     not stored, and that posting's page is fetched as before."""
-    source = f.make_source("bf-src")
-    f.subscribe(f.make_user(), source)
+    source = make_source("bf-src")
+    subscribe(make_user(), source)
     body = "Build the trading platform. " * 20
 
     def listed(url: str, description: str) -> JobPosting:
@@ -328,7 +332,7 @@ async def test_the_content_backfill_stores_a_listings_text_instead_of_the_page(m
         )
 
     for url in ("https://b.test/listed", "https://b.test/teaser", "https://b.test/bare"):
-        f.make_job(url=url, source=source)
+        make_job(url=url, source=source)
     catalog.record_listings(
         [
             listed("https://b.test/listed", body),
@@ -353,7 +357,7 @@ async def test_the_content_backfill_stores_a_listings_text_instead_of_the_page(m
     # (tasks.runtime.cancelled), and a pending one cancelled whichever read
     # was still in flight when the other finished.
     await content.handle_fetch_missing_content(
-        f.make_task("fetch_missing_content", status="running"), {}
+        make_task("fetch_missing_content", status="running"), {}
     )
 
     assert sorted(fetched) == ["https://b.test/bare", "https://b.test/teaser"]

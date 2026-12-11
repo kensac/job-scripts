@@ -18,8 +18,11 @@ from api import db, events
 from core.pool import in_transaction
 from tasks import registry
 from tasks import runtime as tasks_runtime
-from tests.factories import f as f
-from tests.factories import make_task
+from tests.factories.jobs import make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
+from tests.factories.users import make_filter, make_user, subscribe
+from tests.factories.verdicts import make_verdict
 
 
 def _status(task_id: int) -> dict[str, Any]:
@@ -137,14 +140,14 @@ def test_the_registry_declares_a_follow_up_for_each_kind_that_parks():
 
 
 @pytest.mark.parametrize("kind", ["run_filter", "run_all_filters"])
-def test_a_finished_filter_run_adds_what_now_passes_to_its_persons_working_set(f, kind):
-    source = f.make_source()
-    uid = f.make_user()
-    f.subscribe(uid, source)
-    flt = f.make_filter(uid)
-    job_id, url = f.make_ready_job(source=source)
-    f.make_verdict(url, "custom", "passed", prompt_hash=flt["prompt_hash"])
-    parent = f.make_task(kind, {"user_id": uid}, status="waiting")
+def test_a_finished_filter_run_adds_what_now_passes_to_its_persons_working_set(kind):
+    source = make_source()
+    uid = make_user()
+    subscribe(uid, source)
+    flt = make_filter(uid)
+    job_id, url = make_ready_job(source=source)
+    make_verdict(url, "custom", "passed", prompt_hash=flt["prompt_hash"])
+    parent = make_task(kind, {"user_id": uid}, status="waiting")
 
     tasks_runtime.maybe_finalize_parent(parent, registry.CHUNKS_FINISHED)
 
@@ -154,13 +157,13 @@ def test_a_finished_filter_run_adds_what_now_passes_to_its_persons_working_set(f
     )
 
 
-def test_a_finished_reverification_demotes_the_postings_found_closed(f):
-    source = f.make_source()
-    uid = f.make_user()
-    f.subscribe(uid, source)
-    job_id, _url = f.make_ready_job(source=source, closed="rejected")
+def test_a_finished_reverification_demotes_the_postings_found_closed():
+    source = make_source()
+    uid = make_user()
+    subscribe(uid, source)
+    job_id, _url = make_ready_job(source=source, closed="rejected")
     db.execute("INSERT INTO user_job_working_set (user_id, job_id) VALUES (%s, %s)", (uid, job_id))
-    parent = f.make_task("reverify_open", {}, status="waiting")
+    parent = make_task("reverify_open", {}, status="waiting")
 
     tasks_runtime.maybe_finalize_parent(parent, registry.CHUNKS_FINISHED)
 

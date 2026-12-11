@@ -7,20 +7,19 @@ from tests.application_support import _available_owner_key as _available_owner_k
 from tests.application_support import board_job_for
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 from tests.resume_support import create_text_resume
 
 
 class TestOneDraftAtATime:
     def test_a_second_request_while_the_first_runs_is_refused_and_the_view_shows_it(
-        self, client, user_headers, f
+        self, client, user_headers
     ):
         """The page disabled the button only while it remembered its own
         task id, so a reload could queue the same drafts twice while the
         first parked on the provider's batch."""
         uid = user_id_for_subject("test-user")
-        job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/6")
+        job_id = board_job_for(uid, "https://job-boards.greenhouse.io/anthropic/jobs/6")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
         r = client.post(f"/v1/user/jobs/{job_id}/application/draft", json={}, headers=user_headers)
         assert r.status_code == 202

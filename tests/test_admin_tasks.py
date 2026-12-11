@@ -5,7 +5,7 @@ from api.worker import enqueue
 from tasks import runtime as tasks_runtime
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.tasks import make_task
 
 
 def test_admin_tasks_before_id_cursor(client, admin_headers):
@@ -45,14 +45,14 @@ def test_cancel_tasks_cancels_only_live_states(client, admin_headers):
     assert db.query_one("SELECT status FROM tasks WHERE id = %s", (t2,))["status"] == "done"
 
 
-def test_a_selection_cancels_everything_that_matches_not_one_page_of_it(client, admin_headers, f):
+def test_a_selection_cancels_everything_that_matches_not_one_page_of_it(client, admin_headers):
     """Select-all on the queue used to cancel the 200 ids the page held and
     say nothing about the rest. A selection by kind, source or status is one
     write over whatever matches, intersected with ids when both are given."""
-    ingest = [f.make_task("ingest_source", {"source": "acme"}) for _ in range(3)]
-    other_source = f.make_task("ingest_source", {"source": "other"})
-    verify = f.make_task("verify_new", {})
-    finished = f.make_task("ingest_source", {"source": "acme"}, status="done")
+    ingest = [make_task("ingest_source", {"source": "acme"}) for _ in range(3)]
+    other_source = make_task("ingest_source", {"source": "other"})
+    verify = make_task("verify_new", {})
+    finished = make_task("ingest_source", {"source": "acme"}, status="done")
 
     r = client.post(
         "/v1/admin/tasks/cancel",

@@ -6,7 +6,7 @@ from api import db, model_choice, run_configs
 from core.store import add_ai_result
 from tasks.board import submission_exclusions
 from tasks.filtering import personal_runs as filters
-from tests.factories import make_task
+from tests.factories.tasks import make_task
 
 
 def _filter(prompt_hash: str) -> int:

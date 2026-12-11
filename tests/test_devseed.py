@@ -17,7 +17,7 @@ from api import db
 from api.devseed import DEV_SUB, seed
 from api.mail import pipeline as mail_pipeline
 from tests.client_support import client as client
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 
 @pytest.fixture

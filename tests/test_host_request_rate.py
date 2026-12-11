@@ -15,7 +15,7 @@ from core.fetching import client
 from core.fetching.boards import formats
 from tasks import ingest
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.sources import make_source
 
 WORKDAY = "myworkdayjobs.com"
 LISTINGS = "https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/Ext/jobs"
@@ -85,7 +85,7 @@ def test_a_read_keeps_to_the_gap_while_pulls_are_booked():
     assert hosts.take(WORKDAY, "a", requests=1) is None
 
 
-def test_the_claim_skips_a_pull_this_address_has_no_time_for(f):
+def test_the_claim_skips_a_pull_this_address_has_no_time_for():
     db.execute(
         "INSERT INTO tasks (kind, payload, status) VALUES ('ingest_source', %s, 'pending')",
         (db.jsonb({"source": "wd_acme", "host": WORKDAY}),),
@@ -308,8 +308,8 @@ def test_the_cycle_takes_a_rated_hosts_boards_only_while_it_has_room():
 
 
 @pytest.mark.asyncio
-async def test_a_pull_takes_its_estimate_and_settles_what_it_made(monkeypatch, f):
-    f.make_source("wd_acme")
+async def test_a_pull_takes_its_estimate_and_settles_what_it_made(monkeypatch):
+    make_source("wd_acme")
     db.execute("UPDATE sources SET listings_url = %s WHERE name = 'wd_acme'", (LISTINGS,))
     task_id = db.query_one(
         "INSERT INTO tasks (kind, payload, status) VALUES ('ingest_source', %s, 'running') "

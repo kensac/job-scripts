@@ -1,12 +1,13 @@
 from api import db
 from api.board import visibility
-from tests.factories import f as f
+from tests.factories.jobs import make_job, upload
+from tests.factories.users import make_user
 
 
-def test_scope_tracks_visibility_changes_and_matches_personal_reads(f):
-    owners = [f.make_user(), f.make_user()]
-    jobs = [f.make_job() for _ in range(4)]
-    f.upload(jobs[0], owners[0])
+def test_scope_tracks_visibility_changes_and_matches_personal_reads():
+    owners = [make_user(), make_user()]
+    jobs = [make_job() for _ in range(4)]
+    upload(jobs[0], owners[0])
     db.execute(
         "INSERT INTO user_jobs(user_id,job_id,status) VALUES (%s,%s,'Applied')",
         (owners[1], jobs[1]),

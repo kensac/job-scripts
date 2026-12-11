@@ -10,7 +10,7 @@ from tests.decision_inbox_support import (
     queue_items,
 )
 from tests.decision_inbox_support import me as me
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 
 def test_never_reviewed_is_one_query_and_a_review_moves_it(client, me):
@@ -71,7 +71,7 @@ def test_rates_say_not_measured_rather_than_zero(client, me):
     assert body["never_reviewed"] == 1
 
 
-def test_rates_answer_the_fleet_wide_question_without_an_owner(client, me, f):
+def test_rates_answer_the_fleet_wide_question_without_an_owner(client, me):
     """/job-scripts is the view across all users, not one user's data behind a
     permission level. "Is `ats_company` right" is the question that decides
     whether a tier keeps attaching mail unattended, and requiring an owner made
@@ -84,7 +84,7 @@ def test_rates_answer_the_fleet_wide_question_without_an_owner(client, me, f):
         insert_tracked_application(uid),
     )
 
-    other = f.make_user()
+    other = make_user()
     attach_by_matcher(
         insert_classified_message(other, "<theirs@x>", "rejection", "Beta"),
         insert_tracked_application(other, company="Beta"),

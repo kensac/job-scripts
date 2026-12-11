@@ -15,8 +15,7 @@ import threading
 from api import db
 from api.board import visibility
 from api.db import pool
-from tests.factories import f as f
-from tests.factories import subscribe
+from tests.factories.users import make_user, subscribe
 from tests.job_board_support import insert_job, pass_closed_check
 
 
@@ -44,8 +43,8 @@ def _stored(uid: int) -> set[int]:
     return set(_physical(uid))
 
 
-def _board(f, *, n: int = 3) -> tuple[int, list[int]]:
-    uid = f.make_user()
+def _board(*, n: int = 3) -> tuple[int, list[int]]:
+    uid = make_user()
     jobs = []
     for i in range(n):
         url = f"https://x.test/diff-{uid}-{i}"
@@ -55,8 +54,8 @@ def _board(f, *, n: int = 3) -> tuple[int, list[int]]:
     return uid, jobs
 
 
-def test_an_unchanged_recompute_writes_no_rows_and_advances_computed_at(f):
-    uid, jobs = _board(f)
+def test_an_unchanged_recompute_writes_no_rows_and_advances_computed_at():
+    uid, jobs = _board()
     assert visibility.recompute(uid) == 3
     before = _physical(uid)
     first = visibility.computed_at(uid)
@@ -69,8 +68,8 @@ def test_an_unchanged_recompute_writes_no_rows_and_advances_computed_at(f):
     assert first is not None and second is not None and second > first
 
 
-def test_added_and_removed_rows_are_written_and_unchanged_rows_are_not(f):
-    uid, jobs = _board(f)
+def test_added_and_removed_rows_are_written_and_unchanged_rows_are_not():
+    uid, jobs = _board()
     url = f"https://x.test/diff-{uid}-gone"
     gone = insert_job("src-diff-gone", url)
     pass_closed_check(url)
@@ -92,8 +91,8 @@ def test_added_and_removed_rows_are_written_and_unchanged_rows_are_not(f):
     assert {j: after[j] for j in jobs} == {j: before[j] for j in jobs}
 
 
-def test_an_emptied_board_reads_as_never_computed_as_before(f):
-    uid, _ = _board(f)
+def test_an_emptied_board_reads_as_never_computed_as_before():
+    uid, _ = _board()
     visibility.recompute(uid)
     db.execute("DELETE FROM user_sources WHERE user_id = %s", (uid,))
     assert visibility.recompute(uid) == 0
@@ -101,8 +100,8 @@ def test_an_emptied_board_reads_as_never_computed_as_before(f):
     assert visibility.computed_at(uid) is None
 
 
-def test_concurrent_recomputes_end_consistent(f):
-    uid, jobs = _board(f)
+def test_concurrent_recomputes_end_consistent():
+    uid, jobs = _board()
     visibility.recompute(uid)
     url = f"https://x.test/diff-{uid}-race"
     added = insert_job("src-diff", url)
@@ -129,12 +128,12 @@ def test_concurrent_recomputes_end_consistent(f):
     assert _stored(uid) == {*jobs, added} == set(visibility.member_ids(uid))
 
 
-def test_a_recompute_whose_transaction_began_first_but_wrote_last_wins_as_before(f):
+def test_a_recompute_whose_transaction_began_first_but_wrote_last_wins_as_before():
     """The lock is taken inside the transaction, so a recompute can begin
     before another and write after it. The old writer's rows then carry the
     later writer's now(), which is the earlier timestamp; computed_at said
     so, and still must."""
-    uid, jobs = _board(f)
+    uid, jobs = _board()
     ids = visibility.member_ids(uid)
     url = f"https://x.test/diff-{uid}-late"
     pass_closed_check(url)
@@ -162,8 +161,8 @@ def _assert_every_row_reads_computed_at(uid: int) -> None:
     assert row["hi"] == at
 
 
-def test_old_and_new_writers_coexist(f):
-    uid, jobs = _board(f)
+def test_old_and_new_writers_coexist():
+    uid, jobs = _board()
     url = f"https://x.test/diff-{uid}-mixed"
     extra = insert_job("src-diff", url)
     pass_closed_check(url)

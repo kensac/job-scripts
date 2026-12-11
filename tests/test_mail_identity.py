@@ -19,8 +19,7 @@ from tasks.mail.classification.identity import (
 from tests import mail_log
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.users import make_user, user_id_for_subject
 
 
 class TestDerivingTheIdentitySet:
@@ -81,8 +80,8 @@ class TestDerivingTheIdentitySet:
 
 
 class TestTheGuard:
-    def _msg(self, f, **kw):
-        uid = kw.pop("user_id", None) or f.make_user()
+    def _msg(self, **kw):
+        uid = kw.pop("user_id", None) or make_user()
         row = db.query_one(
             "INSERT INTO email_messages (user_id, provider_message_id, source, from_email, "
             "to_emails, subject, body_text) VALUES (%s, %s, 'olm', %s, %s, %s, 'body') "
@@ -111,43 +110,43 @@ class TestTheGuard:
         assert row is not None
         return row["s"]
 
-    def test_a_second_owner_address_is_caught(self, f):
+    def test_a_second_owner_address_is_caught(self):
         """The whole defect: 1,840 messages were sent from the address the
         guard did not know about."""
-        mid, _ = self._msg(f, from_email="person@university.example")
+        mid, _ = self._msg(from_email="person@university.example")
         assert self._is_self_sent(mid, ["person@example.com", "person@university.example"])
         assert not self._is_self_sent(mid, ["person@example.com"])
 
-    def test_an_inbound_message_is_not_caught(self, f):
-        mid, _ = self._msg(f, from_email="recruiter@company.com")
+    def test_an_inbound_message_is_not_caught(self):
+        mid, _ = self._msg(from_email="recruiter@company.com")
         assert not self._is_self_sent(mid, ["person@university.example"])
 
-    def test_a_sent_item_with_no_sender_is_caught(self, f):
+    def test_a_sent_item_with_no_sender_is_caught(self):
         """252 OLM messages carry no from_email. One with no sender that is not
         addressed to you is one you sent - if it had arrived, you would be on
         it."""
-        mid, _ = self._msg(f, from_email=None, to_emails=["someone@else.com"])
+        mid, _ = self._msg(from_email=None, to_emails=["someone@else.com"])
         assert self._is_self_sent(mid, ["person@university.example"])
 
-    def test_a_message_with_no_sender_addressed_to_the_owner_is_not_caught(self, f):
+    def test_a_message_with_no_sender_addressed_to_the_owner_is_not_caught(self):
         """The 11 that are addressed to him are inbound mail whose sender
         failed to parse, and guessing about them would be the model's job, not
         a rule's."""
-        mid, _ = self._msg(f, from_email=None, to_emails=["PERSON@university.example"])
+        mid, _ = self._msg(from_email=None, to_emails=["PERSON@university.example"])
         assert not self._is_self_sent(mid, ["person@university.example"])
 
-    def test_the_match_is_case_insensitive(self, f):
-        mid, _ = self._msg(f, from_email="A Person <PERSON@UNIVERSITY.EXAMPLE>")
+    def test_the_match_is_case_insensitive(self):
+        mid, _ = self._msg(from_email="A Person <PERSON@UNIVERSITY.EXAMPLE>")
         assert self._is_self_sent(mid, ["person@university.example"])
 
 
 class TestHealing:
-    def _classified(self, f, from_email: str, kind: str):
+    def _classified(self, from_email: str, kind: str):
         row = db.query_one(
             "INSERT INTO email_messages (user_id, provider_message_id, source, from_email, "
             "to_emails, subject, body_text) VALUES (%s, %s, 'olm', %s, '{}', 's', 'b') "
             "RETURNING id",
-            (f.make_user(), f"h{kind}{from_email}", from_email),
+            (make_user(), f"h{kind}{from_email}", from_email),
         )
         assert row is not None
         mail_log.execute(
@@ -167,20 +166,20 @@ class TestHealing:
             (mid,),
         )
 
-    def test_an_event_on_the_owners_own_mail_is_superseded(self, f):
+    def test_an_event_on_the_owners_own_mail_is_superseded(self):
         """Widening the guard stops new errors; the existing ones stand until
         something retracts them."""
-        mid = self._classified(f, "person@university.example", "interview_invite")
+        mid = self._classified("person@university.example", "interview_invite")
         assert self._heal(["person@university.example"]) == 1
         latest = self._latest(mid)
         assert latest is not None
         assert latest["kind"] == "not_job_related"
         assert latest["detail"]["reason"] == "self_sent"
 
-    def test_nothing_is_deleted(self, f):
+    def test_nothing_is_deleted(self):
         """Append-only: what was retracted stays readable, which is what makes
         the admin view able to say what changed and why."""
-        mid = self._classified(f, "person@university.example", "offer")
+        mid = self._classified("person@university.example", "offer")
         self._heal(["person@university.example"])
         kinds = [
             r["kind"]
@@ -190,40 +189,40 @@ class TestHealing:
         ]
         assert kinds == ["offer", "not_job_related"]
 
-    def test_inbound_mail_is_left_alone(self, f):
-        mid = self._classified(f, "recruiter@company.com", "interview_invite")
+    def test_inbound_mail_is_left_alone(self):
+        mid = self._classified("recruiter@company.com", "interview_invite")
         assert self._heal(["person@university.example"]) == 0
         latest = self._latest(mid)
         assert latest is not None and latest["kind"] == "interview_invite"
 
-    def test_it_converges_instead_of_rewriting_every_sweep(self, f):
+    def test_it_converges_instead_of_rewriting_every_sweep(self):
         """A correction that re-fires forever would grow the table without
         bound and make 'what changed' unreadable."""
-        self._classified(f, "person@university.example", "interview_invite")
+        self._classified("person@university.example", "interview_invite")
         assert self._heal(["person@university.example"]) == 1
         assert self._heal(["person@university.example"]) == 0
 
-    def test_a_widened_identity_set_heals_its_own_history(self, f):
+    def test_a_widened_identity_set_heals_its_own_history(self):
         """The reason this is a sweep and not a one-off backfill: the set is
         derived, so a new address should correct its own past without anyone
         running anything."""
-        mid = self._classified(f, "person@university.example", "interview_scheduled")
+        mid = self._classified("person@university.example", "interview_scheduled")
         assert self._heal(["person@example.com"]) == 0
         assert self._heal(["person@example.com", "person@university.example"]) == 1
         latest = self._latest(mid)
         assert latest is not None and latest["kind"] == "not_job_related"
 
 
-def test_identities_fall_back_to_the_configured_address(f):
+def test_identities_fall_back_to_the_configured_address():
     """A mailbox with too little mail to judge must not switch the guard off."""
-    uid = f.make_user(email="only@known.com")
+    uid = make_user(email="only@known.com")
     assert identities_for(uid) == ["only@known.com"]
 
 
-def test_a_user_with_no_address_has_no_identity(f):
+def test_a_user_with_no_address_has_no_identity():
     """An empty identity would make every sender the owner: position('' IN x)
     is 1, so the guard and the heal would treat all inbound mail as sent."""
-    uid = f.make_user()
+    uid = make_user()
     db.execute("UPDATE users SET email = NULL WHERE id = %s", (uid,))
     assert identities_for(uid) == []
     db.execute(
@@ -238,7 +237,7 @@ def test_a_user_with_no_address_has_no_identity(f):
     assert row is not None and row["s"] is False
 
 
-def test_the_guard_runs_off_the_mailbox_with_nothing_confirmed(client, user_headers, f):
+def test_the_guard_runs_off_the_mailbox_with_nothing_confirmed(client, user_headers):
     """The confirmation screen is gone (#301) and the guard is not.
 
     Both columns behind it were NULL in production, so the override branch had
@@ -271,11 +270,11 @@ def test_the_guard_runs_off_the_mailbox_with_nothing_confirmed(client, user_head
     )
 
 
-def test_each_message_is_judged_by_its_own_owners_addresses(f):
+def test_each_message_is_judged_by_its_own_owners_addresses():
     """Two mailboxes. Mail one owner sent to the other is sent mail in the
     first and inbound mail in the second. One owner's identities applied to
     every message, as the sweep once did, judges both copies the same way."""
-    alice, bob = f.make_user(email="alice@x.com"), f.make_user(email="bob@y.com")
+    alice, bob = make_user(email="alice@x.com"), make_user(email="bob@y.com")
     ids = {}
     for owner, name in ((alice, "alice"), (bob, "bob")):
         row = db.query_one(

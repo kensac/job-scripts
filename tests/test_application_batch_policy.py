@@ -7,15 +7,19 @@ from api.board import visibility
 from core.batch import dispatch
 from core.batch.specs import BatchSpec
 from tasks import application, runtime
-from tests.factories import f as f
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user, subscribe
 from tests.resume_support import seed_text_resume
 
 
-def _setup(f, *, cached=True):
-    uid = f.make_user(groups=["jobtracker-admins"])
-    source = f.make_source()
-    f.subscribe(uid, source)
-    jid, url = f.make_ready_job(source=source)
+def _setup(*, cached=True):
+    uid = make_user(groups=["jobtracker-admins"])
+    source = make_source()
+    subscribe(uid, source)
+    jid, url = make_ready_job(source=source)
     visibility.recompute(uid)
     seed_text_resume(uid, "main", "Python engineer")
     if cached:
@@ -27,9 +31,9 @@ def _setup(f, *, cached=True):
 
 
 @pytest.mark.asyncio
-async def test_unsupported_shared_transport_is_refused_before_form_reads(f, monkeypatch):
-    uid, _, _ = _setup(f, cached=False)
-    task_id = f.make_task("application_sweep", {"user_id": uid}, status="running")
+async def test_unsupported_shared_transport_is_refused_before_form_reads(monkeypatch):
+    uid, _, _ = _setup(cached=False)
+    task_id = make_task("application_sweep", {"user_id": uid}, status="running")
     cfg = model_choice.AIConfig("xai", "test", "owner", "grok-4.3")
     monkeypatch.setattr(application, "load_config", lambda uid: (None, cfg))
     read = []
@@ -41,10 +45,10 @@ async def test_unsupported_shared_transport_is_refused_before_form_reads(f, monk
 
 
 @pytest.mark.asyncio
-async def test_scheduled_draft_gate_precedes_generation_reservation(f, monkeypatch):
-    uid, jid, url = _setup(f)
+async def test_scheduled_draft_gate_precedes_generation_reservation(monkeypatch):
+    uid, jid, url = _setup()
     application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why?"}])
-    task_id = f.make_task("application_sweep", {"user_id": uid}, status="running")
+    task_id = make_task("application_sweep", {"user_id": uid}, status="running")
     cfg = model_choice.AIConfig("xai", "test", "owner", "grok-4.3")
     monkeypatch.setattr(application, "load_config", lambda uid: (None, cfg))
     rows = [
@@ -67,9 +71,9 @@ async def test_scheduled_draft_gate_precedes_generation_reservation(f, monkeypat
 
 
 @pytest.mark.asyncio
-async def test_application_shape_is_independent_of_interactive_model(f, monkeypatch):
-    uid, _, _ = _setup(f)
-    task_id = f.make_task("application_sweep", {"user_id": uid}, status="running")
+async def test_application_shape_is_independent_of_interactive_model(monkeypatch):
+    uid, _, _ = _setup()
+    task_id = make_task("application_sweep", {"user_id": uid}, status="running")
     cfg = model_choice.AIConfig("openai", "test", "owner", "interactive-only-model")
     monkeypatch.setattr(application, "load_config", lambda uid: (None, cfg))
     monkeypatch.setenv("OPENAI_API_KEY", "test")
@@ -91,11 +95,11 @@ async def test_application_shape_is_independent_of_interactive_model(f, monkeypa
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("scheduled", [False, True])
-async def test_personal_key_live_behavior_is_preserved(f, monkeypatch, scheduled):
-    uid, jid, _ = _setup(f)
+async def test_personal_key_live_behavior_is_preserved(monkeypatch, scheduled):
+    uid, jid, _ = _setup()
     kind = "application_sweep" if scheduled else "application_draft"
     payload = {"user_id": uid, "job_id": jid}
-    task_id = f.make_task(kind, payload, status="running")
+    task_id = make_task(kind, payload, status="running")
     cfg = model_choice.AIConfig("openai", "test", "byo", "gpt-5-mini")
     monkeypatch.setattr(application, "load_config", lambda uid: (None, cfg))
 
@@ -123,14 +127,14 @@ async def test_personal_key_live_behavior_is_preserved(f, monkeypatch, scheduled
 
 
 @pytest.mark.asyncio
-async def test_paid_application_batch_collects_before_current_configuration(f, monkeypatch):
-    uid, jid, _url = _setup(f)
+async def test_paid_application_batch_collects_before_current_configuration(monkeypatch):
+    uid, jid, _url = _setup()
     application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why?"}])
-    task_id = f.make_task("application_sweep", {"user_id": uid}, status="running")
+    task_id = make_task("application_sweep", {"user_id": uid}, status="running")
     custom_id = f"{jid}|why"
     reserved = application_writes.reserve_task(task_id, uid, [{"job_id": jid, "key": "why"}])
     spec = BatchSpec(custom_id, "rules", "original", "Draft", {}, context=reserved[custom_id])
-    f.make_batch_result(
+    make_batch_result(
         task_id,
         spec,
         text='{"answer":"Paid answer"}',
@@ -152,9 +156,9 @@ async def test_paid_application_batch_collects_before_current_configuration(f, m
 
 
 @pytest.mark.asyncio
-async def test_shared_transport_is_rechecked_before_reserving_drafts(f, monkeypatch):
-    uid, _, _ = _setup(f)
-    task_id = f.make_task("application_sweep", {"user_id": uid}, status="running")
+async def test_shared_transport_is_rechecked_before_reserving_drafts(monkeypatch):
+    uid, _, _ = _setup()
+    task_id = make_task("application_sweep", {"user_id": uid}, status="running")
     configs = iter(
         [
             model_choice.AIConfig("openai", "test", "owner", "gpt-5-mini"),

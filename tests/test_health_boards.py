@@ -16,7 +16,7 @@ from api.health.boards import _detect_boards, _poisson_tail
 from api.health.evidence import MIN_CONTENT_SAMPLES
 from api.health.fleet import _detect_fleet
 from api.health.sources import _detect_sources
-from tests.factories import f as f
+from tests.factories.sources import make_source
 
 
 def _ingest(source, status, *, worker="host-a", age_hours=1, error=None, **counts):
@@ -58,10 +58,10 @@ def _resolvers():
     }
 
 
-def test_three_failed_ingests_in_a_row_fire_and_a_transient_one_does_not(f):
-    f.make_source("broken")
-    f.make_source("blip")
-    f.make_source("retired", active=False)
+def test_three_failed_ingests_in_a_row_fire_and_a_transient_one_does_not():
+    make_source("broken")
+    make_source("blip")
+    make_source("retired", active=False)
     for h in (1, 2, 3):
         _ingest("broken", "failed", age_hours=h, error="404 from boards-api")
         _ingest("retired", "failed", age_hours=h, error="404")
@@ -73,10 +73,10 @@ def test_three_failed_ingests_in_a_row_fire_and_a_transient_one_does_not(f):
     assert [(a["subject"], a["severity"]) for a in alerts] == [("broken", "warning")]
 
 
-def test_a_feed_that_returned_nothing_fires_only_if_it_ever_returned_anything(f):
-    f.make_source("moved")
-    f.make_source("never")
-    f.make_source("healthy_mirror")
+def test_a_feed_that_returned_nothing_fires_only_if_it_ever_returned_anything():
+    make_source("moved")
+    make_source("never")
+    make_source("healthy_mirror")
     _ingest("moved", "done", age_hours=1, fetched=0, kept=0)
     _ingest("moved", "done", age_hours=30, fetched=454, kept=161)
     # Never produced: the admin list says so, an alert would say it forever.
@@ -89,11 +89,11 @@ def test_a_feed_that_returned_nothing_fires_only_if_it_ever_returned_anything(f)
     assert _kinds() == {("source_feed_empty", "moved")}
 
 
-def test_an_empty_feed_says_something_only_about_a_board_that_listed_enough(f):
+def test_an_empty_feed_says_something_only_about_a_board_that_listed_enough():
     """124 of 173 empty-feed alerts in the 30 days to 2026-12-01 were boards
     of five postings or fewer going to none: companies with no open roles."""
-    f.make_source("small")
-    f.make_source("clear_break")
+    make_source("small")
+    make_source("clear_break")
     for source, prior in (("small", MIN_CONTENT_SAMPLES - 1), ("clear_break", MIN_CONTENT_SAMPLES)):
         _ingest(source, "done", age_hours=1, fetched=0, kept=0)
         _ingest(source, "done", age_hours=30, fetched=prior, kept=prior)
@@ -104,15 +104,15 @@ def test_an_empty_feed_says_something_only_about_a_board_that_listed_enough(f):
     assert "cannot distinguish" in alerts["clear_break"]["message"]
 
 
-def test_a_pattern_that_admits_nothing_fires_only_when_a_pattern_is_set(f):
-    f.make_source("tight")
-    f.make_source("no_pattern")
+def test_a_pattern_that_admits_nothing_fires_only_when_a_pattern_is_set():
+    make_source("tight")
+    make_source("no_pattern")
     db.execute("UPDATE sources SET title_pattern = 'new grad' WHERE name = 'tight'")
     for name in ("tight", "no_pattern"):
         _ingest(name, "done", age_hours=1, fetched=300, kept=0)
         _ingest(name, "done", age_hours=30, fetched=300, kept=12)
     # Two roles admitted last week and none this week: filled, not broken.
-    f.make_source("small")
+    make_source("small")
     db.execute("UPDATE sources SET title_pattern = 'new grad' WHERE name = 'small'")
     _ingest("small", "done", age_hours=1, fetched=40, kept=0)
     _ingest("small", "done", age_hours=30, fetched=40, kept=2)
@@ -120,8 +120,8 @@ def test_a_pattern_that_admits_nothing_fires_only_when_a_pattern_is_set(f):
     assert _kinds() == {("source_pattern_excludes_all", "tight")}
 
 
-def test_pattern_health_is_quiet_when_the_ingest_bypassed_patterns(f):
-    f.make_source("observed")
+def test_pattern_health_is_quiet_when_the_ingest_bypassed_patterns():
+    make_source("observed")
     db.execute("UPDATE sources SET title_pattern = 'new grad' WHERE name = 'observed'")
     _ingest(
         "observed",
@@ -145,11 +145,11 @@ def test_pattern_health_is_quiet_when_the_ingest_bypassed_patterns(f):
     assert _kinds() == set()
 
 
-def test_ingests_failing_against_one_host_fire_as_one_alert(f):
+def test_ingests_failing_against_one_host_fire_as_one_alert():
     """143 Workable boards failed on one per-address limit and each looked
     like its own transient failure; the host is the alert."""
     for i in range(12):
-        f.make_source(f"workable_{i}")
+        make_source(f"workable_{i}")
         db.execute(
             "UPDATE sources SET listings_url = %s WHERE name = %s",
             (f"https://apply.workable.com/api/v3/accounts/acct{i}/jobs", f"workable_{i}"),
@@ -160,7 +160,7 @@ def test_ingests_failing_against_one_host_fire_as_one_alert(f):
     _ingest("workable_11", "done", age_hours=1, fetched=30, kept=3)
     # A host with a few failures among many pulls is weather, not an outage.
     for i in range(20):
-        f.make_source(f"gh_{i}")
+        make_source(f"gh_{i}")
         db.execute(
             "UPDATE sources SET listings_url = %s WHERE name = %s",
             (f"https://boards-api.greenhouse.io/v1/boards/co{i}/jobs", f"gh_{i}"),
@@ -172,9 +172,9 @@ def test_ingests_failing_against_one_host_fire_as_one_alert(f):
     assert not any(k == "ingest_host_failing" and s != "apply.workable.com" for k, s in found)
 
 
-def test_a_worker_whose_fetches_started_failing_fires_against_its_own_week(f, set_config):
+def test_a_worker_whose_fetches_started_failing_fires_against_its_own_week(set_config):
     set_config("fleet_mode", "on")
-    f.make_source("a")
+    make_source("a")
     # host-a: fine all week, then most fetches failing today.
     _ingest(
         "a", "done", worker="host-a", age_hours=30, cached=95, fetch_failed=5, fetched=1, kept=1
@@ -278,13 +278,13 @@ def _job_content(source, url, reason, age_hours):
     _content(url, reason, age_hours)
 
 
-def test_text_from_the_listing_call_is_ats_text_not_a_collapse(f):
+def test_text_from_the_listing_call_is_ats_text_not_a_collapse():
     """gh_point72 read as a collapse from 98% to 47% on 2026-09-06 because 58
     of its 100 content rows said listing text, the path #331 added; only the
     resolver's ats text counted. A board whose text moved from the resolver to
     the listing call is fine; one whose text moved to the scraper is not."""
-    f.make_source("moved_to_listing")
-    f.make_source("moved_to_scraper")
+    make_source("moved_to_listing")
+    make_source("moved_to_scraper")
     for i in range(20):
         _job_content("moved_to_listing", f"https://boards.greenhouse.io/a/jobs/{i}", "ats text", 40)
         _job_content("moved_to_scraper", f"https://boards.greenhouse.io/b/jobs/{i}", "ats text", 40)
@@ -302,14 +302,14 @@ def test_text_from_the_listing_call_is_ats_text_not_a_collapse(f):
     assert found == {("ats_text_collapse", "moved_to_scraper")}
 
 
-def test_an_aggregator_linking_a_site_with_no_resolver_is_not_a_collapse(f):
+def test_an_aggregator_linking_a_site_with_no_resolver_is_not_a_collapse():
     """2026-12-06: the internships list added 61 postings on SuccessFactors
     career sites, which have no resolver and were read without the browser as
     always, and the pooled share fell from 83% to 3% while the two postings on
     sites with a resolver came through it. A list whose own ATS sites stop
     coming through still alerts, however its new sites are read."""
-    f.make_source("new_site")
-    f.make_source("broken_site")
+    make_source("new_site")
+    make_source("broken_site")
     for name in ("new_site", "broken_site"):
         for i in range(20):
             _job_content(name, f"https://jobs.lever.co/{name}/{i}", "ats text", 40)
@@ -341,13 +341,13 @@ def test_an_aggregator_linking_a_site_with_no_resolver_is_not_a_collapse(f):
     assert found == {("ats_text_collapse", "broken_site")}
 
 
-def test_boards_on_a_bypassed_resolver_are_its_alert_not_their_own(f):
+def test_boards_on_a_bypassed_resolver_are_its_alert_not_their_own():
     """Workday's resolver broke on 2026-11-16, and on 11-20 and 11-21 each of
     138 Workday boards opened its own critical collapse beside the one
     resolver_bypassed that named the cause. The resolver's alert is the one;
     a board on another system still alerts for itself."""
     for name in ("wd_a", "wd_b", "gh_c"):
-        f.make_source(name)
+        make_source(name)
     for i in range(20):
         _job_content("wd_a", f"https://a.wd5.myworkdayjobs.com/job/{i}", "ats text", 40)
         _job_content("wd_b", f"https://b.wd5.myworkdayjobs.com/job/{i}", "ats text", 40)
@@ -370,20 +370,20 @@ def test_boards_on_a_bypassed_resolver_are_its_alert_not_their_own(f):
     }
 
 
-def _board(f, name, url):
-    f.make_source(name)
+def _board(name, url):
+    make_source(name)
     db.execute("UPDATE sources SET listings_url = %s WHERE name = %s", (url, name))
 
 
-def test_boards_of_one_format_failing_together_are_one_alert(f):
+def test_boards_of_one_format_failing_together_are_one_alert():
     """2026-11-14: thirteen Workday boards reached three failures within a
     day, each its own critical alert, where Workday sees about one a day."""
     for i in range(6):
-        _board(f, f"wd_{i}", f"https://t{i}.wd5.myworkdayjobs.com/wday/cxs/t{i}/External/jobs")
+        _board(f"wd_{i}", f"https://t{i}.wd5.myworkdayjobs.com/wday/cxs/t{i}/External/jobs")
         for h in (3, 2, 1):
             _ingest(f"wd_{i}", "failed", age_hours=h, error="422 Client Error")
     # A Greenhouse board failing on its own is its own warning.
-    _board(f, "gh_gone", "https://boards-api.greenhouse.io/v1/boards/gone/jobs")
+    _board("gh_gone", "https://boards-api.greenhouse.io/v1/boards/gone/jobs")
     for h in (3, 2, 1):
         _ingest("gh_gone", "failed", age_hours=h, error="404 Client Error")
 
@@ -396,16 +396,16 @@ def test_boards_of_one_format_failing_together_are_one_alert(f):
     assert alert["detail"]["sources"] == [f"wd_{i}" for i in range(6)]
 
 
-def test_a_format_that_often_loses_boards_takes_more_to_be_a_break(f):
+def test_a_format_that_often_loses_boards_takes_more_to_be_a_break():
     """Two boards of a format that loses about two a day is a day's churn."""
     for i in range(60):
-        _board(f, f"old_{i}", f"https://boards-api.greenhouse.io/v1/boards/old{i}/jobs")
+        _board(f"old_{i}", f"https://boards-api.greenhouse.io/v1/boards/old{i}/jobs")
         age = 24 * (1 + i // 2)
         for h in (age + 2, age + 1, age):
             _ingest(f"old_{i}", "failed", age_hours=h, error="404")
         _ingest(f"old_{i}", "done", age_hours=age - 1, fetched=5, kept=5)
     for i in range(2):
-        _board(f, f"new_{i}", f"https://boards-api.greenhouse.io/v1/boards/new{i}/jobs")
+        _board(f"new_{i}", f"https://boards-api.greenhouse.io/v1/boards/new{i}/jobs")
         for h in (3, 2, 1):
             _ingest(f"new_{i}", "failed", age_hours=h, error="404")
 
@@ -416,30 +416,30 @@ def _not_found(token):
     return f"board not found: https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true answered 404"
 
 
-def test_boards_the_platform_no_longer_has_are_not_the_format_failing(f):
+def test_boards_the_platform_no_longer_has_are_not_the_format_failing():
     """2026-12-06: eight Greenhouse boards answered 404 three pulls in a row
     within a day, and raised the format alert, while the format's other
     boards pulled fine. Each is its own board's warning."""
     gone = [f"gh_gone_{i}" for i in range(8)]
     for name in gone:
-        _board(f, name, f"https://boards-api.greenhouse.io/v1/boards/{name}/jobs")
+        _board(name, f"https://boards-api.greenhouse.io/v1/boards/{name}/jobs")
         for h in (5, 4, 3):
             _ingest(name, "failed", age_hours=h, error=_not_found(name))
     # The rest of the format pulls fine, so its host is not failing either.
     for i in range(30):
-        _board(f, f"gh_fine_{i}", f"https://boards-api.greenhouse.io/v1/boards/fine{i}/jobs")
+        _board(f"gh_fine_{i}", f"https://boards-api.greenhouse.io/v1/boards/fine{i}/jobs")
         for h in (5, 3, 1):
             _ingest(f"gh_fine_{i}", "done", age_hours=h, fetched=5, kept=5)
 
     assert _kinds() == {("ingest_failing", name) for name in gone}
 
 
-def test_every_board_not_found_with_nothing_answering_is_the_format_failing(f):
+def test_every_board_not_found_with_nothing_answering_is_the_format_failing():
     """An API that moved answers 404 for every board: with no board of the
     format pulling fine since, the not-found answers are the break."""
     gone = [f"gh_gone_{i}" for i in range(8)]
     for name in gone:
-        _board(f, name, f"https://boards-api.greenhouse.io/v1/boards/{name}/jobs")
+        _board(name, f"https://boards-api.greenhouse.io/v1/boards/{name}/jobs")
         _ingest(name, "done", age_hours=6, fetched=5, kept=5)
         for h in (5, 4, 3):
             _ingest(name, "failed", age_hours=h, error=_not_found(name))
@@ -450,17 +450,17 @@ def test_every_board_not_found_with_nothing_answering_is_the_format_failing(f):
     }
 
 
-def test_boards_leaving_a_format_are_not_its_churn(f):
+def test_boards_leaving_a_format_are_not_its_churn():
     """The rate a format is judged against is of the failures it counts, so
     boards that left it do not raise the bar for a real break."""
     for i in range(60):
-        _board(f, f"old_{i}", f"https://boards-api.greenhouse.io/v1/boards/old{i}/jobs")
+        _board(f"old_{i}", f"https://boards-api.greenhouse.io/v1/boards/old{i}/jobs")
         age = 24 * (1 + i // 2)
         for h in (age + 2, age + 1, age):
             _ingest(f"old_{i}", "failed", age_hours=h, error=_not_found(f"old{i}"))
         _ingest(f"old_{i}", "done", age_hours=age - 1, fetched=5, kept=5)
     for i in range(3):
-        _board(f, f"new_{i}", f"https://boards-api.greenhouse.io/v1/boards/new{i}/jobs")
+        _board(f"new_{i}", f"https://boards-api.greenhouse.io/v1/boards/new{i}/jobs")
         for h in (3, 2, 1):
             _ingest(f"new_{i}", "failed", age_hours=h, error="500 Server Error")
 

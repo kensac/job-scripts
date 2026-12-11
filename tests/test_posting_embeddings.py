@@ -18,8 +18,9 @@ from core.derivations import embeddings as shared
 from core.derivations import llama_servers as core
 from core.derivations.embeddings import Endpoint
 from tasks.derivations.posting_embeddings import batches, handler, profiles, servers, storage, texts
-from tests.factories import f as f
-from tests.factories import make_task
+from tests.factories.jobs import make_fetch, make_ready_job, upload
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user
 
 CONTENT = "a long job description " * 20
 # Any width: a model's vectors are as wide as it makes them.
@@ -241,9 +242,9 @@ def _run(monkeypatch, server) -> int:
     return task_id
 
 
-def test_a_visible_posting_is_embedded_once_and_an_unchanged_rescrape_is_restamped(f, monkeypatch):
-    job_id, url = f.make_ready_job(content=CONTENT)
-    f.upload(job_id, f.make_user())
+def test_a_visible_posting_is_embedded_once_and_an_unchanged_rescrape_is_restamped(monkeypatch):
+    job_id, url = make_ready_job(content=CONTENT)
+    upload(job_id, make_user())
     server = FakeServer()
     _run(monkeypatch, server)
 
@@ -253,16 +254,16 @@ def test_a_visible_posting_is_embedded_once_and_an_unchanged_rescrape_is_restamp
     assert row is not None and row["model"] == MODEL
     calls = len(server.embedded)
 
-    f.make_fetch(url, content=CONTENT)
+    make_fetch(url, content=CONTENT)
     _run(monkeypatch, server)
     assert len(server.embedded) == calls, "an unchanged page is not embedded again"
     restamped = db.query_one("SELECT content_row_id FROM posting_embeddings WHERE url = %s", (url,))
     assert restamped is not None and restamped["content_row_id"] > row["content_row_id"]
 
 
-def test_a_posting_every_server_errors_on_fails_for_the_run_only(f, monkeypatch, set_config):
-    _, good = f.make_ready_job(content=CONTENT)
-    _, bad = f.make_ready_job(content=CONTENT + " unembeddable")
+def test_a_posting_every_server_errors_on_fails_for_the_run_only(monkeypatch, set_config):
+    _, good = make_ready_job(content=CONTENT)
+    _, bad = make_ready_job(content=CONTENT + " unembeddable")
     broken = {"on": True}
 
     class RefusesOne(FakeServer):
@@ -283,11 +284,11 @@ def test_a_posting_every_server_errors_on_fails_for_the_run_only(f, monkeypatch,
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (bad,))
 
 
-def test_a_misconfigured_server_hands_its_postings_to_the_others(f, monkeypatch):
+def test_a_misconfigured_server_hands_its_postings_to_the_others(monkeypatch):
     urls = []
     for _ in range(6):
-        job_id, url = f.make_ready_job(content=CONTENT)
-        f.upload(job_id, f.make_user())
+        job_id, url = make_ready_job(content=CONTENT)
+        upload(job_id, make_user())
         urls.append(url)
 
     class OneBroken(FakeServer):
@@ -303,11 +304,9 @@ def test_a_misconfigured_server_hands_its_postings_to_the_others(f, monkeypatch)
     assert progress["failed"] == 0
 
 
-def test_a_posting_two_servers_go_down_on_fails_without_stopping_the_run(
-    f, monkeypatch, set_config
-):
-    _, good = f.make_ready_job(content=CONTENT)
-    _, killer = f.make_ready_job(content=CONTENT + " crashes the server")
+def test_a_posting_two_servers_go_down_on_fails_without_stopping_the_run(monkeypatch, set_config):
+    _, good = make_ready_job(content=CONTENT)
+    _, killer = make_ready_job(content=CONTENT + " crashes the server")
 
     class Crashes(FakeServer):
         def post(self, url, json, timeout):
@@ -323,9 +322,9 @@ def test_a_posting_two_servers_go_down_on_fails_without_stopping_the_run(
     assert counts["failed"] == 1
 
 
-def test_a_page_whose_text_cannot_be_read_fails_alone(f, monkeypatch, set_config):
-    _, good = f.make_ready_job(content=CONTENT)
-    _, unreadable = f.make_ready_job(content=CONTENT + " lost")
+def test_a_page_whose_text_cannot_be_read_fails_alone(monkeypatch, set_config):
+    _, good = make_ready_job(content=CONTENT)
+    _, unreadable = make_ready_job(content=CONTENT + " lost")
     resolve = texts.page_fetches.resolve
 
     def flaky(rows, **kwargs):
@@ -365,10 +364,10 @@ def test_a_missing_bundle_member_is_the_pages_fault():
             assert not texts._page_fault(outage)
 
 
-def test_an_unreadable_profile_sample_is_left_out_of_the_profile(f, monkeypatch):
+def test_an_unreadable_profile_sample_is_left_out_of_the_profile(monkeypatch):
     urls = []
     for role in ["Backend Engineer", "Account Executive", "Data Analyst"]:
-        job_id, url = f.make_ready_job(content=_posting(role) * 2)
+        job_id, url = make_ready_job(content=_posting(role) * 2)
         db.execute(
             "UPDATE jobs SET company = 'Acme Robotics', title = %s WHERE id = %s", (role, job_id)
         )
@@ -388,8 +387,8 @@ def test_an_unreadable_profile_sample_is_left_out_of_the_profile(f, monkeypatch)
     assert profile is not None
 
 
-def test_a_props_answer_that_is_not_llama_servers_leaves_the_server_out(f, monkeypatch):
-    _, url = f.make_ready_job(content=CONTENT)
+def test_a_props_answer_that_is_not_llama_servers_leaves_the_server_out(monkeypatch):
+    _, url = make_ready_job(content=CONTENT)
 
     class Impostor(FakeServer):
         def request(self, method, url, timeout, json=None, **kwargs):
@@ -403,13 +402,11 @@ def test_a_props_answer_that_is_not_llama_servers_leaves_the_server_out(f, monke
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (url,))
 
 
-def test_a_server_that_does_not_answer_is_left_out_and_its_postings_go_to_the_others(
-    f, monkeypatch
-):
+def test_a_server_that_does_not_answer_is_left_out_and_its_postings_go_to_the_others(monkeypatch):
     urls = []
     for _ in range(3):
-        job_id, url = f.make_ready_job(content=CONTENT)
-        f.upload(job_id, f.make_user())
+        job_id, url = make_ready_job(content=CONTENT)
+        upload(job_id, make_user())
         urls.append(url)
     task_id = _run(monkeypatch, FakeServer(down=frozenset({"http://emb-b"})))
     stored = db.query("SELECT url FROM posting_embeddings WHERE url = ANY(%s)", (urls,))
@@ -420,11 +417,11 @@ def test_a_server_that_does_not_answer_is_left_out_and_its_postings_go_to_the_ot
     assert progress["failed"] == 0
 
 
-def test_a_server_that_stops_answering_hands_back_its_posting(f, monkeypatch):
+def test_a_server_that_stops_answering_hands_back_its_posting(monkeypatch):
     urls = []
     for _ in range(4):
-        job_id, url = f.make_ready_job(content=CONTENT)
-        f.upload(job_id, f.make_user())
+        job_id, url = make_ready_job(content=CONTENT)
+        upload(job_id, make_user())
         urls.append(url)
 
     slept = threading.Event()
@@ -448,17 +445,17 @@ def test_a_server_that_stops_answering_hands_back_its_posting(f, monkeypatch):
     assert progress["unreachable"] == ["http://emb-b"]
 
 
-def test_no_server_answering_fails_the_run(f, monkeypatch):
-    job_id, _ = f.make_ready_job(content=CONTENT)
-    f.upload(job_id, f.make_user())
+def test_no_server_answering_fails_the_run(monkeypatch):
+    job_id, _ = make_ready_job(content=CONTENT)
+    upload(job_id, make_user())
     with pytest.raises(shared.EmbeddingUnavailable):
         _run(monkeypatch, FakeServer(down=frozenset({"http://emb-a", "http://emb-b"})))
 
 
-def test_one_run_drains_the_backlog_visible_postings_first(f, monkeypatch, set_config):
-    visible, visible_url = f.make_ready_job(content=CONTENT + " visible")
-    f.upload(visible, f.make_user())
-    hidden = [f.make_ready_job(content=CONTENT + f" hidden {i}")[1] for i in range(3)]
+def test_one_run_drains_the_backlog_visible_postings_first(monkeypatch, set_config):
+    visible, visible_url = make_ready_job(content=CONTENT + " visible")
+    upload(visible, make_user())
+    hidden = [make_ready_job(content=CONTENT + f" hidden {i}")[1] for i in range(3)]
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
     monkeypatch.setattr(servers, "_session", FakeServer)
     selected: list[list[str]] = []
@@ -480,19 +477,19 @@ def test_one_run_drains_the_backlog_visible_postings_first(f, monkeypatch, set_c
     assert counts["batches"] == 5 and counts["written"] == 4
 
 
-def test_a_posting_nobody_can_see_is_embedded_once(f, monkeypatch):
-    _, url = f.make_ready_job(content=CONTENT)
+def test_a_posting_nobody_can_see_is_embedded_once(monkeypatch):
+    _, url = make_ready_job(content=CONTENT)
     server = FakeServer()
     _run(monkeypatch, server)
     calls = len(server.embedded)
     assert calls
-    f.make_fetch(url, content=CONTENT + " rewritten")
+    make_fetch(url, content=CONTENT + " rewritten")
     _run(monkeypatch, server)
     assert len(server.embedded) == calls, "a later page of an unseen posting is not re-selected"
 
 
-def test_a_run_resumes_the_walk_where_the_last_one_left_it(f, monkeypatch, set_config):
-    ids, urls = zip(*(f.make_ready_job(content=CONTENT + f" {i}") for i in range(3)), strict=True)
+def test_a_run_resumes_the_walk_where_the_last_one_left_it(monkeypatch, set_config):
+    ids, urls = zip(*(make_ready_job(content=CONTENT + f" {i}") for i in range(3)), strict=True)
     make_task(shared.KIND, {"below": ids[1], "model": MODEL}, status="done")
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
     monkeypatch.setattr(servers, "_session", FakeServer)
@@ -506,9 +503,9 @@ def test_a_run_resumes_the_walk_where_the_last_one_left_it(f, monkeypatch, set_c
     assert stored == set(urls), "an exhausted walk starts again from the newest"
 
 
-def test_changing_the_endpoint_stops_a_run_between_batches(f, monkeypatch, set_config):
+def test_changing_the_endpoint_stops_a_run_between_batches(monkeypatch, set_config):
     for i in range(3):
-        f.make_ready_job(content=CONTENT + f" {i}")
+        make_ready_job(content=CONTENT + f" {i}")
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
     monkeypatch.setattr(servers, "_session", FakeServer)
     store = storage.store
@@ -523,11 +520,11 @@ def test_changing_the_endpoint_stops_a_run_between_batches(f, monkeypatch, set_c
     assert counts["batches"] == 1 and counts["written"] == 1
 
 
-def test_the_next_batch_is_prepared_while_the_servers_embed_this_one(f, monkeypatch, set_config):
-    visible, _ = f.make_ready_job(content=CONTENT + " visible")
-    f.upload(visible, f.make_user())
+def test_the_next_batch_is_prepared_while_the_servers_embed_this_one(monkeypatch, set_config):
+    visible, _ = make_ready_job(content=CONTENT + " visible")
+    upload(visible, make_user())
     for i in range(3):
-        f.make_ready_job(content=CONTENT + f" hidden {i}")
+        make_ready_job(content=CONTENT + f" hidden {i}")
     prepared = threading.Event()
     prepare = batches.prepare
     calls = []
@@ -554,11 +551,11 @@ def test_the_next_batch_is_prepared_while_the_servers_embed_this_one(f, monkeypa
     assert len(server.embedded) == 4, "the visible posting in flight is not selected again"
 
 
-def test_an_unreadable_visible_posting_fails_once_in_a_run(f, monkeypatch, set_config):
-    lost, lost_url = f.make_ready_job(content=CONTENT + " lost")
-    f.upload(lost, f.make_user())
+def test_an_unreadable_visible_posting_fails_once_in_a_run(monkeypatch, set_config):
+    lost, lost_url = make_ready_job(content=CONTENT + " lost")
+    upload(lost, make_user())
     for i in range(3):
-        f.make_ready_job(content=CONTENT + f" hidden {i}")
+        make_ready_job(content=CONTENT + f" hidden {i}")
     resolve = texts.page_fetches.resolve
 
     def flaky(rows, **kwargs):
@@ -576,8 +573,8 @@ def test_an_unreadable_visible_posting_fails_once_in_a_run(f, monkeypatch, set_c
     assert counts["failed"] == 1 and counts["written"] == 3
 
 
-def test_a_stopped_preparation_reads_and_writes_nothing_more(f):
-    f.make_ready_job(content=CONTENT)
+def test_a_stopped_preparation_reads_and_writes_nothing_more():
+    make_ready_job(content=CONTENT)
     stop = threading.Event()
     stop.set()
     assert batches.prepare(MODEL, 2000, handler._NO_CURSOR, {}, frozenset(), stop) is None
@@ -585,9 +582,9 @@ def test_a_stopped_preparation_reads_and_writes_nothing_more(f):
     assert db.query("SELECT 1 FROM company_text_profiles") == []
 
 
-def test_a_walk_exhausted_by_an_empty_batch_starts_again_from_the_top(f, monkeypatch, set_config):
+def test_a_walk_exhausted_by_an_empty_batch_starts_again_from_the_top(monkeypatch, set_config):
     for i in range(2):
-        f.make_ready_job(content=CONTENT + f" {i}")
+        make_ready_job(content=CONTENT + f" {i}")
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
     monkeypatch.setattr(servers, "_session", FakeServer)
     _direct(set_config, 2)
@@ -598,10 +595,10 @@ def test_a_walk_exhausted_by_an_empty_batch_starts_again_from_the_top(f, monkeyp
     assert row is not None and row["payload"]["below"] is None
 
 
-def test_requests_to_the_embedding_servers_are_not_traced(f, monkeypatch, set_config):
+def test_requests_to_the_embedding_servers_are_not_traced(monkeypatch, set_config):
     from opentelemetry.instrumentation.utils import is_instrumentation_enabled
 
-    f.make_ready_job(content=CONTENT)
+    make_ready_job(content=CONTENT)
     monkeypatch.setattr(telemetry, "_tracer", object())
     traced: list[bool] = []
 
@@ -617,8 +614,8 @@ def test_requests_to_the_embedding_servers_are_not_traced(f, monkeypatch, set_co
     assert traced == [False]
 
 
-def test_a_server_that_times_out_hands_its_posting_back(f, monkeypatch, set_config):
-    _, url = f.make_ready_job(content=CONTENT)
+def test_a_server_that_times_out_hands_its_posting_back(monkeypatch, set_config):
+    _, url = make_ready_job(content=CONTENT)
 
     class Stalls(FakeServer):
         def post(self, url, json, timeout):
@@ -633,9 +630,9 @@ def test_a_server_that_times_out_hands_its_posting_back(f, monkeypatch, set_conf
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (url,))
 
 
-def test_no_model_embeds_nothing(f, monkeypatch, set_config):
-    job_id, url = f.make_ready_job(content=CONTENT)
-    f.upload(job_id, f.make_user())
+def test_no_model_embeds_nothing(monkeypatch, set_config):
+    job_id, url = make_ready_job(content=CONTENT)
+    upload(job_id, make_user())
     set_config("embedding_endpoint", {"url": "", "model": ""})
     _run(monkeypatch, FakeServer())
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (url,)) is None
@@ -704,9 +701,9 @@ def test_a_posting_left_too_short_by_stripping_is_embedded_as_written():
     assert "warehouse robots" in text
 
 
-def test_a_company_profile_is_rebuilt_when_it_gains_titles(f):
+def test_a_company_profile_is_rebuilt_when_it_gains_titles():
     for role in ["Backend Engineer", "Account Executive", "Data Analyst"]:
-        job_id, _ = f.make_ready_job(content=_posting(role) * 2)
+        job_id, _ = make_ready_job(content=_posting(role) * 2)
         db.execute(
             "UPDATE jobs SET company = 'Acme Robotics', title = %s WHERE id = %s", (role, job_id)
         )
@@ -719,16 +716,16 @@ def test_a_company_profile_is_rebuilt_when_it_gains_titles(f):
     assert len(shared) == 2
     assert profiles.refresh_profiles({"acme robotics"}) == 0, "nothing new, nothing reread"
 
-    job_id, _ = f.make_ready_job(content=_posting("Recruiter") * 2)
+    job_id, _ = make_ready_job(content=_posting("Recruiter") * 2)
     db.execute(
         "UPDATE jobs SET company = 'Acme Robotics', title = 'Recruiter' WHERE id = %s", (job_id,)
     )
     assert profiles.refresh_profiles({"acme robotics"}) == 1
 
 
-def test_a_rebuilt_profile_re_embeds_the_postings_it_now_strips(f, monkeypatch):
-    first, first_url = f.make_ready_job(content=_posting("Backend Engineer") * 2)
-    f.upload(first, f.make_user())
+def test_a_rebuilt_profile_re_embeds_the_postings_it_now_strips(monkeypatch):
+    first, first_url = make_ready_job(content=_posting("Backend Engineer") * 2)
+    upload(first, make_user())
     db.execute(
         "UPDATE jobs SET company = 'Acme Robotics', title = 'Backend Engineer' WHERE id = %s",
         (first,),
@@ -742,11 +739,11 @@ def test_a_rebuilt_profile_re_embeds_the_postings_it_now_strips(f, monkeypatch):
 
     # Two more roles make the company's about-us and EEO text shared.
     for role in ["Account Executive", "Data Analyst"]:
-        job_id, _ = f.make_ready_job(content=_posting(role) * 2)
+        job_id, _ = make_ready_job(content=_posting(role) * 2)
         db.execute(
             "UPDATE jobs SET company = 'Acme Robotics', title = %s WHERE id = %s", (role, job_id)
         )
-        f.upload(job_id, f.make_user())
+        upload(job_id, make_user())
     # The run that embeds them rebuilds the profile; the next one re-selects
     # the posting embedded under the old one.
     _run(monkeypatch, server)
@@ -755,9 +752,9 @@ def test_a_rebuilt_profile_re_embeds_the_postings_it_now_strips(f, monkeypatch):
     assert after is not None and after["content_hash"] != before["content_hash"]
 
 
-def test_a_profile_built_under_an_older_rule_is_rebuilt(f):
+def test_a_profile_built_under_an_older_rule_is_rebuilt():
     for role in ["Backend Engineer", "Account Executive", "Data Analyst"]:
-        job_id, _ = f.make_ready_job(content=_posting(role) * 2)
+        job_id, _ = make_ready_job(content=_posting(role) * 2)
         db.execute(
             "UPDATE jobs SET company = 'Acme Robotics', title = %s WHERE id = %s", (role, job_id)
         )
@@ -768,11 +765,11 @@ def test_a_profile_built_under_an_older_rule_is_rebuilt(f):
     assert row == {"rule": company_text.PROFILE_RULE}
 
 
-def test_an_older_rules_profile_is_rebuilt_without_any_new_posting(f, monkeypatch):
+def test_an_older_rules_profile_is_rebuilt_without_any_new_posting(monkeypatch):
     """A rule bump reaches companies whose postings are all embedded: the
     run rebuilds their profiles, and the next run re-selects the postings."""
-    job_id, url = f.make_ready_job(content=_posting("Backend Engineer") * 2)
-    f.upload(job_id, f.make_user())
+    job_id, url = make_ready_job(content=_posting("Backend Engineer") * 2)
+    upload(job_id, make_user())
     db.execute(
         "UPDATE jobs SET company = 'Acme Robotics', title = 'Backend Engineer' WHERE id = %s",
         (job_id,),
@@ -953,8 +950,8 @@ def _endpoint_run(monkeypatch, server) -> int:
     return task_id
 
 
-def test_an_endpoints_calls_are_in_the_ledger_priced_as_any_model_call(f, monkeypatch, set_config):
-    _, url = f.make_ready_job(content=CONTENT)
+def test_an_endpoints_calls_are_in_the_ledger_priced_as_any_model_call(monkeypatch, set_config):
+    _, url = make_ready_job(content=CONTENT)
     _endpoint(set_config, model="text-embedding-3-small")
     task_id = _endpoint_run(monkeypatch, FakeEndpoint(width=16))
 
@@ -981,9 +978,9 @@ def test_an_endpoints_calls_are_in_the_ledger_priced_as_any_model_call(f, monkey
 
 
 def test_a_new_model_embeds_every_posting_again_and_replaces_the_old_vectors(
-    f, monkeypatch, set_config
+    monkeypatch, set_config
 ):
-    _, url = f.make_ready_job(content=CONTENT)
+    _, url = make_ready_job(content=CONTENT)
     _endpoint(set_config, model="first")
     _endpoint_run(monkeypatch, FakeEndpoint(width=8))
     _endpoint(set_config, model="second")
@@ -1002,11 +999,11 @@ def test_a_new_model_embeds_every_posting_again_and_replaces_the_old_vectors(
     ]
 
 
-def test_a_model_that_changes_width_or_prefix_under_its_name_is_refused(f, monkeypatch, set_config):
-    f.make_ready_job(content=CONTENT)
+def test_a_model_that_changes_width_or_prefix_under_its_name_is_refused(monkeypatch, set_config):
+    make_ready_job(content=CONTENT)
     _endpoint(set_config)
     _endpoint_run(monkeypatch, FakeEndpoint(width=8))
-    _, second = f.make_ready_job(content=CONTENT + " later")
+    _, second = make_ready_job(content=CONTENT + " later")
 
     with pytest.raises(shared.EmbeddingUnavailable, match="name the model differently"):
         _endpoint_run(monkeypatch, FakeEndpoint(width=4))
@@ -1018,10 +1015,10 @@ def test_a_model_that_changes_width_or_prefix_under_its_name_is_refused(f, monke
     assert db.query_one("SELECT count(*) AS n FROM model_calls")["n"] == 3
 
 
-def test_an_endpoint_url_wins_over_a_hosts_llama_servers(f, monkeypatch, set_config):
+def test_an_endpoint_url_wins_over_a_hosts_llama_servers(monkeypatch, set_config):
     """llama-servers serve whatever they were started with, so they never
     embed under the name of a model set for an endpoint."""
-    _, url = f.make_ready_job(content=CONTENT)
+    _, url = make_ready_job(content=CONTENT)
     _endpoint(set_config)
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
     server = FakeEndpoint()
@@ -1031,8 +1028,8 @@ def test_an_endpoint_url_wins_over_a_hosts_llama_servers(f, monkeypatch, set_con
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (url,))
 
 
-def test_a_rate_limited_endpoint_hands_its_postings_back(f, monkeypatch, set_config):
-    _, url = f.make_ready_job(content=CONTENT)
+def test_a_rate_limited_endpoint_hands_its_postings_back(monkeypatch, set_config):
+    _, url = make_ready_job(content=CONTENT)
     _endpoint(set_config)
 
     class Limited(FakeEndpoint):

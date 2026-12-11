@@ -17,12 +17,11 @@ from api.routers.mail.pipeline_rows import correction_actor_label
 from tests import mail_log
 from tests.auth_support import auth_headers
 from tests.client_support import client as client
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.users import make_user, user_id_for_subject
 
 
-def _owner_with_message(f) -> tuple[int, int, int]:
-    uid = f.make_user()
+def _owner_with_message() -> tuple[int, int, int]:
+    uid = make_user()
     app = db.query_one(
         "INSERT INTO applications (user_id, company_name, title, source_provenance, applied_at) "
         "VALUES (%s, 'Acme', 'Engineer', 'email', %s) RETURNING id",
@@ -50,11 +49,11 @@ def admin(client):
     return headers, uid
 
 
-def test_the_admin_gets_the_same_candidate_picker_the_user_does(client, admin, f):
+def test_the_admin_gets_the_same_candidate_picker_the_user_does(client, admin):
     """A bare id field requires knowing an id that is displayed nowhere, so the
     only correction on offer was no correction."""
     headers, _ = admin
-    _uid, app_id, msg_id = _owner_with_message(f)
+    _uid, app_id, msg_id = _owner_with_message()
 
     resp = client.get(f"/v1/admin/mail/{msg_id}/candidates", headers=headers)
     assert resp.status_code == 200, resp.text
@@ -64,7 +63,7 @@ def test_the_admin_gets_the_same_candidate_picker_the_user_does(client, admin, f
     assert body["message"]["extracted_company"] == "Acme"
 
 
-def test_candidates_are_the_owners_not_the_admins(client, admin, f):
+def test_candidates_are_the_owners_not_the_admins(client, admin):
     """Scoped to whoever owns the message. Ranking the admin's own
     applications would be a picker that can never contain the right answer."""
     headers, admin_id = admin
@@ -73,18 +72,18 @@ def test_candidates_are_the_owners_not_the_admins(client, admin, f):
         "VALUES (%s, 'Acme', 'email')",
         (admin_id,),
     )
-    _uid, app_id, msg_id = _owner_with_message(f)
+    _uid, app_id, msg_id = _owner_with_message()
 
     body = client.get(f"/v1/admin/mail/{msg_id}/candidates", headers=headers).json()
     assert [a["id"] for a in body["applications"]] == [app_id]
 
 
-def test_an_admin_correction_records_who_made_it(client, admin, f):
+def test_an_admin_correction_records_who_made_it(client, admin):
     """`model IS NULL` says a human corrected it and cannot say WHICH human.
     Both logs are append-only, so attribution not written at the time can
     never be reconstructed."""
     headers, admin_id = admin
-    _uid, _app_id, msg_id = _owner_with_message(f)
+    _uid, _app_id, msg_id = _owner_with_message()
 
     resp = client.post(
         f"/v1/admin/mail/{msg_id}/classify",
@@ -102,12 +101,12 @@ def test_an_admin_correction_records_who_made_it(client, admin, f):
     assert row["actor_user_id"] == admin_id
 
 
-def test_the_owner_is_told_a_correction_was_an_administrators(client, admin, f):
+def test_the_owner_is_told_a_correction_was_an_administrators(client, admin):
     """A correction someone cannot see is one they cannot question. The same
     actor id reads as "you" to the owner and "administrator" to anyone else,
     derived rather than stored twice."""
     _headers, admin_id = admin
-    uid, app_id, msg_id = _owner_with_message(f)
+    uid, app_id, msg_id = _owner_with_message()
     mail_log.execute(
         "INSERT INTO application_matches (message_id, application_id, method, confidence, "
         "actor_user_id) VALUES (%s, %s, 'manual', 'high', %s)",
@@ -124,9 +123,9 @@ def test_the_owner_is_told_a_correction_was_an_administrators(client, admin, f):
     assert correction_actor_label(None, uid) == "unknown"
 
 
-def test_reverting_restores_the_models_answer_and_records_the_actor(client, admin, f):
+def test_reverting_restores_the_models_answer_and_records_the_actor(client, admin):
     headers, admin_id = admin
-    _uid, _app_id, msg_id = _owner_with_message(f)
+    _uid, _app_id, msg_id = _owner_with_message()
     client.post(f"/v1/admin/mail/{msg_id}/classify", json={"kind": "rejection"}, headers=headers)
 
     resp = client.post(f"/v1/admin/mail/{msg_id}/classify/revert", headers=headers)
@@ -141,10 +140,10 @@ def test_reverting_restores_the_models_answer_and_records_the_actor(client, admi
     assert row["actor_user_id"] == admin_id, "who asked for the restore is still recorded"
 
 
-def test_an_ordinary_user_cannot_reach_the_admin_tools(client, f):
+def test_an_ordinary_user_cannot_reach_the_admin_tools(client):
     headers = auth_headers("plain-user", "plain@example.com", ["internal-testers"])
     assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
-    _uid, _app_id, msg_id = _owner_with_message(f)
+    _uid, _app_id, msg_id = _owner_with_message()
 
     assert client.get(f"/v1/admin/mail/{msg_id}/candidates", headers=headers).status_code == 403
     assert (
@@ -166,7 +165,7 @@ def test_an_unknown_message_is_a_404_not_a_crash(client, admin):
     )
 
 
-def test_an_admin_refusal_is_not_filed_as_a_matcher_failure(client, admin, f):
+def test_an_admin_refusal_is_not_filed_as_a_matcher_failure(client, admin):
     """`not_an_application` is not `unmatched`: deliberately attached to
     nothing versus looked and found nothing. Recording every admin no-match as
     method='manual' with a null application put it back in the queue of things
@@ -174,7 +173,7 @@ def test_an_admin_refusal_is_not_filed_as_a_matcher_failure(client, admin, f):
     failure - so the admin took the correct action and nothing said otherwise.
     """
     headers, admin_id = admin
-    _uid, _app_id, msg_id = _owner_with_message(f)
+    _uid, _app_id, msg_id = _owner_with_message()
 
     resp = client.post(
         f"/v1/admin/mail/{msg_id}/match",
@@ -192,12 +191,12 @@ def test_an_admin_refusal_is_not_filed_as_a_matcher_failure(client, admin, f):
     assert row["actor_user_id"] == admin_id
 
 
-def test_a_plain_no_match_still_reads_as_a_failure_to_find_one(client, admin, f):
+def test_a_plain_no_match_still_reads_as_a_failure_to_find_one(client, admin):
     """The weaker claim is the default. A no-match with no reason given is
     'looked and found nothing', which is what a caller that predates the field
     means and the safe reading of what it says."""
     headers, _ = admin
-    _uid, _app_id, msg_id = _owner_with_message(f)
+    _uid, _app_id, msg_id = _owner_with_message()
 
     resp = client.post(
         f"/v1/admin/mail/{msg_id}/match", json={"application_id": None}, headers=headers

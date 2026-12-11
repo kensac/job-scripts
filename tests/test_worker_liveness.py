@@ -16,7 +16,7 @@ import pytest
 
 from api import db, worker
 from api.worker_lifecycle import execution as worker_execution
-from tests.factories import f as f
+from tests.factories.tasks import make_task
 
 
 def _worker_row():
@@ -38,10 +38,10 @@ class TestTheBeatDoesNotDependOnTheHandler:
         assert _beats_are_a_thread()
 
     @pytest.mark.asyncio
-    async def test_a_handler_that_never_awaits_still_beats(self, monkeypatch, f):
+    async def test_a_handler_that_never_awaits_still_beats(self, monkeypatch):
         """The exact shape of mail_match: async def, zero awaits. Under the old
         coroutine heartbeat this test hangs the beat entirely."""
-        tid = f.make_task("liveness_probe", {})
+        tid = make_task("liveness_probe", {})
         beats: list[int] = []
         real_report = worker._report_worker_status
 
@@ -65,10 +65,10 @@ class TestTheBeatDoesNotDependOnTheHandler:
         assert tid
 
     @pytest.mark.asyncio
-    async def test_the_beat_stops_when_the_task_ends(self, monkeypatch, f):
+    async def test_the_beat_stops_when_the_task_ends(self, monkeypatch):
         """Joined rather than left running, so a beat cannot outlive the claim
         it vouches for and stamp a task the next iteration has moved on to."""
-        f.make_task("liveness_probe", {})
+        make_task("liveness_probe", {})
         monkeypatch.setattr(worker, "HEARTBEAT_SECONDS", 0.05)
 
         async def quick(task_id, payload):
@@ -80,9 +80,9 @@ class TestTheBeatDoesNotDependOnTheHandler:
         assert alive == [], "the liveness thread outlived its task"
 
     @pytest.mark.asyncio
-    async def test_a_lost_claim_stops_the_beat(self, monkeypatch, f):
+    async def test_a_lost_claim_stops_the_beat(self, monkeypatch):
         """Beating on a reaped task would vouch for the run that replaced ours."""
-        f.make_task("liveness_probe", {})
+        make_task("liveness_probe", {})
         monkeypatch.setattr(worker, "HEARTBEAT_SECONDS", 0.05)
         seen: list[int] = []
 
@@ -96,10 +96,10 @@ class TestTheBeatDoesNotDependOnTheHandler:
         assert seen, "the handler should still finish; only the beat stops"
 
     @pytest.mark.asyncio
-    async def test_a_failed_beat_does_not_stop_the_beat(self, monkeypatch, f):
+    async def test_a_failed_beat_does_not_stop_the_beat(self, monkeypatch):
         """A database error on one beat used to end the thread, so the reaper
         requeued a task that was still running."""
-        f.make_task("liveness_probe", {})
+        make_task("liveness_probe", {})
         monkeypatch.setattr(worker, "HEARTBEAT_SECONDS", 0.05)
         real_count = db.execute_count
         calls: list[int] = []
@@ -122,8 +122,8 @@ class TestTheBeatDoesNotDependOnTheHandler:
 
 class TestWorkerStatusIsTruthful:
     @pytest.mark.asyncio
-    async def test_a_busy_worker_reports_its_task(self, monkeypatch, f):
-        tid = f.make_task("liveness_probe", {})
+    async def test_a_busy_worker_reports_its_task(self, monkeypatch):
+        tid = make_task("liveness_probe", {})
         captured: list[int | None] = []
 
         async def records(task_id, payload):

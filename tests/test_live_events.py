@@ -17,7 +17,8 @@ from api.routers import live
 from core import pool
 from tests.auth_support import auth_headers
 from tests.client_support import client as client
-from tests.factories import make_board_row, make_job, make_user
+from tests.factories.jobs import make_job
+from tests.factories.users import make_board_row, make_user
 
 
 class Clock:

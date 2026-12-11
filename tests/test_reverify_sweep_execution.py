@@ -12,8 +12,10 @@ from core.fetching.ats.common import UNSUPPORTED
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
 from tasks.verification import reverification
-from tests.factories import f as f
-from tests.factories import make_batch_result
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
 from tests.reverify_sweep_support import age_closed_verdict
 
 
@@ -33,7 +35,7 @@ def submitted(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_a_page_that_will_not_come_back_keeps_its_verdict(f, submitted, monkeypatch):
+async def test_a_page_that_will_not_come_back_keeps_its_verdict(submitted, monkeypatch):
     """A fetch that fails says nothing about the job. Judging the posting on
     an empty page would close a live one; paying for the call would buy the
     same nothing. The failure is still recorded, as a failed content row: that
@@ -43,10 +45,10 @@ async def test_a_page_that_will_not_come_back_keeps_its_verdict(f, submitted, mo
         return "", False
 
     monkeypatch.setattr(fetching, "fetch_page", blank)
-    _, url = f.make_ready_job(source=f.make_source("gone-src"))
+    _, url = make_ready_job(source=make_source("gone-src"))
     age_closed_verdict(url, 30)
 
-    task_id = f.make_task("reverify_chunk", {}, status="running")
+    task_id = make_task("reverify_chunk", {}, status="running")
     await tasks_verify._reverify_jobs(task_id, [{"url": url, "company": "C", "title": "T"}])
 
     assert submitted == [], "an empty page is not worth a call"
@@ -66,9 +68,7 @@ async def test_a_page_that_will_not_come_back_keeps_its_verdict(f, submitted, mo
 
 
 @pytest.mark.asyncio
-async def test_one_posting_failing_to_fetch_does_not_take_the_sweep_with_it(
-    f, submitted, monkeypatch
-):
+async def test_one_posting_failing_to_fetch_does_not_take_the_sweep_with_it(submitted, monkeypatch):
     """A chunk is a hundred postings on one worker. One host refusing a
     connection must cost its own posting and nothing else."""
 
@@ -78,13 +78,13 @@ async def test_one_posting_failing_to_fetch_does_not_take_the_sweep_with_it(
         return "a long job description " * 40, False
 
     monkeypatch.setattr(fetching, "fetch_page", fetch)
-    src = f.make_source("mixed-src")
-    _, bad = f.make_ready_job(source=src, url="https://boom.test/1")
-    _, good = f.make_ready_job(source=src, url="https://fine.test/1")
+    src = make_source("mixed-src")
+    _, bad = make_ready_job(source=src, url="https://boom.test/1")
+    _, good = make_ready_job(source=src, url="https://fine.test/1")
     for url in (bad, good):
         age_closed_verdict(url, 30)
 
-    task_id = f.make_task("reverify_chunk", {}, status="running")
+    task_id = make_task("reverify_chunk", {}, status="running")
     await tasks_verify._reverify_jobs(
         task_id,
         [
@@ -97,7 +97,7 @@ async def test_one_posting_failing_to_fetch_does_not_take_the_sweep_with_it(
 
 
 @pytest.mark.asyncio
-async def test_a_cancelled_sweep_stops_before_it_submits(f, submitted, monkeypatch):
+async def test_a_cancelled_sweep_stops_before_it_submits(submitted, monkeypatch):
     """Cancelling is how a person stops a run that is spending. A sweep that
     submitted anyway would bill the whole chunk after the stop."""
     completed: list[str] = []
@@ -112,11 +112,11 @@ async def test_a_cancelled_sweep_stops_before_it_submits(f, submitted, monkeypat
         return "a long job description " * 40, False
 
     monkeypatch.setattr(fetching, "fetch_page", fetch)
-    src = f.make_source("cancel-src")
-    task_id = f.make_task("reverify_chunk", {}, status="running")
+    src = make_source("cancel-src")
+    task_id = make_task("reverify_chunk", {}, status="running")
     rows = []
     for name in ("fast-1", "fast-2", "slow-1"):
-        _, url = f.make_ready_job(source=src, url=f"https://{name}.test/1")
+        _, url = make_ready_job(source=src, url=f"https://{name}.test/1")
         age_closed_verdict(url, 30)
         rows.append({"url": url, "company": "C", "title": "T"})
 
@@ -129,7 +129,7 @@ async def test_a_cancelled_sweep_stops_before_it_submits(f, submitted, monkeypat
 
 
 @pytest.mark.asyncio
-async def test_an_unchanged_page_keeps_its_answer_and_a_changed_one_is_asked_again(f, monkeypatch):
+async def test_an_unchanged_page_keeps_its_answer_and_a_changed_one_is_asked_again(monkeypatch):
     """The sweep exists to notice a page that changed. Asking the same model
     the same question about the same text bought the answer already held in
     5,776 of 5,780 such calls in a week of production. The question travels
@@ -161,12 +161,12 @@ async def test_an_unchanged_page_keeps_its_answer_and_a_changed_one_is_asked_aga
     monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", fetch)
     monkeypatch.setattr(reverification, "submit_or_collect", answer)
-    _, url = f.make_ready_job(source=f.make_source("unchanged-src"))
+    _, url = make_ready_job(source=make_source("unchanged-src"))
     rows = [{"url": url, "company": "C", "title": "T"}]
 
     async def sweep(force: bool = False) -> None:
         age_closed_verdict(url, 30)
-        task_id = f.make_task("reverify_chunk", {}, status="running")
+        task_id = make_task("reverify_chunk", {}, status="running")
         await tasks_verify._reverify_jobs(task_id, rows, force=force)
 
     await sweep()
@@ -214,7 +214,7 @@ async def test_an_unchanged_page_keeps_its_answer_and_a_changed_one_is_asked_aga
 
 
 @pytest.mark.asyncio
-async def test_reverification_submits_with_the_configured_verify_model(f, monkeypatch):
+async def test_reverification_submits_with_the_configured_verify_model(monkeypatch):
     """An administrator's model override for verify is the source of truth for
     both sweeps. Reverify resolved the shape's default and ignored it."""
     db.execute(
@@ -235,15 +235,15 @@ async def test_reverification_submits_with_the_configured_verify_model(f, monkey
     monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", fetch)
     monkeypatch.setattr(reverification, "submit_or_collect", submit)
-    _, url = f.make_ready_job(source=f.make_source("override-src"))
+    _, url = make_ready_job(source=make_source("override-src"))
     age_closed_verdict(url, 30)
-    task_id = f.make_task("reverify_chunk", {}, status="running")
+    task_id = make_task("reverify_chunk", {}, status="running")
     await tasks_verify._reverify_jobs(task_id, [{"url": url, "company": "C", "title": "T"}])
     assert [model for model, _ in sent] == ["gpt-6-sol"]
 
 
 @pytest.mark.asyncio
-async def test_reverification_runs_on_an_instance_without_an_openai_key(f, monkeypatch):
+async def test_reverification_runs_on_an_instance_without_an_openai_key(monkeypatch):
     """It refused unless an OpenAI key was set, whatever model verify ran on."""
 
     async def fetch(url):
@@ -261,8 +261,8 @@ async def test_reverification_runs_on_an_instance_without_an_openai_key(f, monke
     monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", fetch)
     monkeypatch.setattr(reverification, "submit_or_collect", submit)
-    _, url = f.make_ready_job(source=f.make_source("anthropic-src"))
+    _, url = make_ready_job(source=make_source("anthropic-src"))
     age_closed_verdict(url, 30)
-    task_id = f.make_task("reverify_chunk", {}, status="running")
+    task_id = make_task("reverify_chunk", {}, status="running")
     await tasks_verify._reverify_jobs(task_id, [{"url": url, "company": "C", "title": "T"}])
     assert sent == ["claude-haiku-5-5"]

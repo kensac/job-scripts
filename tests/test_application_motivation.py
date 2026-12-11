@@ -9,16 +9,17 @@ from core.fetching.ats.common import AtsResult, Status
 from tests.apply_support import owner_config
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
+from tests.factories.jobs import make_ready_job
+from tests.factories.users import make_user
 from tests.resume_support import seed_text_resume
 
 
-def test_the_contract_survives_saved_resume_only_instructions(f):
+def test_the_contract_survives_saved_resume_only_instructions():
     db.execute(
         "UPDATE app_config SET value = %s WHERE key = 'application_draft_instructions'",
         (db.jsonb("Write only about what the resume shows."),),
     )
-    uid = f.make_user()
+    uid = make_user()
     db.execute(
         "INSERT INTO user_settings (user_id, writing_style) VALUES (%s, %s)",
         (uid, "Short and conversational."),
@@ -35,9 +36,9 @@ def test_the_contract_survives_saved_resume_only_instructions(f):
 
 
 def test_extension_suggestions_receive_posting_and_personal_style(
-    client, user_headers, f, monkeypatch
+    client, user_headers, monkeypatch
 ):
-    job_id, _ = f.make_ready_job(
+    job_id, _ = make_ready_job(
         url="https://example.test/motivation", company="Example", title="Engineer"
     )
     client.put(
@@ -138,8 +139,8 @@ def test_external_application_supplies_posting_without_creating_catalog_job(
         "https://jobs.ashbyhq.com/org%2f..%2fprivate/00000000-0000-0000-0000-000000000000",
     ],
 )
-async def test_external_context_never_fetches_untrusted_targets(f, monkeypatch, url):
-    owner = f.make_user()
+async def test_external_context_never_fetches_untrusted_targets(monkeypatch, url):
+    owner = make_user()
     row = db.query_one(
         "INSERT INTO application_fills (user_id, url, host, fields) VALUES (%s, %s, 'ashby', '[]') RETURNING id",
         (owner, url),
@@ -153,8 +154,8 @@ async def test_external_context_never_fetches_untrusted_targets(f, monkeypatch, 
 
 
 @pytest.mark.asyncio
-async def test_external_context_cannot_read_another_users_fill(f, monkeypatch):
-    owner, other = f.make_user(), f.make_user()
+async def test_external_context_cannot_read_another_users_fill(monkeypatch):
+    owner, other = make_user(), make_user()
     row = db.query_one(
         "INSERT INTO application_fills (user_id, url, host, fields) VALUES (%s, %s, 'ashby', '[]') RETURNING id",
         (owner, "https://jobs.ashbyhq.com/ivo-inc/b31e7195-37dd-4631-8648-422cecbb3f83"),

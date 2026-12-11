@@ -26,7 +26,7 @@ from tasks import runtime
 from tasks.runtime import batching
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import make_task
+from tests.factories.tasks import make_task
 
 COMPLETED_LINE = (
     '{"custom_id": "u1", "response": {"status_code": 200, "body": '

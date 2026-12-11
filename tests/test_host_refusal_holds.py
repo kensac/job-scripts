@@ -15,7 +15,7 @@ from api.health.queue import _detect_queue
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import AtsResult, Status
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.sources import make_source
 
 WORKDAY = "myworkdayjobs.com"
 POSTING = "https://acme.wd5.myworkdayjobs.com/Ext/job/NY/Engineer_1"
@@ -65,12 +65,12 @@ def test_refusals_while_held_neither_extend_the_hold_nor_raise_the_streak():
     assert after["pace_seconds"] == first["pace_seconds"]
 
 
-def test_a_pull_held_behind_a_long_streak_is_claimed_once_the_hold_ends(f):
+def test_a_pull_held_behind_a_long_streak_is_claimed_once_the_hold_ends():
     """The regression end to end: a capped hold, reads refused all through it,
     and the pull is claimed when the hold runs out rather than a day after
     the last read."""
     write_config("host_pace_cap_seconds", 86400)
-    f.make_source("acme")
+    make_source("acme")
     task = _pending_pull("acme")
     db.execute(
         "INSERT INTO host_budget (host, egress_group, pace_seconds, refused_streak, refused, ok, "
@@ -121,8 +121,8 @@ def test_a_cooldown_is_jittered_below_what_the_streak_sets(monkeypatch):
     assert max(holds) - min(holds) > 1
 
 
-def test_a_refusal_holds_only_its_own_address(f, monkeypatch):
-    f.make_source("acme")
+def test_a_refusal_holds_only_its_own_address(monkeypatch):
+    make_source("acme")
     task = _pending_pull("acme")
     hosts.take(WORKDAY, "blocked")
     hosts.refused(WORKDAY, "blocked")

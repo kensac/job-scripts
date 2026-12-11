@@ -17,7 +17,7 @@ import pytest
 from api import db, managed_boards
 from api.db import pool
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.jobs import make_job
 from tests.managed_board_support import published_board
 
 MODEL = "gpt-5.6-luna"
@@ -105,7 +105,7 @@ def _seed(rows: list[tuple]) -> None:
         )
 
 
-def _fixture(f):
+def _fixture():
     """A published board, a second board, and seven jobs whose latest
     verdicts cover every branch of the membership rule."""
     board = published_board()
@@ -115,7 +115,7 @@ def _fixture(f):
         "FROM managed_boards WHERE id = %s RETURNING id",
         (MODEL, board),
     )["id"]
-    jobs = [f.make_job() for _ in range(7)]
+    jobs = [make_job() for _ in range(7)]
     urls = {r["id"]: r["url"] for r in db.query("SELECT id, url FROM jobs")}
     # 0 passed, 1 rejected, 2 failed, 3 none, 4 rejected then passed,
     # 5 passed then rejected, 6 passed under another model (so: none).
@@ -183,8 +183,8 @@ def _starts(board: int, other: int, jobs: list[int]) -> dict[str, list[tuple]]:
     ],
 )
 @pytest.mark.parametrize("start", ["empty", "stale"])
-def test_the_diff_write_ends_with_the_rows_the_full_rewrite_wrote(f, mode, fail_closed, start):
-    board, other, jobs = _fixture(f)
+def test_the_diff_write_ends_with_the_rows_the_full_rewrite_wrote(mode, fail_closed, start):
+    board, other, jobs = _fixture()
     payload = _payload(board, jobs, mode, fail_closed)
     seed = _starts(board, other, jobs)[start]
     ids = [job["id"] for job in payload["jobs"]]
@@ -208,8 +208,8 @@ def test_the_diff_write_ends_with_the_rows_the_full_rewrite_wrote(f, mode, fail_
         assert (board, jobs[0]) in unchanged and (other, jobs[2]) in unchanged
 
 
-def test_an_unchanged_board_writes_no_rows(f):
-    board, _other, jobs = _fixture(f)
+def test_an_unchanged_board_writes_no_rows():
+    board, _other, jobs = _fixture()
     payload = _payload(board, jobs, "managed_filter", False)
     managed_boards.replace_projection(payload)
     before = _physical()
@@ -225,10 +225,10 @@ def test_an_unchanged_board_writes_no_rows(f):
 
 
 def test_a_public_reader_sees_the_old_board_until_the_rebuild_commits(
-    f, client, monkeypatch, set_config
+    client, monkeypatch, set_config
 ):
     set_config("public_job_lists_enabled", True)
-    board, _other, jobs = _fixture(f)
+    board, _other, jobs = _fixture()
     _seed([(board, jobs[1], T0), (board, jobs[2], T0)])
     payload = _payload(board, jobs, "managed_filter", True)
     written = threading.Event()
