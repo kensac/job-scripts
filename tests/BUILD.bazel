@@ -104,20 +104,13 @@ py_library(
         ":config_support",
         ":database_bootstrap",
         ":database_reset",
+        ":module_guards",
         "//src:api",
         "//src:api.db",
         "//src:api.schema",
         "//src:api.stale_cache",
-        "//src:api.worker_lifecycle",
-        "//src:api.worker_lifecycle.capabilities",
         "//src:core",
         "//src:core.disposable_db",
-        "//src:core.fetching",
-        "//src:core.fetching.scrape",
-        "//src:core.needs",
-        "//src:core.payloads",
-        "//src:core.payloads.objects",
-        "//src:core.payloads.stores",
         "@py_deps//cryptography",
         "@py_deps//curl_cffi",
         "@py_deps//psycopg",
@@ -288,6 +281,7 @@ py_library(
         "//src:core",
         "//src:core.answer_inputs",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:core.derivations",
         "//src:core.derivations.skills",
         "//src:core.filters",
@@ -437,6 +431,7 @@ py_library(
         "//src:api.mail.store",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:core.mail",
         "//src:core.mail.importer",
         "//src:core.routing",
@@ -480,6 +475,13 @@ py_library(
         "//src:api.budget",
         "//src:api.db",
     ],
+)
+
+py_library(
+    name = "module_guards",
+    srcs = ["module_guards.py"],
+    testonly = True,
+    imports = [".."],
 )
 
 py_library(
@@ -609,7 +611,7 @@ py_test(
     name = "fetching.ats.test_adp",
     srcs = ["fetching/ats/test_adp.py"],
     args = ["tests/fetching/ats/test_adp.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -638,7 +640,7 @@ py_test(
     name = "fetching.ats.test_apple",
     srcs = ["fetching/ats/test_apple.py"],
     args = ["tests/fetching/ats/test_apple.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -670,7 +672,7 @@ py_test(
     name = "fetching.ats.test_availability",
     srcs = ["fetching/ats/test_availability.py"],
     args = ["tests/fetching/ats/test_availability.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -705,7 +707,7 @@ py_test(
     name = "fetching.ats.test_brassring",
     srcs = ["fetching/ats/test_brassring.py"],
     args = ["tests/fetching/ats/test_brassring.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -734,7 +736,7 @@ py_test(
     name = "fetching.ats.test_eightfold",
     srcs = ["fetching/ats/test_eightfold.py"],
     args = ["tests/fetching/ats/test_eightfold.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -769,7 +771,7 @@ py_test(
     name = "fetching.ats.test_gem_rippling",
     srcs = ["fetching/ats/test_gem_rippling.py"],
     args = ["tests/fetching/ats/test_gem_rippling.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -799,7 +801,7 @@ py_test(
     name = "fetching.ats.test_goldman_ibm",
     srcs = ["fetching/ats/test_goldman_ibm.py"],
     args = ["tests/fetching/ats/test_goldman_ibm.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -832,7 +834,7 @@ py_test(
     name = "fetching.ats.test_google",
     srcs = ["fetching/ats/test_google.py"],
     args = ["tests/fetching/ats/test_google.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -867,7 +869,7 @@ py_test(
     name = "fetching.ats.test_icims",
     srcs = ["fetching/ats/test_icims.py"],
     args = ["tests/fetching/ats/test_icims.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -895,7 +897,7 @@ py_test(
     name = "fetching.ats.test_oracle_workable",
     srcs = ["fetching/ats/test_oracle_workable.py"],
     args = ["tests/fetching/ats/test_oracle_workable.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -925,7 +927,7 @@ py_test(
     name = "fetching.ats.test_phenom",
     srcs = ["fetching/ats/test_phenom.py"],
     args = ["tests/fetching/ats/test_phenom.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -960,7 +962,7 @@ py_test(
     name = "fetching.ats.test_ukg",
     srcs = ["fetching/ats/test_ukg.py"],
     args = ["tests/fetching/ats/test_ukg.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -989,7 +991,7 @@ py_test(
     name = "fetching.ats.test_workday",
     srcs = ["fetching/ats/test_workday.py"],
     args = ["tests/fetching/ats/test_workday.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1017,7 +1019,7 @@ py_test(
     name = "fetching.boards.test_adp",
     srcs = ["fetching/boards/test_adp.py"],
     args = ["tests/fetching/boards/test_adp.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1047,7 +1049,7 @@ py_test(
     name = "fetching.boards.test_amazon",
     srcs = ["fetching/boards/test_amazon.py"],
     args = ["tests/fetching/boards/test_amazon.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1076,7 +1078,7 @@ py_test(
     name = "fetching.boards.test_apple",
     srcs = ["fetching/boards/test_apple.py"],
     args = ["tests/fetching/boards/test_apple.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1106,7 +1108,7 @@ py_test(
     name = "fetching.boards.test_applicantpro",
     srcs = ["fetching/boards/test_applicantpro.py"],
     args = ["tests/fetching/boards/test_applicantpro.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1136,7 +1138,7 @@ py_test(
     name = "fetching.boards.test_ashby",
     srcs = ["fetching/boards/test_ashby.py"],
     args = ["tests/fetching/boards/test_ashby.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1164,7 +1166,7 @@ py_test(
     name = "fetching.boards.test_avature",
     srcs = ["fetching/boards/test_avature.py"],
     args = ["tests/fetching/boards/test_avature.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1194,7 +1196,7 @@ py_test(
     name = "fetching.boards.test_bamboohr",
     srcs = ["fetching/boards/test_bamboohr.py"],
     args = ["tests/fetching/boards/test_bamboohr.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1223,7 +1225,7 @@ py_test(
     name = "fetching.boards.test_board_of",
     srcs = ["fetching/boards/test_board_of.py"],
     args = ["tests/fetching/boards/test_board_of.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1250,7 +1252,7 @@ py_test(
     name = "fetching.boards.test_brassring",
     srcs = ["fetching/boards/test_brassring.py"],
     args = ["tests/fetching/boards/test_brassring.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1279,7 +1281,7 @@ py_test(
     name = "fetching.boards.test_breezy",
     srcs = ["fetching/boards/test_breezy.py"],
     args = ["tests/fetching/boards/test_breezy.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1307,7 +1309,7 @@ py_test(
     name = "fetching.boards.test_bytedance",
     srcs = ["fetching/boards/test_bytedance.py"],
     args = ["tests/fetching/boards/test_bytedance.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1338,7 +1340,7 @@ py_test(
     name = "fetching.boards.test_careerplug",
     srcs = ["fetching/boards/test_careerplug.py"],
     args = ["tests/fetching/boards/test_careerplug.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1366,7 +1368,7 @@ py_test(
     name = "fetching.boards.test_clearcompany",
     srcs = ["fetching/boards/test_clearcompany.py"],
     args = ["tests/fetching/boards/test_clearcompany.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1395,7 +1397,7 @@ py_test(
     name = "fetching.boards.test_comeet",
     srcs = ["fetching/boards/test_comeet.py"],
     args = ["tests/fetching/boards/test_comeet.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1423,7 +1425,7 @@ py_test(
     name = "fetching.boards.test_curately",
     srcs = ["fetching/boards/test_curately.py"],
     args = ["tests/fetching/boards/test_curately.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1451,7 +1453,7 @@ py_test(
     name = "fetching.boards.test_dayforce",
     srcs = ["fetching/boards/test_dayforce.py"],
     args = ["tests/fetching/boards/test_dayforce.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1481,7 +1483,7 @@ py_test(
     name = "fetching.boards.test_dispatch",
     srcs = ["fetching/boards/test_dispatch.py"],
     args = ["tests/fetching/boards/test_dispatch.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1512,7 +1514,7 @@ py_test(
     name = "fetching.boards.test_dover",
     srcs = ["fetching/boards/test_dover.py"],
     args = ["tests/fetching/boards/test_dover.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1541,7 +1543,7 @@ py_test(
     name = "fetching.boards.test_eightfold",
     srcs = ["fetching/boards/test_eightfold.py"],
     args = ["tests/fetching/boards/test_eightfold.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1570,7 +1572,7 @@ py_test(
     name = "fetching.boards.test_freshteam",
     srcs = ["fetching/boards/test_freshteam.py"],
     args = ["tests/fetching/boards/test_freshteam.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1597,7 +1599,7 @@ py_test(
     name = "fetching.boards.test_gem",
     srcs = ["fetching/boards/test_gem.py"],
     args = ["tests/fetching/boards/test_gem.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1625,7 +1627,7 @@ py_test(
     name = "fetching.boards.test_goldman",
     srcs = ["fetching/boards/test_goldman.py"],
     args = ["tests/fetching/boards/test_goldman.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1655,7 +1657,7 @@ py_test(
     name = "fetching.boards.test_google",
     srcs = ["fetching/boards/test_google.py"],
     args = ["tests/fetching/boards/test_google.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1688,7 +1690,7 @@ py_test(
     name = "fetching.boards.test_greenhouse",
     srcs = ["fetching/boards/test_greenhouse.py"],
     args = ["tests/fetching/boards/test_greenhouse.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1716,7 +1718,7 @@ py_test(
     name = "fetching.boards.test_gusto",
     srcs = ["fetching/boards/test_gusto.py"],
     args = ["tests/fetching/boards/test_gusto.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1744,7 +1746,7 @@ py_test(
     name = "fetching.boards.test_harri",
     srcs = ["fetching/boards/test_harri.py"],
     args = ["tests/fetching/boards/test_harri.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1773,7 +1775,7 @@ py_test(
     name = "fetching.boards.test_hirebridge",
     srcs = ["fetching/boards/test_hirebridge.py"],
     args = ["tests/fetching/boards/test_hirebridge.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1802,7 +1804,7 @@ py_test(
     name = "fetching.boards.test_ibm",
     srcs = ["fetching/boards/test_ibm.py"],
     args = ["tests/fetching/boards/test_ibm.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1833,7 +1835,7 @@ py_test(
     name = "fetching.boards.test_icims",
     srcs = ["fetching/boards/test_icims.py"],
     args = ["tests/fetching/boards/test_icims.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1862,7 +1864,7 @@ py_test(
     name = "fetching.boards.test_jazzhr",
     srcs = ["fetching/boards/test_jazzhr.py"],
     args = ["tests/fetching/boards/test_jazzhr.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1891,7 +1893,7 @@ py_test(
     name = "fetching.boards.test_jibe",
     srcs = ["fetching/boards/test_jibe.py"],
     args = ["tests/fetching/boards/test_jibe.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1920,7 +1922,7 @@ py_test(
     name = "fetching.boards.test_jobscore",
     srcs = ["fetching/boards/test_jobscore.py"],
     args = ["tests/fetching/boards/test_jobscore.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1948,7 +1950,7 @@ py_test(
     name = "fetching.boards.test_jobvite",
     srcs = ["fetching/boards/test_jobvite.py"],
     args = ["tests/fetching/boards/test_jobvite.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -1977,7 +1979,7 @@ py_test(
     name = "fetching.boards.test_join",
     srcs = ["fetching/boards/test_join.py"],
     args = ["tests/fetching/boards/test_join.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2005,7 +2007,7 @@ py_test(
     name = "fetching.boards.test_lever",
     srcs = ["fetching/boards/test_lever.py"],
     args = ["tests/fetching/boards/test_lever.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2033,7 +2035,7 @@ py_test(
     name = "fetching.boards.test_markdown",
     srcs = ["fetching/boards/test_markdown.py"],
     args = ["tests/fetching/boards/test_markdown.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2060,7 +2062,7 @@ py_test(
     name = "fetching.boards.test_oracle",
     srcs = ["fetching/boards/test_oracle.py"],
     args = ["tests/fetching/boards/test_oracle.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2089,7 +2091,7 @@ py_test(
     name = "fetching.boards.test_pageup",
     srcs = ["fetching/boards/test_pageup.py"],
     args = ["tests/fetching/boards/test_pageup.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2117,7 +2119,7 @@ py_test(
     name = "fetching.boards.test_paycom",
     srcs = ["fetching/boards/test_paycom.py"],
     args = ["tests/fetching/boards/test_paycom.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2147,7 +2149,7 @@ py_test(
     name = "fetching.boards.test_paycor",
     srcs = ["fetching/boards/test_paycor.py"],
     args = ["tests/fetching/boards/test_paycor.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2174,7 +2176,7 @@ py_test(
     name = "fetching.boards.test_paylocity",
     srcs = ["fetching/boards/test_paylocity.py"],
     args = ["tests/fetching/boards/test_paylocity.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2202,7 +2204,7 @@ py_test(
     name = "fetching.boards.test_phenom",
     srcs = ["fetching/boards/test_phenom.py"],
     args = ["tests/fetching/boards/test_phenom.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2231,7 +2233,7 @@ py_test(
     name = "fetching.boards.test_pinpoint",
     srcs = ["fetching/boards/test_pinpoint.py"],
     args = ["tests/fetching/boards/test_pinpoint.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2260,7 +2262,7 @@ py_test(
     name = "fetching.boards.test_recruitcrm",
     srcs = ["fetching/boards/test_recruitcrm.py"],
     args = ["tests/fetching/boards/test_recruitcrm.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2288,7 +2290,7 @@ py_test(
     name = "fetching.boards.test_recruitee",
     srcs = ["fetching/boards/test_recruitee.py"],
     args = ["tests/fetching/boards/test_recruitee.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2317,7 +2319,7 @@ py_test(
     name = "fetching.boards.test_resolve",
     srcs = ["fetching/boards/test_resolve.py"],
     args = ["tests/fetching/boards/test_resolve.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2346,7 +2348,7 @@ py_test(
     name = "fetching.boards.test_rippling",
     srcs = ["fetching/boards/test_rippling.py"],
     args = ["tests/fetching/boards/test_rippling.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2376,7 +2378,7 @@ py_test(
     name = "fetching.boards.test_smartrecruiters",
     srcs = ["fetching/boards/test_smartrecruiters.py"],
     args = ["tests/fetching/boards/test_smartrecruiters.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2404,7 +2406,7 @@ py_test(
     name = "fetching.boards.test_successfactors",
     srcs = ["fetching/boards/test_successfactors.py"],
     args = ["tests/fetching/boards/test_successfactors.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2433,7 +2435,7 @@ py_test(
     name = "fetching.boards.test_talentlyft",
     srcs = ["fetching/boards/test_talentlyft.py"],
     args = ["tests/fetching/boards/test_talentlyft.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2461,7 +2463,7 @@ py_test(
     name = "fetching.boards.test_taleo",
     srcs = ["fetching/boards/test_taleo.py"],
     args = ["tests/fetching/boards/test_taleo.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2490,7 +2492,7 @@ py_test(
     name = "fetching.boards.test_teamtailor",
     srcs = ["fetching/boards/test_teamtailor.py"],
     args = ["tests/fetching/boards/test_teamtailor.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2519,7 +2521,7 @@ py_test(
     name = "fetching.boards.test_trinet",
     srcs = ["fetching/boards/test_trinet.py"],
     args = ["tests/fetching/boards/test_trinet.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2547,7 +2549,7 @@ py_test(
     name = "fetching.boards.test_ukg",
     srcs = ["fetching/boards/test_ukg.py"],
     args = ["tests/fetching/boards/test_ukg.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2577,7 +2579,7 @@ py_test(
     name = "fetching.boards.test_workable",
     srcs = ["fetching/boards/test_workable.py"],
     args = ["tests/fetching/boards/test_workable.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2607,7 +2609,7 @@ py_test(
     name = "fetching.boards.test_workday",
     srcs = ["fetching/boards/test_workday.py"],
     args = ["tests/fetching/boards/test_workday.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2637,7 +2639,7 @@ py_test(
     name = "fetching.boards.test_ycombinator",
     srcs = ["fetching/boards/test_ycombinator.py"],
     args = ["tests/fetching/boards/test_ycombinator.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2666,7 +2668,7 @@ py_test(
     name = "fetching.boards.test_zoho",
     srcs = ["fetching/boards/test_zoho.py"],
     args = ["tests/fetching/boards/test_zoho.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2693,7 +2695,7 @@ py_test(
     name = "fetching.test_registries",
     srcs = ["fetching/test_registries.py"],
     args = ["tests/fetching/test_registries.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2720,7 +2722,7 @@ py_test(
     name = "test_account_deletion",
     srcs = ["test_account_deletion.py"],
     args = ["tests/test_account_deletion.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2763,7 +2765,7 @@ py_test(
     name = "test_accounts_invites",
     srcs = ["test_accounts_invites.py"],
     args = ["tests/test_accounts_invites.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2793,7 +2795,7 @@ py_test(
     srcs = ["test_accounts_oidc.py"],
     args = ["tests/test_accounts_oidc.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//web:sources",
     ],
     imports = [".."],
@@ -2830,7 +2832,7 @@ py_test(
     name = "test_accounts_passwords",
     srcs = ["test_accounts_passwords.py"],
     args = ["tests/test_accounts_passwords.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2864,7 +2866,7 @@ py_test(
     name = "test_accounts_sessions",
     srcs = ["test_accounts_sessions.py"],
     args = ["tests/test_accounts_sessions.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2892,7 +2894,7 @@ py_test(
     name = "test_accounts_tokens",
     srcs = ["test_accounts_tokens.py"],
     args = ["tests/test_accounts_tokens.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2921,7 +2923,7 @@ py_test(
     name = "test_adaptive_limiter",
     srcs = ["test_adaptive_limiter.py"],
     args = ["tests/test_adaptive_limiter.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2945,7 +2947,7 @@ py_test(
     name = "test_address_refusal",
     srcs = ["test_address_refusal.py"],
     args = ["tests/test_address_refusal.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -2981,7 +2983,7 @@ py_test(
     name = "test_admin_access",
     srcs = ["test_admin_access.py"],
     args = ["tests/test_admin_access.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3006,7 +3008,7 @@ py_test(
     name = "test_admin_catalog_jobs",
     srcs = ["test_admin_catalog_jobs.py"],
     args = ["tests/test_admin_catalog_jobs.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3030,7 +3032,7 @@ py_test(
     name = "test_admin_checks",
     srcs = ["test_admin_checks.py"],
     args = ["tests/test_admin_checks.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3060,7 +3062,7 @@ py_test(
     name = "test_admin_close_posting",
     srcs = ["test_admin_close_posting.py"],
     args = ["tests/test_admin_close_posting.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3083,7 +3085,7 @@ py_test(
     name = "test_admin_companies_cuts",
     srcs = ["test_admin_companies_cuts.py"],
     args = ["tests/test_admin_companies_cuts.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3109,7 +3111,7 @@ py_test(
     name = "test_admin_corrections",
     srcs = ["test_admin_corrections.py"],
     args = ["tests/test_admin_corrections.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3138,7 +3140,7 @@ py_test(
     name = "test_admin_diagnostics",
     srcs = ["test_admin_diagnostics.py"],
     args = ["tests/test_admin_diagnostics.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3163,7 +3165,7 @@ py_test(
     name = "test_admin_health",
     srcs = ["test_admin_health.py"],
     args = ["tests/test_admin_health.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3192,7 +3194,7 @@ py_test(
     name = "test_admin_jobs_read_plan",
     srcs = ["test_admin_jobs_read_plan.py"],
     args = ["tests/test_admin_jobs_read_plan.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3218,7 +3220,7 @@ py_test(
     name = "test_admin_opens_catalog_posting",
     srcs = ["test_admin_opens_catalog_posting.py"],
     args = ["tests/test_admin_opens_catalog_posting.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3240,7 +3242,7 @@ py_test(
     name = "test_admin_overview",
     srcs = ["test_admin_overview.py"],
     args = ["tests/test_admin_overview.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3264,7 +3266,7 @@ py_test(
     name = "test_admin_password_reset",
     srcs = ["test_admin_password_reset.py"],
     args = ["tests/test_admin_password_reset.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3292,7 +3294,7 @@ py_test(
     name = "test_admin_queries",
     srcs = ["test_admin_queries.py"],
     args = ["tests/test_admin_queries.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3318,7 +3320,7 @@ py_test(
     name = "test_admin_queries_equivalence",
     srcs = ["test_admin_queries_equivalence.py"],
     args = ["tests/test_admin_queries_equivalence.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3345,7 +3347,7 @@ py_test(
     name = "test_admin_setup",
     srcs = ["test_admin_setup.py"],
     args = ["tests/test_admin_setup.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3378,7 +3380,7 @@ py_test(
     name = "test_admin_slow_page_equality",
     srcs = ["test_admin_slow_page_equality.py"],
     args = ["tests/test_admin_slow_page_equality.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3405,7 +3407,7 @@ py_test(
     name = "test_admin_sources",
     srcs = ["test_admin_sources.py"],
     args = ["tests/test_admin_sources.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3433,7 +3435,7 @@ py_test(
     name = "test_admin_stats_cache",
     srcs = ["test_admin_stats_cache.py"],
     args = ["tests/test_admin_stats_cache.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3459,7 +3461,7 @@ py_test(
     name = "test_admin_tasks",
     srcs = ["test_admin_tasks.py"],
     args = ["tests/test_admin_tasks.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3486,7 +3488,7 @@ py_test(
     name = "test_admin_user_groups",
     srcs = ["test_admin_user_groups.py"],
     args = ["tests/test_admin_user_groups.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3513,7 +3515,7 @@ py_test(
     name = "test_admin_user_scoping",
     srcs = ["test_admin_user_scoping.py"],
     args = ["tests/test_admin_user_scoping.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3540,7 +3542,7 @@ py_test(
     name = "test_ai_access",
     srcs = ["test_ai_access.py"],
     args = ["tests/test_ai_access.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3566,7 +3568,7 @@ py_test(
     name = "test_ai_anthropic_branch",
     srcs = ["test_ai_anthropic_branch.py"],
     args = ["tests/test_ai_anthropic_branch.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3592,7 +3594,7 @@ py_test(
     name = "test_ai_eligibility",
     srcs = ["test_ai_eligibility.py"],
     args = ["tests/test_ai_eligibility.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3621,7 +3623,7 @@ py_test(
     name = "test_ai_pause",
     srcs = ["test_ai_pause.py"],
     args = ["tests/test_ai_pause.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3652,7 +3654,7 @@ py_test(
     name = "test_amazon_urls",
     srcs = ["test_amazon_urls.py"],
     args = ["tests/test_amazon_urls.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3682,7 +3684,7 @@ py_test(
     name = "test_analytics_shapes",
     srcs = ["test_analytics_shapes.py"],
     args = ["tests/test_analytics_shapes.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3710,7 +3712,7 @@ py_test(
     name = "test_answer_approvals",
     srcs = ["test_answer_approvals.py"],
     args = ["tests/test_answer_approvals.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3738,7 +3740,7 @@ py_test(
     name = "test_answer_eval",
     srcs = ["test_answer_eval.py"],
     args = ["tests/test_answer_eval.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3768,7 +3770,7 @@ py_test(
     srcs = ["test_answers_never_deleted.py"],
     args = ["tests/test_answers_never_deleted.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
         "//tools:py_files",
     ],
@@ -3792,7 +3794,7 @@ py_test(
     name = "test_anthropic_batches",
     srcs = ["test_anthropic_batches.py"],
     args = ["tests/test_anthropic_batches.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3806,7 +3808,10 @@ py_test(
         "//src:core",
         "//src:core.batch",
         "//src:core.batch.anthropic_batches",
+        "//src:core.batch.dispatch",
+        "//src:core.batch.specs",
         "//src:core.pricing",
+        "//src:core.store",
         "@py_deps//anthropic",
         "@py_deps//httpx2",
         "@py_deps//pydantic",
@@ -3819,7 +3824,7 @@ py_test(
     name = "test_api_admin_shapes",
     srcs = ["test_api_admin_shapes.py"],
     args = ["tests/test_api_admin_shapes.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3847,7 +3852,7 @@ py_test(
     name = "test_api_admin_users_sort",
     srcs = ["test_api_admin_users_sort.py"],
     args = ["tests/test_api_admin_users_sort.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3869,7 +3874,7 @@ py_test(
     name = "test_api_analytics",
     srcs = ["test_api_analytics.py"],
     args = ["tests/test_api_analytics.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3899,7 +3904,7 @@ py_test(
     name = "test_api_authz",
     srcs = ["test_api_authz.py"],
     args = ["tests/test_api_authz.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3923,7 +3928,7 @@ py_test(
     name = "test_api_board_bulk",
     srcs = ["test_api_board_bulk.py"],
     args = ["tests/test_api_board_bulk.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3948,7 +3953,7 @@ py_test(
     name = "test_api_companies",
     srcs = ["test_api_companies.py"],
     args = ["tests/test_api_companies.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3975,7 +3980,7 @@ py_test(
     name = "test_api_compat",
     srcs = ["test_api_compat.py"],
     args = ["tests/test_api_compat.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -3996,7 +4001,7 @@ py_test(
     name = "test_api_filter_insights",
     srcs = ["test_api_filter_insights.py"],
     args = ["tests/test_api_filter_insights.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4024,7 +4029,7 @@ py_test(
     name = "test_api_jobs_auth",
     srcs = ["test_api_jobs_auth.py"],
     args = ["tests/test_api_jobs_auth.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4046,7 +4051,7 @@ py_test(
     name = "test_api_jobs_list",
     srcs = ["test_api_jobs_list.py"],
     args = ["tests/test_api_jobs_list.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4077,7 +4082,7 @@ py_test(
     name = "test_api_jobs_sort",
     srcs = ["test_api_jobs_sort.py"],
     args = ["tests/test_api_jobs_sort.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4105,7 +4110,7 @@ py_test(
     name = "test_api_jobs_state",
     srcs = ["test_api_jobs_state.py"],
     args = ["tests/test_api_jobs_state.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4133,7 +4138,7 @@ py_test(
     name = "test_api_jobs_visibility",
     srcs = ["test_api_jobs_visibility.py"],
     args = ["tests/test_api_jobs_visibility.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4163,7 +4168,7 @@ py_test(
     name = "test_api_mail_debug",
     srcs = ["test_api_mail_debug.py"],
     args = ["tests/test_api_mail_debug.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4191,7 +4196,7 @@ py_test(
     name = "test_api_models",
     srcs = ["test_api_models.py"],
     args = ["tests/test_api_models.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4219,7 +4224,7 @@ py_test(
     name = "test_api_multi_sort",
     srcs = ["test_api_multi_sort.py"],
     args = ["tests/test_api_multi_sort.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4244,7 +4249,7 @@ py_test(
     name = "test_api_reason_drilldown",
     srcs = ["test_api_reason_drilldown.py"],
     args = ["tests/test_api_reason_drilldown.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4268,7 +4273,7 @@ py_test(
     name = "test_api_settings",
     srcs = ["test_api_settings.py"],
     args = ["tests/test_api_settings.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4295,7 +4300,7 @@ py_test(
     name = "test_api_signals",
     srcs = ["test_api_signals.py"],
     args = ["tests/test_api_signals.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4320,7 +4325,7 @@ py_test(
     name = "test_api_sources_scale",
     srcs = ["test_api_sources_scale.py"],
     args = ["tests/test_api_sources_scale.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4346,7 +4351,7 @@ py_test(
     name = "test_api_spend",
     srcs = ["test_api_spend.py"],
     args = ["tests/test_api_spend.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4375,7 +4380,7 @@ py_test(
     name = "test_api_stats",
     srcs = ["test_api_stats.py"],
     args = ["tests/test_api_stats.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4404,7 +4409,7 @@ py_test(
     name = "test_api_users",
     srcs = ["test_api_users.py"],
     args = ["tests/test_api_users.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4432,7 +4437,7 @@ py_test(
     name = "test_app_config_defaults",
     srcs = ["test_app_config_defaults.py"],
     args = ["tests/test_app_config_defaults.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4461,7 +4466,7 @@ py_test(
     name = "test_application_batch_policy",
     srcs = ["test_application_batch_policy.py"],
     args = ["tests/test_application_batch_policy.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4483,6 +4488,8 @@ py_test(
         "//src:api.model_choice",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.dispatch",
+        "//src:core.batch.specs",
         "//src:tasks",
         "//src:tasks.application",
         "//src:tasks.runtime",
@@ -4495,7 +4502,7 @@ py_test(
     name = "test_application_candidate",
     srcs = ["test_application_candidate.py"],
     args = ["tests/test_application_candidate.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4526,7 +4533,7 @@ py_test(
     name = "test_application_draft_admission",
     srcs = ["test_application_draft_admission.py"],
     args = ["tests/test_application_draft_admission.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4554,7 +4561,7 @@ py_test(
     name = "test_application_drafting",
     srcs = ["test_application_drafting.py"],
     args = ["tests/test_application_drafting.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4586,7 +4593,7 @@ py_test(
     name = "test_application_forms",
     srcs = ["test_application_forms.py"],
     args = ["tests/test_application_forms.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4615,7 +4622,7 @@ py_test(
     name = "test_application_identity",
     srcs = ["test_application_identity.py"],
     args = ["tests/test_application_identity.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4645,7 +4652,7 @@ py_test(
     name = "test_application_motivation",
     srcs = ["test_application_motivation.py"],
     args = ["tests/test_application_motivation.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4680,7 +4687,7 @@ py_test(
     name = "test_application_refining",
     srcs = ["test_application_refining.py"],
     args = ["tests/test_application_refining.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4708,7 +4715,7 @@ py_test(
     name = "test_application_resumes",
     srcs = ["test_application_resumes.py"],
     args = ["tests/test_application_resumes.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4738,7 +4745,7 @@ py_test(
     name = "test_application_sweep",
     srcs = ["test_application_sweep.py"],
     args = ["tests/test_application_sweep.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4775,7 +4782,7 @@ py_test(
     name = "test_apply_answer_shapes",
     srcs = ["test_apply_answer_shapes.py"],
     args = ["tests/test_apply_answer_shapes.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4803,7 +4810,7 @@ py_test(
     name = "test_apply_bank_scope",
     srcs = ["test_apply_bank_scope.py"],
     args = ["tests/test_apply_bank_scope.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4829,7 +4836,7 @@ py_test(
     name = "test_apply_current_employer",
     srcs = ["test_apply_current_employer.py"],
     args = ["tests/test_apply_current_employer.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4851,7 +4858,7 @@ py_test(
     name = "test_apply_decline_options",
     srcs = ["test_apply_decline_options.py"],
     args = ["tests/test_apply_decline_options.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4874,7 +4881,7 @@ py_test(
     name = "test_apply_large_options",
     srcs = ["test_apply_large_options.py"],
     args = ["tests/test_apply_large_options.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4899,7 +4906,7 @@ py_test(
     name = "test_apply_location_rules",
     srcs = ["test_apply_location_rules.py"],
     args = ["tests/test_apply_location_rules.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4924,7 +4931,7 @@ py_test(
     name = "test_apply_profile_rules",
     srcs = ["test_apply_profile_rules.py"],
     args = ["tests/test_apply_profile_rules.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4951,7 +4958,7 @@ py_test(
     name = "test_apply_queue",
     srcs = ["test_apply_queue.py"],
     args = ["tests/test_apply_queue.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -4975,7 +4982,7 @@ py_test(
     name = "test_apply_records",
     srcs = ["test_apply_records.py"],
     args = ["tests/test_apply_records.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5006,7 +5013,7 @@ py_test(
     name = "test_apply_resolution",
     srcs = ["test_apply_resolution.py"],
     args = ["tests/test_apply_resolution.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5041,7 +5048,7 @@ py_test(
     name = "test_apply_suggestions",
     srcs = ["test_apply_suggestions.py"],
     args = ["tests/test_apply_suggestions.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5066,7 +5073,7 @@ py_test(
     name = "test_apply_telemetry",
     srcs = ["test_apply_telemetry.py"],
     args = ["tests/test_apply_telemetry.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5090,7 +5097,7 @@ py_test(
     name = "test_apply_tracking",
     srcs = ["test_apply_tracking.py"],
     args = ["tests/test_apply_tracking.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5115,7 +5122,7 @@ py_test(
     name = "test_audit_four_registries",
     srcs = ["test_audit_four_registries.py"],
     args = ["tests/test_audit_four_registries.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5144,7 +5151,7 @@ py_test(
     srcs = ["test_availability_readers.py"],
     args = ["tests/test_availability_readers.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -5166,7 +5173,7 @@ py_test(
     name = "test_background_entries",
     srcs = ["test_background_entries.py"],
     args = ["tests/test_background_entries.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5191,7 +5198,7 @@ py_test(
     name = "test_batch_checkpoint",
     srcs = ["test_batch_checkpoint.py"],
     args = ["tests/test_batch_checkpoint.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5209,6 +5216,7 @@ py_test(
         "//src:api.db",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:core.shapes",
         "//src:core.store",
         "//src:tasks",
@@ -5225,7 +5233,7 @@ py_test(
     name = "test_batch_collection_chunks",
     srcs = ["test_batch_collection_chunks.py"],
     args = ["tests/test_batch_collection_chunks.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5248,6 +5256,7 @@ py_test(
         "//src:core",
         "//src:core.answers",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:tasks",
         "//src:tasks.filtering",
         "//src:tasks.filtering.execution",
@@ -5262,7 +5271,7 @@ py_test(
     name = "test_batch_error_receipts",
     srcs = ["test_batch_error_receipts.py"],
     args = ["tests/test_batch_error_receipts.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5287,7 +5296,7 @@ py_test(
     name = "test_batch_errors_and_pacing",
     srcs = ["test_batch_errors_and_pacing.py"],
     args = ["tests/test_batch_errors_and_pacing.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5310,6 +5319,9 @@ py_test(
         "//src:api.hosts",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.collection",
+        "//src:core.batch.dispatch",
+        "//src:core.batch.specs",
         "//src:core.fetching",
         "//src:core.fetching.ats",
         "//src:core.fetching.ats.common",
@@ -5325,7 +5337,7 @@ py_test(
     name = "test_batch_latent",
     srcs = ["test_batch_latent.py"],
     args = ["tests/test_batch_latent.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5347,6 +5359,7 @@ py_test(
         "//src:api.worker",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.dispatch",
         "@py_deps//pytest",
         "@py_deps//pytest_asyncio",
     ],
@@ -5356,7 +5369,7 @@ py_test(
     name = "test_batch_provenance",
     srcs = ["test_batch_provenance.py"],
     args = ["tests/test_batch_provenance.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5374,6 +5387,8 @@ py_test(
         "//src:api.db",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.dispatch",
+        "//src:core.batch.specs",
         "//src:core.pricing",
         "//src:tasks",
         "//src:tasks.application",
@@ -5390,7 +5405,7 @@ py_test(
     name = "test_batch_stragglers",
     srcs = ["test_batch_stragglers.py"],
     args = ["tests/test_batch_stragglers.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5410,6 +5425,9 @@ py_test(
         "//src:api.worker",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.dispatch",
+        "//src:core.batch.progress",
+        "//src:core.batch.specs",
         "//src:tasks",
         "//src:tasks.batches",
         "//src:tasks.runtime",
@@ -5423,7 +5441,7 @@ py_test(
     name = "test_blob_parts",
     srcs = ["test_blob_parts.py"],
     args = ["tests/test_blob_parts.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5448,7 +5466,7 @@ py_test(
     name = "test_board_column_filters",
     srcs = ["test_board_column_filters.py"],
     args = ["tests/test_board_column_filters.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5472,7 +5490,7 @@ py_test(
     name = "test_board_cuts_single_pass",
     srcs = ["test_board_cuts_single_pass.py"],
     args = ["tests/test_board_cuts_single_pass.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5507,7 +5525,7 @@ py_test(
     name = "test_board_membership",
     srcs = ["test_board_membership.py"],
     args = ["tests/test_board_membership.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5538,7 +5556,7 @@ py_test(
     name = "test_board_read_plan",
     srcs = ["test_board_read_plan.py"],
     args = ["tests/test_board_read_plan.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5564,7 +5582,7 @@ py_test(
     name = "test_board_row_history",
     srcs = ["test_board_row_history.py"],
     args = ["tests/test_board_row_history.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5593,7 +5611,7 @@ py_test(
     name = "test_board_visible_diff",
     srcs = ["test_board_visible_diff.py"],
     args = ["tests/test_board_visible_diff.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5619,7 +5637,7 @@ py_test(
     name = "test_browser_fetch_off",
     srcs = ["test_browser_fetch_off.py"],
     args = ["tests/test_browser_fetch_off.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5666,7 +5684,7 @@ py_test(
     name = "test_cache_write_usage",
     srcs = ["test_cache_write_usage.py"],
     args = ["tests/test_cache_write_usage.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5688,7 +5706,7 @@ py_test(
     name = "test_catalog_lock_order",
     srcs = ["test_catalog_lock_order.py"],
     args = ["tests/test_catalog_lock_order.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5716,7 +5734,7 @@ py_test(
     srcs = ["test_catalog_one_writer.py"],
     args = ["tests/test_catalog_one_writer.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -5741,7 +5759,7 @@ py_test(
     name = "test_check_registry",
     srcs = ["test_check_registry.py"],
     args = ["tests/test_check_registry.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5775,7 +5793,7 @@ py_test(
     name = "test_ci_suite",
     srcs = ["test_ci_suite.py"],
     args = ["tests/test_ci_suite.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5798,7 +5816,7 @@ py_test(
     name = "test_classification_consistency",
     srcs = ["test_classification_consistency.py"],
     args = ["tests/test_classification_consistency.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5824,7 +5842,7 @@ py_test(
     name = "test_classify_resume",
     srcs = ["test_classify_resume.py"],
     args = ["tests/test_classify_resume.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5844,6 +5862,7 @@ py_test(
         "//src:api.mail.store",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:tasks",
         "//src:tasks.mail",
         "//src:tasks.mail.classification",
@@ -5859,7 +5878,7 @@ py_test(
     name = "test_clearance_check",
     srcs = ["test_clearance_check.py"],
     args = ["tests/test_clearance_check.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5891,7 +5910,7 @@ py_test(
     srcs = ["test_comma_lists.py"],
     args = ["tests/test_comma_lists.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -5918,7 +5937,7 @@ py_test(
     name = "test_comp_content_race",
     srcs = ["test_comp_content_race.py"],
     args = ["tests/test_comp_content_race.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5945,7 +5964,7 @@ py_test(
     name = "test_company_responses",
     srcs = ["test_company_responses.py"],
     args = ["tests/test_company_responses.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -5976,7 +5995,7 @@ py_test(
     name = "test_compensation_demand",
     srcs = ["test_compensation_demand.py"],
     args = ["tests/test_compensation_demand.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6017,7 +6036,7 @@ py_test(
     data = [
         "//:docker-compose.yml",
         "//:example.env",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -6035,7 +6054,7 @@ py_test(
     name = "test_config_history",
     srcs = ["test_config_history.py"],
     args = ["tests/test_config_history.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6066,7 +6085,7 @@ py_test(
     name = "test_config_registry",
     srcs = ["test_config_registry.py"],
     args = ["tests/test_config_registry.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6106,7 +6125,7 @@ py_test(
     name = "test_content_backfill",
     srcs = ["test_content_backfill.py"],
     args = ["tests/test_content_backfill.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6129,7 +6148,7 @@ py_test(
     name = "test_corpus",
     srcs = ["test_corpus.py"],
     args = ["tests/test_corpus.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6160,7 +6179,7 @@ py_test(
     name = "test_corpus_fingerprint",
     srcs = ["test_corpus_fingerprint.py"],
     args = ["tests/test_corpus_fingerprint.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6181,7 +6200,7 @@ py_test(
     name = "test_criteria_shapes",
     srcs = ["test_criteria_shapes.py"],
     args = ["tests/test_criteria_shapes.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6205,7 +6224,7 @@ py_test(
     name = "test_cross_user_writes",
     srcs = ["test_cross_user_writes.py"],
     args = ["tests/test_cross_user_writes.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6236,7 +6255,7 @@ py_test(
     name = "test_data_flow",
     srcs = ["test_data_flow.py"],
     args = ["tests/test_data_flow.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6263,7 +6282,7 @@ py_test(
     name = "test_database_requirements",
     srcs = ["test_database_requirements.py"],
     args = ["tests/test_database_requirements.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6288,7 +6307,7 @@ py_test(
     name = "test_db_contains_pattern",
     srcs = ["test_db_contains_pattern.py"],
     args = ["tests/test_db_contains_pattern.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6311,7 +6330,7 @@ py_test(
     name = "test_db_jsonb",
     srcs = ["test_db_jsonb.py"],
     args = ["tests/test_db_jsonb.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6333,7 +6352,7 @@ py_test(
     name = "test_db_seeding",
     srcs = ["test_db_seeding.py"],
     args = ["tests/test_db_seeding.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6361,7 +6380,7 @@ py_test(
     name = "test_db_statement",
     srcs = ["test_db_statement.py"],
     args = ["tests/test_db_statement.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6385,7 +6404,7 @@ py_test(
     name = "test_decision_inbox_attachments",
     srcs = ["test_decision_inbox_attachments.py"],
     args = ["tests/test_decision_inbox_attachments.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6416,7 +6435,7 @@ py_test(
     name = "test_decision_inbox_proposals",
     srcs = ["test_decision_inbox_proposals.py"],
     args = ["tests/test_decision_inbox_proposals.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6441,7 +6460,7 @@ py_test(
     name = "test_decision_inbox_queue",
     srcs = ["test_decision_inbox_queue.py"],
     args = ["tests/test_decision_inbox_queue.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6468,7 +6487,7 @@ py_test(
     name = "test_decision_inbox_rates",
     srcs = ["test_decision_inbox_rates.py"],
     args = ["tests/test_decision_inbox_rates.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6494,7 +6513,7 @@ py_test(
     name = "test_default_budget",
     srcs = ["test_default_budget.py"],
     args = ["tests/test_default_budget.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6527,7 +6546,7 @@ py_test(
     srcs = ["test_deferred_imports.py"],
     args = ["tests/test_deferred_imports.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
         "//tests:py_files",
     ],
@@ -6550,7 +6569,7 @@ py_test(
     name = "test_derivation_collection_chunks",
     srcs = ["test_derivation_collection_chunks.py"],
     args = ["tests/test_derivation_collection_chunks.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6582,7 +6601,7 @@ py_test(
     name = "test_derivations",
     srcs = ["test_derivations.py"],
     args = ["tests/test_derivations.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6609,7 +6628,7 @@ py_test(
     name = "test_devseed",
     srcs = ["test_devseed.py"],
     args = ["tests/test_devseed.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6636,7 +6655,7 @@ py_test(
     name = "test_digest_visible",
     srcs = ["test_digest_visible.py"],
     args = ["tests/test_digest_visible.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6664,7 +6683,7 @@ py_test(
     name = "test_disposable_db",
     srcs = ["test_disposable_db.py"],
     args = ["tests/test_disposable_db.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6685,7 +6704,7 @@ py_test(
     name = "test_draft_overwrite",
     srcs = ["test_draft_overwrite.py"],
     args = ["tests/test_draft_overwrite.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6709,6 +6728,7 @@ py_test(
         "//src:api.routers.application_answers",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:tasks",
         "//src:tasks.application",
         "@py_deps//fastapi",
@@ -6721,7 +6741,7 @@ py_test(
     name = "test_effective_model",
     srcs = ["test_effective_model.py"],
     args = ["tests/test_effective_model.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6747,7 +6767,7 @@ py_test(
     name = "test_embedding_readers",
     srcs = ["test_embedding_readers.py"],
     args = ["tests/test_embedding_readers.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6780,7 +6800,7 @@ py_test(
     name = "test_embedding_visibility_scope",
     srcs = ["test_embedding_visibility_scope.py"],
     args = ["tests/test_embedding_visibility_scope.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6822,7 +6842,7 @@ py_test(
     data = [
         "//:example.env",
         "//:migrations",
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//scripts:py_files",
         "//src:py_files",
         "//tools:py_files",
@@ -6845,7 +6865,7 @@ py_test(
     name = "test_environment",
     srcs = ["test_environment.py"],
     args = ["tests/test_environment.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6874,7 +6894,7 @@ py_test(
     args = ["tests/test_environment_reference.py"],
     data = [
         "//:docs",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -6897,7 +6917,7 @@ py_test(
     name = "test_experiments",
     srcs = ["test_experiments.py"],
     args = ["tests/test_experiments.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6912,6 +6932,7 @@ py_test(
         "//src:core",
         "//src:core.answers",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:core.derivations",
         "//src:core.derivations.compensation",
         "//src:core.filters",
@@ -6936,7 +6957,7 @@ py_test(
     args = ["tests/test_extension_bearer_routes.py"],
     data = [
         "//:openapi.json",
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//extension:sources",
     ],
     imports = [".."],
@@ -6963,7 +6984,7 @@ py_test(
     name = "test_extension_policy",
     srcs = ["test_extension_policy.py"],
     args = ["tests/test_extension_policy.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -6986,7 +7007,7 @@ py_test(
     name = "test_extension_tables",
     srcs = ["test_extension_tables.py"],
     args = ["tests/test_extension_tables.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7012,7 +7033,7 @@ py_test(
     name = "test_extraction_data_health",
     srcs = ["test_extraction_data_health.py"],
     args = ["tests/test_extraction_data_health.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7039,7 +7060,7 @@ py_test(
     name = "test_extraction_receipts",
     srcs = ["test_extraction_receipts.py"],
     args = ["tests/test_extraction_receipts.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7055,6 +7076,7 @@ py_test(
         "//src:api.db",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:tasks",
         "//src:tasks.derivations",
         "//src:tasks.derivations.compensation",
@@ -7069,7 +7091,7 @@ py_test(
     name = "test_extractors_verified_only",
     srcs = ["test_extractors_verified_only.py"],
     args = ["tests/test_extractors_verified_only.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7095,7 +7117,7 @@ py_test(
     name = "test_fetch_backoff",
     srcs = ["test_fetch_backoff.py"],
     args = ["tests/test_fetch_backoff.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7140,7 +7162,7 @@ py_test(
     name = "test_fetch_client",
     srcs = ["test_fetch_client.py"],
     args = ["tests/test_fetch_client.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7169,7 +7191,7 @@ py_test(
     name = "test_fill_answer_review",
     srcs = ["test_fill_answer_review.py"],
     args = ["tests/test_fill_answer_review.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7197,7 +7219,7 @@ py_test(
     name = "test_filter_api_lifecycle",
     srcs = ["test_filter_api_lifecycle.py"],
     args = ["tests/test_filter_api_lifecycle.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7228,7 +7250,7 @@ py_test(
     name = "test_filter_api_presets",
     srcs = ["test_filter_api_presets.py"],
     args = ["tests/test_filter_api_presets.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7254,7 +7276,7 @@ py_test(
     name = "test_filter_api_run_permission",
     srcs = ["test_filter_api_run_permission.py"],
     args = ["tests/test_filter_api_run_permission.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7280,7 +7302,7 @@ py_test(
     name = "test_filter_chunk_jobs",
     srcs = ["test_filter_chunk_jobs.py"],
     args = ["tests/test_filter_chunk_jobs.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7317,7 +7339,7 @@ py_test(
     name = "test_filter_decisions",
     srcs = ["test_filter_decisions.py"],
     args = ["tests/test_filter_decisions.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7341,7 +7363,7 @@ py_test(
     name = "test_filter_execution",
     srcs = ["test_filter_execution.py"],
     args = ["tests/test_filter_execution.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7371,7 +7393,7 @@ py_test(
     name = "test_filter_insight_accumulators",
     srcs = ["test_filter_insight_accumulators.py"],
     args = ["tests/test_filter_insight_accumulators.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7395,7 +7417,7 @@ py_test(
     name = "test_filter_insights",
     srcs = ["test_filter_insights.py"],
     args = ["tests/test_filter_insights.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7419,7 +7441,7 @@ py_test(
     name = "test_filter_integrity",
     srcs = ["test_filter_integrity.py"],
     args = ["tests/test_filter_integrity.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7450,7 +7472,7 @@ py_test(
     name = "test_filter_stragglers",
     srcs = ["test_filter_stragglers.py"],
     args = ["tests/test_filter_stragglers.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7484,7 +7506,7 @@ py_test(
     name = "test_filter_submission_dedupe",
     srcs = ["test_filter_submission_dedupe.py"],
     args = ["tests/test_filter_submission_dedupe.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7515,7 +7537,7 @@ py_test(
     name = "test_fleet_mode",
     srcs = ["test_fleet_mode.py"],
     args = ["tests/test_fleet_mode.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7547,7 +7569,7 @@ py_test(
     name = "test_fleet_release",
     srcs = ["test_fleet_release.py"],
     args = ["tests/test_fleet_release.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7574,7 +7596,7 @@ py_test(
     name = "test_fleet_resume_snapshot",
     srcs = ["test_fleet_resume_snapshot.py"],
     args = ["tests/test_fleet_resume_snapshot.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7590,6 +7612,7 @@ py_test(
         "//src:api.db",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:tasks",
         "//src:tasks.derivations",
         "//src:tasks.derivations.locations",
@@ -7607,7 +7630,7 @@ py_test(
     args = ["tests/test_follow_backfill_migration.py"],
     data = [
         "//:migrations",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -7636,7 +7659,7 @@ py_test(
     args = ["tests/test_follow_contract_migration.py"],
     data = [
         "//:migrations",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -7664,7 +7687,7 @@ py_test(
     srcs = ["test_form_tables.py"],
     args = ["tests/test_form_tables.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//extension:adapter_tables",
     ],
     imports = [".."],
@@ -7689,7 +7712,7 @@ py_test(
     name = "test_gemini_batches",
     srcs = ["test_gemini_batches.py"],
     args = ["tests/test_gemini_batches.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7704,10 +7727,12 @@ py_test(
         "//src:api.model_calls",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.dispatch",
         "//src:core.batch.gemini_batches",
         "//src:core.batch.specs",
         "//src:core.fallback",
         "//src:core.pricing",
+        "//src:core.store",
         "@py_deps//httpx",
         "@py_deps//pydantic",
         "@py_deps//pytest",
@@ -7719,7 +7744,7 @@ py_test(
     name = "test_gmail_authorization",
     srcs = ["test_gmail_authorization.py"],
     args = ["tests/test_gmail_authorization.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7750,7 +7775,7 @@ py_test(
     name = "test_gmail_disconnect",
     srcs = ["test_gmail_disconnect.py"],
     args = ["tests/test_gmail_disconnect.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7777,7 +7802,7 @@ py_test(
     name = "test_gmail_grants",
     srcs = ["test_gmail_grants.py"],
     args = ["tests/test_gmail_grants.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7807,7 +7832,7 @@ py_test(
     name = "test_health_boards",
     srcs = ["test_health_boards.py"],
     args = ["tests/test_health_boards.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7837,7 +7862,7 @@ py_test(
     name = "test_health_detectors",
     srcs = ["test_health_detectors.py"],
     args = ["tests/test_health_detectors.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7860,7 +7885,7 @@ py_test(
     name = "test_health_fetch_failures",
     srcs = ["test_health_fetch_failures.py"],
     args = ["tests/test_health_fetch_failures.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7884,7 +7909,7 @@ py_test(
     name = "test_health_isolation",
     srcs = ["test_health_isolation.py"],
     args = ["tests/test_health_isolation.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7913,7 +7938,7 @@ py_test(
     name = "test_health_notification_policy",
     srcs = ["test_health_notification_policy.py"],
     args = ["tests/test_health_notification_policy.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7944,7 +7969,7 @@ py_test(
     name = "test_health_notify",
     srcs = ["test_health_notify.py"],
     args = ["tests/test_health_notify.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7970,7 +7995,7 @@ py_test(
     name = "test_health_silent",
     srcs = ["test_health_silent.py"],
     args = ["tests/test_health_silent.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -7999,7 +8024,7 @@ py_test(
     name = "test_host_budget",
     srcs = ["test_host_budget.py"],
     args = ["tests/test_host_budget.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8038,7 +8063,7 @@ py_test(
     name = "test_host_refusal_holds",
     srcs = ["test_host_refusal_holds.py"],
     args = ["tests/test_host_refusal_holds.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8075,7 +8100,7 @@ py_test(
     name = "test_host_request_rate",
     srcs = ["test_host_request_rate.py"],
     args = ["tests/test_host_request_rate.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8111,7 +8136,7 @@ py_test(
     name = "test_imap_client",
     srcs = ["test_imap_client.py"],
     args = ["tests/test_imap_client.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8136,7 +8161,7 @@ py_test(
     name = "test_imap_sync",
     srcs = ["test_imap_sync.py"],
     args = ["tests/test_imap_sync.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8173,7 +8198,7 @@ py_test(
     name = "test_ingest",
     srcs = ["test_ingest.py"],
     args = ["tests/test_ingest.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8214,7 +8239,7 @@ py_test(
     name = "test_ingest_backoff",
     srcs = ["test_ingest_backoff.py"],
     args = ["tests/test_ingest_backoff.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8250,7 +8275,7 @@ py_test(
     name = "test_ingest_schedule",
     srcs = ["test_ingest_schedule.py"],
     args = ["tests/test_ingest_schedule.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8279,7 +8304,7 @@ py_test(
     name = "test_instance",
     srcs = ["test_instance.py"],
     args = ["tests/test_instance.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8305,7 +8330,7 @@ py_test(
     args = ["tests/test_instance_time_zone.py"],
     data = [
         "//:migrations",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -8332,7 +8357,7 @@ py_test(
     name = "test_instruction_reference_writes",
     srcs = ["test_instruction_reference_writes.py"],
     args = ["tests/test_instruction_reference_writes.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8357,7 +8382,7 @@ py_test(
     name = "test_instruction_storage",
     srcs = ["test_instruction_storage.py"],
     args = ["tests/test_instruction_storage.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8384,7 +8409,7 @@ py_test(
     name = "test_job_comp",
     srcs = ["test_job_comp.py"],
     args = ["tests/test_job_comp.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8413,7 +8438,7 @@ py_test(
     name = "test_job_identity",
     srcs = ["test_job_identity.py"],
     args = ["tests/test_job_identity.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8435,7 +8460,7 @@ py_test(
     name = "test_latest_posting_checks",
     srcs = ["test_latest_posting_checks.py"],
     args = ["tests/test_latest_posting_checks.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8461,7 +8486,7 @@ py_test(
     name = "test_lazy_imports",
     srcs = ["test_lazy_imports.py"],
     args = ["tests/test_lazy_imports.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8483,7 +8508,7 @@ py_test(
     name = "test_ledger_rollup",
     srcs = ["test_ledger_rollup.py"],
     args = ["tests/test_ledger_rollup.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8506,7 +8531,7 @@ py_test(
     name = "test_ledger_rows_pointers",
     srcs = ["test_ledger_rows_pointers.py"],
     args = ["tests/test_ledger_rows_pointers.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8534,7 +8559,7 @@ py_test(
     name = "test_list_contracts",
     srcs = ["test_list_contracts.py"],
     args = ["tests/test_list_contracts.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8560,7 +8585,7 @@ py_test(
     name = "test_listing_payloads",
     srcs = ["test_listing_payloads.py"],
     args = ["tests/test_listing_payloads.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8589,7 +8614,7 @@ py_test(
     name = "test_listings",
     srcs = ["test_listings.py"],
     args = ["tests/test_listings.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8627,7 +8652,7 @@ py_test(
     name = "test_live_batch_usage",
     srcs = ["test_live_batch_usage.py"],
     args = ["tests/test_live_batch_usage.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8662,7 +8687,7 @@ py_test(
     name = "test_live_check_books_once",
     srcs = ["test_live_check_books_once.py"],
     args = ["tests/test_live_check_books_once.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8697,7 +8722,7 @@ py_test(
     name = "test_live_events",
     srcs = ["test_live_events.py"],
     args = ["tests/test_live_events.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8731,7 +8756,7 @@ py_test(
     name = "test_live_usage_ledger",
     srcs = ["test_live_usage_ledger.py"],
     args = ["tests/test_live_usage_ledger.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8766,7 +8791,7 @@ py_test(
     name = "test_liveness",
     srcs = ["test_liveness.py"],
     args = ["tests/test_liveness.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8795,7 +8820,7 @@ py_test(
     name = "test_location_output_budget",
     srcs = ["test_location_output_budget.py"],
     args = ["tests/test_location_output_budget.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8825,7 +8850,7 @@ py_test(
     name = "test_locations",
     srcs = ["test_locations.py"],
     args = ["tests/test_locations.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8854,7 +8879,7 @@ py_test(
     srcs = ["test_logger_names.py"],
     args = ["tests/test_logger_names.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
         "//tools:py_files",
     ],
@@ -8877,7 +8902,7 @@ py_test(
     name = "test_mail_classify_contract",
     srcs = ["test_mail_classify_contract.py"],
     args = ["tests/test_mail_classify_contract.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8911,7 +8936,7 @@ py_test(
     name = "test_mail_classify_dates",
     srcs = ["test_mail_classify_dates.py"],
     args = ["tests/test_mail_classify_dates.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8935,7 +8960,7 @@ py_test(
     name = "test_mail_classify_events",
     srcs = ["test_mail_classify_events.py"],
     args = ["tests/test_mail_classify_events.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8961,7 +8986,7 @@ py_test(
     name = "test_mail_classify_selection",
     srcs = ["test_mail_classify_selection.py"],
     args = ["tests/test_mail_classify_selection.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -8998,7 +9023,7 @@ py_test(
     srcs = ["test_mail_current.py"],
     args = ["tests/test_mail_current.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -9026,7 +9051,7 @@ py_test(
     name = "test_mail_html",
     srcs = ["test_mail_html.py"],
     args = ["tests/test_mail_html.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9053,7 +9078,7 @@ py_test(
     name = "test_mail_html_escape",
     srcs = ["test_mail_html_escape.py"],
     args = ["tests/test_mail_html_escape.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9076,7 +9101,7 @@ py_test(
     name = "test_mail_identity",
     srcs = ["test_mail_identity.py"],
     args = ["tests/test_mail_identity.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9107,7 +9132,7 @@ py_test(
     name = "test_mail_import",
     srcs = ["test_mail_import.py"],
     args = ["tests/test_mail_import.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9134,7 +9159,7 @@ py_test(
     name = "test_mail_match",
     srcs = ["test_mail_match.py"],
     args = ["tests/test_mail_match.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9159,7 +9184,7 @@ py_test(
     name = "test_mail_match_applications",
     srcs = ["test_mail_match_applications.py"],
     args = ["tests/test_mail_match_applications.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9189,7 +9214,7 @@ py_test(
     name = "test_mail_match_attachments",
     srcs = ["test_mail_match_attachments.py"],
     args = ["tests/test_mail_match_attachments.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9222,7 +9247,7 @@ py_test(
     name = "test_mail_match_decision",
     srcs = ["test_mail_match_decision.py"],
     args = ["tests/test_mail_match_decision.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9245,7 +9270,7 @@ py_test(
     name = "test_mail_match_floors",
     srcs = ["test_mail_match_floors.py"],
     args = ["tests/test_mail_match_floors.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9273,7 +9298,7 @@ py_test(
     name = "test_mail_match_sweeps",
     srcs = ["test_mail_match_sweeps.py"],
     args = ["tests/test_mail_match_sweeps.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9303,7 +9328,7 @@ py_test(
     name = "test_mail_object_auth",
     srcs = ["test_mail_object_auth.py"],
     args = ["tests/test_mail_object_auth.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9329,7 +9354,7 @@ py_test(
     name = "test_mail_pipeline",
     srcs = ["test_mail_pipeline.py"],
     args = ["tests/test_mail_pipeline.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9358,7 +9383,7 @@ py_test(
     srcs = ["test_mail_pointers.py"],
     args = ["tests/test_mail_pointers.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -9392,7 +9417,7 @@ py_test(
     name = "test_mail_prefilter",
     srcs = ["test_mail_prefilter.py"],
     args = ["tests/test_mail_prefilter.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9418,7 +9443,7 @@ py_test(
     name = "test_mail_store",
     srcs = ["test_mail_store.py"],
     args = ["tests/test_mail_store.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9446,7 +9471,7 @@ py_test(
     name = "test_mail_sync",
     srcs = ["test_mail_sync.py"],
     args = ["tests/test_mail_sync.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9481,7 +9506,7 @@ py_test(
     name = "test_managed_board_execution",
     srcs = ["test_managed_board_execution.py"],
     args = ["tests/test_managed_board_execution.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9516,7 +9541,7 @@ py_test(
     name = "test_managed_board_output_cap",
     srcs = ["test_managed_board_output_cap.py"],
     args = ["tests/test_managed_board_output_cap.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9540,7 +9565,7 @@ py_test(
     name = "test_managed_board_projection_diff",
     srcs = ["test_managed_board_projection_diff.py"],
     args = ["tests/test_managed_board_projection_diff.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9566,7 +9591,7 @@ py_test(
     name = "test_managed_board_run_storage",
     srcs = ["test_managed_board_run_storage.py"],
     args = ["tests/test_managed_board_run_storage.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9600,7 +9625,7 @@ py_test(
     name = "test_managed_board_schedule",
     srcs = ["test_managed_board_schedule.py"],
     args = ["tests/test_managed_board_schedule.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9625,7 +9650,7 @@ py_test(
     name = "test_managed_board_sponsor_budget",
     srcs = ["test_managed_board_sponsor_budget.py"],
     args = ["tests/test_managed_board_sponsor_budget.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9654,7 +9679,7 @@ py_test(
     name = "test_managed_boards",
     srcs = ["test_managed_boards.py"],
     args = ["tests/test_managed_boards.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9683,7 +9708,7 @@ py_test(
     name = "test_managed_cache_policy",
     srcs = ["test_managed_cache_policy.py"],
     args = ["tests/test_managed_cache_policy.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9704,6 +9729,7 @@ py_test(
         "//src:core",
         "//src:core.answers",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:core.store",
         "//src:tasks",
         "//src:tasks.filtering",
@@ -9717,7 +9743,7 @@ py_test(
     name = "test_match_window",
     srcs = ["test_match_window.py"],
     args = ["tests/test_match_window.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9743,7 +9769,7 @@ py_test(
     srcs = ["test_merge_queue_workflow.py"],
     args = ["tests/test_merge_queue_workflow.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//:workflows",
     ],
     imports = [".."],
@@ -9765,7 +9791,7 @@ py_test(
     name = "test_metrics_port",
     srcs = ["test_metrics_port.py"],
     args = ["tests/test_metrics_port.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9787,7 +9813,7 @@ py_test(
     name = "test_migrate_listings",
     srcs = ["test_migrate_listings.py"],
     args = ["tests/test_migrate_listings.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9817,7 +9843,7 @@ py_test(
     name = "test_migration_heads",
     srcs = ["test_migration_heads.py"],
     args = ["tests/test_migration_heads.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9840,7 +9866,7 @@ py_test(
     args = ["tests/test_migration_locks.py"],
     data = [
         "//:migrations",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -9866,7 +9892,7 @@ py_test(
     srcs = ["test_model_calls.py"],
     args = ["tests/test_model_calls.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
         "//tools:py_files",
     ],
@@ -9889,6 +9915,7 @@ py_test(
         "//src:api.model_calls",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:core.pricing",
         "//src:tasks",
         "//src:tasks.runtime",
@@ -9901,7 +9928,7 @@ py_test(
     name = "test_model_fallback",
     srcs = ["test_model_fallback.py"],
     args = ["tests/test_model_fallback.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9920,7 +9947,9 @@ py_test(
         "//src:core",
         "//src:core.batch",
         "//src:core.batch.collection",
+        "//src:core.batch.dispatch",
         "//src:core.batch.gemini_batches",
+        "//src:core.batch.specs",
         "//src:core.fallback",
         "//src:core.shapes",
         "//src:tasks",
@@ -9938,7 +9967,7 @@ py_test(
     name = "test_model_prices",
     srcs = ["test_model_prices.py"],
     args = ["tests/test_model_prices.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -9972,10 +10001,41 @@ py_test(
 )
 
 py_test(
+    name = "test_module_guards",
+    srcs = ["test_module_guards.py"],
+    args = ["tests/test_module_guards.py"],
+    data = ["//:pytest.toml"],
+    imports = [".."],
+    main_module = "tests.pytest_main",
+    tags = [
+        "requires-network",
+        "requires-postgres",
+    ],
+    deps = [
+        ":__init__",
+        ":conftest",
+        ":module_guards",
+        ":pytest_main",
+        "//src:api",
+        "//src:api.worker_lifecycle",
+        "//src:api.worker_lifecycle.capabilities",
+        "//src:core",
+        "//src:core.fetching",
+        "//src:core.fetching.scrape",
+        "//src:core.needs",
+        "//src:core.payloads",
+        "//src:core.payloads.backends",
+        "//src:core.payloads.objects",
+        "@py_deps//pytest",
+        "@py_deps//pytest_asyncio",
+    ],
+)
+
+py_test(
     name = "test_near_copy",
     srcs = ["test_near_copy.py"],
     args = ["tests/test_near_copy.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10005,7 +10065,7 @@ py_test(
     name = "test_no_deployment_literals",
     srcs = ["test_no_deployment_literals.py"],
     args = ["tests/test_no_deployment_literals.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10026,7 +10086,7 @@ py_test(
     name = "test_oauth_missing_env",
     srcs = ["test_oauth_missing_env.py"],
     args = ["tests/test_oauth_missing_env.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10048,7 +10108,7 @@ py_test(
     name = "test_one_run_at_a_time",
     srcs = ["test_one_run_at_a_time.py"],
     args = ["tests/test_one_run_at_a_time.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10075,7 +10135,7 @@ py_test(
     args = ["tests/test_openapi_current.py"],
     data = [
         "//:openapi.json",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -10100,7 +10160,7 @@ py_test(
     name = "test_page_fetch_signals",
     srcs = ["test_page_fetch_signals.py"],
     args = ["tests/test_page_fetch_signals.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10122,7 +10182,7 @@ py_test(
     name = "test_page_text_by_reference",
     srcs = ["test_page_text_by_reference.py"],
     args = ["tests/test_page_text_by_reference.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10157,7 +10217,7 @@ py_test(
     name = "test_page_text_judging",
     srcs = ["test_page_text_judging.py"],
     args = ["tests/test_page_text_judging.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10189,7 +10249,7 @@ py_test(
     srcs = ["test_page_texts_view.py"],
     args = ["tests/test_page_texts_view.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -10216,7 +10276,7 @@ py_test(
     name = "test_paid_parse_usage",
     srcs = ["test_paid_parse_usage.py"],
     args = ["tests/test_paid_parse_usage.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10242,7 +10302,7 @@ py_test(
     name = "test_parent_follow_ups",
     srcs = ["test_parent_follow_ups.py"],
     args = ["tests/test_parent_follow_ups.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10271,7 +10331,7 @@ py_test(
     name = "test_pay_screen",
     srcs = ["test_pay_screen.py"],
     args = ["tests/test_pay_screen.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10299,7 +10359,7 @@ py_test(
     name = "test_payload_backends",
     srcs = ["test_payload_backends.py"],
     args = ["tests/test_payload_backends.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10325,7 +10385,7 @@ py_test(
     name = "test_payload_collection",
     srcs = ["test_payload_collection.py"],
     args = ["tests/test_payload_collection.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10364,7 +10424,7 @@ py_test(
     name = "test_payload_compression",
     srcs = ["test_payload_compression.py"],
     args = ["tests/test_payload_compression.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10401,7 +10461,7 @@ py_test(
     name = "test_payload_moves",
     srcs = ["test_payload_moves.py"],
     args = ["tests/test_payload_moves.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10430,7 +10490,7 @@ py_test(
     name = "test_payload_store_claim",
     srcs = ["test_payload_store_claim.py"],
     args = ["tests/test_payload_store_claim.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10457,7 +10517,7 @@ py_test(
     name = "test_pending_pulls_plan",
     srcs = ["test_pending_pulls_plan.py"],
     args = ["tests/test_pending_pulls_plan.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10481,7 +10541,7 @@ py_test(
     name = "test_pipeline_applications",
     srcs = ["test_pipeline_applications.py"],
     args = ["tests/test_pipeline_applications.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10505,7 +10565,7 @@ py_test(
     name = "test_pipeline_conversations",
     srcs = ["test_pipeline_conversations.py"],
     args = ["tests/test_pipeline_conversations.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10530,7 +10590,7 @@ py_test(
     name = "test_pipeline_corrections",
     srcs = ["test_pipeline_corrections.py"],
     args = ["tests/test_pipeline_corrections.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10558,7 +10618,7 @@ py_test(
     name = "test_pipeline_mail_actions",
     srcs = ["test_pipeline_mail_actions.py"],
     args = ["tests/test_pipeline_mail_actions.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10585,7 +10645,7 @@ py_test(
     name = "test_pipeline_matching",
     srcs = ["test_pipeline_matching.py"],
     args = ["tests/test_pipeline_matching.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10611,7 +10671,7 @@ py_test(
     name = "test_posted_date_from_ats",
     srcs = ["test_posted_date_from_ats.py"],
     args = ["tests/test_posted_date_from_ats.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10641,7 +10701,7 @@ py_test(
     name = "test_posting_embeddings",
     srcs = ["test_posting_embeddings.py"],
     args = ["tests/test_posting_embeddings.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10679,7 +10739,7 @@ py_test(
     name = "test_posting_path",
     srcs = ["test_posting_path.py"],
     args = ["tests/test_posting_path.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10708,7 +10768,7 @@ py_test(
     name = "test_posting_uploads",
     srcs = ["test_posting_uploads.py"],
     args = ["tests/test_posting_uploads.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10739,7 +10799,7 @@ py_test(
     name = "test_pricing",
     srcs = ["test_pricing.py"],
     args = ["tests/test_pricing.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10765,7 +10825,7 @@ py_test(
     name = "test_prod_shapes",
     srcs = ["test_prod_shapes.py"],
     args = ["tests/test_prod_shapes.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10793,7 +10853,7 @@ py_test(
     srcs = ["test_profile_drift.py"],
     args = ["tests/test_profile_drift.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "production_profile.json",
     ],
     imports = [".."],
@@ -10816,7 +10876,7 @@ py_test(
     name = "test_progress_signal",
     srcs = ["test_progress_signal.py"],
     args = ["tests/test_progress_signal.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10842,7 +10902,7 @@ py_test(
     name = "test_prompt_cache_key",
     srcs = ["test_prompt_cache_key.py"],
     args = ["tests/test_prompt_cache_key.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10855,6 +10915,7 @@ py_test(
         ":pytest_main",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "@py_deps//pytest",
         "@py_deps//pytest_asyncio",
     ],
@@ -10864,7 +10925,7 @@ py_test(
     name = "test_provider_balance",
     srcs = ["test_provider_balance.py"],
     args = ["tests/test_provider_balance.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10887,7 +10948,7 @@ py_test(
     name = "test_provider_cost_route",
     srcs = ["test_provider_cost_route.py"],
     args = ["tests/test_provider_cost_route.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10911,7 +10972,7 @@ py_test(
     name = "test_provider_costs",
     srcs = ["test_provider_costs.py"],
     args = ["tests/test_provider_costs.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10934,7 +10995,7 @@ py_test(
     name = "test_provider_deepseek",
     srcs = ["test_provider_deepseek.py"],
     args = ["tests/test_provider_deepseek.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10962,7 +11023,7 @@ py_test(
     name = "test_provider_gemini",
     srcs = ["test_provider_gemini.py"],
     args = ["tests/test_provider_gemini.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -10992,7 +11053,7 @@ py_test(
     name = "test_provider_refresh",
     srcs = ["test_provider_refresh.py"],
     args = ["tests/test_provider_refresh.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11010,6 +11071,8 @@ py_test(
         "//src:api.routers.users_routes.model_catalog",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.dispatch",
+        "//src:core.batch.specs",
         "//src:core.pricing",
         "//src:core.providers",
         "@py_deps//pytest",
@@ -11021,7 +11084,7 @@ py_test(
     name = "test_providers",
     srcs = ["test_providers.py"],
     args = ["tests/test_providers.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11047,7 +11110,7 @@ py_test(
     name = "test_public_job_list_feedback",
     srcs = ["test_public_job_list_feedback.py"],
     args = ["tests/test_public_job_list_feedback.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11070,7 +11133,7 @@ py_test(
     name = "test_public_job_lists",
     srcs = ["test_public_job_lists.py"],
     args = ["tests/test_public_job_lists.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11095,7 +11158,7 @@ py_test(
     name = "test_pull_budget",
     srcs = ["test_pull_budget.py"],
     args = ["tests/test_pull_budget.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11119,7 +11182,7 @@ py_test(
     args = ["tests/test_pull_cadence.py"],
     data = [
         "//:migrations",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -11160,7 +11223,7 @@ py_test(
     name = "test_pull_pacing",
     srcs = ["test_pull_pacing.py"],
     args = ["tests/test_pull_pacing.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11191,7 +11254,7 @@ py_test(
     name = "test_queue_monitoring",
     srcs = ["test_queue_monitoring.py"],
     args = ["tests/test_queue_monitoring.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11221,7 +11284,7 @@ py_test(
     name = "test_queue_stalled_kinds",
     srcs = ["test_queue_stalled_kinds.py"],
     args = ["tests/test_queue_stalled_kinds.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11246,7 +11309,7 @@ py_test(
     name = "test_read_slots",
     srcs = ["test_read_slots.py"],
     args = ["tests/test_read_slots.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11283,7 +11346,7 @@ py_test(
     name = "test_reason_taxonomy",
     srcs = ["test_reason_taxonomy.py"],
     args = ["tests/test_reason_taxonomy.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11309,7 +11372,7 @@ py_test(
     name = "test_receipt_payloads",
     srcs = ["test_receipt_payloads.py"],
     args = ["tests/test_receipt_payloads.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11328,6 +11391,7 @@ py_test(
         "//src:api.db",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:core.payloads",
         "//src:core.payloads.objects",
         "@py_deps//pytest",
@@ -11339,7 +11403,7 @@ py_test(
     name = "test_recommendations",
     srcs = ["test_recommendations.py"],
     args = ["tests/test_recommendations.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11376,7 +11440,7 @@ py_test(
     name = "test_redirects",
     srcs = ["test_redirects.py"],
     args = ["tests/test_redirects.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11412,7 +11476,7 @@ py_test(
     args = ["tests/test_refusals_declared.py"],
     data = [
         "//:openapi.json",
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -11438,7 +11502,7 @@ py_test(
     args = ["tests/test_reject_site_pages_migration.py"],
     data = [
         "//:migrations",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -11463,7 +11527,7 @@ py_test(
     name = "test_release_notes",
     srcs = ["test_release_notes.py"],
     args = ["tests/test_release_notes.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11484,7 +11548,7 @@ py_test(
     name = "test_requirements",
     srcs = ["test_requirements.py"],
     args = ["tests/test_requirements.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11518,7 +11582,7 @@ py_test(
     name = "test_resolve_queue",
     srcs = ["test_resolve_queue.py"],
     args = ["tests/test_resolve_queue.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11547,7 +11611,7 @@ py_test(
     name = "test_resolve_queue_equivalence",
     srcs = ["test_resolve_queue_equivalence.py"],
     args = ["tests/test_resolve_queue_equivalence.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11579,7 +11643,7 @@ py_test(
     args = ["tests/test_resume_drop_guard.py"],
     data = [
         "//:migrations",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -11605,7 +11669,7 @@ py_test(
     name = "test_resume_text_versions",
     srcs = ["test_resume_text_versions.py"],
     args = ["tests/test_resume_text_versions.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11632,7 +11696,7 @@ py_test(
     name = "test_resume_upload_parts",
     srcs = ["test_resume_upload_parts.py"],
     args = ["tests/test_resume_upload_parts.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11669,7 +11733,7 @@ py_test(
     name = "test_retire_switched_off",
     srcs = ["test_retire_switched_off.py"],
     args = ["tests/test_retire_switched_off.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11699,7 +11763,7 @@ py_test(
     name = "test_reverify_sweep_candidates",
     srcs = ["test_reverify_sweep_candidates.py"],
     args = ["tests/test_reverify_sweep_candidates.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11729,7 +11793,7 @@ py_test(
     name = "test_reverify_sweep_execution",
     srcs = ["test_reverify_sweep_execution.py"],
     args = ["tests/test_reverify_sweep_execution.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11764,7 +11828,7 @@ py_test(
     name = "test_router_assembly",
     srcs = ["test_router_assembly.py"],
     args = ["tests/test_router_assembly.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11812,7 +11876,7 @@ py_test(
     srcs = ["test_routing.py"],
     args = ["tests/test_routing.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -11853,7 +11917,7 @@ py_test(
     name = "test_run_configs",
     srcs = ["test_run_configs.py"],
     args = ["tests/test_run_configs.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11878,7 +11942,7 @@ py_test(
     args = ["tests/test_saved_views.py"],
     data = [
         "//:migrations",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -11909,7 +11973,7 @@ py_test(
     name = "test_scheduled_batch_only",
     srcs = ["test_scheduled_batch_only.py"],
     args = ["tests/test_scheduled_batch_only.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11939,7 +12003,7 @@ py_test(
     name = "test_schema",
     srcs = ["test_schema.py"],
     args = ["tests/test_schema.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11964,7 +12028,7 @@ py_test(
     name = "test_schema_lock",
     srcs = ["test_schema_lock.py"],
     args = ["tests/test_schema_lock.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -11989,7 +12053,7 @@ py_test(
     name = "test_screening",
     srcs = ["test_screening.py"],
     args = ["tests/test_screening.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12013,7 +12077,7 @@ py_test(
     name = "test_search_presets",
     srcs = ["test_search_presets.py"],
     args = ["tests/test_search_presets.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12059,7 +12123,7 @@ py_library(
 py_test(
     name = "test_secret_env",
     args = ["tests/test_secret_env.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12076,7 +12140,7 @@ py_test(
     name = "test_sender_signal",
     srcs = ["test_sender_signal.py"],
     args = ["tests/test_sender_signal.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12106,7 +12170,7 @@ py_test(
     name = "test_snapshot_bundles",
     srcs = ["test_snapshot_bundles.py"],
     args = ["tests/test_snapshot_bundles.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12126,6 +12190,7 @@ py_test(
         "//src:api.db",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:core.payloads",
         "//src:core.payloads.objects",
         "//src:tasks",
@@ -12140,7 +12205,7 @@ py_test(
     name = "test_snapshot_recovery",
     srcs = ["test_snapshot_recovery.py"],
     args = ["tests/test_snapshot_recovery.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12163,6 +12228,8 @@ py_test(
         "//src:api.worker",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.dispatch",
+        "//src:core.batch.specs",
         "//src:core.payloads",
         "//src:core.payloads.objects",
         "//src:tasks",
@@ -12177,7 +12244,7 @@ py_test(
     name = "test_snapshot_writes",
     srcs = ["test_snapshot_writes.py"],
     args = ["tests/test_snapshot_writes.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12198,6 +12265,8 @@ py_test(
         "//src:api.worker",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.dispatch",
+        "//src:core.batch.specs",
         "//src:core.payloads",
         "//src:core.payloads.objects",
         "//src:tasks",
@@ -12212,7 +12281,7 @@ py_test(
     name = "test_source_listing_equivalence",
     srcs = ["test_source_listing_equivalence.py"],
     args = ["tests/test_source_listing_equivalence.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12245,7 +12314,7 @@ py_test(
     name = "test_source_observations",
     srcs = ["test_source_observations.py"],
     args = ["tests/test_source_observations.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12280,7 +12349,7 @@ py_test(
     srcs = ["test_source_selection_owner.py"],
     args = ["tests/test_source_selection_owner.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -12306,7 +12375,7 @@ py_test(
     name = "test_spend_cap",
     srcs = ["test_spend_cap.py"],
     args = ["tests/test_spend_cap.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12329,6 +12398,7 @@ py_test(
         "//src:api.model_choice",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:core.fallback",
         "//src:core.pricing",
         "//src:tasks",
@@ -12345,7 +12415,7 @@ py_test(
     name = "test_spend_reservations",
     srcs = ["test_spend_reservations.py"],
     args = ["tests/test_spend_reservations.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12367,6 +12437,7 @@ py_test(
         "//src:api.model_calls",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:core.batch.transport",
         "//src:tasks",
         "//src:tasks.batches",
@@ -12381,7 +12452,7 @@ py_test(
     name = "test_spend_stats_single_pass",
     srcs = ["test_spend_stats_single_pass.py"],
     args = ["tests/test_spend_stats_single_pass.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12411,7 +12482,7 @@ py_test(
     name = "test_ssrf_base_url",
     srcs = ["test_ssrf_base_url.py"],
     args = ["tests/test_ssrf_base_url.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12433,7 +12504,7 @@ py_test(
     name = "test_stale_cache",
     srcs = ["test_stale_cache.py"],
     args = ["tests/test_stale_cache.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12455,7 +12526,7 @@ py_test(
     name = "test_stale_prepared_plan",
     srcs = ["test_stale_prepared_plan.py"],
     args = ["tests/test_stale_prepared_plan.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12485,7 +12556,7 @@ py_test(
     name = "test_starter_catalog",
     srcs = ["test_starter_catalog.py"],
     args = ["tests/test_starter_catalog.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12515,7 +12586,7 @@ py_test(
     name = "test_startup_schema",
     srcs = ["test_startup_schema.py"],
     args = ["tests/test_startup_schema.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12538,7 +12609,7 @@ py_test(
     name = "test_static_fetch",
     srcs = ["test_static_fetch.py"],
     args = ["tests/test_static_fetch.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12570,7 +12641,7 @@ py_test(
     name = "test_storage_tuning",
     srcs = ["test_storage_tuning.py"],
     args = ["tests/test_storage_tuning.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12592,7 +12663,7 @@ py_test(
     name = "test_structured_batch_spec",
     srcs = ["test_structured_batch_spec.py"],
     args = ["tests/test_structured_batch_spec.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12605,6 +12676,7 @@ py_test(
         ":pytest_main",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "@py_deps//pydantic",
         "@py_deps//pytest",
         "@py_deps//pytest_asyncio",
@@ -12615,7 +12687,7 @@ py_test(
     name = "test_suggest_output_room",
     srcs = ["test_suggest_output_room.py"],
     args = ["tests/test_suggest_output_room.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12645,7 +12717,7 @@ py_test(
     name = "test_superseded_fills",
     srcs = ["test_superseded_fills.py"],
     args = ["tests/test_superseded_fills.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12670,7 +12742,7 @@ py_test(
     name = "test_task_model_keys",
     srcs = ["test_task_model_keys.py"],
     args = ["tests/test_task_model_keys.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12703,7 +12775,7 @@ py_test(
     name = "test_task_models",
     srcs = ["test_task_models.py"],
     args = ["tests/test_task_models.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12736,7 +12808,7 @@ py_test(
     srcs = ["test_task_writes_owned.py"],
     args = ["tests/test_task_writes_owned.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -12758,7 +12830,7 @@ py_test(
     name = "test_taste",
     srcs = ["test_taste.py"],
     args = ["tests/test_taste.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12783,7 +12855,7 @@ py_test(
     name = "test_tech_scope",
     srcs = ["test_tech_scope.py"],
     args = ["tests/test_tech_scope.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12808,7 +12880,7 @@ py_test(
     name = "test_telemetry",
     srcs = ["test_telemetry.py"],
     args = ["tests/test_telemetry.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12843,7 +12915,7 @@ py_test(
     name = "test_telemetry_otel",
     srcs = ["test_telemetry_otel.py"],
     args = ["tests/test_telemetry_otel.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12873,7 +12945,7 @@ py_test(
     name = "test_text_process",
     srcs = ["test_text_process.py"],
     args = ["tests/test_text_process.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12897,7 +12969,7 @@ py_test(
     name = "test_three_populations",
     srcs = ["test_three_populations.py"],
     args = ["tests/test_three_populations.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12926,7 +12998,7 @@ py_test(
     name = "test_title_screen_report",
     srcs = ["test_title_screen_report.py"],
     args = ["tests/test_title_screen_report.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12952,7 +13024,7 @@ py_test(
     name = "test_tracked_files",
     srcs = ["test_tracked_files.py"],
     args = ["tests/test_tracked_files.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12973,7 +13045,7 @@ py_test(
     name = "test_unhandled_error_shape",
     srcs = ["test_unhandled_error_shape.py"],
     args = ["tests/test_unhandled_error_shape.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -12997,7 +13069,7 @@ py_test(
     name = "test_update_check",
     srcs = ["test_update_check.py"],
     args = ["tests/test_update_check.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13025,7 +13097,7 @@ py_test(
     name = "test_update_contracts",
     srcs = ["test_update_contracts.py"],
     args = ["tests/test_update_contracts.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13053,7 +13125,7 @@ py_test(
     args = ["tests/test_user_job_working_set.py"],
     data = [
         "//:migrations",
-        "//:pyproject.toml",
+        "//:pytest.toml",
     ],
     imports = [".."],
     main_module = "tests.pytest_main",
@@ -13084,7 +13156,7 @@ py_test(
     srcs = ["test_user_settings_owner.py"],
     args = ["tests/test_user_settings_owner.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -13113,7 +13185,7 @@ py_test(
     name = "test_verdict_cache_batch",
     srcs = ["test_verdict_cache_batch.py"],
     args = ["tests/test_verdict_cache_batch.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13148,7 +13220,7 @@ py_test(
     name = "test_verdict_equivalence",
     srcs = ["test_verdict_equivalence.py"],
     args = ["tests/test_verdict_equivalence.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13178,7 +13250,7 @@ py_test(
     name = "test_verdicts_on_foreign_text",
     srcs = ["test_verdicts_on_foreign_text.py"],
     args = ["tests/test_verdicts_on_foreign_text.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13211,7 +13283,7 @@ py_test(
     srcs = ["test_verdicts_view.py"],
     args = ["tests/test_verdicts_view.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//src:py_files",
     ],
     imports = [".."],
@@ -13239,7 +13311,7 @@ py_test(
     name = "test_verification_candidates",
     srcs = ["test_verification_candidates.py"],
     args = ["tests/test_verification_candidates.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13273,7 +13345,7 @@ py_test(
     name = "test_verification_cost_allocation",
     srcs = ["test_verification_cost_allocation.py"],
     args = ["tests/test_verification_cost_allocation.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13291,6 +13363,7 @@ py_test(
         "//src:api.db",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:tasks",
         "//src:tasks.verification",
         "//src:tasks.verification.new_postings",
@@ -13304,7 +13377,7 @@ py_test(
     name = "test_verify_board_questions",
     srcs = ["test_verify_board_questions.py"],
     args = ["tests/test_verify_board_questions.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13336,7 +13409,7 @@ py_test(
     name = "test_verify_collection_chunks",
     srcs = ["test_verify_collection_chunks.py"],
     args = ["tests/test_verify_collection_chunks.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13373,7 +13446,7 @@ py_test(
     name = "test_verify_new_order",
     srcs = ["test_verify_new_order.py"],
     args = ["tests/test_verify_new_order.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13403,7 +13476,7 @@ py_test(
     args = ["tests/test_versioning.py"],
     data = [
         "//:docs",
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//extension:package.json",
     ],
     imports = [".."],
@@ -13430,7 +13503,7 @@ py_test(
     name = "test_workday_locations",
     srcs = ["test_workday_locations.py"],
     args = ["tests/test_workday_locations.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13454,7 +13527,7 @@ py_test(
     name = "test_worker_batches",
     srcs = ["test_worker_batches.py"],
     args = ["tests/test_worker_batches.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13473,6 +13546,8 @@ py_test(
         "//src:api.worker",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.progress",
+        "//src:core.batch.specs",
         "//src:core.fetching",
         "//src:core.fetching.ats",
         "//src:core.fetching.ats.common",
@@ -13492,7 +13567,7 @@ py_test(
     name = "test_worker_board",
     srcs = ["test_worker_board.py"],
     args = ["tests/test_worker_board.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13523,7 +13598,7 @@ py_test(
     name = "test_worker_capabilities",
     srcs = ["test_worker_capabilities.py"],
     args = ["tests/test_worker_capabilities.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13554,7 +13629,7 @@ py_test(
     name = "test_worker_claim_selection",
     srcs = ["test_worker_claim_selection.py"],
     args = ["tests/test_worker_claim_selection.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13581,7 +13656,7 @@ py_test(
     name = "test_worker_claim_writes",
     srcs = ["test_worker_claim_writes.py"],
     args = ["tests/test_worker_claim_writes.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13609,7 +13684,7 @@ py_test(
     name = "test_worker_dispatch",
     srcs = ["test_worker_dispatch.py"],
     args = ["tests/test_worker_dispatch.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13652,7 +13727,7 @@ py_test(
     name = "test_worker_entrypoint",
     srcs = ["test_worker_entrypoint.py"],
     args = ["tests/test_worker_entrypoint.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13674,7 +13749,7 @@ py_test(
     name = "test_worker_kind_filters",
     srcs = ["test_worker_kind_filters.py"],
     args = ["tests/test_worker_kind_filters.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13696,7 +13771,7 @@ py_test(
     name = "test_worker_liveness",
     srcs = ["test_worker_liveness.py"],
     args = ["tests/test_worker_liveness.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13723,7 +13798,7 @@ py_test(
     name = "test_worker_loop_lifetime",
     srcs = ["test_worker_loop_lifetime.py"],
     args = ["tests/test_worker_loop_lifetime.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13745,7 +13820,7 @@ py_test(
     name = "test_worker_slots",
     srcs = ["test_worker_slots.py"],
     args = ["tests/test_worker_slots.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13773,7 +13848,7 @@ py_test(
     name = "test_worker_transient",
     srcs = ["test_worker_transient.py"],
     args = ["tests/test_worker_transient.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13796,7 +13871,7 @@ py_test(
     name = "test_worker_verdict_freshness",
     srcs = ["test_worker_verdict_freshness.py"],
     args = ["tests/test_worker_verdict_freshness.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [
@@ -13817,6 +13892,7 @@ py_test(
         "//src:api.worker",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.specs",
         "//src:core.page_fetches",
         "//src:core.store",
         "//src:tasks",
@@ -13832,7 +13908,7 @@ py_test(
     srcs = ["test_workflow_pins.py"],
     args = ["tests/test_workflow_pins.py"],
     data = [
-        "//:pyproject.toml",
+        "//:pytest.toml",
         "//:workflows",
     ],
     imports = [".."],
@@ -13854,7 +13930,7 @@ py_test(
     name = "test_working_set_eligibility",
     srcs = ["test_working_set_eligibility.py"],
     args = ["tests/test_working_set_eligibility.py"],
-    data = ["//:pyproject.toml"],
+    data = ["//:pytest.toml"],
     imports = [".."],
     main_module = "tests.pytest_main",
     tags = [

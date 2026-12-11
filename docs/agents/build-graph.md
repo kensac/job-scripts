@@ -158,16 +158,14 @@ bazel query 'rdeps(tests(//...), set(//src:api/auth.py //tests:test_accounts_tok
 
 pytest loads `tests/conftest.py` for every test, so every test depends on
 what conftest imports, and a change to any of that selects every Python
-test. On 2026-12-11 conftest reached 94 of the 574 modules under `src/`:
-`api.schema` and every migration (it runs them), the setting registry and
-`api.orm` it seeds from, and the modules its autouse fixtures patch
-(`core.payloads.objects`, `core.fetching.scrape`,
-`api.worker_lifecycle.capabilities`). Every test also reads
-`//:pyproject.toml`, pytest's configuration, so editing it selects
-everything. A migration reaching every test that uses the database is a real
-dependency; the patched modules and `pyproject.toml` are not, and moving the
-fixtures beside the tests that need them and pytest's configuration into a
-file of its own would take them out.
+test. On 2026-12-11 conftest reached 60 of the 575 modules under `src/`,
+counting the packages above each one: `api.schema` and every migration (it
+runs them), and the setting registry, `api.orm` and the pool the schema
+seeds through. A migration reaching every test that uses the database is a
+real dependency. The modules conftest's guards stub are named by string
+(`tests/module_guards.py`), so they are not in every test's inputs, and
+every test reads `//:pytest.toml`, not `pyproject.toml`, so a dependency
+bump selects only the tests that import the bumped package.
 
 The next widest edge is a package initializer that holds code. Importing any
 module of `api.ai` runs `api/ai/__init__.py`, the model call itself, which

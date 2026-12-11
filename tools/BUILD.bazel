@@ -86,6 +86,8 @@ py_library(
         "//src:api.apply.drafting",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.dispatch",
+        "//src:core.batch.specs",
         "//src:core.pricing",
         "//src:core.shapes",
     ],
@@ -99,6 +101,8 @@ py_library(
         ":evaluation.experiments",
         "//src:core",
         "//src:core.batch",
+        "//src:core.batch.dispatch",
+        "//src:core.batch.specs",
         "//src:core.pricing",
     ],
 )

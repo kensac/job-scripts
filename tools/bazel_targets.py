@@ -405,7 +405,7 @@ def render(modules: dict[str, Module]) -> dict[str, str]:
             key=label_order,
         )
         rel = module.path.relative_to(ROOT / "tests").as_posix()
-        data: list[str] = sorted({"//:pyproject.toml", *TEST_DATA.get(key, ())})
+        data: list[str] = sorted({"//:pytest.toml", *TEST_DATA.get(key, ())})
         tags: list[str] = sorted(
             {*TEST_TAGS, *(["corpus"] if "pytest.mark.corpus" in module.path.read_text() else [])}
         )
