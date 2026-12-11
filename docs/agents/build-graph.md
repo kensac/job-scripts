@@ -158,7 +158,7 @@ bazel query 'rdeps(tests(//...), set(//src:api/auth.py //tests:test_accounts_tok
 
 pytest loads `tests/conftest.py` for every test, so every test depends on
 what conftest imports, and a change to any of that selects every Python
-test. On 2026-12-11 conftest reached 60 of the 575 modules under `src/`,
+test. On 2026-12-11 conftest reached 60 of the 576 modules under `src/`,
 counting the packages above each one: `api.schema` and every migration (it
 runs them), and the setting registry, `api.orm` and the pool the schema
 seeds through. A migration reaching every test that uses the database is a
@@ -167,11 +167,11 @@ real dependency. The modules conftest's guards stub are named by string
 every test reads `//:pytest.toml`, not `pyproject.toml`, so a dependency
 bump selects only the tests that import the bumped package.
 
-The next widest edge is a package initializer that holds code. Importing any
-module of `api.ai` runs `api/ai/__init__.py`, the model call itself, which
-reaches 71 modules. `tests.factories` imports `api.ai.batch_results`, so
-the 240 tests that reach the factories reach the model call, and 312 of 460
-reach it one way or another.
+The next widest edge is `tests.factories`, which 240 tests use. It imports
+`api.ai.batch_results` for one factory, and that module imports the task
+queue and the budget, so every test that makes a user or a job reaches 71
+modules under `src/`. Factories split by what they make would let a test
+depend only on the records it creates.
 
 ## Things that do not fit, measured
 
