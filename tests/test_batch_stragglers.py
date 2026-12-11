@@ -18,8 +18,9 @@ import pytest
 
 from api import db, worker
 from api.config_keys.health import BATCH_STRAGGLER_HOURS
-from core import batch
-from core.batch import BatchProgress
+from core.batch import dispatch
+from core.batch.progress import BatchProgress
+from core.batch.specs import BatchResult
 from tasks import batches as tasks_batches
 from tasks import runtime
 from tasks.runtime import batching
@@ -74,9 +75,11 @@ def _status(task_id: int) -> str:
 @pytest.mark.asyncio
 async def test_collect_finished_batches_takes_terminal_and_reports_the_rest(monkeypatch):
     monkeypatch.setattr(
-        batch, "_client", lambda: _FakeClient({"a": "completed", "b": "in_progress", "c": "boom"})
+        dispatch,
+        "_client",
+        lambda: _FakeClient({"a": "completed", "b": "in_progress", "c": "boom"}),
     )
-    results, unfinished = await batch.collect_finished_batches(["a", "b", "c"])
+    results, unfinished = await dispatch.collect_finished_batches(["a", "b", "c"])
     assert results[0].text == "ok" and results[0].batch_id == "a"
     # Unreadable counts as unfinished: a provider blip delays, never drops.
     assert unfinished == ["b", "c"]
@@ -87,16 +90,16 @@ async def test_collect_pending_rewrites_payload_to_what_is_still_running(monkeyp
     tid = make_task("run_filter", {"batch_ids": ["a", "b"]}, status="running")
 
     async def fake(ids, on_event=None):
-        return [batch.BatchResult("u1", batch_id="a")], ["b"]
+        return [BatchResult("u1", batch_id="a")], ["b"]
 
-    monkeypatch.setattr("core.batch.collect_finished_batches", fake)
+    monkeypatch.setattr("core.batch.dispatch.collect_finished_batches", fake)
     assert [r.custom_id for r in await runtime.collect_pending(tid, None)] == ["u1"]
     assert runtime.pending_batch_ids(tid) == ["b"]
 
     async def all_done(ids, on_event=None):
         return [], []
 
-    monkeypatch.setattr("core.batch.collect_finished_batches", all_done)
+    monkeypatch.setattr("core.batch.dispatch.collect_finished_batches", all_done)
     await runtime.collect_pending(tid, None)
     assert runtime.pending_batch_ids(tid) == []
 
@@ -128,7 +131,7 @@ async def test_poll_resumes_on_stragglers_only_past_the_configured_hours(monkeyp
             "b": BatchProgress(status="in_progress", total=1),
         }
 
-    monkeypatch.setattr("core.batch.batch_progress", progress)
+    monkeypatch.setattr("core.batch.dispatch.batch_progress", progress)
     poll = make_task("poll_batches", {}, status="running")
 
     # The straggler is younger than the threshold (default 4h): keep waiting.
@@ -147,7 +150,7 @@ async def test_poll_resumes_on_stragglers_only_past_the_configured_hours(monkeyp
 
     # Nothing finished at all: age alone resumes nothing before the window.
     monkeypatch.setattr(
-        "core.batch.batch_progress",
+        "core.batch.dispatch.batch_progress",
         lambda ids: progress_none(),
     )
     none_done = make_task("run_filter", {"batch_ids": ["b"]}, status="awaiting_batch")
@@ -172,7 +175,7 @@ async def test_past_the_window_a_task_resumes_only_to_collect_something(monkeypa
             "b": BatchProgress(status="in_progress", total=1),
         }
 
-    monkeypatch.setattr("core.batch.batch_progress", progress)
+    monkeypatch.setattr("core.batch.dispatch.batch_progress", progress)
     poll = make_task("poll_batches", {}, status="running")
     _ai_batch("a", "completed", 30)
     _ai_batch("b", "in_progress", 30)
@@ -206,7 +209,7 @@ async def test_a_batch_row_nothing_will_collect_expires_after_the_window(monkeyp
     async def progress(ids):
         return {}
 
-    monkeypatch.setattr("core.batch.batch_progress", progress)
+    monkeypatch.setattr("core.batch.dispatch.batch_progress", progress)
     poll = make_task("poll_batches", {}, status="running")
     dead = make_task("run_filter", {"batch_ids": ["orphan"]}, status="failed")
     live = make_task("run_filter", {"batch_ids": ["parked"]}, status="awaiting_batch")
@@ -231,8 +234,10 @@ async def test_a_batch_row_nothing_will_collect_expires_after_the_window(monkeyp
 
 @pytest.mark.asyncio
 async def test_same_custom_id_in_distinct_provider_batches_preserves_both_calls(monkeypatch):
-    monkeypatch.setattr(batch, "_client", lambda: _FakeClient({"a": "completed", "b": "completed"}))
-    results, unfinished = await batch.collect_finished_batches(["a", "b"])
+    monkeypatch.setattr(
+        dispatch, "_client", lambda: _FakeClient({"a": "completed", "b": "completed"})
+    )
+    results, unfinished = await dispatch.collect_finished_batches(["a", "b"])
     assert unfinished == []
     assert [(r.batch_id, r.custom_id) for r in results] == [("a", "u1"), ("b", "u1")]
 
@@ -246,7 +251,7 @@ async def test_a_gemini_batch_is_judged_by_its_own_48_hour_window(monkeypatch):
     async def progress(ids):
         return {bid: BatchProgress(status="in_progress", total=1) for bid in ids}
 
-    monkeypatch.setattr("core.batch.batch_progress", progress)
+    monkeypatch.setattr("core.batch.dispatch.batch_progress", progress)
     poll = make_task("poll_batches", {}, status="running")
     dead = make_task("run_filter", {"batch_ids": []}, status="failed")
     for bid, hours in (("batches/day-old", 30), ("batches/two-days-old", 50)):

@@ -22,7 +22,7 @@ from api import budget, db
 from api.ai import batch_results
 from api.model_calls import Payer
 from core.answers import FilterDecision
-from core.batch import BatchResult, structured_response_spec
+from core.batch.specs import BatchResult, structured_response_spec
 from tasks.filtering import execution as filter_execution
 from tasks.runtime import batching
 from tests.database_reset import reset_to_empty

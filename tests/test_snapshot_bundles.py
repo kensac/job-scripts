@@ -7,7 +7,7 @@ import pytest
 
 from api import db
 from api.ai import batch_results, request_snapshots
-from core.batch import BatchResult, BatchSpec
+from core.batch.specs import BatchResult, BatchSpec
 from core.payloads.objects import PayloadRef, PayloadStore, PayloadUnavailable, encode_payload
 from tasks.runtime import payload_recovery
 from tests.factories import f as f

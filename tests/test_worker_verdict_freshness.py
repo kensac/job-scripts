@@ -7,9 +7,8 @@ import pytest
 from api import db
 from api.ai import batch_results
 from api.worker import AwaitingBatch
-from core import batch as core_batch
 from core import page_fetches
-from core.batch import BatchSpec
+from core.batch.specs import BatchResult, BatchSpec
 from core.store import add_ai_result
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
@@ -221,7 +220,7 @@ async def test_verify_new_defers_to_a_verdict_settled_after_it_submitted(monkeyp
         # Both checks were missing at submission, so both were asked for.
         assert all(s.context["needs_closed"] and s.context["needs_clearance"] for s in specs)
         return {
-            s.custom_id: core_batch.BatchResult(
+            s.custom_id: BatchResult(
                 s.custom_id,
                 text=(
                     '{"is_closed": true, "closed_reason": "batch says closed", '
@@ -233,8 +232,10 @@ async def test_verify_new_defers_to_a_verdict_settled_after_it_submitted(monkeyp
         }
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.dispatch.submit_batches", submit_ids)
+    monkeypatch.setattr(
+        "core.batch.dispatch.collect_finished_batches", finished(collect_from(fake_batch))
+    )
 
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
 
@@ -278,7 +279,7 @@ async def test_verify_new_with_no_holes_to_fill_submits_nothing(monkeypatch, f):
         raise AssertionError("nothing was missing, so nothing should be submitted")
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    monkeypatch.setattr("core.batch.submit_batches", refuse)
+    monkeypatch.setattr("core.batch.dispatch.submit_batches", refuse)
     source = f.make_source("complete-src")
     uid = f.make_user()
     f.subscribe(uid, source)
@@ -313,7 +314,7 @@ async def test_verify_new_writes_no_verdict_for_a_line_it_could_not_read(monkeyp
 
     async def fake_batch(specs, model, effort, max_out, on_event=None):
         return {
-            s.custom_id: core_batch.BatchResult(
+            s.custom_id: BatchResult(
                 s.custom_id,
                 error="provider refused the request" if s.custom_id == broken else None,
                 text=None if s.custom_id == broken else "the model apologised instead",
@@ -323,8 +324,10 @@ async def test_verify_new_writes_no_verdict_for_a_line_it_could_not_read(monkeyp
         }
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.dispatch.submit_batches", submit_ids)
+    monkeypatch.setattr(
+        "core.batch.dispatch.collect_finished_batches", finished(collect_from(fake_batch))
+    )
 
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
     await run_batched_through_claims(

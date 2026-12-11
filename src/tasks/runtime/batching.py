@@ -22,15 +22,11 @@ from api.ai.batch_results import snapshot_specs as snapshot_specs
 from api.budget import reservations
 from api.model_calls import FLEET, Payer
 from api.task_config import configured_model, configured_shape
-from core import batch, providers, routing
-from core.batch import (
-    BATCH_CHARS_PER_TOKEN,
-    BatchEventCounts,
-    BatchEventHook,
-    BatchResult,
-    BatchSpec,
-    completion_window_seconds,
-)
+from core import providers, routing
+from core.batch import dispatch
+from core.batch.dispatch import completion_window_seconds
+from core.batch.specs import BATCH_CHARS_PER_TOKEN, BatchResult, BatchSpec
+from core.batch.transport import BatchEventCounts, BatchEventHook
 from core.fallback import OUTPUT_RESERVED, ProviderExhausted, exhaustion_reason
 from core.payloads.objects import BundleCache
 from core.pricing import estimate_cost_usd
@@ -358,7 +354,7 @@ async def _submit(
     tried = {model}
     while True:
         try:
-            accepted = await batch.submit_batches(
+            accepted = await dispatch.submit_batches(
                 specs, model, effort, max_output_tokens, on_event=_reserving(hook, model, shape)
             )
             refused, unsent = None, []
@@ -511,7 +507,7 @@ async def collect_pending(task_id: int, hook: BatchEventHook) -> list[BatchResul
     existing = pending_batch_ids(task_id)
     if existing:
         metadata = _batch_metadata(task_id, existing)
-        results, unfinished = await batch.collect_finished_batches(existing, hook)
+        results, unfinished = await dispatch.collect_finished_batches(existing, hook)
         for result in results:
             result.model = (
                 metadata.get(result.batch_id, {}).get("model") if result.batch_id else None

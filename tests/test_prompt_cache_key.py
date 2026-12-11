@@ -3,7 +3,7 @@ same prompt cache, so the shared prefix is served at the cached rate."""
 
 from __future__ import annotations
 
-from core.batch import BatchSpec, _build_line, prompt_cache_key
+from core.batch.specs import BatchSpec, _build_line, prompt_cache_key
 
 
 def test_requests_sharing_instructions_share_a_cache_key():

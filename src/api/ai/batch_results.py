@@ -21,7 +21,7 @@ from typing import Any
 from api import db, model_calls, queue
 from api.ai import request_snapshots
 from api.budget import reservations
-from core.batch import BatchResult, BatchSpec
+from core.batch.specs import BatchResult, BatchSpec
 from core.payloads.objects import (
     MAX_CONNECTIONS,
     BundleCache,

@@ -13,7 +13,8 @@ from api.health.evidence import (
     MIN_SAMPLES,
     _pct,
 )
-from core import batch, page_fetches
+from core import page_fetches
+from core.batch import dispatch
 from core.checks import POSTING_CHECK_NAMES
 
 logger = logging.getLogger(__name__)
@@ -448,7 +449,7 @@ def _parked_batches() -> list[dict[str, Any]]:
     # that property for a while and verify_new now has it too.
     #
     # The threshold is the completion window of the vendor holding each of the
-    # task's batches (core.batch.completion_window_seconds), the longest of
+    # task's batches (core.batch.dispatch.completion_window_seconds), the longest of
     # them when it waits on several, rather than a picked number of hours.
     # Inside it, waiting is what a batch is supposed to do; past it, the vendor
     # has broken its own promise AND poll_batches has failed to give up on it,
@@ -464,8 +465,8 @@ def _parked_batches() -> list[dict[str, Any]]:
     ):
         ids = list(r["ids"] or [])
         window = max(
-            (batch.completion_window_seconds(b) for b in ids),
-            default=batch.completion_window_seconds(),
+            (dispatch.completion_window_seconds(b) for b in ids),
+            default=dispatch.completion_window_seconds(),
         )
         secs = float(r["secs"] or 0)
         if secs <= window:
@@ -594,7 +595,7 @@ def _detect_sources() -> list[dict[str, Any]]:
     to re-observe it. That is the exact failure the loop was added for on
     2026-09-04, and it never covered these.
     """
-    window = batch.completion_window_seconds()
+    window = dispatch.completion_window_seconds()
     resolvers = _bypassed_resolvers()
     return [
         *resolvers,

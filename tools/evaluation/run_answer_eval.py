@@ -147,7 +147,7 @@ def _cases(args: argparse.Namespace) -> int:
 
 def _bound(model: str, texts: list[str], max_output_tokens: int) -> float | None:
     from core import pricing
-    from core.batch import BATCH_CHARS_PER_TOKEN
+    from core.batch.specs import BATCH_CHARS_PER_TOKEN
 
     total = 0.0
     for text in texts:
@@ -181,7 +181,8 @@ async def _run(args: argparse.Namespace) -> int:
     from tools.evaluation import experiments
 
     from api.apply import drafting
-    from core.batch import run_responses_batch, structured_response_spec
+    from core.batch.dispatch import run_responses_batch
+    from core.batch.specs import structured_response_spec
     from core.shapes import APPLICATION_TASK
 
     meta = json.loads((args.cases / "meta.json").read_text())
@@ -277,7 +278,8 @@ async def _judge(args: argparse.Namespace) -> int:
     from tools.evaluation import answer_eval, experiments
 
     from api.apply import drafting
-    from core.batch import run_responses_batch, structured_response_spec
+    from core.batch.dispatch import run_responses_batch
+    from core.batch.specs import structured_response_spec
 
     model, effort = args.judge
     if why := experiments.arm_refusal(model, effort):

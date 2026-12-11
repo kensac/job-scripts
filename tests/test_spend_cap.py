@@ -14,7 +14,7 @@ import pytest
 from api import ai, budget, db, model_choice
 from api.ai import batch_results, verdicts
 from api.model_calls import Payer
-from core.batch import BatchResult, BatchSpec
+from core.batch.specs import BatchResult, BatchSpec
 from core.fallback import MANAGED_BOARD_PURPOSE, custom_filter_shape
 from core.pricing import estimate_cost_usd
 from tasks.runtime import batch_event_hook, batching
@@ -188,7 +188,7 @@ class TestEveryPaidRequestMeetsTheCap:
         async def never(*_args, **_kwargs):
             raise AssertionError("submitted past the cap")
 
-        monkeypatch.setattr("core.batch.submit_batches", never)
+        monkeypatch.setattr("core.batch.dispatch.submit_batches", never)
         task_id = db.query_one(
             "INSERT INTO tasks (kind, payload, status) VALUES ('run_filter_batch_chunk', "
             "'{}'::jsonb, 'running') RETURNING id"

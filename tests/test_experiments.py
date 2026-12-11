@@ -15,7 +15,7 @@ from tools.evaluation import run_experiment as cli
 
 from core import answers, search_presets
 from core.answers import VERIFY_INPUT_CHARS
-from core.batch import BatchResult
+from core.batch.specs import BatchResult
 from core.derivations.compensation import COMP_INPUT_CHARS
 from core.filters import build_custom_decision_instructions
 from tasks import verify as task_verify
@@ -251,7 +251,7 @@ def test_the_agent_cli_sends_nothing_without_submit_and_scores_runs_side_by_side
             for s in specs
         }
 
-    monkeypatch.setattr("core.batch.run_responses_batch", fake_batch)
+    monkeypatch.setattr("core.batch.dispatch.run_responses_batch", fake_batch)
     common = ["run", "--step", "verify", "--arm", "gpt-6-luna@low", "--sample", "3"]
     common += ["--seed", "s1"]
 

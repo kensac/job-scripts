@@ -25,7 +25,7 @@ from api.ai import batch_results
 from api.config import CONFIG_KEYS
 from api.queue import enqueue
 from api.task_admission import ACTIVE_STATUSES
-from core.batch import BatchResult, BatchSpec
+from core.batch.specs import BatchResult, BatchSpec
 from core.routing import TaskShape
 from tasks import rescrape
 from tasks.runtime import (

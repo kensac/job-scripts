@@ -23,7 +23,7 @@ from api.model_calls import Payer
 from api.verdict_equivalence import answering_models
 from core import providers, routing
 from core.answers import FilterDecision, FilterResult
-from core.batch import structured_response_spec
+from core.batch.specs import structured_response_spec
 from core.fallback import (
     FILTER_MAX_OUTPUT_TOKENS,
     FILTER_PURPOSE,

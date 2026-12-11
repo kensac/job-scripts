@@ -22,7 +22,7 @@ from api.model_calls import PaidParseError, usage_counts
 from api.model_choice import AIConfig
 from api.ssrf import safe_async_client
 from core import pricing, providers
-from core.batch import cached_prompt, prompt_cache_key
+from core.batch.specs import cached_prompt, prompt_cache_key
 from core.fallback import exhaustion_reason
 from core.providers.spec import Model, StructuredOutput
 

@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from core import batch
+from core.batch.specs import structured_response_spec
 
 
 class ExampleAnswer(BaseModel):
@@ -8,7 +8,7 @@ class ExampleAnswer(BaseModel):
 
 
 def test_structured_response_spec_derives_its_schema_and_name_together():
-    spec = batch.structured_response_spec(
+    spec = structured_response_spec(
         "request-1",
         "judge this",
         "the input",

@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 
 from api import db, fetching, worker
-from core import batch as core_batch
 from core import page_fetches
-from core.batch import BatchProgress
+from core.batch.progress import BatchProgress
+from core.batch.specs import BatchResult
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED
 from core.store import add_ai_result
@@ -40,7 +40,7 @@ async def test_reverify_jobs_skips_urls_with_fresh_closed_verdicts(monkeypatch):
     async def fake_batch(specs, model, effort, max_out, on_event=None):
         check_calls.extend(s.custom_id for s in specs)
         return {
-            s.custom_id: core_batch.BatchResult(
+            s.custom_id: BatchResult(
                 s.custom_id,
                 text='{"is_closed": false, "reason": "still accepting"}',
                 usage={"input_tokens": 10, "output_tokens": 2, "total_tokens": 12},
@@ -49,8 +49,10 @@ async def test_reverify_jobs_skips_urls_with_fresh_closed_verdicts(monkeypatch):
         }
 
     monkeypatch.setattr(fetching, "fetch_page", fake_fetch_page)
-    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.dispatch.submit_batches", submit_ids)
+    monkeypatch.setattr(
+        "core.batch.dispatch.collect_finished_batches", finished(collect_from(fake_batch))
+    )
 
     fresh_urls = ["https://x.example.com/fresh-1", "https://x.example.com/fresh-2"]
     stale_urls = ["https://x.example.com/stale-1", "https://x.example.com/stale-2"]
@@ -96,7 +98,7 @@ async def test_verify_new_records_both_verdicts(monkeypatch):
     async def fake_batch(specs, model, effort, max_out, on_event=None):
         assert effort == "low"
         return {
-            s.custom_id: core_batch.BatchResult(
+            s.custom_id: BatchResult(
                 s.custom_id,
                 text=(
                     '{"is_closed": false, "closed_reason": "still accepting", '
@@ -110,8 +112,10 @@ async def test_verify_new_records_both_verdicts(monkeypatch):
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
 
-    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.dispatch.submit_batches", submit_ids)
+    monkeypatch.setattr(
+        "core.batch.dispatch.collect_finished_batches", finished(collect_from(fake_batch))
+    )
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
     await run_batched_through_claims(
         tid, lambda: tasks_verify.handle_verify_new(tid, {"cycle": "t"})
@@ -141,7 +145,7 @@ async def test_batched_verdicts_record_their_reason(monkeypatch):
 
     async def fake_batch(specs, model, effort, max_out, on_event=None):
         return {
-            s.custom_id: core_batch.BatchResult(
+            s.custom_id: BatchResult(
                 s.custom_id,
                 text=(
                     '{"is_closed": true, "closed_reason": "position filled", '
@@ -154,8 +158,10 @@ async def test_batched_verdicts_record_their_reason(monkeypatch):
         }
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.dispatch.submit_batches", submit_ids)
+    monkeypatch.setattr(
+        "core.batch.dispatch.collect_finished_batches", finished(collect_from(fake_batch))
+    )
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
     await run_batched_through_claims(
         tid, lambda: tasks_verify.handle_verify_new(tid, {"cycle": "t"})
@@ -178,7 +184,7 @@ async def test_reverify_records_batch_verdicts_and_reattaches(monkeypatch):
 
     async def fake_collect(batch_ids, on_event=None):
         return [
-            core_batch.BatchResult(
+            BatchResult(
                 "https://rv.example.com/1",
                 text=(
                     '{"is_closed": true, "closed_reason": "position filled", '
@@ -193,8 +199,8 @@ async def test_reverify_records_batch_verdicts_and_reattaches(monkeypatch):
         return "job content here", False
 
     monkeypatch.setattr(fetching, "fetch_page", fake_fetch_page)
-    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(fake_collect))
+    monkeypatch.setattr("core.batch.dispatch.submit_batches", submit_ids)
+    monkeypatch.setattr("core.batch.dispatch.collect_finished_batches", finished(fake_collect))
 
     rows = [{"url": "https://rv.example.com/1", "company": "Acme", "title": "SWE"}]
     task_id = tasks_runtime.enqueue("reverify_chunk", {"parent_id": 1})
@@ -229,7 +235,7 @@ async def test_full_sweep_rechecks_even_fresh_verdicts(monkeypatch):
     async def fake_batch(specs, model, effort, max_out, on_event=None):
         checked.extend(s.custom_id for s in specs)
         return {
-            s.custom_id: core_batch.BatchResult(
+            s.custom_id: BatchResult(
                 s.custom_id,
                 text='{"is_closed": false, "reason": "still accepting"}',
                 usage={"input_tokens": 5, "output_tokens": 1, "total_tokens": 6},
@@ -242,8 +248,10 @@ async def test_full_sweep_rechecks_even_fresh_verdicts(monkeypatch):
 
     monkeypatch.setattr(fetching, "fetch_page", fake_fetch)
     monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
-    monkeypatch.setattr("core.batch.submit_batches", submit_ids)
-    monkeypatch.setattr("core.batch.collect_finished_batches", finished(collect_from(fake_batch)))
+    monkeypatch.setattr("core.batch.dispatch.submit_batches", submit_ids)
+    monkeypatch.setattr(
+        "core.batch.dispatch.collect_finished_batches", finished(collect_from(fake_batch))
+    )
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
 
     url = "https://fs.test/1"
@@ -279,7 +287,7 @@ async def test_polling_records_the_status_it_already_fetched(monkeypatch, f):
     async def fake_progress(ids):
         return {"batch_live": BatchProgress("in_progress", total=501, completed=446)}
 
-    monkeypatch.setattr("core.batch.batch_progress", fake_progress)
+    monkeypatch.setattr("core.batch.dispatch.batch_progress", fake_progress)
     poll_id = f.make_task("poll_batches", {})
     claim_for_test(poll_id)
     await tasks_batches.handle_poll_batches(poll_id, {})
@@ -314,7 +322,7 @@ async def test_polling_stamps_completed_at_once_terminal(monkeypatch, f):
     async def fake_progress(ids):
         return {"batch_done": BatchProgress("completed", total=10, completed=10)}
 
-    monkeypatch.setattr("core.batch.batch_progress", fake_progress)
+    monkeypatch.setattr("core.batch.dispatch.batch_progress", fake_progress)
     poll_id = f.make_task("poll_batches", {})
     claim_for_test(poll_id)
     await tasks_batches.handle_poll_batches(poll_id, {})

@@ -14,7 +14,7 @@ from api import db
 from api.ai.batch_results import Receipt, progress_counts
 from api.mail import events as mail_events
 from api.task_config import configured_shape
-from core.batch import BatchResult, BatchSpec, structured_response_spec
+from core.batch.specs import BatchResult, BatchSpec, structured_response_spec
 from core.shapes import BACKFILL_TASK, ONGOING_TASK
 from tasks.mail.classification.dates import is_appointment, parse_when
 from tasks.mail.classification.identity import SELF_SENT, heal_self_sent, identities_by_owner

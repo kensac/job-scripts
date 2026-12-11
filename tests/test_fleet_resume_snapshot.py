@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from api import db
-from core.batch import BatchSpec
+from core.batch.specs import BatchSpec
 from tasks import verify
 from tasks.derivations import locations
 from tasks.verification import new_postings

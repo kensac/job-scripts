@@ -3,8 +3,8 @@ import pytest
 from api import db, model_choice
 from api.apply import writes as application_writes
 from api.board import visibility
-from core import batch
-from core.batch import BatchSpec
+from core.batch import dispatch
+from core.batch.specs import BatchSpec
 from tasks import application, runtime
 from tests.factories import f as f
 from tests.resume_support import seed_text_resume
@@ -81,7 +81,7 @@ async def test_application_shape_is_independent_of_interactive_model(f, monkeypa
         on_event("application-batch", "submitted", {"requests": len(specs)})
         return ["application-batch"]
 
-    monkeypatch.setattr(batch, "submit_batches", submit)
+    monkeypatch.setattr(dispatch, "submit_batches", submit)
     with pytest.raises(runtime.AwaitingBatch):
         await application.handle_application_sweep(task_id, {"user_id": uid})
     assert len(submitted) == 1 and submitted[0] != cfg.model

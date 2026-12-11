@@ -3,7 +3,7 @@ import pytest
 from api import db
 from api.ai import batch_results
 from api.ai.batch_results import checkpoint, snapshot_specs, unconsumed
-from core.batch import BatchResult, BatchSpec
+from core.batch.specs import BatchResult, BatchSpec
 from core.shapes import APPLICATION_TASK
 from core.store import add_ai_result
 from tasks import runtime
@@ -20,7 +20,7 @@ async def test_collected_result_survives_crash_before_consumer(f, monkeypatch):
     async def collect(ids, hook):
         return [BatchResult("url", text="paid response", batch_id="paid")], []
 
-    monkeypatch.setattr("core.batch.collect_finished_batches", collect)
+    monkeypatch.setattr("core.batch.dispatch.collect_finished_batches", collect)
     first = await runtime.collect_pending(task_id, None)
     assert first
     # The process exits here, before the handler writes any result.
@@ -58,7 +58,7 @@ async def test_replaying_consumed_filter_result_does_not_duplicate_user_usage(f,
             )
         ], []
 
-    monkeypatch.setattr("core.batch.collect_finished_batches", collect)
+    monkeypatch.setattr("core.batch.dispatch.collect_finished_batches", collect)
     await filters.handle_run_filter_batch_chunk(task_id, payload)
     db.execute("UPDATE tasks SET payload=%s WHERE id=%s", (db.jsonb(payload), task_id))
     await filters.handle_run_filter_batch_chunk(task_id, payload)
@@ -126,7 +126,7 @@ async def test_empty_terminal_collection_survives_crash_without_resubmitting(f, 
     def no_new_submission(*args, **kwargs):
         raise AssertionError("an already collected terminal batch must not resolve or resubmit")
 
-    monkeypatch.setattr("core.batch.collect_finished_batches", empty_terminal)
+    monkeypatch.setattr("core.batch.dispatch.collect_finished_batches", empty_terminal)
     assert await runtime.collect_pending(tid, None) == []
     assert runtime.pending_batch_ids(tid) == []
     monkeypatch.setattr(batching.model_fallback, "route", no_new_submission)

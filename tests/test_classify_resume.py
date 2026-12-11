@@ -16,7 +16,7 @@ import pytest
 from api import budget, db
 from api.mail import store as mail_store
 from api.mail.store import ImportedMessage
-from core.batch import BatchSpec
+from core.batch.specs import BatchSpec
 from tasks import runtime
 from tasks.mail.classification import handler as mail_classify
 from tasks.runtime import batching
@@ -161,7 +161,7 @@ class TestTheSpendCapDoesNotStrandPaidWork:
         async def fake_collect(ids, hook):
             return []
 
-        monkeypatch.setattr("core.batch.collect_finished_batches", finished(fake_collect))
+        monkeypatch.setattr("core.batch.dispatch.collect_finished_batches", finished(fake_collect))
         shape = mail_classify.ONGOING_TASK
         results, _ = await runtime.run_batched(tid, shape, [])
         assert results == []

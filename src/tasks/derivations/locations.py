@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from api import ai_pause, db, user_settings
 from api.locations import LocationExtract, Place, store, store_many
 from core import catalog
-from core.batch import BatchResult, BatchSpec, structured_response_spec
+from core.batch.specs import BatchResult, BatchSpec, structured_response_spec
 from core.shapes import LOCATIONS_TASK
 from tasks.derivations.sweep import Derivation, Row, Store
 

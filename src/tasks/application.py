@@ -32,7 +32,7 @@ from api.config_keys.applications import (
 )
 from api.model_calls import Payer
 from core import catalog
-from core.batch import BatchSpec, structured_response_spec
+from core.batch.specs import BatchSpec, structured_response_spec
 from core.shapes import APPLICATION_TASK
 from core.store import get_content
 from tasks import batch_policy

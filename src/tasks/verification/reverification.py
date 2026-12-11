@@ -17,7 +17,7 @@ from api.task_config import configured_shape
 from api.verdict_equivalence import answering_models
 from core import catalog, providers, routing, verdict_reads
 from core.answers import VERIFICATION_REQUEST
-from core.batch import BatchResult
+from core.batch.specs import BatchResult
 from core.shapes import VERIFY_TASK
 from core.store import AI_ELIGIBLE_JOB, Page, add_ai_results, ai_result_row
 from tasks.board import demote_closed

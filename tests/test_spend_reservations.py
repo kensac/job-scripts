@@ -17,7 +17,7 @@ from api.ai import batch_results
 from api.budget import reservations
 from api.identity import AuthedUser
 from api.model_calls import Payer
-from core.batch import BatchResult, BatchSpec
+from core.batch.specs import BatchResult, BatchSpec
 from core.batch.transport import emit_submitted
 from tasks.batches import handle_poll_batches
 from tasks.runtime import AwaitingBatch, batch_event_hook, batching
@@ -77,7 +77,7 @@ class TestSubmissionsAreHeldToTheCapTogether:
             submitted.append(batch_id)
             return [batch_id]
 
-        monkeypatch.setattr("core.batch.submit_batches", accept)
+        monkeypatch.setattr("core.batch.dispatch.submit_batches", accept)
         monkeypatch.setattr(batching, "snapshot_specs", lambda _task_id, specs: specs)
         monkeypatch.setattr(batching, "park_awaiting_batch", lambda *_args: True)
 
@@ -169,7 +169,7 @@ class TestReservationsNothingWillSettle:
         async def running(_ids):
             return {}
 
-        monkeypatch.setattr("core.batch.batch_progress", running)
+        monkeypatch.setattr("core.batch.dispatch.batch_progress", running)
         await handle_poll_batches(_task(), {})
         assert _reserved() > 0
 

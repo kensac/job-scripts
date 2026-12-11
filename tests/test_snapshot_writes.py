@@ -6,8 +6,8 @@ import pytest
 
 from api import db, worker
 from api.ai import batch_results, request_snapshots
-from core import batch
-from core.batch import BatchSpec
+from core.batch import dispatch
+from core.batch.specs import BatchSpec
 from core.payloads import objects as payload_store
 from core.payloads.objects import MAX_CONNECTIONS, BundleMemberRef, encode_payload
 from tasks import runtime
@@ -107,7 +107,7 @@ async def test_storage_outage_submits_nothing_and_recovers(f, objects, monkeypat
     async def handler(task_id, payload):
         await runtime.submit_or_collect(task_id, SPECS, "model", "", 100, None)
 
-    monkeypatch.setattr(batch, "submit_batches", submit)
+    monkeypatch.setattr(dispatch, "submit_batches", submit)
     monkeypatch.setitem(worker.HANDLERS, "test_kind", handler)
     task_id = runtime.enqueue("test_kind", {})
     memory(objects).fail_put = True
