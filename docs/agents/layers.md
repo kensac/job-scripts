@@ -167,10 +167,22 @@ Ask in this order and stop at the first answer.
 
 ## Package initializers
 
-An `__init__.py` may be a **facade**: it re-exports the public operations of
-one cohesive package so callers import from the package (`api.mail.pipeline`,
-`core.catalog`, `api.managed_boards`, `tasks.runtime`). Its modules never
-import the facade itself.
+An `__init__.py` defines nothing and runs nothing: no function, no class,
+no assignment but `__all__`, no statement but imports. Python runs it before
+any module in the package, so whatever it holds is loaded by every member.
+Most are a docstring that names the members; code goes in a module named for
+what it does, and callers import that module. `core`'s is the one exception:
+it reads secrets given as files into the environment before any module reads
+one (`core.secret_env` says why it must be there).
+`tests/test_package_initializers.py` fails, naming the file and line, on
+anything else.
+
+An `__init__.py` may instead be a **facade**: imports and `__all__` that
+re-export the public operations of one cohesive package so callers import
+from the package (`api.mail.pipeline`, `core.catalog`, `api.managed_boards`,
+`tasks.runtime`). Every member then loads them all, so a facade is for a
+package whose members a caller uses together, never one whose members serve
+unrelated callers. Its modules never import the facade itself.
 
 An `__init__.py` is never a **registry** of independent members (every task
 handler, every board format, every admin router, every health detector).
