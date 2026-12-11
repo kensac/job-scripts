@@ -24,7 +24,7 @@ from api.routers.mail.pipeline_rows import (
     application_rows_for_user,
     correction_actor_label,
 )
-from api.routers.mail.shared import Evidence, evidence_for
+from api.routers.mail.shared.evidence import Evidence, evidence_for
 
 router = APIRouter()
 

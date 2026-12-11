@@ -16,7 +16,7 @@ from api.mail import pipeline as mail_pipeline
 from api.mail.pipeline import Proposal, ProposalAnswered
 from api.models import Ok
 from api.problem import refuse
-from api.routers.mail.shared import Evidence, evidence_for
+from api.routers.mail.shared.evidence import Evidence, evidence_for
 
 router = APIRouter()
 

@@ -12,7 +12,7 @@ from api.mail import match as mail_match
 from api.mail.store import owned_message
 from api.problem import refuse
 from api.routers.mail.conversation_identity import CONVERSATION_KEY_SQL, MAX_THREAD_FANOUT
-from api.routers.mail.shared import Candidates, candidates_payload
+from api.routers.mail.shared.candidates import Candidates, candidates_payload
 
 router = APIRouter()
 
