@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "0d12749f87fc4e1d0f91e8cf4355398f85a95e5a",
-      "branch": "merge-queue/batch-352",
-      "commits": {
-        "2383": "2f415f012b14f1b9dd971195bd4e73ebf1c8b336"
-      },
-      "created_at": "2026-12-11T08:56:10+00:00",
-      "head": "2f415f012b14f1b9dd971195bd4e73ebf1c8b336",
-      "id": 352,
-      "prs": [
-        2383
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "3fe41c6f667dc05b",
-  "dashboard_times_digest": "d619012adf5e78ec",
-  "dashboard_written_at": "2026-12-11T08:56:10+00:00",
-  "entries": {
-    "2383": {
-      "batch_limit": null,
-      "comment_id": 7615301242,
-      "enqueued_at": "2026-12-11T08:56:10+00:00",
-      "head": "f061843f2b0c230a314dbb4d5675d06b49dda868",
-      "own_checks_superseded": true,
-      "pr": 2383,
-      "priority": 0,
-      "status_digest": "78adb982b6abd3c2"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "1bc52c9ea521579c",
+  "dashboard_times_digest": "c7b026f5e63e931a",
+  "dashboard_written_at": "2026-12-11T08:58:45+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -891,6 +865,17 @@
       "queued_at": "2026-12-11T08:53:15+00:00",
       "tested_since": "2026-12-11T08:53:15+00:00",
       "title": "Stop api.apply's initializer re-exporting form resolution"
+    },
+    {
+      "at": "2026-12-11T08:58:45+00:00",
+      "author": "kensac",
+      "batch": 352,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2383,
+      "queued_at": "2026-12-11T08:56:10+00:00",
+      "tested_since": "2026-12-11T08:56:10+00:00",
+      "title": "Hold package initializers to a docstring or a facade, with a test"
     }
   ],
   "landed": [
@@ -1141,6 +1126,10 @@
     {
       "head": "da0faae2d4f8375fb6031db299f0b6434176ee1c",
       "pr": 2381
+    },
+    {
+      "head": "f061843f2b0c230a314dbb4d5675d06b49dda868",
+      "pr": 2383
     }
   ],
   "next_batch": 353,
