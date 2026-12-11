@@ -23,9 +23,10 @@ from api.managed_boards.selection import (
     screened,
 )
 from api.task_admission import ACTIVE_STATUSES
-from core import providers, routing
+from core import routing
 from core.payloads.objects import PayloadStore, PayloadUnavailable
 from core.pool import in_transaction
+from core.providers import registry
 from core.routing import NoEligibleModel, resolve
 from core.screening import Recipe
 
@@ -175,7 +176,7 @@ def _select_for_reuse(sponsor: _Sponsor) -> _Selection:
 def _select_for_managed_filter(board: _Board, sponsor: _Sponsor) -> _Selection:
     """A batched run on the server key, within the sponsor's allowance."""
     owner, cap = entitlements.owner_budget(sponsor.groups)
-    provider = providers.provider_of(board.requested_model)
+    provider = registry.provider_of(board.requested_model)
     if not owner or provider is None or not routing.server_key(provider):
         raise RunRefusal("NO_SERVER_KEY", "the sponsor has no server-key allowance")
     if board.requested_model not in entitlements.owner_allowed_models(sponsor.groups):

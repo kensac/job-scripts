@@ -39,13 +39,13 @@ from api.config_keys.fetching import (
 )
 from api.model_choice import AIConfig
 from core import catalog, env, page_fetches, pricing
-from core import providers as core_providers
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import Status, source_posting_url
 from core.fetching.ats.eightfold import EIGHTFOLD
 from core.fetching.ats.google import GOOGLE
 from core.fetching.ats.resolvers import listing_prefixes
 from core.fetching.hosts import hostname, pace_key
+from core.providers import registry
 from core.store import Page, add_ai_result, add_ai_results, ai_result_row
 
 logger = logging.getLogger(__name__)
@@ -196,9 +196,7 @@ class Verdict:
 
     def __post_init__(self) -> None:
         if self.provider is None:
-            object.__setattr__(
-                self, "provider", core_providers.provider_of(self.model) or "unknown"
-            )
+            object.__setattr__(self, "provider", registry.provider_of(self.model) or "unknown")
         if self.shared_call:
             if self.usage:
                 raise ValueError("a companion verdict cannot carry its own provider usage")

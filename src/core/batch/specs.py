@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel
 lazy from openai.lib._pydantic import to_strict_json_schema
 
-from core import providers
+from core.providers import registry
 
 # Every batch request is a Responses call.
 BATCH_ENDPOINT = "/v1/responses"
@@ -96,7 +96,7 @@ def cached_prompt(
     `no_cache` (managed boards, #635) keeps explicit mode with no breakpoint:
     no reads and no writes.
     """
-    known = providers.model(model)
+    known = registry.model(model)
     explicit = bool(known and known.supports_explicit_prompt_cache)
     if cache_policy is not None and (cache_policy != "no_cache" or not explicit):
         raise ValueError("unsupported prompt cache policy for this model")

@@ -15,7 +15,8 @@ import pytest
 from pydantic import ValidationError
 
 from api import model_calls
-from core import pricing, providers
+from core import pricing
+from core.providers import registry
 from core.providers.spec import StructuredOutput
 from tests.deepseek_support import FakeCompletions, Reply, parse_json_object
 
@@ -34,20 +35,20 @@ def _at(day: datetime.date, hour: int, minute: int = 0) -> datetime.datetime:
 
 class TestDatasheet:
     def test_the_provider_is_registered(self):
-        assert "deepseek" in providers.PROVIDERS
-        assert providers.provider_of(FLASH) == "deepseek"
+        assert "deepseek" in registry.PROVIDERS
+        assert registry.provider_of(FLASH) == "deepseek"
 
     def test_rates_are_vendor_sourced_and_dated(self):
         """The rule that makes a monthly review possible: an undated number can
         only be re-guessed."""
-        for m in providers.PROVIDERS["deepseek"].models:
+        for m in registry.PROVIDERS["deepseek"].models:
             source = m.rates.source
             assert source.vendor, f"{m.name} rates are not vendor-sourced"
             assert source.read_on == datetime.date(2026, 9, 23)
             assert source.url
 
     def test_the_off_peak_discount_carries_its_own_provenance(self):
-        for m in providers.PROVIDERS["deepseek"].models:
+        for m in registry.PROVIDERS["deepseek"].models:
             assert m.rates.off_peak_multiplier is not None
             assert m.rates.off_peak_source is not None
             assert m.rates.off_peak_source.vendor
@@ -55,8 +56,8 @@ class TestDatasheet:
     def test_no_batch_lane_is_claimed(self):
         """Probed, not assumed: GET /v1/batches and /batches both 404. A
         batch_rate here would report half the true cost of every batched call."""
-        assert providers.PROVIDERS["deepseek"].batch_endpoint is None
-        for m in providers.PROVIDERS["deepseek"].models:
+        assert registry.PROVIDERS["deepseek"].batch_endpoint is None
+        for m in registry.PROVIDERS["deepseek"].models:
             assert m.rates.batch_rate is None
 
     def test_a_batched_call_bills_at_the_synchronous_rate(self):
@@ -70,13 +71,13 @@ class TestDatasheet:
         deepseek-v4-flash. Declaring either would put a name in the picker that
         silently serves a different model - someone choosing 'reasoner' for a
         hard filter would get flash, cheaper and quieter, with no error."""
-        assert providers.model("deepseek-chat") is None
-        assert providers.model("deepseek-reasoner") is None
+        assert registry.model("deepseek-chat") is None
+        assert registry.model("deepseek-reasoner") is None
 
     def test_structured_output_is_json_object_not_schema(self):
         """Probed: json_schema is refused with 'This response_format type is
         unavailable now', including through the SDK's .parse() helper."""
-        for m in providers.PROVIDERS["deepseek"].models:
+        for m in registry.PROVIDERS["deepseek"].models:
             assert m.structured_output.mode is StructuredOutput.JSON_OBJECT
             assert m.structured_output.requires_literal_json_in_prompt
 
@@ -84,7 +85,7 @@ class TestDatasheet:
         """Not cosmetic. Probed 3 of 3 on an identical 11-token prompt: unset,
         medium and high cost 90 prompt tokens; minimal, low and none cost 11.
         A None default here would pay a 79-token scaffold on every call."""
-        for m in providers.PROVIDERS["deepseek"].models:
+        for m in registry.PROVIDERS["deepseek"].models:
             assert m.reasoning.default in ("minimal", "low", "none")
 
     @pytest.mark.parametrize(
@@ -102,7 +103,7 @@ class TestDatasheet:
         that checked the ratio would enforce a tidiness the price list does not
         have and would have to be loosened the first time it was right."""
         tier = next(
-            m for m in providers.PROVIDERS["deepseek"].models if m.name == model
+            m for m in registry.PROVIDERS["deepseek"].models if m.name == model
         ).rates.tiers[0]
         assert tier.rate_in == Decimal(rate_in)
         assert tier.rate_out == Decimal(rate_out)
@@ -112,7 +113,7 @@ class TestDatasheet:
         """3.2% of the input rate, not the 10% the old global multiplier
         applied to every provider. This is the case that justifies a per-tier
         cached rate rather than one constant."""
-        tier = providers.PROVIDERS["deepseek"].models[0].rates.tiers[0]
+        tier = registry.PROVIDERS["deepseek"].models[0].rates.tiers[0]
         assert tier.rate_cached_in is not None
         assert tier.rate_cached_in / tier.rate_in < Decimal("0.05")
 
@@ -138,7 +139,7 @@ class TestPeakWindows:
         ],
     )
     def test_window_membership(self, when, off_peak):
-        rates = providers.PROVIDERS["deepseek"].models[0].rates
+        rates = registry.PROVIDERS["deepseek"].models[0].rates
         assert pricing.is_off_peak(rates, when) is off_peak
 
     def test_monday_midnight_is_off_peak_on_both_sides_of_the_week_boundary(self):
@@ -146,7 +147,7 @@ class TestPeakWindows:
         assertion is about the day NUMBERING: isodow makes Sunday 7 and Monday
         1, and a rendering that used Python's 0-based weekday() would shift
         every window by a day and misprice one day a week in silence."""
-        rates = providers.PROVIDERS["deepseek"].models[0].rates
+        rates = registry.PROVIDERS["deepseek"].models[0].rates
         sunday_late = _at(datetime.date(2026, 9, 6), 23, 59)
         assert pricing.is_off_peak(rates, sunday_late) is True
         assert pricing.is_off_peak(rates, _at(MON, 0)) is True
@@ -158,7 +159,7 @@ class TestPeakWindows:
         """The same direction as an unpublished cached rate: overstate rather
         than invent a discount. A wrong low number is worse than a wrong high
         one on the surface built to make spend visible."""
-        rates = providers.PROVIDERS["deepseek"].models[0].rates
+        rates = registry.PROVIDERS["deepseek"].models[0].rates
         assert pricing.is_off_peak(rates, None) is False
         assert pricing.estimate_cost_usd(FLASH, 1_000_000, 0, at=None) == Decimal("0.30")
 
@@ -178,7 +179,7 @@ class TestPeakWindows:
         assert off == peak / 2
 
     def test_a_provider_without_windows_is_never_off_peak(self):
-        rates = providers.PROVIDERS["openai"].models[0].rates
+        rates = registry.PROVIDERS["openai"].models[0].rates
         assert rates.peak_windows == ()
         assert pricing.is_off_peak(rates, _at(MON, 12)) is False
 

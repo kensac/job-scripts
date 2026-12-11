@@ -21,7 +21,7 @@ from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of,
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import count_of, require_admin
-from core import providers
+from core.providers import registry
 
 router = APIRouter()
 
@@ -86,7 +86,7 @@ def _entry(row: dict[str, Any]) -> ModelPriceEntry:
         note=row["note"],
         set_by=row["set_by"],
         changes=row["changes"],
-        datasheet_priced=providers.model(row["model"]) is not None,
+        datasheet_priced=registry.model(row["model"]) is not None,
     )
 
 
@@ -126,11 +126,11 @@ def put_model_price(
     name = model
     if not name.strip():
         raise refuse(400, "INVALID_MODEL", "name the model to price")
-    if providers.model(name) is not None:
+    if registry.model(name) is not None:
         raise refuse(
             409,
             "DATASHEET_PRICED",
-            f"{name} is priced by the {providers.provider_of(name)} datasheet "
+            f"{name} is priced by the {registry.provider_of(name)} datasheet "
             "in core.providers; change it there",
         )
     cached = body.rate_cached_in_per_mtok

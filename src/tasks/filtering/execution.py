@@ -22,7 +22,7 @@ from api.budget import booking, cap, entitlements
 from api.config_keys.boards import MANAGED_BOARD_CACHE_WRITES_ENABLED
 from api.model_calls import Payer
 from api.verdict_equivalence import answering_models
-from core import providers, routing
+from core import routing
 from core.answers import FilterDecision, FilterResult
 from core.batch.specs import structured_response_spec
 from core.fallback import (
@@ -32,6 +32,7 @@ from core.fallback import (
     custom_filter_shape,
 )
 from core.filters import build_custom_decision_instructions, build_custom_input
+from core.providers import registry
 from core.store import Page, decided_custom_urls, get_contents
 from tasks.runtime import (
     SCRAPE_CONCURRENCY,
@@ -417,7 +418,7 @@ async def execute_batch(
 def _managed_board_cache_policy(cfg: model_choice.AIConfig) -> str | None:
     """The prompt-cache policy for a managed board's batch: "no_cache" when
     cache writes are switched off and the provider would otherwise write one."""
-    known = providers.model(cfg.model)
+    known = registry.model(cfg.model)
     # The Anthropic transport honours no_cache too (anthropic_batches), so a
     # board that falls back there writes no cache either. Gemini needs no
     # policy: its caching is implicit and charges no write (gemini_batches).

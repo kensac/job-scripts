@@ -24,11 +24,12 @@ lazy from anthropic import AsyncAnthropic
 lazy from anthropic.lib._parse._transform import transform_schema
 lazy from anthropic.types.messages import MessageBatch
 
-from core import needs, providers
+from core import needs
 from core.batch.collection import batch_errors, record_errors, stamp_batch
 from core.batch.progress import BatchProgress
 from core.batch.specs import BatchResult, BatchSpec
 from core.batch.transport import BatchEventHook, emit_progress, emit_submitted
+from core.providers import registry
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,7 @@ def client() -> AsyncAnthropic | None:
     global _batch_client
     needs.use(needs.Need.MODEL)
     if _batch_client is None:
-        key = os.environ.get(providers.PROVIDERS["anthropic"].api_key_env)
+        key = os.environ.get(registry.PROVIDERS["anthropic"].api_key_env)
         if key:
             _batch_client = AsyncAnthropic(api_key=key)
     return _batch_client
@@ -73,7 +74,7 @@ def wire_ids(custom_ids: Iterable[str]) -> dict[str, str]:
 def request_params(spec: BatchSpec, model: str, effort: str, max_output_tokens: int) -> dict:
     if not spec.input:
         raise ValueError("a Messages request needs input text")
-    declared = providers.model(model)
+    declared = registry.model(model)
     if declared is None:
         raise ValueError(f"{model} is not declared")
     output_config: dict[str, Any] = {

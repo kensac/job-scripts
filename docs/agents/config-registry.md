@@ -82,6 +82,7 @@ The one write path is PUT `/admin/config/{key}` (`put_config` in
 leaves no history and can race a concurrent save.
 
 A value that names models or task purposes validates them against the
-registries that define them (`core.providers.MODELS`, `core.shapes.SHAPES`),
-as `verdict_model_equivalence` and `model_fallback_chains` do, so a typo is
-refused on save instead of silently matching nothing.
+registries that define them (`core.providers.registry.MODELS`,
+`core.shapes.SHAPES`), as `verdict_model_equivalence` and
+`model_fallback_chains` do, so a typo is refused on save instead of silently
+matching nothing.

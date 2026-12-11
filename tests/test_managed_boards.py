@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 
 from api import db, managed_boards
-from core import providers
 from core.filters import compute_filter_hash
+from core.providers import registry
 from core.search_presets import ANY_FIELD_PRESET, SOFTWARE_DATA_ML_PRESET
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -391,7 +391,7 @@ def test_bootstrap_creates_boards_on_a_provider_the_instance_holds_a_key_for(
 ):
     """Starter boards on an instance without an OpenAI key were created on
     gpt-6-luna and every run refused NO_SERVER_KEY."""
-    for provider in providers.PROVIDERS.values():
+    for provider in registry.PROVIDERS.values():
         if provider.api_key_env in held:
             monkeypatch.setenv(provider.api_key_env, "test")
         else:

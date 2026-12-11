@@ -12,13 +12,13 @@ from api.auth import require_user
 from api.budget import entitlements
 from api.identity import AuthedUser
 from core import batch_capabilities, pricing, routing
-from core import providers as core_providers
+from core.providers import registry
 
 router = APIRouter()
 
 
 def _provider_params(provider: str) -> list[str]:
-    known = core_providers.PROVIDERS.get(provider)
+    known = registry.PROVIDERS.get(provider)
     if known is None:
         # openai_compatible is a user-supplied endpoint with no datasheet: we
         # do not know what it accepts, so offer the portable minimum.
@@ -82,7 +82,7 @@ def _catalog(provider: str) -> list[dict]:
     context window nobody has recorded is not unlimited. The page renders the
     gap rather than a confident wrong number.
     """
-    known = core_providers.PROVIDERS.get(provider)
+    known = registry.PROVIDERS.get(provider)
     if known is None:
         # An endpoint a person brings takes any model name, and the ones it
         # can run are those an administrator priced (core.pricing): a call to

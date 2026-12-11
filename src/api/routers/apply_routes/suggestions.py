@@ -26,7 +26,7 @@ from api.identity import AuthedUser
 from api.problem import AI_REFUSALS, refuse
 from api.routers.apply_routes.events import record_apply_event
 from api.routers.apply_routes.models import Suggested
-from core import providers
+from core.providers import registry
 from core.store import get_content
 
 router = APIRouter()
@@ -114,7 +114,7 @@ def _with_output_room(
     the model can emit. A limit the person set themselves is theirs."""
     if "max_output_tokens" in cfg.params:
         return cfg
-    declared = providers.model(cfg.model)
+    declared = registry.model(cfg.model)
     ceiling = declared.output.max_output_tokens if declared else None
     room = output_room(fields)
     if ceiling:

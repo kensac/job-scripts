@@ -16,9 +16,10 @@ from pydantic import BaseModel
 
 from api import model_choice
 from api.ai import live_calls
-from core import batch_capabilities, pricing, providers
+from core import batch_capabilities, pricing
 from core.fallback import exhaustion_reason
-from core.providers.spec import StructuredOutput
+from core.providers import registry
+from core.providers.spec import StructuredOutput, Wire
 
 CARBON = "gemini-4-carbon"
 NEON = "gemini-4-neon"
@@ -32,15 +33,15 @@ def _utc(*args: int) -> datetime.datetime:
 
 class TestDatasheet:
     def test_the_provider_is_registered_after_deepseek(self):
-        assert list(providers.PROVIDERS)[-2:] == ["deepseek", "gemini"]
-        assert providers.provider_of(CARBON) == "gemini"
-        gemini = providers.PROVIDERS["gemini"]
+        assert list(registry.PROVIDERS)[-2:] == ["deepseek", "gemini"]
+        assert registry.provider_of(CARBON) == "gemini"
+        gemini = registry.PROVIDERS["gemini"]
         assert gemini.base_url == "https://generativelanguage.googleapis.com/v1beta/openai/"
         assert gemini.api_key_env == "GEMINI_API_KEY"
-        assert gemini.wire is providers.Wire.OPENAI_CHAT
+        assert gemini.wire is Wire.OPENAI_CHAT
 
     def test_the_offered_models_are_the_current_text_models(self):
-        names = {m.name for m in providers.PROVIDERS["gemini"].models}
+        names = {m.name for m in registry.PROVIDERS["gemini"].models}
         assert names == {
             "gemini-4-neon",
             "gemini-4-carbon",
@@ -52,11 +53,11 @@ class TestDatasheet:
             "gemini-3.1-flash-lite",
         }
         # Shut down or rerouted on 2026-12-01.
-        assert providers.model("gemini-2.5-pro") is None
-        assert providers.model("gemini-2.5-flash") is None
+        assert registry.model("gemini-2.5-pro") is None
+        assert registry.model("gemini-2.5-flash") is None
 
     def test_every_fact_is_vendor_sourced_on_the_day_it_was_read(self):
-        for m in providers.PROVIDERS["gemini"].models:
+        for m in registry.PROVIDERS["gemini"].models:
             sources = [m.rates.source, m.rates.batch_source, m.reasoning.source]
             sources += [change.source for change in m.rates.changes]
             for source in sources:
@@ -65,15 +66,15 @@ class TestDatasheet:
 
     def test_temperature_is_never_offered(self):
         """Gemini 4 and 3.6 onward ignore it and a future release will refuse it."""
-        assert providers.PROVIDERS["gemini"].supports_temperature is False
+        assert registry.PROVIDERS["gemini"].supports_temperature is False
         assert model_choice.validate_params("gemini", {"temperature": 0.2}) is not None
 
     def test_structured_output_is_an_enforced_schema(self):
-        for m in providers.PROVIDERS["gemini"].models:
+        for m in registry.PROVIDERS["gemini"].models:
             assert m.structured_output.mode is StructuredOutput.JSON_SCHEMA
 
     def test_gemini_4_declares_its_window_and_3x_stays_unverified(self):
-        for m in providers.PROVIDERS["gemini"].models:
+        for m in registry.PROVIDERS["gemini"].models:
             if m.name.startswith("gemini-4"):
                 assert m.context_tokens == 1_048_576
                 assert m.output.max_output_tokens == 65_536
@@ -85,7 +86,7 @@ class TestDatasheet:
 
 class TestReasoning:
     def test_thinking_cannot_be_turned_off_on_any_model(self):
-        for m in providers.PROVIDERS["gemini"].models:
+        for m in registry.PROVIDERS["gemini"].models:
             assert m.reasoning.param == "reasoning_effort"
             assert "none" in m.reasoning.rejects
             assert (
@@ -94,7 +95,7 @@ class TestReasoning:
             )
 
     def test_the_default_is_the_applications_cheap_default_and_is_accepted(self):
-        for m in providers.PROVIDERS["gemini"].models:
+        for m in registry.PROVIDERS["gemini"].models:
             assert m.reasoning.default == "low"
             assert m.reasoning.default in m.reasoning.accepts
 
@@ -170,7 +171,7 @@ class TestScheduledPrices:
 
 class TestBatchAndExhaustion:
     def test_every_model_has_a_connected_batch_lane_at_half_price(self):
-        for m in providers.PROVIDERS["gemini"].models:
+        for m in registry.PROVIDERS["gemini"].models:
             assert m.rates.batch_rate == Decimal("0.5")
             assert m.batch_supported is True
             assert batch_capabilities.unavailable_reason(m.name) is None
@@ -253,7 +254,7 @@ class TestStrictSchemaChatPath:
     @pytest.mark.parametrize("model", [NEON, FLASH_3_8, "grok-4.7", "grok-4.3"])
     async def test_the_declared_default_effort_is_sent(self, model):
         """Dropped, gemini-4-neon would think at the vendor's "high"."""
-        sent, _ = await _parse(providers.provider_of(model) or "", model)
+        sent, _ = await _parse(registry.provider_of(model) or "", model)
         assert sent["reasoning_effort"] == "low"
 
     @pytest.mark.asyncio

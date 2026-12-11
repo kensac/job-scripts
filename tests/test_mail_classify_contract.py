@@ -3,7 +3,8 @@ from __future__ import annotations
 import pytest
 
 from api.task_config import configured_shape
-from core import pricing, providers, shapes
+from core import pricing, shapes
+from core.providers import registry
 from core.routing import resolve
 from tasks.mail.classification import handler as mail_classify
 from tasks.registry import HANDLERS
@@ -83,7 +84,7 @@ def test_effort_follows_the_model_rather_than_a_shared_constant():
     declared set, so changing one model also changes the effort it sends."""
     for shape in (shapes.BACKFILL_TASK, shapes.ONGOING_TASK):
         model = resolve(shape).model
-        declared = providers.model(model)
+        declared = registry.model(model)
         assert declared is not None
         assert shape.resolved_effort() not in declared.reasoning.rejects
 

@@ -28,7 +28,8 @@ from api.fleet import WORKER_FRESH
 from api.identity import AuthedUser
 from api.oauth.provider import GOOGLE
 from api.routers.admin.shared import require_admin
-from core import pricing, providers, routing
+from core import pricing, routing
+from core.providers import registry
 
 router = APIRouter()
 
@@ -148,7 +149,7 @@ def _model_key() -> SetupItem:
             f"The instance holds a key for {', '.join(keyed)}.",
             "/admin/models",
         )
-    names = ", ".join(p.api_key_env for p in providers.PROVIDERS.values())
+    names = ", ".join(p.api_key_env for p in registry.PROVIDERS.values())
     return SetupItem(
         key="model_key",
         status="todo",

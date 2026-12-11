@@ -15,11 +15,12 @@ from api.budget import booking, entitlements
 from api.identity import AuthedUser
 from api.problem import PROVIDER_REFUSALS, UNAVAILABLE_REFUSALS, refuse
 from api.routers.admin.shared import require_admin
-from core import providers, routing
+from core import routing
 from core.answer_inputs import LIVE_CHECK_INPUT_CHARS
 from core.answers import FilterVerdict
 from core.checks import POSTING_CHECKS
 from core.filters import build_custom_instructions
+from core.providers import registry
 
 router = APIRouter()
 
@@ -141,7 +142,7 @@ def _build_recheck_config(user: AuthedUser, body: RunCheckBody) -> model_choice.
         # still one they may run; otherwise the cheapest default.
         remembered = _recheck_defaults(user.id).get(body.check)
         model = remembered if remembered in allowed else model_choice.DEFAULT_OPENAI_MODEL
-    provider = providers.provider_of(model) or "openai"
+    provider = registry.provider_of(model) or "openai"
     key = routing.server_key(provider)
     if not key:
         raise refuse(503, "NO_SERVER_KEY", "no server key")

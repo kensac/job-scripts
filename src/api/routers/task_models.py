@@ -27,13 +27,14 @@ from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
 from api.task_config import configured_shape
-from core import providers, routing
+from core import routing
 from core.fallback import (
     FILTER_PURPOSE,
     MANAGED_BOARD_PURPOSE,
     chain_purposes,
     custom_filter_shape,
 )
+from core.providers import registry
 from core.providers.spec import StructuredOutput
 from core.routing import (
     Candidacy,
@@ -467,7 +468,7 @@ def put_task_model(
     _known_purpose(purpose)
     shape = configured_shape(SHAPES[purpose])
     if body.model is not None:
-        if providers.model(body.model) is None:
+        if registry.model(body.model) is None:
             raise refuse(400, "UNKNOWN_MODEL", f"{body.model} is not declared")
         try:
             resolve(shape, override=body.model)
@@ -571,9 +572,9 @@ def _purpose_fallback(purpose: str, chain: list[str], exhausted: set[str]) -> Pu
     entries = [
         FallbackEntry(
             model=name,
-            provider=providers.provider_of(name),
+            provider=registry.provider_of(name),
             rejection=judged[name].rejection if name in judged else "not offered for selection",
-            provider_exhausted=providers.provider_of(name) in exhausted,
+            provider_exhausted=registry.provider_of(name) in exhausted,
             falls_back_for=(
                 None
                 if (group := model_fallback.equivalent(purpose, name)) is None

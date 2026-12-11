@@ -22,10 +22,11 @@ from api.budget import cap
 from api.model_calls import PaidParseError, usage_counts
 from api.model_choice import AIConfig
 from api.ssrf import safe_async_client
-from core import pricing, providers
+from core import pricing
 from core.batch.specs import cached_prompt, prompt_cache_key
 from core.fallback import exhaustion_reason
-from core.providers.spec import Model, StructuredOutput
+from core.providers import registry
+from core.providers.spec import Model, Provider, StructuredOutput, Wire
 
 
 def _detail(usage: Any, container: str, field: str) -> int:
@@ -230,7 +231,7 @@ async def _parse_anthropic[T: BaseModel](
         raise PaidParseError(str(exc), usage) from exc
 
 
-def _openai_client(cfg: AIConfig, declared: providers.Provider | None) -> AsyncOpenAI:
+def _openai_client(cfg: AIConfig, declared: Provider | None) -> AsyncOpenAI:
     """A client for any OpenAI-protocol provider, pointed at its endpoint."""
     client_kwargs: dict[str, Any] = {"api_key": cfg.api_key}
     if declared is not None and declared.base_url:
@@ -299,7 +300,7 @@ async def _parse_chat_completions[T: BaseModel](
     # model runs at the effort the caller chose or the datasheet's default
     # rather than the vendor's own (gemini-4-neon's is "high"). A model with no
     # parameter, or no published value, sends nothing.
-    declared = providers.model(cfg.model)
+    declared = registry.model(cfg.model)
     effort_param = declared.reasoning.param if declared is not None else None
     if declared is not None and effort_param and declared.reasoning.accepts:
         effort = cfg.params.get(effort_param, declared.reasoning.default)
@@ -329,12 +330,12 @@ async def _parse[T: BaseModel](
 ) -> tuple[T | None, dict[str, int | None]]:
     """Dispatch to the request shape the provider's wire and the model's
     declared output mode call for."""
-    declared = providers.PROVIDERS.get(cfg.provider)
-    if declared is not None and declared.wire is providers.Wire.ANTHROPIC_MESSAGES:
+    declared = registry.PROVIDERS.get(cfg.provider)
+    if declared is not None and declared.wire is Wire.ANTHROPIC_MESSAGES:
         return await _parse_anthropic(cfg, instructions, input_text, response_model, timeout)
 
     client = _openai_client(cfg, declared)
-    if declared is not None and declared.wire is providers.Wire.OPENAI_RESPONSES:
+    if declared is not None and declared.wire is Wire.OPENAI_RESPONSES:
         return await _parse_openai_responses(
             client, cfg, instructions, input_text, response_model, timeout
         )
@@ -344,7 +345,7 @@ async def _parse[T: BaseModel](
     # this chooses what to ask for within it. Dispatching on the declaration
     # rather than on the provider name is what stops the next json_object
     # provider needing a branch of its own.
-    declared_model = providers.model(cfg.model)
+    declared_model = registry.model(cfg.model)
     if (
         declared_model is not None
         and declared_model.structured_output.mode is StructuredOutput.JSON_OBJECT

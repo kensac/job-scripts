@@ -20,7 +20,8 @@ from typing import Any
 from pydantic import BaseModel
 
 from api import clearance_check, db
-from core import catalog, page_fetches, providers, verdict_reads
+from core import catalog, page_fetches, verdict_reads
+from core.providers import registry
 from core.store import AI_ELIGIBLE_JOB, CONTENT_LATERAL
 
 Params = dict[str, Any]
@@ -165,7 +166,7 @@ def arm_name(model: str, effort: str, label: str | None = None) -> str:
 def arm_refusal(model: str, effort: str) -> str | None:
     """Why an arm cannot run, or None. A batch fails whole on a rejected
     effort, so an arm the model refuses is dropped before submission."""
-    declared = providers.model(model)
+    declared = registry.model(model)
     if declared is None:
         return "unknown model"
     reasoning = declared.reasoning

@@ -33,8 +33,8 @@ from collections.abc import Mapping
 
 from api import db, outbound_mail
 from api.config_keys.fleet import TASK_HEARTBEAT_TIMEOUT_MINUTES
-from core import providers
 from core.needs import NEEDS, Need
+from core.providers import registry
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ def held_in(environ: Mapping[str, str], smtp: bool) -> frozenset[Need]:
     """The needs an environment meets. `smtp` is whether api.outbound_mail
     can send, which reads its relay from the environment at import."""
     found = set()
-    if any(environ.get(p.api_key_env, "").strip() for p in providers.PROVIDERS.values()):
+    if any(environ.get(p.api_key_env, "").strip() for p in registry.PROVIDERS.values()):
         found.add(Need.MODEL)
     # Its validity is checked at start (core.secret_env.problems).
     if environ.get("APP_ENCRYPTION_KEY", "").strip():

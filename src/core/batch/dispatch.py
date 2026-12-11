@@ -19,7 +19,7 @@ from collections.abc import Awaitable, Callable, Iterable
 
 lazy from openai import AsyncOpenAI
 
-from core import batch_capabilities, providers, store
+from core import batch_capabilities, store
 from core.batch import anthropic_batches as anthropic
 from core.batch import gemini_batches as gemini
 from core.batch.collection import _collect_batch
@@ -40,6 +40,7 @@ from core.batch.transport import (
     _wait_for_batch,
 )
 from core.fallback import ProviderExhausted, exhaustion_reason
+from core.providers import registry
 
 logger = logging.getLogger(__name__)
 _batch_client: AsyncOpenAI | None = None
@@ -165,7 +166,7 @@ async def submit_batches(
     reason = batch_capabilities.unavailable_reason(model)
     if reason:
         raise ValueError(f"BATCH_UNSUPPORTED: {model}: {reason}")
-    vendor = providers.provider_of(model)
+    vendor = registry.provider_of(model)
     if vendor == "anthropic":
         client, submit = anthropic.client(), anthropic.submit_chunk
     elif vendor == "gemini":
@@ -278,7 +279,7 @@ async def run_responses_batch(
     reason = batch_capabilities.unavailable_reason(model)
     if reason:
         raise ValueError(f"BATCH_UNSUPPORTED: {model}: {reason}")
-    if providers.provider_of(model) in ("anthropic", "gemini"):
+    if registry.provider_of(model) in ("anthropic", "gemini"):
         return await _run_submitted(specs, model, reasoning_effort, max_output_tokens, on_event)
     client = _client()
     if not client:
@@ -330,7 +331,7 @@ async def _run_submitted(
     on_event: BatchEventHook = None,
 ) -> dict[str, BatchResult]:
     """Submit-and-wait on the Anthropic or Gemini transport, for the experiment runner."""
-    vendor = providers.provider_of(model)
+    vendor = registry.provider_of(model)
     collect = _collect_anthropic if vendor == "anthropic" else _collect_gemini
     if not (anthropic.client() if vendor == "anthropic" else gemini.client()):
         return {spec.custom_id: BatchResult(spec.custom_id, error="no api key") for spec in specs}

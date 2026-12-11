@@ -8,9 +8,10 @@ from api import db, model_choice, run_configs
 from api import managed_boards as runs
 from api.model_calls import Payer
 from api.verdict_equivalence import answering_models
-from core import page_fetches, providers, routing
+from core import page_fetches, routing
 from core.fallback import MANAGED_BOARD_PURPOSE
 from core.filters import compute_filter_hash
+from core.providers import registry
 from core.store import decided_custom_urls
 from tasks.filtering.execution import (
     ExecutionHooks,
@@ -130,7 +131,7 @@ def _checked_snapshot(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _provider(payload: dict[str, Any]) -> str:
-    provider = providers.provider_of(payload["requested_model"])
+    provider = registry.provider_of(payload["requested_model"])
     if provider is None:
         raise LookupError("managed board task snapshot names an unknown model")
     return provider

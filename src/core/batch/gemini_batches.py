@@ -28,11 +28,12 @@ from typing import Any
 
 lazy import httpx
 
-from core import needs, providers
+from core import needs
 from core.batch.collection import batch_errors, record_errors, stamp_batch
 from core.batch.progress import BatchProgress
 from core.batch.specs import BatchResult, BatchSpec, wire_id
 from core.batch.transport import BatchEventHook, emit_progress, emit_submitted
+from core.providers import registry
 
 logger = logging.getLogger(__name__)
 
@@ -147,7 +148,7 @@ def client() -> Client | None:
     global _batch_client
     needs.use(needs.Need.MODEL)
     if _batch_client is None:
-        key = os.environ.get(providers.PROVIDERS["gemini"].api_key_env)
+        key = os.environ.get(registry.PROVIDERS["gemini"].api_key_env)
         if key:
             _batch_client = Client(key)
     return _batch_client
@@ -166,7 +167,7 @@ def wire_ids(custom_ids: Iterable[str]) -> dict[str, str]:
 
 
 def _effort(model: str, effort: str) -> str | None:
-    declared = providers.model(model)
+    declared = registry.model(model)
     if declared is None:
         raise ValueError(f"{model} is not declared")
     reasoning = declared.reasoning

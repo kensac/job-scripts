@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from api.task_config import configured_model
-from core import providers, routing
+from core import routing
+from core.providers import registry
 from core.routing import NoEligibleModel
 from core.shapes import SHAPES
 
@@ -25,11 +26,11 @@ def _detect_task_models() -> list[dict[str, Any]]:
     for purpose, shape in SHAPES.items():
         chosen = configured_model(purpose)
         if chosen:
-            provider = providers.provider_of(chosen)
+            provider = registry.provider_of(chosen)
             if provider is None or provider in keyed:
                 continue
             why = (
-                f"it is set to {chosen}, and {providers.PROVIDERS[provider].api_key_env} "
+                f"it is set to {chosen}, and {registry.PROVIDERS[provider].api_key_env} "
                 "is not set on this instance. Set that key, or choose another model on "
                 "the task models page"
             )
