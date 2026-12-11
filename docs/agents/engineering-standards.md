@@ -153,7 +153,7 @@ memory, so the host's own value is `JOBTRACKER_TASK_SLOTS` and the map is the
 override, which can lower it and not raise it. A per-host value nobody turns from the admin page
 (`JOBTRACKER_MAX_CONCURRENCY`, `JOBTRACKER_SCRAPE_CONCURRENCY`, the worker
 poll) stays in that host's environment. `core` cannot read `app_config`, because core does
-not import api, so `core.batch.BATCH_WAVE_CONCURRENCY` is still an environment
+not import api, so `core.batch.dispatch.BATCH_WAVE_CONCURRENCY` is still an environment
 default; moving it means the caller passes the value down.
 
 ## Measuring

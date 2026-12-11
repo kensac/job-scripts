@@ -155,7 +155,7 @@ loop of their own; every other kind runs on the main loop one at a time
 beside them. A thread, because handlers call the database synchronously and
 some never await, so on a shared loop one task's statements stall the rest.
 A loop of its own is why a kind is listed only after an audit: a module
-global bound to the loop that made it (`core.batch._batch_client`) breaks on a
+global bound to the loop that made it (`core.batch.dispatch._batch_client`) breaks on a
 second loop, and process state a handler shares with its siblings (host
 pacing in `core.fetching.client`) needs a lock. Only `ingest_source` is
 listed: it makes no model call, holds no loop-bound global, and is the
@@ -258,8 +258,10 @@ admin config route or a migration that writes the history row has no window.
 
 ## Batched work
 
-`core.batch` is the public batch entry point and owns the per-host wave
-concurrency setting and cached client. `core.batch.specs` owns immutable
+`core.batch.dispatch` is the public batch entry point and owns the per-host
+wave concurrency setting and cached client; the package initializer imports
+nothing, so a caller that needs only a request's shape does not load every
+vendor's transport. `core.batch.specs` owns immutable
 request/result shapes, token estimates, chunk inputs and provider request
 lines. `core.batch.transport` uploads and polls provider batches;
 `core.batch.collection` reads completed output and records every provider
@@ -277,9 +279,9 @@ sent as a digest (`core.batch.specs.wire_id`), and collection maps it back
 through the request it answers or, when collecting later, the submitting
 task's `batch_requests` rows.
 
-**Three vendors' batches run here: OpenAI, Anthropic and Gemini.** `core.batch`
+**Three vendors' batches run here: OpenAI, Anthropic and Gemini.** `core.batch.dispatch`
 picks the transport from the model's provider at submission, and from the
-batch id afterwards (`core.batch.holder`): an Anthropic id starts `msgbatch_`
+batch id afterwards (`core.batch.dispatch.holder`): an Anthropic id starts `msgbatch_`
 and a Gemini name starts `batches/`, so status and collection need no lookup. `core.batch.anthropic_batches` owns that vendor's protocol and
 returns the same `BatchResult` and `BatchProgress` shapes, with usage in the
 Responses receipt shape: cache reads and writes are counted inside
@@ -306,7 +308,7 @@ one shape. Its rules:
   canceled and expired requests count as failed, and none of them is billed.
 
 **A wave refused because the account cannot pay stops the submission.**
-`core.batch.submit_batches` raises `core.fallback.ProviderExhausted` with the
+`core.batch.dispatch.submit_batches` raises `core.fallback.ProviderExhausted` with the
 waves already accepted and the requests never sent, since every later wave
 would be refused the same way. `tasks.runtime.submit_or_collect`, given the
 caller's shape as `fallback`, marks the provider, sends the unsent requests to
@@ -338,7 +340,7 @@ OpenAI-compatible batch endpoint cannot upload or download files). Its rules:
   poller's terminal states; a cancelled or failed job keeps the answers it
   finished, an expired one has none, and the job's own error is stored.
 - **A batch is given up on only at its vendor's completion window**
-  (`core.batch.completion_window_seconds(batch_id)`): 24 hours for OpenAI and
+  (`core.batch.dispatch.completion_window_seconds(batch_id)`): 24 hours for OpenAI and
   Anthropic, 48 for Gemini, whose 24-hour target is best effort. The poll's
   overdue check, the orphan sweep and the parked-task alert each judge a batch
   by its own vendor's window.
@@ -365,7 +367,7 @@ and its derivation stays beside it in `core.shapes`.
 (`core.shapes.ONE_PERSON_PER_CYCLE`, measured on the starter catalog's boards),
 and every per-cycle size is an advanced setting. A larger catalog raises the
 row; the most a cycle can usefully send is what fills the concurrent batch
-waves (`core.batch`'s `BATCH_TOKEN_BUDGET` times `BATCH_WAVE_CONCURRENCY`
+waves (`core.batch.specs.BATCH_TOKEN_BUDGET` times `core.batch.dispatch.BATCH_WAVE_CONCURRENCY`
 over the spec's estimate from `ai_batches.est_tokens / requests`), since more
 only waits in the provider's queue.
 
@@ -613,7 +615,7 @@ production builds.
 **`tools.evaluation.run_experiment` is the only way to run one.** It is
 maintainer tooling under `tools/`, not part of the product: there is no admin
 screen, endpoint, task or table for it. Run it from the root of a checkout. It uses the
-production transport (`core.batch.run_responses_batch`), so a run on a
+production transport (`core.batch.dispatch.run_responses_batch`), so a run on a
 branch measures the branch's prompt and caps. It only reads the database, under a
 read-only session, and writes answers to files, so it can point at production:
 
@@ -1342,7 +1344,7 @@ embeddings than the evaluation's folds gets no model, and the task says so.
 
 **Only the instructions are written to the prompt cache.** On a model with
 explicit prompt caching (GPT-5.6 and later, where a cache write costs 1.25x
-the input rate), `core.batch.cached_prompt` sends the instructions as a
+the input rate), `core.batch.specs.cached_prompt` sends the instructions as a
 developer `input_text` block that ends at a cache breakpoint, and turns the
 implicit breakpoint off. The implicit breakpoint sits at the end of the
 whole prompt, so every request wrote its posting text to the cache and

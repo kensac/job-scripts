@@ -6,7 +6,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from api import budget, db, model_calls
 from api.ai import batch_results
 from api.model_calls import FLEET, Payer
-from core import batch, pricing
+from core import pricing
+from core.batch.specs import BatchResult
 from tasks import runtime
 from tests.factories import f as f
 
@@ -28,10 +29,10 @@ def _collect(f, payer: Payer) -> tuple[int, list]:
     hook = runtime.batch_event_hook(task_id, "filter", MODEL, payer=payer)
     hook("b-1", "submitted", {"requests": 4})
     results = [
-        batch.BatchResult(f"item-{i}", text="{}", usage=_usage(i), batch_id="b-1") for i in range(3)
+        BatchResult(f"item-{i}", text="{}", usage=_usage(i), batch_id="b-1") for i in range(3)
     ]
     # A request the provider failed and did not bill.
-    results.append(batch.BatchResult("item-failed", error="server_error", batch_id="b-1"))
+    results.append(BatchResult("item-failed", error="server_error", batch_id="b-1"))
     batch_results.checkpoint(task_id, results, [])
     return task_id, results
 
@@ -99,9 +100,7 @@ def test_a_board_pays_for_its_own_batch(f):
 def test_a_batch_with_no_recorded_payer_writes_no_call(f):
     """Its calls are the backfill's, not a guess at who paid."""
     task_id = _unrecorded_batch(f)
-    batch_results.checkpoint(
-        task_id, [batch.BatchResult("item-0", usage=_usage(0), batch_id="b-1")], []
-    )
+    batch_results.checkpoint(task_id, [BatchResult("item-0", usage=_usage(0), batch_id="b-1")], [])
     assert _calls() == []
 
 

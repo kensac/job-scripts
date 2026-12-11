@@ -11,7 +11,7 @@ from api.board import criteria as board_criteria
 from api.board import eligibility
 from api.verdict_equivalence import answering_models
 from core import routing, shapes, verdict_reads
-from core.batch import BATCH_CHARS_PER_TOKEN
+from core.batch.specs import BATCH_CHARS_PER_TOKEN
 from core.filters import (
     build_custom_decision_instructions,
     build_custom_input,

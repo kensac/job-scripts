@@ -29,7 +29,7 @@ import pytest
 from api import db, model_calls, run_configs
 from api.ai import batch_results
 from core import answer_inputs, page_fetches
-from core.batch import BatchResult
+from core.batch.specs import BatchResult
 from core.derivations import skills as skills_lib
 from core.filters import build_custom_instructions, compute_prompt_hash
 from core.store import add_ai_result

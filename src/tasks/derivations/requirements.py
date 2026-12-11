@@ -6,7 +6,7 @@ from typing import Any
 
 from api import clearance_check, db
 from core import page_fetches, verdict_reads
-from core.batch import BatchResult, BatchSpec, structured_response_spec
+from core.batch.specs import BatchResult, BatchSpec, structured_response_spec
 from core.derivations import skills as skills_lib
 from core.derivations.requirements import (
     CLEARANCE_LEVELS,

@@ -3,8 +3,8 @@ import pytest
 from api import model_choice
 from api.ai.batch_results import snapshot_specs
 from api.model_calls import Payer
-from core import batch
 from core.answers import FilterDecision
+from core.batch.specs import _build_line, structured_response_spec
 from core.store import Page
 from tasks.filtering import execution as filter_execution
 from tests.config_support import write_config
@@ -14,8 +14,8 @@ from tests.factories import f as f
 @pytest.mark.parametrize("model", ["gpt-5.6-luna", "gpt-6-luna", "gpt-6-sol", "gpt-6-astra"])
 def test_explicit_cache_policy_preserves_request_and_frozen_snapshot(f, model):
     task = f.make_task("run_managed_board_batch", {}, status="running")
-    original = batch.structured_response_spec("job", "criteria", "posting", FilterDecision)
-    controlled = batch.structured_response_spec(
+    original = structured_response_spec("job", "criteria", "posting", FilterDecision)
+    controlled = structured_response_spec(
         "job",
         "criteria",
         "posting",
@@ -25,18 +25,18 @@ def test_explicit_cache_policy_preserves_request_and_frozen_snapshot(f, model):
     frozen = snapshot_specs(task, [controlled])[0]
     replay = snapshot_specs(task, [original])[0]
     assert replay.context == frozen.context
-    after = batch._build_line(replay, model, "medium", 6000)["body"]
+    after = _build_line(replay, model, "medium", 6000)["body"]
     # no_cache: explicit mode and no breakpoint anywhere, so nothing is read or written.
     assert after["prompt_cache_options"] == {"mode": "explicit"}
     assert (after["instructions"], after["input"]) == ("criteria", "posting")
     with pytest.raises(ValueError, match="unsupported prompt cache policy"):
-        batch._build_line(replay, "gpt-5-nano", "low", 6000)
+        _build_line(replay, "gpt-5-nano", "low", 6000)
 
 
 @pytest.mark.parametrize("model", ["gpt-5.6-luna", "gpt-6-luna"])
 def test_only_the_instructions_are_written_to_the_cache(model):
-    spec = batch.structured_response_spec("job", "criteria", "posting", FilterDecision)
-    body = batch._build_line(spec, model, "medium", 6000)["body"]
+    spec = structured_response_spec("job", "criteria", "posting", FilterDecision)
+    body = _build_line(spec, model, "medium", 6000)["body"]
     assert "instructions" not in body
     assert body["prompt_cache_options"] == {"mode": "explicit"}
     developer, user = body["input"]
@@ -52,7 +52,7 @@ def test_only_the_instructions_are_written_to_the_cache(model):
     }
     assert user == {"role": "user", "content": [{"type": "input_text", "text": "posting"}]}
     # A model without explicit caching keeps the request it always sent.
-    plain = batch._build_line(spec, "gpt-5-nano", "low", 6000)["body"]
+    plain = _build_line(spec, "gpt-5-nano", "low", 6000)["body"]
     assert (plain["instructions"], plain["input"]) == ("criteria", "posting")
     assert "prompt_cache_options" not in plain
 

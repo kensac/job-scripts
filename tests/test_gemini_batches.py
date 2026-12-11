@@ -17,9 +17,9 @@ import pytest
 from pydantic import BaseModel
 
 from api import model_calls
-from core import batch, pricing
-from core.batch import gemini_batches
-from core.batch.specs import wire_id
+from core import pricing, store
+from core.batch import dispatch, gemini_batches
+from core.batch.specs import BatchSpec, structured_response_spec, wire_id
 from core.fallback import ProviderExhausted, exhaustion_reason
 
 URL = "https://boards.greenhouse.io/acme/jobs/1234567?" + "gh_src=" + "x" * 600
@@ -128,21 +128,19 @@ def vendor(monkeypatch):
         "test", httpx.AsyncClient(transport=httpx.MockTransport(handler))
     )
     monkeypatch.setattr(gemini_batches, "_batch_client", client)
-    monkeypatch.setattr(batch, "_client", lambda: pytest.fail("reached the OpenAI client"))
+    monkeypatch.setattr(dispatch, "_client", lambda: pytest.fail("reached the OpenAI client"))
     recorded: dict = {}
-    monkeypatch.setattr(
-        batch.store, "record_batch_errors", lambda bid, errors: recorded.update(errors)
-    )
+    monkeypatch.setattr(store, "record_batch_errors", lambda bid, errors: recorded.update(errors))
     seen["recorded"] = recorded
     # The submitting task's frozen requests (store.submitted_custom_ids).
-    monkeypatch.setattr(batch.store, "submitted_custom_ids", lambda _: [URL, "plain_id"])
+    monkeypatch.setattr(store, "submitted_custom_ids", lambda _: [URL, "plain_id"])
     return seen
 
 
-def _specs() -> list[batch.BatchSpec]:
+def _specs() -> list[BatchSpec]:
     return [
-        batch.structured_response_spec(URL, "Judge the posting.", "posting text", Verdict),
-        batch.structured_response_spec(
+        structured_response_spec(URL, "Judge the posting.", "posting text", Verdict),
+        structured_response_spec(
             "plain_id",
             "Judge the posting.",
             "other text",
@@ -154,18 +152,18 @@ def _specs() -> list[batch.BatchSpec]:
 
 def test_a_batch_name_says_gemini_holds_it():
     assert gemini_batches.holds(BATCH)
-    assert batch.holder(BATCH) == "gemini"
-    assert batch.holder("msgbatch_01x") == "anthropic"
-    assert batch.holder("batch_68f0") == "openai"
+    assert dispatch.holder(BATCH) == "gemini"
+    assert dispatch.holder("msgbatch_01x") == "anthropic"
+    assert dispatch.holder("batch_68f0") == "openai"
     assert not gemini_batches.holds("batch_68f0")
 
 
 def test_a_gemini_batch_gets_its_own_48_hour_window():
     """Its 24-hour target is best effort; the vendor expires a job at 48."""
-    assert batch.completion_window_seconds(BATCH) == 48 * 3600
-    assert batch.completion_window_seconds("batch_68f0") == 24 * 3600
-    assert batch.completion_window_seconds("msgbatch_01x") == 24 * 3600
-    assert batch.completion_windows() == {
+    assert dispatch.completion_window_seconds(BATCH) == 48 * 3600
+    assert dispatch.completion_window_seconds("batch_68f0") == 24 * 3600
+    assert dispatch.completion_window_seconds("msgbatch_01x") == 24 * 3600
+    assert dispatch.completion_windows() == {
         "openai": 24 * 3600,
         "anthropic": 24 * 3600,
         "gemini": 48 * 3600,
@@ -174,7 +172,7 @@ def test_a_gemini_batch_gets_its_own_48_hour_window():
 
 @pytest.mark.asyncio
 async def test_a_batch_round_trips_under_the_callers_ids(vendor):
-    ids = await batch.submit_batches(_specs(), MODEL, "low", 512)
+    ids = await dispatch.submit_batches(_specs(), MODEL, "low", 512)
     assert ids == [BATCH]
 
     assert vendor["create"]["batch"]["input_config"] == {"file_name": FILE}
@@ -190,16 +188,16 @@ async def test_a_batch_round_trips_under_the_callers_ids(vendor):
     assert config["maxOutputTokens"] == 512
     assert config["thinkingConfig"] == {"thinkingLevel": "LOW"}
 
-    progress = await batch.batch_progress(ids)
+    progress = await dispatch.batch_progress(ids)
     assert (progress[BATCH].status, progress[BATCH].total) == ("in_progress", 2)
-    results, unfinished = await batch.collect_finished_batches(ids)
+    results, unfinished = await dispatch.collect_finished_batches(ids)
     assert results == [] and unfinished == ids
 
     vendor["state"], vendor["output"] = "SUCCEEDED", True
-    progress = await batch.batch_progress(ids)
+    progress = await dispatch.batch_progress(ids)
     assert (progress[BATCH].status, progress[BATCH].completed) == ("completed", 1)
     assert progress[BATCH].failed == 1
-    results, unfinished = await batch.collect_finished_batches(ids)
+    results, unfinished = await dispatch.collect_finished_batches(ids)
     assert unfinished == []
     by_id = {r.custom_id: r for r in results}
 
@@ -217,7 +215,7 @@ async def test_a_batch_round_trips_under_the_callers_ids(vendor):
 @pytest.mark.asyncio
 async def test_thinking_is_billed_as_output_and_cache_reads_at_the_cached_rate(vendor):
     vendor["state"], vendor["output"] = "SUCCEEDED", True
-    results, _ = await batch.collect_finished_batches([BATCH])
+    results, _ = await dispatch.collect_finished_batches([BATCH])
     usage = next(r for r in results if r.custom_id == URL).usage or {}
     assert usage["input_tokens"] == 2200
     assert usage["output_tokens"] == 400
@@ -238,7 +236,7 @@ async def test_thinking_is_billed_as_output_and_cache_reads_at_the_cached_rate(v
 @pytest.mark.asyncio
 async def test_an_expired_job_is_collected_with_its_reason_and_no_answers(vendor):
     vendor["state"] = "EXPIRED"
-    results, unfinished = await batch.collect_finished_batches([BATCH])
+    results, unfinished = await dispatch.collect_finished_batches([BATCH])
     assert results == [] and unfinished == []
     assert vendor["recorded"] == {"": "batch expired"}
 
@@ -247,7 +245,7 @@ async def test_an_expired_job_is_collected_with_its_reason_and_no_answers(vendor
 async def test_a_failed_job_keeps_the_vendors_reason(vendor):
     vendor["state"] = "FAILED"
     vendor["error"] = {"code": 400, "message": "bad input file", "status": "INVALID_ARGUMENT"}
-    results, unfinished = await batch.collect_finished_batches([BATCH])
+    results, unfinished = await dispatch.collect_finished_batches([BATCH])
     assert results == [] and unfinished == []
     assert vendor["recorded"] == {"": "INVALID_ARGUMENT: bad input file"}
 
@@ -255,7 +253,7 @@ async def test_a_failed_job_keeps_the_vendors_reason(vendor):
 @pytest.mark.asyncio
 async def test_a_cancelled_job_keeps_the_answers_it_finished(vendor):
     vendor["state"], vendor["output"] = "CANCELLED", True
-    results, _ = await batch.collect_finished_batches([BATCH])
+    results, _ = await dispatch.collect_finished_batches([BATCH])
     by_id = {r.custom_id: r for r in results}
     assert by_id[URL].text is not None and by_id[URL].error is None
 
@@ -263,7 +261,7 @@ async def test_a_cancelled_job_keeps_the_answers_it_finished(vendor):
 @pytest.mark.asyncio
 async def test_an_effort_the_model_refuses_sends_nothing(vendor):
     with pytest.raises(ValueError, match="effort"):
-        await batch.submit_batches(_specs(), "gemini-3.8-flash", "minimal", 512)
+        await dispatch.submit_batches(_specs(), "gemini-3.8-flash", "minimal", 512)
     assert vendor["calls"] == []
 
 
@@ -302,6 +300,6 @@ async def test_a_refused_submission_is_reported_as_exhaustion(monkeypatch):
     )
     monkeypatch.setattr(gemini_batches, "_batch_client", client)
     with pytest.raises(ProviderExhausted) as refused:
-        await batch.submit_batches(_specs(), MODEL, "low", 512)
+        await dispatch.submit_batches(_specs(), MODEL, "low", 512)
     assert refused.value.provider == "gemini"
     assert len(refused.value.unsubmitted) == 2

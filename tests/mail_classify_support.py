@@ -7,7 +7,7 @@ import datetime
 from api import db
 from api.ai import batch_results
 from api.mail import store as mail_store
-from core.batch import BatchResult
+from core.batch.specs import BatchResult
 from core.mail.importer import ImportedMessage
 from core.routing import resolve
 from tasks.mail.classification import handler as mail_classify

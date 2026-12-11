@@ -17,7 +17,10 @@ import pytest
 from api import db, fetching, hosts
 from api.ai import verdicts
 from api.health import detectors
-from core import batch, page_fetches, store
+from core import page_fetches, store
+from core.batch import dispatch
+from core.batch.collection import _collect_batch
+from core.batch.specs import BatchResult, BatchSpec, _build_line
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED, AtsResult, Status
 from tests.client_support import admin_headers as admin_headers
@@ -51,8 +54,8 @@ async def test_per_request_errors_are_stored_as_the_provider_wrote_them():
     fake = SimpleNamespace(
         id="b-req", status="completed", output_file_id=None, error_file_id="e1", errors=None
     )
-    results = {"u1": batch.BatchResult("u1")}
-    await batch._collect_batch(_Client(ERROR_LINE), fake, results)  # type: ignore[arg-type]
+    results = {"u1": BatchResult("u1")}
+    await _collect_batch(_Client(ERROR_LINE), fake, results)  # type: ignore[arg-type]
     assert results["u1"].error and "minimal is not supported" in results["u1"].error
     stored = _errors("b-req")
     assert len(stored) == 1 and stored[0]["custom_id"] == "u1"
@@ -73,8 +76,8 @@ async def test_a_request_refused_over_http_keeps_the_reason_from_its_response_bo
     fake = SimpleNamespace(
         id="b-http", status="completed", output_file_id=None, error_file_id="e1", errors=None
     )
-    results = {"u1": batch.BatchResult("u1")}
-    await batch._collect_batch(_Client(HTTP_REFUSED_LINE), fake, results)  # type: ignore[arg-type]
+    results = {"u1": BatchResult("u1")}
+    await _collect_batch(_Client(HTTP_REFUSED_LINE), fake, results)  # type: ignore[arg-type]
     assert results["u1"].error == "400: Billing hard limit has been reached"
     assert [e["error"] for e in _errors("b-http")] == ["400: Billing hard limit has been reached"]
 
@@ -90,8 +93,8 @@ async def test_a_batch_rejected_before_any_request_ran_keeps_its_reason():
         error_file_id=None,
         errors=SimpleNamespace(data=[SimpleNamespace(message="model not eligible for batch")]),
     )
-    results = {"u1": batch.BatchResult("u1"), "u2": batch.BatchResult("u2")}
-    await batch._collect_batch(_Client(""), fake, results)  # type: ignore[arg-type]
+    results = {"u1": BatchResult("u1"), "u2": BatchResult("u2")}
+    await _collect_batch(_Client(""), fake, results)  # type: ignore[arg-type]
     assert all("model not eligible" in (r.error or "") for r in results.values())
     assert {e["custom_id"] for e in _errors("b-whole")} == {"u1", "u2"}
 
@@ -107,8 +110,8 @@ async def test_an_expired_batch_keeps_the_answers_it_returned():
     fake = SimpleNamespace(
         id="b-expired", status="expired", output_file_id="o1", error_file_id=None, errors=None
     )
-    results = {"u1": batch.BatchResult("u1"), "u2": batch.BatchResult("u2")}
-    await batch._collect_batch(_Client(answered), fake, results)  # type: ignore[arg-type]
+    results = {"u1": BatchResult("u1"), "u2": BatchResult("u2")}
+    await _collect_batch(_Client(answered), fake, results)  # type: ignore[arg-type]
     assert (results["u1"].text, results["u1"].error) == ("{}", None)
     assert (results["u2"].text, results["u2"].error) == (None, "batch expired")
     assert [e["custom_id"] for e in _errors("b-expired")] == ["u2"]
@@ -202,14 +205,14 @@ async def test_a_deferred_fetch_writes_nothing_so_the_next_cycle_retries(monkeyp
 async def test_a_submission_the_provider_refuses_fails_with_its_reason(monkeypatch):
     """Every wave refused: the task's error carries the provider's reason.
     On 2026-10-31 only a log line said "Billing hard limit has been reached"."""
-    monkeypatch.setattr(batch, "_client", object)
+    monkeypatch.setattr(dispatch, "_client", object)
 
     async def refuse(*args, **kwargs):
         raise RuntimeError("Error code: 400 - Billing hard limit has been reached")
 
-    monkeypatch.setattr(batch, "_submit_chunk", refuse)
+    monkeypatch.setattr(dispatch, "_submit_chunk", refuse)
     with pytest.raises(RuntimeError, match=r"accepted by the provider: .*Billing hard limit"):
-        await batch.submit_batches([batch.BatchSpec("one", "text")], "gpt-6-luna", "low", 256)
+        await dispatch.submit_batches([BatchSpec("one", "text")], "gpt-6-luna", "low", 256)
 
 
 LONG_URL = "https://globalhr.wd5.myworkdayjobs.com/REC_RTX_Ext_Gateway/job/" + "x" * 500
@@ -223,31 +226,31 @@ def _answer_line(custom_id: str) -> str:
 
 
 def test_an_id_over_openais_limit_goes_under_a_hash():
-    line = batch._build_line(batch.BatchSpec(LONG_URL), "m", "low", 10)
+    line = _build_line(BatchSpec(LONG_URL), "m", "low", 10)
     assert line["custom_id"].startswith("h-") and len(line["custom_id"]) <= 512
-    assert batch._build_line(batch.BatchSpec("u1"), "m", "low", 10)["custom_id"] == "u1"
+    assert _build_line(BatchSpec("u1"), "m", "low", 10)["custom_id"] == "u1"
 
 
 @pytest.mark.asyncio
 async def test_a_hashed_line_answers_the_request_it_was_sent_for():
-    wire = batch._build_line(batch.BatchSpec(LONG_URL), "m", "low", 10)["custom_id"]
+    wire = _build_line(BatchSpec(LONG_URL), "m", "low", 10)["custom_id"]
     fake = SimpleNamespace(
         id="b-long", status="completed", output_file_id="o1", error_file_id=None, errors=None
     )
-    results = {LONG_URL: batch.BatchResult(LONG_URL)}
-    await batch._collect_batch(_Client(_answer_line(wire)), fake, results)  # type: ignore[arg-type]
+    results = {LONG_URL: BatchResult(LONG_URL)}
+    await _collect_batch(_Client(_answer_line(wire)), fake, results)  # type: ignore[arg-type]
     assert list(results) == [LONG_URL] and results[LONG_URL].text == "ok"
 
 
 @pytest.mark.asyncio
 async def test_a_later_collection_maps_a_hashed_line_through_the_frozen_requests(monkeypatch):
-    wire = batch._build_line(batch.BatchSpec(LONG_URL), "m", "low", 10)["custom_id"]
+    wire = _build_line(BatchSpec(LONG_URL), "m", "low", 10)["custom_id"]
     monkeypatch.setattr(store, "submitted_custom_ids", lambda batch_id: ["u1", LONG_URL])
     fake = SimpleNamespace(
         id="b-later", status="completed", output_file_id="o1", error_file_id=None, errors=None
     )
     results: dict = {}
-    await batch._collect_batch(_Client(_answer_line(wire)), fake, results, create_missing=True)  # type: ignore[arg-type]
+    await _collect_batch(_Client(_answer_line(wire)), fake, results, create_missing=True)  # type: ignore[arg-type]
     assert list(results) == [LONG_URL] and results[LONG_URL].text == "ok"
 
 

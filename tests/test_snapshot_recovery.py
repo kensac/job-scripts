@@ -4,8 +4,8 @@ from api import db, worker
 from api.ai import batch_results, request_snapshots
 from api.ai.batch_results import snapshot_specs
 from api.config_keys.fleet import TASK_MAX_ATTEMPTS
-from core import batch
-from core.batch import BatchResult, BatchSpec
+from core.batch import dispatch
+from core.batch.specs import BatchResult, BatchSpec
 from core.payloads.objects import PayloadStore, PayloadUnavailable
 from tasks import runtime
 from tasks.runtime.payload_recovery import retry
@@ -185,8 +185,8 @@ async def test_restored_task_consumes_original_receipt_without_new_submission(f,
     objects = PayloadStore(MemoryObjects())
     monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: objects)
     task_id = f.make_task("test_kind", {}, status="done")
-    batch_results.snapshot_specs(task_id, [batch.BatchSpec("request", input="original")])
-    result = batch.BatchResult("request", text="paid answer", batch_id="paid")
+    batch_results.snapshot_specs(task_id, [BatchSpec("request", input="original")])
+    result = BatchResult("request", text="paid answer", batch_id="paid")
     batch_results.checkpoint(task_id, [result], [])
     db.execute("UPDATE tasks SET status='pending' WHERE id=%s", (task_id,))
     saved = dict(memory(objects).stored)
@@ -204,7 +204,7 @@ async def test_restored_task_consumes_original_receipt_without_new_submission(f,
                     consumed.append((restored.text, restored.request.input))
                     receipt.outcome = "written"
 
-    monkeypatch.setattr(batch, "submit_batches", forbidden)
+    monkeypatch.setattr(dispatch, "submit_batches", forbidden)
     monkeypatch.setitem(worker.HANDLERS, "test_kind", handler)
     await worker.run_once()
     assert consumed == []

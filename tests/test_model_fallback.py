@@ -16,9 +16,10 @@ from openai import AsyncOpenAI
 
 from api import db, model_fallback
 from api.model_calls import Payer
-from core import batch
+from core.batch import dispatch
 from core.batch.collection import _line_error
 from core.batch.gemini_batches import GeminiError
+from core.batch.specs import BatchResult, BatchSpec
 from core.fallback import (
     ProviderExhausted,
     custom_filter_shape,
@@ -281,8 +282,8 @@ def test_an_effort_the_fallback_does_not_take_makes_it_ineligible():
 
 @pytest.mark.asyncio
 async def test_a_refused_wave_stops_the_submission_and_keeps_the_accepted_ones(monkeypatch):
-    monkeypatch.setattr(batch, "_client", object)
-    monkeypatch.setattr(batch, "BATCH_MAX_REQUESTS", 1)
+    monkeypatch.setattr(dispatch, "_client", object)
+    monkeypatch.setattr(dispatch, "BATCH_MAX_REQUESTS", 1)
     calls = []
 
     async def submit(client, chunk, *args):
@@ -291,10 +292,10 @@ async def test_a_refused_wave_stops_the_submission_and_keeps_the_accepted_ones(m
             return "b1"
         raise RuntimeError("Error code: 400 - Billing hard limit has been reached")
 
-    monkeypatch.setattr(batch, "_submit_chunk", submit)
-    specs = [batch.BatchSpec(cid, "text") for cid in ("a", "b", "c")]
+    monkeypatch.setattr(dispatch, "_submit_chunk", submit)
+    specs = [BatchSpec(cid, "text") for cid in ("a", "b", "c")]
     with pytest.raises(ProviderExhausted) as raised:
-        await batch.submit_batches(specs, "gpt-6-luna", "low", 256)
+        await dispatch.submit_batches(specs, "gpt-6-luna", "low", 256)
     assert calls == ["a", "b"], "nothing is sent after the refusal"
     assert raised.value.accepted == ["b1"]
     assert [s.custom_id for s in raised.value.unsubmitted] == ["b", "c"]
@@ -337,8 +338,8 @@ async def test_refused_requests_resubmit_on_the_next_model_in_the_same_sweep(
         on_event("batch_fb_2", "validating", {"requests": len(specs)})
         return ["batch_fb_2"]
 
-    monkeypatch.setattr("core.batch.submit_batches", submit_batches)
-    specs = [batch.BatchSpec(cid, "text") for cid in ("a", "b", "c")]
+    monkeypatch.setattr("core.batch.dispatch.submit_batches", submit_batches)
+    specs = [BatchSpec(cid, "text") for cid in ("a", "b", "c")]
     hook = batching.batch_event_hook(987654, "comp", "gpt-6-luna")
     with pytest.raises(batching.AwaitingBatch):
         await batching.submit_or_collect(
@@ -392,13 +393,13 @@ async def test_a_managed_board_resubmits_on_a_grouped_model_and_bills_the_board(
         on_event("batch_mb_1", "validating", {"requests": len(specs)})
         return ["batch_mb_1"]
 
-    monkeypatch.setattr("core.batch.submit_batches", submit_batches)
+    monkeypatch.setattr("core.batch.dispatch.submit_batches", submit_batches)
     payer = Payer(managed_board_id=4242)
     hook = batching.batch_event_hook(876543, "managed_board", "gpt-6-luna", payer=payer)
     with pytest.raises(batching.AwaitingBatch):
         await batching.submit_or_collect(
             876543,
-            [batch.BatchSpec("a", "text")],
+            [BatchSpec("a", "text")],
             "gpt-6-luna",
             "medium",
             6000,
@@ -431,10 +432,10 @@ async def test_without_a_chain_a_refusal_still_fails_with_its_reason_and_raises_
     async def submit_batches(specs, *_args, **_kwargs):
         raise ProviderExhausted("openai", "Billing hard limit has been reached", [], specs)
 
-    monkeypatch.setattr("core.batch.submit_batches", submit_batches)
+    monkeypatch.setattr("core.batch.dispatch.submit_batches", submit_batches)
     with pytest.raises(RuntimeError, match="accepted by the provider: Billing hard limit"):
         await batching.submit_or_collect(
-            1, [batch.BatchSpec("a", "text")], "gpt-6-luna", "low", 1500, None, fallback=COMP_TASK
+            1, [BatchSpec("a", "text")], "gpt-6-luna", "low", 1500, None, fallback=COMP_TASK
         )
     alert = _alert("openai")
     assert alert and alert["resolved_at"] is None
@@ -464,9 +465,9 @@ def test_an_exhausted_provider_is_tried_again_after_one_scheduler_cycle(set_conf
 
 
 def test_accepted_batches_whose_requests_were_refused_mark_the_provider():
-    refused = batch.BatchResult("u1", error="400: Billing hard limit has been reached")
+    refused = BatchResult("u1", error="400: Billing hard limit has been reached")
     refused.model = "gpt-6-luna"
-    other = batch.BatchResult("u2", error="400: reasoning.effort minimal is not supported")
+    other = BatchResult("u2", error="400: reasoning.effort minimal is not supported")
     other.model = "gpt-6-luna"
     batching._mark_exhausted_results([other])
     assert _alert("openai") is None

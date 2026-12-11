@@ -28,7 +28,7 @@ from api.identity import AuthedUser
 from api.routers.admin.shared import require_admin
 from api.spend.ledger import LedgerBucket, LedgerDay, read_ledger_breakdowns
 from api.stale_cache import Stale
-from core.batch import TERMINAL_STATES
+from core.batch.progress import TERMINAL_STATES
 
 router = APIRouter()
 

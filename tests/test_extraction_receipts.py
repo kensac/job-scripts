@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from api import db
-from core.batch import BatchSpec
+from core.batch.specs import BatchSpec
 from tasks import runtime
 from tasks.derivations import compensation as comp
 from tasks.derivations import requirements

@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from api import db
-from core.batch import BatchSpec
+from core.batch.specs import BatchSpec
 from core.payloads.objects import BundleCache, BundleMemberRef, PayloadStore, PayloadUnavailable
 from core.pool import in_transaction
 

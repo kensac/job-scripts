@@ -6,7 +6,9 @@ import pytest
 
 from api import model_choice
 from api.routers.users_routes.model_catalog import _catalog
-from core import batch, pricing, providers
+from core import pricing, providers
+from core.batch import dispatch
+from core.batch.specs import BatchSpec
 
 
 def test_catalog_distinguishes_vendor_batch_from_application_transport():
@@ -27,9 +29,9 @@ async def test_unsupported_batch_never_uses_openai_credentials(monkeypatch):
     def wrong_provider_client():
         pytest.fail("a non-OpenAI model reached the OpenAI batch client")
 
-    monkeypatch.setattr(batch, "_client", wrong_provider_client)
+    monkeypatch.setattr(dispatch, "_client", wrong_provider_client)
     with pytest.raises(ValueError, match="BATCH_UNSUPPORTED"):
-        await batch.submit_batches([batch.BatchSpec("one")], "grok-4.3", "low", 256)
+        await dispatch.submit_batches([BatchSpec("one")], "grok-4.3", "low", 256)
 
 
 @pytest.mark.parametrize("model", ["gpt-5.6-luna", "gpt-5.6-terra", "gpt-5.6-sol"])

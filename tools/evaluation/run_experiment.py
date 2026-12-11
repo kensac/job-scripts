@@ -70,7 +70,7 @@ def _bound_cost(
 ) -> tuple[float | None, str | None]:
     """Upper-bound batch cost assuming full output caps and the batch token estimate."""
     from core import pricing
-    from core.batch import BATCH_CHARS_PER_TOKEN
+    from core.batch.specs import BATCH_CHARS_PER_TOKEN
 
     bound = 0.0
     for model, _ in arms:
@@ -153,7 +153,8 @@ def _write_run_artifacts(
 async def _run(args: argparse.Namespace) -> int:
     from tools.evaluation import experiments as exp
 
-    from core.batch import run_responses_batch, structured_response_spec
+    from core.batch.dispatch import run_responses_batch
+    from core.batch.specs import structured_response_spec
 
     step = exp.steps().get(args.step)
     if step is None:

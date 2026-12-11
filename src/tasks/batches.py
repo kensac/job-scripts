@@ -9,7 +9,8 @@ from typing import Any, Literal
 from api import db
 from api.budget import reservations
 from api.config_keys.health import BATCH_STRAGGLER_HOURS
-from core import batch
+from core.batch import dispatch
+from core.batch.progress import is_terminal
 from tasks.runtime import resume_parked, set_progress
 
 logger = logging.getLogger(__name__)
@@ -74,7 +75,7 @@ async def handle_poll_batches(task_id: int, payload: dict[str, Any]) -> None:
         return
 
     # Each vendor guarantees a terminal state inside its own completion window
-    # (core.batch.completion_window_seconds), so past it a finished batch no
+    # (core.batch.dispatch.completion_window_seconds), so past it a finished batch no
     # longer waits on its siblings, whatever batch_straggler_hours says.
     # A task on several batches resumes early once some have finished and the
     # rest have run past this many hours: the resumed handler collects the
@@ -108,19 +109,19 @@ async def _poll(task: dict[str, Any], straggler_seconds: int) -> _Polled:
         # Parked with nothing to wait for: resume rather than strand it.
         resume_parked(task["id"])
         return "resumed"
-    progress = await batch.batch_progress(ids)
+    progress = await dispatch.batch_progress(ids)
     _record_progress(progress)
     states = {k: v.status for k, v in progress.items()}
     # A batch we cannot read a status for is treated as unfinished, so a
     # transient provider error delays a resume instead of dropping results.
-    finished = [b for b in ids if batch.is_terminal(states.get(b, ""))]
+    finished = [b for b in ids if is_terminal(states.get(b, ""))]
     if len(finished) == len(ids):
         resume_parked(task["id"])
         return "resumed"
     overdue = _past_window(ids)
     if not finished:
         # A provider batch yields nothing until it is terminal
-        # (core.batch.collect_finished_batches), so resuming here collects
+        # (core.batch.dispatch.collect_finished_batches), so resuming here collects
         # nothing and parks again. Past the window that is every poll:
         # task 8540662 was resumed 752 times by 2026-10-11, nearly all in the
         # 17 hours after its window passed, on one batch the provider still
@@ -152,7 +153,7 @@ def _ages(where: str, params: tuple) -> dict[str, float]:
 def _past_window(batch_ids: list[str]) -> bool:
     """True when any of these batches is older than its own vendor's window."""
     ages = _ages("provider_batch_id = ANY(%s)", (batch_ids,))
-    return any(age > batch.completion_window_seconds(bid) for bid, age in ages.items())
+    return any(age > dispatch.completion_window_seconds(bid) for bid, age in ages.items())
 
 
 _UNFINISHED_AND_ORPHANED = """status NOT IN ('completed', 'failed', 'expired', 'cancelled')
@@ -178,9 +179,9 @@ def _expire_orphans() -> int:
     """
     ages = _ages(
         f"{_UNFINISHED_AND_ORPHANED} AND submitted_at < now() - make_interval(secs => %s)",
-        (min(batch.completion_windows().values()),),
+        (min(dispatch.completion_windows().values()),),
     )
-    expired = [bid for bid, age in ages.items() if age > batch.completion_window_seconds(bid)]
+    expired = [bid for bid, age in ages.items() if age > dispatch.completion_window_seconds(bid)]
     if not expired:
         return 0
     rows = db.query(

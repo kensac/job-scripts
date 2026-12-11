@@ -241,7 +241,7 @@ async def run_task(task: dict[str, Any]) -> bool:
 # the others (on a worker 103 ms a round trip away, an ingest averaged 38 s and was
 # mostly that), and match_mail and a mail backfill never await at all. A loop
 # of its own is also why a kind must be audited before it is listed: a module
-# global bound to the loop that made it (core.batch._batch_client, an
+# global bound to the loop that made it (core.batch.dispatch._batch_client, an
 # AsyncOpenAI client) breaks when a second loop uses it.
 #
 # ingest_source, audited 2026-10-11: no model call and no loop-bound global

@@ -16,8 +16,9 @@ import pytest
 from anthropic import AsyncAnthropic
 from pydantic import BaseModel
 
-from core import batch, pricing
-from core.batch import anthropic_batches
+from core import pricing, store
+from core.batch import anthropic_batches, dispatch
+from core.batch.specs import BatchSpec, structured_response_spec
 
 URL = "https://boards.greenhouse.io/acme/jobs/1234567?gh_src=a-very-long-tracking-parameter"
 MODEL = "claude-haiku-5-5"
@@ -107,17 +108,17 @@ def vendor(monkeypatch):
         api_key="test", http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
     )
     monkeypatch.setattr(anthropic_batches, "_batch_client", client)
-    monkeypatch.setattr(batch, "_client", lambda: pytest.fail("reached the OpenAI client"))
-    monkeypatch.setattr(batch.store, "record_batch_errors", lambda *a: None)
+    monkeypatch.setattr(dispatch, "_client", lambda: pytest.fail("reached the OpenAI client"))
+    monkeypatch.setattr(store, "record_batch_errors", lambda *a: None)
     # The submitting task's frozen requests (store.submitted_custom_ids).
-    monkeypatch.setattr(batch.store, "submitted_custom_ids", lambda _: [URL, "plain_id"])
+    monkeypatch.setattr(store, "submitted_custom_ids", lambda _: [URL, "plain_id"])
     return seen
 
 
-def _specs() -> list[batch.BatchSpec]:
+def _specs() -> list[BatchSpec]:
     return [
-        batch.structured_response_spec(URL, "Judge the posting.", "posting text", Verdict),
-        batch.structured_response_spec(
+        structured_response_spec(URL, "Judge the posting.", "posting text", Verdict),
+        structured_response_spec(
             "plain_id",
             "Judge the posting.",
             "other text",
@@ -129,7 +130,7 @@ def _specs() -> list[batch.BatchSpec]:
 
 @pytest.mark.asyncio
 async def test_a_batch_round_trips_under_the_callers_ids(vendor):
-    ids = await batch.submit_batches(_specs(), MODEL, "low", 512)
+    ids = await dispatch.submit_batches(_specs(), MODEL, "low", 512)
     assert ids == [BATCH_ID]
 
     sent = vendor["body"]["requests"]
@@ -143,15 +144,15 @@ async def test_a_batch_round_trips_under_the_callers_ids(vendor):
     assert first["system"][0]["cache_control"] == {"type": "ephemeral", "ttl": "1h"}
     assert "cache_control" not in sent[1]["params"]["system"][0]
 
-    progress = await batch.batch_progress(ids)
+    progress = await dispatch.batch_progress(ids)
     assert progress[BATCH_ID].status == "in_progress"
-    results, unfinished = await batch.collect_finished_batches(ids)
+    results, unfinished = await dispatch.collect_finished_batches(ids)
     assert results == [] and unfinished == ids
 
     vendor["status"] = "ended"
-    progress = await batch.batch_progress(ids)
+    progress = await dispatch.batch_progress(ids)
     assert (progress[BATCH_ID].status, progress[BATCH_ID].completed) == ("completed", 1)
-    results, unfinished = await batch.collect_finished_batches(ids)
+    results, unfinished = await dispatch.collect_finished_batches(ids)
     assert unfinished == []
     by_id = {r.custom_id: r for r in results}
     assert Verdict.model_validate_json(by_id[URL].text or "").keep is True
@@ -174,7 +175,7 @@ async def test_a_batch_round_trips_under_the_callers_ids(vendor):
 @pytest.mark.asyncio
 async def test_an_effort_the_model_refuses_sends_nothing(vendor):
     with pytest.raises(ValueError, match="effort"):
-        await batch.submit_batches(_specs(), MODEL, "minimal", 512)
+        await dispatch.submit_batches(_specs(), MODEL, "minimal", 512)
     assert "body" not in vendor
 
 

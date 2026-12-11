@@ -5,7 +5,7 @@ import pytest
 
 from api import db
 from api.ai.verdicts import Verdict, record_ai_verdict
-from core.batch import BatchSpec
+from core.batch.specs import BatchSpec
 from tasks import verify
 from tasks.verification import new_postings
 from tests.factories import f as f

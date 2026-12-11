@@ -5,7 +5,7 @@ import pytest
 from api import ai, budget, db, model_choice
 from api.apply import writes as application_writes
 from api.routers import application_answers as routes
-from core.batch import BatchSpec
+from core.batch.specs import BatchSpec
 from tasks import application
 from tests.factories import f as f
 from tests.resume_support import seed_text_resume

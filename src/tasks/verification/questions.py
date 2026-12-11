@@ -10,7 +10,7 @@ from api import managed_boards, model_fallback
 from api.task_config import configured_model, configured_shape
 from core import routing
 from core.answers import VERIFICATION_REQUEST, VerifyVerdict, joint_verification
-from core.batch import BatchSpec, structured_response_spec
+from core.batch.specs import BatchSpec, structured_response_spec
 from core.filters import build_custom_input
 from core.shapes import VERIFY_TASK
 

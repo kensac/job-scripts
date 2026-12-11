@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import json
 
-import core.batch
 from api import db
 from api.health import alerts as health_alerts
 from api.health import detectors, subjects
 from api.worker import schedule_ingest_cycle
-from core.batch import completion_window_seconds
+from core.batch import dispatch
+from core.batch.dispatch import completion_window_seconds
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories import f as f
@@ -114,7 +114,7 @@ class TestAStalledSweepIsVisible:
         nothing yet, and past it both it and poll_batches have failed."""
         _park("extract_comp", hours=7)
         assert self._alerts() == []
-        monkeypatch.setattr(core.batch, "completion_window_seconds", lambda batch_id=None: 6 * 3600)
+        monkeypatch.setattr(dispatch, "completion_window_seconds", lambda batch_id=None: 6 * 3600)
         assert len(self._alerts()) == 1
 
     def test_a_gemini_batch_is_allowed_its_48_hours(self, f):

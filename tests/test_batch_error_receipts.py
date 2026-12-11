@@ -39,7 +39,7 @@ async def test_mixed_output_and_error_files_checkpoint_and_replay(f, monkeypatch
         return SimpleNamespace(text=json.dumps(files[file_id]))
 
     monkeypatch.setattr(
-        "core.batch._client",
+        "core.batch.dispatch._client",
         lambda: SimpleNamespace(
             batches=SimpleNamespace(retrieve=retrieve), files=SimpleNamespace(content=content)
         ),

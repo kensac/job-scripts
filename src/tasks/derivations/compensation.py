@@ -8,7 +8,7 @@ from typing import Any
 from api import budget, clearance_check, compensation_candidates, db
 from api.config_keys.catalog import COMPENSATION_DEMAND_GATE_ENABLED
 from core import catalog, page_fetches, verdict_reads
-from core.batch import BatchResult, BatchSpec, structured_response_spec
+from core.batch.specs import BatchResult, BatchSpec, structured_response_spec
 from core.derivations.compensation import (
     COMP_BASES,
     COMP_INPUT_CHARS,

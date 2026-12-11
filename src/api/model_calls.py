@@ -21,7 +21,7 @@ from typing import Any
 
 from api import db
 from core import pricing
-from core.batch import BatchResult
+from core.batch.specs import BatchResult
 
 
 def usage_counts(

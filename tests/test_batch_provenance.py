@@ -4,8 +4,9 @@ import pytest
 
 from api import db
 from api.apply.writes import reserve_task
-from core import batch, pricing
-from core.batch import BatchResult, BatchSpec
+from core import pricing
+from core.batch import dispatch
+from core.batch.specs import BatchResult, BatchSpec
 from tasks import application, runtime
 from tasks.filtering import personal_runs as filters
 from tasks.runtime import batching
@@ -38,7 +39,7 @@ def _collector(monkeypatch, custom_id, text):
             )
         ], []
 
-    monkeypatch.setattr(batch, "collect_finished_batches", collect)
+    monkeypatch.setattr(dispatch, "collect_finished_batches", collect)
 
 
 @pytest.mark.asyncio
