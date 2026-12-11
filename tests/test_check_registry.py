@@ -18,7 +18,8 @@ from api import db
 from api.ai import live_calls, verdicts
 from api.analytics.queries import _VERDICT_CHECKS
 from api.health import sources as health_sources
-from api.orm import AiQuery, Base
+from api.orm.ai import AiQuery
+from api.orm.base import Base
 from core import checks
 from core.checks import CLOSED, POSTING_CHECK_NAMES, JobClosedResponse, JobClosedVerdict
 from core.store import Page
