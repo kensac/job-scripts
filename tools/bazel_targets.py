@@ -218,13 +218,19 @@ def imported_names(module: Module) -> set[str]:
     return names | set(RUNS_BY_NAME.get(module.name, ()))
 
 
-def distributions_by_module() -> dict[str, str]:
+def distributions_by_module() -> dict[str, str | None]:
     """Map each importable module of an installed distribution to its name.
 
     Read from the files each distribution installed, so a namespace shared by
-    several (opentelemetry) resolves to the one that holds the submodule.
+    several (opentelemetry) resolves to the one that holds the submodule. A
+    package resolves to the distribution that installed its `__init__.py`, or
+    to its only distribution. A namespace package several distributions share
+    maps to None: importing it alone loads none of them, and naming one would
+    depend on the order the distributions are listed in, which differs
+    between machines.
     """
-    owner: dict[str, str] = {}
+    owners: dict[str, set[str]] = defaultdict(set)
+    initializers: dict[str, set[str]] = defaultdict(set)
     for dist in importlib.metadata.distributions():
         name = re.sub(r"[-_.]+", "_", dist.metadata["Name"]).lower()
         for file in dist.files or ():
@@ -235,9 +241,19 @@ def distributions_by_module() -> dict[str, str]:
             if Path(parts[-1]).suffix not in (".py", ".so", ".pyd", ".pyi"):
                 continue
             dotted = [*parts[:-1], stem] if stem != "__init__" else list(parts[:-1])
+            if stem == "__init__":
+                initializers[".".join(dotted)].add(name)
             for i in range(1, len(dotted) + 1):
-                owner.setdefault(".".join(dotted[:i]), name)
-    return owner
+                owners[".".join(dotted[:i])].add(name)
+    resolved: dict[str, str | None] = {}
+    for module, dists in owners.items():
+        candidates = dists if len(dists) == 1 else initializers.get(module, set())
+        if len(candidates) > 1:
+            raise SystemExit(
+                f"{module} is installed by several distributions: {sorted(candidates)}"
+            )
+        resolved[module] = next(iter(candidates), None)
+    return resolved
 
 
 def longest_prefix(name: str, known) -> str | None:
@@ -274,11 +290,11 @@ def resolve(modules: dict[str, Module]) -> tuple[dict[str, set[str]], dict[str, 
             top = name.partition(".")[0]
             if top in stdlib:
                 continue
-            dist = owners.get(name) or owners.get(longest_prefix(name, owners) or "")
-            if dist:
-                third[module.name].add(dist)
-            else:
+            provider = longest_prefix(name, owners)
+            if provider is None:
                 unresolved.append(f"{module.path.relative_to(ROOT)}: {name}")
+            elif dist := owners[provider]:
+                third[module.name].add(dist)
         # Nothing imports a test: pytest loads it, after its packages.
         if is_test(module) or module.name == "tests.conftest":
             first[module.name].update(packages(module.name, modules))

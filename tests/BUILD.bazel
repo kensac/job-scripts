@@ -12863,7 +12863,6 @@ py_test(
         "//src:tasks.runtime",
         "@py_deps//fastapi",
         "@py_deps//opentelemetry_api",
-        "@py_deps//opentelemetry_instrumentation",
         "@py_deps//opentelemetry_sdk",
         "@py_deps//pytest",
         "@py_deps//pytest_asyncio",
