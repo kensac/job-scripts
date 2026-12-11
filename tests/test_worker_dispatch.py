@@ -16,7 +16,7 @@ from tasks import runtime as tasks_runtime
 from tasks.registry import CHUNKS_FINISHED
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 from tests.worker_queue_support import _clear_claim as _clear_claim
 
 pytestmark = pytest.mark.usefixtures("_clear_claim")

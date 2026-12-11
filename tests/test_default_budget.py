@@ -9,12 +9,12 @@ from api import db, model_choice
 from api.budget import entitlements
 from api.config_keys.access import DEFAULT_WEEKLY_TOKEN_BUDGET
 from tasks.ingest import schedule_filter_runs
-from tests import factories as f
 from tests.auth_support import auth_headers
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.config_support import write_config
-from tests.factories import user_id_for_subject
+from tests.factories.sources import make_source
+from tests.factories.users import make_filter, make_user, subscribe, user_id_for_subject
 
 DEFAULT = DEFAULT_WEEKLY_TOKEN_BUDGET.key
 
@@ -110,9 +110,9 @@ def test_a_negative_default_is_refused(client, admin_headers):
 def test_the_default_budget_schedules_an_ungrouped_persons_filter_runs():
     """The scheduler picks whose filters to run by the same grant as the
     Python gate: a person the default lets in has their filter run."""
-    uid = f.make_user(groups=[])
-    f.subscribe(uid, f.make_source())
-    f.make_filter(uid, enabled=True)
+    uid = make_user(groups=[])
+    subscribe(uid, make_source())
+    make_filter(uid, enabled=True)
 
     def scheduled() -> int:
         row = db.query_one(

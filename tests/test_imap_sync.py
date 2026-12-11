@@ -19,7 +19,7 @@ from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.config_support import write_config
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 from tests.imap_support import mailbox as mailbox
 from tests.imap_support import message
 

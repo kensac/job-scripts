@@ -23,16 +23,10 @@ from tasks import account_deletion
 from tests.auth_support import auth_headers
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import (
-    make_board_row,
-    make_filter,
-    make_job,
-    make_source,
-    make_task,
-    make_user,
-    subscribe,
-    upload,
-)
+from tests.factories.jobs import make_job, upload
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
+from tests.factories.users import make_board_row, make_filter, make_user, subscribe
 from tests.resume_support import seed_text_resume
 
 PASSWORD = "correct horse battery"

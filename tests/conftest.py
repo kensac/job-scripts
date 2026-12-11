@@ -9,11 +9,10 @@ Every test depends on what this file imports, so it imports only what every
 test needs. A fixture that needs more lives beside what it provides, and a
 test module imports it by name (`from tests.client_support import client as
 client`): the API client and signed-in headers in tests/client_support.py,
-the row builders' `f` in tests/factories.py, the generated corpus in
-tests/corpus.py. A test that does not use the app then does not import it.
-The guards over what only some tests load (the browser fetch, payload
-storage, a worker's capabilities) name their modules by string and apply
-where a test loaded them (tests/module_guards.py).
+the generated corpus in tests/corpus.py. A test that does not use the app
+then does not import it. The guards over what only some tests load (the
+browser fetch, payload storage, a worker's capabilities) name their modules
+by string and apply where a test loaded them (tests/module_guards.py).
 """
 
 from __future__ import annotations

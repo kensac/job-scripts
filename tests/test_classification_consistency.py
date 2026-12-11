@@ -15,7 +15,7 @@ from api import db
 from tests import mail_log
 from tests.auth_support import auth_headers
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 BODY = "Thank you for applying. " * 20
 
@@ -42,8 +42,8 @@ def admin(client):
     return headers
 
 
-def test_identical_bodies_with_one_kind_are_consistent(client, admin, f):
-    uid = f.make_user()
+def test_identical_bodies_with_one_kind_are_consistent(client, admin):
+    uid = make_user()
     for i in range(3):
         _msg(uid, f"<same{i}@x>", BODY, "acknowledgement")
 
@@ -52,10 +52,10 @@ def test_identical_bodies_with_one_kind_are_consistent(client, admin, f):
     assert body["worst"] == []
 
 
-def test_identical_bodies_with_different_kinds_are_caught(client, admin, f):
+def test_identical_bodies_with_different_kinds_are_caught(client, admin):
     """The real case: 210 copies of one HackPSU RSVP body came back as both
     not_job_related and offer."""
-    uid = f.make_user()
+    uid = make_user()
     _msg(uid, "<a@x>", BODY, "acknowledgement")
     _msg(uid, "<b@x>", BODY, "acknowledgement")
     _msg(uid, "<c@x>", BODY, "rejection")
@@ -68,11 +68,11 @@ def test_identical_bodies_with_different_kinds_are_caught(client, admin, f):
     assert worst["example_message_id"] is not None
 
 
-def test_a_reference_number_does_not_split_a_template(client, admin, f):
+def test_a_reference_number_does_not_split_a_template(client, admin):
     """A template differing only by a requisition or ticket number is the same
     input. Without normalising digits, every copy hashes apart and the metric
     silently measures nothing."""
-    uid = f.make_user()
+    uid = make_user()
     for i in range(3):
         _msg(uid, f"<ref{i}@x>", BODY + f" Reference {1000 + i}.", "acknowledgement")
 
@@ -80,10 +80,10 @@ def test_a_reference_number_does_not_split_a_template(client, admin, f):
     assert body["coverage"]["messages_covered"] == 3, "one group, not three"
 
 
-def test_different_senders_are_different_templates(client, admin, f):
+def test_different_senders_are_different_templates(client, admin):
     """The same words from two companies are two templates, and agreeing that
     they are one would manufacture disagreements out of unrelated mail."""
-    uid = f.make_user()
+    uid = make_user()
     _msg(uid, "<s1@x>", BODY, "acknowledgement", sender="hr@one.test")
     _msg(uid, "<s2@x>", BODY, "acknowledgement", sender="hr@one.test")
     _msg(uid, "<s3@x>", BODY, "rejection", sender="hr@two.test")
@@ -93,11 +93,11 @@ def test_different_senders_are_different_templates(client, admin, f):
     assert body["groups"]["numerator"] == 0, "two consistent templates, not one split one"
 
 
-def test_the_rate_travels_with_what_it_is_a_rate_of(client, admin, f):
+def test_the_rate_travels_with_what_it_is_a_rate_of(client, admin):
     """Only repeated bodies are checkable this way, so it is a canary over part
     of the corpus. Quoted without its denominator it would read as an accuracy
     figure for the whole thing."""
-    uid = f.make_user()
+    uid = make_user()
     for i in range(3):
         _msg(uid, f"<cov{i}@x>", BODY, "acknowledgement")
     _msg(uid, "<lonely@x>", "a completely different body " * 20, "rejection")
@@ -108,10 +108,10 @@ def test_the_rate_travels_with_what_it_is_a_rate_of(client, admin, f):
     assert body["coverage"]["min_copies"] == 2
 
 
-def test_a_stub_body_is_not_a_template(client, admin, f):
+def test_a_stub_body_is_not_a_template(client, admin):
     """Thousands of bare signatures and one-line auto-replies hash together
     into a group that means nothing."""
-    uid = f.make_user()
+    uid = make_user()
     _msg(uid, "<t1@x>", "thanks", "acknowledgement")
     _msg(uid, "<t2@x>", "thanks", "rejection")
 
@@ -119,7 +119,7 @@ def test_a_stub_body_is_not_a_template(client, admin, f):
     assert body["coverage"]["messages_covered"] == 0
 
 
-def test_an_ordinary_user_cannot_read_it(client, f):
+def test_an_ordinary_user_cannot_read_it(client):
     headers = auth_headers("cons-plain", "consplain@example.com", ["internal-testers"])
     assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
     assert client.get("/v1/admin/mail/consistency", headers=headers).status_code == 403

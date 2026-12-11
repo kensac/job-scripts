@@ -10,8 +10,8 @@ from api import db
 from api.ai import verdicts
 from core import page_fetches, store
 from tasks import page_text_judging
-from tests.factories import f as f
-from tests.factories import make_task
+from tests.factories.jobs import make_job
+from tests.factories.tasks import make_task
 from tests.payload_store_support import objects as objects
 
 NOTICE = (
@@ -48,9 +48,9 @@ def test_a_page_names_a_role_by_the_start_of_its_words():
     assert not page_fetches.names_role("Data Scientist", page)
 
 
-def test_a_page_shared_across_roles_that_names_none_is_rejected_when_written(f, objects):
+def test_a_page_shared_across_roles_that_names_none_is_rejected_when_written(objects):
     for title in ("Data Analyst", "Software Engineer"):
-        f.make_job(url=f"https://jobs.test/{title}", title=title)
+        make_job(url=f"https://jobs.test/{title}", title=title)
     first = page_fetches.record("https://jobs.test/Data Analyst", "passed", "scraped", NOTICE)
     second = page_fetches.record("https://jobs.test/Software Engineer", "passed", "scraped", NOTICE)
     # The first fetch had no other fetch of its text to be judged against;
@@ -59,26 +59,26 @@ def test_a_page_shared_across_roles_that_names_none_is_rejected_when_written(f, 
     assert first not in _rejected()
 
 
-def test_a_template_that_names_each_role_is_each_postings_text(f, objects):
+def test_a_template_that_names_each_role_is_each_postings_text(objects):
     template = "We are hiring a Customer Service Associate to help our store. " * 6
     for title in ("Customer Service Associate", "Customer Service Associate II"):
-        f.make_job(url=f"https://jobs.test/{title}", title=title)
+        make_job(url=f"https://jobs.test/{title}", title=title)
         page_fetches.record(f"https://jobs.test/{title}", "passed", "scraped", template)
     assert _rejected() == set()
 
 
-def test_a_boards_own_record_is_never_rejected(f, objects):
+def test_a_boards_own_record_is_never_rejected(objects):
     for title in ("Cashier", "Customer Service Associate"):
-        f.make_job(url=f"https://jobs.test/{title}", title=title)
+        make_job(url=f"https://jobs.test/{title}", title=title)
         # A renamed feed: the board's record reads the other title.
         page_fetches.record(f"https://jobs.test/{title}", "passed", "ats text", NOTICE)
     assert _rejected() == set()
 
 
-def test_readers_fall_back_to_the_postings_own_text(f, objects):
+def test_readers_fall_back_to_the_postings_own_text(objects):
     url = "https://jobs.test/own"
-    f.make_job(url=url, title="Backend Engineer")
-    f.make_job(url="https://jobs.test/other", title="Paralegal")
+    make_job(url=url, title="Backend Engineer")
+    make_job(url="https://jobs.test/other", title="Paralegal")
     own = page_fetches.record(url, "passed", "scraped", _posting("Backend Engineer"))
     page_fetches.record("https://jobs.test/other", "passed", "scraped", NOTICE)
     notice = page_fetches.record(url, "passed", "scraped", NOTICE)
@@ -90,10 +90,10 @@ def test_readers_fall_back_to_the_postings_own_text(f, objects):
     assert page_fetches.text_of(notice) == NOTICE
 
 
-def test_the_sweep_judges_older_fetches_once_their_text_is_shared(f, objects):
+def test_the_sweep_judges_older_fetches_once_their_text_is_shared(objects):
     early = "https://jobs.test/early"
-    f.make_job(url=early, title="Paralegal")
-    f.make_job(url="https://jobs.test/late", title="Machine Learning Engineer")
+    make_job(url=early, title="Paralegal")
+    make_job(url="https://jobs.test/late", title="Machine Learning Engineer")
     first = page_fetches.record(early, "passed", "scraped", NOTICE)
     db.execute(
         "INSERT INTO posting_embeddings (url, embedding, model, content_row_id) "
@@ -112,9 +112,9 @@ def test_the_sweep_judges_older_fetches_once_their_text_is_shared(f, objects):
     assert through == second
 
 
-def test_the_sweep_judges_inline_text_by_its_own_digest(f, objects):
-    f.make_job(url="https://jobs.test/a", title="Paralegal")
-    f.make_job(url="https://jobs.test/b", title="Software Engineer")
+def test_the_sweep_judges_inline_text_by_its_own_digest(objects):
+    make_job(url="https://jobs.test/a", title="Paralegal")
+    make_job(url="https://jobs.test/b", title="Software Engineer")
     held = page_fetches.record("https://jobs.test/a", "passed", "scraped", NOTICE)
     inline = db.query_one(
         "INSERT INTO page_fetches (url, status, method, content) "
@@ -126,9 +126,9 @@ def test_the_sweep_judges_inline_text_by_its_own_digest(f, objects):
     assert _rejected() == {held, inline["id"]}
 
 
-def test_a_boards_record_in_a_shared_group_is_left_alone(f, objects):
-    f.make_job(url="https://jobs.test/a", title="Cashier")
-    f.make_job(url="https://jobs.test/b", title="Customer Service Associate")
+def test_a_boards_record_in_a_shared_group_is_left_alone(objects):
+    make_job(url="https://jobs.test/a", title="Cashier")
+    make_job(url="https://jobs.test/b", title="Customer Service Associate")
     board = page_fetches.record("https://jobs.test/a", "passed", "ats text", NOTICE)
     page = page_fetches.record("https://jobs.test/b", "passed", "scraped", NOTICE)
     _run()
@@ -136,10 +136,10 @@ def test_a_boards_record_in_a_shared_group_is_left_alone(f, objects):
     assert board not in _rejected()
 
 
-def test_a_rejected_fetch_counts_toward_the_fetch_streak(f, objects):
-    f.make_job(url="https://jobs.test/a", title="Paralegal")
+def test_a_rejected_fetch_counts_toward_the_fetch_streak(objects):
+    make_job(url="https://jobs.test/a", title="Paralegal")
     url = "https://jobs.test/b"
-    f.make_job(url=url, title="Software Engineer - Austin")
+    make_job(url=url, title="Software Engineer - Austin")
     page_fetches.record("https://jobs.test/a", "passed", "scraped", NOTICE)
     page_fetches.record(url, "passed", "scraped", NOTICE)
     assert verdicts.fetch_failure_streaks([url]) == {url: 1}

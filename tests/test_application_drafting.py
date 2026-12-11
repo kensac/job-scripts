@@ -14,18 +14,18 @@ from tests.application_support import _available_owner_key as _available_owner_k
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.batches import make_batch_result
+from tests.factories.users import user_id_for_subject
 from tests.resume_support import create_text_resume
 
 
 @pytest.mark.asyncio
 class TestDrafting:
     async def test_the_task_reads_the_form_and_writes_one_draft_per_question(
-        self, client, user_headers, f, monkeypatch
+        self, client, user_headers, monkeypatch
     ):
         uid = user_id_for_subject("test-user")
-        job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/1")
+        job_id = board_job_for(uid, "https://job-boards.greenhouse.io/anthropic/jobs/1")
         create_text_resume(
             client,
             json={"name": "master", "text": "Alice. Python."},
@@ -39,7 +39,7 @@ class TestDrafting:
         async def fake_run_batched(task_id, shape, specs, *, payer=None):
             submitted.append((shape.purpose, payer.kind))
             return [
-                f.make_batch_result(
+                make_batch_result(
                     task_id,
                     s,
                     text=json.dumps({"answer": f"Because {s.custom_id.partition('|')[2]}."}),
@@ -86,10 +86,10 @@ class TestDrafting:
         assert (usage["purpose"], usage["t"]) == ("application", 120)
 
     async def test_a_pasted_question_is_drafted_where_the_form_cannot_be_read(
-        self, client, user_headers, f, monkeypatch
+        self, client, user_headers, monkeypatch
     ):
         uid = user_id_for_subject("test-user")
-        job_id = board_job_for(f, uid, "https://nvidia.wd5.myworkdayjobs.com/en-US/x/job/y")
+        job_id = board_job_for(uid, "https://nvidia.wd5.myworkdayjobs.com/en-US/x/job/y")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
         r = client.post(
             f"/v1/user/jobs/{job_id}/application/questions",
@@ -111,7 +111,7 @@ class TestDrafting:
 
         async def fake_run_batched(task_id, shape, specs, *, payer=None):
             return [
-                f.make_batch_result(
+                make_batch_result(
                     task_id, s, text=json.dumps({"answer": "GPUs."}), model="gpt-5.6-luna"
                 )
                 for s in specs
@@ -132,10 +132,10 @@ class TestDrafting:
         )
 
     async def test_a_persons_own_key_runs_live_one_question_at_a_time(
-        self, client, user_headers, f, monkeypatch
+        self, client, user_headers, monkeypatch
     ):
         uid = user_id_for_subject("test-user")
-        job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/2")
+        job_id = board_job_for(uid, "https://job-boards.greenhouse.io/anthropic/jobs/2")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
         monkeypatch.setattr(forms, "_get", lambda url: GREENHOUSE)
         cfg = model_choice.AIConfig(
@@ -161,10 +161,10 @@ class TestDrafting:
         assert [(x["draft"], x["model"]) for x in rows] == [("Live.", "gpt-5-mini")]
 
     async def test_drafting_needs_a_resume_and_a_visible_job(
-        self, client, user_headers, other_user_headers, f
+        self, client, user_headers, other_user_headers
     ):
         uid = user_id_for_subject("test-user")
-        job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/3")
+        job_id = board_job_for(uid, "https://job-boards.greenhouse.io/anthropic/jobs/3")
         r = client.post(f"/v1/user/jobs/{job_id}/application/draft", json={}, headers=user_headers)
         assert r.status_code == 400 and r.json()["detail"]["code"] == "NO_RESUME"
         assert (

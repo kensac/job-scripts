@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from api import db
 from api.budget import entitlements
+from tests.factories.jobs import make_ready_job
+from tests.factories.sources import make_source
 
 
 def allow_managed_board_runs(monkeypatch) -> None:
@@ -14,11 +16,11 @@ def allow_managed_board_runs(monkeypatch) -> None:
     monkeypatch.setattr(entitlements, "owner_allowed_models", lambda groups: ["gpt-6-luna"])
 
 
-def bootstrapped_board_and_job(client, admin_headers, f):
+def bootstrapped_board_and_job(client, admin_headers):
     """The first board the admin bootstrap route creates, and one ready posting
     in a source. Returns (board, job_id, url)."""
-    source = f.make_source("managed-source")
-    job_id, url = f.make_ready_job(source=source)
+    source = make_source("managed-source")
+    job_id, url = make_ready_job(source=source)
     response = client.post("/v1/admin/managed-boards/bootstrap", headers=admin_headers)
     assert response.status_code == 200, response.text
     board = response.json()["boards"][0]

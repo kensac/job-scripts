@@ -16,7 +16,10 @@ from core.fetching.posting import JobPosting
 from core.store import AI_ELIGIBLE_JOB
 from tasks import ingest
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.jobs import upload
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user, subscribe
 
 
 def _posting(title: str, date_posted: int = 0) -> JobPosting:
@@ -32,11 +35,11 @@ def _posting(title: str, date_posted: int = 0) -> JobPosting:
     )
 
 
-def test_title_pattern_keeps_the_rest_of_the_board_out_of_the_catalog(monkeypatch, f):
+def test_title_pattern_keeps_the_rest_of_the_board_out_of_the_catalog(monkeypatch):
     """A company board lists every opening. The source's pattern is applied
     before the upsert, so the senior roles never become rows, never get their
     pages cached, and never reach verify_new."""
-    f.make_source("rocketlab")
+    make_source("rocketlab")
     db.execute(
         "UPDATE sources SET company = 'Rocket Lab', title_pattern = %s WHERE name = 'rocketlab'",
         (r"engineer i\b|intern|new grad",),
@@ -56,7 +59,7 @@ def test_title_pattern_keeps_the_rest_of_the_board_out_of_the_catalog(monkeypatc
 
     monkeypatch.setattr(formats, "fetch_listings", fetch_listings)
     monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
-    task_id = f.make_task("ingest_source", {"source": "rocketlab"})
+    task_id = make_task("ingest_source", {"source": "rocketlab"})
 
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "rocketlab"}))
 
@@ -66,10 +69,10 @@ def test_title_pattern_keeps_the_rest_of_the_board_out_of_the_catalog(monkeypatc
     assert calls == [("https://rocketlab.test/jobs.json", "Rocket Lab")]
 
 
-def test_title_pattern_bypass_admits_every_posting_but_preserves_pattern_evidence(monkeypatch, f):
+def test_title_pattern_bypass_admits_every_posting_but_preserves_pattern_evidence(monkeypatch):
     """Bypass widens the catalog without erasing what the stored pattern would
     have done, so the experiment remains measurable and reversible."""
-    f.make_source("rocketlab")
+    make_source("rocketlab")
     db.execute(
         "UPDATE sources SET company = 'Rocket Lab', title_pattern = %s WHERE name = 'rocketlab'",
         (r"engineer i\b|intern|new grad",),
@@ -86,7 +89,7 @@ def test_title_pattern_bypass_admits_every_posting_but_preserves_pattern_evidenc
         return None, None
 
     monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
-    task_id = f.make_task("ingest_source", {"source": "rocketlab"})
+    task_id = make_task("ingest_source", {"source": "rocketlab"})
 
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "rocketlab"}))
 
@@ -115,11 +118,11 @@ def _failed_fetch(url: str, hours_ago: int) -> None:
     )
 
 
-def test_a_posting_whose_fetch_failed_today_is_not_fetched_again_this_hour(monkeypatch, f):
+def test_a_posting_whose_fetch_failed_today_is_not_fetched_again_this_hour(monkeypatch):
     """A failed fetch leaves a row and the row is the memory. Inside the retry
     window the posting is skipped; past it, tried again. The window comes from
     the persisted config, so an admin can shorten it without a deploy."""
-    f.make_source("acme")
+    make_source("acme")
     # date_posted inside the cutoff window, or ingest never considers the page.
     today = 2_000_000_000
     fresh, stale, new = (
@@ -142,7 +145,7 @@ def test_a_posting_whose_fetch_failed_today_is_not_fetched_again_this_hour(monke
     )
     monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
     monkeypatch.setattr(fetching, "fetch_page", no_page)
-    task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
+    task_id = make_task("ingest_source", {"source": "acme"}, status="running")
 
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "acme"}))
 
@@ -161,14 +164,14 @@ def test_a_posting_whose_fetch_failed_today_is_not_fetched_again_this_hour(monke
     assert progress["progress"]["cached"] == 0
 
 
-def test_a_posting_the_feed_puts_back_is_stamped_and_reaches_the_recheck(f):
+def test_a_posting_the_feed_puts_back_is_stamped_and_reaches_the_recheck():
     """A closed verdict used to be permanent: demote_closed takes the board
     row away, and every reverify candidate is either a board row or a posting
     whose verdict PASSED, so nothing ever read the page again. The feed
     putting the posting back is the one event that says otherwise."""
     # A switched-on source someone follows: what makes it available and worth
     # a check.
-    f.subscribe(f.make_user(), f.make_source("rocketlab"))
+    subscribe(make_user(), make_source("rocketlab"))
     post = _posting("Software Engineer")
     catalog.upsert_postings([post], "rocketlab")
     verdicts.record_manual(
@@ -305,11 +308,11 @@ def test_a_changed_posting_rewrites_its_row_and_only_its_row():
     assert rows[dated.url]["company"] == "Rocket Lab"
 
 
-def test_a_feed_listing_an_uploaded_posting_takes_it_over_even_when_nothing_else_differs(f):
+def test_a_feed_listing_an_uploaded_posting_takes_it_over_even_when_nothing_else_differs():
     post = _posting("Software Engineer")
     catalog.upsert_postings([post], "upload")
     job_id = _catalog_rows_ids()[post.url]
-    f.upload(job_id, f.make_user(), status="pending")
+    upload(job_id, make_user(), status="pending")
 
     catalog.upsert_postings([post], "rocketlab")
 
@@ -318,11 +321,11 @@ def test_a_feed_listing_an_uploaded_posting_takes_it_over_even_when_nothing_else
     assert status == {"status": "done"}
 
 
-def test_a_partial_pull_admits_what_it_saw_and_retires_nothing(monkeypatch, f):
+def test_a_partial_pull_admits_what_it_saw_and_retires_nothing(monkeypatch):
     """A Workday tenant capped at 2,000 results is read in facet slices, and
     nothing proves the slices saw every posting. Retiring what they missed
     would close live postings; the complete pull after it still retires."""
-    f.make_source("capped")
+    make_source("capped")
     db.execute(
         "UPDATE sources SET company = 'Capped', listings_url = %s WHERE name = 'capped'",
         ("https://capped.wd5.myworkdayjobs.com/wday/cxs/capped/External/jobs",),
@@ -353,7 +356,7 @@ def test_a_partial_pull_admits_what_it_saw_and_retires_nothing(monkeypatch, f):
         {"Propulsion Engineer I", "Structures Engineer I"},
         {"Propulsion Engineer I"},
     ):
-        task_id = f.make_task("ingest_source", {"source": "capped"})
+        task_id = make_task("ingest_source", {"source": "capped"})
         asyncio.run(ingest.handle_ingest_source(task_id, {"source": "capped"}))
         assert active() == expected
 

@@ -10,7 +10,7 @@ from api.ai import batch_results, request_snapshots
 from core.batch.specs import BatchResult, BatchSpec
 from core.payloads.objects import PayloadRef, PayloadStore, PayloadUnavailable, encode_payload
 from tasks.runtime import payload_recovery
-from tests.factories import f as f
+from tests.factories.tasks import make_task
 from tests.payload_store_support import MemoryObjects, memory
 
 
@@ -21,8 +21,8 @@ def objects(monkeypatch):
     return store
 
 
-def task(f, count, *, status="done"):
-    task_id = f.make_task("verify_new", {}, status=status)
+def task(count, *, status="done"):
+    task_id = make_task("verify_new", {}, status=status)
     specs = [
         BatchSpec(f"r{index}", "rules", f"page {index}", context={"n": index})
         for index in range(count)
@@ -45,8 +45,8 @@ def attach_bundle(store, task_id, specs):
     return refs
 
 
-def test_member_reference_shape_and_old_reader_refuses_it(f, objects):
-    task_id, specs = task(f, 2)
+def test_member_reference_shape_and_old_reader_refuses_it(objects):
+    task_id, specs = task(2)
     refs = attach_bundle(objects, task_id, specs)
     ref = asdict(refs["r0"])
     raw = encode_payload(batch_results.snapshot_of(specs[0]))
@@ -62,15 +62,15 @@ def test_member_reference_shape_and_old_reader_refuses_it(f, objects):
         PayloadRef.parse(ref)
 
 
-def test_member_reference_resolves_to_the_identical_spec(f, objects):
-    task_id, specs = task(f, 3)
+def test_member_reference_resolves_to_the_identical_spec(objects):
+    task_id, specs = task(3)
     attach_bundle(objects, task_id, specs)
     assert [request_snapshots.resolve(source) for source in rows(task_id)] == specs
 
 
 @pytest.mark.parametrize("tamper", ["bundle", "member_digest", "member_name", "member_size"])
-def test_tampered_bundle_or_member_raises(f, objects, tamper):
-    task_id, specs = task(f, 2)
+def test_tampered_bundle_or_member_raises(objects, tamper):
+    task_id, specs = task(2)
     refs = attach_bundle(objects, task_id, specs)
     source = rows(task_id)[0]
     ref = dict(source["snapshot_ref"])
@@ -87,8 +87,8 @@ def test_tampered_bundle_or_member_raises(f, objects, tamper):
         request_snapshots.resolve({**source, "snapshot_ref": ref})
 
 
-def test_resolving_a_whole_task_gets_each_bundle_once(f, objects):
-    task_id, specs = task(f, 5)
+def test_resolving_a_whole_task_gets_each_bundle_once(objects):
+    task_id, specs = task(5)
     attach_bundle(objects, task_id, specs[:3])
     attach_bundle(objects, task_id, specs[3:])
     batch_results.checkpoint(
@@ -102,8 +102,8 @@ def test_resolving_a_whole_task_gets_each_bundle_once(f, objects):
     assert len(set(memory(objects).gets)) == 3
 
 
-def test_recovery_and_freeze_get_each_bundle_once(f, objects):
-    task_id, specs = task(f, 4, status="failed")
+def test_recovery_and_freeze_get_each_bundle_once(objects):
+    task_id, specs = task(4, status="failed")
     db.execute(
         "UPDATE tasks SET payload=%s WHERE id=%s",
         (db.jsonb({"payload_recovery": {"reason": "payload_unavailable"}}), task_id),

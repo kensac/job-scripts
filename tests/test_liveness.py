@@ -12,7 +12,8 @@ from api import db
 from api.board import visibility
 from api.health import detectors
 from tests.corpus import built_corpus as built_corpus
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.users import make_user
 
 
 def _count(sql: str, params=None) -> int:
@@ -38,9 +39,9 @@ def test_visibility_projection_matches_its_canonical_builder():
     assert stored == expected
 
 
-def test_person_touched_history_is_not_materialized_membership(f):
-    uid = f.make_user()
-    job_id = f.make_job()
+def test_person_touched_history_is_not_materialized_membership():
+    uid = make_user()
+    job_id = make_job()
     db.execute(
         "INSERT INTO user_jobs (user_id, job_id, person_touched_at, notes) "
         "VALUES (%s, %s, now(), 'person note')",

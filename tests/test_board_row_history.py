@@ -10,7 +10,7 @@ import pytest
 from api import applications, db
 from api.board.person_state import write_board_row
 from core.pool import pool
-from tests.factories import f as f
+from tests.factories.users import make_user
 from tests.job_board_support import insert_job
 
 
@@ -23,8 +23,8 @@ def _history(user_id: int, job_id: int) -> list[tuple[str | None, str]]:
     return [(r["old_status"], r["new_status"]) for r in rows]
 
 
-def test_a_write_that_fails_records_no_history(f, monkeypatch):
-    uid = f.make_user()
+def test_a_write_that_fails_records_no_history(monkeypatch):
+    uid = make_user()
     jid = insert_job("src-hist", "https://x.test/hist-fails")
 
     def fails(*_args, **_kwargs):
@@ -42,11 +42,11 @@ def test_a_write_that_fails_records_no_history(f, monkeypatch):
     )
 
 
-def test_a_concurrent_write_records_the_status_it_replaced(f):
+def test_a_concurrent_write_records_the_status_it_replaced():
     """A second transaction moves the row to Interview and holds it; the
     writer must record Interview as the status it replaced, not the Saved it
     would read past the uncommitted change."""
-    uid = f.make_user()
+    uid = make_user()
     jid = insert_job("src-hist", "https://x.test/hist-race")
     db.execute(
         "INSERT INTO user_jobs (user_id, job_id, status) VALUES (%s, %s, 'Saved')", (uid, jid)

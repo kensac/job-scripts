@@ -8,7 +8,8 @@ from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED, AtsResult, Status
 from core.fetching.ats.greenhouse import Greenhouse
 from core.fetching.ats.smartrecruiters import SmartRecruiters
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
 from tests.fetching.ats.responses import AtsResponse
 
 
@@ -56,14 +57,14 @@ def test_smartrecruiters_retained_description_is_not_public_availability(monkeyp
 
 
 @pytest.mark.asyncio
-async def test_embedded_greenhouse_uses_configured_source_not_host_guess(f, monkeypatch):
-    source = f.make_source("embedded")
+async def test_embedded_greenhouse_uses_configured_source_not_host_guess(monkeypatch):
+    source = make_source("embedded")
     db.execute(
         "UPDATE sources SET listings_url = %s WHERE name = %s",
         ("https://boards-api.greenhouse.io/v1/boards/actualcompany/jobs", source),
     )
     url = "https://custom.example/careersitem?gh_jid=8227399"
-    f.make_job(url=url, source=source)
+    make_job(url=url, source=source)
     asked = []
 
     def resolve(target):

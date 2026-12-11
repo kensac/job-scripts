@@ -7,17 +7,16 @@ from tests.application_support import _available_owner_key as _available_owner_k
 from tests.application_support import board_job_for
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 from tests.resume_support import create_text_resume
 
 
 class TestRefining:
     def test_one_turn_rewrites_from_the_draft_and_keeps_the_exchange(
-        self, client, user_headers, f, monkeypatch
+        self, client, user_headers, monkeypatch
     ):
         uid = user_id_for_subject("test-user")
-        job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/4")
+        job_id = board_job_for(uid, "https://job-boards.greenhouse.io/anthropic/jobs/4")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
         key = client.post(
             f"/v1/user/jobs/{job_id}/application/questions",
@@ -69,9 +68,9 @@ class TestRefining:
         )
         assert "<earlier_request>make it shorter</earlier_request>" in seen["input"]
 
-    def test_refining_without_a_key_is_a_402_not_a_500(self, client, user_headers, f, monkeypatch):
+    def test_refining_without_a_key_is_a_402_not_a_500(self, client, user_headers, monkeypatch):
         uid = user_id_for_subject("test-user")
-        job_id = board_job_for(f, uid, "https://job-boards.greenhouse.io/anthropic/jobs/5")
+        job_id = board_job_for(uid, "https://job-boards.greenhouse.io/anthropic/jobs/5")
         create_text_resume(client, json={"name": "master", "text": "Alice."}, headers=user_headers)
         key = client.post(
             f"/v1/user/jobs/{job_id}/application/questions",

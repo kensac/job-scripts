@@ -13,8 +13,11 @@ from core.store import add_ai_result
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
 from tests.config_support import write_config
-from tests.factories import f as f
-from tests.factories import finished, make_batch_result, make_task
+from tests.factories.batches import finished, make_batch_result
+from tests.factories.jobs import make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user, subscribe
 from tests.worker_queue_support import _clear_claim as _clear_claim
 from tests.worker_queue_support import (
     claim_for_test,
@@ -268,7 +271,7 @@ async def test_verify_new_defers_to_a_verdict_settled_after_it_submitted(monkeyp
 
 
 @pytest.mark.asyncio
-async def test_verify_new_with_no_holes_to_fill_submits_nothing(monkeypatch, f):
+async def test_verify_new_with_no_holes_to_fill_submits_nothing(monkeypatch):
     """Every cycle runs this sweep, and most cycles find nothing: a job whose
     closed and clearance checks are both decided is not a request. It says so
     rather than reporting an empty batch, because the queue detectors read the
@@ -280,10 +283,10 @@ async def test_verify_new_with_no_holes_to_fill_submits_nothing(monkeypatch, f):
 
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     monkeypatch.setattr("core.batch.dispatch.submit_batches", refuse)
-    source = f.make_source("complete-src")
-    uid = f.make_user()
-    f.subscribe(uid, source)
-    f.make_ready_job(source=source)
+    source = make_source("complete-src")
+    uid = make_user()
+    subscribe(uid, source)
+    make_ready_job(source=source)
 
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
     claim_for_test(tid)
@@ -296,7 +299,7 @@ async def test_verify_new_with_no_holes_to_fill_submits_nothing(monkeypatch, f):
 
 
 @pytest.mark.asyncio
-async def test_verify_new_writes_no_verdict_for_a_line_it_could_not_read(monkeypatch, f):
+async def test_verify_new_writes_no_verdict_for_a_line_it_could_not_read(monkeypatch):
     """A batch comes back per request, and a request can fail or answer with
     something that is not the schema. Either one must leave the posting exactly
     as unverified as it was, so the next cycle picks it up again; writing a
@@ -306,11 +309,11 @@ async def test_verify_new_writes_no_verdict_for_a_line_it_could_not_read(monkeyp
     # Unreadable lines, not who reads: every subscribed posting is a candidate.
     write_config("verification_reachability_gate_enabled", False)
 
-    source = f.make_source("badline-src")
-    uid = f.make_user()
-    f.subscribe(uid, source)
-    _, broken = f.make_ready_job(source=source, closed="", clearance="")
-    _, garbled = f.make_ready_job(source=source, closed="", clearance="")
+    source = make_source("badline-src")
+    uid = make_user()
+    subscribe(uid, source)
+    _, broken = make_ready_job(source=source, closed="", clearance="")
+    _, garbled = make_ready_job(source=source, closed="", clearance="")
 
     async def fake_batch(specs, model, effort, max_out, on_event=None):
         return {

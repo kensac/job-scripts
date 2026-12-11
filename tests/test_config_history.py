@@ -10,8 +10,7 @@ from api.routers.admin.config import ConfigPut, put_config
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.users import make_user, user_id_for_subject
 
 
 def test_config_history_records_actual_changes_and_actor(client, admin_headers):
@@ -85,8 +84,8 @@ def test_history_and_scopes_are_admin_only(client, user_headers):
         assert client.get(f"/v1/admin/config/{path}", headers=user_headers).status_code == 403
 
 
-def test_config_and_history_roll_back_together(monkeypatch, f):
-    user_id = f.make_user()
+def test_config_and_history_roll_back_together(monkeypatch):
+    user_id = make_user()
     actor = AuthedUser(user_id, "actor", "", "", ["jobtracker-admins"])
     original = db.execute
 
@@ -102,8 +101,8 @@ def test_config_and_history_roll_back_together(monkeypatch, f):
     assert db.query("SELECT id FROM app_config_changes") == []
 
 
-def test_concurrent_saves_keep_a_serial_predecessor_chain(f):
-    actor = AuthedUser(f.make_user(), "actor", "", "", ["jobtracker-admins"])
+def test_concurrent_saves_keep_a_serial_predecessor_chain():
+    actor = AuthedUser(make_user(), "actor", "", "", ["jobtracker-admins"])
     old = FETCH_RETRY_AFTER_HOURS.read()
     with ThreadPoolExecutor(max_workers=2) as executor:
         list(
@@ -119,8 +118,8 @@ def test_concurrent_saves_keep_a_serial_predecessor_chain(f):
     assert FETCH_RETRY_AFTER_HOURS.read() == rows[1]["new_value"]
 
 
-def test_filter_scope_options_are_named_scoped_and_revision_bound(client, admin_headers, f):
-    first, second = f.make_user(), f.make_user()
+def test_filter_scope_options_are_named_scoped_and_revision_bound(client, admin_headers):
+    first, second = make_user(), make_user()
     for user_id in (first, second):
         db.execute(
             "INSERT INTO user_filters (user_id, name, prompt, prompt_hash, enabled) "

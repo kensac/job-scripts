@@ -14,8 +14,10 @@ from api.orm.board import UserJob, UserJobWorkingSet
 from tasks.board import materialize_passing
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_job, make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.users import make_filter, make_user, subscribe, user_id_for_subject
+from tests.factories.verdicts import make_verdict
 
 
 def test_working_set_model_is_a_narrow_idempotent_association():
@@ -36,9 +38,9 @@ def test_working_set_model_is_a_narrow_idempotent_association():
     assert UserJob.__table__.c.person_touched_at.nullable is True
 
 
-def test_working_set_is_independent_of_person_state_and_cascades(f):
-    user_id = f.make_user()
-    job_id = f.make_job()
+def test_working_set_is_independent_of_person_state_and_cascades():
+    user_id = make_user()
+    job_id = make_job()
 
     db.execute(
         "INSERT INTO user_job_working_set (user_id, job_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
@@ -61,13 +63,13 @@ def test_working_set_is_independent_of_person_state_and_cascades(f):
     assert db.query_one("SELECT 1 FROM user_job_working_set") is None
 
 
-def test_automated_materialization_does_not_mark_person_state(f):
-    user_id = f.make_user()
-    source = f.make_source()
-    f.subscribe(user_id, source)
-    user_filter = f.make_filter(user_id)
-    job_id, url = f.make_ready_job(source=source)
-    f.make_verdict(url, "custom", prompt_hash=user_filter["prompt_hash"])
+def test_automated_materialization_does_not_mark_person_state():
+    user_id = make_user()
+    source = make_source()
+    subscribe(user_id, source)
+    user_filter = make_filter(user_id)
+    job_id, url = make_ready_job(source=source)
+    make_verdict(url, "custom", prompt_hash=user_filter["prompt_hash"])
 
     assert materialize_passing(user_id) == 1
     assert (
@@ -78,9 +80,9 @@ def test_automated_materialization_does_not_mark_person_state(f):
     ), "automated discovery writes the working set, never a person row"
 
 
-def test_an_accepted_noop_person_patch_marks_an_existing_legacy_row(client, user_headers, f):
+def test_an_accepted_noop_person_patch_marks_an_existing_legacy_row(client, user_headers):
     user_id = user_id_for_subject("test-user")
-    job_id = f.make_job()
+    job_id = make_job()
     db.execute("INSERT INTO user_jobs (user_id, job_id) VALUES (%s, %s)", (user_id, job_id))
     assert (
         db.query_one(

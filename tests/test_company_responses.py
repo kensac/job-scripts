@@ -16,8 +16,9 @@ from api.companies.queries import _OUTCOME_KINDS, _RESPONSE_SQL
 from tests import mail_log
 from tests.auth_support import auth_headers
 from tests.client_support import client as client
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
+from tests.factories.users import make_user, user_id_for_subject
 
 OUTCOMES = list(_OUTCOME_KINDS)
 
@@ -69,10 +70,10 @@ def _block(key: str, min_sample: int, intermediaries: list[str] | None = None, u
     return _response_block(rows[0] if rows else None, min_sample)
 
 
-def test_a_rate_below_the_floor_is_null_but_keeps_its_counts(f):
+def test_a_rate_below_the_floor_is_null_but_keeps_its_counts():
     """A company with three applications and one reply does not have a 33%
     response rate; it has one reply. The caller renders "1 of 3"."""
-    uid = f.make_user()
+    uid = make_user()
     for day in (1, 2, 3):
         app = _apply(uid, "Acme", provenance="tracker", applied_day=day)
     _reply(uid, app, "rejection", domain="acme.test", day=10)
@@ -85,10 +86,10 @@ def test_a_rate_below_the_floor_is_null_but_keeps_its_counts(f):
     assert block.replied.below_floor is True
 
 
-def test_the_floor_is_a_parameter_not_a_constant(f):
+def test_the_floor_is_a_parameter_not_a_constant():
     """With one user almost nothing clears thirty - two companies out of 1,283
     - so the caller has to be able to lower it deliberately."""
-    uid = f.make_user()
+    uid = make_user()
     for day in (1, 2, 3):
         app = _apply(uid, "Acme", provenance="tracker", applied_day=day)
     _reply(uid, app, "rejection", domain="acme.test", day=10)
@@ -97,10 +98,10 @@ def test_the_floor_is_a_parameter_not_a_constant(f):
     assert _block("acme", 4, uid=uid).replied.value is None
 
 
-def test_an_acknowledgement_is_a_reply_but_not_an_outcome(f):
+def test_an_acknowledgement_is_a_reply_but_not_an_outcome():
     """Counting an autoresponder as an answer reports a perfect response rate
     for every company running an ATS."""
-    uid = f.make_user()
+    uid = make_user()
     app = _apply(uid, "Acme", provenance="tracker", applied_day=1)
     _reply(uid, app, "acknowledgement", domain="acme.test", day=2)
 
@@ -109,14 +110,14 @@ def test_an_acknowledgement_is_a_reply_but_not_an_outcome(f):
     assert block.reached_outcome.numerator == 0
 
 
-def test_timing_ignores_mail_derived_applications(f):
+def test_timing_ignores_mail_derived_applications():
     """Exclude mail-derived applications from response-time measurements.
 
     The original 2026-09-02 test rationale recorded 1,783 such applications;
     each had applied_at equal to its first matched message's sent_at. A duration
     from that timestamp measures time between messages, not time since applying.
     """
-    uid = f.make_user()
+    uid = make_user()
     app = _apply(uid, "Acme", provenance="email", applied_day=1)
     _reply(uid, app, "rejection", domain="acme.test", day=20)
 
@@ -126,8 +127,8 @@ def test_timing_ignores_mail_derived_applications(f):
     assert block.days_to_first_outcome.median is None
 
 
-def test_timing_uses_tracker_dates_and_reports_its_basis(f):
-    uid = f.make_user()
+def test_timing_uses_tracker_dates_and_reports_its_basis():
+    uid = make_user()
     app = _apply(uid, "Acme", provenance="tracker", applied_day=1)
     _reply(uid, app, "rejection", domain="acme.test", day=11)
 
@@ -137,10 +138,10 @@ def test_timing_uses_tracker_dates_and_reports_its_basis(f):
     assert timing.basis == "tracker_dated_only"
 
 
-def test_a_median_needs_a_sample_too(f):
+def test_a_median_needs_a_sample_too():
     """One timed application produced a "median" of 205 days against real data.
     That is not a median, it is one application wearing the word."""
-    uid = f.make_user()
+    uid = make_user()
     app = _apply(uid, "Acme", provenance="tracker", applied_day=1)
     _reply(uid, app, "rejection", domain="acme.test", day=28)
 
@@ -150,21 +151,21 @@ def test_a_median_needs_a_sample_too(f):
     assert timing.below_floor is True
 
 
-def test_an_outcome_before_the_application_date_is_not_timed(f):
+def test_an_outcome_before_the_application_date_is_not_timed():
     """Three tracker rows have an outcome predating the date entered by hand.
     A negative wait is a data-entry artefact, not a fast employer."""
-    uid = f.make_user()
+    uid = make_user()
     app = _apply(uid, "Acme", provenance="tracker", applied_day=20)
     _reply(uid, app, "rejection", domain="acme.test", day=2)
 
     assert _block("acme", 1, uid=uid).days_to_first_outcome.n == 0
 
 
-def test_applications_arriving_via_an_intermediary_are_excluded(f):
+def test_applications_arriving_via_an_intermediary_are_excluded():
     """A course provider that replies to everyone is not a company that answers
     every applicant. Including them put a perfect response rate on a
     university."""
-    uid = f.make_user()
+    uid = make_user()
     app = _apply(uid, "Some Programme", provenance="tracker", applied_day=1)
     _reply(uid, app, "offer", domain="university.test", day=2)
 
@@ -172,8 +173,8 @@ def test_applications_arriving_via_an_intermediary_are_excluded(f):
     assert _block("some programme", 1, intermediaries=["university.test"], uid=uid) is None
 
 
-def test_an_employer_is_not_excluded_by_the_intermediary_rule(f):
-    uid = f.make_user()
+def test_an_employer_is_not_excluded_by_the_intermediary_rule():
+    uid = make_user()
     app = _apply(uid, "Acme", provenance="tracker", applied_day=1)
     _reply(uid, app, "rejection", domain="acme.test", day=5)
 
@@ -182,7 +183,7 @@ def test_an_employer_is_not_excluded_by_the_intermediary_rule(f):
     assert block.replied.numerator == 1
 
 
-def test_the_aggregate_is_scoped_to_one_user(f, client):
+def test_the_aggregate_is_scoped_to_one_user(client):
     """Every query in companies.py that touches applications or user_jobs used
     to span the whole database. With one real user it produced correct numbers,
     which is what made it dangerous - no error, no wrong value, right up until
@@ -190,11 +191,11 @@ def test_the_aggregate_is_scoped_to_one_user(f, client):
     mine = auth_headers("company-scope-admin", "scope@example.com", ["jobtracker-admins"])
     assert client.post("/v1/users/bootstrap", headers=mine).status_code == 200
     my_id = user_id_for_subject("company-scope-admin")
-    theirs = f.make_user()
+    theirs = make_user()
 
     # The company list is built from `jobs`, so the company needs a posting to
     # appear at all - an application-only company is invisible here.
-    f.make_job(company="Shared Co", source=f.make_source())
+    make_job(company="Shared Co", source=make_source())
     for uid in (my_id, theirs, theirs, theirs):
         db.execute(
             "INSERT INTO applications (user_id, company_name, source_provenance) "

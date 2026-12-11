@@ -18,7 +18,10 @@ from api import db
 from tasks import verify as tasks_verify
 from tasks.verification import new_postings
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.jobs import make_job, make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
+from tests.factories.users import make_filter, make_user, subscribe
 
 pytestmark = pytest.mark.usefixtures("openai_key")
 
@@ -52,22 +55,22 @@ def _post(url: str, days_ago: int | None) -> None:
 
 
 @pytest.mark.asyncio
-async def test_the_sweep_takes_the_freshest_postings_first(f, submitted):
+async def test_the_sweep_takes_the_freshest_postings_first(submitted):
     # Identical postings are twins (core.near_copy); this is about a different rule.
     write_config("verify_near_copy_reuse", False)
-    source = f.make_source("verify-order-src")
-    uid = f.make_user()
-    f.subscribe(uid, source)
-    f.make_filter(uid)
+    source = make_source("verify-order-src")
+    uid = make_user()
+    subscribe(uid, source)
+    make_filter(uid)
 
-    _, old = f.make_ready_job(source=source, closed="", clearance="")
-    _, new = f.make_ready_job(source=source, closed="", clearance="")
-    _, undated = f.make_ready_job(source=source, closed="", clearance="")
+    _, old = make_ready_job(source=source, closed="", clearance="")
+    _, new = make_ready_job(source=source, closed="", clearance="")
+    _, undated = make_ready_job(source=source, closed="", clearance="")
     _post(old, 200)
     _post(new, 1)
     _post(undated, None)
 
-    task_id = f.make_task("verify_new", {}, status="running")
+    task_id = make_task("verify_new", {}, status="running")
     await tasks_verify.handle_verify_new(task_id, {})
 
     assert submitted.index(new) < submitted.index(old), (
@@ -79,46 +82,46 @@ async def test_the_sweep_takes_the_freshest_postings_first(f, submitted):
 
 
 @pytest.mark.asyncio
-async def test_a_new_sweep_skips_what_a_parked_sweep_already_submitted(f, submitted):
-    source = f.make_source("verify-inflight-src")
-    uid = f.make_user()
-    f.subscribe(uid, source)
-    f.make_filter(uid)
-    _, parked_url = f.make_ready_job(source=source, closed="", clearance="")
-    _, fresh_url = f.make_ready_job(source=source, closed="", clearance="")
-    parked = f.make_task("verify_new", {}, status="awaiting_batch")
+async def test_a_new_sweep_skips_what_a_parked_sweep_already_submitted(submitted):
+    source = make_source("verify-inflight-src")
+    uid = make_user()
+    subscribe(uid, source)
+    make_filter(uid)
+    _, parked_url = make_ready_job(source=source, closed="", clearance="")
+    _, fresh_url = make_ready_job(source=source, closed="", clearance="")
+    parked = make_task("verify_new", {}, status="awaiting_batch")
     db.execute(
         "INSERT INTO batch_requests (task_id, custom_id, snapshot_ref) VALUES (%s, %s, '{}'::jsonb)",
         (parked, parked_url),
     )
 
-    task_id = f.make_task("verify_new", {}, status="running")
+    task_id = make_task("verify_new", {}, status="running")
     await tasks_verify.handle_verify_new(task_id, {})
 
     assert fresh_url in submitted and parked_url not in submitted
 
 
 @pytest.mark.asyncio
-async def test_a_listed_backfill_verifies_the_named_postings_past_the_gate(f, submitted):
+async def test_a_listed_backfill_verifies_the_named_postings_past_the_gate(submitted):
     """A posting the gate holds back never gets a verdict, so its path records
     nothing. Named in the payload, it is verified; one already verified, one
     with no page text and one not named are not."""
     write_config("verify_near_copy_reuse", False)
     # Nobody subscribes to this source, so the sweep's gate admits nothing in it.
-    source = f.make_source("verify-listed-src")
-    _, gated = f.make_ready_job(source=source, closed="", clearance="")
-    _, verified = f.make_ready_job(source=source)
-    _, unnamed = f.make_ready_job(source=source, closed="", clearance="")
-    row = db.query_one("SELECT url FROM jobs WHERE id = %s", (f.make_job(source=source),))
+    source = make_source("verify-listed-src")
+    _, gated = make_ready_job(source=source, closed="", clearance="")
+    _, verified = make_ready_job(source=source)
+    _, unnamed = make_ready_job(source=source, closed="", clearance="")
+    row = db.query_one("SELECT url FROM jobs WHERE id = %s", (make_job(source=source),))
     assert row is not None
     no_text = row["url"]
 
-    swept = f.make_task("verify_new", {}, status="running")
+    swept = make_task("verify_new", {}, status="running")
     await tasks_verify.handle_verify_new(swept, {})
     assert gated not in submitted, "the gate holds an unsubscribed source back"
 
     payload = {"urls": [gated, verified, no_text]}
-    listed = f.make_task("verify_new", payload, status="running")
+    listed = make_task("verify_new", payload, status="running")
     await tasks_verify.handle_verify_new(listed, payload)
 
     assert gated in submitted

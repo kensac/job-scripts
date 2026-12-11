@@ -9,13 +9,15 @@ from core.store import add_ai_result
 from tasks import runtime
 from tasks.filtering import personal_runs as filters
 from tasks.runtime import batching
-from tests.factories import f as f
-from tests.factories import filter_config
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_job
+from tests.factories.tasks import filter_config, make_task
+from tests.factories.users import make_filter, make_user
 
 
 @pytest.mark.asyncio
-async def test_collected_result_survives_crash_before_consumer(f, monkeypatch):
-    task_id = f.make_task("run_filter_batch_chunk", {"batch_ids": ["paid"]}, status="running")
+async def test_collected_result_survives_crash_before_consumer(monkeypatch):
+    task_id = make_task("run_filter_batch_chunk", {"batch_ids": ["paid"]}, status="running")
 
     async def collect(ids, hook):
         return [BatchResult("url", text="paid response", batch_id="paid")], []
@@ -29,11 +31,11 @@ async def test_collected_result_survives_crash_before_consumer(f, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_replaying_consumed_filter_result_does_not_duplicate_user_usage(f, monkeypatch):
-    uid = f.make_user()
-    job_id = f.make_job()
+async def test_replaying_consumed_filter_result_does_not_duplicate_user_usage(monkeypatch):
+    uid = make_user()
+    job_id = make_job()
     job = db.query_one("SELECT id,url,company,title FROM jobs WHERE id=%s", (job_id,))
-    flt = f.make_filter(uid, on_ambiguous="keep")
+    flt = make_filter(uid, on_ambiguous="keep")
     payload = {
         "user_id": uid,
         "config_id": filter_config(flt),
@@ -41,7 +43,7 @@ async def test_replaying_consumed_filter_result_does_not_duplicate_user_usage(f,
         "parent_id": None,
         "batch_ids": ["paid"],
     }
-    task_id = f.make_task("run_filter_batch_chunk", payload, status="running")
+    task_id = make_task("run_filter_batch_chunk", payload, status="running")
     db.execute(
         "INSERT INTO ai_batches (provider_batch_id,task_id,purpose,model,payer,payer_id) "
         "VALUES ('paid',%s,'filter','gpt-5-mini','user',%s)",
@@ -65,10 +67,10 @@ async def test_replaying_consumed_filter_result_does_not_duplicate_user_usage(f,
     assert db.query_one("SELECT count(*) AS n FROM model_calls WHERE user_id=%s", (uid,))["n"] == 1
 
 
-def test_receipt_transaction_rolls_back_verdict_and_ack_together(f):
-    uid = f.make_user()
-    task_id = f.make_task("run_filter_batch_chunk", {"user_id": uid})
-    result = f.make_batch_result(
+def test_receipt_transaction_rolls_back_verdict_and_ack_together():
+    uid = make_user()
+    task_id = make_task("run_filter_batch_chunk", {"user_id": uid})
+    result = make_batch_result(
         task_id,
         BatchSpec("url", "rules", "original input", "Verdict", {}),
         text="answer",
@@ -92,9 +94,9 @@ def test_receipt_transaction_rolls_back_verdict_and_ack_together(f):
     assert db.query_one("SELECT count(*) AS n FROM ai_queries")["n"] == 1
 
 
-def test_checkpoint_refuses_receipt_owned_by_another_task(f):
-    first = f.make_task("extract_comp", {})
-    second = f.make_task("extract_comp", {"batch_ids": ["same"]})
+def test_checkpoint_refuses_receipt_owned_by_another_task():
+    first = make_task("extract_comp", {})
+    second = make_task("extract_comp", {"batch_ids": ["same"]})
     result = BatchResult("url", batch_id="same")
     batch_results.checkpoint(first, [result], [])
     with pytest.raises(ValueError, match="another task"):
@@ -102,8 +104,8 @@ def test_checkpoint_refuses_receipt_owned_by_another_task(f):
     assert runtime.pending_batch_ids(second) == ["same"]
 
 
-def test_request_snapshot_retries_and_collected_input_use_original_bytes(f):
-    tid = f.make_task("run_filter_batch_chunk", {}, status="running")
+def test_request_snapshot_retries_and_collected_input_use_original_bytes():
+    tid = make_task("run_filter_batch_chunk", {}, status="running")
     original = BatchSpec(
         "url", "original prompt", "original page", "Verdict", {}, context={"version": 1}
     )
@@ -116,8 +118,8 @@ def test_request_snapshot_retries_and_collected_input_use_original_bytes(f):
 
 
 @pytest.mark.asyncio
-async def test_empty_terminal_collection_survives_crash_without_resubmitting(f, monkeypatch):
-    tid = f.make_task("application_draft", {"batch_ids": ["failed-batch"]}, status="running")
+async def test_empty_terminal_collection_survives_crash_without_resubmitting(monkeypatch):
+    tid = make_task("application_draft", {"batch_ids": ["failed-batch"]}, status="running")
 
     async def empty_terminal(ids, hook):
         assert ids == ["failed-batch"]

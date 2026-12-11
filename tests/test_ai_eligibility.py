@@ -15,7 +15,10 @@ from core.store import AI_ELIGIBLE_JOB, SUBSCRIBED_SOURCE
 from tasks.derivations.requirements import _select
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.jobs import make_fetch, make_job
+from tests.factories.sources import make_source
+from tests.factories.users import make_board_row, make_user, subscribe
+from tests.factories.verdicts import make_verdict
 
 CATALOGUED = "gate-board"
 SWITCHED_OFF = "gate-board-off"
@@ -26,22 +29,22 @@ NOT_A_BOARD = "gate-sheet-import"
 
 
 @pytest.fixture
-def population(f):
+def population():
     """One posting per way a job can and cannot be reached."""
-    user = f.make_user()
+    user = make_user()
     for name, active in ((CATALOGUED, True), (SWITCHED_OFF, False), (UNWANTED, True)):
-        f.make_source(name, active=active)
-    f.subscribe(user, CATALOGUED)
-    f.subscribe(user, SWITCHED_OFF)
+        make_source(name, active=active)
+    subscribe(user, CATALOGUED)
+    subscribe(user, SWITCHED_OFF)
 
     ids = {
-        "subscribed": f.make_job(source=CATALOGUED),
-        "subscribed_but_source_off": f.make_job(source=SWITCHED_OFF),
-        "unsubscribed": f.make_job(source=UNWANTED),
-        "not_from_a_board": f.make_job(source=NOT_A_BOARD),
-        "unsubscribed_but_on_a_board": f.make_job(source=UNWANTED),
+        "subscribed": make_job(source=CATALOGUED),
+        "subscribed_but_source_off": make_job(source=SWITCHED_OFF),
+        "unsubscribed": make_job(source=UNWANTED),
+        "not_from_a_board": make_job(source=NOT_A_BOARD),
+        "unsubscribed_but_on_a_board": make_job(source=UNWANTED),
     }
-    f.make_board_row(user, ids["unsubscribed_but_on_a_board"])
+    make_board_row(user, ids["unsubscribed_but_on_a_board"])
     return ids
 
 
@@ -75,14 +78,14 @@ def test_switching_a_source_off_stops_its_spend(population):
     assert population["subscribed_but_source_off"] not in _eligible()
 
 
-def test_subscribing_needs_no_backfill(population, f):
+def test_subscribing_needs_no_backfill(population):
     """Requirement 5: the gate is evaluated per sweep, not stamped onto rows."""
     assert population["unsubscribed"] not in _eligible()
-    f.subscribe(f.make_user(), UNWANTED)
+    subscribe(make_user(), UNWANTED)
     assert population["unsubscribed"] in _eligible()
 
 
-def test_requirements_sweep_skips_unreachable_postings(population, f):
+def test_requirements_sweep_skips_unreachable_postings(population):
     """The production candidate query, not a restatement of it.
 
     Both postings have cached content, both are verified open, and neither
@@ -93,25 +96,25 @@ def test_requirements_sweep_skips_unreachable_postings(population, f):
         row = db.query_one("SELECT url FROM jobs WHERE id = %s", (population[key],))
         assert row is not None
         urls[key] = row["url"]
-        f.make_fetch(row["url"], content="a long posting body " * 30)
-        f.make_verdict(row["url"], "closed", "passed")
-        f.make_verdict(row["url"], "clearance", "passed")
+        make_fetch(row["url"], content="a long posting body " * 30)
+        make_verdict(row["url"], "closed", "passed")
+        make_verdict(row["url"], "clearance", "passed")
 
     got = {r["url"] for r in _select(100, {})}
     assert urls["subscribed"] in got
     assert urls["unsubscribed"] not in got
 
 
-def test_spend_splits_by_reach(client, admin_headers, population, f):
+def test_spend_splits_by_reach(client, admin_headers, population):
     """The admin view has to show the split, or this comes back unnoticed."""
     for key in ("subscribed", "unsubscribed"):
         row = db.query_one("SELECT url FROM jobs WHERE id = %s", (population[key],))
         assert row is not None
-        f.make_verdict(row["url"], "closed", "passed")
+        make_verdict(row["url"], "closed", "passed")
     # A call whose url has no posting row at all. It cannot be judged either
     # way, so folding it into 'unreachable' would report work as waste on the
     # strength of a missing join.
-    f.make_verdict("https://nowhere.test/gone", "closed", "passed")
+    make_verdict("https://nowhere.test/gone", "closed", "passed")
 
     body = client.get("/v1/admin/spend?days=30", headers=admin_headers).json()
     by_reach = {r["reach"]: r for r in body["by_reach"]}

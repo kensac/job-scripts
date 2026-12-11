@@ -11,7 +11,8 @@ from api.health.mail import _detect_mail
 from api.mail import current, events
 from api.mail import match as mail_match
 from tasks.mail import pointers as mail_pointers
-from tests.factories import f as f
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user
 
 _SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 
@@ -41,8 +42,8 @@ def _newest(table: str, message_id: int) -> int:
     return row["id"]
 
 
-def test_each_writer_moves_its_pointer_in_the_same_statement(f):
-    mid = _message(f.make_user(), 1)
+def test_each_writer_moves_its_pointer_in_the_same_statement():
+    mid = _message(make_user(), 1)
     first = events.append(mid, "acknowledgement", confidence="high", detail={}, model="m")
     assert _pointers(mid) == (first, None)
     second = events.append(mid, "rejection", confidence="high", detail={}, model="m")
@@ -53,8 +54,8 @@ def test_each_writer_moves_its_pointer_in_the_same_statement(f):
     assert current.stale_pointers() == 0
 
 
-def test_a_pointer_never_moves_back_to_an_older_row(f):
-    mid = _message(f.make_user(), 2)
+def test_a_pointer_never_moves_back_to_an_older_row():
+    mid = _message(make_user(), 2)
     older = events.append(mid, "acknowledgement", confidence="high", detail={}, model="m")
     newer = events.append(mid, "rejection", confidence="high", detail={}, model="m")
     # A late commit of the older append re-runs its UPDATE against the newer pointer.
@@ -65,8 +66,8 @@ def test_a_pointer_never_moves_back_to_an_older_row(f):
     assert _pointers(mid)[0] == newer
 
 
-def test_the_backfill_fills_what_the_writers_never_saw_and_then_finds_nothing(f):
-    uid = f.make_user()
+def test_the_backfill_fills_what_the_writers_never_saw_and_then_finds_nothing():
+    uid = make_user()
     mids = [_message(uid, 10 + i) for i in range(3)]
     # Rows written before the pointers existed: straight into the logs.
     for mid in mids[:2]:
@@ -94,8 +95,8 @@ def test_the_backfill_fills_what_the_writers_never_saw_and_then_finds_nothing(f)
     assert current.stale_pointers() == 0
 
 
-def test_the_self_sent_rule_is_named_and_nothing_else_is(f):
-    uid = f.make_user()
+def test_the_self_sent_rule_is_named_and_nothing_else_is():
+    uid = make_user()
     mid = _message(uid, 20)
     db.execute(
         "INSERT INTO email_events (message_id, kind, detail) VALUES "
@@ -115,24 +116,24 @@ def test_the_self_sent_rule_is_named_and_nothing_else_is(f):
     assert [r["model"] for r in rows] == [events.SELF_SENT_RULE] * 2 + [None, None]
 
 
-def test_a_message_deletes_with_its_logs_despite_the_pointers(f):
-    mid = _message(f.make_user(), 30)
+def test_a_message_deletes_with_its_logs_despite_the_pointers():
+    mid = _message(make_user(), 30)
     events.append(mid, "rejection", confidence="high", detail={}, model="m")
     mail_match.record(mid, mail_match.MatchDecision(None, mail_match.UNMATCHED, "none", "nothing"))
     db.execute("DELETE FROM email_messages WHERE id = %s", (mid,))
     assert db.query_one("SELECT 1 FROM email_events WHERE message_id = %s", (mid,)) is None
 
 
-def test_lag_after_a_finished_backfill_is_an_alert(f):
-    mid = _message(f.make_user(), 40)
+def test_lag_after_a_finished_backfill_is_an_alert():
+    mid = _message(make_user(), 40)
     db.execute(
         "INSERT INTO email_events (message_id, kind, model) VALUES (%s, 'offer', 'm')", (mid,)
     )
     assert _detect_mail() == [], "before any backfill, lag is expected"
-    f.make_task("backfill_mail_pointers", {}, status="done")
+    make_task("backfill_mail_pointers", {}, status="done")
     found = _detect_mail()
     assert [(a["kind"], a["detail"]["stale"]) for a in found] == [("mail_pointer_stale", 1)]
-    f.make_task("backfill_mail_pointers", {}, status="pending")
+    make_task("backfill_mail_pointers", {}, status="pending")
     assert _detect_mail() == [], "quiet while a backfill is queued"
 
 

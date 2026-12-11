@@ -6,8 +6,8 @@ from tests import mail_log
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_job
+from tests.factories.users import user_id_for_subject
 
 # ---------------------------------------------------------------------------
 # PUT /v1/user/settings - ai_model / ai_params validation
@@ -192,7 +192,7 @@ def test_email_digest_toggle_generates_token_and_unsubscribe_works(client, user_
     assert client.post("/v1/digest/unsubscribe?token=bogus").status_code == 404
 
 
-def _apply_event(f, user_id: int, job_id: int, kind: str) -> None:
+def _apply_event(user_id: int, job_id: int, kind: str) -> None:
     """A tracked application plus one classified message matched to it."""
     app = db.query_one(
         "INSERT INTO applications (user_id, job_id, company_name, title, source_provenance) "
@@ -217,15 +217,15 @@ def _apply_event(f, user_id: int, job_id: int, kind: str) -> None:
     )
 
 
-def test_funnel_counts_stages_with_their_denominator(client, user_headers, f):
+def test_funnel_counts_stages_with_their_denominator(client, user_headers):
     """ "299 of 714" is the sentence that matters, not "42%"."""
     uid = user_id_for_subject("test-user")
-    _apply_event(f, uid, f.make_job(source="board-a"), "acknowledgement")
-    _apply_event(f, uid, f.make_job(source="board-a"), "rejection")
+    _apply_event(uid, make_job(source="board-a"), "acknowledgement")
+    _apply_event(uid, make_job(source="board-a"), "rejection")
     db.execute(
         "INSERT INTO applications (user_id, job_id, company_name, title, source_provenance) "
         "VALUES (%s, %s, 'Acme', 'Engineer', 'tracker')",
-        (uid, f.make_job(source="board-a")),
+        (uid, make_job(source="board-a")),
     )
 
     body = client.get("/v1/user/funnel", headers=user_headers).json()
@@ -236,7 +236,7 @@ def test_funnel_counts_stages_with_their_denominator(client, user_headers, f):
     assert stages["rejected"]["reached"] == 1
 
 
-def test_funnel_omits_the_offer_stage_and_says_so(client, user_headers, f):
+def test_funnel_omits_the_offer_stage_and_says_so(client, user_headers):
     """71 applications reach `offer` against 53 reaching interview_invite.
     A funnel reading "more offers than interviews" discredits every number
     beside it, so the stage is omitted and the omission is stated."""
@@ -247,14 +247,14 @@ def test_funnel_omits_the_offer_stage_and_says_so(client, user_headers, f):
     assert "reclassification" in excluded["offer"]
 
 
-def test_a_stage_reached_then_superseded_still_counts(client, user_headers, f):
+def test_a_stage_reached_then_superseded_still_counts(client, user_headers):
     """Reaching a stage means the event ever arrived, not that it is current -
     an application acknowledged and then rejected belongs in both. That is
     what makes it a funnel rather than a snapshot, and why stages do not sum
     to the total."""
     uid = user_id_for_subject("test-user")
-    job_id = f.make_job(source="board-b")
-    _apply_event(f, uid, job_id, "acknowledgement")
+    job_id = make_job(source="board-b")
+    _apply_event(uid, job_id, "acknowledgement")
     app = db.query_one("SELECT id FROM applications WHERE job_id = %s", (job_id,))
     msg = db.query_one(
         "INSERT INTO email_messages (user_id, provider_message_id, source, from_email, "
@@ -279,15 +279,15 @@ def test_a_stage_reached_then_superseded_still_counts(client, user_headers, f):
     assert stages["rejected"] == 1
 
 
-def test_a_corrected_kind_and_a_moved_message_reach_no_stage(client, user_headers, f):
+def test_a_corrected_kind_and_a_moved_message_reach_no_stage(client, user_headers):
     """A stage is reached through a message's CURRENT event and CURRENT match,
     as the board reads it. Joining every event to every match counted the
     interview a message was corrected away from, and the offer of a message
     moved to another application: 114 of 2,589 applications on production
     (2026-10-10) read different stages."""
     uid = user_id_for_subject("test-user")
-    job_id = f.make_job(source="board-c")
-    _apply_event(f, uid, job_id, "interview_invite")
+    job_id = make_job(source="board-c")
+    _apply_event(uid, job_id, "interview_invite")
     app = db.query_one("SELECT id FROM applications WHERE job_id = %s", (job_id,))
     msg = db.query_one(
         "SELECT id FROM email_messages WHERE provider_message_id = %s", (f"fn-{job_id}",)
@@ -321,14 +321,14 @@ def test_a_corrected_kind_and_a_moved_message_reach_no_stage(client, user_header
     assert stages["assessment"] == 0, "the message was moved off the application"
 
 
-def test_per_source_funnel_flags_a_sample_too_small_to_read(client, user_headers, f):
+def test_per_source_funnel_flags_a_sample_too_small_to_read(client, user_headers):
     """The board->outcome number is thin by construction: an application is
     created when a TRACKED posting is marked applied, and that has happened
     for essentially one source. Report the real n, flagged, rather than a
     rate off two rows."""
 
     uid = user_id_for_subject("test-user")
-    _apply_event(f, uid, f.make_job(source="tiny-board"), "acknowledgement")
+    _apply_event(uid, make_job(source="tiny-board"), "acknowledgement")
 
     body = client.get("/v1/user/funnel", headers=user_headers).json()
     row = next(r for r in body["by_source"] if r["source"] == "tiny-board")

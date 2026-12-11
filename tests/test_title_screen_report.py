@@ -7,21 +7,23 @@ from decimal import Decimal
 from api import db
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.answers import paid_answer
+from tests.factories.jobs import make_job, make_ready_job
+from tests.factories.sources import make_source
 from tests.verification_support import published_board_for_source
 
 
-def test_the_funnel_counts_screened_postings_and_paid_reviews(client, admin_headers, f, set_config):
-    source = f.make_source("funnel-src")
-    board = published_board_for_source(f, source, slug="funnel-board")
-    other = f.make_source("funnel-elsewhere")
-    f.make_job(source=source, title="Registered Nurse")
-    f.make_job(source=source, title="Barista")  # not on this recipe's list
-    f.make_job(source=other, title="Registered Nurse")  # not the board's source
-    _, url = f.make_ready_job(source=source, title="Software Engineer")
+def test_the_funnel_counts_screened_postings_and_paid_reviews(client, admin_headers, set_config):
+    source = make_source("funnel-src")
+    board = published_board_for_source(source, slug="funnel-board")
+    other = make_source("funnel-elsewhere")
+    make_job(source=source, title="Registered Nurse")
+    make_job(source=source, title="Barista")  # not on this recipe's list
+    make_job(source=other, title="Registered Nurse")  # not the board's source
+    _, url = make_ready_job(source=source, title="Software Engineer")
     for cost in ("0.002", "0.004"):
         # A review and the call that paid for it, at the cost it recorded.
-        f.paid_answer(
+        paid_answer(
             url,
             check_type="custom",
             model="gpt-5-nano",

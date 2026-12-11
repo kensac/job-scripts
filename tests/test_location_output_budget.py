@@ -4,7 +4,7 @@ from api.routers.task_models import _view
 from core.shapes import LOCATIONS_TASK
 from tasks.runtime import batching
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.tasks import make_task
 
 pytestmark = pytest.mark.usefixtures("openai_key")
 
@@ -21,7 +21,7 @@ def test_location_budget_setting_reaches_task_pricing():
 
 
 @pytest.mark.asyncio
-async def test_location_budget_reaches_new_batch_submission(f, monkeypatch):
+async def test_location_budget_reaches_new_batch_submission(monkeypatch):
     write_config("classify_locations_max_output_tokens", 4096)
     sent = []
 
@@ -30,5 +30,5 @@ async def test_location_budget_reaches_new_batch_submission(f, monkeypatch):
         return []
 
     monkeypatch.setattr(batching, "submit_or_collect", submit)
-    await batching.run_batched(f.make_task("classify_locations"), LOCATIONS_TASK, [])
+    await batching.run_batched(make_task("classify_locations"), LOCATIONS_TASK, [])
     assert sent == [4096]

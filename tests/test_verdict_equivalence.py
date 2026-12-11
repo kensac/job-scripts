@@ -10,7 +10,8 @@ from core.store import add_ai_result
 from core.verdict_equivalence import ModelEquivalence
 from tasks.verification import reverification
 from tasks.verification.questions import _verification_spec, question_sha256
-from tests.factories import f as f
+from tests.factories.jobs import make_ready_job
+from tests.factories.sources import make_source
 
 LUNA, HAIKU = "gpt-6-luna", "claude-haiku-5-5"
 
@@ -55,8 +56,8 @@ def test_a_filter_verdict_from_a_grouped_model_is_reused_until_ungrouped(set_con
     assert store.decided_custom_urls([url], "h1", answering_models("custom", HAIKU)) == set()
 
 
-def test_reverify_accepts_a_grouped_models_answer_to_the_same_page(f, set_config):
-    _, url = f.make_ready_job(source=f.make_source("equiv-src"))
+def test_reverify_accepts_a_grouped_models_answer_to_the_same_page(set_config):
+    _, url = make_ready_job(source=make_source("equiv-src"))
     text = "a long job description " * 40
     asked_of_luna = question_sha256(LUNA, _verification_spec(url, text))
     for check in ("closed", "clearance"):

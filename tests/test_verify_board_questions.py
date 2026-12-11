@@ -25,26 +25,31 @@ from core.store import decided_custom_urls
 from tasks import verify
 from tasks.verification import new_postings
 from tests.config_support import write_config
-from tests.factories import f as f
-from tests.factories import make_batch_result
+from tests.factories.answers import answer_pointers
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
+from tests.factories.users import make_board_row, make_user
+from tests.factories.verdicts import make_verdict
 from tests.verification_support import BOARD_PROMPT, published_board_for_source
 from tests.verification_support import submitted as submitted
 
 pytestmark = pytest.mark.usefixtures("openai_key")
 
 
-async def _sweep(f) -> None:
-    task_id = f.make_task("verify_new", {}, status="running")
+async def _sweep() -> None:
+    task_id = make_task("verify_new", {}, status="running")
     await verify.handle_verify_new(task_id, {})
 
 
 @pytest.mark.asyncio
-async def test_a_board_that_admits_the_posting_is_asked_in_the_same_request(f, submitted):
-    source = f.make_source("joint-src")
-    board = published_board_for_source(f, source)
-    _, url = f.make_ready_job(source=source, closed="", clearance="")
+async def test_a_board_that_admits_the_posting_is_asked_in_the_same_request(submitted):
+    source = make_source("joint-src")
+    board = published_board_for_source(source)
+    _, url = make_ready_job(source=source, closed="", clearance="")
 
-    await _sweep(f)
+    await _sweep()
 
     [spec] = submitted
     assert spec.custom_id == url
@@ -55,13 +60,13 @@ async def test_a_board_that_admits_the_posting_is_asked_in_the_same_request(f, s
 
 
 @pytest.mark.asyncio
-async def test_a_posting_no_board_admits_keeps_the_plain_request(f, submitted):
-    source = f.make_source("joint-src-plain")
-    published_board_for_source(f, f.make_source("another-src"))
-    job_id, url = f.make_ready_job(source=source, closed="", clearance="")
-    f.make_board_row(f.make_user(), job_id)
+async def test_a_posting_no_board_admits_keeps_the_plain_request(submitted):
+    source = make_source("joint-src-plain")
+    published_board_for_source(make_source("another-src"))
+    job_id, url = make_ready_job(source=source, closed="", clearance="")
+    make_board_row(make_user(), job_id)
 
-    await _sweep(f)
+    await _sweep()
 
     [spec] = submitted
     content = store.get_content(url)
@@ -75,39 +80,39 @@ async def test_a_posting_no_board_admits_keeps_the_plain_request(f, submitted):
 
 
 @pytest.mark.asyncio
-async def test_switched_off_asks_no_board(f, submitted):
-    source = f.make_source("joint-src-off")
-    published_board_for_source(f, source)
-    f.make_ready_job(source=source, closed="", clearance="")
+async def test_switched_off_asks_no_board(submitted):
+    source = make_source("joint-src-off")
+    published_board_for_source(source)
+    make_ready_job(source=source, closed="", clearance="")
     write_config("verify_answers_board_questions", False)
 
-    await _sweep(f)
+    await _sweep()
 
     assert "boards" not in submitted[0].context
 
 
 @pytest.mark.asyncio
-async def test_enforced_title_gate_and_decided_postings_are_not_asked(f, submitted):
-    source = f.make_source("joint-src-gated")
+async def test_enforced_title_gate_and_decided_postings_are_not_asked(submitted):
+    source = make_source("joint-src-gated")
     gated = published_board_for_source(
-        f, source, title_gate={"recipe": "internship_v1", "mode": "enforce"}
+        source, title_gate={"recipe": "internship_v1", "mode": "enforce"}
     )
-    f.make_ready_job(source=source, closed="", clearance="", title="Senior Staff Engineer")
-    _, decided_url = f.make_ready_job(
+    make_ready_job(source=source, closed="", clearance="", title="Senior Staff Engineer")
+    _, decided_url = make_ready_job(
         source=source, closed="", clearance="", title="Software Engineering Intern"
     )
-    f.make_verdict(decided_url, "custom", "passed", prompt_hash=gated["prompt_hash"])
+    make_verdict(decided_url, "custom", "passed", prompt_hash=gated["prompt_hash"])
     db.execute(
         "UPDATE ai_queries SET model = 'gpt-6-luna' WHERE url = %s AND check_type = 'custom'",
         (decided_url,),
     )
 
-    await _sweep(f)
+    await _sweep()
 
     assert all("boards" not in spec.context for spec in submitted)
 
 
-async def _collect(f, monkeypatch, spec, *, model: str):
+async def _collect(monkeypatch, spec, *, model: str):
     answer = {
         "verification": {
             "is_closed": False,
@@ -120,7 +125,7 @@ async def _collect(f, monkeypatch, spec, *, model: str):
             for b in spec.context["boards"]
         },
     }
-    task = f.make_task("verify_new", {"batch_ids": ["joint-batch"]})
+    task = make_task("verify_new", {"batch_ids": ["joint-batch"]})
     result = make_batch_result(
         task,
         spec,
@@ -139,15 +144,15 @@ async def _collect(f, monkeypatch, spec, *, model: str):
 
 @pytest.mark.asyncio
 async def test_collection_writes_the_board_verdict_the_board_run_then_reuses(
-    f, submitted, monkeypatch
+    submitted, monkeypatch
 ):
-    source = f.make_source("joint-src-collect")
-    board = published_board_for_source(f, source)
-    _, url = f.make_ready_job(source=source, closed="", clearance="")
-    await _sweep(f)
+    source = make_source("joint-src-collect")
+    board = published_board_for_source(source)
+    _, url = make_ready_job(source=source, closed="", clearance="")
+    await _sweep()
     [spec] = submitted
 
-    await _collect(f, monkeypatch, spec, model=spec.context["model"])
+    await _collect(monkeypatch, spec, model=spec.context["model"])
 
     rows = db.query(
         "SELECT l.check_type, l.status, l.prompt_hash, l.filter_name, l.total_tokens, "
@@ -168,7 +173,7 @@ async def test_collection_writes_the_board_verdict_the_board_run_then_reuses(
     # Each answer points at the page it judged and the one call that paid
     # for all three; the board's input rebuilds from that page byte for byte.
     fetch = db.query_one("SELECT id FROM page_texts WHERE url = %s", (url,))["id"]
-    pointers = f.answer_pointers(url)
+    pointers = answer_pointers(url)
     assert [p["page_fetch_id"] for p in pointers] == [fetch] * 3
     [call] = {p["model_call_id"] for p in pointers}
     assert call is not None and pointers[0]["call_tokens"] == 2100
@@ -176,13 +181,13 @@ async def test_collection_writes_the_board_verdict_the_board_run_then_reuses(
 
 
 @pytest.mark.asyncio
-async def test_a_different_answering_model_writes_no_board_verdict(f, submitted, monkeypatch):
-    source = f.make_source("joint-src-model")
-    published_board_for_source(f, source)
-    _, url = f.make_ready_job(source=source, closed="", clearance="")
-    await _sweep(f)
+async def test_a_different_answering_model_writes_no_board_verdict(submitted, monkeypatch):
+    source = make_source("joint-src-model")
+    published_board_for_source(source)
+    _, url = make_ready_job(source=source, closed="", clearance="")
+    await _sweep()
 
-    await _collect(f, monkeypatch, submitted[0], model="some-other-model")
+    await _collect(monkeypatch, submitted[0], model="some-other-model")
 
     checks = {
         r["check_type"]

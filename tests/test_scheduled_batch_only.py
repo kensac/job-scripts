@@ -7,21 +7,24 @@ from core import store
 from core.filters import build_custom_input
 from core.store import Page
 from tasks.filtering import personal_runs as filters
-from tests.factories import f as f
-from tests.factories import filter_config
+from tests.factories.answers import answer_pointers
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_fetch, make_job
+from tests.factories.tasks import filter_config, make_task
+from tests.factories.users import make_filter, make_user
 
 
 @pytest.fixture
-def setup(f, monkeypatch):
-    uid = f.make_user()
+def setup(monkeypatch):
+    uid = make_user()
     cfg = model_choice.AIConfig("openai", "test-key", "owner", "gpt-5-nano")
     monkeypatch.setattr(
         filters, "load_config", lambda *args: (SimpleNamespace(weekly_token_budget=None), cfg)
     )
-    flt = f.make_filter(uid)
-    job_id = f.make_job()
+    flt = make_filter(uid)
+    job_id = make_job()
     job = db.query_one("SELECT id, url, company, title FROM jobs WHERE id = %s", (job_id,))
-    parent = f.make_task("run_all_filters", {"user_id": uid, "batched": True}, status="running")
+    parent = make_task("run_all_filters", {"user_id": uid, "batched": True}, status="running")
     payload = {"parent_id": parent, "user_id": uid, "config_id": filter_config(flt), "jobs": [job]}
     return uid, cfg, flt, job, parent, payload
 
@@ -57,7 +60,7 @@ async def test_scheduled_splitter_never_sends_missing_content_live(setup, monkey
     ],
 )
 async def test_legacy_scheduled_children_reject_changed_unsupported_config(
-    setup, f, monkeypatch, kind, provider, model, key_source
+    setup, monkeypatch, kind, provider, model, key_source
 ):
     _uid, cfg, _flt, _job, _parent, payload = setup
     cfg.provider, cfg.model, cfg.key_source = provider, model, key_source
@@ -73,7 +76,7 @@ async def test_legacy_scheduled_children_reject_changed_unsupported_config(
     monkeypatch.setattr(filters, "_run_live", no_op)
     monkeypatch.setattr(filters, "submit_or_collect", forbidden)
     monkeypatch.setattr(filters.verdicts, "refresh_page", forbidden)
-    tid = f.make_task(kind, payload, status="running")
+    tid = make_task(kind, payload, status="running")
     handler = (
         filters.handle_run_filter_chunk
         if kind == "run_filter_chunk"
@@ -89,7 +92,7 @@ async def test_legacy_scheduled_children_reject_changed_unsupported_config(
 
 
 @pytest.mark.asyncio
-async def test_scheduled_chunk_fetches_then_batches(setup, f, monkeypatch):
+async def test_scheduled_chunk_fetches_then_batches(setup, monkeypatch):
     _uid, cfg, _flt, job, _parent, payload = setup
     calls = []
 
@@ -97,13 +100,13 @@ async def test_scheduled_chunk_fetches_then_batches(setup, f, monkeypatch):
 
     async def fetch(url, **kwargs):
         calls.append(url)
-        return Page(f.make_fetch(url, content=text), text), None
+        return Page(make_fetch(url, content=text), text), None
 
     async def submit(tid, specs, *args, **_kwargs):
         assert len(specs) == 1
         assert "fetched posting" in specs[0].input
         return [
-            f.make_batch_result(
+            make_batch_result(
                 tid,
                 specs[0],
                 model=cfg.model,
@@ -115,11 +118,11 @@ async def test_scheduled_chunk_fetches_then_batches(setup, f, monkeypatch):
 
     monkeypatch.setattr(filters.verdicts, "refresh_page", fetch)
     monkeypatch.setattr(filters, "submit_or_collect", submit)
-    tid = f.make_task("run_filter_batch_chunk", payload, status="running")
+    tid = make_task("run_filter_batch_chunk", payload, status="running")
     await filters.handle_run_filter_batch_chunk(tid, payload)
     assert calls == [job["url"]]
     assert db.query_one("SELECT count(*) AS n FROM ai_queries WHERE check_type='custom'")["n"] == 1
-    [answer] = f.answer_pointers(job["url"])
+    [answer] = answer_pointers(job["url"])
     fetch = db.query_one("SELECT id FROM page_texts WHERE url = %s", (job["url"],))["id"]
     assert answer["page_fetch_id"] == fetch
     assert answer["rebuilt"] == build_custom_input(job["company"], job["title"], text)
@@ -127,16 +130,16 @@ async def test_scheduled_chunk_fetches_then_batches(setup, f, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_recent_failed_fetch_is_not_repeated_by_scheduled_chunk(setup, f, monkeypatch):
+async def test_recent_failed_fetch_is_not_repeated_by_scheduled_chunk(setup, monkeypatch):
     _uid, _cfg, _flt, job, _parent, payload = setup
-    f.make_fetch(job["url"], status="failed")
+    make_fetch(job["url"], status="failed")
 
     async def forbidden(*args, **kwargs):
         pytest.fail("recent failed fetch or missing content must not make a request")
 
     monkeypatch.setattr(filters.verdicts, "refresh_page", forbidden)
     monkeypatch.setattr(filters, "submit_or_collect", forbidden)
-    tid = f.make_task("run_filter_batch_chunk", payload, status="running")
+    tid = make_task("run_filter_batch_chunk", payload, status="running")
     await filters.handle_run_filter_batch_chunk(tid, payload)
     progress = db.query_one("SELECT progress FROM tasks WHERE id=%s", (tid,))["progress"]
     assert progress["done"] == 0
@@ -144,15 +147,15 @@ async def test_recent_failed_fetch_is_not_repeated_by_scheduled_chunk(setup, f, 
 
 
 @pytest.mark.asyncio
-async def test_scheduled_receipt_replay_ignores_current_configuration(setup, f, monkeypatch):
+async def test_scheduled_receipt_replay_ignores_current_configuration(setup, monkeypatch):
     _uid, cfg, _flt, job, _parent, payload = setup
-    f.make_fetch(job["url"], content="ready posting " * 30)
+    make_fetch(job["url"], content="ready posting " * 30)
     submissions = []
 
     async def submit(tid, specs, *args, **_kwargs):
         submissions.append(len(specs))
         return [
-            f.make_batch_result(
+            make_batch_result(
                 tid,
                 specs[0],
                 model=cfg.model,
@@ -162,7 +165,7 @@ async def test_scheduled_receipt_replay_ignores_current_configuration(setup, f, 
         ]
 
     monkeypatch.setattr(filters, "submit_or_collect", submit)
-    tid = f.make_task("run_filter_batch_chunk", payload, status="running")
+    tid = make_task("run_filter_batch_chunk", payload, status="running")
     await filters.handle_run_filter_batch_chunk(tid, payload)
 
     def forbidden(*args):
@@ -175,7 +178,7 @@ async def test_scheduled_receipt_replay_ignores_current_configuration(setup, f, 
 
 
 @pytest.mark.asyncio
-async def test_interactive_child_keeps_live_execution(setup, f, monkeypatch):
+async def test_interactive_child_keeps_live_execution(setup, monkeypatch):
     uid, cfg, _flt, _job, parent, payload = setup
     db.execute("UPDATE tasks SET payload=%s WHERE id=%s", (db.jsonb({"user_id": uid}), parent))
     cfg.key_source = "user"
@@ -185,17 +188,17 @@ async def test_interactive_child_keeps_live_execution(setup, f, monkeypatch):
         called.append(True)
 
     monkeypatch.setattr(filters, "_run_live", live)
-    tid = f.make_task("run_filter_chunk", payload, status="running")
+    tid = make_task("run_filter_chunk", payload, status="running")
     await filters.handle_run_filter_chunk(tid, payload)
     assert called == [True]
 
 
-def test_bulk_content_preserves_single_url_raw_content_semantics(f):
+def test_bulk_content_preserves_single_url_raw_content_semantics():
     urls = [f"https://content.test/{i}" for i in range(5)]
-    f.make_fetch(urls[0], content="old raw")
-    f.make_fetch(urls[1], content="raw first")
-    f.make_fetch(urls[2], content="nonempty")
-    f.make_fetch(urls[2], content="")
+    make_fetch(urls[0], content="old raw")
+    make_fetch(urls[1], content="raw first")
+    make_fetch(urls[2], content="nonempty")
+    make_fetch(urls[2], content="")
     expected = {url: content for url in urls if (content := store.get_content(url)) is not None}
     assert expected == {urls[0]: "old raw", urls[1]: "raw first", urls[2]: "nonempty"}
     newest = {
@@ -214,7 +217,7 @@ def test_bulk_content_preserves_single_url_raw_content_semantics(f):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", ["run_filter_chunk", "run_filter_batch_chunk"])
-async def test_a_persons_own_key_keeps_scheduled_runs_live(setup, f, monkeypatch, kind):
+async def test_a_persons_own_key_keeps_scheduled_runs_live(setup, monkeypatch, kind):
     """A person on their own key was promised no cap and their own bill, and
     the batch collector holds only the server's key, so their scheduled sweep
     runs live, billed to them, instead of stopping with BATCH_UNSUPPORTED
@@ -231,7 +234,7 @@ async def test_a_persons_own_key_keeps_scheduled_runs_live(setup, f, monkeypatch
 
     monkeypatch.setattr(filters, "_run_live", live)
     monkeypatch.setattr(filters, "submit_or_collect", forbidden)
-    tid = f.make_task(kind, payload, status="running")
+    tid = make_task(kind, payload, status="running")
     handler = (
         filters.handle_run_filter_chunk
         if kind == "run_filter_chunk"

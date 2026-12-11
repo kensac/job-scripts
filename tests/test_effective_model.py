@@ -17,8 +17,7 @@ from api.budget import entitlements
 from api.identity import AuthedUser
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 
 @pytest.fixture(autouse=True)
@@ -37,14 +36,14 @@ def _choose(user_id: int, model: str | None) -> None:
 
 
 class TestASubstitutionIsReported:
-    def test_a_disallowed_choice_says_what_will_run_instead(self, client, user_headers, f):
+    def test_a_disallowed_choice_says_what_will_run_instead(self, client, user_headers):
         _choose(user_id_for_subject("test-user"), "gpt-5.6-luna")
         body = client.get("/v1/user/settings", headers=user_headers).json()
         assert body["ai_model"] == "gpt-5.6-luna"
         assert body["effective_model"] != "gpt-5.6-luna"
         assert body["substituted_from"] == "gpt-5.6-luna"
 
-    def test_the_reason_is_actionable_not_a_verdict(self, client, user_headers, f):
+    def test_the_reason_is_actionable_not_a_verdict(self, client, user_headers):
         """ "Not available" is useless. The user needs to know it is shared
         credits doing it and that their own key removes the limit."""
         _choose(user_id_for_subject("test-user"), "gpt-5.6-luna")
@@ -52,7 +51,7 @@ class TestASubstitutionIsReported:
         assert "shared credits" in reason
         assert "your own API key" in reason
 
-    def test_an_allowed_choice_reports_no_substitution(self, client, user_headers, f):
+    def test_an_allowed_choice_reports_no_substitution(self, client, user_headers):
         """A correction on a screen where nothing was corrected is its own
         kind of lie."""
         allowed = entitlements.owner_allowed_models(["internal-testers"])
@@ -63,7 +62,7 @@ class TestASubstitutionIsReported:
         assert body["substituted_from"] is None
         assert body["substitution_reason"] is None
 
-    def test_choosing_nothing_is_not_a_substitution(self, client, user_headers, f):
+    def test_choosing_nothing_is_not_a_substitution(self, client, user_headers):
         """A user who never chose has not had anything taken away, even though
         a default is filled in for them."""
         _choose(user_id_for_subject("test-user"), None)
@@ -71,7 +70,7 @@ class TestASubstitutionIsReported:
         assert body["effective_model"] is not None
         assert body["substituted_from"] is None
 
-    def test_the_effective_model_is_always_present(self, client, user_headers, f):
+    def test_the_effective_model_is_always_present(self, client, user_headers):
         """The question "what will actually run" must have an answer on every
         read, or the caller is back to guessing from the stored value."""
         body = client.get("/v1/user/settings", headers=user_headers).json()
@@ -79,7 +78,7 @@ class TestASubstitutionIsReported:
 
 
 class TestItComesFromTheSamePlaceTheWorkDoes:
-    def test_the_reported_model_is_the_one_resolve_returns(self, client, user_headers, f):
+    def test_the_reported_model_is_the_one_resolve_returns(self, client, user_headers):
         """Re-deriving the rule in the router would drift and start describing
         a substitution that does not happen."""
         user_id = user_id_for_subject("test-user")

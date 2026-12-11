@@ -12,7 +12,8 @@ import re
 import pytest
 
 from core import catalog
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.users import make_user
 
 _SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 _OWNERS = {
@@ -59,8 +60,8 @@ def test_catalog_owner_modules_still_write():
     assert all(_RAW.search(path.read_text()) for path in _OWNERS)
 
 
-def test_correct_posting_routes_active_and_refuses_other_columns(f):
-    job_id = f.make_job(company="Old", active=True)
+def test_correct_posting_routes_active_and_refuses_other_columns():
+    job_id = make_job(company="Old", active=True)
     row = catalog.correct_posting(job_id, {"title": "New", "active": False})
     assert row is not None
     assert (row["title"], row["company"], row["active"]) == ("New", "Old", False)
@@ -70,8 +71,8 @@ def test_correct_posting_routes_active_and_refuses_other_columns(f):
         catalog.correct_posting(job_id, {"comp_min": 1})
 
 
-def test_saving_an_upload_again_retries_a_failed_extraction_not_a_done_one(f):
-    uid = f.make_user()
+def test_saving_an_upload_again_retries_a_failed_extraction_not_a_done_one():
+    uid = make_user()
     row = catalog.add_upload("https://x.test/up", "https://x.test/up", uid)
     assert (row["extraction_status"], row["uploaded_by"]) == ("pending", uid)
     catalog.set_extraction_status(row["id"], "failed")

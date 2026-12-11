@@ -15,7 +15,7 @@ import re
 from api import db
 from api.mail.current import current_event, current_match
 from tests import mail_log
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 _SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 _OWNER = _SRC / "api" / "mail" / "current.py"
@@ -48,8 +48,8 @@ def _reference(table: str, columns: tuple[str, ...]) -> str:
     return f"SELECT DISTINCT ON (message_id) message_id{listed}\nFROM {table} ORDER BY message_id, id DESC"
 
 
-def _fill(f) -> None:
-    user = f.make_user()
+def _fill() -> None:
+    user = make_user()
     apps = [
         db.query_one(
             "INSERT INTO applications (user_id, company_name, title, source_provenance) "
@@ -90,8 +90,8 @@ def _fill(f) -> None:
             )
 
 
-def test_owner_returns_what_every_copy_returned(f):
-    _fill(f)
+def test_owner_returns_what_every_copy_returned():
+    _fill()
     # The fixture can tell newest from oldest, or the comparison proves nothing.
     assert db.query_one(
         "SELECT count(*) AS n FROM (SELECT message_id FROM email_events GROUP BY 1 "

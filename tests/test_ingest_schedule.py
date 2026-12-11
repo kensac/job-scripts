@@ -7,7 +7,10 @@ import datetime
 from api import db, queue, time_zone, worker
 from api.board import visibility
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source, pull_every
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user
 
 
 def _pending(source: str) -> int:
@@ -37,19 +40,19 @@ def _pulled(source: str, status: str, hours_ago: float) -> None:
     )
 
 
-def test_a_source_still_queued_from_the_last_cycle_is_not_queued_again(monkeypatch, f):
+def test_a_source_still_queued_from_the_last_cycle_is_not_queued_again(monkeypatch):
     """The dedupe key is per cycle, so a queue that falls behind the hour used
     to grow by one task per source per hour. A pending ingest is the whole
     of what the next cycle would add; a running one is not, because its
     successor is claimed the moment it finishes."""
-    f.make_source("queued")
-    f.make_source("in_flight")
-    f.make_source("idle")
-    f.make_source("off", active=False)
+    make_source("queued")
+    make_source("in_flight")
+    make_source("idle")
+    make_source("off", active=False)
     for name in ("queued", "in_flight", "idle", "off"):
-        f.pull_every(name, 1)
-    f.make_task("ingest_source", {"source": "queued", "cycle": "old"}, status="pending")
-    f.make_task("ingest_source", {"source": "in_flight", "cycle": "old"}, status="running")
+        pull_every(name, 1)
+    make_task("ingest_source", {"source": "queued", "cycle": "old"}, status="pending")
+    make_task("ingest_source", {"source": "in_flight", "cycle": "old"}, status="running")
 
     worker.schedule_ingest_cycle()
 
@@ -63,14 +66,14 @@ def test_a_source_still_queued_from_the_last_cycle_is_not_queued_again(monkeypat
     assert _pending("idle") == 1
 
 
-def test_a_daily_source_is_pulled_once_a_day_and_a_failure_counts_too(f):
+def test_a_daily_source_is_pulled_once_a_day_and_a_failure_counts_too():
     """A source on a longer interval than the cycle waits while its last
     successful or in-flight pull is younger than the interval. A failed pull
     counts as well: retried every cycle, a board answering 404 was pulled 24
     times a day (tests/test_ingest_backoff.py has the run that backs off)."""
     for name in ("done_recently", "done_long_ago", "failed_recently", "running_now"):
-        f.make_source(name)
-        f.pull_every(name, 24)
+        make_source(name)
+        pull_every(name, 24)
     _anchor_hours_ago(5)
     db.execute(
         """
@@ -96,7 +99,7 @@ def test_a_daily_source_is_pulled_once_a_day_and_a_failure_counts_too(f):
     assert _pending("failed_recently") == 0
 
 
-def test_a_daily_source_is_pulled_at_the_configured_hour_not_a_day_after_its_last_pull(f):
+def test_a_daily_source_is_pulled_at_the_configured_hour_not_a_day_after_its_last_pull():
     """An age check alone kept every daily board at the hour its first pull
     landed: 7,740 of their pulls in two days were queued in the 8 pm Eastern
     hour, so batched verdicts arrived the next morning. A board pulled before
@@ -112,8 +115,8 @@ def test_a_daily_source_is_pulled_at_the_configured_hour_not_a_day_after_its_las
         ("four_hourly_recent", 4, "done", 3),
         ("four_hourly_stale", 4, "done", 5),
     ):
-        f.make_source(name)
-        f.pull_every(name, interval)
+        make_source(name)
+        pull_every(name, interval)
         _pulled(name, status, hours_ago)
 
     worker.schedule_ingest_cycle()
@@ -126,7 +129,7 @@ def test_a_daily_source_is_pulled_at_the_configured_hour_not_a_day_after_its_las
     assert _pending("four_hourly_stale") == 1
 
 
-def test_the_daily_anchor_keeps_its_wall_clock_hour_across_dst(f):
+def test_the_daily_anchor_keeps_its_wall_clock_hour_across_dst():
     """5 pm in New York is 21:00 UTC in October and 22:00 UTC in November.
     The anchor before the hour is yesterday's, at yesterday's offset."""
     write_config("time_zone", "America/New_York")
@@ -143,7 +146,7 @@ def test_the_daily_anchor_keeps_its_wall_clock_hour_across_dst(f):
     assert anchor(2026, 11, 2, 12, 0) == datetime.datetime(2026, 11, 1, 22, tzinfo=utc)
 
 
-def test_the_daily_anchor_follows_the_instance_time_zone(f):
+def test_the_daily_anchor_follows_the_instance_time_zone():
     """UTC by default; another zone moves the same hour to its own wall
     clock, and Berlin's DST ends a week before New York's."""
     write_config("daily_ingest_hour", 17)
@@ -158,7 +161,7 @@ def test_the_daily_anchor_follows_the_instance_time_zone(f):
     assert anchor(2026, 10, 26, 21, 30) == datetime.datetime(2026, 10, 26, 16, tzinfo=utc)
 
 
-def test_requirements_extraction_runs_only_when_switched_on(f):
+def test_requirements_extraction_runs_only_when_switched_on():
     """Its one consumer is the market table and the deployed arm measured
     poorly, so the sweep is off until someone turns it on in config."""
     worker.schedule_ingest_cycle()
@@ -169,7 +172,7 @@ def test_requirements_extraction_runs_only_when_switched_on(f):
     assert db.query_one("SELECT 1 FROM tasks WHERE kind = 'extract_requirements'")
 
 
-def test_mail_matching_is_scheduled_only_after_a_change(f):
+def test_mail_matching_is_scheduled_only_after_a_change():
     def queued() -> int:
         row = db.query_one(
             "SELECT count(*) AS n FROM tasks WHERE kind = 'match_mail' AND status = 'pending'"
@@ -188,7 +191,7 @@ def test_mail_matching_is_scheduled_only_after_a_change(f):
     worker.schedule_ingest_cycle()
     assert queued() == 0, "nothing changed since the last sweep"
 
-    uid = f.make_user()
+    uid = make_user()
     db.execute(
         "INSERT INTO applications (user_id, company_name, source_provenance) "
         "VALUES (%s, 'Acme', 'tracker')",
@@ -198,24 +201,24 @@ def test_mail_matching_is_scheduled_only_after_a_change(f):
     assert queued() == 1
 
 
-def test_mail_classification_is_not_scheduled_when_switched_off(f):
+def test_mail_classification_is_not_scheduled_when_switched_off():
     db.execute("UPDATE app_config SET value = 'false' WHERE key = 'mail_classification_enabled'")
     worker.schedule_ingest_cycle()
     assert not db.query_one("SELECT 1 FROM tasks WHERE kind = 'classify_mail'")
 
 
-def test_a_board_is_recomputed_only_for_someone_who_can_have_one(f):
+def test_a_board_is_recomputed_only_for_someone_who_can_have_one():
     """The cycle queued a recompute for every users row. One row that had
     signed in once, with no subscription, no board row and no upload, drew
     825 full recomputes in a day for zero rows, 60 percent of the real
     person's. A person is worth a recompute when the predicate can admit
     anything for them: a subscription, an acted-on row, or an upload."""
-    subscribed = f.make_user(sub="subscribed")
-    uploader = f.make_user(sub="uploader")
-    bare = f.make_user(sub="bare")
-    f.make_source("s1")
+    subscribed = make_user(sub="subscribed")
+    uploader = make_user(sub="uploader")
+    bare = make_user(sub="bare")
+    make_source("s1")
     db.execute("INSERT INTO user_sources (user_id, source) VALUES (%s, %s)", (subscribed, "s1"))
-    f.make_job(uploaded_by=uploader)
+    make_job(uploaded_by=uploader)
     worker.schedule_ingest_cycle()
     queued = {
         int(r["uid"])
@@ -226,18 +229,18 @@ def test_a_board_is_recomputed_only_for_someone_who_can_have_one(f):
     assert subscribed in queued and uploader in queued and bare not in queued
 
 
-def test_a_person_with_a_recompute_still_queued_gets_no_second_one(f):
+def test_a_person_with_a_recompute_still_queued_gets_no_second_one():
     """The dedupe key is per board_refresh_minutes bucket, so a queue that
     fell behind grew by one recompute per person per bucket: 66 were pending
     for three people on 2026-10-10. A running one does not block, because it
     may have read the board before what changed."""
-    f.make_source("s1")
-    queued = f.make_user(sub="queued")
-    running = f.make_user(sub="running")
+    make_source("s1")
+    queued = make_user(sub="queued")
+    running = make_user(sub="running")
     for uid in (queued, running):
         db.execute("INSERT INTO user_sources (user_id, source) VALUES (%s, %s)", (uid, "s1"))
-    f.make_task("recompute_board", {"user_id": queued, "cycle": "old"}, status="pending")
-    f.make_task("recompute_board", {"user_id": running, "cycle": "old"}, status="running")
+    make_task("recompute_board", {"user_id": queued, "cycle": "old"}, status="pending")
+    make_task("recompute_board", {"user_id": running, "cycle": "old"}, status="running")
 
     worker.schedule_ingest_cycle()
     visibility.request_refresh(queued)

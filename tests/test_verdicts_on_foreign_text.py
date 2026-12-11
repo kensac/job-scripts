@@ -10,8 +10,9 @@ from api import db
 from api.ai import verdicts
 from core import latest_posting_checks, page_fetches, verdict_reads
 from tasks import page_text_judging
-from tests.factories import f as f
-from tests.factories import make_task
+from tests.factories.jobs import make_job
+from tests.factories.tasks import make_task
+from tests.factories.verdicts import make_verdict
 from tests.payload_store_support import objects as objects
 
 NOTICE = (
@@ -20,9 +21,9 @@ NOTICE = (
 )
 
 
-def _notice_for(f, title: str) -> tuple[str, int]:
+def _notice_for(title: str) -> tuple[str, int]:
     url = f"https://jobs.test/{title}"
-    f.make_job(url=url, title=title)
+    make_job(url=url, title=title)
     return url, page_fetches.record(url, "passed", "scraped", NOTICE)
 
 
@@ -33,33 +34,33 @@ def _latest(url: str, check: str, prompt_hash: str | None = None) -> str | None:
     return row["status"] if row else None
 
 
-def test_answers_read_off_a_rejected_page_do_not_count(f, objects):
-    _notice_for(f, "Paralegal")
-    url, notice = _notice_for(f, "Software Engineer")
+def test_answers_read_off_a_rejected_page_do_not_count(objects):
+    _notice_for("Paralegal")
+    url, notice = _notice_for("Software Engineer")
     assert notice in page_fetches.rejected([notice])
 
-    f.make_verdict(url, "custom", "rejected", prompt_hash="p", page_fetch_id=notice)
-    f.make_verdict(url, "clearance", "passed", page_fetch_id=notice)
-    f.make_verdict(url, "closed", "passed", page_fetch_id=notice)
+    make_verdict(url, "custom", "rejected", prompt_hash="p", page_fetch_id=notice)
+    make_verdict(url, "clearance", "passed", page_fetch_id=notice)
+    make_verdict(url, "closed", "passed", page_fetch_id=notice)
     assert _latest(url, "custom", "p") is None
     assert _latest(url, "clearance") is None
     assert _latest(url, "closed") is None
 
 
-def test_a_closure_read_off_a_rejected_page_still_counts(f, objects):
-    _notice_for(f, "Paralegal")
-    url, notice = _notice_for(f, "Software Engineer")
-    f.make_verdict(url, "closed", "rejected", page_fetch_id=notice)
+def test_a_closure_read_off_a_rejected_page_still_counts(objects):
+    _notice_for("Paralegal")
+    url, notice = _notice_for("Software Engineer")
+    make_verdict(url, "closed", "rejected", page_fetch_id=notice)
     assert _latest(url, "closed") == "rejected"
 
 
-def test_a_page_rejected_later_takes_its_answers_with_it(f, objects):
-    early, first = _notice_for(f, "Paralegal")
-    f.make_verdict(early, "clearance", "passed", page_fetch_id=first)
+def test_a_page_rejected_later_takes_its_answers_with_it(objects):
+    early, first = _notice_for("Paralegal")
+    make_verdict(early, "clearance", "passed", page_fetch_id=first)
     latest_posting_checks.fold(everything=True)
     assert _latest(early, "clearance") == "passed"
 
-    _notice_for(f, "Software Engineer")
+    _notice_for("Software Engineer")
     task_id = make_task(page_text_judging.KIND, status="running")
     asyncio.run(page_text_judging.handle_judge_page_texts(task_id, {}))
 
@@ -71,10 +72,10 @@ def test_a_page_rejected_later_takes_its_answers_with_it(f, objects):
     )
 
 
-def test_a_page_that_is_not_the_posting_is_not_its_content(f, objects):
-    _notice_for(f, "Paralegal")
+def test_a_page_that_is_not_the_posting_is_not_its_content(objects):
+    _notice_for("Paralegal")
     url = "https://jobs.test/Software Engineer"
-    f.make_job(url=url, title="Software Engineer")
+    make_job(url=url, title="Software Engineer")
     notice = page_fetches.record(url, "passed", "scraped", NOTICE)
     page = asyncio.run(verdicts._page(notice, NOTICE))
     assert not page.own

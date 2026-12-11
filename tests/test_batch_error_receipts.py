@@ -5,12 +5,12 @@ import pytest
 
 from api import db
 from tasks import runtime
-from tests.factories import f as f
+from tests.factories.tasks import make_task
 
 
 @pytest.mark.asyncio
-async def test_mixed_output_and_error_files_checkpoint_and_replay(f, monkeypatch):
-    task_id = f.make_task("extract_comp", {"batch_ids": ["mixed"]}, status="running")
+async def test_mixed_output_and_error_files_checkpoint_and_replay(monkeypatch):
+    task_id = make_task("extract_comp", {"batch_ids": ["mixed"]}, status="running")
     batch = SimpleNamespace(
         id="mixed", status="completed", output_file_id="output", error_file_id="errors"
     )

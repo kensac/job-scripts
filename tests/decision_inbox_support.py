@@ -10,7 +10,7 @@ import pytest
 from api import db
 from tests import mail_log
 from tests.auth_support import auth_headers
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 SENT = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
 

@@ -21,7 +21,8 @@ from api.mail import pipeline as mail_pipeline
 from api.resolve import queue, queue_items
 from tests import mail_log
 from tests import resolve_queue_oracle as oracle
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.users import make_user
 
 _T0 = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
 
@@ -52,10 +53,10 @@ def _match(mid, app, method="ats_company", actor=None):
     )
 
 
-def _app(uid, company, *, board=None, dismissed=False, f=None):
+def _app(uid, company, *, board=None, dismissed=False):
     job = None
     if board is not None:
-        job = f.make_job(company=company)
+        job = make_job(company=company)
         db.execute(
             "INSERT INTO user_jobs (user_id, job_id, status) VALUES (%s, %s, %s)",
             (uid, job, board),
@@ -68,12 +69,12 @@ def _app(uid, company, *, board=None, dismissed=False, f=None):
 
 
 @pytest.fixture
-def world(f):
-    me, other = f.make_user(), f.make_user()
-    live = _app(me, "Acme", board="Application Submitted", f=f)
+def world():
+    me, other = make_user(), make_user()
+    live = _app(me, "Acme", board="Application Submitted")
     twin = _app(me, "Acme Inc")
     globex = _app(me, "Globex")
-    moved_on = _app(me, "Initech", board="Rejected", f=f)
+    moved_on = _app(me, "Initech", board="Rejected")
     gone = _app(me, "Acme", dismissed=True)
 
     def at(hours):

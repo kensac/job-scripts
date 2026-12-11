@@ -7,7 +7,7 @@ from core.checks import JobClosedResponse
 from core.store import Page
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 
 def test_manual_check_addresses_filters_by_hash(client, admin_headers):

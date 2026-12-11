@@ -13,7 +13,7 @@ from api.ai import live_calls
 from tasks.runtime import batching
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
+from tests.factories.jobs import make_job
 
 AI_KINDS = ("verify_new", "reverify_open", "application_sweep", "classify_mail")
 
@@ -80,7 +80,7 @@ def test_the_schedule_enqueues_no_ai_work_while_paused(set_config):
     assert "fetch_missing_content" in kinds, "the non-AI schedule keeps running"
 
 
-def test_resuming_reads_only_the_last_days_of_the_pause(f, set_config):
+def test_resuming_reads_only_the_last_days_of_the_pause(set_config):
     now = datetime.datetime.now(datetime.UTC)
     set_config("ai_resume_backlog_days", 7)
     _pause_history(
@@ -89,7 +89,7 @@ def test_resuming_reads_only_the_last_days_of_the_pause(f, set_config):
     ages = {"before_pause": 40, "early_in_pause": 20, "last_week_of_pause": 3, "after": 0}
     ids = {}
     for name, days in ages.items():
-        job_id = f.make_job(url=f"https://jobs.test/{name}")
+        job_id = make_job(url=f"https://jobs.test/{name}")
         db.execute(
             "UPDATE jobs SET created_at = %s WHERE id = %s",
             (now - datetime.timedelta(days=days, hours=1), job_id),

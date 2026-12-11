@@ -23,7 +23,8 @@ from tasks import ingest
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
 
 _MIGRATION = (
     Path(__file__).parents[1] / "alembic" / "versions" / "afcfe7d614a5_source_pull_cadence.py"
@@ -117,17 +118,17 @@ def _posting(n: int) -> JobPosting:
     )
 
 
-def test_a_pull_records_its_requests_and_moves_the_interval(monkeypatch, f):
+def test_a_pull_records_its_requests_and_moves_the_interval(monkeypatch):
     """End to end through the ingest handler: the first pull sees postings
     appear and sets the target; a pull listing the same ones doubles it;
     one listing a new posting resets it."""
-    f.make_source("cadence")
+    make_source("cadence")
     one, two = _posting(1), _posting(2)
     _quiet_then_new(monkeypatch, [[one], [one], [one], [one, two]])
 
     seen = []
     for _ in range(4):
-        task_id = f.make_task("ingest_source", {"source": "cadence"}, status="running")
+        task_id = make_task("ingest_source", {"source": "cadence"}, status="running")
         asyncio.run(ingest.handle_ingest_source(task_id, {"source": "cadence"}))
         seen.append(_interval("cadence"))
 
@@ -140,7 +141,7 @@ def test_a_pull_records_its_requests_and_moves_the_interval(monkeypatch, f):
 # The scheduler
 
 
-def test_the_scheduler_reads_the_computed_interval_and_the_cap(f):
+def test_the_scheduler_reads_the_computed_interval_and_the_cap():
     _source("quiet", interval=12)  # pulled 5 h ago: not due
     _source("capped", interval=12, cap=4)  # pulled 5 h ago: past its cap
     _source("changing", interval=3)  # pulled 4 h ago: due
@@ -155,7 +156,7 @@ def test_the_scheduler_reads_the_computed_interval_and_the_cap(f):
     assert set(_queued()) == {"capped", "changing", "hourly"}
 
 
-def test_failure_back_off_starts_from_the_computed_interval(f):
+def test_failure_back_off_starts_from_the_computed_interval():
     _source("failing", interval=6)
     _pulled("failing", 8, status="failed")
     _pulled("failing", 7, status="failed")
@@ -165,7 +166,7 @@ def test_failure_back_off_starts_from_the_computed_interval(f):
     assert "failing" not in _queued()
 
 
-def test_the_budget_limits_a_cycle_and_counts_what_it_already_enqueued(f):
+def test_the_budget_limits_a_cycle_and_counts_what_it_already_enqueued():
     write_config("ingest_interval_minutes", 60)
     write_config("ingest_requests_per_minute", 1)  # 60 a cycle
     for n in range(10):
@@ -182,7 +183,7 @@ def test_the_budget_limits_a_cycle_and_counts_what_it_already_enqueued(f):
     assert len(_queued()) == 6
 
 
-def test_the_scheduler_puts_an_overdue_source_ahead_within_the_budget(f):
+def test_the_scheduler_puts_an_overdue_source_ahead_within_the_budget():
     write_config("ingest_interval_minutes", 60)
     write_config("ingest_requests_per_minute", 1)
     for n in range(8):
@@ -220,7 +221,7 @@ def _run(step: str) -> None:
         engine.dispose()
 
 
-def test_the_migration_keeps_explicit_intervals_as_caps_and_the_old_default_as_none(f):
+def test_the_migration_keeps_explicit_intervals_as_caps_and_the_old_default_as_none():
     _run("downgrade")
     try:
         for name, hours in (("daily", 24), ("hourly", 1), ("four", 4), ("weekly", 168)):
@@ -260,7 +261,7 @@ _OLD_IMAGE_DUE = """
 """
 
 
-def test_an_older_image_still_schedules_every_source_as_it_did(client, admin_headers, f):
+def test_an_older_image_still_schedules_every_source_as_it_did(client, admin_headers):
     """Images from before the computed interval read only
     ingest_interval_hours, as a number. Every write keeps it one: the cap,
     or 24 for a source with none, which an older image pulls daily as before.

@@ -9,7 +9,7 @@ from api import db, identity
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 SERVICE_TOKEN = os.environ["JOBTRACKER_SERVICE_TOKEN"]
 
@@ -64,12 +64,12 @@ def test_admin_users_are_a_connection(client, admin_headers):
     assert unsized.status_code == 422
 
 
-def test_every_users_sort_walks_the_same_rows_as_one_read(client, admin_headers, f):
+def test_every_users_sort_walks_the_same_rows_as_one_read(client, admin_headers):
     """Page by page through cursors, each order returns exactly the rows a
     single read returns, with a NULL name and tied counts among them."""
-    f.make_user(email="b@test.invalid")
-    f.make_user(email="A@test.invalid")
-    f.make_user(email="c@test.invalid")
+    make_user(email="b@test.invalid")
+    make_user(email="A@test.invalid")
+    make_user(email="c@test.invalid")
     db.execute("UPDATE users SET name = NULL WHERE email = 'c@test.invalid'")
     for sort, dir in (
         ("name", "asc"),

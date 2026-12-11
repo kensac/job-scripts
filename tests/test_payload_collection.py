@@ -26,7 +26,9 @@ from core.payloads.objects import (
     put_values,
 )
 from tasks import payload_collection
-from tests.factories import f as f
+from tests.factories.jobs import make_fetch
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
@@ -105,12 +107,12 @@ def _reuse(value: str, url: str = "https://a.test/1") -> tuple[list, int]:
     return listings.reference_columns([(url, value, {})])
 
 
-def test_an_unreferenced_object_is_deleted_by_the_run_after_the_one_that_marked_it(f, objects):
+def test_an_unreferenced_object_is_deleted_by_the_run_after_the_one_that_marked_it(objects):
     store = objects
     kept_list = _job_list_task(store, [{"url": "https://a.test/1"}])
     dropped_list = store.put_verified([{"url": "https://a.test/2"}]).key
     fetch_text = "a posting's page"
-    f.make_fetch("https://a.test/1", content=fetch_text)
+    make_fetch("https://a.test/1", content=fetch_text)
     dropped_bundle, _ = _bundle(store, "a replaced listing description")
     raw = memory(store).stored
     legacy = "payloads/v1/sha256/" + "a" * 64 + ".json.gz"
@@ -170,9 +172,9 @@ def test_a_mark_younger_than_the_settle_period_waits(objects):
     assert dropped not in memory(store).stored
 
 
-def test_a_bundle_stays_while_any_of_its_members_is_referenced(f, objects):
+def test_a_bundle_stays_while_any_of_its_members_is_referenced(objects):
     store = objects
-    f.make_fetch("https://a.test/1", content="first page")
+    make_fetch("https://a.test/1", content="first page")
     digest, size = _bundle(store, "second page", "third page")
     db.execute(
         "UPDATE page_fetches SET content_object = %s, content_object_size = %s, "
@@ -201,12 +203,12 @@ def test_uploading_a_marked_object_again_keeps_it(objects):
     assert store.get(store.put_verified(value)) == value
 
 
-def test_a_pull_reusing_a_stored_reference_claims_it(f, objects):
+def test_a_pull_reusing_a_stored_reference_claims_it(objects):
     """A pull that finds its value already held by the stored row names that
     bundle again without uploading it. It claims the key first, which
     removes a mark the collector made meanwhile."""
     store = objects
-    f.make_source("acme")
+    make_source("acme")
     value = "a description the board still lists"
     digest, size = _bundle(store, value)
     _listing_naming(digest, size, value)
@@ -221,9 +223,9 @@ def test_a_pull_reusing_a_stored_reference_claims_it(f, objects):
     assert _marks() == {}
 
 
-def test_a_pull_whose_reused_object_is_being_deleted_uploads_it_afresh(f, objects):
+def test_a_pull_whose_reused_object_is_being_deleted_uploads_it_afresh(objects):
     store = objects
-    f.make_source("acme")
+    make_source("acme")
     value = "a description whose bundle is being deleted"
     digest, size = _bundle(store, value)
     _listing_naming(digest, size, value)
@@ -399,13 +401,13 @@ def test_collection_is_scheduled_daily_unless_off(set_config):
     assert db.query("SELECT 1 FROM tasks WHERE kind = 'collect_payloads'") == []
 
 
-def test_the_task_runs_dry_by_default_and_collects_when_set(f, set_config, objects):
+def test_the_task_runs_dry_by_default_and_collects_when_set(set_config, objects):
     import asyncio
 
     store = objects
     key = store.put_verified(["unreferenced"]).key
     _age(store)
-    task = f.make_task(payload_collection.KIND, status="running")
+    task = make_task(payload_collection.KIND, status="running")
     asyncio.run(payload_collection.handle_collect_payloads(task, {}))
     progress = db.query_one("SELECT progress FROM tasks WHERE id = %s", (task,))["progress"]
     assert progress["dry_run"] is True and progress["marked"]["objects"] == 1

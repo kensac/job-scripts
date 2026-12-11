@@ -70,15 +70,28 @@ already was:
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.corpus import built_corpus as built_corpus
-from tests.factories import f as f
 ```
 
 `client_support` holds the API client and the signed-in headers, and a
 module that imports a header fixture imports `client` too, since each signs
-its person in through it. `factories` holds `f`, the row builders. A
-corpus-marked module imports `built_corpus`, which conftest's reset asks for
-in place of emptying the database. A missing import fails as "fixture not
-found" in every run, alone or in the whole suite.
+its person in through it. A corpus-marked module imports `built_corpus`,
+which conftest's reset asks for in place of emptying the database. A missing
+import fails as "fixture not found" in every run, alone or in the whole
+suite.
+
+**A row builder is imported by name from the module for what it makes.**
+`tests/factories/` holds one module per kind of row (`users`, `sources`,
+`jobs`, `verdicts`, `answers`, `tasks`, `batches`; its initializer lists
+them), and a test writes `from tests.factories.jobs import make_ready_job`.
+The initializer imports nothing, and no module re-exports another's
+builders, because each module reaches only the code its own builders need.
+Measured 2026-12-11 from the import graph: as one module behind an `f`
+fixture, the builders reached 48 `src` modules, because one of them writes
+through `api.ai.batch_results`, so all 240 of its importers depended on
+that writer and the task queue behind it. Split, `users` reaches 8 and
+`jobs` 19, and 271 test modules reach `api.ai.batch_results` instead of
+303: those 271 reach it through the code they test. A new builder goes in the module for what it makes, or in a new module when
+it needs code none of them needs.
 
 **A guard is not opt-in, and does not import what it guards.** The browser
 fetch, payload storage and a worker's capabilities are stubbed for every

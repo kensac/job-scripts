@@ -14,7 +14,8 @@ from tasks import managed_boards as managed_task
 from tasks.runtime import payload_recovery
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
+from tests.factories.jobs import make_ready_job
+from tests.factories.tasks import make_task
 from tests.managed_board_support import allow_managed_board_runs, bootstrapped_board_and_job
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
@@ -25,10 +26,10 @@ def _payload(task_id: int) -> dict:
 
 
 def test_admission_stores_candidates_as_a_verified_object_and_nothing_inline(
-    client, admin_headers, f, monkeypatch, objects
+    client, admin_headers, monkeypatch, objects
 ):
     allow_managed_board_runs(monkeypatch)
-    board, job_id, url = bootstrapped_board_and_job(client, admin_headers, f)
+    board, job_id, url = bootstrapped_board_and_job(client, admin_headers)
 
     response = client.post(f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers)
 
@@ -43,11 +44,11 @@ def test_admission_stores_candidates_as_a_verified_object_and_nothing_inline(
 
 
 def test_a_title_the_review_gate_screens_never_enters_the_run(
-    client, admin_headers, f, monkeypatch, objects, set_config
+    client, admin_headers, monkeypatch, objects, set_config
 ):
     allow_managed_board_runs(monkeypatch)
-    board, job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
-    f.make_ready_job(source="managed-source", title="Registered Nurse")
+    board, job_id, _url = bootstrapped_board_and_job(client, admin_headers)
+    make_ready_job(source="managed-source", title="Registered Nurse")
     set_config("title_screens", {board["prompt_hash"]: "nontechnical_occupations_v1"})
 
     response = client.post(f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers)
@@ -57,9 +58,9 @@ def test_a_title_the_review_gate_screens_never_enters_the_run(
     assert payload["title_screens"] == ["nontechnical_occupations_v1"]
 
 
-def test_storage_outage_at_admission_queues_nothing(client, admin_headers, f, monkeypatch, objects):
+def test_storage_outage_at_admission_queues_nothing(client, admin_headers, monkeypatch, objects):
     allow_managed_board_runs(monkeypatch)
-    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
+    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers)
     pages = dict(memory(objects).stored)
     memory(objects).fail_put = True
 
@@ -74,10 +75,10 @@ def test_storage_outage_at_admission_queues_nothing(client, admin_headers, f, mo
 
 @pytest.mark.asyncio
 async def test_handler_runs_and_resumes_from_the_stored_candidates(
-    client, admin_headers, f, monkeypatch, objects
+    client, admin_headers, monkeypatch, objects
 ):
     allow_managed_board_runs(monkeypatch)
-    board, job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
+    board, job_id, _url = bootstrapped_board_and_job(client, admin_headers)
     task_id = client.post(
         f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers
     ).json()["task_id"]
@@ -100,10 +101,10 @@ async def test_handler_runs_and_resumes_from_the_stored_candidates(
 
 @pytest.mark.asyncio
 async def test_unreadable_candidates_take_the_payload_recovery_path(
-    client, admin_headers, f, monkeypatch, objects
+    client, admin_headers, monkeypatch, objects
 ):
     allow_managed_board_runs(monkeypatch)
-    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
+    board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers)
     task_id = client.post(
         f"/v1/admin/managed-boards/{board['id']}/run", headers=admin_headers
     ).json()["task_id"]
@@ -127,9 +128,9 @@ async def test_unreadable_candidates_take_the_payload_recovery_path(
     assert payload_recovery.retry(task_id, objects) == "pending"
 
 
-def test_latest_and_active_check_answer_from_the_board_index(f):
+def test_latest_and_active_check_answer_from_the_board_index():
     def run(kind, board, revision, status):
-        return f.make_task(
+        return make_task(
             kind,
             {
                 "managed_board_id": board,

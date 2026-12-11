@@ -16,7 +16,7 @@ from api.mail.pipeline import WITHDRAWN_STATUSES, settles_on, stage_for
 from api.mail.pipeline import events as pipeline_events
 from api.mail.pipeline.actions import _EVENT_TO_ACTION, _RESOLVING_EVENTS
 from tests import mail_log
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 
 def _app(user_id: int, **kw) -> int:
@@ -69,8 +69,8 @@ def _match(message_id: int, application_id: int | None) -> None:
     )
 
 
-def _chain(f, kinds: list[str]) -> tuple[int, int]:
-    uid = f.make_user()
+def _chain(kinds: list[str]) -> tuple[int, int]:
+    uid = make_user()
     app = _app(uid)
     for i, kind in enumerate(kinds):
         mid = _message(uid, f"<p{i}-{app}@x>")
@@ -79,29 +79,29 @@ def _chain(f, kinds: list[str]) -> tuple[int, int]:
     return uid, app
 
 
-def test_stage_advances_with_the_process(f):
-    _uid, app = _chain(f, ["acknowledgement", "interview_invite"])
+def test_stage_advances_with_the_process():
+    _uid, app = _chain(["acknowledgement", "interview_invite"])
     assert mail_pipeline.state_of(app).stage == "interviewing"
 
 
-def test_a_rejection_wins_over_a_later_acknowledgement(f):
+def test_a_rejection_wins_over_a_later_acknowledgement():
     """ATS systems send automated acknowledgements on a schedule unrelated to
     the decision, so one arriving after a rejection is untidy mail delivery,
     not the employer changing their mind."""
-    _uid, app = _chain(f, ["rejection", "acknowledgement"])
+    _uid, app = _chain(["rejection", "acknowledgement"])
     assert mail_pipeline.state_of(app).stage == "rejected"
 
 
-def test_stage_does_not_regress_on_an_out_of_order_event(f):
-    _uid, app = _chain(f, ["interview_invite", "acknowledgement"])
+def test_stage_does_not_regress_on_an_out_of_order_event():
+    _uid, app = _chain(["interview_invite", "acknowledgement"])
     assert mail_pipeline.state_of(app).stage == "interviewing"
 
 
-def test_reclassifying_a_message_changes_the_state(f):
+def test_reclassifying_a_message_changes_the_state():
     """Classification is append-only, so a correction appends a newer verdict.
     Only the newest per (message, kind) counts - which is what makes fixing a
     misclassification a recomputation rather than a repair."""
-    uid = f.make_user()
+    uid = make_user()
     app = _app(uid)
     mid = _message(uid, "<reclass@x>")
     _event(mid, "rejection")
@@ -122,10 +122,10 @@ def test_reclassifying_a_message_changes_the_state(f):
     assert mail_pipeline.state_of(app).stage == "interviewing"
 
 
-def test_only_the_newest_match_counts(f):
+def test_only_the_newest_match_counts():
     """Matches are append-only too. A message rematched to a different
     application must stop contributing to the old one."""
-    uid = f.make_user()
+    uid = make_user()
     first, second = _app(uid), _app(uid, company="Other")
     mid = _message(uid, "<rematch@x>")
     _event(mid, "offer")
@@ -141,8 +141,8 @@ def _asks(uid, app):
     return mail_pipeline.action_items(uid, app)
 
 
-def test_an_assessment_asks_for_an_action(f):
-    uid = f.make_user()
+def test_an_assessment_asks_for_an_action():
+    uid = make_user()
     app = _app(uid)
     mid = _message(uid, "<oa@x>")
     event = _event(
@@ -154,10 +154,10 @@ def test_an_assessment_asks_for_an_action(f):
     assert item.due_at is not None and item.resolved_at is None
 
 
-def test_a_later_event_resolves_it_without_the_user_touching_anything(f):
+def test_a_later_event_resolves_it_without_the_user_touching_anything():
     """This is what makes the system no-touch. An assessment invite is closed
     by the acknowledgement that follows it, not by remembering to tick it."""
-    uid = f.make_user()
+    uid = make_user()
     app = _app(uid)
     oa = _message(uid, "<oa2@x>")
     _event(oa, "assessment_invite")
@@ -172,10 +172,10 @@ def test_a_later_event_resolves_it_without_the_user_touching_anything(f):
     assert item.resolved_by_event_id == ack
 
 
-def test_an_earlier_event_does_not_resolve_a_later_ask(f):
+def test_an_earlier_event_does_not_resolve_a_later_ask():
     """Resolution must come from an event AFTER the ask. An acknowledgement
     that predates the assessment invite settles nothing."""
-    uid = f.make_user()
+    uid = make_user()
     app = _app(uid)
     ack = _message(uid, "<early-ack@x>")
     _event(ack, "acknowledgement")
@@ -186,11 +186,11 @@ def test_an_earlier_event_does_not_resolve_a_later_ask(f):
     assert [i.resolved_at for i in _asks(uid, app)] == [None]
 
 
-def test_an_ask_moves_with_its_message(f):
+def test_an_ask_moves_with_its_message():
     """The ask is read from the message's current match, so a detached
     message takes its ask with it: no item is left behind asking about an
     application it is not part of (217 were, when asks were stored)."""
-    uid = f.make_user()
+    uid = make_user()
     app = _app(uid)
     mid = _message(uid, "<strand@x>")
     _event(mid, "assessment_invite")
@@ -200,8 +200,8 @@ def test_an_ask_moves_with_its_message(f):
     assert _asks(uid, app) == []
 
 
-def test_a_person_closes_and_reopens_an_ask_by_appending(f):
-    uid = f.make_user()
+def test_a_person_closes_and_reopens_an_ask_by_appending():
+    uid = make_user()
     app = _app(uid)
     mid = _message(uid, "<offer@x>")
     event = _event(mid, "offer")
@@ -217,7 +217,7 @@ def test_a_person_closes_and_reopens_an_ask_by_appending(f):
     ), "the closing answer stays readable under the reopen"
 
 
-def test_withdrawn_is_the_one_stage_only_the_person_can_assert(f):
+def test_withdrawn_is_the_one_stage_only_the_person_can_assert():
     """It was declared vocabulary with no producer: TERMINAL named it, the API
     served it, the frontend rendered a column for it, and nothing could ever
     reach it - because no employer sends mail saying you pulled out."""
@@ -227,7 +227,7 @@ def test_withdrawn_is_the_one_stage_only_the_person_can_assert(f):
         assert stage_for(events, status) == "withdrawn"
 
 
-def test_withdrawing_beats_a_later_acknowledgement(f):
+def test_withdrawing_beats_a_later_acknowledgement():
     """ATS systems send acknowledgements on a schedule that has nothing to do
     with the decision. Withdrawal is asserted by the person rather than
     inferred from what an employer sent, so it outranks all of it."""

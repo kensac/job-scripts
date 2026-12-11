@@ -9,7 +9,7 @@ from core.batch.specs import BatchResult, BatchSpec
 from core.payloads.objects import PayloadStore, PayloadUnavailable
 from tasks import runtime
 from tasks.runtime.payload_recovery import retry
-from tests.factories import f as f
+from tests.factories.tasks import make_task
 from tests.payload_store_support import MemoryObjects, memory
 
 
@@ -48,31 +48,31 @@ async def test_payload_outage_does_not_exhaust_attempt_budget(monkeypatch):
     )
 
 
-def recoverable(f, *, parent=None, kind="verify_new"):
+def recoverable(*, parent=None, kind="verify_new"):
     payload = {"batch_ids": ["paid"], "payload_recovery": {"reason": "payload_unavailable"}}
     if parent is not None:
         payload["parent_id"] = parent
     if kind == "run_filter_batch_chunk":
         # Every chunk is enqueued with its job list, and recovery verifies it.
         payload["jobs"] = [{"url": "https://posting"}]
-    task_id = f.make_task(kind, payload, status="failed")
+    task_id = make_task(kind, payload, status="failed")
     if parent is not None:
         db.execute("UPDATE tasks SET parent_id=%s WHERE id=%s", (parent, task_id))
     return task_id
 
 
-def test_operator_retry_keeps_original_paid_work(f):
-    task_id = recoverable(f)
+def test_operator_retry_keeps_original_paid_work():
+    task_id = recoverable()
     assert retry(task_id) == "pending"
     task = db.query_one("SELECT payload,status FROM tasks WHERE id=%s", (task_id,))
     assert task == {"payload": {"batch_ids": ["paid"]}, "status": "pending"}
     assert retry(task_id) == "conflict"
 
 
-def test_parent_recovery_returns_to_waiting_without_rerun(f):
-    parent = f.make_task("run_filter", {}, status="failed")
+def test_parent_recovery_returns_to_waiting_without_rerun():
+    parent = make_task("run_filter", {}, status="failed")
     db.execute("UPDATE tasks SET error='1 chunk(s) failed' WHERE id=%s", (parent,))
-    child = recoverable(f, parent=parent, kind="run_filter_batch_chunk")
+    child = recoverable(parent=parent, kind="run_filter_batch_chunk")
     assert retry(child) == "pending"
     assert db.query_one("SELECT status FROM tasks WHERE id=%s", (parent,))["status"] == "waiting"
     runtime.maybe_finalize_parent(parent, chunks_finished={})
@@ -82,21 +82,21 @@ def test_parent_recovery_returns_to_waiting_without_rerun(f):
 @pytest.mark.parametrize(
     "status,error", [("cancelled", None), ("done", None), ("failed", "unrelated")]
 )
-def test_parent_conflicts_never_requeue_child(f, status, error):
-    parent = f.make_task("run_filter", {}, status=status)
+def test_parent_conflicts_never_requeue_child(status, error):
+    parent = make_task("run_filter", {}, status=status)
     db.execute("UPDATE tasks SET error=%s WHERE id=%s", (error, parent))
-    child = recoverable(f, parent=parent, kind="run_filter_batch_chunk")
+    child = recoverable(parent=parent, kind="run_filter_batch_chunk")
     assert retry(child) == "conflict"
     assert db.query_one("SELECT status FROM tasks WHERE id=%s", (child,))["status"] == "failed"
 
 
-def test_parent_finalization_serializes_with_recovery(f, monkeypatch):
+def test_parent_finalization_serializes_with_recovery(monkeypatch):
     import threading
     import time
     from concurrent.futures import ThreadPoolExecutor
 
-    parent = f.make_task("run_filter", {}, status="waiting")
-    child = recoverable(f, parent=parent, kind="run_filter_batch_chunk")
+    parent = make_task("run_filter", {}, status="waiting")
+    child = recoverable(parent=parent, kind="run_filter_batch_chunk")
     counted = threading.Event()
     release = threading.Event()
     retry_lock = threading.Event()
@@ -151,8 +151,8 @@ def test_parent_finalization_serializes_with_recovery(f, monkeypatch):
     assert db.query_one("SELECT status FROM tasks WHERE id=%s", (parent,))["status"] == "waiting"
 
 
-def test_recovery_refuses_concurrent_source_change(f, monkeypatch):
-    task_id = recoverable(f)
+def test_recovery_refuses_concurrent_source_change(monkeypatch):
+    task_id = recoverable()
     snapshot_specs(task_id, [BatchSpec("request")])
     original = request_snapshots.resolve
 
@@ -169,8 +169,8 @@ def test_recovery_refuses_concurrent_source_change(f, monkeypatch):
     assert db.query_one("SELECT status FROM tasks WHERE id=%s", (task_id,))["status"] == "failed"
 
 
-def test_recovery_refuses_accepted_work_without_replay_state(f):
-    task_id = recoverable(f)
+def test_recovery_refuses_accepted_work_without_replay_state():
+    task_id = recoverable()
     db.execute("UPDATE tasks SET payload=payload-'batch_ids' WHERE id=%s", (task_id,))
     db.execute(
         "INSERT INTO ai_batches(provider_batch_id,task_id,purpose,model,status) "
@@ -181,10 +181,10 @@ def test_recovery_refuses_accepted_work_without_replay_state(f):
 
 
 @pytest.mark.asyncio
-async def test_restored_task_consumes_original_receipt_without_new_submission(f, monkeypatch):
+async def test_restored_task_consumes_original_receipt_without_new_submission(monkeypatch):
     objects = PayloadStore(MemoryObjects())
     monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: objects)
-    task_id = f.make_task("test_kind", {}, status="done")
+    task_id = make_task("test_kind", {}, status="done")
     batch_results.snapshot_specs(task_id, [BatchSpec("request", input="original")])
     result = BatchResult("request", text="paid answer", batch_id="paid")
     batch_results.checkpoint(task_id, [result], [])
@@ -217,10 +217,10 @@ async def test_restored_task_consumes_original_receipt_without_new_submission(f,
     assert db.query_one("SELECT status FROM tasks WHERE id=%s", (task_id,))["status"] == "done"
 
 
-def test_completed_collection_recovery_ignores_consumed_only_missing_snapshot(f, monkeypatch):
+def test_completed_collection_recovery_ignores_consumed_only_missing_snapshot(monkeypatch):
     objects = PayloadStore(MemoryObjects())
     monkeypatch.setattr(PayloadStore, "from_env", lambda *a, **kw: objects)
-    task_id = f.make_task("verify_new", {}, status="done")
+    task_id = make_task("verify_new", {}, status="done")
     # One call each, so each request is its own bundle.
     batch_results.snapshot_specs(task_id, [BatchSpec("consumed")])
     batch_results.snapshot_specs(task_id, [BatchSpec("required")])
@@ -248,8 +248,8 @@ def test_completed_collection_recovery_ignores_consumed_only_missing_snapshot(f,
 @pytest.mark.parametrize(
     "change", [{"batch_collection_checkpointed": False}, {"batch_ids": ["later-batch"]}]
 )
-def test_recovery_rechecks_collection_boundary_after_hydration(f, monkeypatch, change):
-    task_id = recoverable(f)
+def test_recovery_rechecks_collection_boundary_after_hydration(monkeypatch, change):
+    task_id = recoverable()
     batch_results.snapshot_specs(task_id, [BatchSpec("required")])
     batch_results.checkpoint(task_id, [BatchResult("required", batch_id="paid")], [])
     original = request_snapshots.resolve

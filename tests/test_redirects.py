@@ -15,7 +15,8 @@ from core.fetching import client, redirects
 from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
 from tasks import ingest
-from tests.factories import f as f
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
 
 REAL = "https://job-boards.greenhouse.io/acme/jobs/123"
 
@@ -72,26 +73,26 @@ def _posting(url: str) -> JobPosting:
     )
 
 
-def _ingest(f, monkeypatch, postings: list[JobPosting]) -> None:
+def _ingest(monkeypatch, postings: list[JobPosting]) -> None:
     async def no_fetch(*a, **kw):
         return None, None
 
     monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: postings)
     monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
-    task_id = f.make_task("ingest_source", {"source": "vansh"})
+    task_id = make_task("ingest_source", {"source": "vansh"})
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "vansh"}))
 
 
-def test_ingest_stores_the_posting_under_its_own_url_and_retires_the_link(f, monkeypatch, links):
-    f.make_source("vansh")
+def test_ingest_stores_the_posting_under_its_own_url_and_retires_the_link(monkeypatch, links):
+    make_source("vansh")
     short = "https://go.vansh.nyc/a"
     # Stored under the link before links were resolved.
     monkeypatch.setattr(redirects, "REDIRECTORS", frozenset())
-    _ingest(f, monkeypatch, [_posting(short)])
+    _ingest(monkeypatch, [_posting(short)])
     assert db.query_one("SELECT available FROM jobs WHERE url = %s", (short,))["available"]
 
     monkeypatch.setattr(redirects, "REDIRECTORS", frozenset({"go.vansh.nyc"}))
-    _ingest(f, monkeypatch, [_posting(short), dataclasses.replace(_posting(REAL), raw_url=REAL)])
+    _ingest(monkeypatch, [_posting(short), dataclasses.replace(_posting(REAL), raw_url=REAL)])
 
     real = db.query_one("SELECT raw_url, available FROM jobs WHERE url = %s", (REAL,))
     assert real is not None and real["available"]

@@ -7,8 +7,8 @@ from core.batch.specs import BatchSpec
 from tasks import verify
 from tasks.derivations import locations
 from tasks.verification import new_postings
-from tests.factories import f as f
-from tests.factories import make_batch_result
+from tests.factories.batches import make_batch_result
+from tests.factories.tasks import make_task
 
 
 def _result(task_id, custom_id, context, text):
@@ -24,8 +24,8 @@ def _result(task_id, custom_id, context, text):
 
 
 @pytest.mark.asyncio
-async def test_location_resume_uses_original_text_when_no_candidates_remain(monkeypatch, f):
-    task = f.make_task("classify_locations", {"batch_ids": ["completed-original-batch"]})
+async def test_location_resume_uses_original_text_when_no_candidates_remain(monkeypatch):
+    task = make_task("classify_locations", {"batch_ids": ["completed-original-batch"]})
     result = _result(
         task,
         "original-location",
@@ -44,11 +44,11 @@ async def test_location_resume_uses_original_text_when_no_candidates_remain(monk
 
 
 @pytest.mark.asyncio
-async def test_verify_resume_uses_original_subject_when_current_selection_is_empty(monkeypatch, f):
+async def test_verify_resume_uses_original_subject_when_current_selection_is_empty(monkeypatch):
     db.execute(
         "UPDATE app_config SET value = 'true' WHERE key = 'verification_reachability_gate_enabled'"
     )
-    task = f.make_task("verify_new", {"batch_ids": ["completed-original-batch"]})
+    task = make_task("verify_new", {"batch_ids": ["completed-original-batch"]})
     url = "https://example.test/original-posting"
     result = _result(
         task,

@@ -16,7 +16,7 @@ from api.oauth import grants
 from api.oauth.provider import GMAIL_SCOPES, NeedsReconnect, ProviderError, redirect_uris
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 from tests.gmail_support import (
     CLIENT_SECRET,
     FakeResponse,

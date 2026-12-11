@@ -16,13 +16,12 @@ from api import db
 from tests import mail_log
 from tests.auth_support import auth_headers
 from tests.client_support import client as client
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.users import make_user, user_id_for_subject
 
 
-def _other_user_application(f) -> tuple[int, int, int]:
+def _other_user_application() -> tuple[int, int, int]:
     """Someone else's application, message, match and event."""
-    uid = f.make_user()
+    uid = make_user()
     app = db.query_one(
         "INSERT INTO applications (user_id, company_name, source_provenance) "
         "VALUES (%s, 'Theirs', 'email') RETURNING id",
@@ -48,7 +47,7 @@ def _other_user_application(f) -> tuple[int, int, int]:
 
 
 @pytest.fixture
-def mine(client, f):
+def mine(client):
     headers = auth_headers("objauth-user", "obj@example.com", ["internal-testers"])
     assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
     uid = user_id_for_subject("objauth-user")
@@ -60,13 +59,13 @@ def mine(client, f):
     return headers, uid, app["id"]
 
 
-def test_reattach_refuses_a_match_from_another_application(mine, f):
+def test_reattach_refuses_a_match_from_another_application(mine):
     """Owning the application says nothing about owning the MATCH. Without the
     binding, the other user's message_id is appended to an application the
     caller does own - which puts that message's subject and body on the
     caller's pipeline page."""
     headers, _uid, my_app = mine
-    _their_app, their_match, _their_event = _other_user_application(f)
+    _their_app, their_match, _their_event = _other_user_application()
     client = pytest.importorskip("fastapi.testclient").TestClient(
         __import__("api.app", fromlist=["app"]).app
     )
@@ -85,12 +84,12 @@ def test_reattach_refuses_a_match_from_another_application(mine, f):
     assert leaked["c"] == 0, "another user's message must not be attachable"
 
 
-def test_answering_a_suggestion_refuses_an_event_from_elsewhere(mine, f):
+def test_answering_a_suggestion_refuses_an_event_from_elsewhere(mine):
     """The suggestion list joins event -> message -> match -> application. The
     answer endpoint has to require the same relationship, or another user's
     event decides which status this application moves to."""
     headers, _uid, my_app = mine
-    _their_app, _their_match, their_event = _other_user_application(f)
+    _their_app, _their_match, their_event = _other_user_application()
     client = pytest.importorskip("fastapi.testclient").TestClient(
         __import__("api.app", fromlist=["app"]).app
     )
@@ -109,12 +108,12 @@ def test_answering_a_suggestion_refuses_an_event_from_elsewhere(mine, f):
     )
 
 
-def test_another_users_message_is_refused_alike_on_every_route(mine, f, client):
+def test_another_users_message_is_refused_alike_on_every_route(mine, client):
     """One ownership check behind the mail routes and the resolve queue, and
     one refusal shape. The mail routes used to answer a bare string while the
     queue answered `{code, message}` for the same missing message."""
     headers, _uid, _my_app = mine
-    _their_app, their_match, _their_event = _other_user_application(f)
+    _their_app, their_match, _their_event = _other_user_application()
     message = db.query_one(
         "SELECT message_id FROM application_matches WHERE id = %s", (their_match,)
     )["message_id"]

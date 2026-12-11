@@ -6,8 +6,8 @@ from core import page_fetches
 from core.store import add_ai_result
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import subscribe, user_id_for_subject
+from tests.factories.jobs import make_ready_job
+from tests.factories.users import make_board_row, subscribe, user_id_for_subject
 from tests.job_board_support import (
     LIKE_LITERALS,
     board_job_ids,
@@ -146,14 +146,14 @@ def test_job_options_serves_canon_plus_in_use(client, user_headers):
     assert "src-opt" in body["sources"]
 
 
-def test_comp_amounts_are_served_with_their_currency(client, user_headers, f):
+def test_comp_amounts_are_served_with_their_currency(client, user_headers):
     """comp_min/comp_max are annualised numbers and 96% of extracted rows
     carry no currency. Serving the amount without the unit invites a renderer
     to supply one, which is how a CAD range becomes a dollar figure. NULL
     means we never captured a unit. It does not mean USD."""
     user_id = user_id_for_subject("test-user")
-    job_id, url = f.make_ready_job(source="comped", comp_min=90000, comp_max=120000)
-    f.make_board_row(user_id, job_id)
+    job_id, url = make_ready_job(source="comped", comp_min=90000, comp_max=120000)
+    make_board_row(user_id, job_id)
     db.execute("UPDATE job_comp SET comp_currency = 'CAD' WHERE url = %s", (url,))
 
     row = next(
@@ -166,10 +166,10 @@ def test_comp_amounts_are_served_with_their_currency(client, user_headers, f):
     assert detail["job"]["comp_currency"] == "CAD"
 
 
-def test_an_amount_with_no_captured_currency_says_so(client, user_headers, f):
+def test_an_amount_with_no_captured_currency_says_so(client, user_headers):
     user_id = user_id_for_subject("test-user")
-    job_id, _ = f.make_ready_job(source="uncurrenced", comp_min=90000, comp_max=120000)
-    f.make_board_row(user_id, job_id)
+    job_id, _ = make_ready_job(source="uncurrenced", comp_min=90000, comp_max=120000)
+    make_board_row(user_id, job_id)
 
     row = next(
         r

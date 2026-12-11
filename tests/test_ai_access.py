@@ -1,8 +1,8 @@
 from api import crypto, db
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_job
+from tests.factories.users import make_board_row, user_id_for_subject
 from tests.resume_support import create_text_resume
 
 
@@ -55,10 +55,10 @@ def test_filter_admission_refuses_missing_owner_provider_key(
     assert response.json()["detail"]["code"] == "NO_API_KEY"
 
 
-def test_missing_model_refuses_draft_before_any_task_is_queued(client, user_headers, f):
+def test_missing_model_refuses_draft_before_any_task_is_queued(client, user_headers):
     uid = user_id_for_subject("test-user")
-    job_id = f.make_job()
-    f.make_board_row(uid, job_id, status="Saved")
+    job_id = make_job()
+    make_board_row(uid, job_id, status="Saved")
     resume = create_text_resume(
         client,
         json={"name": "main", "text": "Python experience."},

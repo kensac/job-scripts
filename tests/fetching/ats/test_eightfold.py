@@ -13,7 +13,8 @@ from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED, Status
 from core.fetching.ats.eightfold import EIGHTFOLD
 from core.fetching.ats.mail_domains import is_ats_email_domain
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
 from tests.fetching.ats.responses import AtsResponse
 
 NGC_LISTING = "https://jobs.northropgrumman.com/api/pcsx/search?domain=ngc.com"
@@ -168,10 +169,10 @@ def test_eightfold_adds_no_mail_domain():
 
 
 @pytest.mark.asyncio
-async def test_refresh_finds_the_tenant_by_a_source_on_the_posting_host(f, monkeypatch):
-    source = f.make_source("ngc_eightfold")
+async def test_refresh_finds_the_tenant_by_a_source_on_the_posting_host(monkeypatch):
+    source = make_source("ngc_eightfold")
     db.execute("UPDATE sources SET listings_url = %s WHERE name = %s", (NGC_LISTING, source))
-    f.make_job(url=NGC_URL, source=source)
+    make_job(url=NGC_URL, source=source)
     _serve(monkeypatch, NGC_GONE, 404)
 
     async def no_page(url):
@@ -183,11 +184,11 @@ async def test_refresh_finds_the_tenant_by_a_source_on_the_posting_host(f, monke
 
 
 @pytest.mark.asyncio
-async def test_an_unanswered_eightfold_posting_skips_the_static_shell(f, monkeypatch):
-    source = f.make_source("ngc_eightfold")
+async def test_an_unanswered_eightfold_posting_skips_the_static_shell(monkeypatch):
+    source = make_source("ngc_eightfold")
     db.execute("UPDATE sources SET listings_url = %s WHERE name = %s", (NGC_LISTING, source))
     db.execute("UPDATE app_config SET value = '\"static_first\"' WHERE key = 'fetch_engine'")
-    f.make_job(url=NGC_URL, source=source)
+    make_job(url=NGC_URL, source=source)
     _serve(monkeypatch, None, 405)
     fetched = []
 
@@ -213,9 +214,9 @@ async def test_an_unanswered_eightfold_posting_skips_the_static_shell(f, monkeyp
         "https://elcompanies.eightfold.ai/careers/job/private?pid=1168275524185",
     ],
 )
-async def test_an_unanswered_posting_on_eightfolds_host_skips_the_static_shell(f, monkeypatch, url):
+async def test_an_unanswered_posting_on_eightfolds_host_skips_the_static_shell(monkeypatch, url):
     db.execute("UPDATE app_config SET value = '\"static_first\"' WHERE key = 'fetch_engine'")
-    f.make_job(url=url)
+    make_job(url=url)
     _serve(monkeypatch, None, 405)
     fetched = []
 

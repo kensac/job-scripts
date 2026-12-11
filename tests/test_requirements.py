@@ -20,8 +20,9 @@ from tasks.derivations.requirements import (
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_fetch, make_ready_job, make_requirements
+from tests.factories.sources import make_source
+from tests.factories.users import subscribe, user_id_for_subject
 
 CONTENT = "a long job description " * 20
 
@@ -91,8 +92,8 @@ class TestYearsNormalisation:
 
 
 class TestStore:
-    def test_round_trip(self, f):
-        _, url = f.make_ready_job(content=CONTENT)
+    def test_round_trip(self):
+        _, url = make_ready_job(content=CONTENT)
         _store(
             url,
             RequirementsExtract(
@@ -129,8 +130,8 @@ class TestStore:
         # table is an UPDATE rather than another paid extraction.
         assert {r["skill_raw"] for r in rows} == {"Python", "Experience with Kubernetes", "Go"}
 
-    def test_out_of_vocabulary_becomes_unstated_not_its_own_bucket(self, f):
-        _, url = f.make_ready_job(content=CONTENT)
+    def test_out_of_vocabulary_becomes_unstated_not_its_own_bucket(self):
+        _, url = make_ready_job(content=CONTENT)
         _store(
             url,
             RequirementsExtract(
@@ -146,8 +147,8 @@ class TestStore:
         assert row["degree_min"] is None
         assert row["clearance"] is None
 
-    def test_a_page_with_no_requirements_stores_nothing_but_the_fact(self, f):
-        _, url = f.make_ready_job(content=CONTENT)
+    def test_a_page_with_no_requirements_stores_nothing_but_the_fact(self):
+        _, url = make_ready_job(content=CONTENT)
         _store(
             url,
             RequirementsExtract(
@@ -162,8 +163,8 @@ class TestStore:
         assert row["yoe_min"] is None and row["degree_min"] is None
         assert db.query("SELECT 1 FROM job_skills WHERE url = %s", (url,)) == []
 
-    def test_re_extraction_replaces_skills_rather_than_accumulating(self, f):
-        _, url = f.make_ready_job(content=CONTENT)
+    def test_re_extraction_replaces_skills_rather_than_accumulating(self):
+        _, url = make_ready_job(content=CONTENT)
         _store(
             url,
             RequirementsExtract(has_requirements=True, skills_required=["Python", "Perl"]),
@@ -183,8 +184,8 @@ class TestStore:
         row = db.query_one("SELECT content_hash FROM job_requirements WHERE url = %s", (url,))
         assert row is not None and row["content_hash"] == "hash-2"
 
-    def test_two_spellings_of_one_skill_do_not_collide(self, f):
-        _, url = f.make_ready_job(content=CONTENT)
+    def test_two_spellings_of_one_skill_do_not_collide(self):
+        _, url = make_ready_job(content=CONTENT)
         _store(
             url,
             RequirementsExtract(has_requirements=True, skills_required=["Python", "python"]),
@@ -197,35 +198,35 @@ class TestStore:
 
 
 class TestCandidateSelection:
-    def test_includes_urls_with_no_job_row(self, f):
+    def test_includes_urls_with_no_job_row(self):
         """The whole reason this is url-keyed. A quarter of the corpus is
         postings whose job row is gone and whose page can never be re-scraped;
         a job-keyed sweep would silently skip them."""
-        f.make_fetch("https://orphan.test/1", content=CONTENT)
+        make_fetch("https://orphan.test/1", content=CONTENT)
         assert "https://orphan.test/1" in _candidates()
 
-    def test_skips_urls_already_extracted(self, f):
-        _, url = f.make_ready_job(content=CONTENT)
+    def test_skips_urls_already_extracted(self):
+        _, url = make_ready_job(content=CONTENT)
         assert url in _candidates()
-        f.make_requirements(url)
+        make_requirements(url)
         assert url not in _candidates()
 
-    def test_skips_pages_too_short_to_be_a_posting(self, f):
-        f.make_fetch("https://stub.test/1", content="404")
+    def test_skips_pages_too_short_to_be_a_posting(self):
+        make_fetch("https://stub.test/1", content="404")
         assert "https://stub.test/1" not in _candidates()
 
-    def test_respects_the_cap(self, f):
+    def test_respects_the_cap(self):
         for i in range(4):
-            f.make_fetch(f"https://capped.test/{i}", content=CONTENT)
+            make_fetch(f"https://capped.test/{i}", content=CONTENT)
         assert len(_candidates(cap=2)) == 2
 
 
 class TestContentLateralParity:
-    def test_every_sweep_reads_the_same_page_for_a_url(self, f):
+    def test_every_sweep_reads_the_same_page_for_a_url(self):
         """comp, verify and requirements each pick "the page text for this url".
         They carried three copies of that decision and one had already drifted
         from get_content; this pins them to one answer."""
-        job_id, url = f.make_ready_job(content="RAW PAGE " * 40)
+        job_id, url = make_ready_job(content="RAW PAGE " * 40)
         for source, expr in (("jobs j", "j.url"), ("(SELECT %(u)s::text AS url) c", "c.url")):
             rows = page_fetches.resolve(
                 db.query(
@@ -241,13 +242,13 @@ class TestContentLateralParity:
 
 
 class TestMarketEndpoint:
-    def test_counts_only_jobs_this_user_can_see(self, client, user_headers, other_user_headers, f):
-        source = f.make_source()
-        mine, my_url = f.make_ready_job(source=source, content=CONTENT)
-        _, their_url = f.make_ready_job(source=f.make_source(), content=CONTENT)
-        f.subscribe(user_id_for_subject("test-user"), source)
-        f.make_requirements(my_url, skills_required=["Python"])
-        f.make_requirements(their_url, skills_required=["Python", "Rust"])
+    def test_counts_only_jobs_this_user_can_see(self, client, user_headers, other_user_headers):
+        source = make_source()
+        mine, my_url = make_ready_job(source=source, content=CONTENT)
+        _, their_url = make_ready_job(source=make_source(), content=CONTENT)
+        subscribe(user_id_for_subject("test-user"), source)
+        make_requirements(my_url, skills_required=["Python"])
+        make_requirements(their_url, skills_required=["Python", "Rust"])
 
         body = client.get("/v1/requirements/market", headers=user_headers).json()
         assert body["postings"] == 1
@@ -259,36 +260,36 @@ class TestMarketEndpoint:
         assert body["postings"] == 0
         assert body["skills"]["required"] == []
 
-    def test_pages_that_state_nothing_are_excluded_from_the_market(self, client, user_headers, f):
-        source = f.make_source()
-        f.subscribe(user_id_for_subject("test-user"), source)
-        _, stated = f.make_ready_job(source=source, content=CONTENT)
-        _, silent = f.make_ready_job(source=source, content=CONTENT)
-        f.make_requirements(stated, skills_required=["Python"])
-        f.make_requirements(silent, has_requirements=False)
+    def test_pages_that_state_nothing_are_excluded_from_the_market(self, client, user_headers):
+        source = make_source()
+        subscribe(user_id_for_subject("test-user"), source)
+        _, stated = make_ready_job(source=source, content=CONTENT)
+        _, silent = make_ready_job(source=source, content=CONTENT)
+        make_requirements(stated, skills_required=["Python"])
+        make_requirements(silent, has_requirements=False)
         body = client.get("/v1/requirements/market", headers=user_headers).json()
         assert body["postings"] == 1
 
-    def test_slices_by_seniority(self, client, user_headers, f):
-        source = f.make_source()
-        f.subscribe(user_id_for_subject("test-user"), source)
-        _, junior = f.make_ready_job(source=source, content=CONTENT)
-        _, senior = f.make_ready_job(source=source, content=CONTENT)
-        f.make_requirements(junior, seniority="entry", skills_required=["Python"])
-        f.make_requirements(senior, seniority="senior", skills_required=["Rust"])
+    def test_slices_by_seniority(self, client, user_headers):
+        source = make_source()
+        subscribe(user_id_for_subject("test-user"), source)
+        _, junior = make_ready_job(source=source, content=CONTENT)
+        _, senior = make_ready_job(source=source, content=CONTENT)
+        make_requirements(junior, seniority="entry", skills_required=["Python"])
+        make_requirements(senior, seniority="senior", skills_required=["Rust"])
         body = client.get(
             "/v1/requirements/market", headers=user_headers, params={"seniority": "senior"}
         ).json()
         assert body["postings"] == 1
         assert [s["skill"] for s in body["skills"]["required"]] == ["rust"]
 
-    def test_unstated_is_reported_apart_from_stated(self, client, user_headers, f):
-        source = f.make_source()
-        f.subscribe(user_id_for_subject("test-user"), source)
-        _, with_degree = f.make_ready_job(source=source, content=CONTENT)
-        _, without = f.make_ready_job(source=source, content=CONTENT)
-        f.make_requirements(with_degree, degree_min="bachelors", degree_required=True)
-        f.make_requirements(without)
+    def test_unstated_is_reported_apart_from_stated(self, client, user_headers):
+        source = make_source()
+        subscribe(user_id_for_subject("test-user"), source)
+        _, with_degree = make_ready_job(source=source, content=CONTENT)
+        _, without = make_ready_job(source=source, content=CONTENT)
+        make_requirements(with_degree, degree_min="bachelors", degree_required=True)
+        make_requirements(without)
         body = client.get("/v1/requirements/market", headers=user_headers).json()
         assert body["postings"] == 2
         assert body["flags"]["states_degree"] == 1
@@ -322,7 +323,7 @@ class TestRescrapedPages:
     """The bug this closes: content_hash was written and read by nothing, so a
     posting scraped again kept its first extraction forever."""
 
-    def _extracted(self, f, url: str, row_id: int | None):
+    def _extracted(self, url: str, row_id: int | None):
         _store(
             url,
             RequirementsExtract(has_requirements=True, skills_required=["Perl"]),
@@ -338,19 +339,19 @@ class TestRescrapedPages:
         assert row is not None
         return row["id"]
 
-    def test_a_rescraped_page_is_extracted_again(self, f):
-        _, url = f.make_ready_job(content=CONTENT)
-        self._extracted(f, url, self._current_row(url))
+    def test_a_rescraped_page_is_extracted_again(self):
+        _, url = make_ready_job(content=CONTENT)
+        self._extracted(url, self._current_row(url))
         assert url not in _candidates()
         # The page is scraped again with different text.
-        f.make_fetch(url, content="a DIFFERENT description " * 20)
+        make_fetch(url, content="a DIFFERENT description " * 20)
         assert url in _candidates()
 
-    def test_an_unchanged_rescrape_is_not_paid_for_again(self, f):
+    def test_an_unchanged_rescrape_is_not_paid_for_again(self):
         """A re-scrape that changed nothing is the common case, and the id
         moving is not evidence the text did. Re-extracting on the id alone
         would re-pay for the catalog every time a refresh ran."""
-        _, url = f.make_ready_job(content=CONTENT)
+        _, url = make_ready_job(content=CONTENT)
         rows = _select(10, {})
         row = next(r for r in rows if r["url"] == url)
         _store(
@@ -360,7 +361,7 @@ class TestRescrapedPages:
             row["content_row_id"],
         )
         # Same text arrives again under a new row id.
-        f.make_fetch(url, content=CONTENT)
+        make_fetch(url, content=CONTENT)
         candidates = _select(10, {})
         assert url in [r["url"] for r in candidates], "the newer row makes it a candidate"
         assert url not in [
@@ -370,10 +371,10 @@ class TestRescrapedPages:
             )
         ]
 
-    def test_an_unchanged_rescrape_stops_coming_back(self, f):
+    def test_an_unchanged_rescrape_stops_coming_back(self):
         """Re-stamped rather than merely skipped, or it is re-examined every
         cycle forever."""
-        _, url = f.make_ready_job(content=CONTENT)
+        _, url = make_ready_job(content=CONTENT)
         rows = _select(10, {})
         row = next(r for r in rows if r["url"] == url)
         _store(
@@ -382,7 +383,7 @@ class TestRescrapedPages:
             hashlib.sha256(row["input_content"][:REQUIREMENTS_INPUT_CHARS].encode()).hexdigest(),
             row["content_row_id"],
         )
-        f.make_fetch(url, content=CONTENT)
+        make_fetch(url, content=CONTENT)
         rescrape.drop_unchanged(
             _select(10, {}),
             table="job_requirements",
@@ -390,11 +391,11 @@ class TestRescrapedPages:
         )
         assert url not in _candidates()
 
-    def test_a_row_that_does_not_know_its_page_is_re_read_once(self, f):
+    def test_a_row_that_does_not_know_its_page_is_re_read_once(self):
         """Every row predating this migration has content_row_id NULL, which
         reads as "we do not know which page this came from". Guessing a row
         would pin a stale answer permanently; re-reading once costs one pass.
         """
-        _, url = f.make_ready_job(content=CONTENT)
-        self._extracted(f, url, None)
+        _, url = make_ready_job(content=CONTENT)
+        self._extracted(url, None)
         assert url in _candidates()

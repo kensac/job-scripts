@@ -12,7 +12,7 @@ from core.payloads import objects as payload_store
 from core.payloads.objects import MAX_CONNECTIONS, BundleMemberRef, encode_payload
 from tasks import runtime
 from tasks.runtime.payload_recovery import retry
-from tests.factories import f as f
+from tests.factories.tasks import make_task
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
@@ -27,8 +27,8 @@ SPECS = [
 ]
 
 
-def test_new_requests_are_stored_only_as_verified_bundle_members(f, objects):
-    task_id = f.make_task("verify_new", {})
+def test_new_requests_are_stored_only_as_verified_bundle_members(objects):
+    task_id = make_task("verify_new", {})
     reads = memory(objects).gets
     assert batch_results.snapshot_specs(task_id, SPECS) == SPECS
     # One bundle, read once by its upload's own check: freezing reads nothing more.
@@ -51,8 +51,8 @@ def test_new_requests_are_stored_only_as_verified_bundle_members(f, objects):
         assert request_snapshots.resolve(row, objects) == spec
 
 
-def test_existing_request_wins_without_new_upload(f, objects):
-    task_id = f.make_task("verify_new", {})
+def test_existing_request_wins_without_new_upload(objects):
+    task_id = make_task("verify_new", {})
     original = SPECS[0]
     batch_results.snapshot_specs(task_id, [original])
     before = rows(task_id)
@@ -63,7 +63,7 @@ def test_existing_request_wins_without_new_upload(f, objects):
     assert memory(objects).stored == uploaded
 
 
-def test_bundles_split_by_size_and_upload_concurrently_within_the_pool(f, objects, monkeypatch):
+def test_bundles_split_by_size_and_upload_concurrently_within_the_pool(objects, monkeypatch):
     lock = threading.Lock()
     active, peak = [0], [0]
     original_put = memory(objects).put
@@ -80,7 +80,7 @@ def test_bundles_split_by_size_and_upload_concurrently_within_the_pool(f, object
                 active[0] -= 1
 
     memory(objects).put = put
-    task_id = f.make_task("verify_new", {})
+    task_id = make_task("verify_new", {})
     specs = [BatchSpec(str(index), input=str(index)) for index in range(3 * MAX_CONNECTIONS)]
     # Room for two members per bundle, so one task's requests take many objects.
     size = len(encode_payload(batch_results.snapshot_of(specs[10])))
@@ -97,7 +97,7 @@ def test_bundles_split_by_size_and_upload_concurrently_within_the_pool(f, object
 
 
 @pytest.mark.asyncio
-async def test_storage_outage_submits_nothing_and_recovers(f, objects, monkeypatch):
+async def test_storage_outage_submits_nothing_and_recovers(objects, monkeypatch):
     submitted = []
 
     async def submit(specs, *args, **kwargs):

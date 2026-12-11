@@ -10,7 +10,7 @@ from api import sorting
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import subscribe, user_id_for_subject
+from tests.factories.users import subscribe, user_id_for_subject
 from tests.job_board_support import insert_job, pass_closed_check
 
 

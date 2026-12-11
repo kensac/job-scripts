@@ -12,7 +12,8 @@ from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
 from api import db, source_selection
-from tests.factories import f as f
+from tests.factories.sources import make_source
+from tests.factories.users import make_user
 
 _PATH = (
     Path(__file__).parents[1] / "alembic" / "versions" / "c3e8a1f05d72_follow_fully_held_bundles.py"
@@ -34,10 +35,10 @@ def _upgrade() -> None:
         engine.dispose()
 
 
-def test_follows_bundles_held_whole_only(f):
-    uid, other = f.make_user(), f.make_user()
+def test_follows_bundles_held_whole_only():
+    uid, other = make_user(), make_user()
     for name, active in (("a", True), ("b", True), ("c", True), ("off", False)):
-        f.make_source(name, active=active)
+        make_source(name, active=active)
     # Held whole (the switched-off member is not on offer), held in part,
     # and held by nobody.
     source_selection.save_group("whole", ["a", "off"], "", None)

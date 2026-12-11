@@ -9,8 +9,9 @@ from api.apply import background, drafting
 from tasks import application as drafts
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import make_user, user_id_for_subject
+from tests.factories.jobs import make_job
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user, user_id_for_subject
 from tests.resume_support import seed_text_resume
 
 PROFILE = {
@@ -130,7 +131,7 @@ def test_an_answer_is_kept(said):
     assert drafting.answer_text(drafting.Draft(answer=said)) == said.strip()
 
 
-def test_the_sweep_sends_each_question_its_form(client, user_headers, f, monkeypatch):
+def test_the_sweep_sends_each_question_its_form(client, user_headers, monkeypatch):
     """The batch request names the form's other questions and whether this
     box is required, so a catch-all box can stay empty and two questions do
     not spend the same story."""
@@ -139,7 +140,7 @@ def test_the_sweep_sends_each_question_its_form(client, user_headers, f, monkeyp
 
     uid = user_id_for_subject("test-user")
     seed_text_resume(uid, "main", "Built a ledger.")
-    job_id = f.make_job()
+    job_id = make_job()
     for key, question, required in (
         ("a", "Why Acme?", True),
         ("b", "Anything else?", False),
@@ -161,7 +162,7 @@ def test_the_sweep_sends_each_question_its_form(client, user_headers, f, monkeyp
         "load_config",
         lambda uid: (None, SimpleNamespace(key_source="owner", provider="openai", model="m")),
     )
-    task_id = f.make_task("application_draft", {"user_id": uid, "job_id": job_id})
+    task_id = make_task("application_draft", {"user_id": uid, "job_id": job_id})
     rows = db.query(
         "SELECT a.job_id, a.key, a.question, j.url, j.company, j.title FROM application_answers a "
         "JOIN jobs j ON j.id = a.job_id WHERE a.user_id = %s ORDER BY a.id",

@@ -16,8 +16,8 @@ from core.store import Page
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_fetch, make_job, make_ready_job
+from tests.factories.users import make_board_row, user_id_for_subject
 
 SECRET_URL = "https://private.test/secret-role"
 SECRET_TEXT = "the secret posting text"
@@ -34,21 +34,19 @@ def _rechecks() -> list[dict]:
 
 
 @pytest.fixture
-def private_upload(user_headers, f):
+def private_upload(user_headers):
     """User A's private upload, with cached page text another user must not read."""
-    job_id = f.make_job(
-        url=SECRET_URL, source="upload", uploaded_by=user_id_for_subject("test-user")
-    )
-    f.make_fetch(SECRET_URL, content=SECRET_TEXT)
+    job_id = make_job(url=SECRET_URL, source="upload", uploaded_by=user_id_for_subject("test-user"))
+    make_fetch(SECRET_URL, content=SECRET_TEXT)
     return job_id
 
 
 @pytest.fixture
-def shared_posting(user_headers, other_user_headers, f):
+def shared_posting(user_headers, other_user_headers):
     """A catalog posting the fleet verified open, on both people's boards."""
-    job_id, url = f.make_ready_job()
-    f.make_board_row(user_id_for_subject("test-user"), job_id)
-    f.make_board_row(user_id_for_subject("test-user-2"), job_id)
+    job_id, url = make_ready_job()
+    make_board_row(user_id_for_subject("test-user"), job_id)
+    make_board_row(user_id_for_subject("test-user-2"), job_id)
     return job_id, url
 
 

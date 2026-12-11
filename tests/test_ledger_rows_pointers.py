@@ -9,8 +9,8 @@ from api import db
 from core.answers import VERIFY_INPUT_CHARS
 from core.filters import build_custom_input
 from core.store import add_ai_result
-from tests.factories import f as f
-from tests.factories import paid_answer
+from tests.factories.answers import paid_answer
+from tests.factories.jobs import make_fetch
 from tests.ledger_support import ledger_input
 
 PAGE = "a posting body that is long enough to be a page " * 10
@@ -28,8 +28,8 @@ def _row(answer_id: int) -> dict:
     return {"input_content": ledger_input(answer_id), **row}
 
 
-def test_an_answer_shows_the_input_rebuilt_from_the_fetch_it_names(f):
-    fetch = f.make_fetch("https://p.test/a", content=PAGE)
+def test_an_answer_shows_the_input_rebuilt_from_the_fetch_it_names():
+    fetch = make_fetch("https://p.test/a", content=PAGE)
     custom = add_ai_result(
         "https://p.test/a",
         "passed",
@@ -40,7 +40,7 @@ def test_an_answer_shows_the_input_rebuilt_from_the_fetch_it_names(f):
         page_fetch_id=fetch,
     )
     long_page = "y" * (VERIFY_INPUT_CHARS + 10)
-    long_fetch = f.make_fetch("https://p.test/b", content=long_page)
+    long_fetch = make_fetch("https://p.test/b", content=long_page)
     board = add_ai_result(
         "https://p.test/b",
         "passed",
@@ -69,7 +69,7 @@ def test_an_answer_shows_the_input_rebuilt_from_the_fetch_it_names(f):
     assert _row(unlinked)["input_content"] is None, "an answer naming no fetch shows none"
 
 
-def test_one_call_shows_on_its_first_answer_and_zeros_on_its_siblings(f):
+def test_one_call_shows_on_its_first_answer_and_zeros_on_its_siblings():
     usage = {"prompt_tokens": 1000, "completion_tokens": 500, "total_tokens": 1500}
     closed = paid_answer(
         "https://p.test/j", check_type="closed", model=NANO, usage=usage, batch_id="b1"
@@ -103,7 +103,7 @@ def test_one_call_shows_on_its_first_answer_and_zeros_on_its_siblings(f):
     }
 
 
-def test_a_sibling_of_an_unpriced_call_is_unpriced_too(f):
+def test_a_sibling_of_an_unpriced_call_is_unpriced_too():
     usage = {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
     paid_answer(
         "https://p.test/u", check_type="closed", model="unpriced", usage=usage, batch_id="b2"

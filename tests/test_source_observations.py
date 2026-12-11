@@ -12,7 +12,9 @@ from core import catalog
 from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
 from tasks import ingest
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
 
 A = "https://jobs.test/a"
 B = "https://jobs.test/b"
@@ -97,8 +99,8 @@ def test_each_source_observes_a_shared_posting_separately():
     assert db.query_one("SELECT count(*) AS n FROM jobs")["n"] == 1
 
 
-def test_ingest_records_the_pull_under_its_task(monkeypatch, f):
-    f.make_source("rocketlab")
+def test_ingest_records_the_pull_under_its_task(monkeypatch):
+    make_source("rocketlab")
     db.execute(
         "UPDATE sources SET listings_url = 'https://boards-api.greenhouse.io/v1/boards/x/jobs', "
         "title_pattern = 'engineer i' WHERE name = 'rocketlab'"
@@ -110,7 +112,7 @@ def test_ingest_records_the_pull_under_its_task(monkeypatch, f):
         return None, None
 
     monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
-    task_id = f.make_task("ingest_source", {"source": "rocketlab"})
+    task_id = make_task("ingest_source", {"source": "rocketlab"})
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "rocketlab"}))
 
     rows = db.query("SELECT kind, run_id FROM source_observations")
@@ -126,10 +128,10 @@ def _available(url: str, definition: str = catalog.AVAILABLE) -> bool | None:
     return db.query_one(f"SELECT {sql} AS a FROM jobs j WHERE j.url = %s", (url,))["a"]
 
 
-def test_availability_is_read_from_the_latest_observation_of_switched_on_sources(f, set_config):
-    f.make_source("board")
-    f.make_source("feed")
-    f.make_source("off", active=False)
+def test_availability_is_read_from_the_latest_observation_of_switched_on_sources(set_config):
+    make_source("board")
+    make_source("feed")
+    make_source("off", active=False)
     _pull("board", [_posting(A)], {A}, "unlisted")
     assert _available(A) is True
     _pull("board", [], set(), "unlisted")
@@ -159,44 +161,44 @@ def test_an_unseeded_enforcement_switch_reads_as_its_seeded_default():
     assert enforced is CONFIG_KEYS["source_title_patterns_enabled"].default
 
 
-def test_a_job_no_source_has_observed_is_cannot_tell(f):
-    f.make_job(url=A)
+def test_a_job_no_source_has_observed_is_cannot_tell():
+    make_job(url=A)
     assert _available(A) is None
 
 
-def test_a_sheet_import_is_available_only_while_a_switched_on_source_lists_it(f):
-    f.make_job(url=A, source="sheet_import")
+def test_a_sheet_import_is_available_only_while_a_switched_on_source_lists_it():
+    make_job(url=A, source="sheet_import")
     assert _available(A) is False
-    f.make_source("board")
+    make_source("board")
     _pull("board", [_posting(A)], {A}, "unlisted")
     assert _available(A) is True
 
 
-def test_a_row_no_observation_decides_stores_its_last_known_feed_state(f):
+def test_a_row_no_observation_decides_stores_its_last_known_feed_state():
     """A partial pull never observes the rows past its cap, and a board not
     pulled yet has observed nothing: those keep what their feed last said."""
-    f.make_job(url=A, active=True)
-    f.make_job(url=B, active=False)
+    make_job(url=A, active=True)
+    make_job(url=B, active=False)
     db.execute("UPDATE jobs SET available = NULL")
     catalog.reconcile_available()
     assert (_stored(A), _stored(B)) == (True, False)
-    f.make_source("board")
+    make_source("board")
     _pull("board", [_posting(B)], {B}, "unlisted")
     assert _available(B, catalog.IS_AVAILABLE) is True, "observed: the observation decides"
 
 
-def test_readers_read_a_null_as_not_available_whatever_the_feed_flag_says(f):
+def test_readers_read_a_null_as_not_available_whatever_the_feed_flag_says():
     """IS_AVAILABLE reads the stored column alone: no fallback to jobs.active.
     NULL is a row nothing has stored yet, which the reconcile fills."""
-    f.make_job(url=A, active=True)
+    make_job(url=A, active=True)
     db.execute("UPDATE jobs SET available = NULL")
     assert _available(A, catalog.IS_AVAILABLE) is False
     catalog.reconcile_available()
     assert _available(A, catalog.IS_AVAILABLE) is True
 
 
-def test_an_administrators_correction_holds_until_a_source_says_something_new(f):
-    f.make_source("board")
+def test_an_administrators_correction_holds_until_a_source_says_something_new():
+    make_source("board")
     _pull("board", [_posting(A)], {A}, "unlisted")
     job_id = db.query_one("SELECT id FROM jobs WHERE url = %s", (A,))["id"]
     assert catalog.set_active(job_id, False)
@@ -218,8 +220,8 @@ def _stored(url: str) -> bool | None:
     return db.query_one("SELECT available FROM jobs WHERE url = %s", (url,))["available"]
 
 
-def test_the_stored_projection_follows_observations_corrections_and_switches(f):
-    f.make_source("board")
+def test_the_stored_projection_follows_observations_corrections_and_switches():
+    make_source("board")
     _pull("board", [_posting(A)], {A}, "unlisted")
     assert _stored(A) is True, "observe writes what it changed"
     _pull("board", [], set(), "unlisted")
@@ -236,7 +238,7 @@ def test_the_stored_projection_follows_observations_corrections_and_switches(f):
     assert _stored(A) is False
     assert catalog.reconcile_available() == 0
     # Every row agrees with what is stored afterwards, NULL included.
-    f.make_job(url=B)
+    make_job(url=B)
     catalog.reconcile_available()
     available = catalog._STORED.format(job="j")
     assert (
@@ -248,24 +250,24 @@ def test_the_stored_projection_follows_observations_corrections_and_switches(f):
     assert _stored(B) is True, "no observation decides: its feed state"
 
 
-def test_a_complete_pull_closes_an_owned_row_it_never_observed(f):
+def test_a_complete_pull_closes_an_owned_row_it_never_observed():
     """A row stored from the frozen feed flag has no observation to change.
     The owning board's complete pull leaving it out is one."""
-    f.make_source("board")
-    f.make_job(url=A, source="board", active=True)
-    f.make_job(url=B, source="board", active=True)
+    make_source("board")
+    make_job(url=A, source="board", active=True)
+    make_job(url=B, source="board", active=True)
     catalog.reconcile_available()
     assert _stored(A) is True
     assert _pull("board", [_posting(B)], {B}, "unlisted") == {"appeared": 1, "unlisted": 1}
     assert _stored(A) is False
     # A partial or empty pull records no absence, so it closes nothing.
-    f.make_job(url="https://jobs.test/c", source="board", active=True)
+    make_job(url="https://jobs.test/c", source="board", active=True)
     catalog.reconcile_available()
     assert _pull("board", [_posting(B)], {B}, None) == {}
     assert _stored("https://jobs.test/c") is True
 
 
-def test_a_switched_off_source_holds_no_unobserved_row_available(f):
-    f.make_source("off", active=False)
-    f.make_job(url=A, source="off", active=True)
+def test_a_switched_off_source_holds_no_unobserved_row_available():
+    make_source("off", active=False)
+    make_job(url=A, source="off", active=True)
     assert _available(A) is False

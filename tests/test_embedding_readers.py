@@ -15,8 +15,9 @@ from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
 from tests.embedding_support import embeddings_on as embeddings_on
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.users import make_user, subscribe, user_id_for_subject
 
 CONTENT = "a long job description " * 20
 DIMS = 16
@@ -35,43 +36,43 @@ def _embed(url: str, seed: float, model: str = "m") -> None:
     )
 
 
-def _board(headers, f, n: int = 3) -> list[tuple[int, str]]:
-    source = f.make_source()
-    f.subscribe(user_id_for_subject(headers["X-User-Sub"]), source)
+def _board(headers, n: int = 3) -> list[tuple[int, str]]:
+    source = make_source()
+    subscribe(user_id_for_subject(headers["X-User-Sub"]), source)
     jobs = []
     for i in range(n):
-        job_id, url = f.make_ready_job(source=source, content=CONTENT)
+        job_id, url = make_ready_job(source=source, content=CONTENT)
         _embed(url, i * 0.5)
         jobs.append((job_id, url))
     return jobs
 
 
 class TestSimilarPostings:
-    def test_nearest_first_without_the_anchor(self, client, user_headers, f, embeddings_on):
-        jobs = _board(user_headers, f)
+    def test_nearest_first_without_the_anchor(self, client, user_headers, embeddings_on):
+        jobs = _board(user_headers)
         body = client.get(f"/v1/jobs/{jobs[0][0]}/similar", headers=user_headers).json()
         assert [n["url"] for n in body["neighbours"]] == [jobs[1][1], jobs[2][1]]
         assert body["neighbours"][0]["similarity"] > body["neighbours"][1]["similarity"]
 
     def test_neighbours_are_confined_to_the_users_visible_slice(
-        self, client, user_headers, other_user_headers, f, embeddings_on
+        self, client, user_headers, other_user_headers, embeddings_on
     ):
         """Otherwise the route becomes a way to read a posting the user could
         not otherwise see."""
-        mine = _board(user_headers, f, n=2)
-        theirs = _board(other_user_headers, f, n=2)
+        mine = _board(user_headers, n=2)
+        theirs = _board(other_user_headers, n=2)
         body = client.get(f"/v1/jobs/{mine[0][0]}/similar", headers=user_headers).json()
         assert {n["url"] for n in body["neighbours"]} == {mine[1][1]}
         r = client.get(f"/v1/jobs/{theirs[0][0]}/similar", headers=user_headers)
         assert r.status_code == 404
 
     def test_only_the_configured_models_vectors_are_compared(
-        self, client, user_headers, f, embeddings_on
+        self, client, user_headers, embeddings_on
     ):
-        jobs = _board(user_headers, f, n=2)
-        source = f.make_source()
-        f.subscribe(user_id_for_subject(user_headers["X-User-Sub"]), source)
-        other_id, other_url = f.make_ready_job(source=source, content=CONTENT)
+        jobs = _board(user_headers, n=2)
+        source = make_source()
+        subscribe(user_id_for_subject(user_headers["X-User-Sub"]), source)
+        other_id, other_url = make_ready_job(source=source, content=CONTENT)
         _embed(other_url, 0.0, model="other")
         body = client.get(f"/v1/jobs/{jobs[0][0]}/similar", headers=user_headers).json()
         assert [n["url"] for n in body["neighbours"]] == [jobs[1][1]]
@@ -79,9 +80,9 @@ class TestSimilarPostings:
         assert r.status_code == 404 and r.json()["detail"]["code"] == "NOT_EMBEDDED"
 
     def test_without_an_embedding_model_it_says_why(
-        self, client, user_headers, f, set_config, embeddings_on
+        self, client, user_headers, set_config, embeddings_on
     ):
-        jobs = _board(user_headers, f, n=2)
+        jobs = _board(user_headers, n=2)
         set_config("embedding_endpoint", {"url": "", "model": ""})
         r = client.get(f"/v1/jobs/{jobs[0][0]}/similar", headers=user_headers)
         assert r.status_code == 409
@@ -113,11 +114,11 @@ def _ranks_for_you(user_id: int) -> None:
 
 class TestSchedule:
     @pytest.fixture(autouse=True)
-    def _someone_ranks_for_you(self, f):
-        _ranks_for_you(f.make_user())
+    def _someone_ranks_for_you(self):
+        _ranks_for_you(make_user())
 
-    def test_nothing_that_needs_embeddings_is_scheduled_without_a_model(self, f):
-        user = f.make_user()
+    def test_nothing_that_needs_embeddings_is_scheduled_without_a_model(self):
+        user = make_user()
         _ranks_for_you(user)
         db.execute(
             "INSERT INTO worker_status (name, last_seen) VALUES ('w', now())",
@@ -131,8 +132,8 @@ class TestSchedule:
         assert not kinds & {"embed_postings", *RANKING_KINDS}
         assert "fetch_missing_content" in kinds, "the rest of the schedule keeps running"
 
-    def test_with_a_model_and_a_worker_that_embeds_everything_is_scheduled(self, f, embeddings_on):
-        user = f.make_user()
+    def test_with_a_model_and_a_worker_that_embeds_everything_is_scheduled(self, embeddings_on):
+        user = make_user()
         _ranks_for_you(user)
         db.execute(
             "INSERT INTO ranking_models (kind, user_id, embedding_model, weights, intercept, "

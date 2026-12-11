@@ -1,6 +1,6 @@
 """The admin ledger's view of a row, for tests that assert what it shows.
 
-Kept apart from tests/factories.py because it reads through the admin
+Kept apart from tests/factories/ because it reads through the admin
 routers, and every test that builds rows would otherwise depend on them.
 """
 

@@ -1,14 +1,14 @@
 """Catalog rows for tests of the person's board (/v1/user/jobs) and its cuts.
 
 Board tests usually need a posting in a subscribed source whose closed check
-passed; subscribe with tests.factories.subscribe.
+passed; subscribe with tests.factories.users.subscribe.
 """
 
 from __future__ import annotations
 
 from api import db
 from core.store import add_ai_result
-from tests import factories
+from tests.factories.jobs import upload
 
 # Searches whose text must match literally: (search, a title that contains it,
 # a decoy title the search would match if `%`, `_` or the backslash kept their
@@ -32,8 +32,8 @@ def insert_job(
     title: str = "Engineer",
 ) -> int:
     """Insert one posting with the listing fields board filters read
-    (locations, terms, date_posted). Unlike factories.make_job, a url already
-    in the catalog is an error rather than an update."""
+    (locations, terms, date_posted). Unlike tests.factories.jobs.make_job, a
+    url already in the catalog is an error rather than an update."""
     row = db.query_one(
         """
         INSERT INTO jobs (url, raw_url, company, title, locations, terms, source, active,
@@ -55,7 +55,7 @@ def insert_job(
         ),
     )
     if uploaded_by is not None:
-        factories.upload(row["id"], uploaded_by)
+        upload(row["id"], uploaded_by)
     return row["id"]
 
 

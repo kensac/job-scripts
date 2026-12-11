@@ -7,7 +7,7 @@ from api import applications, db, events
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
 from tests.config_support import write_config
-from tests.factories import subscribe, user_id_for_subject
+from tests.factories.users import subscribe, user_id_for_subject
 from tests.job_board_support import insert_job, pass_closed_check
 
 

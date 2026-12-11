@@ -2,8 +2,8 @@
 initializers").
 
 Python runs a package's `__init__.py` before any module inside it, so a
-definition there is loaded by every member. An initializer under `src/` is a
-docstring, or a facade: imports and `__all__`.
+definition there is loaded by every member. An initializer under `src/` or
+`tests/` is a docstring, or a facade: imports and `__all__`.
 
 Reads source only: no database, no import of the code it checks.
 """
@@ -79,6 +79,9 @@ def code_in(path: Path) -> list[str]:
 
 def test_package_initializers_hold_no_code():
     found = [
-        problem for path in sorted((ROOT / "src").rglob("__init__.py")) for problem in code_in(path)
+        problem
+        for tree in ("src", "tests")
+        for path in sorted((ROOT / tree).rglob("__init__.py"))
+        for problem in code_in(path)
     ]
     assert not found, "\n".join(found)

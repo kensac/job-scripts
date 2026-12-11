@@ -8,12 +8,13 @@ from core.batch.specs import _build_line, structured_response_spec
 from core.store import Page
 from tasks.filtering import execution as filter_execution
 from tests.config_support import write_config
-from tests.factories import f as f
+from tests.factories.jobs import make_ready_job
+from tests.factories.tasks import make_task
 
 
 @pytest.mark.parametrize("model", ["gpt-5.6-luna", "gpt-6-luna", "gpt-6-sol", "gpt-6-astra"])
-def test_explicit_cache_policy_preserves_request_and_frozen_snapshot(f, model):
-    task = f.make_task("run_managed_board_batch", {}, status="running")
+def test_explicit_cache_policy_preserves_request_and_frozen_snapshot(model):
+    task = make_task("run_managed_board_batch", {}, status="running")
     original = structured_response_spec("job", "criteria", "posting", FilterDecision)
     controlled = structured_response_spec(
         "job",
@@ -58,9 +59,9 @@ def test_only_the_instructions_are_written_to_the_cache(model):
 
 
 @pytest.mark.asyncio
-async def test_only_new_managed_requests_receive_cache_control(f):
+async def test_only_new_managed_requests_receive_cache_control():
     write_config("managed_board_cache_writes_enabled", False)
-    _, url = f.make_ready_job(content="posting")
+    _, url = make_ready_job(content="posting")
     job = {"url": url, "company": "Company", "title": "Software Engineer"}
     snapshot = filter_execution.FilterSnapshot("filter", "criteria", "filter", "hash")
     hooks = filter_execution.ExecutionHooks(
@@ -85,7 +86,7 @@ async def test_only_new_managed_requests_receive_cache_control(f):
         ("filter", "gpt-5.6-luna"),
         ("managed_board", "gpt-5-nano"),
     ]:
-        task = f.make_task("run_managed_board_batch", {}, status="running")
+        task = make_task("run_managed_board_batch", {}, status="running")
         await filter_execution.execute_batch(
             task,
             model_choice.AIConfig("openai", "key", "owner", model),
@@ -114,8 +115,8 @@ async def test_only_new_managed_requests_receive_cache_control(f):
         ({}, "medium"),
     ],
 )
-async def test_the_recorded_effort_is_the_effort_sent(f, params, sent):
-    _, url = f.make_ready_job(content="posting")
+async def test_the_recorded_effort_is_the_effort_sent(params, sent):
+    _, url = make_ready_job(content="posting")
     job = {"url": url, "company": "Company", "title": "Software Engineer"}
     hooks = filter_execution.ExecutionHooks(
         verdict_label="filter",
@@ -134,7 +135,7 @@ async def test_the_recorded_effort_is_the_effort_sent(f, params, sent):
         calls.append((effort, snapshot_specs(task_id, specs)[0].context["reasoning_effort"]))
         return []
 
-    task = f.make_task("run_filter_batch_chunk", {}, status="running")
+    task = make_task("run_filter_batch_chunk", {}, status="running")
     await filter_execution.execute_batch(
         task,
         model_choice.AIConfig("openai", "key", "owner", "gpt-6-luna", params=params),

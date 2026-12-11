@@ -6,7 +6,8 @@ from api import applications, db
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
-from tests.factories import make_job, user_id_for_subject
+from tests.factories.jobs import make_job
+from tests.factories.users import user_id_for_subject
 
 
 def _rows(uid: int) -> dict[int, dict]:

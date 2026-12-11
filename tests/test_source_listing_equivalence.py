@@ -18,8 +18,9 @@ from core.fetching.boards import formats
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
+from tests.factories.users import user_id_for_subject
 
 # The queries as they stood before the rewrite (origin/main 845624c).
 _OLD_USER_SOURCES = """
@@ -76,7 +77,7 @@ _OLD_LEDGER = """
 """
 
 
-def _fixture(f) -> None:
+def _fixture() -> None:
     for name, active in (
         ("a_both", True),
         ("b_one", True),
@@ -86,7 +87,7 @@ def _fixture(f) -> None:
         ("f_dup", True),
         ("g_never", True),
     ):
-        f.make_source(name, active=active)
+        make_source(name, active=active)
     db.execute(
         """
         INSERT INTO source_groups (name, members, active) VALUES
@@ -120,11 +121,11 @@ def _fixture(f) -> None:
     )
     for source, n in (("a_both", 3), ("c_none", 1), ("e_off", 2)):
         for _ in range(n):
-            f.make_job(source=source)
+            make_job(source=source)
 
 
-def test_user_sources_answer_as_before(client, user_headers, f):
-    _fixture(f)
+def test_user_sources_answer_as_before(client, user_headers):
+    _fixture()
     uid = user_id_for_subject("test-user")
     db.execute(
         "INSERT INTO user_sources (user_id, source) VALUES (%s, 'a_both'), (%s, 'd_off_held')",
@@ -149,8 +150,8 @@ def test_user_sources_answer_as_before(client, user_headers, f):
     assert got == want
 
 
-def test_admin_names_answer_as_before(client, admin_headers, f):
-    _fixture(f)
+def test_admin_names_answer_as_before(client, admin_headers):
+    _fixture()
     old = db.query(_OLD_NAMES)
     by_name = {r["name"]: r["groups"] for r in old}
     assert by_name["a_both"] == ["alpha", "retired", "twice", "zeta"]
@@ -169,8 +170,8 @@ def test_admin_names_answer_as_before(client, admin_headers, f):
     assert got == want
 
 
-def test_admin_ledger_answers_as_before(client, admin_headers, f):
-    _fixture(f)
+def test_admin_ledger_answers_as_before(client, admin_headers):
+    _fixture()
     old = db.query(_OLD_LEDGER)
     by_name = {r["name"]: r for r in old}
     assert by_name["a_both"]["last_ingest_error"] == "tie, higher id"

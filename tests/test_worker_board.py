@@ -7,8 +7,9 @@ from core.store import AI_ELIGIBLE_JOB, add_ai_result
 from tasks import board as tasks_board
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
+from tests.factories.users import user_id_for_subject
 
 
 def _make_passing_job(user_id: int, url: str, source: str = "internships") -> int:
@@ -240,11 +241,11 @@ def test_a_board_row_is_what_keeps_a_posting_worth_checking(user_headers):
     assert eligible(), "somebody keeps it, so it is checked: that is what the row is for"
 
 
-def test_demote_closed_reads_availability_not_the_feed_flag(user_headers, f):
+def test_demote_closed_reads_availability_not_the_feed_flag(user_headers):
     """A pair goes when its posting is no longer available
     (catalog.IS_AVAILABLE), not when the last feed to upsert it said inactive."""
     user_id = user_id_for_subject("test-user")
-    f.make_source("still-lists-it")
+    make_source("still-lists-it")
     listed = _make_passing_job(user_id, "https://jobs.example.com/board-still-listed")
     _picked(user_id, listed)
     db.execute(
@@ -254,7 +255,7 @@ def test_demote_closed_reads_availability_not_the_feed_flag(user_headers, f):
     # A JSON feed's inactive record wrote the flag last; another source lists it.
     db.execute("UPDATE jobs SET active = false WHERE id = %s", (listed,))
     # sheet_import is a switched-off source: its flag says active, it is not.
-    imported = f.make_job(url="https://jobs.example.com/board-imported", source="sheet_import")
+    imported = make_job(url="https://jobs.example.com/board-imported", source="sheet_import")
     _picked(user_id, imported)
     # What the hourly reconcile stores (catalog.reconcile_available).
     catalog.reconcile_available()

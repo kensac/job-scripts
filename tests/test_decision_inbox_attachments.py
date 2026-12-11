@@ -12,7 +12,7 @@ from tests.decision_inbox_support import (
     queue_items,
 )
 from tests.decision_inbox_support import me as me
-from tests.factories import f as f
+from tests.factories.users import make_user
 
 
 def test_an_attachment_nobody_asked_about_is_a_question(client, me):
@@ -154,9 +154,9 @@ def test_answering_a_superseded_attachment_is_refused(client, me):
     assert resp.json()["detail"]["code"] == "STALE"
 
 
-def test_one_user_cannot_answer_anothers_attachment(client, me, f):
+def test_one_user_cannot_answer_anothers_attachment(client, me):
     headers, _uid = me
-    theirs = f.make_user()
+    theirs = make_user()
     app = insert_tracked_application(theirs)
     mid = insert_classified_message(theirs, "<theirs@x>", "rejection", "Acme")
     match = attach_by_matcher(mid, app)

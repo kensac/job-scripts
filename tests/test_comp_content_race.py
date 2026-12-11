@@ -6,7 +6,9 @@ import pytest
 from api import db
 from tasks import rescrape
 from tasks.derivations import compensation as comp
-from tests.factories import f as f
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_comp, make_fetch, make_ready_job
+from tests.factories.tasks import make_task
 
 
 @pytest.fixture(autouse=True)
@@ -17,8 +19,8 @@ def _every_posting_is_demanded(set_config):
 
 
 @pytest.mark.asyncio
-async def test_content_committed_after_guard_does_not_leave_stale_comp_complete(f, monkeypatch):
-    _, url = f.make_ready_job(content="Salary USD 100000 yearly. " * 20)
+async def test_content_committed_after_guard_does_not_leave_stale_comp_complete(monkeypatch):
+    _, url = make_ready_job(content="Salary USD 100000 yearly. " * 20)
     old_guard = rescrape.current_contents
 
     def guard_then_concurrent_scrape(pairs):
@@ -29,12 +31,12 @@ async def test_content_committed_after_guard_does_not_leave_stale_comp_complete(
             import concurrent.futures
 
             with concurrent.futures.ThreadPoolExecutor() as pool:
-                pool.submit(f.make_fetch, url, content="Salary USD 200000 yearly. " * 20).result()
+                pool.submit(make_fetch, url, content="Salary USD 200000 yearly. " * 20).result()
         return current
 
     async def answer(task_id, shape, specs):
         return [
-            f.make_batch_result(
+            make_batch_result(
                 task_id,
                 spec,
                 model="test-model",
@@ -48,19 +50,19 @@ async def test_content_committed_after_guard_does_not_leave_stale_comp_complete(
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", answer)
     monkeypatch.setattr(rescrape, "current_contents", guard_then_concurrent_scrape)
-    await comp.PAY.handle(f.make_task("extract_comp", status="running"), {})
+    await comp.PAY.handle(make_task("extract_comp", status="running"), {})
     assert db.query_one("SELECT comp_min FROM job_comp WHERE url = %s", (url,)) is None
 
 
 @pytest.mark.asyncio
-async def test_known_compensation_source_changes_are_selected_again(f, monkeypatch):
-    _, url = f.make_ready_job(content="Salary USD 100000 yearly. " * 20)
+async def test_known_compensation_source_changes_are_selected_again(monkeypatch):
+    _, url = make_ready_job(content="Salary USD 100000 yearly. " * 20)
     requested = []
 
     async def answer(task_id, shape, specs):
         requested.extend(specs)
         return [
-            f.make_batch_result(
+            make_batch_result(
                 task_id,
                 spec,
                 model="test-model",
@@ -78,28 +80,28 @@ async def test_known_compensation_source_changes_are_selected_again(f, monkeypat
         ], SimpleNamespace(model="test-model")
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", answer)
-    await comp.PAY.handle(f.make_task("extract_comp", status="running"), {})
+    await comp.PAY.handle(make_task("extract_comp", status="running"), {})
     assert len(requested) == 1
-    f.make_fetch(url, content="Salary USD 200000 yearly. " * 20)
+    make_fetch(url, content="Salary USD 200000 yearly. " * 20)
     db.execute("UPDATE tasks SET status = 'done' WHERE status <> 'done'")
-    await comp.PAY.handle(f.make_task("extract_comp", status="running"), {})
+    await comp.PAY.handle(make_task("extract_comp", status="running"), {})
     assert len(requested) == 2
     assert (
         db.query_one("SELECT comp_min FROM job_comp WHERE url = %s", (url,))["comp_min"] == 200000
     )
     db.execute("UPDATE tasks SET status = 'done' WHERE status <> 'done'")
-    await comp.PAY.handle(f.make_task("extract_comp", status="running"), {})
+    await comp.PAY.handle(make_task("extract_comp", status="running"), {})
     assert len(requested) == 2
 
 
 @pytest.mark.asyncio
-async def test_unknown_legacy_source_does_not_trigger_bulk_reextraction(f, monkeypatch):
-    _, url = f.make_ready_job()
-    f.make_comp(url, comp_min=100000, comp_period="yearly")
-    f.make_fetch(url, content="New posting content " * 20)
+async def test_unknown_legacy_source_does_not_trigger_bulk_reextraction(monkeypatch):
+    _, url = make_ready_job()
+    make_comp(url, comp_min=100000, comp_period="yearly")
+    make_fetch(url, content="New posting content " * 20)
 
     async def unexpected(*args):
         pytest.fail("Unknown legacy source must not trigger extraction")
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", unexpected)
-    await comp.PAY.handle(f.make_task("extract_comp", status="running"), {})
+    await comp.PAY.handle(make_task("extract_comp", status="running"), {})

@@ -8,14 +8,14 @@ from api.ai.verdicts import Verdict, record_ai_verdict
 from core.batch.specs import BatchSpec
 from tasks import verify
 from tasks.verification import new_postings
-from tests.factories import f as f
-from tests.factories import make_batch_result
+from tests.factories.batches import make_batch_result
+from tests.factories.tasks import make_task
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("kind", ["verify_new", "reverify_chunk"])
-async def test_joint_verification_allocates_cost_once_and_survives_replay(f, monkeypatch, kind):
-    task = f.make_task(kind, {"batch_ids": ["joint-cost"]})
+async def test_joint_verification_allocates_cost_once_and_survives_replay(monkeypatch, kind):
+    task = make_task(kind, {"batch_ids": ["joint-cost"]})
     url = "https://example.test/joint-cost"
     result = make_batch_result(
         task,
@@ -58,7 +58,7 @@ async def test_joint_verification_allocates_cost_once_and_survives_replay(f, mon
     ]
 
 
-def test_missing_usage_is_not_a_shared_call(f):
+def test_missing_usage_is_not_a_shared_call():
     query = record_ai_verdict(
         Verdict(
             url="https://example.test/no-receipt",

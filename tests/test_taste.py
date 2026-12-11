@@ -7,7 +7,8 @@ import pytest
 
 from api import db
 from core import taste
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.users import make_user
 
 WINDOW = 30
 # Any width: a model's vectors are as wide as it makes them.
@@ -21,9 +22,9 @@ def _vector(axis: int, wobble: int) -> str:
     return "[" + ",".join(str(v) for v in values) + "]"
 
 
-def _posting(f, axis: int, n: int, *, in_scope: bool = True) -> int:
+def _posting(axis: int, n: int, *, in_scope: bool = True) -> int:
     url = f"https://jobs.test/{axis}/{n}"
-    job_id = f.make_job(url=url, title="Software Engineer")
+    job_id = make_job(url=url, title="Software Engineer")
     db.execute(
         "INSERT INTO posting_embeddings (url, embedding, model) VALUES (%s, %s::halfvec, 'm')",
         (url, _vector(axis, n)),
@@ -44,17 +45,17 @@ def _apply(user_id: int, job_id: int) -> None:
 
 
 @pytest.fixture
-def person(f, monkeypatch):
+def person(monkeypatch):
     monkeypatch.setattr(taste, "BACKGROUND", 200)
-    user_id = f.make_user()
+    user_id = make_user()
     for n in range(30):
-        _apply(user_id, _posting(f, 0, n))
+        _apply(user_id, _posting(0, n))
     for n in range(100, 200):
-        _posting(f, 1, n)
+        _posting(1, n)
     for n in range(200, 260):
-        _posting(f, 0, n)
+        _posting(0, n)
     # Out of scope: never in the background.
-    _posting(f, 2, 999, in_scope=False)
+    _posting(2, 999, in_scope=False)
     return user_id
 
 
@@ -76,14 +77,14 @@ def test_a_model_ranks_what_the_person_applies_to_first(person):
     assert all("/0/" in url for url in top)
 
 
-def test_too_few_applications_is_refused(f):
-    user_id = f.make_user()
+def test_too_few_applications_is_refused():
+    user_id = make_user()
     with pytest.raises(ValueError, match="needs 5"):
         taste.train(user_id, WINDOW, "m")
 
 
-def test_postings_marked_not_for_me_are_negatives(f, person):
-    rejected = _posting(f, 0, 900)
+def test_postings_marked_not_for_me_are_negatives(person):
+    rejected = _posting(0, 900)
     db.execute(
         "INSERT INTO user_jobs (user_id, job_id, status) VALUES (%s, %s, %s)",
         (person, rejected, taste.NOT_FOR_ME),
@@ -94,9 +95,9 @@ def test_postings_marked_not_for_me_are_negatives(f, person):
     assert len(background) == 161
 
 
-def test_another_models_vectors_are_not_examples(f, person):
+def test_another_models_vectors_are_not_examples(person):
     url = "https://jobs.test/other-model"
-    job_id = f.make_job(url=url, title="Software Engineer")
+    job_id = make_job(url=url, title="Software Engineer")
     db.execute(
         "INSERT INTO posting_embeddings (url, embedding, model) VALUES (%s, %s::halfvec, 'other')",
         (url, "[1,0,0,0]"),

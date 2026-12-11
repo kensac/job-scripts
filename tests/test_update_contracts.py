@@ -7,7 +7,7 @@ from api import db
 from api.models import FilterPatch
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 
 @pytest.mark.parametrize("field", ["name", "prompt", "on_ambiguous", "fail_closed", "enabled"])

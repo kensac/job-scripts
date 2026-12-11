@@ -27,7 +27,8 @@ from core.batch.specs import BatchResult, structured_response_spec
 from tasks.filtering import execution as filter_execution
 from tasks.runtime import batching
 from tests.database_reset import reset_to_empty
-from tests.factories import f as f
+from tests.factories.tasks import make_task
+from tests.factories.users import make_user
 from tests.round_trips import counting
 
 SNAPSHOT = filter_execution.FilterSnapshot("chunked", "prompt", "filter", "chunk-hash")
@@ -80,10 +81,10 @@ class Ledger:
         )
 
 
-def _scenario(f, n: int, poison: str | None = None) -> tuple[int, Ledger, list[BatchResult]]:
+def _scenario(n: int, poison: str | None = None) -> tuple[int, Ledger, list[BatchResult]]:
     """A checkpointed batch of n results plus the awkward cases, in collection order."""
-    user = f.make_user(sub="chunk-user", email="chunk@example.test")
-    task = f.make_task("run_filter_batch_chunk", status="running")
+    user = make_user(sub="chunk-user", email="chunk@example.test")
+    task = make_task("run_filter_batch_chunk", status="running")
     jobs = [
         {"url": f"https://chunk.test/{i:04d}", "title": f"Role {i}", "company": "Example"}
         for i in range(n)
@@ -193,13 +194,13 @@ def _state() -> dict[str, list[str]]:
 
 
 async def _run(
-    f, monkeypatch, n: int, *, per_result: bool, poison: str | None = None
+    monkeypatch, n: int, *, per_result: bool, poison: str | None = None
 ) -> tuple[dict, list, type | None, int]:
     reset_to_empty()
     with monkeypatch.context() as patch:
         if per_result:
             _per_result(patch)
-        task, ledger, results = _scenario(f, n, poison)
+        task, ledger, results = _scenario(n, poison)
         error = None
         try:
             await _collect(task, ledger, results)
@@ -210,10 +211,10 @@ async def _run(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("chunk", [None, 4])
-async def test_chunked_collection_leaves_the_per_result_state(f, monkeypatch, chunk):
+async def test_chunked_collection_leaves_the_per_result_state(monkeypatch, chunk):
     if chunk:
         monkeypatch.setattr(batching, "COLLECT_CHUNK", chunk)
-    expected, expected_calls, error, task = await _run(f, monkeypatch, 13, per_result=True)
+    expected, expected_calls, error, task = await _run(monkeypatch, 13, per_result=True)
     assert error is None
     # Guard against a vacuous comparison: the fixture writes every kind of row.
     outcomes = batch_results.outcome_counts(task)
@@ -222,7 +223,7 @@ async def test_chunked_collection_leaves_the_per_result_state(f, monkeypatch, ch
     # Booked with the receipts, before collection: every paid result, the
     # stranger included, since it was billed; the two without usage were not.
     assert len(expected["model_calls"]) == 12
-    actual, calls, error, _ = await _run(f, monkeypatch, 13, per_result=False)
+    actual, calls, error, _ = await _run(monkeypatch, 13, per_result=False)
     assert error is None
     assert calls == expected_calls
     assert actual == expected
@@ -231,10 +232,10 @@ async def test_chunked_collection_leaves_the_per_result_state(f, monkeypatch, ch
 @pytest.mark.asyncio
 @pytest.mark.parametrize("poison", ["python", "database", "unreceipted"])
 async def test_a_poisoned_result_is_isolated_as_per_result_collection_isolates_it(
-    f, monkeypatch, poison
+    monkeypatch, poison
 ):
     _, expected_calls, expected_error, task = await _run(
-        f, monkeypatch, 12, per_result=True, poison=poison
+        monkeypatch, 12, per_result=True, poison=poison
     )
     assert expected_error is not None
     # What per-result collection does: everything before the poison commits,
@@ -247,7 +248,7 @@ async def test_a_poisoned_result_is_isolated_as_per_result_collection_isolates_i
     )
     assert consumed["done"] > 1 and consumed["waiting"] > 1
     expected_rows = _rows(task)
-    _, calls, error, task = await _run(f, monkeypatch, 12, per_result=False, poison=poison)
+    _, calls, error, task = await _run(monkeypatch, 12, per_result=False, poison=poison)
     assert error is expected_error
     assert calls == expected_calls
     # The failed chunk drew ids from sequences before it rolled back, so the
@@ -282,15 +283,15 @@ def _rows(task: int) -> dict:
 
 
 @pytest.mark.asyncio
-async def test_a_crash_mid_chunk_replays_exactly_once(f, monkeypatch):
+async def test_a_crash_mid_chunk_replays_exactly_once(monkeypatch):
     reset_to_empty()
-    task, ledger, results = _scenario(f, 13)
+    task, ledger, results = _scenario(13)
     await _collect(task, ledger, results)
     clean = _rows(task)
     assert len(clean["verdicts"]) == 12
 
     reset_to_empty()
-    task, ledger, results = _scenario(f, 13)
+    task, ledger, results = _scenario(13)
     before = _rows(task)
     hooks = ledger.hooks()
     seen = []
@@ -326,9 +327,9 @@ async def test_a_crash_mid_chunk_replays_exactly_once(f, monkeypatch):
     assert _rows(task) == clean
 
 
-async def _round_trips(f, monkeypatch, n: int) -> int:
+async def _round_trips(monkeypatch, n: int) -> int:
     reset_to_empty()
-    task, ledger, results = _scenario(f, n)
+    task, ledger, results = _scenario(n)
     with counting(monkeypatch) as counter:
         before = counter.round_trips
         await _collect(task, ledger, results)
@@ -336,10 +337,10 @@ async def _round_trips(f, monkeypatch, n: int) -> int:
 
 
 @pytest.mark.asyncio
-async def test_round_trips_per_chunk_do_not_grow_with_its_size(f, monkeypatch):
+async def test_round_trips_per_chunk_do_not_grow_with_its_size(monkeypatch):
     """Forty more results in the chunk cost no more round trips."""
-    small = await _round_trips(f, monkeypatch, 10)
-    large = await _round_trips(f, monkeypatch, 50)
+    small = await _round_trips(monkeypatch, 10)
+    large = await _round_trips(monkeypatch, 50)
     # Per result this was ~9 round trips: 40 more results would be ~360 more.
     assert large == small, (small, large)
     assert large < 40, large

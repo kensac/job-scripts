@@ -9,11 +9,12 @@ import pytest
 
 from api import db
 from tasks.derivations import locations
-from tests import factories
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import make_batch_result, subscribe, user_id_for_subject
+from tests.factories.batches import make_batch_result
+from tests.factories.users import make_filter, subscribe, user_id_for_subject
+from tests.factories.verdicts import make_verdict
 from tests.job_board_support import board_job_ids, insert_job, pass_closed_check
 
 
@@ -338,12 +339,10 @@ def test_an_untouched_board_row_obeys_the_verdicts_too(client, user_headers):
     for url in ("https://x.test/ver1", "https://x.test/ver2", "https://x.test/ver3"):
         pass_closed_check(url)
     subscribe(uid, "src-ver")
-    flt = factories.make_filter(uid, name="strict")
-    factories.make_verdict(
-        "https://x.test/ver1", "custom", "passed", prompt_hash=flt["prompt_hash"]
-    )
+    flt = make_filter(uid, name="strict")
+    make_verdict("https://x.test/ver1", "custom", "passed", prompt_hash=flt["prompt_hash"])
     for url in ("https://x.test/ver2", "https://x.test/ver3"):
-        factories.make_verdict(url, "custom", "passed", prompt_hash=flt["prompt_hash"])
+        make_verdict(url, "custom", "passed", prompt_hash=flt["prompt_hash"])
     for jid in (kept, rejected, rejected_but_applied):
         db.execute(
             "INSERT INTO user_jobs (user_id, job_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
@@ -356,7 +355,7 @@ def test_an_untouched_board_row_obeys_the_verdicts_too(client, user_headers):
     assert _board(client, user_headers, "src-ver") == {kept, rejected, rejected_but_applied}
     # A later re-judgement rejects two of them.
     for url in ("https://x.test/ver2", "https://x.test/ver3"):
-        factories.make_verdict(url, "custom", "rejected", prompt_hash=flt["prompt_hash"])
+        make_verdict(url, "custom", "rejected", prompt_hash=flt["prompt_hash"])
     assert _board(client, user_headers, "src-ver") == {kept, rejected_but_applied}
 
 

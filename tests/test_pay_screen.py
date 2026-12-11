@@ -7,7 +7,8 @@ from types import SimpleNamespace
 from api import db
 from core import pay_screen
 from tasks.filtering import personal_runs
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.users import make_filter, make_user
 
 BAR = "stated_base_under_150k_v1"
 
@@ -34,11 +35,11 @@ def test_what_the_figures_do_not_settle_is_left_to_the_model():
         assert pay_screen.screen(BAR, text) is None, text
 
 
-def test_only_a_listed_prompt_is_settled_and_the_answer_is_stored(f, set_config):
-    uid = f.make_user()
-    flt = f.make_filter(uid)
+def test_only_a_listed_prompt_is_settled_and_the_answer_is_stored(set_config):
+    uid = make_user()
+    flt = make_filter(uid)
     low, high = (
-        db.query_one("SELECT url, company, title FROM jobs WHERE id = %s", (f.make_job(),))
+        db.query_one("SELECT url, company, title FROM jobs WHERE id = %s", (make_job(),))
         for _ in range(2)
     )
     contents = {

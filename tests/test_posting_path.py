@@ -10,8 +10,10 @@ from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
 from tests.config_support import write_config
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_job, make_ready_job
+from tests.factories.sources import make_source
+from tests.factories.users import make_board_row, make_filter, subscribe, user_id_for_subject
+from tests.factories.verdicts import make_verdict
 from tests.verification_support import published_board_for_source
 
 
@@ -27,12 +29,12 @@ def _gate(scopes, **overrides):
     write_config("verification_volume_gate", {"scopes": scopes, **overrides})
 
 
-def test_a_posting_on_a_board_shows_each_stage_it_passed(f, set_config):
+def test_a_posting_on_a_board_shows_each_stage_it_passed(set_config):
     set_config("clearance_check_enabled", True)
-    source = f.make_source("path-src")
-    board = published_board_for_source(f, source, slug="path-board")
-    job_id, url = f.make_ready_job(source=source, title="Software Engineer")
-    f.make_verdict(url, "custom", "passed", prompt_hash=board["prompt_hash"], reason="A role.")
+    source = make_source("path-src")
+    board = published_board_for_source(source, slug="path-board")
+    job_id, url = make_ready_job(source=source, title="Software Engineer")
+    make_verdict(url, "custom", "passed", prompt_hash=board["prompt_hash"], reason="A role.")
     db.execute(
         "UPDATE ai_queries SET model = 'gpt-6-luna', config_name = 'verify-batch' "
         "WHERE url = %s AND check_type = 'custom'",
@@ -61,14 +63,14 @@ def test_a_posting_on_a_board_shows_each_stage_it_passed(f, set_config):
     assert {s.check for s in path.steps if s.stage == "verification"} == {"closed", "clearance"}
 
 
-def test_outside_the_criteria_names_the_criterion(f):
-    source = f.make_source("path-src-age")
-    board = published_board_for_source(f, source, slug="path-board-age")
+def test_outside_the_criteria_names_the_criterion():
+    source = make_source("path-src-age")
+    board = published_board_for_source(source, slug="path-board-age")
     db.execute(
         "UPDATE managed_boards SET criteria = '{\"max_age_days\": 7}'::jsonb WHERE id = %s",
         (board["id"],),
     )
-    job_id, url = f.make_ready_job(source=source)
+    job_id, url = make_ready_job(source=source)
     db.execute("UPDATE jobs SET date_posted = now() - interval '20 days' WHERE id = %s", (job_id,))
 
     consumer = _consumer(path_assembly.for_admin(url), "managed_board", "path-board-age")
@@ -79,11 +81,11 @@ def test_outside_the_criteria_names_the_criterion(f):
     assert criteria is not None and "inside the age window" in criteria
 
 
-def test_a_volume_skip_says_why_verification_never_read_it(f):
-    source = f.make_source("path-src-occ")
-    board = published_board_for_source(f, source, slug="path-board-occ")
+def test_a_volume_skip_says_why_verification_never_read_it():
+    source = make_source("path-src-occ")
+    board = published_board_for_source(source, slug="path-board-occ")
     _gate([board["prompt_hash"]])
-    _, url = f.make_ready_job(source=source, title="Registered Nurse", closed="", clearance="")
+    _, url = make_ready_job(source=source, title="Registered Nurse", closed="", clearance="")
 
     path = path_assembly.for_admin(url)
     consumer = _consumer(path, "managed_board", "path-board-occ")
@@ -93,15 +95,14 @@ def test_a_volume_skip_says_why_verification_never_read_it(f):
     assert [s.label for s in path.steps if s.stage == "verification"] == ["Not verified yet"]
 
 
-def test_an_enforced_title_gate_drop_is_a_skip(f):
-    source = f.make_source("path-src-gate")
+def test_an_enforced_title_gate_drop_is_a_skip():
+    source = make_source("path-src-gate")
     published_board_for_source(
-        f,
         source,
         slug="path-board-gate",
         title_gate={"recipe": "internship_v1", "mode": "enforce"},
     )
-    _, url = f.make_ready_job(source=source, title="Senior Staff Engineer")
+    _, url = make_ready_job(source=source, title="Senior Staff Engineer")
 
     consumer = _consumer(path_assembly.for_admin(url), "managed_board", "path-board-gate")
 
@@ -109,11 +110,11 @@ def test_an_enforced_title_gate_drop_is_a_skip(f):
     assert consumer.summary.startswith("Title gate internship_v1: dropped")
 
 
-def test_a_title_screen_is_evaluated_now_and_writes_nothing(f, set_config):
-    source = f.make_source("path-src-screen")
-    board = published_board_for_source(f, source, slug="path-board-screen")
-    _, nurse = f.make_ready_job(source=source, title="Registered Nurse")
-    _, engineer = f.make_ready_job(source=source, title="Software Engineer")
+def test_a_title_screen_is_evaluated_now_and_writes_nothing(set_config):
+    source = make_source("path-src-screen")
+    board = published_board_for_source(source, slug="path-board-screen")
+    _, nurse = make_ready_job(source=source, title="Registered Nurse")
+    _, engineer = make_ready_job(source=source, title="Software Engineer")
     set_config("title_screens", {board["prompt_hash"]: "nontechnical_occupations_v1"})
 
     skipped = _stages(
@@ -132,10 +133,10 @@ def test_a_title_screen_is_evaluated_now_and_writes_nothing(f, set_config):
     assert "review_gate" not in after
 
 
-def test_a_near_copy_verdict_names_its_twin(f):
-    source = f.make_source("path-src-twin")
-    twin_id, twin = f.make_ready_job(source=source, title="Store Associate")
-    copy_id, copy = f.make_ready_job(source=source, title="Store Associate")
+def test_a_near_copy_verdict_names_its_twin():
+    source = make_source("path-src-twin")
+    twin_id, twin = make_ready_job(source=source, title="Store Associate")
+    copy_id, copy = make_ready_job(source=source, title="Store Associate")
     db.execute("UPDATE jobs SET near_copy_key = 'k' WHERE id IN (%s, %s)", (twin_id, copy_id))
     db.execute("UPDATE ai_queries SET config_name = 'verify-near-copy' WHERE url = %s", (copy,))
 
@@ -146,17 +147,15 @@ def test_a_near_copy_verdict_names_its_twin(f):
     assert "copied from a twin posting" in closed.detail and twin in closed.detail
 
 
-def test_a_person_sees_their_filter_reject_it_and_why_it_is_off_their_board(
-    client, user_headers, f
-):
+def test_a_person_sees_their_filter_reject_it_and_why_it_is_off_their_board(client, user_headers):
     uid = user_id_for_subject("test-user")
-    source = f.make_source("path-src-user")
-    f.subscribe(uid, source)
-    filt = f.make_filter(uid)
+    source = make_source("path-src-user")
+    subscribe(uid, source)
+    filt = make_filter(uid)
     filter_id, prompt_hash = filt["id"], filt["prompt_hash"]
-    job_id, url = f.make_ready_job(source=source)
-    f.make_verdict(url, "custom", "rejected", prompt_hash=prompt_hash, reason="needs 5 years")
-    f.make_board_row(uid, job_id)
+    job_id, url = make_ready_job(source=source)
+    make_verdict(url, "custom", "rejected", prompt_hash=prompt_hash, reason="needs 5 years")
+    make_board_row(uid, job_id)
 
     resp = client.get(f"/v1/user/jobs/{job_id}/path", headers=user_headers)
 
@@ -171,16 +170,16 @@ def test_a_person_sees_their_filter_reject_it_and_why_it_is_off_their_board(
 
 
 def test_a_person_cannot_read_the_path_of_a_posting_they_cannot_see(
-    client, user_headers, other_user_headers, f
+    client, user_headers, other_user_headers
 ):
     other = user_id_for_subject("test-user-2")
-    job_id = f.make_job(source="upload", uploaded_by=other)
+    job_id = make_job(source="upload", uploaded_by=other)
 
     assert client.get(f"/v1/user/jobs/{job_id}/path", headers=user_headers).status_code == 404
 
 
-def test_the_admin_route_requires_an_admin(client, user_headers, admin_headers, f):
-    _, url = f.make_ready_job(source=f.make_source("path-src-admin"))
+def test_the_admin_route_requires_an_admin(client, user_headers, admin_headers):
+    _, url = make_ready_job(source=make_source("path-src-admin"))
 
     assert (
         client.get("/v1/admin/jobs/path", params={"url": url}, headers=user_headers).status_code
@@ -190,16 +189,16 @@ def test_the_admin_route_requires_an_admin(client, user_headers, admin_headers, 
     assert resp.status_code == 200 and resp.json()["url"] == url
 
 
-def test_the_catalog_step_reads_availability_not_the_feed_flag(f):
+def test_the_catalog_step_reads_availability_not_the_feed_flag():
     """A posting another source still lists is available whatever the feed
     flag says; a sheet_import posting is not, whatever its flag says."""
-    source = f.make_source("path-listing-src")
-    listed_id, listed_url = f.make_ready_job(source=source, active=False)
+    source = make_source("path-listing-src")
+    listed_id, listed_url = make_ready_job(source=source, active=False)
     db.execute(
         "INSERT INTO source_observations (job_id, source, kind) VALUES (%s, %s, 'appeared')",
         (listed_id, source),
     )
-    _, imported_url = f.make_ready_job(source="sheet_import")
+    _, imported_url = make_ready_job(source="sheet_import")
     # What the hourly reconcile stores (catalog.reconcile_available).
     catalog.reconcile_available()
 

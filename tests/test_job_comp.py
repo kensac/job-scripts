@@ -11,7 +11,9 @@ import pytest
 from api import db
 from core.derivations.compensation import COMP_INPUT_CHARS
 from tasks.derivations import compensation as comp
-from tests.factories import f as f
+from tests.factories.batches import make_batch_result
+from tests.factories.jobs import make_fetch, make_ready_job
+from tests.factories.tasks import make_task
 
 # Multibyte text past the cut, so a hash of bytes or of the whole page would
 # differ from the hash of the characters the model read.
@@ -27,11 +29,11 @@ def _every_posting_is_demanded(set_config):
     set_config("compensation_demand_gate_enabled", False)
 
 
-def _answering(f, asked: list):
+def _answering(asked: list):
     async def answer(task_id, shape, specs):
         asked.extend(specs)
         return [
-            f.make_batch_result(
+            make_batch_result(
                 task_id,
                 spec,
                 model="test-model",
@@ -45,17 +47,17 @@ def _answering(f, asked: list):
     return answer
 
 
-async def _run(f) -> None:
+async def _run() -> None:
     db.execute("UPDATE tasks SET status = 'done' WHERE status <> 'done'")
-    await comp.PAY.handle(f.make_task("extract_comp", status="running"), {})
+    await comp.PAY.handle(make_task("extract_comp", status="running"), {})
 
 
 @pytest.mark.asyncio
-async def test_the_sweep_records_the_hash_of_what_was_read(f, monkeypatch):
-    _, url = f.make_ready_job(content=CONTENT)
+async def test_the_sweep_records_the_hash_of_what_was_read(monkeypatch):
+    _, url = make_ready_job(content=CONTENT)
     asked: list = []
-    monkeypatch.setattr("tasks.derivations.sweep.run_batched", _answering(f, asked))
-    await _run(f)
+    monkeypatch.setattr("tasks.derivations.sweep.run_batched", _answering(asked))
+    await _run()
 
     row = db.query_one(
         "SELECT comp_min, comp_currency, model, content_hash FROM job_comp WHERE url = %s", (url,)
@@ -69,20 +71,20 @@ async def test_the_sweep_records_the_hash_of_what_was_read(f, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_an_unchanged_refetch_is_restamped_and_a_changed_one_is_read_again(f, monkeypatch):
-    _, url = f.make_ready_job(content=CONTENT)
+async def test_an_unchanged_refetch_is_restamped_and_a_changed_one_is_read_again(monkeypatch):
+    _, url = make_ready_job(content=CONTENT)
     asked: list = []
-    monkeypatch.setattr("tasks.derivations.sweep.run_batched", _answering(f, asked))
-    await _run(f)
+    monkeypatch.setattr("tasks.derivations.sweep.run_batched", _answering(asked))
+    await _run()
     assert len(asked) == 1
 
     # Same text up to the cut: the answer is kept and points at the new fetch.
-    fetched = f.make_fetch(url, content=CONTENT + "a footer the model never read")
-    await _run(f)
+    fetched = make_fetch(url, content=CONTENT + "a footer the model never read")
+    await _run()
     assert len(asked) == 1
     stored = db.query_one("SELECT content_row_id FROM job_comp WHERE url = %s", (url,))
     assert stored["content_row_id"] == fetched
 
-    f.make_fetch(url, content="Salary USD 90,000 a year. " * 40)
-    await _run(f)
+    make_fetch(url, content="Salary USD 90,000 a year. " * 40)
+    await _run()
     assert len(asked) == 2

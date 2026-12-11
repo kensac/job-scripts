@@ -9,7 +9,7 @@ from api.apply.rules import normalize, posting_specific
 from tests.apply_support import ada_profile
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import user_id_for_subject
+from tests.factories.users import user_id_for_subject
 
 
 def _bank(uid: int, label: str, value: str) -> None:

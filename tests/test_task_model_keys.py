@@ -21,7 +21,6 @@ from core.shapes import SHAPES, VERIFY_TASK
 from tasks.verification.questions import _submission_model
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
-from tests.factories import f as f
 
 
 @pytest.fixture
@@ -50,7 +49,7 @@ def _defaults() -> dict[str, str]:
     return {p: routing.resolve(s, keyed=keyed).model for p, s in SHAPES.items()}
 
 
-def test_an_anthropic_key_alone_runs_verification_on_anthropic(f, keys):
+def test_an_anthropic_key_alone_runs_verification_on_anthropic(keys):
     keys("anthropic")
     assert _submission_model()[0] == "claude-haiku-5-5"
     defaults = _defaults()
@@ -60,13 +59,13 @@ def test_an_anthropic_key_alone_runs_verification_on_anthropic(f, keys):
     assert _detect_task_models() == []
 
 
-def test_another_providers_key_alone_runs_it_too(f, keys):
+def test_another_providers_key_alone_runs_it_too(keys):
     keys("gemini")
     assert {registry.provider_of(m) for m in _defaults().values()} == {"gemini"}
 
 
 @pytest.mark.parametrize("held", [("openai",), ("openai", "anthropic")])
-def test_an_openai_key_keeps_todays_models(f, keys, held):
+def test_an_openai_key_keeps_todays_models(keys, held):
     """The live instance holds both keys: nothing it runs by default moves."""
     keys(*held)
     assert _submission_model()[0] == "gpt-6-luna"
@@ -79,7 +78,7 @@ def test_an_openai_key_keeps_todays_models(f, keys, held):
     assert _detect_task_models() == []
 
 
-def test_an_administrators_choice_is_never_rerouted(f, keys):
+def test_an_administrators_choice_is_never_rerouted(keys):
     _choose("verify", "gpt-6-luna")
     keys("anthropic")
     assert _submission_model()[0] == "gpt-6-luna", "the choice runs as made"
@@ -96,7 +95,7 @@ def test_an_administrators_choice_is_never_rerouted(f, keys):
     assert _submission_model()[0] == "claude-haiku-5-5"
 
 
-def test_no_key_at_all_is_refused_by_name_and_reported(f, keys, client, admin_headers):
+def test_no_key_at_all_is_refused_by_name_and_reported(keys, client, admin_headers):
     keys()
     with pytest.raises(NoEligibleModel) as refused:
         _submission_model()

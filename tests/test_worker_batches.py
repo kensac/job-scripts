@@ -14,8 +14,8 @@ from core.store import add_ai_result
 from tasks import batches as tasks_batches
 from tasks import runtime as tasks_runtime
 from tasks import verify as tasks_verify
-from tests.factories import f as f
-from tests.factories import finished
+from tests.factories.batches import finished
+from tests.factories.tasks import make_task
 from tests.worker_queue_support import _clear_claim as _clear_claim
 from tests.worker_queue_support import (
     claim_for_test,
@@ -269,7 +269,7 @@ async def test_full_sweep_rechecks_even_fresh_verdicts(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_polling_records_the_status_it_already_fetched(monkeypatch, f):
+async def test_polling_records_the_status_it_already_fetched(monkeypatch):
     """The poll asks the provider for every batch's status each minute to
     decide whether to resume. It used that answer for one boolean and threw it
     away, so ai_batches.status kept whatever the submitting task last wrote -
@@ -277,7 +277,7 @@ async def test_polling_records_the_status_it_already_fetched(monkeypatch, f):
     'in_progress' at 446 of 501 requests. The column lied in both directions:
     live work read as stuck, and a genuinely stalled batch was indistinguishable
     from a healthy one."""
-    task_id = f.make_task("classify_mail", {"batch_ids": ["batch_live"]}, status="awaiting_batch")
+    task_id = make_task("classify_mail", {"batch_ids": ["batch_live"]}, status="awaiting_batch")
     db.execute(
         "INSERT INTO ai_batches (provider_batch_id, task_id, purpose, model, status) "
         "VALUES (%s, %s, 'mail', 'gpt-5.6-luna', 'validating')",
@@ -288,7 +288,7 @@ async def test_polling_records_the_status_it_already_fetched(monkeypatch, f):
         return {"batch_live": BatchProgress("in_progress", total=501, completed=446)}
 
     monkeypatch.setattr("core.batch.dispatch.batch_progress", fake_progress)
-    poll_id = f.make_task("poll_batches", {})
+    poll_id = make_task("poll_batches", {})
     claim_for_test(poll_id)
     await tasks_batches.handle_poll_batches(poll_id, {})
 
@@ -311,8 +311,8 @@ async def test_polling_records_the_status_it_already_fetched(monkeypatch, f):
 
 
 @pytest.mark.asyncio
-async def test_polling_stamps_completed_at_once_terminal(monkeypatch, f):
-    task_id = f.make_task("classify_mail", {"batch_ids": ["batch_done"]}, status="awaiting_batch")
+async def test_polling_stamps_completed_at_once_terminal(monkeypatch):
+    task_id = make_task("classify_mail", {"batch_ids": ["batch_done"]}, status="awaiting_batch")
     db.execute(
         "INSERT INTO ai_batches (provider_batch_id, task_id, purpose, model, status) "
         "VALUES (%s, %s, 'mail', 'gpt-5.6-luna', 'in_progress')",
@@ -323,7 +323,7 @@ async def test_polling_stamps_completed_at_once_terminal(monkeypatch, f):
         return {"batch_done": BatchProgress("completed", total=10, completed=10)}
 
     monkeypatch.setattr("core.batch.dispatch.batch_progress", fake_progress)
-    poll_id = f.make_task("poll_batches", {})
+    poll_id = make_task("poll_batches", {})
     claim_for_test(poll_id)
     await tasks_batches.handle_poll_batches(poll_id, {})
 

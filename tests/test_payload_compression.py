@@ -32,7 +32,8 @@ from core.payloads.objects import (
     put_values,
 )
 from tasks import payload_compression
-from tests.factories import f as f
+from tests.factories.jobs import make_fetch
+from tests.factories.tasks import make_task
 from tests.payload_store_support import memory
 from tests.payload_store_support import objects as objects
 
@@ -157,11 +158,11 @@ def test_a_damaged_compressed_object_is_refused(objects, set_config, damage):
 # The migration
 
 
-def test_referenced_objects_are_compressed_in_place_and_read_the_same(f, objects):
+def test_referenced_objects_are_compressed_in_place_and_read_the_same(objects):
     store = objects
     job_list = _job_list_task(store, JOBS)
     bundle = _batch_object(store, TEXT, [TEXT, 1])
-    fetch = f.make_fetch("https://a.test/1", content=TEXT * 2)
+    fetch = make_fetch("https://a.test/1", content=TEXT * 2)
     unreferenced = store.put_verified([TEXT, "nobody names this"]).key
     before = dict(memory(store).stored)
 
@@ -406,10 +407,10 @@ def test_compression_runs_each_cycle_while_migrating_until_none_is_left(set_conf
     ]
 
 
-def test_the_task_compresses_only_while_migrating(f, set_config, objects):
+def test_the_task_compresses_only_while_migrating(set_config, objects):
     store = objects
     key = _job_list_task(store, JOBS)
-    task = f.make_task(payload_compression.KIND, status="running")
+    task = make_task(payload_compression.KIND, status="running")
     set_config("payload_compression_mode", "write")
     asyncio.run(payload_compression.handle_compress_payloads(task, {}))
     assert _stored(store, key) == encode_payload(JOBS)

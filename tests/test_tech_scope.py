@@ -7,7 +7,7 @@ import pytest
 
 from api import db
 from core import tech_scope
-from tests.factories import f as f
+from tests.factories.jobs import make_job
 
 WINDOW = 30
 # Any width: a model's vectors are as wide as it makes them.
@@ -22,9 +22,9 @@ def _vector(axis: int, wobble: int, dims: int = DIMS) -> str:
     return "[" + ",".join(str(v) for v in values) + "]"
 
 
-def _posting(f, title: str, axis: int, n: int, model: str = "m", dims: int = DIMS) -> str:
+def _posting(title: str, axis: int, n: int, model: str = "m", dims: int = DIMS) -> str:
     url = f"https://jobs.test/{model}/{axis}/{n}/{title}"
-    f.make_job(url=url, title=title)
+    make_job(url=url, title=title)
     db.execute(
         "INSERT INTO posting_embeddings (url, embedding, model) VALUES (%s, %s::halfvec, %s)",
         (url, _vector(axis, n, dims), model),
@@ -33,16 +33,16 @@ def _posting(f, title: str, axis: int, n: int, model: str = "m", dims: int = DIM
 
 
 @pytest.fixture
-def corpus(f, monkeypatch):
+def corpus(monkeypatch):
     # Software titles read along one axis, other work along another.
     monkeypatch.setattr(tech_scope, "EXAMPLES_PER_GROUP", 40)
     for n in range(40):
-        _posting(f, "Software Engineer", 0, n)
-        _posting(f, "Registered Nurse", 1, n)
+        _posting("Software Engineer", 0, n)
+        _posting("Registered Nurse", 1, n)
     return {
-        "software text": _posting(f, "Engineer II", 0, 999),
-        "other text": _posting(f, "Engineer II", 1, 998),
-        "by title": _posting(f, "Mechanical Engineer", 0, 997),
+        "software text": _posting("Engineer II", 0, 999),
+        "other text": _posting("Engineer II", 1, 998),
+        "by title": _posting("Mechanical Engineer", 0, 997),
     }
 
 
@@ -86,13 +86,13 @@ def test_scoring_again_writes_only_what_changed(corpus):
     assert tech_scope.score(WINDOW, "m") == 2
 
 
-def test_only_the_configured_models_vectors_are_fitted_and_scored(f, corpus):
+def test_only_the_configured_models_vectors_are_fitted_and_scored(corpus):
     # Another model's vectors, of another width, beside the first model's:
     # fitted on alone they would put a vague title on the other axis.
     for n in range(40):
-        _posting(f, "Software Engineer", 1, n, model="other", dims=64)
-        _posting(f, "Registered Nurse", 0, n, model="other", dims=64)
-    vague = _posting(f, "Engineer II", 1, 996, model="other", dims=64)
+        _posting("Software Engineer", 1, n, model="other", dims=64)
+        _posting("Registered Nurse", 0, n, model="other", dims=64)
+    vague = _posting("Engineer II", 1, 996, model="other", dims=64)
 
     stored = tech_scope.train(WINDOW, "m")
     assert stored["examples"]["software"] == 40 and stored["examples"]["other"] == 40

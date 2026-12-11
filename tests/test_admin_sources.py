@@ -6,8 +6,10 @@ from tasks.board import fetch_retry_interval
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
-from tests.factories import user_id_for_subject
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
+from tests.factories.users import user_id_for_subject
 
 
 def test_admin_source_requests_are_a_connection(client, admin_headers, user_headers):
@@ -100,17 +102,17 @@ def test_delete_source_force_overrides_and_group_delete_works(client, admin_head
     )
 
 
-def test_sources_report_when_they_last_produced_a_new_posting(client, admin_headers, f):
+def test_sources_report_when_they_last_produced_a_new_posting(client, admin_headers):
     """last_ingest_at says the fetch worked. last_new_posting_at says it found
     anything we had not already seen. They diverge, and the gap is the only
     signal that retires a source: fulltime_ouckah has 215 successful ingests
     and has produced nothing since the reseed, reporting green every hour.
     """
-    f.make_source("productive")
-    f.make_source("green-but-dead")
-    f.make_job(source="productive")
+    make_source("productive")
+    make_source("green-but-dead")
+    make_job(source="productive")
     for name in ("productive", "green-but-dead"):
-        task_id = f.make_task("ingest_source", {"source": name}, status="done")
+        task_id = make_task("ingest_source", {"source": name}, status="done")
         db.execute("UPDATE tasks SET finished_at = now() WHERE id = %s", (task_id,))
 
     rows = {
@@ -193,7 +195,7 @@ def test_a_title_pattern_that_cannot_compile_is_refused_up_front(client, admin_h
     assert r.status_code == 200 and r.json()["title_pattern"] == "early career"
 
 
-def test_sources_carry_their_format_and_a_switch_flips_a_whole_category(client, admin_headers, f):
+def test_sources_carry_their_format_and_a_switch_flips_a_whole_category(client, admin_headers):
     """A category is a way of selecting rows for the one flag that already
     stops scraping and AI spend. The top level is the format read off the URL,
     the level below is a bundle; the response says what it selected and what it
@@ -207,7 +209,7 @@ def test_sources_carry_their_format_and_a_switch_flips_a_whole_category(client, 
         ("gh_stripe", "https://boards-api.greenhouse.io/v1/boards/stripe/jobs"),
         ("gh_janestreet", "https://boards-api.greenhouse.io/v1/boards/janestreet/jobs"),
     ):
-        f.make_source(name)
+        make_source(name)
         db.execute("UPDATE sources SET listings_url = %s WHERE name = %s", (url, name))
     db.execute("UPDATE sources SET active = false WHERE name = 'wd_ngc'")
     db.execute("INSERT INTO source_groups (name, members) VALUES ('quant', ARRAY['gh_janestreet'])")
@@ -305,13 +307,13 @@ def test_the_fetch_retry_window_is_persisted_config_with_a_floor(client, admin_h
     assert FETCH_RETRY_AFTER_HOURS.read() == 6
 
 
-def test_a_bundle_takes_a_cap_in_one_write(client, admin_headers, f):
+def test_a_bundle_takes_a_cap_in_one_write(client, admin_headers):
     """ "Pull at least every N hours" caps the interval the scheduler computes
     (api.pull_cadence), set in bulk through the same switch as the on/off
     flag. Each write also keeps the column an image from before the computed
     interval reads: the cap, or 24 with none."""
     for name in ("ashby_a", "ashby_b", "gh_hourly"):
-        f.make_source(name)
+        make_source(name)
     db.execute(
         "INSERT INTO source_groups (name, members) VALUES ('startups', ARRAY['ashby_a', 'ashby_b'])"
     )
@@ -399,14 +401,14 @@ def test_a_bundle_takes_a_cap_in_one_write(client, admin_headers, f):
     }
 
 
-def test_one_board_has_one_active_reader(client, admin_headers, f):
+def test_one_board_has_one_active_reader(client, admin_headers):
     """Workday and Ashby read the path without regard to case, so a source
     whose URL differs only in case reads the same board under different
     posting URLs: each posting verified, filtered and shown twice. A second
     active reader is refused one at a time and left off by a bulk switch."""
     url = "https://tjx.wd1.myworkdayjobs.com/wday/cxs/tjx/TJX_EXTERNAL/jobs"
     copy = {"name": "wd_tjx_companies", "listings_url": url.lower(), "company": "TJX"}
-    f.make_source("wd_tjx")
+    make_source("wd_tjx")
     db.execute("UPDATE sources SET listings_url = %s WHERE name = 'wd_tjx'", (url,))
 
     r = client.post("/v1/admin/sources", json=copy, headers=admin_headers)
@@ -421,7 +423,7 @@ def test_one_board_has_one_active_reader(client, admin_headers, f):
         "/v1/admin/sources/wd_tjx_companies", json={"active": True}, headers=admin_headers
     )
     assert r.status_code == 409
-    f.make_source("other_board")
+    make_source("other_board")
     r = client.patch(
         "/v1/admin/sources/other_board",
         json={"listings_url": url, "company": "TJX"},

@@ -25,7 +25,9 @@ from tasks import ingest
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.sources import make_source
+from tests.factories.tasks import make_task
 
 PAGE = "<html><body><h1>Software Engineer</h1>" + "<p>We build things.</p>" * 200 + "</body></html>"
 SHELL = "<html><body><div id='root'></div><script src='app.js'></script></body></html>"
@@ -172,7 +174,7 @@ def test_needing_the_browser_spends_none_of_the_hosts_allowance():
     assert verdicts.host_paced("https://paced.test/c")
 
 
-def test_the_posting_path_says_it_waits_for_the_browser(f):
+def test_the_posting_path_says_it_waits_for_the_browser():
     url = "https://b.test/path-needs-browser"
     _fetches(url, page_fetches.NEEDS_BROWSER, 1)
     step = _content_step({"url": url})
@@ -180,9 +182,9 @@ def test_the_posting_path_says_it_waits_for_the_browser(f):
 
 
 def test_ingest_counts_a_page_left_for_the_browser_apart_from_a_failure(
-    browser_off, static, monkeypatch, f
+    browser_off, static, monkeypatch
 ):
-    f.make_source("acme")
+    make_source("acme")
     posting = JobPosting(
         company="Acme",
         locations=[],
@@ -195,7 +197,7 @@ def test_ingest_counts_a_page_left_for_the_browser_apart_from_a_failure(
     )
     static["page"] = SHELL
     monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: [posting])
-    task_id = f.make_task("ingest_source", {"source": "acme"}, status="running")
+    task_id = make_task("ingest_source", {"source": "acme"}, status="running")
 
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "acme"}))
 
@@ -205,11 +207,11 @@ def test_ingest_counts_a_page_left_for_the_browser_apart_from_a_failure(
     assert row["progress"]["fetch_failed"] == 0
 
 
-def test_health_names_the_boards_left_unread_and_not_as_a_blocked_host(f):
-    source = f.make_source("bamboo")
+def test_health_names_the_boards_left_unread_and_not_as_a_blocked_host():
+    source = make_source("bamboo")
     for i in range(25):
         url = f"https://unread.test/job/{i}"
-        f.make_job(url=url, source=source)
+        make_job(url=url, source=source)
         _fetches(url, page_fetches.NEEDS_BROWSER, 1)
     db.execute(
         "INSERT INTO page_fetches (url, status, method, created_at) "

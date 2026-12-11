@@ -18,14 +18,14 @@ from tests.decision_inbox_support import (
     queue_items,
 )
 from tests.decision_inbox_support import me as me
-from tests.factories import f as f
+from tests.factories.jobs import make_ready_job
 
 
-def test_one_response_carries_all_four_kinds(client, me, f):
+def test_one_response_carries_all_four_kinds(client, me):
     """The point of the endpoint. Four surfaces answered "what is waiting on
     me" separately and their union was something a person had to assemble."""
     headers, uid = me
-    job, _url = f.make_ready_job()
+    job, _url = make_ready_job()
     db.execute(
         "INSERT INTO user_jobs (user_id, job_id, status) VALUES (%s, %s, 'Application Submitted')",
         (uid, job),

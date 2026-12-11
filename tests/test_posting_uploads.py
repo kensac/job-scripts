@@ -8,7 +8,8 @@ from api.board import person_state, visibility
 from api.posting_path import assembly as path_assembly
 from core import catalog
 from core.fetching.posting import JobPosting
-from tests.factories import f as f
+from tests.factories.jobs import make_job
+from tests.factories.users import make_user
 
 
 def _uploads() -> dict[int, tuple[int, str]]:
@@ -18,8 +19,8 @@ def _uploads() -> dict[int, tuple[int, str]]:
     }
 
 
-def test_every_upload_state_write_reaches_posting_uploads(f):
-    uid = f.make_user()
+def test_every_upload_state_write_reaches_posting_uploads():
+    uid = make_user()
     job_id = catalog.add_upload("https://x.test/up", "https://x.test/up", uid)["id"]
     assert _uploads() == {job_id: (uid, "pending")}
     catalog.set_extraction_status(job_id, "failed")
@@ -30,17 +31,17 @@ def test_every_upload_state_write_reaches_posting_uploads(f):
     assert _uploads() == {job_id: (uid, "done")}
 
 
-def test_saving_a_catalog_posting_or_reparsing_one_writes_no_upload(f):
-    uid = f.make_user()
-    job_id = f.make_job(url="https://x.test/listed")
+def test_saving_a_catalog_posting_or_reparsing_one_writes_no_upload():
+    uid = make_user()
+    job_id = make_job(url="https://x.test/listed")
     assert catalog.add_upload("https://x.test/listed", "https://x.test/listed", uid)["id"] == job_id
     catalog.set_extraction_status(job_id, "pending")
     catalog.record_extraction(job_id, "Acme", "Engineer", [], [])
     assert _uploads() == {}
 
 
-def test_a_pull_that_takes_an_upload_over_marks_it_done(f):
-    uid = f.make_user()
+def test_a_pull_that_takes_an_upload_over_marks_it_done():
+    uid = make_user()
     url = "https://job-boards.greenhouse.io/rocketlab/jobs/1"
     job_id = catalog.add_upload(url, url, uid)["id"]
     posting = JobPosting(
@@ -57,19 +58,19 @@ def test_a_pull_that_takes_an_upload_over_marks_it_done(f):
     assert _uploads() == {job_id: (uid, "done")}
 
 
-def test_the_upload_writers_leave_extraction_status_alone(f):
-    uid = f.make_user()
+def test_the_upload_writers_leave_extraction_status_alone():
+    uid = make_user()
     job_id = catalog.add_upload("https://x.test/cols", "https://x.test/cols", uid)["id"]
     catalog.set_extraction_status(job_id, "failed")
     catalog.record_extraction(job_id, "Acme", "Engineer", [], [])
     assert db.query("SELECT id FROM jobs WHERE extraction_status IS NOT NULL") == []
 
 
-def test_readers_take_ownership_from_posting_uploads_alone(f):
+def test_readers_take_ownership_from_posting_uploads_alone():
     """The jobs row names no owner, so a reader that looked anywhere but
     posting_uploads would treat the upload as public catalog."""
-    owner, stranger = f.make_user(), f.make_user()
-    job_id = f.make_job(source="upload")
+    owner, stranger = make_user(), make_user()
+    job_id = make_job(source="upload")
     db.execute(
         "INSERT INTO posting_uploads (job_id, uploaded_by, status) VALUES (%s, %s, 'failed')",
         (job_id, owner),
