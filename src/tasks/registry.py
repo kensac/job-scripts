@@ -20,7 +20,7 @@ from tasks.board import demote_closed, handle_recompute_board, materialize_passi
 from tasks.content import handle_fetch_missing_content
 from tasks.derivations.compensation import PAY
 from tasks.derivations.locations import LOCATIONS
-from tasks.derivations.posting_embeddings import handle_embed_postings
+from tasks.derivations.posting_embeddings.handler import handle_embed_postings
 from tasks.derivations.requirements import REQUIREMENTS
 from tasks.derivations.sweep import Derivation
 from tasks.digests import handle_send_digests

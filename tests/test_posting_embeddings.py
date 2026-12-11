@@ -17,8 +17,7 @@ from core.derivations import company_text
 from core.derivations import embeddings as shared
 from core.derivations import llama_servers as core
 from core.derivations.embeddings import Endpoint
-from tasks.derivations import posting_embeddings
-from tasks.derivations.posting_embeddings import profiles, texts
+from tasks.derivations.posting_embeddings import batches, handler, profiles, servers, storage, texts
 from tests.factories import f as f
 from tests.factories import make_task
 
@@ -218,27 +217,27 @@ def test_the_columns_take_a_vector_of_any_width():
 
 def test_a_host_claims_the_kind_only_with_something_to_embed_through(monkeypatch, set_config):
     monkeypatch.delenv(URLS_ENV, raising=False)
-    assert posting_embeddings.KIND in claims.excluded_kinds()
+    assert shared.KIND in claims.excluded_kinds()
     monkeypatch.setenv(URLS_ENV, "http://emb:8080")
-    assert posting_embeddings.KIND not in claims.excluded_kinds()
+    assert shared.KIND not in claims.excluded_kinds()
     monkeypatch.delenv(URLS_ENV)
     set_config("embedding_endpoint", {"url": "http://emb.test/v1", "model": MODEL})
     monkeypatch.setattr(embedding_settings, "_url_read", None)
-    assert posting_embeddings.KIND not in claims.excluded_kinds()
+    assert shared.KIND not in claims.excluded_kinds()
 
 
-def _direct(set_config, batch: int) -> posting_embeddings.RunCounts:
+def _direct(set_config, batch: int) -> handler.RunCounts:
     """One run of the sweep, outside the handler, with batches of `batch`."""
     set_config("embedding_batch", batch)
     endpoint = embedding_settings.endpoint()
-    return posting_embeddings.run(make_task(posting_embeddings.KIND, status="running"), endpoint)
+    return handler.run(make_task(shared.KIND, status="running"), endpoint)
 
 
 def _run(monkeypatch, server) -> int:
     monkeypatch.setenv(URLS_ENV, "http://emb-a,http://emb-b")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", lambda: server)
-    task_id = make_task(posting_embeddings.KIND, status="running")
-    asyncio.run(posting_embeddings.handle_embed_postings(task_id, {}))
+    monkeypatch.setattr(servers, "_session", lambda: server)
+    task_id = make_task(shared.KIND, status="running")
+    asyncio.run(handler.handle_embed_postings(task_id, {}))
     return task_id
 
 
@@ -273,7 +272,7 @@ def test_a_posting_every_server_errors_on_fails_for_the_run_only(f, monkeypatch,
             return super().post(url, json, timeout)
 
     monkeypatch.setenv(URLS_ENV, "http://emb-a,http://emb-b")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", RefusesOne)
+    monkeypatch.setattr(servers, "_session", RefusesOne)
     counts = _direct(set_config, 2000)
     assert counts["written"] == 1 and counts["failed"] == 1
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (good,))
@@ -317,7 +316,7 @@ def test_a_posting_two_servers_go_down_on_fails_without_stopping_the_run(
             return super().post(url, json, timeout)
 
     monkeypatch.setenv(URLS_ENV, "http://emb-a,http://emb-b,http://emb-c")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", Crashes)
+    monkeypatch.setattr(servers, "_session", Crashes)
     counts = _direct(set_config, 2000)
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (good,))
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (killer,)) is None
@@ -336,7 +335,7 @@ def test_a_page_whose_text_cannot_be_read_fails_alone(f, monkeypatch, set_config
 
     monkeypatch.setattr(texts.page_fetches, "resolve", flaky)
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", FakeServer)
+    monkeypatch.setattr(servers, "_session", FakeServer)
     counts = _direct(set_config, 2000)
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (good,))
     assert counts["failed"] == 1
@@ -461,22 +460,22 @@ def test_one_run_drains_the_backlog_visible_postings_first(f, monkeypatch, set_c
     f.upload(visible, f.make_user())
     hidden = [f.make_ready_job(content=CONTENT + f" hidden {i}")[1] for i in range(3)]
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", FakeServer)
-    batches: list[list[str]] = []
-    select = posting_embeddings.batches.candidates
+    monkeypatch.setattr(servers, "_session", FakeServer)
+    selected: list[list[str]] = []
+    select = batches.candidates
 
     def recorded(model, cap, below, skip=None):
         rows, unreadable, exhausted = select(model, cap, below, skip)
-        batches.append([row["url"] for row in rows])
+        selected.append([row["url"] for row in rows])
         return rows, unreadable, exhausted
 
-    monkeypatch.setattr(posting_embeddings.batches, "candidates", recorded)
+    monkeypatch.setattr(batches, "candidates", recorded)
 
     counts = _direct(set_config, 1)
     stored = {r["url"] for r in db.query("SELECT url FROM posting_embeddings")}
     assert stored == {visible_url, *hidden}
-    assert batches[0] == [visible_url], "the visible posting leads, though it is the oldest"
-    assert batches[1:4] == [[u] for u in reversed(hidden)], "then the rest, newest first"
+    assert selected[0] == [visible_url], "the visible posting leads, though it is the oldest"
+    assert selected[1:4] == [[u] for u in reversed(hidden)], "then the rest, newest first"
     # One batch a posting, and a last one that finds nothing.
     assert counts["batches"] == 5 and counts["written"] == 4
 
@@ -494,9 +493,9 @@ def test_a_posting_nobody_can_see_is_embedded_once(f, monkeypatch):
 
 def test_a_run_resumes_the_walk_where_the_last_one_left_it(f, monkeypatch, set_config):
     ids, urls = zip(*(f.make_ready_job(content=CONTENT + f" {i}") for i in range(3)), strict=True)
-    make_task(posting_embeddings.KIND, {"below": ids[1], "model": MODEL}, status="done")
+    make_task(shared.KIND, {"below": ids[1], "model": MODEL}, status="done")
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", FakeServer)
+    monkeypatch.setattr(servers, "_session", FakeServer)
 
     _direct(set_config, 2000)
     stored = {r["url"] for r in db.query("SELECT url FROM posting_embeddings")}
@@ -511,15 +510,15 @@ def test_changing_the_endpoint_stops_a_run_between_batches(f, monkeypatch, set_c
     for i in range(3):
         f.make_ready_job(content=CONTENT + f" {i}")
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", FakeServer)
-    store = posting_embeddings.storage.store
+    monkeypatch.setattr(servers, "_session", FakeServer)
+    store = storage.store
 
     def then_off(endpoint, rows, calls):
         stored = store(endpoint, rows, calls)
         set_config("embedding_endpoint", {"url": "", "model": "n", "document_prefix": PREFIX})
         return stored
 
-    monkeypatch.setattr(posting_embeddings.storage, "store", then_off)
+    monkeypatch.setattr(storage, "store", then_off)
     counts = _direct(set_config, 1)
     assert counts["batches"] == 1 and counts["written"] == 1
 
@@ -530,7 +529,7 @@ def test_the_next_batch_is_prepared_while_the_servers_embed_this_one(f, monkeypa
     for i in range(3):
         f.make_ready_job(content=CONTENT + f" hidden {i}")
     prepared = threading.Event()
-    prepare = posting_embeddings.batches.prepare
+    prepare = batches.prepare
     calls = []
 
     def counting(*args, **kwargs):
@@ -547,9 +546,9 @@ def test_the_next_batch_is_prepared_while_the_servers_embed_this_one(f, monkeypa
             return super().post(url, json, timeout)
 
     server = WaitsForTheNextBatch()
-    monkeypatch.setattr(posting_embeddings.batches, "prepare", counting)
+    monkeypatch.setattr(batches, "prepare", counting)
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", lambda: server)
+    monkeypatch.setattr(servers, "_session", lambda: server)
     counts = _direct(set_config, 1)
     assert counts["written"] == 4
     assert len(server.embedded) == 4, "the visible posting in flight is not selected again"
@@ -569,7 +568,7 @@ def test_an_unreadable_visible_posting_fails_once_in_a_run(f, monkeypatch, set_c
 
     monkeypatch.setattr(texts.page_fetches, "resolve", flaky)
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", FakeServer)
+    monkeypatch.setattr(servers, "_session", FakeServer)
     # Two a batch: the unreadable posting shares batch 1 with a readable one
     # (a batch that stores nothing ends the run), and is in flight while
     # batch 2 is selected.
@@ -581,12 +580,7 @@ def test_a_stopped_preparation_reads_and_writes_nothing_more(f):
     f.make_ready_job(content=CONTENT)
     stop = threading.Event()
     stop.set()
-    assert (
-        posting_embeddings.batches.prepare(
-            MODEL, 2000, posting_embeddings._NO_CURSOR, {}, frozenset(), stop
-        )
-        is None
-    )
+    assert batches.prepare(MODEL, 2000, handler._NO_CURSOR, {}, frozenset(), stop) is None
     assert profiles.refresh_profiles({"acme robotics"}, stop=stop) == 0
     assert db.query("SELECT 1 FROM company_text_profiles") == []
 
@@ -595,11 +589,11 @@ def test_a_walk_exhausted_by_an_empty_batch_starts_again_from_the_top(f, monkeyp
     for i in range(2):
         f.make_ready_job(content=CONTENT + f" {i}")
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", FakeServer)
+    monkeypatch.setattr(servers, "_session", FakeServer)
     _direct(set_config, 2)
     row = db.query_one(
         "SELECT payload FROM tasks WHERE kind = %s ORDER BY id DESC LIMIT 1",
-        (posting_embeddings.KIND,),
+        (shared.KIND,),
     )
     assert row is not None and row["payload"]["below"] is None
 
@@ -618,7 +612,7 @@ def test_requests_to_the_embedding_servers_are_not_traced(f, monkeypatch, set_co
             return super().post(url, json, timeout)
 
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", Watching)
+    monkeypatch.setattr(servers, "_session", Watching)
     _direct(set_config, 2000)
     assert traced == [False]
 
@@ -633,7 +627,7 @@ def test_a_server_that_times_out_hands_its_posting_back(f, monkeypatch, set_conf
             return super().post(url, json, timeout)
 
     monkeypatch.setenv(URLS_ENV, "http://emb-b,http://emb-a")
-    monkeypatch.setattr(posting_embeddings.servers, "_session", Stalls)
+    monkeypatch.setattr(servers, "_session", Stalls)
     counts = _direct(set_config, 2000)
     assert counts["failed"] == 0
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (url,))
@@ -953,9 +947,9 @@ def test_an_endpoint_url_needs_its_model():
 
 def _endpoint_run(monkeypatch, server) -> int:
     monkeypatch.delenv(URLS_ENV, raising=False)
-    monkeypatch.setattr(posting_embeddings.servers, "_session", lambda: server)
-    task_id = make_task(posting_embeddings.KIND, status="running")
-    asyncio.run(posting_embeddings.handle_embed_postings(task_id, {}))
+    monkeypatch.setattr(servers, "_session", lambda: server)
+    task_id = make_task(shared.KIND, status="running")
+    asyncio.run(handler.handle_embed_postings(task_id, {}))
     return task_id
 
 
@@ -1031,12 +1025,8 @@ def test_an_endpoint_url_wins_over_a_hosts_llama_servers(f, monkeypatch, set_con
     _endpoint(set_config)
     monkeypatch.setenv(URLS_ENV, "http://emb-a")
     server = FakeEndpoint()
-    monkeypatch.setattr(posting_embeddings.servers, "_session", lambda: server)
-    asyncio.run(
-        posting_embeddings.handle_embed_postings(
-            make_task(posting_embeddings.KIND, status="running"), {}
-        )
-    )
+    monkeypatch.setattr(servers, "_session", lambda: server)
+    asyncio.run(handler.handle_embed_postings(make_task(shared.KIND, status="running"), {}))
     assert len(server.bodies) == 1
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (url,))
 
@@ -1050,7 +1040,7 @@ def test_a_rate_limited_endpoint_hands_its_postings_back(f, monkeypatch, set_con
             return _Response({}, status_code=429)
 
     monkeypatch.delenv(URLS_ENV, raising=False)
-    monkeypatch.setattr(posting_embeddings.servers, "_session", Limited)
+    monkeypatch.setattr(servers, "_session", Limited)
     counts = _direct(set_config, 2000)
     assert counts["failed"] == 0 and counts["written"] == 0
     assert counts["unreachable"] == ["http://emb.test/v1"]
