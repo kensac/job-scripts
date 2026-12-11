@@ -8,7 +8,7 @@ import re
 from api import db
 from core import page_fetches, store
 
-SRC = pathlib.Path(__file__).resolve().parents[1] / "src"
+SRC = pathlib.Path(__file__).absolute().parents[1] / "src"
 
 PAGE = "Posting text. " * 40
 

@@ -148,7 +148,7 @@ def test_a_call_with_no_tokens_is_not_a_row(f):
 
 
 def test_model_calls_has_one_writer():
-    root = pathlib.Path(__file__).resolve().parents[1]
+    root = pathlib.Path(__file__).absolute().parents[1]
     trees = (root / "src", root / "tools" / "evaluation")
     writers = [
         p.relative_to(root).as_posix()

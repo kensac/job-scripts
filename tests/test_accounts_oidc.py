@@ -483,7 +483,7 @@ def test_a_discovery_document_of_the_wrong_shape_fails_the_sign_in_cleanly(monke
 
 
 def test_the_web_app_words_every_failure_a_sign_in_returns_with():
-    web = Path(__file__).resolve().parents[1] / "web"
+    web = Path(__file__).absolute().parents[1] / "web"
     words = (web / "lib/identity/words.ts").read_text(encoding="utf-8")
     worded = set(re.findall(r"'([A-Z_]+)'", words.split("const WORDED", 1)[1].split("]", 1)[0]))
     messages = json.loads((web / "messages/en.json").read_text(encoding="utf-8"))["AuthErrors"]

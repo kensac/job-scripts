@@ -6,7 +6,7 @@ from typing import Any
 
 from api.app import app
 
-_OPENAPI = pathlib.Path(__file__).resolve().parent.parent / "openapi.json"
+_OPENAPI = pathlib.Path(__file__).absolute().parent.parent / "openapi.json"
 
 
 def test_committed_openapi_matches_the_routes():

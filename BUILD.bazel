@@ -1,0 +1,39 @@
+load("@bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")
+
+# Files at the top of the repository that targets elsewhere read.
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "docker-compose.yml",
+    "example.env",
+    "openapi.json",
+    "pytest.toml",
+    "uv.lock",
+])
+
+# schema.init_schema() runs these from alembic.ini's script location, so every
+# test that touches the database depends on them.
+filegroup(
+    name = "migrations",
+    srcs = ["alembic.ini"] + glob(
+        ["alembic/**"],
+        exclude = ["**/__pycache__/**"],
+    ),
+)
+
+filegroup(
+    name = "workflows",
+    srcs = glob([".github/workflows/*"]),
+)
+
+filegroup(
+    name = "docs",
+    srcs = glob(["docs/**/*.md"]),
+)
+
+# openapi.json in the output tree, where JavaScript tools run and read it
+# (packages/api-client generates its schema from it).
+copy_to_bin(
+    name = "openapi_json",
+    srcs = ["openapi.json"],
+)

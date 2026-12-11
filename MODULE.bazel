@@ -1,0 +1,66 @@
+"""The Bazel build graph, beside the uv, pytest and npm builds rather than
+instead of them. docs/agents/build-graph.md says how to use it."""
+
+module(name = "jobtracker")
+
+bazel_dep(name = "rules_python", version = "2.5.2")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "bazel_lib", version = "3.7.0")
+
+# The interpreter the image runs (deploy/Dockerfile), as a hermetic
+# python-build-standalone build rather than whatever the host has.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    is_default = True,
+    python_version = "3.15",
+)
+
+# Only the __init__.py files that exist. Created ones turn any directory a
+# target reads into a package: the migrations directory, alembic/, would
+# shadow the alembic library.
+rules_python_config = use_extension("@rules_python//python/extensions:config.bzl", "config")
+rules_python_config.explicit_init_py(default = True)
+
+# Third-party packages straight from the committed uv.lock, so Bazel and
+# `uv sync --frozen` install the same versions and there is no second lockfile.
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    hub_name = "py_deps",
+    python_version = "3.15",
+    uv_lock = "//:uv.lock",
+)
+use_repo(pip, "py_deps")
+
+# The Node the CI jobs use (actions/setup-node, node-version 24).
+bazel_dep(name = "aspect_rules_js", version = "3.6.1")
+bazel_dep(name = "rules_nodejs", version = "6.7.7")
+
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+node.toolchain(node_version = "24.22.1")
+
+# One npm project per directory, each from its own committed package-lock.json.
+# rules_js reads pnpm's lockfile format, so each pnpm-lock.yaml beside it is
+# `pnpm import` of that package-lock.json, rewritten whenever it changes.
+npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm")
+npm.npm_translate_lock(
+    name = "npm_api_client",
+    data = ["//packages/api-client:package.json"],
+    npm_package_lock = "//packages/api-client:package-lock.json",
+    pnpm_lock = "//packages/api-client:pnpm-lock.yaml",
+    verify_node_modules_ignored = "//:.bazelignore",
+)
+npm.npm_translate_lock(
+    name = "npm_extension",
+    data = ["//extension:package.json"],
+    npm_package_lock = "//extension:package-lock.json",
+    pnpm_lock = "//extension:pnpm-lock.yaml",
+    verify_node_modules_ignored = "//:.bazelignore",
+)
+npm.npm_translate_lock(
+    name = "npm_web",
+    data = ["//web:package.json"],
+    npm_package_lock = "//web:package-lock.json",
+    pnpm_lock = "//web:pnpm-lock.yaml",
+    verify_node_modules_ignored = "//:.bazelignore",
+)
+use_repo(npm, "npm_api_client", "npm_extension", "npm_web")

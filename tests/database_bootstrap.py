@@ -1,14 +1,17 @@
 """Create the disposable databases a test session runs against.
 
 conftest picks one of two: a scratch Postgres started here when no
-TEST_DATABASE_URL is set, or a database derived from that URL for each xdist
-worker. Nothing here imports api.db, because api.db reads DATABASE_URL once at
-import and conftest sets it from what these functions return.
+TEST_DATABASE_URL is set, or a database derived from that URL for each process
+that runs beside others (an xdist worker, or a Bazel test target). Nothing
+here imports api.db, because api.db reads DATABASE_URL once at import and
+conftest sets it from what these functions return.
 """
 
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import os
 import shutil
 import socket
 import subprocess
@@ -101,6 +104,21 @@ def stop_scratch_postgres() -> None:
     """Stop the scratch server, if this session started one."""
     if _stop_scratch_server is not None:
         _stop_scratch_server()
+
+
+def parallel_worker() -> str | None:
+    """Name this process when others share its server, else None.
+
+    xdist names its workers gw0, gw1 and so on. Bazel runs each test file as
+    its own target, several at once, and names the target in TEST_TARGET; a
+    digest of it is short and fits a database name, and it is stable, so a
+    target reuses its database (already migrated) on the next run.
+    """
+    if worker := os.environ.get("PYTEST_XDIST_WORKER"):
+        return worker
+    if target := os.environ.get("TEST_TARGET"):
+        return "bz" + hashlib.sha256(target.encode()).hexdigest()[:12]
+    return None
 
 
 def worker_database(dsn: str, worker: str) -> str:

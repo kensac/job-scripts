@@ -15,7 +15,7 @@ from core import verdict_reads
 from core.checks import POSTING_CHECK_NAMES
 from core.store import _INSERT_COLUMNS, add_ai_result
 
-SRC = pathlib.Path(__file__).resolve().parents[1] / "src"
+SRC = pathlib.Path(__file__).absolute().parents[1] / "src"
 
 # Readers that keep the predicate on purpose, because they read calls rather
 # than answers: spend prices every call in a window and counts the decided

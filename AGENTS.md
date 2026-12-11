@@ -43,6 +43,7 @@ These are instructions, not history. Follow them.
 | [reading-production.md](docs/agents/reading-production.md) | Point anything at the production database, answer a question from its data (spend, a person's sources or board), or write to it as an admin would |
 | [architecture-migration.md](docs/agents/architecture-migration.md) | Take a phase of the move to facts, derivations and projections |
 | [testing.md](docs/agents/testing.md) | Write a test or trust one |
+| [build-graph.md](docs/agents/build-graph.md) | Use Bazel, ask what a change can affect, or touch a BUILD file |
 | [migrations.md](docs/agents/migrations.md) | Touch the schema |
 | [deployment.md](docs/agents/deployment.md) | Claim anything is deployed, or need a roll |
 | [generated-files.md](docs/agents/generated-files.md) | Change a route, a model, or anything CI regenerates |

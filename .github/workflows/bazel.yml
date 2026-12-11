@@ -1,0 +1,157 @@
+# The Bazel build graph, run beside CI rather than instead of it: no required
+# check reads this workflow, and the merge queue does not wait on it
+# (.github/merge-queue.toml lists ci.yml and gitleaks.yml). It is here so the
+# two can be compared on the same pull requests before anyone switches.
+# docs/agents/build-graph.md says what it does and what switching would take.
+name: Bazel
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  bazel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Each test target derives a database of its own from this one
+      # (tests/database_bootstrap.py), so targets run in parallel.
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/jobtracker_ci
+      # Part of every test's cache key (.bazelrc): a new Postgres image is a
+      # new environment, and no result from the old one is reused.
+      TEST_POSTGRES_IMAGE: pgvector/pgvector:pg18-trixie@sha256:78bf48b801e792f99e3ac62b5036fd3876e9be48afda16c1e331af1c75ceb2ff
+      TARGET_DETERMINATOR_VERSION: v0.34.1
+      # sha256 of target-determinator.linux.amd64 in that release.
+      TARGET_DETERMINATOR_SHA256: 7f3360cf38d43d4d106440e8ce9d394d4b16bde52af11cd010e897394cec439b
+    steps:
+      # Every target is a process holding a pool, several at once, each on a
+      # database of its own; with the default 64 MB of shared memory the
+      # server ran out and refused connections (DiskFull) a third of the way
+      # through a local run.
+      - name: Start Postgres in the background
+        run: |
+          nohup docker run --rm -d --name pg -p 5432:5432 \
+            -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=jobtracker_ci \
+            --shm-size=1g "$TEST_POSTGRES_IMAGE" -c max_connections=400 >/dev/null 2>&1 &
+      # Ubuntu 24.04 stops unprivileged user namespaces, and without them
+      # Bazel falls back to a sandbox that isolates neither the file system
+      # nor the network. With them, a test without `requires-network` cannot
+      # reach the database or anything else.
+      - name: Let Bazel's sandbox use namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          # target-determinator checks out the base revision beside this one.
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      # Reported, not failed: no required check keeps the committed BUILD
+      # files fresh, so main drifts whenever a merged change moves an import,
+      # and every pull request after it would fail for drift it did not
+      # cause. Everything below uses the regenerated files.
+      - name: BUILD files match the imports
+        run: |
+          uv run --frozen python -m tools.bazel_targets
+          if ! git diff --quiet -- '*BUILD.bazel'; then
+            git diff -- '*BUILD.bazel'
+            echo "::warning::BUILD files are stale: run uv run --frozen python -m tools.bazel_targets"
+          fi
+      # The disk cache main's last run left. Saved only from main, so a pull
+      # request reads the shared cache and never fills it with its own.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/bazel-disk
+            ~/.cache/bazel-repo
+          key: bazel-${{ github.sha }}
+          restore-keys: bazel-
+      - name: Wait for Postgres
+        run: |
+          for _ in $(seq 1 90); do
+            if docker exec pg pg_isready -h 127.0.0.1 -U ci >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Postgres never became ready"
+          docker logs pg 2>&1 | tail -50 || true
+          exit 1
+      # A pull request runs the tests its change can affect: every test
+      # whose inputs differ between the base and this revision.
+      - name: Affected tests
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/td" \
+            "https://github.com/bazel-contrib/target-determinator/releases/download/$TARGET_DETERMINATOR_VERSION/target-determinator.linux.amd64"
+          echo "$TARGET_DETERMINATOR_SHA256  $RUNNER_TEMP/td" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/td"
+          # Compare the graphs the code at each revision implies, not the
+          # committed BUILD files: nothing requires those to be fresh, so on
+          # main they lag behind the imports, and a stale graph misses edges.
+          # target-determinator runs this in its checkout of each revision.
+          cat > "$RUNNER_TEMP/bazel" <<EOF
+          #!/bin/sh
+          "$GITHUB_WORKSPACE/.venv/bin/python" -m tools.bazel_targets >/dev/null 2>&1 || true
+          exec bazel "\$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/bazel"
+          git checkout -- '*BUILD.bazel'
+          # Manual targets are left out, as `bazel test //...` leaves them out.
+          query='tests(//...) except attr(tags, manual, //...)'
+          if git cat-file -e "$BASE:MODULE.bazel" 2>/dev/null; then
+            "$RUNNER_TEMP/td" -bazel "$RUNNER_TEMP/bazel" -targets "$query" "$BASE" > affected.txt
+          else
+            # A base without Bazel has no graph to compare with: everything.
+            bazel query "$query" > affected.txt
+          fi
+          uv run --frozen python -m tools.bazel_targets
+          total=$(bazel query "$query" 2>/dev/null | wc -l)
+          {
+            echo "### Affected tests"
+            echo
+            echo "$(wc -l < affected.txt) of $total test targets can be affected by this change."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Test
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            if [ ! -s affected.txt ]; then
+              echo "No test can be affected."
+              exit 0
+            fi
+            set -o pipefail
+            bazel test --config=ci --target_pattern_file=affected.txt 2>&1 | tee bazel-test.log
+          else
+            set -o pipefail
+            bazel test --config=ci //... 2>&1 | tee bazel-test.log
+          fi
+      - name: Cache statistics
+        if: always()
+        run: |
+          {
+            echo "### Bazel"
+            echo
+            echo '```'
+            grep -E "^(INFO: Elapsed|INFO: [0-9]+ processes|Executed)" bazel-test.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: |
+            ~/.cache/bazel-disk
+            ~/.cache/bazel-repo
+          key: bazel-${{ github.sha }}

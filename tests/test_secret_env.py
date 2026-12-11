@@ -17,7 +17,7 @@ from core import secret_env
 from core.secret_env import SECRETS, SecretFileError, load_files, problems
 from tests.test_env_example import READ_ELSEWHERE, _read
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).absolute().parents[1]
 KEY = Fernet.generate_key().decode()
 
 

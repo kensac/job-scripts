@@ -1,0 +1,40 @@
+# Tests reach nothing but what they declare: a test with no network tag gets a
+# sandbox without a network. A test that needs the Postgres server says so
+# with `requires-network` and `requires-postgres` (tools/bazel_targets.py).
+build --sandbox_default_allow_network=false
+
+# Nothing here compiles C or C++, and every third-party package arrives as a
+# wheel. rules_python still asks for a C toolchain, so give it the empty one
+# rather than detecting whatever compiler the host happens to have.
+common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+
+# A runfiles tree per test target holds every file of every wheel it can
+# import, about 20,000 symlinks, and 449 targets made building them all the
+# whole of a cold run. Built only for a test that actually runs.
+build --nobuild_runfile_links
+
+test --test_output=errors
+test --test_summary=terse
+
+# The test database. TEST_DATABASE_URL names a server whose name ends in
+# _test or _ci; each test target creates and migrates a database of its own
+# on it (tests/database_bootstrap.py), so targets run in parallel without
+# emptying each other's tables. `--test_env=NAME` passes the caller's value
+# and makes it part of the cache key.
+test --test_env=TEST_DATABASE_URL
+test --test_env=TEST_POSTGRES_IMAGE
+
+# A cache shared by every checkout on this machine, so a second worktree does
+# not rebuild what the first one built.
+common --disk_cache=~/.cache/bazel-disk
+common --repository_cache=~/.cache/bazel-repo
+
+# CI (.github/workflows/bazel.yml). Every failing test is reported, not the
+# first; the disk cache is kept under the size one GitHub cache entry can
+# hold, so what main saves is what the next pull request restores.
+common:ci --keep_going
+common:ci --curses=no
+common:ci --experimental_disk_cache_gc_max_size=4G
+
+# Last, so a person's own flags win.
+try-import %workspace%/user.bazelrc

@@ -13,7 +13,7 @@ from api.mail import match as mail_match
 from tasks.mail import pointers as mail_pointers
 from tests.factories import f as f
 
-_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
+_SRC = pathlib.Path(__file__).absolute().parent.parent / "src"
 
 
 def _message(user_id: int, n: int) -> int:

@@ -305,3 +305,7 @@ Takeout/
 # A route directory named after the file it serves, which *.txt above
 # would otherwise hide.
 !web/app/.well-known/security.txt/
+
+# Bazel's output symlinks and a person's own flags
+/bazel-*
+/user.bazelrc

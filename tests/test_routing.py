@@ -310,7 +310,7 @@ def test_every_batched_call_site_goes_through_the_standard_caller():
     #
     # The runtime implements submit_or_collect; check handler modules only.
     KNOWN = {"verification/reverification.py"}
-    root = pathlib.Path(__file__).resolve().parent.parent / "src" / "tasks"
+    root = pathlib.Path(__file__).absolute().parent.parent / "src" / "tasks"
     assert root.is_dir(), root
     offenders = [
         path.relative_to(root).as_posix()

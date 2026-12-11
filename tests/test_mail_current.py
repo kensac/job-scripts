@@ -17,7 +17,7 @@ from api.mail.current import current_event, current_match
 from tests import mail_log
 from tests.factories import f as f
 
-_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
+_SRC = pathlib.Path(__file__).absolute().parent.parent / "src"
 _OWNER = _SRC / "api" / "mail" / "current.py"
 
 # Every column list a caller reads, as the copies spelled them.

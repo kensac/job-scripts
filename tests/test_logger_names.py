@@ -9,7 +9,7 @@ from __future__ import annotations
 import pathlib
 import re
 
-_ROOT = pathlib.Path(__file__).resolve().parent.parent
+_ROOT = pathlib.Path(__file__).absolute().parent.parent
 _TREES = (_ROOT / "src", _ROOT / "tools" / "evaluation")
 _LITERAL = re.compile(r"""getLogger\(\s*["']""")
 

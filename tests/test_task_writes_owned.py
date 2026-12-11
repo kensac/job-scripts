@@ -14,7 +14,7 @@ from __future__ import annotations
 import pathlib
 import re
 
-SRC = pathlib.Path(__file__).resolve().parents[1] / "src"
+SRC = pathlib.Path(__file__).absolute().parents[1] / "src"
 
 _UPDATE = re.compile(r"\bUPDATE\s+tasks\b", re.IGNORECASE)
 _INSERT = re.compile(r"\bINSERT\s+INTO\s+tasks\b", re.IGNORECASE)

@@ -1,0 +1,8 @@
+# Installed and built by npm, not by Bazel.
+extension/node_modules
+extension/.output
+extension/.wxt
+web/node_modules
+web/.next
+packages/api-client/node_modules
+.venv

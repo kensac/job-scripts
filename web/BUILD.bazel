@@ -1,0 +1,45 @@
+load("@npm_web//:defs.bzl", "npm_link_all_packages")
+load("@npm_web//web:vitest/package_json.bzl", vitest = "bin")
+
+package(default_visibility = ["//visibility:public"])
+
+# The web app's own source, for the Python tests that read it as text.
+filegroup(
+    name = "sources",
+    srcs = glob(
+        ["**/*"],
+        exclude = [
+            "node_modules/**",
+            ".next/**",
+            "BUILD.bazel",
+        ],
+    ),
+)
+
+exports_files([
+    "package.json",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+])
+
+npm_link_all_packages(name = "node_modules")
+
+# `npm test`. @jobtracker/api-client in node_modules is
+# //packages/api-client:pkg, so a change to the client reruns these.
+#
+# Manual: 45 of the 85 suites fail under Bazel, all on one error. Vite
+# resolves vitest.setup.ts through the runfiles symlink to its real path in
+# bazel-bin, outside the root it serves, and then cannot load it as
+# /@fs/... (measured 2026-12-08, vitest 5, sandboxed and local alike).
+# `resolve.preserveSymlinks` fixes that and breaks every package import
+# instead, since pnpm's node_modules is made of symlinks.
+vitest.vitest_test(
+    name = "test",
+    args = ["run"],
+    chdir = package_name(),
+    data = [
+        ":node_modules",
+        ":sources",
+    ],
+    tags = ["manual"],
+)

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from api.apply import profile
 
-TABLES = Path(__file__).resolve().parents[1] / "extension" / "adapters" / "tables"
+TABLES = Path(__file__).absolute().parents[1] / "extension" / "adapters" / "tables"
 
 
 def known_facts() -> set[str]:

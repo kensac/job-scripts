@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "merge-queue.yml"
+WORKFLOW = Path(__file__).absolute().parents[1] / ".github" / "workflows" / "merge-queue.yml"
 
 
 def _split() -> tuple[str, dict[str, str]]:

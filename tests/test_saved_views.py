@@ -245,7 +245,7 @@ def test_default_migration_refuses_ambiguous_existing_choices(client, user_heade
     original = _create(client, user_headers, "Original", is_default=True)
     candidate = _create(client, user_headers, "Candidate")
     migration_path = (
-        Path(__file__).resolve().parents[1]
+        Path(__file__).absolute().parents[1]
         / "alembic/versions/5a736c33a9cf_enforce_one_saved_view_default_per_page.py"
     )
     spec = importlib.util.spec_from_file_location("saved_view_default_migration", migration_path)

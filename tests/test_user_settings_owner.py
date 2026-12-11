@@ -15,7 +15,7 @@ from api import crypto, db, user_settings
 from api.board import eligibility
 from tests.factories import f as f
 
-_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
+_SRC = pathlib.Path(__file__).absolute().parent.parent / "src"
 _OWNER = _SRC / "api" / "user_settings.py"
 
 # Any statement that names the table: a read, a join, an insert, an update.
