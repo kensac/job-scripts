@@ -1,33 +1,33 @@
 {
   "batches": [
     {
-      "base": "e7c475e4b4f1add8b0d14684ed6e14303dc5ff85",
-      "branch": "merge-queue/batch-341",
+      "base": "0688cc008e498271b8e5f9afc4f9b37c4b3e6344",
+      "branch": "merge-queue/batch-342",
       "commits": {
-        "2357": "0688cc008e498271b8e5f9afc4f9b37c4b3e6344"
+        "2359": "89e5d270c9735d3ce8ce7cd014ee86f2df23a361"
       },
-      "created_at": "2026-12-11T08:09:45+00:00",
-      "head": "0688cc008e498271b8e5f9afc4f9b37c4b3e6344",
-      "id": 341,
+      "created_at": "2026-12-11T08:12:32+00:00",
+      "head": "89e5d270c9735d3ce8ce7cd014ee86f2df23a361",
+      "id": 342,
       "prs": [
-        2357
+        2359
       ],
       "why": "the only ready entry"
     }
   ],
-  "dashboard_digest": "7598873e10c7d9e6",
-  "dashboard_times_digest": "b849fc84a93ac98e",
-  "dashboard_written_at": "2026-12-11T08:09:45+00:00",
+  "dashboard_digest": "9aed721de6f278b4",
+  "dashboard_times_digest": "7d6f43ad9bb47683",
+  "dashboard_written_at": "2026-12-11T08:12:32+00:00",
   "entries": {
-    "2357": {
+    "2359": {
       "batch_limit": null,
-      "comment_id": 7614224338,
-      "enqueued_at": "2026-12-11T08:09:45+00:00",
-      "head": "0c5a3d8d638166ccaab23305acb3a1d0f30ff55f",
+      "comment_id": 7614283568,
+      "enqueued_at": "2026-12-11T08:12:32+00:00",
+      "head": "7b82f2861027b17d13bd4a28b75c17b78cf71722",
       "own_checks_superseded": true,
-      "pr": 2357,
+      "pr": 2359,
       "priority": 0,
-      "status_digest": "54903e22333f54d1"
+      "status_digest": "4db19525269f15d1"
     }
   },
   "history": [
@@ -748,6 +748,17 @@
       "queued_at": "2026-12-11T08:06:37+00:00",
       "tested_since": "2026-12-11T08:06:37+00:00",
       "title": "Move core.batch's entry points out of its initializer into core.batch.dispatch"
+    },
+    {
+      "at": "2026-12-11T08:12:32+00:00",
+      "author": "kensac",
+      "batch": 341,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2357,
+      "queued_at": "2026-12-11T08:09:45+00:00",
+      "tested_since": "2026-12-11T08:09:45+00:00",
+      "title": "Narrow what every test depends on: pytest.toml, and conftest guards that import nothing"
     }
   ],
   "landed": [
@@ -946,8 +957,12 @@
     {
       "head": "de90c38eb2a4ec865ce87407fd38809161a7d37c",
       "pr": 2358
+    },
+    {
+      "head": "0c5a3d8d638166ccaab23305acb3a1d0f30ff55f",
+      "pr": 2357
     }
   ],
-  "next_batch": 342,
+  "next_batch": 343,
   "version": 1
 }
