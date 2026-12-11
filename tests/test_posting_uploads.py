@@ -3,8 +3,9 @@ is frozen."""
 
 from __future__ import annotations
 
-from api import db, posting_path
+from api import db
 from api.board import person_state, visibility
+from api.posting_path import assembly as path_assembly
 from core import catalog
 from core.fetching.posting import JobPosting
 from tests.factories import f as f
@@ -78,6 +79,6 @@ def test_readers_take_ownership_from_posting_uploads_alone(f):
     assert job_id not in visibility.member_ids(stranger)
     assert person_state.touchable_job_ids(owner, [job_id]) == {job_id}
     assert person_state.touchable_job_ids(stranger, [job_id]) == set()
-    path = posting_path.for_user(job_id, owner)
+    path = path_assembly.for_user(job_id, owner)
     assert path is not None and path.consumers[-1].included
     assert job_id in {r["id"] for r in db.query(visibility.across_users("j.id"))}

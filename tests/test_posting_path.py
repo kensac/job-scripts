@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from api import db, posting_path
+from api import db
+from api.posting_path import assembly as path_assembly
 from core import catalog
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -42,7 +43,7 @@ def test_a_posting_on_a_board_shows_each_stage_it_passed(f, set_config):
         (board["id"], job_id),
     )
 
-    path = posting_path.for_admin(url)
+    path = path_assembly.for_admin(url)
 
     assert path is not None
     consumer = _consumer(path, "managed_board", "path-board")
@@ -70,7 +71,7 @@ def test_outside_the_criteria_names_the_criterion(f):
     job_id, url = f.make_ready_job(source=source)
     db.execute("UPDATE jobs SET date_posted = now() - interval '20 days' WHERE id = %s", (job_id,))
 
-    consumer = _consumer(posting_path.for_admin(url), "managed_board", "path-board-age")
+    consumer = _consumer(path_assembly.for_admin(url), "managed_board", "path-board-age")
 
     assert consumer.included is False
     assert consumer.summary == "Outside the criteria"
@@ -84,7 +85,7 @@ def test_a_volume_skip_says_why_verification_never_read_it(f):
     _gate([board["prompt_hash"]])
     _, url = f.make_ready_job(source=source, title="Registered Nurse", closed="", clearance="")
 
-    path = posting_path.for_admin(url)
+    path = path_assembly.for_admin(url)
     consumer = _consumer(path, "managed_board", "path-board-occ")
 
     assert _stages(consumer)["volume"].outcome == "skipped"
@@ -102,7 +103,7 @@ def test_an_enforced_title_gate_drop_is_a_skip(f):
     )
     _, url = f.make_ready_job(source=source, title="Senior Staff Engineer")
 
-    consumer = _consumer(posting_path.for_admin(url), "managed_board", "path-board-gate")
+    consumer = _consumer(path_assembly.for_admin(url), "managed_board", "path-board-gate")
 
     assert _stages(consumer)["title_gate"].outcome == "skipped"
     assert consumer.summary.startswith("Title gate internship_v1: dropped")
@@ -116,10 +117,10 @@ def test_a_title_screen_is_evaluated_now_and_writes_nothing(f, set_config):
     set_config("title_screens", {board["prompt_hash"]: "nontechnical_occupations_v1"})
 
     skipped = _stages(
-        _consumer(posting_path.for_admin(nurse), "managed_board", "path-board-screen")
+        _consumer(path_assembly.for_admin(nurse), "managed_board", "path-board-screen")
     )
     judged = _stages(
-        _consumer(posting_path.for_admin(engineer), "managed_board", "path-board-screen")
+        _consumer(path_assembly.for_admin(engineer), "managed_board", "path-board-screen")
     )
 
     assert skipped["review_gate"].outcome == "skipped"
@@ -127,7 +128,7 @@ def test_a_title_screen_is_evaluated_now_and_writes_nothing(f, set_config):
     assert skipped["review_gate"].detail == "clinical_care"
     assert judged["review_gate"].outcome == "passed"
     set_config("title_screens", {})
-    after = _stages(_consumer(posting_path.for_admin(nurse), "managed_board", "path-board-screen"))
+    after = _stages(_consumer(path_assembly.for_admin(nurse), "managed_board", "path-board-screen"))
     assert "review_gate" not in after
 
 
@@ -138,7 +139,7 @@ def test_a_near_copy_verdict_names_its_twin(f):
     db.execute("UPDATE jobs SET near_copy_key = 'k' WHERE id IN (%s, %s)", (twin_id, copy_id))
     db.execute("UPDATE ai_queries SET config_name = 'verify-near-copy' WHERE url = %s", (copy,))
 
-    path = posting_path.for_admin(copy)
+    path = path_assembly.for_admin(copy)
 
     closed = next(s for s in path.steps if s.check == "closed")
     assert closed.detail is not None
@@ -203,7 +204,7 @@ def test_the_catalog_step_reads_availability_not_the_feed_flag(f):
     catalog.reconcile_available()
 
     def catalog_failures(url):
-        path = posting_path.for_admin(url)
+        path = path_assembly.for_admin(url)
         assert path is not None
         return [s for s in path.steps if s.stage == "catalog" and s.outcome == "failed"]
 

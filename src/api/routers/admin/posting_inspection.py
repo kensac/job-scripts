@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import db, posting_path, sorting
+from api import db, sorting
 from api import params as params_
 from api.ai import verdicts
 from api.board import column_filters as column_filters_
@@ -25,6 +25,8 @@ from api.connections import (
     position_of,
 )
 from api.identity import AuthedUser
+from api.posting_path import assembly as path_assembly
+from api.posting_path.models import PostingPath
 from api.problem import refuse
 from api.routers.admin.query_ledger import QueryRecord, query_records
 from api.routers.admin.shared import DIAGNOSTICS, count_of, require_admin
@@ -589,15 +591,15 @@ def job_timeline(url: str, user: AuthedUser = Depends(require_admin)) -> Posting
 @router.get("/jobs/path")
 def job_path(
     url: str, board_user: int | None = None, user: AuthedUser = Depends(require_admin)
-) -> posting_path.PostingPath:
+) -> PostingPath:
     """Every published board's and every enabled filter's path for one posting,
     or, with `board_user`, that person's filters and personal board: the view
     they get, including why the posting is or is not on their board."""
     if board_user is not None:
         row = db.query_one("SELECT id FROM jobs WHERE url = %s", (url,))
-        path = posting_path.for_user(row["id"], board_user) if row else None
+        path = path_assembly.for_user(row["id"], board_user) if row else None
     else:
-        path = posting_path.for_admin(url)
+        path = path_assembly.for_admin(url)
     if path is None:
         raise refuse(404, "NOT_FOUND", "unknown job")
     return path

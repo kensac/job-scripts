@@ -461,8 +461,8 @@ the drawer goes back to having no answer for it.
 `api.posting_path.verdict_provenance` owns shared verdict origins and reads. `api.posting_path.catalog` owns catalog admission, stored text
 and verification stages. `api.posting_path.gates` owns current criteria, volume,
 title and verdict decisions. `api.posting_path.consumers` assembles managed board,
-filter and personal board paths from those stages; `api.posting_path` selects the
-posting and the consumer set. The verdict cache resets for each path request,
+filter and personal board paths from those stages; `api.posting_path.assembly`
+selects the posting and the consumer set. The verdict cache resets for each path request,
 and the personal path includes only the caller's filters and board. Keep
 recorded membership distinct from stages evaluated under today's rules.
 
