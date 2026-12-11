@@ -21,12 +21,13 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from api import budget, db, model_calls, model_choice, user_settings
+from api import db, model_calls, model_choice, user_settings
 from api.ai import live_calls
 from api.apply import writes as application_writes
 from api.apply.drafting import Draft, Writer, answer_text, draft_input, resume_text, writer
 from api.board import visibility
-from api.budget import load_config
+from api.budget import booking
+from api.budget.entitlements import load_config
 from api.config_keys.applications import (
     APPLICATION_DRAFTS_PER_CYCLE,
     APPLICATION_FORM_READS_PER_CYCLE,
@@ -214,7 +215,7 @@ async def _draft_live(
     Returns how many drafts were written."""
     done = 0
     for spec in specs:
-        with budget.record_parse_failures(user_id, config.key_source, PURPOSE, config.model):
+        with booking.record_parse_failures(user_id, config.key_source, PURPOSE, config.model):
             parsed, usage = await live_calls.parse(config, spec.instructions, spec.input, Draft)
         done += application_writes.record_result(
             task_id,

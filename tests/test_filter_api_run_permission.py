@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from api import budget, db
+from api import db
+from api.budget import entitlements
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -16,13 +17,15 @@ def test_a_flagged_task_goes_past_the_cap_for_one_run_only(monkeypatch, user_hea
     uid = user_id_for_subject("test-user")
 
     # A spent cap blocks the ordinary load and not the flagged one.
-    spent = budget.Entitlement(
+    spent = entitlements.Entitlement(
         owner_key=True, weekly_token_budget=100, spent_this_week=1_000, has_byo_key=False, groups=[]
     )
-    monkeypatch.setattr(budget, "get_entitlement", lambda authed: spent)
-    monkeypatch.setattr(budget, "resolve_ai_config", lambda user_id, ent: ("cfg", ent.key_source))
-    assert budget.load_config(uid)[0].key_source is None
-    lifted, _ = budget.load_config(uid, ignore_budget=True)
+    monkeypatch.setattr(entitlements, "get_entitlement", lambda authed: spent)
+    monkeypatch.setattr(
+        entitlements, "resolve_ai_config", lambda user_id, ent: ("cfg", ent.key_source)
+    )
+    assert entitlements.load_config(uid)[0].key_source is None
+    lifted, _ = entitlements.load_config(uid, ignore_budget=True)
     assert lifted.key_source == "owner" and lifted.weekly_token_budget is None
     assert spent.weekly_token_budget == 100
 

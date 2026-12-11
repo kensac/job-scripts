@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from api import budget, model_choice
+from api import model_choice
 from api.ai import live_calls
+from api.budget import entitlements
 from tests.application_support import _available_owner_key as _available_owner_key
 from tests.application_support import board_job_for
 from tests.client_support import client as client
@@ -32,7 +33,7 @@ class TestRefining:
         cfg = model_choice.AIConfig(
             provider="openai", api_key="k", key_source="owner", model="gpt-5-nano"
         )
-        monkeypatch.setattr(budget, "resolve_ai_config", lambda user_id, ent: cfg)
+        monkeypatch.setattr(entitlements, "resolve_ai_config", lambda user_id, ent: cfg)
         seen = {}
 
         async def fake_parse(cfg, instructions, input_text, model_cls):
@@ -79,9 +80,9 @@ class TestRefining:
         ).json()["key"]
 
         def no_key(user_id, ent):
-            raise budget.AIAccessError("NO_API_KEY", ent)
+            raise entitlements.AIAccessError("NO_API_KEY", ent)
 
-        monkeypatch.setattr(budget, "resolve_ai_config", no_key)
+        monkeypatch.setattr(entitlements, "resolve_ai_config", no_key)
         r = client.post(
             f"/v1/user/jobs/{job_id}/application/answers/{key}/refine",
             json={"instruction": "shorter"},

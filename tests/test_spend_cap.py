@@ -11,8 +11,9 @@ from decimal import Decimal
 
 import pytest
 
-from api import budget, db, model_choice
+from api import db, model_choice
 from api.ai import batch_results, live_calls, verdicts
+from api.budget import booking, cap, entitlements
 from api.model_calls import Payer
 from core.batch.specs import BatchResult, BatchSpec
 from core.fallback import MANAGED_BOARD_PURPOSE, custom_filter_shape
@@ -91,16 +92,16 @@ class TestTheCapAtTheSpend:
     def test_spending_up_to_the_cap_is_allowed_and_past_it_refuses(self, set_config):
         set_config("weekly_spend_cap_usd", 3)
         _spend("2.99")
-        budget.check_spend_cap()
+        cap.check_spend_cap()
         _spend("0.02")
-        with pytest.raises(budget.SpendCapReached):
-            budget.check_spend_cap()
+        with pytest.raises(cap.SpendCapReached):
+            cap.check_spend_cap()
 
     def test_the_refusal_names_the_numbers_and_the_way_out(self, set_config):
         set_config("weekly_spend_cap_usd", 1)
         _spend("1.50")
-        with pytest.raises(budget.SpendCapReached) as exc:
-            budget.check_spend_cap()
+        with pytest.raises(cap.SpendCapReached) as exc:
+            cap.check_spend_cap()
         assert "$1.50" in str(exc.value)
         assert "weekly_spend_cap_usd" in str(exc.value)
 
@@ -109,15 +110,15 @@ class TestTheCapAtTheSpend:
         budget is a separate, finer limit."""
         set_config("weekly_spend_cap_usd", 1)
         _spend("2", user_id=f.make_user(), key_source="owner")
-        with pytest.raises(budget.SpendCapReached):
-            budget.check_spend_cap()
+        with pytest.raises(cap.SpendCapReached):
+            cap.check_spend_cap()
 
     def test_a_persons_own_key_does_not_count(self, set_config, f):
         """Their bill, not the instance's: counting it would let one person's
         own spending stop everyone's work on the shared key."""
         set_config("weekly_spend_cap_usd", 1)
         _spend("9999", user_id=f.make_user(), key_source="byo")
-        budget.check_spend_cap()
+        cap.check_spend_cap()
 
     def test_last_weeks_spend_does_not_count(self, set_config):
         set_config("weekly_spend_cap_usd", 1)
@@ -127,18 +128,18 @@ class TestTheCapAtTheSpend:
             "VALUES (date_trunc('week', now(), 'UTC') - interval '1 hour', "
             "'fleet', 'server', true, 'comp', 'gpt-5-nano', 1, 1, 2, 0, 50)"
         )
-        budget.check_spend_cap()
+        cap.check_spend_cap()
 
     def test_a_zero_cap_disables_the_check(self, set_config):
         """How a deliberate backfill runs without editing code."""
         set_config("weekly_spend_cap_usd", 0)
         _spend("9999")
-        budget.check_spend_cap()
+        cap.check_spend_cap()
 
     def test_a_missing_row_caps_at_the_registered_twenty_dollars(self):
         """The seed never ran: the cap is the registered default, as before."""
         db.execute("DELETE FROM app_config WHERE key = 'weekly_spend_cap_usd'")
-        assert budget.spend_cap_status()["cap_usd"] == Decimal(20)
+        assert cap.spend_cap_status()["cap_usd"] == Decimal(20)
 
     def test_a_hand_stored_fractional_cap_is_refused(self, set_config):
         """The old read cast the stored JSON with Decimal(str(...)), so a hand
@@ -147,7 +148,7 @@ class TestTheCapAtTheSpend:
         new spend passes the check until the value is fixed."""
         set_config("weekly_spend_cap_usd", 12.5)
         with pytest.raises(ValueError):
-            budget.check_spend_cap()
+            cap.check_spend_cap()
 
 
 class TestTheCapCountsWhatIsAboutToBeSpent:
@@ -158,18 +159,18 @@ class TestTheCapCountsWhatIsAboutToBeSpent:
 
     def test_a_submission_that_would_cross_the_cap_is_refused(self, set_config):
         set_config("weekly_spend_cap_usd", 10)
-        with pytest.raises(budget.SpendCapReached, match="would add"):
-            budget.check_spend_cap(Decimal("11"))
+        with pytest.raises(cap.SpendCapReached, match="would add"):
+            cap.check_spend_cap(Decimal("11"))
 
     def test_a_submission_that_fits_is_allowed(self, set_config):
         set_config("weekly_spend_cap_usd", 10)
-        budget.check_spend_cap(Decimal("0.01"))
+        cap.check_spend_cap(Decimal("0.01"))
 
     def test_history_alone_still_refuses(self, set_config):
         set_config("weekly_spend_cap_usd", 1)
         _spend("2")
-        with pytest.raises(budget.SpendCapReached):
-            budget.check_spend_cap(Decimal("0.0001"))
+        with pytest.raises(cap.SpendCapReached):
+            cap.check_spend_cap(Decimal("0.0001"))
 
 
 class TestEveryPaidRequestMeetsTheCap:
@@ -193,7 +194,7 @@ class TestEveryPaidRequestMeetsTheCap:
             "INSERT INTO tasks (kind, payload, status) VALUES ('run_filter_batch_chunk', "
             "'{}'::jsonb, 'running') RETURNING id"
         )["id"]
-        with pytest.raises(budget.SpendCapReached):
+        with pytest.raises(cap.SpendCapReached):
             await batching.submit_or_collect(
                 task_id,
                 [BatchSpec("c-1", "instructions", "a posting")],
@@ -229,14 +230,14 @@ class TestEveryPaidRequestMeetsTheCap:
         cfg = model_choice.AIConfig(
             provider="openai", model="gpt-5-nano", api_key="k", key_source="owner"
         )
-        with pytest.raises(budget.SpendCapReached):
+        with pytest.raises(cap.SpendCapReached):
             await live_calls.parse(cfg, "instructions", "input", dict)
 
     def test_an_ai_route_answers_402_with_its_code(
         self, client, user_headers, set_config, monkeypatch
     ):
         owner = model_choice.AIConfig("openai", "k", "owner", "gpt-5-nano")
-        monkeypatch.setattr(budget, "resolve_ai_config", lambda *_args: owner)
+        monkeypatch.setattr(entitlements, "resolve_ai_config", lambda *_args: owner)
         set_config("weekly_spend_cap_usd", 1)
         _spend("2")
         r = client.post(
@@ -298,13 +299,13 @@ class TestTheCapIsVisibleBeforeItFires:
     def test_the_status_is_a_position_not_a_total(self, set_config):
         set_config("weekly_spend_cap_usd", 20)
         _spend("5")
-        st = budget.spend_cap_status()
+        st = cap.spend_cap_status()
         assert st["cap_usd"] == 20
         assert st["headroom_usd"] == 15
         assert st["used_fraction"] == Decimal("0.25")
 
     def test_it_says_what_it_cannot_see(self):
-        st = budget.spend_cap_status()
+        st = cap.spend_cap_status()
         assert "this application" in st["scope"]
         assert "own key" in st["excludes"]
         assert "did not make" in st["excludes"]
@@ -316,14 +317,14 @@ class TestTheCapIsVisibleBeforeItFires:
         where a number is expected renders as NaN rather than failing."""
         from fastapi.encoders import jsonable_encoder
 
-        encoded = jsonable_encoder(budget.spend_cap_status(Decimal("1.5")))
+        encoded = jsonable_encoder(cap.spend_cap_status(Decimal("1.5")))
         for field in ("spent_usd", "cap_usd", "headroom_usd", "used_fraction", "projected_usd"):
             assert isinstance(encoded[field], (int, float)), field
             assert not isinstance(encoded[field], bool), field
 
     def test_a_disabled_cap_says_so_rather_than_reporting_zero(self, set_config):
         set_config("weekly_spend_cap_usd", 0)
-        st = budget.spend_cap_status()
+        st = cap.spend_cap_status()
         assert st["enabled"] is False
         assert st["headroom_usd"] is None
         assert st["used_fraction"] is None
@@ -341,7 +342,7 @@ async def test_a_refused_live_check_records_no_verdict(set_config):
     set_config("weekly_spend_cap_usd", 1)
     _spend("2")
     cfg = model_choice.AIConfig("openai", "k", "owner", "gpt-5-nano")
-    with pytest.raises(budget.SpendCapReached):
+    with pytest.raises(cap.SpendCapReached):
         await verdicts.run_check(
             cfg,
             url="https://example.com/job",
@@ -350,7 +351,7 @@ async def test_a_refused_live_check_records_no_verdict(set_config):
             input_text="t",
             response_model=Answer,
             verdict_of=lambda answer: (not answer.keep, None),
-            booking=budget.Booking(Payer(), "owner", "filter"),
+            booking=booking.Booking(Payer(), "owner", "filter"),
             page_fetch_id=None,
         )
     assert db.query("SELECT 1 FROM ai_queries") == []

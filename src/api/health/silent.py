@@ -6,7 +6,8 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from api import budget, db, outbound_mail
+from api import db, outbound_mail
+from api.budget import entitlements
 from api.config_keys.health import HEALTH_ALERT_EMAIL_ENABLED, TASK_PROGRESS_STALL_MINUTES
 from api.fleet import WORKER_FRESH
 from api.health.evidence import _int_from
@@ -195,7 +196,7 @@ def _failing_task_kinds() -> list[dict[str, Any]]:
               AND COALESCE(error, '') NOT LIKE %(budget_exceeded)s
             GROUP BY kind HAVING COUNT(*) >= 3
             """,
-            {"budget_exceeded": budget.BUDGET_EXCEEDED + "%"},
+            {"budget_exceeded": entitlements.BUDGET_EXCEEDED + "%"},
         )
     ]
 

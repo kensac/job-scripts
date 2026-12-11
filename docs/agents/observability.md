@@ -235,8 +235,8 @@ transaction that writes the batch's calls; the batch poller releases one
 whose task is no longer live, and one past its vendor's completion window
 plus an hour stops counting. Two submissions racing between the check and
 the provider's acceptance can each pass; the window is one upload.
-`api.budget.check_spend_cap` sits at the same two chokepoints: before a batch
-is submitted, with that submission's projected cost, and before a live call
+`api.budget.cap.check_spend_cap` sits at the same two chokepoints: before a
+batch is submitted, with that submission's projected cost, and before a live call
 on the instance's key, read at most every 30 seconds per process so a live
 run does not sum the week once per posting. Collecting an accepted batch is
 never refused. A live run meeting the cap or the pause stops whole and

@@ -13,8 +13,9 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from api import budget, db, scoping
+from api import db, scoping
 from api import params as params_
+from api.budget import cap
 from api.budget.cap import SpendCap
 from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
 from api.identity import AuthedUser
@@ -142,7 +143,7 @@ def _spend(days: int) -> Spend:
         ),
         totals=totals,
         by_purpose=ledger.by_purpose,
-        spend_cap=SpendCap(**budget.spend_cap_status()),
+        spend_cap=SpendCap(**cap.spend_cap_status()),
         ledger=LedgerWithTotals(
             **ledger.model_dump(),
             spend_total_usd=ledger.totals.cost_usd,

@@ -10,7 +10,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import budget, db
+from api import db
+from api.budget import booking
 from api.managed_boards.admission import _BOARD_SQL, _KINDS_SQL, _TaskId
 from api.task_admission import TaskProgress
 from api.task_jobs import run_jobs
@@ -97,7 +98,7 @@ def record_tokens(
 ) -> None:
     if not usage.get("total_tokens"):
         return
-    budget.record_managed_board_tokens(board_id, "managed_board", model, usage, batched=batched)
+    booking.record_managed_board_tokens(board_id, "managed_board", model, usage, batched=batched)
 
 
 # Who belongs on the board after this run, as (job_id, sort_at). A reuse run

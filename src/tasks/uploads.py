@@ -6,9 +6,10 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import budget, db
+from api import db
 from api.ai import live_calls, verdicts
-from api.budget import load_config
+from api.budget import booking
+from api.budget.entitlements import load_config
 from core import catalog
 from core.answers import JobExtract
 from core.store import get_content
@@ -47,7 +48,7 @@ async def handle_extract_upload(payload: dict[str, Any]) -> None:
         catalog.set_extraction_status(job.id, "failed")
         raise RuntimeError("could not extract page content")
 
-    with budget.record_parse_failures(payload["user_id"], cfg.key_source, "extract", cfg.model):
+    with booking.record_parse_failures(payload["user_id"], cfg.key_source, "extract", cfg.model):
         parsed, usage = await live_calls.parse(
             cfg,
             (
@@ -59,7 +60,7 @@ async def handle_extract_upload(payload: dict[str, Any]) -> None:
             content[:60000],
             JobExtract,
         )
-    budget.record_tokens(
+    booking.record_tokens(
         payload["user_id"],
         cfg.key_source,
         "extract",

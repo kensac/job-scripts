@@ -23,7 +23,6 @@ from typing import Any
 
 from api import (
     ai_pause,
-    budget,
     db,
     filter_runs,
     hosts,
@@ -35,6 +34,7 @@ from api import (
     time_zone,
 )
 from api.ai import verdicts
+from api.budget import entitlements
 from api.config_keys.catalog import LISTINGS_SEEN_REFRESH_HOURS, SOURCE_TITLE_PATTERNS_ENABLED
 from api.config_keys.fetching import (
     INGEST_GIVE_UP_AFTER_FAILURES,
@@ -605,9 +605,9 @@ def schedule_filter_runs(cycle: str) -> None:
         SELECT DISTINCT u.id FROM users u
         JOIN user_source_set us ON us.user_id = u.id
         JOIN user_filters uf ON uf.user_id = u.id AND uf.enabled
-        WHERE {budget.entitled_sql("u")}
+        WHERE {entitlements.entitled_sql("u")}
         """,
-        budget.entitled_params(),
+        entitlements.entitled_params(),
     )
     for u in users:
         filter_runs.enqueue(

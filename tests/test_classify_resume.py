@@ -13,7 +13,8 @@ import datetime
 
 import pytest
 
-from api import budget, db
+from api import db
+from api.budget import cap
 from api.mail import store as mail_store
 from api.mail.store import ImportedMessage
 from core.batch.specs import BatchSpec
@@ -154,9 +155,9 @@ class TestTheSpendCapDoesNotStrandPaidWork:
         tid = _task([], batch_ids=["batch_paid_for"])
 
         def refuse(projected_usd=None):
-            raise budget.SpendCapReached("over")
+            raise cap.SpendCapReached("over")
 
-        monkeypatch.setattr(budget, "check_spend_cap", refuse)
+        monkeypatch.setattr(cap, "check_spend_cap", refuse)
 
         async def fake_collect(ids, hook):
             return []
@@ -171,9 +172,9 @@ class TestTheSpendCapDoesNotStrandPaidWork:
         tid = _task([])
 
         def refuse(projected_usd=None):
-            raise budget.SpendCapReached("over")
+            raise cap.SpendCapReached("over")
 
-        monkeypatch.setattr(budget, "check_spend_cap", refuse)
+        monkeypatch.setattr(cap, "check_spend_cap", refuse)
         monkeypatch.setattr(batching, "snapshot_specs", lambda _task_id, specs: specs)
-        with pytest.raises(budget.SpendCapReached):
+        with pytest.raises(cap.SpendCapReached):
             await runtime.run_batched(tid, mail_classify.ONGOING_TASK, [BatchSpec("m-1")])

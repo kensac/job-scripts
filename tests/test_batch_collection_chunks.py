@@ -18,8 +18,9 @@ from dataclasses import replace
 
 import pytest
 
-from api import budget, db
+from api import db
 from api.ai import batch_results
+from api.budget import booking
 from api.model_calls import Payer
 from core.answers import FilterDecision
 from core.batch.specs import BatchResult, structured_response_spec
@@ -64,7 +65,7 @@ class Ledger:
     def hooks(self) -> filter_execution.ExecutionHooks:
         def record_usage(usage, model, batched):
             self.calls.append((json.dumps(usage, sort_keys=True), model, batched))
-            budget.record_tokens(self.user_id, "owner", "filter", model, usage, batched=batched)
+            booking.record_tokens(self.user_id, "owner", "filter", model, usage, batched=batched)
 
         return filter_execution.ExecutionHooks(
             verdict_label="chunk-filter",

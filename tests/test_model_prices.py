@@ -10,8 +10,9 @@ from decimal import Decimal
 import pytest
 from pydantic import BaseModel
 
-from api import budget, crypto, db, model_choice
+from api import crypto, db, model_choice
 from api.ai import live_calls
+from api.budget import entitlements
 from api.routers.admin.model_prices import ModelPriceBody
 from core import pricing, routing
 from core.providers.spec import StructuredOutput
@@ -223,8 +224,8 @@ def test_routing_never_runs_a_task_on_a_model_it_knows_only_the_price_of():
 
 
 def test_budget_refusal_names_the_model():
-    entitlement = budget.Entitlement(
+    entitlement = entitlements.Entitlement(
         owner_key=False, weekly_token_budget=None, spent_this_week=0, has_byo_key=True, groups=[]
     )
-    refusal = budget.AIConfigUnavailable("NO_PRICE", entitlement, LOCAL)
+    refusal = entitlements.AIConfigUnavailable("NO_PRICE", entitlement, LOCAL)
     assert LOCAL in refusal.message

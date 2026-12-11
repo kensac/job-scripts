@@ -10,13 +10,14 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import apply, budget, db, model_calls, model_choice
+from api import apply, db, model_calls, model_choice
 from api.ai import access as ai_access
 from api.ai import live_calls
 from api.apply import drafting as drafts
 from api.apply import fill_answers, posting_context
 from api.auth import require_user
 from api.board.person_state import touchable_job_ids
+from api.budget import booking
 from api.config_keys.applications import (
     APPLICATION_AI_NEVER_FILLS,
     APPLICATION_SUGGEST_INSTRUCTIONS,
@@ -262,12 +263,12 @@ async def suggest(body: SuggestBody, user: AuthedUser = Depends(require_user)) -
     )
     cfg = _with_output_room(cfg, fields)
     try:
-        with budget.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):
+        with booking.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):
             parsed, usage = await live_calls.parse(cfg, rules, prompt, Suggestions)
     except model_calls.PaidParseError as exc:
         # Booked by record_parse_failures; the form keeps what it has.
         raise refuse(502, "NO_ANSWER", "the model returned no usable answer; try again") from exc
-    budget.record_tokens(user.id, cfg.key_source, drafts.PURPOSE, cfg.model, usage)
+    booking.record_tokens(user.id, cfg.key_source, drafts.PURPOSE, cfg.model, usage)
     if parsed is None:
         raise refuse(502, "NO_ANSWER", "the model returned no usable answer; try again")
     answers, raw = _match_suggested_answers(parsed, fields)

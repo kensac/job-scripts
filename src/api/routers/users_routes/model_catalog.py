@@ -7,8 +7,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import budget, model_choice, user_settings
+from api import model_choice, user_settings
 from api.auth import require_user
+from api.budget import entitlements
 from api.identity import AuthedUser
 from core import batch_capabilities, pricing, routing
 from core import providers as core_providers
@@ -170,7 +171,7 @@ def models(user: AuthedUser = Depends(require_user)):
     eligible. Listing the ineligible ones is the point: the page shows what
     exists and what would unlock it instead of a list that silently shrank.
     """
-    ent = budget.get_entitlement(user)
+    ent = entitlements.get_entitlement(user)
     creds = user_settings.credentials(user.id)
     providers = []
     owner_allowed: list = []
@@ -183,7 +184,7 @@ def models(user: AuthedUser = Depends(require_user)):
         # selectable everywhere else. owner_allowed_models already intersects
         # with the keys the server actually holds.
         if ent.owner_key:
-            owner_allowed = budget.owner_allowed_models(user.groups)
+            owner_allowed = entitlements.owner_allowed_models(user.groups)
         for provider in model_choice.MODEL_CATALOG:
             keyed = bool(routing.server_key(provider))
             models_list = []

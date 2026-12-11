@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from api import budget, db, model_choice
+from api import db, model_choice
+from api.budget import entitlements
 from api.config_keys.access import DEFAULT_WEEKLY_TOKEN_BUDGET
 from tasks.ingest import schedule_filter_runs
 from tests import factories as f
@@ -34,33 +35,33 @@ def ungrouped_headers(client) -> dict:
 
 
 def test_no_group_reaches_the_shared_key_under_the_default_cap():
-    assert budget.owner_budget([]) == (True, 1_000_000)
-    assert budget.by_default([])
+    assert entitlements.owner_budget([]) == (True, 1_000_000)
+    assert entitlements.by_default([])
 
 
 def test_a_group_without_a_budget_falls_to_the_default():
     write_config(DEFAULT, 250_000)
-    assert budget.owner_budget(["no-such-budget-group"]) == (True, 250_000)
-    assert budget.by_default(["no-such-budget-group"])
+    assert entitlements.owner_budget(["no-such-budget-group"]) == (True, 250_000)
+    assert entitlements.by_default(["no-such-budget-group"])
 
 
 def test_a_group_budget_replaces_the_default():
-    owner, cap = budget.owner_budget(["internal-testers"])
+    owner, cap = entitlements.owner_budget(["internal-testers"])
     assert owner and cap == 5_000_000
-    assert not budget.by_default(["internal-testers"])
+    assert not entitlements.by_default(["internal-testers"])
 
 
 def test_the_default_runs_the_capped_model_policy():
-    allowed = budget.owner_allowed_models([])
+    allowed = entitlements.owner_allowed_models([])
     assert allowed
     assert set(allowed) <= set(model_choice.owner_models(False))
 
 
 def test_zero_gives_no_shared_access():
     write_config(DEFAULT, 0)
-    assert budget.owner_budget([]) == (False, None)
-    assert budget.owner_allowed_models([]) == []
-    assert not budget.by_default([])
+    assert entitlements.owner_budget([]) == (False, None)
+    assert entitlements.owner_allowed_models([]) == []
+    assert not entitlements.by_default([])
 
 
 def test_a_new_account_can_run_ai_without_any_group(client, ungrouped_headers):
@@ -83,8 +84,8 @@ def test_the_admin_detail_says_the_cap_is_the_default(client, admin_headers, ung
 def test_a_missing_row_reads_the_registered_default():
     """The seed never ran: the read is the registered million, as before."""
     db.execute("DELETE FROM app_config WHERE key = %s", (DEFAULT,))
-    assert budget.owner_budget([]) == (True, 1_000_000)
-    assert budget.entitled_params() == {"default_weekly_token_budget": 1_000_000}
+    assert entitlements.owner_budget([]) == (True, 1_000_000)
+    assert entitlements.entitled_params() == {"default_weekly_token_budget": 1_000_000}
 
 
 def test_a_hand_stored_null_is_refused_rather_than_read_as_zero():
@@ -96,9 +97,9 @@ def test_a_hand_stored_null_is_refused_rather_than_read_as_zero():
         (DEFAULT,),
     )
     with pytest.raises(ValueError):
-        budget.owner_budget([])
+        entitlements.owner_budget([])
     with pytest.raises(ValueError):
-        budget.entitled_params()
+        entitlements.entitled_params()
 
 
 def test_a_negative_default_is_refused(client, admin_headers):

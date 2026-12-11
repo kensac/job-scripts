@@ -21,9 +21,10 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal, NamedTuple
 
-from api import budget, db, metrics, model_choice, prompt_screens, run_configs, task_jobs
+from api import db, metrics, model_choice, prompt_screens, run_configs, task_jobs
 from api.ai import verdicts
-from api.budget import Entitlement, load_config
+from api.budget import booking, entitlements
+from api.budget.entitlements import Entitlement, load_config
 from api.config_keys.boards import VERIFY_NEAR_COPY_REUSE
 from api.config_keys.fleet import FILTER_BATCH_CHUNK_SIZE, FILTER_CHUNK_SIZE
 from api.model_calls import Payer
@@ -96,7 +97,7 @@ def _personal_hooks(
         key_source=key_source,
         payer=Payer(user_id=user_id),
         purpose="filter",
-        record_usage=lambda usage, model, batched: budget.record_tokens(
+        record_usage=lambda usage, model, batched: booking.record_tokens(
             user_id,
             "owner" if batched else key_source,
             "filter",
@@ -109,7 +110,7 @@ def _personal_hooks(
             and key_source == "owner"
             and ent is not None
             and ent.weekly_token_budget is not None
-            and budget.spent_this_week(user_id) >= ent.weekly_token_budget
+            and entitlements.spent_this_week(user_id) >= ent.weekly_token_budget
         ),
         cancelled=lambda: cancelled(task_id) or bool(parent_id and parent_cancelled(parent_id)),
         progress=progress,

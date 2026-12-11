@@ -9,9 +9,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 
-from api import budget, db, identity, model_calls, scoping, sorting, user_settings
+from api import db, identity, model_calls, scoping, sorting, user_settings
 from api.accounts import deletion, oidc, reset_password, sessions
 from api.board import populations
+from api.budget import entitlements
 from api.config_keys.access import GROUPS_FOLLOW_IDENTITY_PROVIDER
 from api.connections import MAX_FIRST, PageInfo, SortKey, SortStack, decode_cursor, page_of
 from api.identity import AuthedUser
@@ -303,7 +304,7 @@ def user_detail(user_id: int, user: AuthedUser = Depends(require_admin)) -> User
     if not profile:
         raise refuse(404, "NOT_FOUND", "unknown user")
     member_groups = profile.groups
-    owner_key, weekly_cap = budget.owner_budget(member_groups)
+    owner_key, weekly_cap = entitlements.owner_budget(member_groups)
     uploads = db.query_one_as(
         UploadCounts,
         "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'failed') AS failed "
@@ -324,14 +325,14 @@ def user_detail(user_id: int, user: AuthedUser = Depends(require_admin)) -> User
             owner_key=owner_key,
             # None means uncapped, which is a real answer and not a missing one.
             weekly_token_budget=weekly_cap,
-            spent_this_week=budget.spent_this_week(user_id) if owner_key else 0,
+            spent_this_week=entitlements.spent_this_week(user_id) if owner_key else 0,
             granted_by=db.query_as(
                 GroupGrant,
                 "SELECT group_name, weekly_token_budget FROM group_budgets "
                 "WHERE group_name = ANY(%s) ORDER BY group_name",
                 (member_groups,),
             ),
-            by_default=budget.by_default(member_groups),
+            by_default=entitlements.by_default(member_groups),
         ),
         spend_by_day=[SpendDay(**r) for r in model_calls.user_spend_by_day(user_id)],
         spend_by_purpose=[SpendPurpose(**r) for r in model_calls.user_spend_by_purpose(user_id)],

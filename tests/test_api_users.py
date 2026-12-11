@@ -1,4 +1,4 @@
-from api import budget
+from api.budget import entitlements
 from api.routers.users_routes.model_catalog import _catalog, _provider_params
 from core import providers
 from tests.client_support import client as client
@@ -17,7 +17,7 @@ def test_every_modelled_provider_is_offerable_on_the_owner_key(client, user_head
                     seen.append(m.name)
         return sorted(seen)
 
-    monkeypatch.setattr(budget, "owner_allowed_models", fake_allowed)
+    monkeypatch.setattr(entitlements, "owner_allowed_models", fake_allowed)
     body = client.get("/v1/models", headers=user_headers).json()
     offered = {p["provider"] for p in body["providers"]}
     assert {"openai", "anthropic", "xai", "deepseek", "gemini"} <= offered

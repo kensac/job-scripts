@@ -11,22 +11,13 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from api import (
-    ai_pause,
-    budget,
-    db,
-    live_events,
-    metrics,
-    prompt_screens,
-    schema,
-    telemetry,
-    versioning,
-)
+from api import ai_pause, db, live_events, metrics, prompt_screens, schema, telemetry, versioning
 from api.accounts import users as accounts_users
 from api.ai import access as ai_access
 from api.analytics import assembly as source_analytics
 from api.auth import require_user
 from api.board import visibility
+from api.budget import cap
 from api.models import Ok
 from api.problem import (
     PUBLIC_REFUSALS,
@@ -167,8 +158,8 @@ async def _ai_paused(_request: Request, _exc: ai_pause.AIPaused) -> JSONResponse
     )
 
 
-@app.exception_handler(budget.SpendCapReached)
-async def _spend_capped(_request: Request, _exc: budget.SpendCapReached) -> JSONResponse:
+@app.exception_handler(cap.SpendCapReached)
+async def _spend_capped(_request: Request, _exc: cap.SpendCapReached) -> JSONResponse:
     """The same for the weekly spend cap: a route that reaches a model on the
     instance's key past `require_config` still answers its refusal."""
     return JSONResponse(

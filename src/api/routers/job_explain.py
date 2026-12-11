@@ -10,11 +10,12 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import budget, clearance_check, db, model_calls
+from api import clearance_check, db, model_calls
 from api.ai import access as ai_access
 from api.ai import verdicts
 from api.auth import require_user
 from api.board.access import require_visible_job
+from api.budget import booking
 from api.identity import AuthedUser
 from api.problem import AI_REFUSALS, refuse
 from api.reports import request_recheck
@@ -158,7 +159,7 @@ async def explain_check(
         input_text=fresh.text[:LIVE_CHECK_INPUT_CHARS],
         response_model=plan.response_model,
         verdict_of=plan.verdict_of,
-        booking=budget.Booking(model_calls.Payer(user_id=user.id), cfg.key_source, "explain"),
+        booking=booking.Booking(model_calls.Payer(user_id=user.id), cfg.key_source, "explain"),
         page_fetch_id=fresh.fetch_id,
         company=job["company"],
         job_title=job["title"],

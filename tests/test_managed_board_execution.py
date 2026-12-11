@@ -5,7 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import budget, db, managed_boards, run_configs
+from api import db, managed_boards, run_configs
+from api.budget import entitlements
 from core import pricing
 from core.filters import compute_filter_hash
 from core.store import add_ai_result
@@ -72,7 +73,8 @@ def test_a_board_on_an_anthropic_model_is_admitted_with_the_transport_effort(
     batch transport's own default, medium, is snapshotted."""
     allow_managed_board_runs(monkeypatch)
     monkeypatch.setattr(
-        "api.budget.owner_allowed_models", lambda groups: ["gpt-6-luna", "claude-haiku-5-5"]
+        "api.budget.entitlements.owner_allowed_models",
+        lambda groups: ["gpt-6-luna", "claude-haiku-5-5"],
     )
     board, _job_id, _url = bootstrapped_board_and_job(client, admin_headers, f)
     patched = client.patch(
@@ -98,7 +100,7 @@ def test_sponsor_budget_reserves_across_managed_boards(client, admin_headers, f,
     assert first.status_code == 200
 
     monkeypatch.setattr(
-        budget, "owner_budget", lambda groups: (True, first.json()["reserved_tokens"])
+        entitlements, "owner_budget", lambda groups: (True, first.json()["reserved_tokens"])
     )
     listed = client.get("/v1/admin/managed-boards", headers=admin_headers).json()["boards"]
     (second_board,) = [b for b in listed if b["slug"] == "any-field"]
@@ -351,7 +353,7 @@ async def test_sponsor_filter_reuse_projects_only_exact_machine_results_without_
         model="gpt-5.5",
     )
     monkeypatch.setattr(
-        budget,
+        entitlements,
         "load_config",
         lambda user_id, ignore_budget=False: (None, SimpleNamespace(model="gpt-5.6-luna")),
     )

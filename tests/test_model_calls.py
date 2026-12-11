@@ -3,8 +3,9 @@
 import pathlib
 from decimal import ROUND_HALF_UP, Decimal
 
-from api import budget, db, model_calls
+from api import db, model_calls
 from api.ai import batch_results
+from api.budget import booking
 from api.model_calls import FLEET, Payer
 from core import pricing
 from core.batch.specs import BatchResult
@@ -129,8 +130,8 @@ def test_live_calls_are_recorded_and_batched_bookings_are_not(f):
         "cache_write_tokens": None,
         "reasoning_tokens": 10,
     }
-    budget.record_tokens(user, "byo", "explain", MODEL, usage)
-    budget.record_tokens(user, "owner", "filter", MODEL, usage, batched=True)
+    booking.record_tokens(user, "byo", "explain", MODEL, usage)
+    booking.record_tokens(user, "owner", "filter", MODEL, usage, batched=True)
     calls = _calls()
     assert [(c["purpose"], c["key_source"], c["provider_batch_id"]) for c in calls] == [
         ("explain", "byo", None)

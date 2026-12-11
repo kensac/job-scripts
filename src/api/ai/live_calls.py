@@ -17,7 +17,8 @@ lazy from anthropic import AsyncAnthropic
 lazy from anthropic.lib._parse._transform import transform_schema
 lazy from openai import AsyncOpenAI
 
-from api import ai_pause, budget, metrics, model_fallback
+from api import ai_pause, metrics, model_fallback
+from api.budget import cap
 from api.model_calls import PaidParseError, usage_counts
 from api.model_choice import AIConfig
 from api.ssrf import safe_async_client
@@ -65,7 +66,7 @@ async def parse[T: BaseModel](
     ai_pause.check()
     pricing.require_price(cfg.model)
     if cfg.key_source != "byo":
-        budget.check_spend_cap(live=True)
+        cap.check_spend_cap(live=True)
     start = time.monotonic()
     try:
         result = await _parse(cfg, instructions, input_text, response_model, timeout)

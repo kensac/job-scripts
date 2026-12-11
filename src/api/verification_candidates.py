@@ -1,16 +1,17 @@
 """Shared, cheap admission boundary for new-posting verification."""
 
-from api import ai_pause, budget, db, prompt_screens, user_settings
+from api import ai_pause, db, prompt_screens, user_settings
 from api.board import criteria
+from api.budget import entitlements
 from api.config_keys.boards import VERIFICATION_VOLUME_GATE
 from api.config_keys.catalog import VERIFICATION_REACHABILITY_GATE_ENABLED
 from core import screening
 from core.store import AI_ELIGIBLE_JOB, ON_A_BOARD
 from core.volume_gate import VolumeGate
 
-# A person who may run AI work (api.budget.entitled_sql). Formatted over a
-# `users` row; binds api.budget.entitled_params.
-ENTITLED = budget.entitled_sql("{user}")
+# A person who may run AI work (api.budget.entitlements.entitled_sql). Formatted over a
+# `users` row; binds api.budget.entitlements.entitled_params.
+ENTITLED = entitlements.entitled_sql("{user}")
 
 # A board's title gate, and the screen title_screens names for the target's
 # prompt: a posting either skips is never judged for that target.
@@ -209,5 +210,5 @@ def params() -> dict[str, object]:
         "title_screens": db.jsonb(prompt_screens.title()),
         **screening.PARAMS,
         **ai_pause.params(),
-        **budget.entitled_params(),
+        **entitlements.entitled_params(),
     }

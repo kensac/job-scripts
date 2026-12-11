@@ -14,8 +14,9 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
-from api import budget, db, events, queue, task_admission
+from api import db, events, queue, task_admission
 from api.ai import batch_results
+from api.budget import booking
 from core.shapes import APPLICATION_TASK
 
 logger = logging.getLogger(__name__)
@@ -139,7 +140,7 @@ def apply_result(
     This nested transaction participates in that same database connection.
     """
     with db.transaction():
-        budget.record_tokens(user_id, key_source, PURPOSE, model, usage, batched=batched)
+        booking.record_tokens(user_id, key_source, PURPOSE, model, usage, batched=batched)
         if answer is None:
             return "failed"
         if not request or "answer_id" not in request or "revision" not in request:

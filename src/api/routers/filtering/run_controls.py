@@ -7,8 +7,9 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import budget, db, filter_runs, task_admission
+from api import db, filter_runs, task_admission
 from api.auth import require_user
+from api.budget import entitlements
 from api.config import group_access_allowed
 from api.config_keys.boards import FILTER_REJUDGE_ON_CHANGE_GROUPS, FILTER_RUN_GROUPS
 from api.identity import AuthedUser, administers
@@ -16,7 +17,7 @@ from api.problem import refuse
 
 router = APIRouter()
 
-_BLOCKED = budget.AccessReason | Literal["DEFERRED"]
+_BLOCKED = entitlements.AccessReason | Literal["DEFERRED"]
 
 
 class RunQueued(BaseModel):
@@ -74,10 +75,10 @@ def _blocked_message(user: AuthedUser, blocked: _BLOCKED) -> str:
         return DEFERRED_MESSAGE
     # The refusal itself, when it still stands, carries what the reason
     # alone cannot: the model a NO_PRICE refusal is about.
-    failure = budget.access_failure(user)
+    failure = entitlements.access_failure(user)
     if failure is not None and failure.reason == blocked:
         return failure.message
-    return budget.access_message(blocked, budget.get_entitlement(user))
+    return entitlements.access_message(blocked, entitlements.get_entitlement(user))
 
 
 def _in_flight_filter_task(
@@ -115,7 +116,9 @@ def _refuse_second_run(running: task_admission.InFlight | None) -> None:
 def _enqueue_filter_run(
     user: AuthedUser, filter_id: int | None, *, defer_conflict: bool = False
 ) -> tuple[int | None, _BLOCKED | None]:
-    decision = filter_runs.admission(user.id, filter_id, access_failure=budget.access_failure(user))
+    decision = filter_runs.admission(
+        user.id, filter_id, access_failure=entitlements.access_failure(user)
+    )
     if decision.access_failure:
         return None, decision.access_failure.reason
     result = (

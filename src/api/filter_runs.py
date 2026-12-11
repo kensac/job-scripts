@@ -14,7 +14,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from api import budget, db, events
+from api import db, events
+from api.budget import entitlements
 from api.task_admission import ACTIVE_STATUSES, InFlight
 
 AdmissionPolicy = Literal["interactive", "scheduled"]
@@ -57,7 +58,7 @@ def conflict(user_id: int, filter_id: int | None, *, policy: AdmissionPolicy) ->
 class RunAdmission:
     task_id: int | None
     conflict: InFlight | None = None
-    access_failure: budget.AIAccessError | None = None
+    access_failure: entitlements.AIAccessError | None = None
 
     def decision(self) -> RunDecision:
         if self.access_failure:
@@ -76,7 +77,7 @@ class RunAdmission:
 
 
 def admission(
-    user_id: int, filter_id: int | None, *, access_failure: budget.AIAccessError | None
+    user_id: int, filter_id: int | None, *, access_failure: entitlements.AIAccessError | None
 ) -> RunAdmission:
     if access_failure:
         return RunAdmission(None, access_failure=access_failure)

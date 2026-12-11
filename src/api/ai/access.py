@@ -1,6 +1,7 @@
 """The gate a route passes before it makes a model call for a person."""
 
-from api import ai_pause, budget
+from api import ai_pause
+from api.budget import cap, entitlements
 from api.identity import AuthedUser
 from api.model_choice import AIConfig
 from api.problem import refuse
@@ -21,12 +22,12 @@ def require_config(user: AuthedUser) -> AIConfig:
     if ai_pause.paused():
         raise refuse(503, "AI_PAUSED", PAUSED_MESSAGE)
     try:
-        cfg = budget.resolve_ai_config(user.id, budget.get_entitlement(user))
-    except budget.AIAccessError as exc:
+        cfg = entitlements.resolve_ai_config(user.id, entitlements.get_entitlement(user))
+    except entitlements.AIAccessError as exc:
         raise refuse(402, exc.reason, exc.message) from exc
     if cfg.key_source != "byo":
         try:
-            budget.check_spend_cap(live=True)
-        except budget.SpendCapReached as exc:
+            cap.check_spend_cap(live=True)
+        except cap.SpendCapReached as exc:
             raise refuse(402, SPEND_CAP_REACHED, CAP_MESSAGE) from exc
     return cfg

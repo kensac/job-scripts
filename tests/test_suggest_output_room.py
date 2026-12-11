@@ -91,7 +91,9 @@ def test_a_cut_reply_is_booked_and_refused(client, user_headers, monkeypatch):
         )
 
     monkeypatch.setattr(live_calls, "parse", cut)
-    monkeypatch.setattr("api.budget.resolve_ai_config", lambda uid, ent: owner_config())
+    monkeypatch.setattr(
+        "api.budget.entitlements.resolve_ai_config", lambda uid, ent: owner_config()
+    )
     res = client.post(
         "/v1/user/apply/suggest",
         json={"fields": [{"key": "a", "label": "Tell us about yourself", "kind": "long"}]},
