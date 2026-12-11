@@ -5,7 +5,7 @@ import os
 from alembic import context
 from sqlalchemy import create_engine
 
-from api.orm import Base
+from api.orm.tables import Base
 
 
 def _url() -> str:

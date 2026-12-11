@@ -9,7 +9,8 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 
 from api import db
-from api.orm import Base, UserJob, UserJobWorkingSet
+from api.orm.base import Base
+from api.orm.board import UserJob, UserJobWorkingSet
 from tasks.board import materialize_passing
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
