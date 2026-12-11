@@ -20,7 +20,7 @@ import requests
 
 from api.oauth import grants
 from api.oauth.provider import NeedsReconnect
-from core.mail.importer import ImportedMessage
+from core.mail.importer.message import ImportedMessage
 from core.mail.importer.text import clean_text, html_to_text, parse_sent_at
 
 logger = logging.getLogger(__name__)

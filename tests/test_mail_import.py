@@ -17,8 +17,10 @@ from pathlib import Path
 import pytest
 
 from api.mail import gmail
-from core.mail.importer import ImportedMessage, read_archive, read_mbox, read_olm
-from core.mail.importer.olm import _olm_entries, _olm_parse
+from core.mail.importer.archive import read_archive
+from core.mail.importer.mbox import read_mbox
+from core.mail.importer.message import ImportedMessage
+from core.mail.importer.olm import _olm_entries, _olm_parse, read_olm
 
 MBOX = """From bounce@x Mon Sep  1 10:00:00 2026
 From: Careers <no-reply@greenhouse.io>

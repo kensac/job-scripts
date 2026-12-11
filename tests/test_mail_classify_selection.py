@@ -7,7 +7,7 @@ import pytest
 from api import db
 from api.mail import store as mail_store
 from api.worker import AwaitingBatch
-from core.mail.importer import ImportedMessage
+from core.mail.importer.message import ImportedMessage
 from core.routing import resolve
 from tasks.mail.classification import handler as mail_classify
 from tests import mail_log

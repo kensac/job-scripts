@@ -1,32 +1,12 @@
 """Stream Gmail mbox and Outlook .olm archives into one message shape.
 
 The measured Takeout mbox was 4.24 GB and each .olm was about 4.4 GB. The
-readers yield messages without indexing or loading an entire archive."""
+readers yield messages without indexing or loading an entire archive.
 
-from __future__ import annotations
+`message` is the shape every reader yields (`ImportedMessage`). `mbox`,
+`olm` and `rfc822` read one format each, `archive` picks the reader by file
+extension, and `text` cleans headers and bodies for all of them.
 
-from collections.abc import Iterator
-from pathlib import Path
-
-from core.mail.importer.mbox import read_mbox
-from core.mail.importer.message import ImportedMessage
-from core.mail.importer.olm import read_olm
-from core.mail.importer.rfc822 import read_rfc822
-
-__all__ = [
-    "ImportedMessage",
-    "read_archive",
-    "read_mbox",
-    "read_olm",
-    "read_rfc822",
-]
-
-
-def read_archive(path: Path | str) -> Iterator[ImportedMessage]:
-    """Dispatch on extension so callers never branch on format themselves."""
-    name = str(path).lower()
-    if name.endswith(".olm"):
-        return read_olm(path)
-    if name.endswith((".mbox", ".mbx", ".zip")):
-        return read_mbox(path)
-    raise ValueError(f"unsupported archive: {path}")
+This initializer imports nothing, so loading one member does not load the
+others (docs/agents/layers.md, "Package initializers").
+"""

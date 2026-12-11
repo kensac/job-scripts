@@ -16,7 +16,7 @@ from api.mail import archive_import
 from api.mail import store as mail_store
 from api.oauth import grants
 from api.oauth.provider import GOOGLE, NeedsReconnect, ProviderError
-from core.mail.importer import ImportedMessage
+from core.mail.importer.message import ImportedMessage
 from tasks.mail import sync as mail_sync
 from tests import mail_log
 from tests.config_support import write_config

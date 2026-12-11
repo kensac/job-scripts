@@ -29,7 +29,7 @@ from api.mail import store as mail_store
 from api.oauth import grants
 from api.oauth.provider import GOOGLE
 from api.queue import enqueue
-from core.mail.importer import ImportedMessage
+from core.mail.importer.message import ImportedMessage
 from tasks.runtime import set_progress
 
 logger = logging.getLogger(__name__)

@@ -13,7 +13,7 @@ import pytest
 from api import crypto, db
 from api.mail import imap, imap_accounts
 from api.mail import store as mail_store
-from core.mail.importer import ImportedMessage
+from core.mail.importer.message import ImportedMessage
 from tasks.mail import imap_sync
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
