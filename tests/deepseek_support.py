@@ -1,11 +1,12 @@
 """A stand-in for the OpenAI-compatible client, for tests of the JSON-object
-parse path (api.ai._parse_json_object) that DeepSeek is served through."""
+parse path (api.ai.live_calls._parse_json_object) that DeepSeek is served through."""
 
 from __future__ import annotations
 
 from pydantic import BaseModel
 
-from api import ai, model_choice
+from api import model_choice
+from api.ai import live_calls
 from core import providers
 
 FLASH = "deepseek-v4-flash"
@@ -53,7 +54,7 @@ async def parse_json_object(fake: FakeCompletions, instructions="Extract the fie
     deepseek-v4-flash on an owner key with `params`."""
     declared = providers.model(FLASH)
     assert declared is not None
-    return await ai._parse_json_object(
+    return await live_calls._parse_json_object(
         FakeClient(fake),
         model_choice.AIConfig(
             provider="deepseek", api_key="k", key_source="owner", model=FLASH, params=params

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from api import db, model_choice
+from api.ai import live_calls
 from core.fetching import forms
 from tasks import application as drafts
 from tests.application_support import GREENHOUSE, board_job_for, use_owner_config
@@ -149,7 +150,7 @@ class TestDrafting:
                 "total_tokens": 2,
             }
 
-        monkeypatch.setattr(drafts.ai, "parse", fake_parse)
+        monkeypatch.setattr(live_calls, "parse", fake_parse)
         r = client.post(f"/v1/user/jobs/{job_id}/application/draft", json={}, headers=user_headers)
         task = db.query_one("SELECT id, payload FROM tasks WHERE id = %s", (r.json()["task_id"],))
         await drafts.handle_application_draft(task["id"], task["payload"])

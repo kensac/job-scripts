@@ -6,8 +6,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import ai, budget, db
-from api.ai import verdicts
+from api import budget, db
+from api.ai import live_calls, verdicts
 from api.budget import load_config
 from core import catalog
 from core.answers import JobExtract
@@ -48,7 +48,7 @@ async def handle_extract_upload(payload: dict[str, Any]) -> None:
         raise RuntimeError("could not extract page content")
 
     with budget.record_parse_failures(payload["user_id"], cfg.key_source, "extract", cfg.model):
-        parsed, usage = await ai.parse(
+        parsed, usage = await live_calls.parse(
             cfg,
             (
                 "Extract job posting metadata from the page content. "

@@ -25,7 +25,8 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
-from api import ai, ai_pause, budget, db, fetching, hosts, metrics, model_calls, telemetry
+from api import ai_pause, budget, db, fetching, hosts, metrics, model_calls, telemetry
+from api.ai import live_calls
 from api.config_keys.fetching import (
     FETCH_ENGINE,
     FETCH_GIVE_UP_AFTER_FAILURES,
@@ -90,7 +91,7 @@ async def run_check[T: BaseModel](
         instructions=instructions,
         page_fetch_id=page_fetch_id,
         context=context,
-        # ai.parse already emits transport metrics for a live call.
+        # live_calls.parse already emits transport metrics for a live call.
         record_call_metrics=False,
     )
 
@@ -102,7 +103,7 @@ async def run_check[T: BaseModel](
 
     start = time.monotonic()
     try:
-        parsed, usage = await ai.parse(cfg, instructions, input_text, response_model)
+        parsed, usage = await live_calls.parse(cfg, instructions, input_text, response_model)
     except ai_pause.AIPaused, budget.SpendCapReached:
         # Refused before any request: nothing was asked, so there is no
         # verdict to record, failed or otherwise.
@@ -157,7 +158,7 @@ _ZERO_USAGE = dict.fromkeys(
 class Verdict:
     """The shared result shape. A missing decision is a failed attempt.
 
-    Live calls already emit provider metrics inside ai.parse; batch callers
+    Live calls already emit provider metrics inside live_calls.parse; batch callers
     emit them here. Both paths keep consumed tokens on failed attempts.
     """
 

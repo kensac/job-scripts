@@ -1,4 +1,5 @@
-from api import ai, db
+from api import db
+from api.ai import live_calls
 from api.apply import fill_answers
 from tests.apply_support import owner_config
 from tests.client_support import client as client
@@ -114,7 +115,7 @@ def test_refinement_uses_saved_feedback_and_bills_a_superseded_result(
             "total_tokens": 2,
         }
 
-    monkeypatch.setattr(ai, "parse", parse)
+    monkeypatch.setattr(live_calls, "parse", parse)
     monkeypatch.setattr(
         "api.budget.resolve_ai_config",
         lambda uid, ent: owner_config(),

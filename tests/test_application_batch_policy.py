@@ -1,6 +1,7 @@
 import pytest
 
 from api import db, model_choice
+from api.ai import live_calls
 from api.apply import writes as application_writes
 from api.board import visibility
 from core.batch import dispatch
@@ -108,7 +109,7 @@ async def test_personal_key_live_behavior_is_preserved(f, monkeypatch, scheduled
     async def no_batch(*args, **kwargs):
         raise AssertionError("personal credentials reached shared batch transport")
 
-    monkeypatch.setattr(application.ai, "parse", parse)
+    monkeypatch.setattr(live_calls, "parse", parse)
     monkeypatch.setattr(application, "run_batched", no_batch)
     handler = (
         application.handle_application_sweep if scheduled else application.handle_application_draft

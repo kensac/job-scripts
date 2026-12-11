@@ -5,8 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import ai, budget, model_choice
+from api import budget, model_choice
 from api.ai import access as ai_access
+from api.ai import live_calls
 from api.auth import require_user
 from api.identity import AuthedUser
 from api.models import ImprovePromptRequest
@@ -37,7 +38,7 @@ async def improve_prompt(
     if cfg.key_source == "owner":
         cfg.model = IMPROVE_MODEL if IMPROVE_MODEL in model_choice.OWNER_KEY_MODELS else cfg.model
     with budget.record_parse_failures(user.id, cfg.key_source, "improve_prompt", cfg.model):
-        parsed, usage = await ai.parse(
+        parsed, usage = await live_calls.parse(
             cfg,
             (
                 "You rewrite rough job-filter prompts into the structure this system's "

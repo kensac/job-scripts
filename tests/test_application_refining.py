@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from api import ai, budget, model_choice
+from api import budget, model_choice
+from api.ai import live_calls
 from tests.application_support import _available_owner_key as _available_owner_key
 from tests.application_support import board_job_for
 from tests.client_support import client as client
@@ -42,7 +43,7 @@ class TestRefining:
                 "total_tokens": 7,
             }
 
-        monkeypatch.setattr(ai, "parse", fake_parse)
+        monkeypatch.setattr(live_calls, "parse", fake_parse)
         r = client.post(
             f"/v1/user/jobs/{job_id}/application/answers/{key}/refine",
             json={"instruction": "make it shorter"},

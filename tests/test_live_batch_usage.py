@@ -2,7 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import ai, budget, db, model_choice
+from api import budget, db, model_choice
+from api.ai import live_calls
 from core import pricing
 from core.query_instructions import hydrate
 from tasks import application
@@ -52,7 +53,7 @@ def _answer_live(monkeypatch, outcome: str, success: str) -> str | None:
             "reasoning_tokens": 30,
         }
 
-    monkeypatch.setattr(ai, "parse", parsed_live)
+    monkeypatch.setattr(live_calls, "parse", parsed_live)
     return text
 
 

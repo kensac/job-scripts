@@ -6,8 +6,10 @@ from __future__ import annotations
 import datetime
 
 import pytest
+from pydantic import BaseModel
 
-from api import ai, ai_pause, db, model_choice, worker
+from api import ai_pause, db, model_choice, worker
+from api.ai import live_calls
 from tasks.runtime import batching
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -35,12 +37,12 @@ async def test_a_live_call_is_refused_before_the_provider(set_config, monkeypatc
     async def provider(*_args, **_kwargs):
         raise AssertionError("the provider was called while AI is paused")
 
-    monkeypatch.setattr(ai, "_parse", provider)
+    monkeypatch.setattr(live_calls, "_parse", provider)
     cfg = model_choice.AIConfig(
         provider="openai", api_key="k", key_source="server", model="gpt-6-luna"
     )
     with pytest.raises(ai_pause.AIPaused):
-        await ai.parse(cfg, "instructions", "input", ai.BaseModel)
+        await live_calls.parse(cfg, "instructions", "input", BaseModel)
 
 
 @pytest.mark.asyncio

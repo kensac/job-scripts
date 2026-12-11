@@ -2,7 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import ai, budget, db, model_choice
+from api import budget, db, model_choice
+from api.ai import live_calls
 from api.apply import writes as application_writes
 from api.routers import application_answers as routes
 from core.batch.specs import BatchSpec
@@ -184,7 +185,7 @@ async def test_refinement_preserves_concurrent_edit_and_cached_usage(f, monkeypa
             "cached_tokens": 400,
         }
 
-    monkeypatch.setattr(ai, "parse", parsed)
+    monkeypatch.setattr(live_calls, "parse", parsed)
     with pytest.raises(HTTPException) as caught:
         await routes.refine_answer(jid, "why", routes.RefineBody(instruction="Be concise"), user)
     assert caught.value.status_code == 409
@@ -246,7 +247,7 @@ async def test_sweep_cannot_supersede_pending_refinement(f, monkeypatch):
         assert application_writes.reserve_task(sweep, uid, [{"job_id": jid, "key": "why"}]) == {}
         return application.Draft(answer="Requested refinement"), {}
 
-    monkeypatch.setattr(ai, "parse", parsed)
+    monkeypatch.setattr(live_calls, "parse", parsed)
     row = await routes.refine_answer(
         jid, "why", routes.RefineBody(instruction="Write an answer"), SimpleNamespace(id=uid)
     )

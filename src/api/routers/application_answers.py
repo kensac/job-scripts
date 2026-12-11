@@ -10,8 +10,9 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import ai, budget, db, task_admission
+from api import budget, db, task_admission
 from api.ai import access as ai_access
+from api.ai import live_calls
 from api.apply import drafting as drafts
 from api.apply import writes as application_writes
 from api.auth import require_user
@@ -321,7 +322,7 @@ async def refine_answer(
     if held is None:
         raise refuse(404, "NOT_FOUND", "unknown question")
     with budget.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):
-        parsed, usage = await ai.parse(
+        parsed, usage = await live_calls.parse(
             cfg,
             w.instructions,
             drafts.draft_input(

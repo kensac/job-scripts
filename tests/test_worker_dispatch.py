@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from api import ai, db, fetching, source_selection, worker
+from api import db, fetching, source_selection, worker
+from api.ai import live_calls
 from api.config_keys.fleet import TASK_MAX_ATTEMPTS
 from core import page_fetches
 from core.fetching.ats import resolvers
@@ -98,7 +99,7 @@ async def test_chunked_run_all_filters_lifecycle(set_config, monkeypatch, user_h
         usage = {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
         return response_model(should_filter=should_filter), usage
 
-    monkeypatch.setattr(ai, "parse", fake_parse)
+    monkeypatch.setattr(live_calls, "parse", fake_parse)
 
     user_id = user_id_for_subject("test-user")
     db.execute("INSERT INTO user_sources (user_id, source) VALUES (%s, 'internships')", (user_id,))

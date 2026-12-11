@@ -240,7 +240,7 @@ USD per million tokens, $0 allowed), appended per change so a call is priced
 at the row in force when it ran. `core.pricing.rates_for` reads it after the
 datasheets, through `OWNER_PRICE_SQL`, the statement an SQL caller joins to
 bind the same row into `cost_sql`. A model with neither price is refused
-before any request: `api.ai.parse` raises `UnpricedModel`, and
+before any request: `api.ai.live_calls.parse` raises `UnpricedModel`, and
 `budget.resolve_ai_config` refuses with `NO_PRICE`, naming the model and where
 its price is set, so a person's settings and every route gate say so. Prices
 are keyed by model name, the only key the ledger carries, so one name is one

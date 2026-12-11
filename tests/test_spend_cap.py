@@ -11,8 +11,8 @@ from decimal import Decimal
 
 import pytest
 
-from api import ai, budget, db, model_choice
-from api.ai import batch_results, verdicts
+from api import budget, db, model_choice
+from api.ai import batch_results, live_calls, verdicts
 from api.model_calls import Payer
 from core.batch.specs import BatchResult, BatchSpec
 from core.fallback import MANAGED_BOARD_PURPOSE, custom_filter_shape
@@ -230,7 +230,7 @@ class TestEveryPaidRequestMeetsTheCap:
             provider="openai", model="gpt-5-nano", api_key="k", key_source="owner"
         )
         with pytest.raises(budget.SpendCapReached):
-            await ai.parse(cfg, "instructions", "input", dict)
+            await live_calls.parse(cfg, "instructions", "input", dict)
 
     def test_an_ai_route_answers_402_with_its_code(
         self, client, user_headers, set_config, monkeypatch

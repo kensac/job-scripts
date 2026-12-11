@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import pytest
 
-from api import ai, db, model_choice
+from api import db, model_choice
 from api.ai import access as ai_access
-from api.ai import verdicts
+from api.ai import live_calls, verdicts
 from core import verdict_reads
 from core.store import Page
 from tests.client_support import client as client
@@ -72,7 +72,7 @@ def caller_model(monkeypatch):
             parsed = response_model(answers=[])
         return parsed, {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
 
-    monkeypatch.setattr(ai, "parse", parse)
+    monkeypatch.setattr(live_calls, "parse", parse)
     return prompts
 
 

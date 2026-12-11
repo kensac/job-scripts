@@ -8,8 +8,8 @@ from decimal import Decimal
 
 import pytest
 
-from api import ai, db, model_calls, model_choice
-from api.ai import verdicts
+from api import db, model_calls, model_choice
+from api.ai import live_calls, verdicts
 from api.model_calls import Payer
 from core import pricing
 from core.checks import JobClosedResponse
@@ -45,7 +45,7 @@ def test_an_admin_recheck_is_one_call_and_spend_counts_it_once(
         return JobClosedResponse(is_closed=False, reason="open"), USAGE
 
     monkeypatch.setattr(verdicts, "refresh_page", fresh)
-    monkeypatch.setattr(ai, "parse", parse)
+    monkeypatch.setattr(live_calls, "parse", parse)
 
     if paid_error:
         with pytest.raises(model_calls.PaidParseError):
@@ -78,7 +78,7 @@ async def test_a_live_filter_check_is_one_call(f, monkeypatch):
     async def parse(cfg, instructions, input_text, response_model):
         return response_model(should_filter=False), USAGE
 
-    monkeypatch.setattr(ai, "parse", parse)
+    monkeypatch.setattr(live_calls, "parse", parse)
     usage_hook = []
     hooks = filter_execution.ExecutionHooks(
         verdict_label="once",
