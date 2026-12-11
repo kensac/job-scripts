@@ -8,8 +8,9 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import apply, db
+from api import db
 from api.apply import submissions
+from api.apply.rules import normalize
 from api.auth import require_user
 from api.identity import AuthedUser
 from api.problem import SIZE_REFUSALS, refuse
@@ -112,7 +113,7 @@ def report(user: AuthedUser = Depends(require_user)) -> ApplyReport:
     for entry in entries:
         rung = entry.get("rung") or ""
         by_rung[rung or "blank"] = by_rung.get(rung or "blank", 0) + 1
-        norm = apply.normalize(entry.get("label") or "")
+        norm = normalize(entry.get("label") or "")
         was_changed = submissions.changed(entry, names)
         if not rung:
             blank[norm] = blank.get(norm, 0) + 1

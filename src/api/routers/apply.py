@@ -11,15 +11,12 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import (
-    applications,
-    apply,
-    db,
-    events,
-    job_imports,
-    ssrf,
-)
+from api import applications, db, events, job_imports, ssrf
 from api.apply import fill_answers, submissions
+from api.apply.fields import Field_, ResolvedField
+from api.apply.profile import load_profile
+from api.apply.resolver import resolve
+from api.apply.rules import normalize, posting_specific
 from api.auth import require_user
 from api.board.person_state import touchable_job_ids, write_board_row
 from api.identity import AuthedUser
@@ -91,7 +88,7 @@ class ResolveBody(BaseModel):
     # reader started before in-page routing moved to the form), for a form
     # url that does not name its posting.
     opened_from: str | None = Field(default=None, max_length=2000)
-    fields: list[apply.Field_] = Field(max_length=300)
+    fields: list[Field_] = Field(max_length=300)
     # Which page of a multi-page form this is; the ledger keeps one fill per
     # page so a Workday application is several rows on one url.
     step: int = Field(default=0, ge=0, le=50)
@@ -106,7 +103,7 @@ def _upsert_open_fill(
     user_id: int,
     body: ResolveBody,
     job_id: int | None,
-    fields: list[apply.ResolvedField],
+    fields: list[ResolvedField],
 ) -> tuple[int, bool]:
     """Attach resolved fields to an open fill when requested, or open a new ledger row."""
     with db.transaction():
@@ -168,9 +165,9 @@ def resolve_form(body: ResolveBody, user: AuthedUser = Depends(require_user)) ->
         (candidates, user.id, candidates),
     )
     job_id = job["id"] if job else None
-    fields = apply.resolve(user.id, job_id, body.fields)
+    fields = resolve(user.id, job_id, body.fields)
     fill_id, reused_fill = _upsert_open_fill(user.id, body, job_id, fields)
-    profile = apply.load_profile(user.id)
+    profile = load_profile(user.id)
     resume = default_resume(user.id, profile)
     record_apply_event(
         "apply_form_resolved",
@@ -222,7 +219,7 @@ def _record_submitted_fields(
             and final
             and entry["kind"] != "file"
             and entry["label"]
-            and not apply.posting_specific(entry["label"])
+            and not posting_specific(entry["label"])
         ):
             db.execute(
                 """
@@ -234,7 +231,7 @@ def _record_submitted_fields(
                 (
                     user_id,
                     entry["label"],
-                    apply.normalize(entry["label"]),
+                    normalize(entry["label"]),
                     entry["kind"],
                     final,
                 ),
@@ -243,7 +240,7 @@ def _record_submitted_fields(
             db.execute(
                 "UPDATE application_answer_bank SET times_used = times_used + 1, "
                 "last_used_at = now() WHERE user_id = %s AND label_norm = %s",
-                (user_id, apply.normalize(entry["label"])),
+                (user_id, normalize(entry["label"])),
             )
     return fields
 

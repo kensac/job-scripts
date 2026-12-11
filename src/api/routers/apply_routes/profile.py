@@ -5,7 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from api import applications, apply, db, user_settings
+from api import applications, db, user_settings
+from api.apply.profile import Profile, load_profile
 from api.auth import require_user
 from api.identity import AuthedUser
 from api.models import Ok
@@ -26,11 +27,11 @@ _BANK_COLS = "id, label, kind, value, times_used, last_used_at, updated_at"
 
 
 @router.get("/user/profile")
-def get_profile(user: AuthedUser = Depends(require_user)) -> apply.Profile:
-    return apply.load_profile(user.id)
+def get_profile(user: AuthedUser = Depends(require_user)) -> Profile:
+    return load_profile(user.id)
 
 
-class ProfilePut(apply.Profile):
+class ProfilePut(Profile):
     """Replace the whole profile; omitted fields return to their defaults."""
 
     # Stored profiles stay tolerant of older keys. Writes cannot silently drop
@@ -39,7 +40,7 @@ class ProfilePut(apply.Profile):
 
 
 @router.put("/user/profile")
-def put_profile(body: ProfilePut, user: AuthedUser = Depends(require_user)) -> apply.Profile:
+def put_profile(body: ProfilePut, user: AuthedUser = Depends(require_user)) -> Profile:
     """The whole profile, replaced. A resume id that is not the person's is
     dropped rather than refused, so a deleted resume does not wedge the
     profile."""
@@ -52,7 +53,7 @@ def put_profile(body: ProfilePut, user: AuthedUser = Depends(require_user)) -> a
     return body
 
 
-def default_resume(user_id: int, profile: apply.Profile) -> ResumeFile | None:
+def default_resume(user_id: int, profile: Profile) -> ResumeFile | None:
     """The person's default resume, the one a fill attaches."""
     if not profile.default_resume_id:
         return None
@@ -98,7 +99,7 @@ def apply_context(
     )
     # Only the facts that are set. A blank fact fills nothing, so listing it
     # would be a row that says the profile has something it does not.
-    profile = apply.load_profile(user.id)
+    profile = load_profile(user.id)
     facts = {
         key: value
         for key, value in profile.model_dump(exclude={"default_resume_id", "notes"}).items()

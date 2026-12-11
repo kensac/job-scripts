@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import apply
+from api.apply.fields import ResolvedField
 from core.derivations.compensation import CompPeriod
 from core.verdict_reads import Openness
 
@@ -166,7 +166,7 @@ class ResolvedForm(BaseModel):
 
     fill_id: int
     job_id: int | None
-    fields: list[apply.ResolvedField]
+    fields: list[ResolvedField]
     resume: ResumeFile | None
     profile: dict[str, Any]
 

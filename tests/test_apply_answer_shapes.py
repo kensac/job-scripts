@@ -5,8 +5,11 @@ from __future__ import annotations
 
 import pytest
 
-from api import apply, db
+from api import db
 from api.apply import places
+from api.apply.fields import Field_
+from api.apply.resolver import resolve
+from api.apply.rules import rule_for
 from tests.apply_support import ada_profile
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -25,7 +28,7 @@ from tests.job_board_support import insert_job
     ],
 )
 def test_a_follow_up_to_another_answer_takes_no_profile_fact(label):
-    assert apply.rule_for(label) is None
+    assert rule_for(label) is None
 
 
 @pytest.mark.parametrize(
@@ -36,7 +39,7 @@ def test_a_follow_up_to_another_answer_takes_no_profile_fact(label):
     ],
 )
 def test_a_condition_on_the_person_is_still_a_question_about_them(label, fact):
-    assert apply.rule_for(label) == fact
+    assert rule_for(label) == fact
 
 
 @pytest.mark.parametrize(
@@ -51,12 +54,12 @@ def test_a_condition_on_the_person_is_still_a_question_about_them(label, fact):
     ],
 )
 def test_a_choice_among_the_postings_places_is_the_posting_location(label):
-    assert apply.rule_for(label) == "posting_location"
+    assert rule_for(label) == "posting_location"
 
 
 @pytest.mark.parametrize("label", ["Location", "What is your location?", "Current location"])
 def test_where_the_person_is_is_not_the_posting_location(label):
-    assert apply.rule_for(label) == "location"
+    assert rule_for(label) == "location"
 
 
 # The posting places these tests use, as classify_locations stores them.
@@ -81,9 +84,7 @@ def _resolve(client, user_headers, locations, fields):
             "VALUES (%s, %s, %s, %s, '[]', 'test') ON CONFLICT (text) DO NOTHING",
             (text, country, region, city),
         )
-    resolved = apply.resolve(
-        user_id_for_subject("test-user"), job_id, [apply.Field_(**f) for f in fields]
-    )
+    resolved = resolve(user_id_for_subject("test-user"), job_id, [Field_(**f) for f in fields])
     return {r.key: (r.rung, r.value) for r in resolved}
 
 

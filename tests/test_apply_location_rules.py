@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from api import apply
+from api.apply.profile import Profile, profile_value
+from api.apply.rules import rule_for
 from api.routers.apply_routes import suggestions
 
 REMOTE = (
@@ -14,21 +15,21 @@ REMOTE = (
 
 
 def test_a_remote_work_question_is_not_the_location_question():
-    assert apply.rule_for(REMOTE) == "remote_work"
+    assert rule_for(REMOTE) == "remote_work"
     # No profile fact answers it, so the rules leave it for the model.
-    assert apply.profile_value(apply.Profile(city="Jersey City"), "remote_work") == ""
+    assert profile_value(Profile(city="Jersey City"), "remote_work") == ""
 
 
 def test_other_place_mentions_resolve_to_what_they_ask():
     assert (
-        apply.rule_for(
+        rule_for(
             "The posting states this role's location and working model. Are you willing and "
             "able to work under that model?"
         )
         == "willing_onsite"
     )
     assert (
-        apply.rule_for(
+        rule_for(
             "Based on your current impression, how would you rate Plaid's position in AI "
             "compared to other tech companies?"
         )
@@ -41,7 +42,7 @@ def test_other_place_mentions_resolve_to_what_they_ask():
     ["Location", "Current location", "Where are you currently located?", "What is your location?"],
 )
 def test_where_the_person_is_stays_the_location_question(label):
-    assert apply.rule_for(label) == "location"
+    assert rule_for(label) == "location"
 
 
 def test_the_never_fill_list_skips_only_fields_that_are_the_listed_fact(set_config):

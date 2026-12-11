@@ -4,7 +4,8 @@ more specific profile value beats a vaguer banked one (extension sweep,
 
 from __future__ import annotations
 
-from api import apply, db
+from api import db
+from api.apply.rules import normalize, posting_specific
 from tests.apply_support import ada_profile
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -15,7 +16,7 @@ def _bank(uid: int, label: str, value: str) -> None:
     db.execute(
         "INSERT INTO application_answer_bank (user_id, label, label_norm, kind, value) "
         "VALUES (%s, %s, %s, 'text', %s)",
-        (uid, label, apply.normalize(label), value),
+        (uid, label, normalize(label), value),
     )
 
 
@@ -68,7 +69,7 @@ def test_a_more_specific_profile_value_beats_a_vaguer_banked_one(client, user_he
 
 
 def test_posting_specific_labels():
-    assert apply.posting_specific("What is your salary expectation?")
-    assert apply.posting_specific("Please select your preferred working location")
-    assert not apply.posting_specific("Where do you plan on working from for payroll tax purposes")
-    assert not apply.posting_specific("How did you hear about us?")
+    assert posting_specific("What is your salary expectation?")
+    assert posting_specific("Please select your preferred working location")
+    assert not posting_specific("Where do you plan on working from for payroll tax purposes")
+    assert not posting_specific("How did you hear about us?")

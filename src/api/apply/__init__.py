@@ -1,26 +1,14 @@
-"""Application form resolution vocabulary and public entry points."""
+"""Assisted application: resolving a form's fields to a person's answers.
 
-from api.apply.fields import ApplicationOptions, Field_, ResolvedField
-from api.apply.options import pick_option, pick_options
-from api.apply.profile import DECLINE, Education, Experience, Profile, load_profile, profile_value
-from api.apply.resolver import resolve
-from api.apply.rules import YESNO_FACTS, normalize, posting_specific, rule_for
+Form resolution is `fields` (the fields the extension reads), `rules`
+(which profile fact a label asks for), `profile` (a person's facts),
+`options` and `places` (which option an answer picks) and `resolver`, which
+resolves a form against the answer bank, the profile and the drafts. The
+drafts are `drafting`, `background`, `posting_context`, `writes` and
+`fill_answers`; a submit is matched to its fill by `submissions`; `policy`,
+`tables` and `report_storage` hold what the extension is allowed, reads and
+uploads.
 
-__all__ = [
-    "DECLINE",
-    "YESNO_FACTS",
-    "ApplicationOptions",
-    "Education",
-    "Experience",
-    "Field_",
-    "Profile",
-    "ResolvedField",
-    "load_profile",
-    "normalize",
-    "pick_option",
-    "pick_options",
-    "posting_specific",
-    "profile_value",
-    "resolve",
-    "rule_for",
-]
+This initializer imports nothing, so loading one member does not load the
+others (docs/agents/layers.md, "Package initializers").
+"""

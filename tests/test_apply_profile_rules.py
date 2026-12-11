@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from api import apply, db
+from api import db
+from api.apply.options import pick_option, pick_options
+from api.apply.profile import DECLINE, Profile, profile_value
+from api.apply.rules import normalize, rule_for
 from tests.apply_support import ada_profile
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
@@ -12,69 +15,63 @@ from tests.resume_support import seed_text_resume
 
 
 def test_form_label_phrasings_map_to_profile_fields():
-    assert apply.normalize("Phone Number *") == "phone number"
-    assert apply.rule_for("Legal Name") == "full_name"
-    assert apply.rule_for("First name") == "first_name"
+    assert normalize("Phone Number *") == "phone number"
+    assert rule_for("Legal Name") == "full_name"
+    assert rule_for("First name") == "first_name"
     for label in ("Preferred First & Last Name", "First and last name", "First name / Last name"):
-        assert apply.rule_for(label) == "full_name"
-    assert apply.rule_for("Preferred Last Name") == "last_name"
-    assert apply.rule_for("Preferred Name (if applicable)") == "preferred_name"
-    assert apply.rule_for(
-        "Are you authorized to work in the country where the job is located?"
-    ) == ("work_authorized")
-    assert apply.rule_for("Will you now or in the future require sponsorship?") == (
-        "needs_sponsorship"
+        assert rule_for(label) == "full_name"
+    assert rule_for("Preferred Last Name") == "last_name"
+    assert rule_for("Preferred Name (if applicable)") == "preferred_name"
+    assert rule_for("Are you authorized to work in the country where the job is located?") == (
+        "work_authorized"
     )
-    assert apply.rule_for("Where did you go to University?") == "school"
-    assert apply.rule_for("Why are you interested in Rogo?") is None
+    assert rule_for("Will you now or in the future require sponsorship?") == ("needs_sponsorship")
+    assert rule_for("Where did you go to University?") == "school"
+    assert rule_for("Why are you interested in Rogo?") is None
     # Phrasings from the 40-form survey.
-    assert apply.rule_for("Contact Number") == "phone"
-    assert apply.rule_for("Phone Extension") is None
-    assert apply.rule_for("Ext.") is None
-    assert apply.rule_for("Links") == "website"
-    assert apply.rule_for("Where have you most recently worked?") == "current_company"
-    assert apply.rule_for("Previous Company") == "previous_company"
-    assert apply.rule_for("Earliest month you'd be able to join") == "start_date"
-    assert apply.rule_for("How did you hear about us?") == "referral_source"
-    assert apply.rule_for("How did you discover us?") == "referral_source"
-    assert apply.rule_for("What is your current visa status?") == "visa_status"
-    assert apply.rule_for("Are you open to relocation?") == "willing_to_relocate"
-    assert apply.rule_for("Are you able to work from our SF office 5 days a week?") == (
-        "willing_onsite"
-    )
-    assert apply.rule_for("Are you willing to work on-site in Maryland?") == "willing_onsite"
-    assert apply.pick_option("no", ["Yes", "No"]) == "No"
-    assert apply.pick_option("yes", ["Yes, I am authorized", "No, I am not"]) == (
-        "Yes, I am authorized"
-    )
-    assert apply.pick_option(apply.DECLINE, ["Male", "Female", "I prefer not to say"]) == (
+    assert rule_for("Contact Number") == "phone"
+    assert rule_for("Phone Extension") is None
+    assert rule_for("Ext.") is None
+    assert rule_for("Links") == "website"
+    assert rule_for("Where have you most recently worked?") == "current_company"
+    assert rule_for("Previous Company") == "previous_company"
+    assert rule_for("Earliest month you'd be able to join") == "start_date"
+    assert rule_for("How did you hear about us?") == "referral_source"
+    assert rule_for("How did you discover us?") == "referral_source"
+    assert rule_for("What is your current visa status?") == "visa_status"
+    assert rule_for("Are you open to relocation?") == "willing_to_relocate"
+    assert rule_for("Are you able to work from our SF office 5 days a week?") == ("willing_onsite")
+    assert rule_for("Are you willing to work on-site in Maryland?") == "willing_onsite"
+    assert pick_option("no", ["Yes", "No"]) == "No"
+    assert pick_option("yes", ["Yes, I am authorized", "No, I am not"]) == ("Yes, I am authorized")
+    assert pick_option(DECLINE, ["Male", "Female", "I prefer not to say"]) == (
         "I prefer not to say"
     )
-    assert apply.pick_option("Asian", ["Asian (Not Hispanic or Latino)", "White"]) == (
+    assert pick_option("Asian", ["Asian (Not Hispanic or Latino)", "White"]) == (
         "Asian (Not Hispanic or Latino)"
     )
-    assert apply.pick_option("Purple", ["Yes", "No"]) is None
+    assert pick_option("Purple", ["Yes", "No"]) is None
     # Alternatives in order; whole words, so Asian never lands on Caucasian.
-    assert apply.pick_option("South Asian | Asian", ["Asian", "White"]) == "Asian"
-    assert apply.pick_option("South Asian | Asian", ["Caucasian", "South Asian"]) == "South Asian"
-    assert apply.pick_option("Asian", ["Caucasian", "Black"]) is None
+    assert pick_option("South Asian | Asian", ["Asian", "White"]) == "Asian"
+    assert pick_option("South Asian | Asian", ["Caucasian", "South Asian"]) == "South Asian"
+    assert pick_option("Asian", ["Caucasian", "Black"]) is None
     # A model's empty "[]" names nothing; it once ticked the only box.
-    assert apply.pick_option("[]", ["Still Student?"]) is None
+    assert pick_option("[]", ["Still Student?"]) is None
     # A multi-choice answer keeps every item that lands and drops the rest.
     stack = ["Python", "Go", "Typescript", "React"]
-    assert apply.pick_options("Python | typescript | React | C++", stack) == (
+    assert pick_options("Python | typescript | React | C++", stack) == (
         "Python | Typescript | React"
     )
-    assert apply.pick_options(
-        "New York, NY | San Francisco, CA", ["New York, NY", "Austin, TX"]
-    ) == ("New York, NY")
-    assert apply.pick_options("C++ | []", stack) is None
+    assert pick_options("New York, NY | San Francisco, CA", ["New York, NY", "Austin, TX"]) == (
+        "New York, NY"
+    )
+    assert pick_options("C++ | []", stack) is None
     # No, phrased as a negation.
-    assert apply.pick_option(
-        "no", ["I am a protected veteran", "I am not a protected veteran"]
-    ) == ("I am not a protected veteran")
+    assert pick_option("no", ["I am a protected veteran", "I am not a protected veteran"]) == (
+        "I am not a protected veteran"
+    )
     assert (
-        apply.pick_option(
+        pick_option(
             "no",
             [
                 "Yes, I have a disability",
@@ -409,38 +406,35 @@ def test_the_tables_facts_all_resolve(client, user_headers):
     """The selector table's field names all map to a fact now; each fact has a
     value: the profile's own new fields, the derived phone country, the
     constant no, and a step that carries nothing."""
-    assert apply.rule_for("Middle Name") == "middle_name"
-    assert apply.rule_for("Address Line 2") == "address_2"
-    assert apply.rule_for("Apartment, suite, etc.") == "address_2"
-    assert apply.rule_for("Street Address") == "address"
-    assert apply.rule_for("Behance URL") == "behance"
-    assert apply.rule_for("Phone Type") == "phone_type"
-    assert apply.rule_for("Date of Birth") == "birthday"
-    assert apply.rule_for("Pronouns (optional)") == "pronouns"
-    profile = apply.Profile(**{**ada_profile(), "middle_name": "Byron", "birthday": "1815-12-10"})
-    assert apply.profile_value(profile, "middle_name") == "Byron"
-    assert apply.profile_value(profile, "birthday") == "1815-12-10"
-    assert apply.profile_value(profile, "phone_type") == "Mobile"
-    assert apply.profile_value(profile, "phone_country") == "United Kingdom"
-    assert apply.profile_value(profile, "no") == "No"
-    assert apply.profile_value(profile, "step") == ""
-    assert apply.pick_option(apply.profile_value(profile, "no"), ["Yes", "No"]) == "No"
+    assert rule_for("Middle Name") == "middle_name"
+    assert rule_for("Address Line 2") == "address_2"
+    assert rule_for("Apartment, suite, etc.") == "address_2"
+    assert rule_for("Street Address") == "address"
+    assert rule_for("Behance URL") == "behance"
+    assert rule_for("Phone Type") == "phone_type"
+    assert rule_for("Date of Birth") == "birthday"
+    assert rule_for("Pronouns (optional)") == "pronouns"
+    profile = Profile(**{**ada_profile(), "middle_name": "Byron", "birthday": "1815-12-10"})
+    assert profile_value(profile, "middle_name") == "Byron"
+    assert profile_value(profile, "birthday") == "1815-12-10"
+    assert profile_value(profile, "phone_type") == "Mobile"
+    assert profile_value(profile, "phone_country") == "United Kingdom"
+    assert profile_value(profile, "no") == "No"
+    assert profile_value(profile, "step") == ""
+    assert pick_option(profile_value(profile, "no"), ["Yes", "No"]) == "No"
 
-    assert apply.rule_for("Where you found us") == "referral_source"
-    ny = apply.Profile(**{**ada_profile(), "state": "NY"})
-    assert apply.profile_value(ny, "state") == "NY | New York"
-    illinois = apply.Profile(**{**ada_profile(), "state": "Illinois"})
-    assert apply.profile_value(illinois, "state") == "Illinois | IL"
-    assert (
-        apply.pick_option(apply.profile_value(ny, "state"), ["New Jersey", "New York"])
-        == "New York"
-    )
-    assert apply.pick_option(apply.profile_value(ny, "state"), ["NJ", "NY"]) == "NY"
+    assert rule_for("Where you found us") == "referral_source"
+    ny = Profile(**{**ada_profile(), "state": "NY"})
+    assert profile_value(ny, "state") == "NY | New York"
+    illinois = Profile(**{**ada_profile(), "state": "Illinois"})
+    assert profile_value(illinois, "state") == "Illinois | IL"
+    assert pick_option(profile_value(ny, "state"), ["New Jersey", "New York"]) == "New York"
+    assert pick_option(profile_value(ny, "state"), ["NJ", "NY"]) == "NY"
 
-    same = apply.Profile(**{**ada_profile(), "preferred_name": "Ada"})
-    assert apply.profile_value(same, "preferred_name") == ""
-    other = apply.Profile(**{**ada_profile(), "preferred_name": "Countess"})
-    assert apply.profile_value(other, "preferred_name") == "Countess"
+    same = Profile(**{**ada_profile(), "preferred_name": "Ada"})
+    assert profile_value(same, "preferred_name") == ""
+    other = Profile(**{**ada_profile(), "preferred_name": "Countess"})
+    assert profile_value(other, "preferred_name") == "Countess"
 
 
 def test_the_resolve_sends_the_profile_by_decision_not_by_default(client, user_headers):
@@ -507,15 +501,13 @@ def test_labels_from_the_extension_sweep_resolve_safely():
     # Greenhouse: authorisation phrased "without needing sponsorship" is
     # answered from work authorisation (Yes), not sponsorship (No).
     assert (
-        apply.rule_for(
+        rule_for(
             "Are you currently authorized to work in the country the role is located "
             "without needing company assistance (i.e. sponsorship)?"
         )
         == "work_authorized"
     )
-    assert apply.rule_for("Do you require visa sponsorship to work in the US?") == (
-        "needs_sponsorship"
-    )
+    assert rule_for("Do you require visa sponsorship to work in the US?") == ("needs_sponsorship")
     # Lever and Ashby: the referrer's name is not the applicant's.
     for label in (
         "Did someone refer you to this position? Enter their first and last name here:",
@@ -523,13 +515,13 @@ def test_labels_from_the_extension_sweep_resolve_safely():
         "their name.",
         "Referrer name",
     ):
-        assert apply.rule_for(label) is None
+        assert rule_for(label) is None
     # Greenhouse: a YouTube link to a project is not the personal site.
     assert (
-        apply.rule_for(
+        rule_for(
             "Please include a shareable YouTube link to your Creative Project submission "
             "(required)."
         )
         is None
     )
-    assert apply.rule_for("Portfolio link") == "website"
+    assert rule_for("Portfolio link") == "website"
