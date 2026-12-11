@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from api import applications, apply, db
+from api import applications, db
 from api.apply import drafting as drafts
-from api.apply.profile import date_part
+from api.apply.profile import DECLINE, date_part
 from core.fetching.forms import posting_urls
 from tests.apply_support import ada_profile
 from tests.client_support import client as client
@@ -42,7 +42,7 @@ def test_a_form_is_filled_from_profile_drafts_and_bank_and_the_bank_learns(clien
         client.put("/v1/user/profile", json=ada_profile(), headers=user_headers).status_code == 200
     )
     got = client.get("/v1/user/profile", headers=user_headers).json()
-    assert got["first_name"] == "Ada" and got["gender"] == apply.DECLINE
+    assert got["first_name"] == "Ada" and got["gender"] == DECLINE
     assert got["experience"][0]["company"] == "Analytical Engines"
 
     job_id = insert_job("src-ap", "https://jobs.ashbyhq.com/rogo/abc")

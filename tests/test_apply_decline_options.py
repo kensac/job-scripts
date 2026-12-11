@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import pytest
 
-from api import apply
+from api.apply.options import pick_option
+from api.apply.profile import DECLINE
 from api.apply.rules import declines
 
 DECLINING = [
@@ -65,30 +66,29 @@ def test_a_substantive_answer_never_declines(text):
 @pytest.mark.parametrize("value", DECLINING)
 @pytest.mark.parametrize("option", DECLINING)
 def test_a_declining_value_takes_the_declining_option_whatever_its_wording(value, option):
-    assert apply.pick_option(value, ["Male", "Female", option]) == option
+    assert pick_option(value, ["Male", "Female", option]) == option
 
 
 def test_a_declining_value_never_takes_a_substantive_option():
-    assert apply.pick_option("I do not want to answer", ["Yes", "No"]) is None
-    assert apply.pick_option(apply.DECLINE, ["Male", "Female"]) is None
+    assert pick_option("I do not want to answer", ["Yes", "No"]) is None
+    assert pick_option(DECLINE, ["Male", "Female"]) is None
 
 
 def test_a_substantive_value_never_takes_a_declining_option():
     options = ["Yes", "No, I don't wish to answer", "No"]
-    assert apply.pick_option("No", options) == "No"
-    assert apply.pick_option("No", ["Yes", "No, I don't wish to answer"]) is None
-    assert apply.pick_option("Asian", ["Asian (prefer not to say more)", "White"]) is None
-    assert apply.pick_option("Female", ["Female", "I do not want to answer"]) == "Female"
+    assert pick_option("No", options) == "No"
+    assert pick_option("No", ["Yes", "No, I don't wish to answer"]) is None
+    assert pick_option("Asian", ["Asian (prefer not to say more)", "White"]) is None
+    assert pick_option("Female", ["Female", "I do not want to answer"]) == "Female"
 
 
 def test_no_takes_an_option_that_declines_the_thing_asked():
     # A "No" that refuses relocation or texts answers the question; only a
     # refusal to answer is a decline.
     relocate = ["Yes, I am willing to relocate", "No, I do not wish to relocate"]
-    assert apply.pick_option("No", relocate) == "No, I do not wish to relocate"
+    assert pick_option("No", relocate) == "No, I do not wish to relocate"
     sms = ["Yes, I want to receive SMS", "No, I don't want to receive SMS updates"]
-    assert apply.pick_option("No", sms) == "No, I don't want to receive SMS updates"
+    assert pick_option("No", sms) == "No, I don't want to receive SMS updates"
     assert (
-        apply.pick_option("No", ["Yes", "No, I prefer not to relocate"])
-        == "No, I prefer not to relocate"
+        pick_option("No", ["Yes", "No, I prefer not to relocate"]) == "No, I prefer not to relocate"
     )

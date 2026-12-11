@@ -10,11 +10,15 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import apply, db, model_calls, model_choice
+from api import db, model_calls, model_choice
 from api.ai import access as ai_access
 from api.ai import live_calls
 from api.apply import drafting as drafts
 from api.apply import fill_answers, posting_context
+from api.apply.fields import ApplicationOptions
+from api.apply.options import pick_option, pick_options
+from api.apply.profile import Profile, load_profile
+from api.apply.rules import YESNO_FACTS, rule_for
 from api.auth import require_user
 from api.board.person_state import touchable_job_ids
 from api.budget import booking
@@ -36,7 +40,7 @@ class SuggestField(BaseModel):
     key: str = Field(min_length=1, max_length=300)
     label: str = Field(min_length=1, max_length=4000)
     kind: str = Field(default="text", max_length=20)
-    options: apply.ApplicationOptions = Field(default_factory=list)
+    options: ApplicationOptions = Field(default_factory=list)
     # The profile's answer when the options did not recognisably hold it.
     hint: str | None = Field(default=None, max_length=200)
 
@@ -123,7 +127,7 @@ def _with_output_room(
 
 
 # Facts that are questions about the person's plans, never a place to type.
-QUESTION_FACTS = frozenset({*apply.YESNO_FACTS, "remote_work"})
+QUESTION_FACTS = frozenset({*YESNO_FACTS, "remote_work"})
 
 
 def never_filled(fields: list[SuggestField]) -> list[str]:
@@ -134,7 +138,7 @@ def never_filled(fields: list[SuggestField]) -> list[str]:
         return []
     kept = []
     for f in fields:
-        if apply.rule_for(f.label) in QUESTION_FACTS:
+        if rule_for(f.label) in QUESTION_FACTS:
             # A yes/no question about the person's plans names a place
             # without asking for one: "do you plan to work remotely from a
             # remote location" is not the city search box the list is for.
@@ -164,7 +168,7 @@ async def _build_suggest_prompt(
     body: SuggestBody,
     fields: list[SuggestField],
     saved: dict[str, Any],
-    profile: apply.Profile,
+    profile: Profile,
 ) -> str:
     job = (
         db.query_one("SELECT company, title, url FROM jobs WHERE id = %s", (body.job_id,))
@@ -218,7 +222,7 @@ def _match_suggested_answers(
         raw[answer.key] = said
         text = drafts.answer_text(drafts.Draft(answer=said))
         if field.options:
-            pick = apply.pick_options if field.kind == "multiselect" else apply.pick_option
+            pick = pick_options if field.kind == "multiselect" else pick_option
             text = pick(text, field.options) or ""
         if text:
             answers[answer.key] = text
@@ -250,7 +254,7 @@ async def suggest(body: SuggestBody, user: AuthedUser = Depends(require_user)) -
             "apply_ai_suggested", user, asked=0, answered=0, skipped=len(skipped), model=None
         )
         return Suggested(answers={}, skipped=skipped, model=None)
-    profile = apply.load_profile(user.id)
+    profile = load_profile(user.id)
     candidate = drafts.candidate(user.id, profile.default_resume_id)
     cfg = ai_access.require_config(user)
     prompt = await _build_suggest_prompt(user.id, body, fields, saved, profile)
