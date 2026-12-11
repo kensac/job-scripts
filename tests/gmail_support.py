@@ -13,8 +13,10 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 import requests
 
-from api import db, instance, oauth
+from api import db, instance
 from api.config_keys.access import GMAIL_CONNECT_GROUPS
+from api.oauth import grants
+from api.oauth.provider import GMAIL_SCOPES
 from tests.config_support import write_config
 
 CLIENT_ID = "test-client-id.apps.googleusercontent.com"
@@ -33,9 +35,9 @@ class FakeResponse:
 
 
 class FakeGoogle:
-    """Stands in for the module-level `requests` inside api.oauth.
+    """Stands in for the module-level `requests` inside api.oauth.grants.
 
-    Replacing the name in oauth's own namespace rather than patching the
+    Replacing the name in that module's own namespace rather than patching the
     requests package keeps the fake from leaking into every other module that
     uses the same library.
     """
@@ -52,7 +54,7 @@ class FakeGoogle:
                 "access_token": "access-1",
                 "refresh_token": "refresh-1",
                 "expires_in": 3600,
-                "scope": " ".join(oauth.GMAIL_SCOPES),
+                "scope": " ".join(GMAIL_SCOPES),
                 "token_type": "Bearer",
             },
         )
@@ -81,7 +83,7 @@ class FakeGoogle:
 @pytest.fixture
 def google(monkeypatch) -> FakeGoogle:
     fake = FakeGoogle()
-    monkeypatch.setattr(oauth, "requests", fake)
+    monkeypatch.setattr(grants, "requests", fake)
     monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", CLIENT_ID)
     monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_SECRET", CLIENT_SECRET)
     monkeypatch.setattr(instance, "PUBLIC_URL", PUBLIC_URL)

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from api import db, oauth, schema
+from api import db, schema
 from api.config import _CONFIG_KEYS_BY_SECTION, CONFIG_KEYS, group_access_allowed
 from api.config_keys.access import PUBLIC_LISTS_CREDIT_URL
 from api.config_keys.applications import APPLICATION_DRAFT_INSTRUCTIONS
@@ -15,6 +15,7 @@ from api.config_keys.boards import BOARD_DEFAULT_COLUMN_LAYOUT
 from api.config_keys.fetching import FETCH_HOST_LIMITS
 from api.config_types import ConfigKey, Unit
 from api.identity import AuthedUser
+from api.oauth.provider import connect_allowed
 from api.routers.admin.config import tunable
 from api.routers.filtering import run_controls
 from core.shapes import ONE_PERSON_PER_CYCLE
@@ -276,7 +277,7 @@ def test_host_limits_reject_boolean_rates_without_coercion(client, admin_headers
 def test_malformed_stored_group_flags_fail_closed():
     for key in ("gmail_connect_groups", "filter_rejudge_on_change_groups"):
         db.execute("UPDATE app_config SET value = %s WHERE key = %s", (db.jsonb([{}]), key))
-    assert oauth.connect_allowed(["jobtracker-admins"]) is False
+    assert connect_allowed(["jobtracker-admins"]) is False
     assert (
         run_controls._rejudge_on_change(
             AuthedUser(

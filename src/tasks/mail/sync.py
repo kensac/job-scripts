@@ -16,7 +16,7 @@ import logging
 import os
 from typing import Any
 
-from api import db, oauth
+from api import db
 from api.config_keys.mail import (
     MAIL_CLASSIFICATION_ENABLED,
     MAIL_RECENT_PAGES_PER_CYCLE,
@@ -26,6 +26,8 @@ from api.config_keys.mail import (
 )
 from api.mail import gmail
 from api.mail import store as mail_store
+from api.oauth import grants
+from api.oauth.provider import GOOGLE
 from api.queue import enqueue
 from core.mail.importer import ImportedMessage
 from tasks.runtime import set_progress
@@ -49,7 +51,7 @@ def connected_user_ids() -> list[int]:
         for r in db.query(
             "SELECT user_id FROM user_oauth_tokens "
             "WHERE provider = %s AND invalid_at IS NULL ORDER BY user_id",
-            (oauth.GOOGLE,),
+            (GOOGLE,),
         )
     ]
 
@@ -69,7 +71,7 @@ async def handle_probe_credentials(task_id: int, payload: dict[str, Any]) -> Non
     users = connected_user_ids()
     set_progress(task_id, 0, len(users), "probing credentials")
     for i, user_id in enumerate(users, 1):
-        oauth.get_access_token(user_id)
+        grants.get_access_token(user_id)
         set_progress(task_id, i, len(users), "probing credentials")
 
 

@@ -21,8 +21,9 @@ import asyncio
 import logging
 from typing import Any
 
-from api import db, oauth
+from api import db
 from api.accounts import deletion
+from api.oauth import grants
 from core.payloads.objects import PayloadStore
 from tasks.runtime import set_progress
 
@@ -55,13 +56,13 @@ def _remove_objects(deletion_id: int, keys: list[str]) -> int:
     return left
 
 
-def _revoke_grants(deletion_id: int, grants: list[dict[str, str]]) -> int:
+def _revoke_grants(deletion_id: int, revocations: list[dict[str, str]]) -> int:
     """Revoke each grant at its provider, taking it off the row once the
     provider has answered. Returns how many are left."""
     left = 0
-    for grant in grants:
+    for grant in revocations:
         try:
-            oauth.revoke(grant["token"].encode("ascii"))
+            grants.revoke(grant["token"].encode("ascii"))
         except Exception:
             logger.warning(
                 "revoking a %s grant of account deletion %s failed; retried next cycle",

@@ -11,9 +11,11 @@ import datetime
 
 import pytest
 
-from api import db, oauth
+from api import db
 from api.mail import archive_import
 from api.mail import store as mail_store
+from api.oauth import grants
+from api.oauth.provider import GOOGLE, NeedsReconnect, ProviderError
 from core.mail.importer import ImportedMessage
 from tasks.mail import sync as mail_sync
 from tests import mail_log
@@ -30,7 +32,7 @@ def _connect(user_id: int, *, invalid: bool = False) -> None:
         """,
         (
             user_id,
-            oauth.GOOGLE,
+            GOOGLE,
             b"enc",
             ["https://www.googleapis.com/auth/gmail.readonly"],
             datetime.datetime.now(datetime.UTC) if invalid else None,
@@ -67,12 +69,12 @@ async def test_probe_lets_needsreconnect_propagate(monkeypatch, f):
     uid = f.make_user()
     _connect(uid)
 
-    def boom(user_id, provider=oauth.GOOGLE):
-        raise oauth.NeedsReconnect("grant revoked")
+    def boom(user_id, provider=GOOGLE):
+        raise NeedsReconnect("grant revoked")
 
-    monkeypatch.setattr(mail_sync.oauth, "get_access_token", boom)
+    monkeypatch.setattr(grants, "get_access_token", boom)
     monkeypatch.setattr(mail_sync, "set_progress", lambda *a, **k: None)
-    with pytest.raises(oauth.NeedsReconnect):
+    with pytest.raises(NeedsReconnect):
         await mail_sync.handle_probe_credentials(1, {})
 
 
@@ -83,7 +85,7 @@ async def test_probe_discards_the_token(monkeypatch, f):
     _connect(uid)
     calls = []
     monkeypatch.setattr(
-        mail_sync.oauth, "get_access_token", lambda u, provider=None: calls.append(u) or "tok"
+        grants, "get_access_token", lambda u, provider=None: calls.append(u) or "tok"
     )
     monkeypatch.setattr(mail_sync, "set_progress", lambda *a, **k: None)
     await mail_sync.handle_probe_credentials(1, {})
@@ -277,12 +279,12 @@ async def test_sync_lets_needsreconnect_propagate(monkeypatch, f):
     _connect(uid)
 
     def boom(user_id, message_id=None, **kw):
-        raise oauth.NeedsReconnect("grant revoked")
+        raise NeedsReconnect("grant revoked")
 
     monkeypatch.setattr(mail_sync.gmail, "list_message_page", boom)
     monkeypatch.setattr(mail_sync, "set_progress", lambda *a, **k: None)
     monkeypatch.setattr(mail_sync, "enqueue", lambda *a, **k: None)
-    with pytest.raises(oauth.NeedsReconnect):
+    with pytest.raises(NeedsReconnect):
         await mail_sync.handle_sync_gmail(1, {"user_id": uid})
 
 
@@ -295,12 +297,12 @@ async def test_sync_lets_providererror_propagate_without_killing_the_grant(monke
     _connect(uid)
 
     def boom(user_id, **kw):
-        raise oauth.ProviderError("503 backend_error")
+        raise ProviderError("503 backend_error")
 
     monkeypatch.setattr(mail_sync.gmail, "list_message_page", boom)
     monkeypatch.setattr(mail_sync, "set_progress", lambda *a, **k: None)
     monkeypatch.setattr(mail_sync, "enqueue", lambda *a, **k: None)
-    with pytest.raises(oauth.ProviderError):
+    with pytest.raises(ProviderError):
         await mail_sync.handle_sync_gmail(1, {"user_id": uid})
 
     row = db.query_one("SELECT invalid_at FROM user_oauth_tokens WHERE user_id = %s", (uid,))
@@ -428,7 +430,7 @@ async def test_reconciliation_keeps_unfinished_page_after_fetch_failure(monkeypa
 
 def test_reconciliation_search_ranges_overlap_exact_second_boundaries(monkeypatch):
     params: list[dict] = []
-    monkeypatch.setattr(mail_sync.gmail.oauth, "get_access_token", lambda _user_id: "token")
+    monkeypatch.setattr(grants, "get_access_token", lambda _user_id: "token")
 
     def get(_path, _token, **query):
         params.append(query)
