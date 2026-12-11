@@ -4,10 +4,9 @@
 
 Keep OAuth consent state and authorization URL construction in
 `api.oauth.authorization`, provider settings and typed errors in
-`api.oauth.provider`, and grant storage, refresh, and revocation in the
-`api.oauth` package initializer. The grant refresh must hold the token row lock through the
-provider request and persist a rejected grant before raising. Routes and
-workers continue to import the public OAuth API from `api.oauth`.
+`api.oauth.provider`, and grant storage, refresh, and revocation in
+`api.oauth.grants`. The grant refresh must hold the token row lock through the
+provider request and persist a rejected grant before raising.
 When moving or renaming an environment reader, keep
 `tests/test_env_example.py` able to discover its reads so `example.env`
 stays checked in both directions.

@@ -10,8 +10,10 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from api import crypto, db, oauth
+from api import crypto, db
 from api.health import alerts, detectors
+from api.oauth import grants
+from api.oauth.provider import GMAIL_SCOPES, NeedsReconnect, ProviderError, redirect_uris
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories import user_id_for_subject
@@ -31,12 +33,12 @@ def test_connect_stores_an_encrypted_grant(google, admin_headers, client):
     assert body["connected"] is True
     assert body["needs_reconnect"] is False
     assert body["account_email"] == "mailbox@example.test"
-    assert body["scopes"] == list(oauth.GMAIL_SCOPES)
+    assert body["scopes"] == list(GMAIL_SCOPES)
 
     exchange = google.token_calls[0]
     assert exchange["grant_type"] == "authorization_code"
     assert exchange["client_secret"] == CLIENT_SECRET
-    assert exchange["redirect_uri"] in oauth.redirect_uris()
+    assert exchange["redirect_uri"] in redirect_uris()
 
     row = db.query_one(
         "SELECT refresh_token_enc, access_token_enc, account_email, scopes, invalid_at "
@@ -75,7 +77,7 @@ def test_a_grant_without_a_refresh_token_is_refused(google, admin_headers, clien
     so a worker would find the connection dead and unrecoverable."""
     google.token_response = FakeResponse(
         200,
-        {"access_token": "a", "expires_in": 3600, "scope": " ".join(oauth.GMAIL_SCOPES)},
+        {"access_token": "a", "expires_in": 3600, "scope": " ".join(GMAIL_SCOPES)},
     )
     issued = client.post("/v1/user/gmail/authorize", json={}, headers=admin_headers)
     state = parse_qs(urlparse(issued.json()["authorization_url"]).query)["state"][0]
@@ -110,7 +112,7 @@ def test_a_profile_lookup_failure_does_not_fail_the_connect(google, admin_header
 def test_a_live_access_token_is_reused_without_calling_the_provider(google, admin_headers, client):
     connect_gmail_account(client, admin_headers, google)
     before = len(google.token_calls)
-    assert oauth.get_access_token(user_id_for_subject("test-admin")) == "access-1"
+    assert grants.get_access_token(user_id_for_subject("test-admin")) == "access-1"
     assert len(google.token_calls) == before
 
 
@@ -119,10 +121,10 @@ def test_an_expired_access_token_is_refreshed_and_stored(google, admin_headers, 
     user_id = user_id_for_subject("test-admin")
     expire_access_token(user_id)
     google.token_response = FakeResponse(
-        200, {"access_token": "access-2", "expires_in": 3600, "scope": " ".join(oauth.GMAIL_SCOPES)}
+        200, {"access_token": "access-2", "expires_in": 3600, "scope": " ".join(GMAIL_SCOPES)}
     )
 
-    assert oauth.get_access_token(user_id) == "access-2"
+    assert grants.get_access_token(user_id) == "access-2"
     assert google.refresh_calls[0]["refresh_token"] == "refresh-1"
     row = db.query_one(
         "SELECT access_token_enc, refresh_token_enc FROM user_oauth_tokens WHERE user_id = %s",
@@ -134,7 +136,7 @@ def test_an_expired_access_token_is_refreshed_and_stored(google, admin_headers, 
     # survive a response that carries none rather than being nulled out.
     assert crypto.decrypt(row["refresh_token_enc"]) == "refresh-1"
     # The second call is served from the row the first one wrote.
-    assert oauth.get_access_token(user_id) == "access-2"
+    assert grants.get_access_token(user_id) == "access-2"
     assert len(google.refresh_calls) == 1
 
 
@@ -148,10 +150,10 @@ def test_a_rotated_refresh_token_is_persisted(google, admin_headers, client):
             "access_token": "access-2",
             "refresh_token": "refresh-2",
             "expires_in": 3600,
-            "scope": " ".join(oauth.GMAIL_SCOPES),
+            "scope": " ".join(GMAIL_SCOPES),
         },
     )
-    oauth.get_access_token(user_id)
+    grants.get_access_token(user_id)
     row = db.query_one(
         "SELECT refresh_token_enc FROM user_oauth_tokens WHERE user_id = %s", (user_id,)
     )
@@ -173,7 +175,7 @@ def test_concurrent_refreshes_hit_the_provider_once(google, admin_headers, clien
     user_id = user_id_for_subject("test-admin")
     expire_access_token(user_id)
     google.token_response = FakeResponse(
-        200, {"access_token": "access-2", "expires_in": 3600, "scope": " ".join(oauth.GMAIL_SCOPES)}
+        200, {"access_token": "access-2", "expires_in": 3600, "scope": " ".join(GMAIL_SCOPES)}
     )
     # Widen the window the loser has to contend for, so the test exercises the
     # lock rather than the two calls happening to be sequential.
@@ -183,7 +185,7 @@ def test_concurrent_refreshes_hit_the_provider_once(google, admin_headers, clien
 
     def refresh() -> str:
         start.wait(timeout=5)
-        return oauth.get_access_token(user_id)
+        return grants.get_access_token(user_id)
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = [f.result(timeout=30) for f in [pool.submit(refresh), pool.submit(refresh)]]
@@ -204,8 +206,8 @@ def test_a_rejected_refresh_token_is_recorded_durably(google, admin_headers, cli
     expire_access_token(user_id)
     google.token_response = FakeResponse(400, {"error": "invalid_grant"})
 
-    with pytest.raises(oauth.NeedsReconnect):
-        oauth.get_access_token(user_id)
+    with pytest.raises(NeedsReconnect):
+        grants.get_access_token(user_id)
 
     row = db.query_one(
         "SELECT invalid_at, invalid_reason, access_token_enc FROM user_oauth_tokens "
@@ -223,11 +225,11 @@ def test_a_dead_grant_fails_fast_without_retrying_the_provider(google, admin_hea
     user_id = user_id_for_subject("test-admin")
     expire_access_token(user_id)
     google.token_response = FakeResponse(400, {"error": "invalid_grant"})
-    with pytest.raises(oauth.NeedsReconnect):
-        oauth.get_access_token(user_id)
+    with pytest.raises(NeedsReconnect):
+        grants.get_access_token(user_id)
     before = len(google.token_calls)
-    with pytest.raises(oauth.NeedsReconnect):
-        oauth.get_access_token(user_id)
+    with pytest.raises(NeedsReconnect):
+        grants.get_access_token(user_id)
     assert len(google.token_calls) == before
 
 
@@ -238,8 +240,8 @@ def test_a_transient_provider_failure_is_not_a_reconnect(google, admin_headers, 
     user_id = user_id_for_subject("test-admin")
     expire_access_token(user_id)
     google.token_response = FakeResponse(503, {"error": "backend_error"})
-    with pytest.raises(oauth.ProviderError):
-        oauth.get_access_token(user_id)
+    with pytest.raises(ProviderError):
+        grants.get_access_token(user_id)
     row = db.query_one("SELECT invalid_at FROM user_oauth_tokens WHERE user_id = %s", (user_id,))
     assert row is not None and row["invalid_at"] is None
 
@@ -249,8 +251,8 @@ def test_the_dead_grant_is_surfaced_to_the_user(google, admin_headers, client):
     user_id = user_id_for_subject("test-admin")
     expire_access_token(user_id)
     google.token_response = FakeResponse(400, {"error": "invalid_grant"})
-    with pytest.raises(oauth.NeedsReconnect):
-        oauth.get_access_token(user_id)
+    with pytest.raises(NeedsReconnect):
+        grants.get_access_token(user_id)
 
     body = client.get("/v1/user/gmail/status", headers=admin_headers).json()
     assert body["connected"] is True
@@ -263,8 +265,8 @@ def test_the_dead_grant_raises_a_health_alert(google, admin_headers, client):
     user_id = user_id_for_subject("test-admin")
     expire_access_token(user_id)
     google.token_response = FakeResponse(400, {"error": "invalid_grant"})
-    with pytest.raises(oauth.NeedsReconnect):
-        oauth.get_access_token(user_id)
+    with pytest.raises(NeedsReconnect):
+        grants.get_access_token(user_id)
 
     subject = f"google:{user_id}"
     found = [f for f in detectors.detect() if f["subject"] == subject]
@@ -279,8 +281,8 @@ def test_reconnecting_clears_the_dead_state(google, admin_headers, client):
     user_id = user_id_for_subject("test-admin")
     expire_access_token(user_id)
     google.token_response = FakeResponse(400, {"error": "invalid_grant"})
-    with pytest.raises(oauth.NeedsReconnect):
-        oauth.get_access_token(user_id)
+    with pytest.raises(NeedsReconnect):
+        grants.get_access_token(user_id)
 
     google.token_response = FakeResponse(
         200,
@@ -288,12 +290,12 @@ def test_reconnecting_clears_the_dead_state(google, admin_headers, client):
             "access_token": "access-3",
             "refresh_token": "refresh-3",
             "expires_in": 3600,
-            "scope": " ".join(oauth.GMAIL_SCOPES),
+            "scope": " ".join(GMAIL_SCOPES),
         },
     )
     body = connect_gmail_account(client, admin_headers, google)
     assert body["needs_reconnect"] is False
-    assert oauth.get_access_token(user_id) == "access-3"
+    assert grants.get_access_token(user_id) == "access-3"
     assert not [f for f in detectors.detect() if f["subject"] == f"google:{user_id}"]
 
 

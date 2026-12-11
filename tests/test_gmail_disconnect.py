@@ -5,7 +5,9 @@ from __future__ import annotations
 import pytest
 import requests
 
-from api import db, oauth
+from api import db
+from api.oauth import grants
+from api.oauth.provider import NotConnected
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
@@ -73,5 +75,5 @@ def test_deleting_a_user_deletes_the_grant(google, admin_headers, client):
 
 
 def test_an_unconnected_user_gets_not_connected_not_a_crash(google, admin_headers):
-    with pytest.raises(oauth.NotConnected):
-        oauth.get_access_token(user_id_for_subject("test-admin"))
+    with pytest.raises(NotConnected):
+        grants.get_access_token(user_id_for_subject("test-admin"))

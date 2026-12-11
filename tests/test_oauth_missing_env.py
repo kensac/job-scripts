@@ -8,25 +8,25 @@ one signal that must stay unambiguous was the one being muddied.
 
 import pytest
 
-from api import oauth
+from api.oauth.provider import NeedsReconnect, ProviderError, client_id, client_secret
 
 
 def test_missing_client_id_is_a_provider_error_not_a_reconnect(monkeypatch):
     monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_ID", raising=False)
-    with pytest.raises(oauth.ProviderError) as exc:
-        oauth.client_id()
-    assert not isinstance(exc.value, oauth.NeedsReconnect)
+    with pytest.raises(ProviderError) as exc:
+        client_id()
+    assert not isinstance(exc.value, NeedsReconnect)
 
 
 def test_the_message_names_the_variable_and_the_worker(monkeypatch):
     monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_SECRET", raising=False)
     monkeypatch.setenv("JOBTRACKER_WORKER_NAME", "worker-c")
-    with pytest.raises(oauth.ProviderError) as exc:
-        oauth.client_secret()
+    with pytest.raises(ProviderError) as exc:
+        client_secret()
     assert "GOOGLE_OAUTH_CLIENT_SECRET" in str(exc.value)
     assert "worker-c" in str(exc.value)
 
 
 def test_present_value_is_returned_unchanged(monkeypatch):
     monkeypatch.setenv("GOOGLE_OAUTH_CLIENT_ID", "abc.apps.googleusercontent.com")
-    assert oauth.client_id() == "abc.apps.googleusercontent.com"
+    assert client_id() == "abc.apps.googleusercontent.com"

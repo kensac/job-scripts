@@ -12,17 +12,26 @@ import datetime
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import oauth
 from api.auth import require_user
 from api.identity import AuthedUser
 from api.models import Ok
+from api.oauth import grants
+from api.oauth.authorization import authorization_url
+from api.oauth.provider import (
+    ProviderError,
+    ScopeDeclined,
+    StateInvalid,
+    client_configured,
+    connect_allowed,
+    redirect_uris,
+)
 from api.problem import AI_REFUSALS, refuse
 
 router = APIRouter(prefix="/user/gmail")
 
 
 def require_connect_access(user: AuthedUser = Depends(require_user)) -> AuthedUser:
-    if not oauth.connect_allowed(user.groups):
+    if not connect_allowed(user.groups):
         raise refuse(
             403, "GMAIL_CONNECT_DISABLED", "mailbox connection is not enabled for your groups"
         )
@@ -65,12 +74,8 @@ def gmail_status(user: AuthedUser = Depends(require_user)) -> GmailStatus:
     """Deliberately not gated: a user outside the allowed groups gets
     available=false rather than a 403, so the settings page can render the
     feature as unavailable instead of erroring."""
-    available = (
-        oauth.connect_allowed(user.groups)
-        and oauth.client_configured()
-        and bool(oauth.redirect_uris())
-    )
-    return GmailStatus(available=available, **oauth.status(user.id))
+    available = connect_allowed(user.groups) and client_configured() and bool(redirect_uris())
+    return GmailStatus(available=available, **grants.status(user.id))
 
 
 @router.post("/authorize")
@@ -78,10 +83,10 @@ def authorize(
     body: AuthorizeRequest, user: AuthedUser = Depends(require_connect_access)
 ) -> AuthorizationUrl:
     try:
-        url = oauth.authorization_url(user_id=user.id, redirect_uri=body.redirect_uri)
-    except oauth.StateInvalid as exc:
+        url = authorization_url(user_id=user.id, redirect_uri=body.redirect_uri)
+    except StateInvalid as exc:
         raise refuse(400, "INVALID_REDIRECT_URI", str(exc)) from exc
-    except oauth.ProviderError as exc:
+    except ProviderError as exc:
         raise refuse(503, "GMAIL_NOT_CONFIGURED", str(exc)) from exc
     return AuthorizationUrl(authorization_url=url)
 
@@ -91,14 +96,14 @@ def callback(
     body: CallbackRequest, user: AuthedUser = Depends(require_connect_access)
 ) -> GmailStatus:
     try:
-        oauth.exchange_code(user_id=user.id, code=body.code, state=body.state)
-    except oauth.StateInvalid as exc:
+        grants.exchange_code(user_id=user.id, code=body.code, state=body.state)
+    except StateInvalid as exc:
         raise refuse(400, "INVALID_STATE", str(exc)) from exc
-    except oauth.ScopeDeclined as exc:
+    except ScopeDeclined as exc:
         raise refuse(400, "SCOPE_DECLINED", str(exc)) from exc
-    except oauth.ProviderError as exc:
+    except ProviderError as exc:
         raise refuse(502, "PROVIDER_ERROR", str(exc)) from exc
-    return GmailStatus(available=True, **oauth.status(user.id))
+    return GmailStatus(available=True, **grants.status(user.id))
 
 
 @router.delete("")
@@ -106,4 +111,4 @@ def disconnect(user: AuthedUser = Depends(require_user)) -> Ok:
     """Gated on being signed in, not on the feature flag: someone who connected
     a mailbox must still be able to revoke it after the flag is narrowed."""
     # False is a real answer here: there was no grant to revoke.
-    return Ok(ok=oauth.disconnect(user.id))
+    return Ok(ok=grants.disconnect(user.id))

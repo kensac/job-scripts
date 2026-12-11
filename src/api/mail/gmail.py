@@ -18,7 +18,8 @@ from typing import Any
 
 import requests
 
-from api import oauth
+from api.oauth import grants
+from api.oauth.provider import NeedsReconnect
 from core.mail.importer import ImportedMessage
 from core.mail.importer.text import clean_text, html_to_text, parse_sent_at
 
@@ -53,7 +54,7 @@ def _get(path: str, token: str, **params: Any) -> dict[str, Any]:
         # The token was refused mid-sweep. This is the seven-day death, and it
         # must reach the caller as the reconnect signal rather than as a
         # generic provider error that a retry would paper over.
-        raise oauth.NeedsReconnect("gmail rejected the access token")
+        raise NeedsReconnect("gmail rejected the access token")
     if resp.status_code >= 400:
         raise GmailError(f"gmail {resp.status_code}: {resp.text[:200]}")
     return resp.json()
@@ -143,7 +144,7 @@ def list_message_page(
     before_epoch: int | None = None,
 ) -> tuple[list[str], str | None]:
     """Return one provider page and its continuation token."""
-    token = oauth.get_access_token(user_id)
+    token = grants.get_access_token(user_id)
     params: dict[str, Any] = {"maxResults": PAGE_SIZE, "includeSpamTrash": True}
     if page_token:
         params["pageToken"] = page_token
@@ -164,5 +165,5 @@ def list_message_page(
 
 
 def fetch_message(user_id: int, message_id: str) -> ImportedMessage:
-    token = oauth.get_access_token(user_id)
+    token = grants.get_access_token(user_id)
     return to_imported(_get(f"/messages/{message_id}", token, format="full"))

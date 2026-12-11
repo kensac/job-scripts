@@ -12,10 +12,11 @@ import pytest
 import requests
 from fastapi.testclient import TestClient
 
-from api import crypto, db, oauth
+from api import crypto, db
 from api.accounts import access_tokens, deletion, sessions
 from api.app import app
 from api.budget import cap
+from api.oauth import grants
 from core.payloads.blob_parts import BlobPartStore
 from core.payloads.objects import PayloadStore
 from tasks import account_deletion
@@ -468,7 +469,7 @@ def test_the_stored_objects_and_the_gmail_grant_are_removed_until_done(monkeypat
         resp.status_code = 200
         return resp
 
-    monkeypatch.setattr(oauth.requests, "post", post)
+    monkeypatch.setattr(grants.requests, "post", post)
     deletion.request(victim, actor_user_id=victim)
     asyncio.run(account_deletion.handle_delete_account(make_task("x"), {"user_id": victim}))
     with pytest.raises(FileNotFoundError):

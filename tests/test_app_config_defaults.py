@@ -16,11 +16,12 @@ from typing import Any
 
 import pytest
 
-from api import db, oauth
+from api import db
 from api.config import CONFIG_KEYS
 from api.config_keys.access import GMAIL_CONNECT_GROUPS, SESSION_DAYS
 from api.config_keys.extension import EXTENSION_POLICY, ExtensionPolicy
 from api.config_types import ConfigKey, by_key
+from api.oauth.provider import connect_allowed
 from tests.config_support import write_config
 
 
@@ -44,8 +45,8 @@ def test_the_gate_holds_when_the_seed_never_ran():
     """The end-to-end consequence: an admin keeps access to a feature whose
     config row is missing, rather than the feature silently not existing."""
     _clear(GMAIL_CONNECT_GROUPS.key)
-    assert oauth.connect_allowed(["jobtracker-admins"]) is True
-    assert oauth.connect_allowed([]) is True
+    assert connect_allowed(["jobtracker-admins"]) is True
+    assert connect_allowed([]) is True
 
 
 def test_a_read_is_its_value_type():

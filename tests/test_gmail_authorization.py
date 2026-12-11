@@ -10,8 +10,18 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from cryptography.fernet import Fernet
 
-from api import crypto, instance, oauth
+from api import crypto, instance
 from api.config_keys.access import GMAIL_CONNECT_GROUPS
+from api.oauth.authorization import issue_state, verify_state
+from api.oauth.provider import (
+    ALL_GROUPS,
+    GMAIL_SCOPES,
+    GOOGLE,
+    STATE_TTL_SECONDS,
+    StateInvalid,
+    connect_allowed,
+    redirect_uris,
+)
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -31,7 +41,7 @@ from tests.gmail_support import google as google
 def test_only_readonly_scope_is_ever_requested(google, admin_headers, client):
     """Every wider Gmail scope permits sending or deleting mail. This asserts
     the constant and the URL built from it, so widening either fails here."""
-    assert oauth.GMAIL_SCOPES == ("https://www.googleapis.com/auth/gmail.readonly",)
+    assert GMAIL_SCOPES == ("https://www.googleapis.com/auth/gmail.readonly",)
     resp = client.post("/v1/user/gmail/authorize", json={}, headers=admin_headers)
     query = parse_qs(urlparse(resp.json()["authorization_url"]).query)
     assert query["scope"] == ["https://www.googleapis.com/auth/gmail.readonly"]
@@ -67,7 +77,7 @@ def test_an_instance_without_a_url_offers_no_connect(google, admin_headers, clie
     with no JOBTRACKER_PUBLIC_URL says Gmail is unavailable and refuses."""
     assert client.get("/v1/user/gmail/status", headers=admin_headers).json()["available"] is True
     monkeypatch.setattr(instance, "PUBLIC_URL", None)
-    assert oauth.redirect_uris() == []
+    assert redirect_uris() == []
     status = client.get("/v1/user/gmail/status", headers=admin_headers)
     assert status.status_code == 200
     assert status.json()["available"] is False
@@ -124,7 +134,7 @@ def test_gate_opens_by_config_not_by_deploy(google, user_headers, client):
 
 
 def test_gate_wildcard_opens_it_to_everyone(google, user_headers, client):
-    allow_gmail_connection_for_groups(oauth.ALL_GROUPS)
+    allow_gmail_connection_for_groups(ALL_GROUPS)
     assert client.get("/v1/user/gmail/status", headers=user_headers).json()["available"] is True
 
 
@@ -135,7 +145,7 @@ def test_gate_is_editable_through_the_admin_config_endpoint(google, admin_header
         headers=admin_headers,
     )
     assert resp.status_code == 200, resp.text
-    assert oauth.connect_allowed(["internal-testers"]) is True
+    assert connect_allowed(["internal-testers"]) is True
 
 
 def test_admin_config_rejects_the_wrong_value_shape(admin_headers, client):
@@ -217,7 +227,7 @@ def test_expired_state_is_rejected(google, admin_headers, client):
         {"user_id": user_id, "provider": "google", "redirect_uri": REDIRECT_URI}
     ).encode()
     stale = Fernet(os.environ["APP_ENCRYPTION_KEY"]).encrypt_at_time(
-        payload, int(time.time()) - oauth.STATE_TTL_SECONDS - 60
+        payload, int(time.time()) - STATE_TTL_SECONDS - 60
     )
     resp = client.post(
         "/v1/user/gmail/callback",
@@ -230,7 +240,7 @@ def test_expired_state_is_rejected(google, admin_headers, client):
 
 def test_state_carrying_a_withdrawn_redirect_uri_is_rejected(google, admin_headers, monkeypatch):
     user_id = user_id_for_subject("test-admin")
-    state = oauth.issue_state(user_id, oauth.GOOGLE, REDIRECT_URI)
+    state = issue_state(user_id, GOOGLE, REDIRECT_URI)
     monkeypatch.setattr(instance, "PUBLIC_URL", "https://moved.example")
-    with pytest.raises(oauth.StateInvalid):
-        oauth.verify_state(state, user_id=user_id)
+    with pytest.raises(StateInvalid):
+        verify_state(state, user_id=user_id)
