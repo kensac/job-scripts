@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "7ea1aa404dd98be4f8b801506d5a0a7e0bc82679",
-      "branch": "merge-queue/batch-357",
-      "commits": {
-        "2394": "ea5d317bc47e4c6450f5c4f33497e9b4ddc6d746"
-      },
-      "created_at": "2026-12-11T15:12:19+00:00",
-      "head": "ea5d317bc47e4c6450f5c4f33497e9b4ddc6d746",
-      "id": 357,
-      "prs": [
-        2394
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "2c041b3869549d8d",
-  "dashboard_times_digest": "2224b19f7ba6a292",
-  "dashboard_written_at": "2026-12-11T15:12:19+00:00",
-  "entries": {
-    "2394": {
-      "batch_limit": null,
-      "comment_id": 7624880210,
-      "enqueued_at": "2026-12-11T15:12:19+00:00",
-      "head": "699001dd105c0fbc026c18fb96df6468f6e8a414",
-      "own_checks_superseded": true,
-      "pr": 2394,
-      "priority": 0,
-      "status_digest": "f43c34628b54b2b2"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "da3225dcde7b0216",
+  "dashboard_times_digest": "422a3d9af02fb8f6",
+  "dashboard_written_at": "2026-12-11T15:14:27+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -946,6 +920,17 @@
       "queued_at": "2026-12-11T14:10:40+00:00",
       "tested_since": "2026-12-11T14:10:40+00:00",
       "title": "Update dependency next-intl to v4.17.0"
+    },
+    {
+      "at": "2026-12-11T15:14:27+00:00",
+      "author": "renovate-hetzner",
+      "batch": 357,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2394,
+      "queued_at": "2026-12-11T15:12:19+00:00",
+      "tested_since": "2026-12-11T15:12:19+00:00",
+      "title": "Update dependency posthog to v8.15.0"
     }
   ],
   "landed": [
@@ -1216,6 +1201,10 @@
     {
       "head": "d43dd8059b8bba7f2448351e0710c3ef1ef8698c",
       "pr": 2392
+    },
+    {
+      "head": "699001dd105c0fbc026c18fb96df6468f6e8a414",
+      "pr": 2394
     }
   ],
   "next_batch": 358,
