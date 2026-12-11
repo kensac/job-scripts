@@ -1,33 +1,33 @@
 {
   "batches": [
     {
-      "base": "1dd690178d1fa8928d48e987fa176e0c2d365ed1",
-      "branch": "merge-queue/batch-351",
+      "base": "0d12749f87fc4e1d0f91e8cf4355398f85a95e5a",
+      "branch": "merge-queue/batch-352",
       "commits": {
-        "2381": "0d12749f87fc4e1d0f91e8cf4355398f85a95e5a"
+        "2383": "2f415f012b14f1b9dd971195bd4e73ebf1c8b336"
       },
-      "created_at": "2026-12-11T08:53:15+00:00",
-      "head": "0d12749f87fc4e1d0f91e8cf4355398f85a95e5a",
-      "id": 351,
+      "created_at": "2026-12-11T08:56:10+00:00",
+      "head": "2f415f012b14f1b9dd971195bd4e73ebf1c8b336",
+      "id": 352,
       "prs": [
-        2381
+        2383
       ],
       "why": "the only ready entry"
     }
   ],
-  "dashboard_digest": "1464c37c78cc3fa4",
-  "dashboard_times_digest": "a9f2dd11ed85bcde",
-  "dashboard_written_at": "2026-12-11T08:53:15+00:00",
+  "dashboard_digest": "3fe41c6f667dc05b",
+  "dashboard_times_digest": "d619012adf5e78ec",
+  "dashboard_written_at": "2026-12-11T08:56:10+00:00",
   "entries": {
-    "2381": {
+    "2383": {
       "batch_limit": null,
-      "comment_id": 7615239768,
-      "enqueued_at": "2026-12-11T08:53:15+00:00",
-      "head": "da0faae2d4f8375fb6031db299f0b6434176ee1c",
+      "comment_id": 7615301242,
+      "enqueued_at": "2026-12-11T08:56:10+00:00",
+      "head": "f061843f2b0c230a314dbb4d5675d06b49dda868",
       "own_checks_superseded": true,
-      "pr": 2381,
+      "pr": 2383,
       "priority": 0,
-      "status_digest": "fa537c2c248ec8a9"
+      "status_digest": "78adb982b6abd3c2"
     }
   },
   "history": [
@@ -880,6 +880,17 @@
       "queued_at": "2026-12-11T08:50:30+00:00",
       "tested_since": "2026-12-11T08:50:30+00:00",
       "title": "Stop api.routers.mail.shared's initializer re-exporting its members"
+    },
+    {
+      "at": "2026-12-11T08:56:10+00:00",
+      "author": "kensac",
+      "batch": 351,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2381,
+      "queued_at": "2026-12-11T08:53:15+00:00",
+      "tested_since": "2026-12-11T08:53:15+00:00",
+      "title": "Stop api.apply's initializer re-exporting form resolution"
     }
   ],
   "landed": [
@@ -1126,8 +1137,12 @@
     {
       "head": "4c618fc4bc0820a2ff557df856f82fe2401f5e3d",
       "pr": 2379
+    },
+    {
+      "head": "da0faae2d4f8375fb6031db299f0b6434176ee1c",
+      "pr": 2381
     }
   ],
-  "next_batch": 352,
+  "next_batch": 353,
   "version": 1
 }
