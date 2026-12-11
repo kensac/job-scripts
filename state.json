@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "a81657f8b0db74afe5a703ba17d0f94d74363cfc",
-      "branch": "merge-queue/batch-360",
-      "commits": {
-        "2400": "689e935c7d15ec861d39a39fc683045e0278954a"
-      },
-      "created_at": "2026-12-11T20:15:50+00:00",
-      "head": "689e935c7d15ec861d39a39fc683045e0278954a",
-      "id": 360,
-      "prs": [
-        2400
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "6f3e4a82e1d7bee0",
-  "dashboard_times_digest": "8b84eeb0fc999e11",
-  "dashboard_written_at": "2026-12-11T20:15:50+00:00",
-  "entries": {
-    "2400": {
-      "batch_limit": null,
-      "comment_id": 7633358102,
-      "enqueued_at": "2026-12-11T20:15:50+00:00",
-      "head": "36c80ce9da0ad6e12fc64c33788b73d7529def66",
-      "own_checks_superseded": true,
-      "pr": 2400,
-      "priority": 0,
-      "status_digest": "7829df860795c15b"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "45b2740081d31d5a",
+  "dashboard_times_digest": "55b842540f1463bb",
+  "dashboard_written_at": "2026-12-11T20:18:22+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -979,6 +953,17 @@
       "queued_at": "2026-12-11T18:13:38+00:00",
       "tested_since": "2026-12-11T18:13:38+00:00",
       "title": "Update dependency posthog to v8.15.1"
+    },
+    {
+      "at": "2026-12-11T20:18:22+00:00",
+      "author": "renovate-hetzner",
+      "batch": 360,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2400,
+      "queued_at": "2026-12-11T20:15:50+00:00",
+      "tested_since": "2026-12-11T20:15:50+00:00",
+      "title": "Update dependency posthog-node to v6.8.3"
     }
   ],
   "landed": [
@@ -1261,6 +1246,10 @@
     {
       "head": "31bcaeea6788c22066f2bf9dbc499638d110b368",
       "pr": 2398
+    },
+    {
+      "head": "36c80ce9da0ad6e12fc64c33788b73d7529def66",
+      "pr": 2400
     }
   ],
   "next_batch": 361,
