@@ -12,14 +12,13 @@ from api.mail import match as mail_match
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
 from api.routers.mail.debug_models import MatchOverridden, MatchOverride
-from api.routers.mail.shared import (
-    Candidates,
+from api.routers.mail.shared.candidates import Candidates, candidates_payload
+from api.routers.mail.shared.classification import (
     Reclassification,
     Reclassified,
     Reverted,
     apply_classification,
     apply_revert,
-    candidates_payload,
 )
 
 router = APIRouter()
