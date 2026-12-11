@@ -13,6 +13,7 @@ from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED, Status
 from core.fetching.ats.mail_domains import is_ats_email_domain
 from core.fetching.ats.phenom import PHENOM
+from tests.config_support import write_config
 from tests.factories.jobs import make_job
 from tests.factories.sources import make_source
 from tests.fetching.ats.responses import AtsResponse
@@ -122,7 +123,7 @@ def test_a_posting_shaped_like_neither_needs_no_source():
 async def test_an_unanswered_phenom_posting_skips_the_static_shell(monkeypatch):
     source = make_source("merck_phenom")
     db.execute("UPDATE sources SET listings_url = %s WHERE name = %s", (MERCK_LISTING, source))
-    db.execute("UPDATE app_config SET value = '\"static_first\"' WHERE key = 'fetch_engine'")
+    write_config("fetch_engine", "static_first")
     make_job(url=MERCK_URL, source=source)
     asked = _serve(monkeypatch, NO_JOB)
     fetched = []

@@ -140,8 +140,9 @@ so a new key needs no frontend entry: `kind` picks the control (`text` is a
 paragraph, `groups` a chip list, `hosts` a rate table, `columns` a JSON
 block), `section` files it under a heading, and `default` is what "changed"
 and "Reset" mean. A constant in code needs a deploy to
-change; a row changes on the next cycle. The seed is the default, so the
-comment explaining the number goes beside the seed, not beside a literal
+change; a row changes on the next cycle. The registered default is the value
+until an administrator sets one, so the comment explaining the number goes
+beside the default in the registry, not beside a literal
 somewhere else. Values that are facts about a system (a provider's page size,
 a word-boundary regex) stay in code; values that are a person's judgment
 about how this deployment should behave do not. A value that differs per

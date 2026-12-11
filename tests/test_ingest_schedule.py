@@ -202,7 +202,7 @@ def test_mail_matching_is_scheduled_only_after_a_change():
 
 
 def test_mail_classification_is_not_scheduled_when_switched_off():
-    db.execute("UPDATE app_config SET value = 'false' WHERE key = 'mail_classification_enabled'")
+    write_config("mail_classification_enabled", False)
     worker.schedule_ingest_cycle()
     assert not db.query_one("SELECT 1 FROM tasks WHERE kind = 'classify_mail'")
 

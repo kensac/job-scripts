@@ -153,7 +153,7 @@ GMAIL_CONNECT_GROUPS = ConfigKey[list[str]](
 # Every account may use the instance's own model keys out of the box,
 # within this weekly cap per person, so a new account works without the
 # administrator first putting it in a budgeted group. A judgment, not a
-# measurement: a fifth of the internal tier's seed (api.db). Group
+# measurement: a fifth of the internal tier's seed (api.schema). Group
 # budgets replace it for their members; the weekly dollar cap bounds the
 # instance whatever it is.
 DEFAULT_WEEKLY_TOKEN_BUDGET = ConfigKey[int](

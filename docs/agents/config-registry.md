@@ -1,12 +1,26 @@
 # Persisted setting registry
 
-Every setting an administrator can change is an `app_config` row. Define its
+Every setting an administrator can change is a registry entry. Define its
 key, default, type, help, choices, kind, and section together in the matching
 `api/config_keys/` section module. Keep one entry per key. Do not add a
 parallel default or list of keys in the API, worker, or frontend.
 
-`api.config.CONFIG_KEYS` assembles the section modules for database seeding and
-GET `/admin/config`. Its `ConfigKey` validation lives in `api.config_types`.
+**A default lives in code; an `app_config` row is an override.** Nothing
+writes a row for a default: the start migrates and seeds group budgets, never
+settings. A key with no row reads as its registered default, so changing a
+default changes it on every instance that has not set the key. A deployment
+started before settings stopped being seeded (December 2026) holds a row for
+every key it knew then, many equal to the default of the day; those rows are
+values like any other and keep their keys where they are when a default
+changes. Do not delete them in a migration: a row equal to today's default
+cannot be told from an administrator's choice of it. A SQL fragment that
+reads a setting in the statement it serves (`core.catalog.PATTERNS_ENFORCED`,
+`core.payloads.objects.COMPRESSING`) falls back to the same default with
+`COALESCE`, and a test pins it to the registry's.
+
+`api.config.CONFIG_KEYS` assembles the section modules for GET
+`/admin/config` and a read by a name held as data. Its `ConfigKey` validation
+lives in `api.config_types`.
 Keep that validation strict, including the distinct handling of host names,
 board columns, and group policies. A key belongs to the section named by its
 entry; section registries must not share a key. Keep entries in their
@@ -49,7 +63,8 @@ unit, no group, advanced), so a key declared without them still renders;
 A value with no control of its own (a dict or list of records) is
 `kind="json"`; the page edits a flat object of scalars as one input per
 field and anything deeper as JSON, and the API is the validator either way.
-GET `/admin/config` serves all of it with each key, and a refusal on PUT
+GET `/admin/config` serves all of it with each key, beside each key's value:
+its row, or its registered default where it has none. A refusal on PUT
 says what was wrong in pydantic's words, per field, without its codes.
 
 Each section module declares one constant per key, named for it
@@ -64,9 +79,8 @@ Read the persisted value at the point of use, through its constant:
 `SESSION_DAYS.read()` returns an `int`, `EXTENSION_POLICY.read()` an
 `ExtensionPolicy`, so a caller neither casts nor validates. A read is one
 query of the key's row in whatever transaction is open, with nothing cached,
-and falls back to the registered default when the row is absent (the seed
-runs after the migration, so a container that dies between them leaves it
-absent). A stored value that no longer validates raises `ValueError` on
+and falls back to the registered default when there is no row. A stored
+value that no longer validates raises `ValueError` on
 read. Code holding a key's name as data (a derivation's switch, a task's
 per-cycle key) reads `api.config.CONFIG_KEYS[name].read()`. A host-specific deployment fact
 that the admin UI does not turn belongs in the host environment instead. Which

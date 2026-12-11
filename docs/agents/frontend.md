@@ -230,8 +230,9 @@ Admin config saves append `app_config_changes` in the same transaction as the
 current value. `GET /admin/config/history` pages newest-first by `before_id`,
 optionally filtered by `key`. A repeated effective stored value is a no-op;
 `old_value_present=false` means no row existed, not that its default was null.
-History begins with writes through this API after deployment. Seeding and
-direct database edits have no recorded actor and are not reconstructed.
+History begins with writes through this API after deployment. The rows an
+earlier release seeded and direct database edits have no recorded actor and
+are not reconstructed.
 
 `GET /admin/config/filter-scopes` serves current personal filter and managed
 filter names, exact prompt hashes, current activity and managed revisions.

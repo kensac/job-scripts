@@ -29,7 +29,6 @@ def test_config_history_records_actual_changes_and_actor(client, admin_headers):
 
 
 def test_config_history_missing_previous_row_is_explicit(client, admin_headers):
-    db.execute("DELETE FROM app_config WHERE key = 'managed_board_cache_writes_enabled'")
     response = client.put(
         "/v1/admin/config/managed_board_cache_writes_enabled",
         json={"value": True},

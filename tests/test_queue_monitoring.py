@@ -10,6 +10,7 @@ from api.health.fleet import _detect_fleet
 from api.health.queue import _detect_queue
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
+from tests.config_support import write_config
 from tests.factories.jobs import make_job
 from tests.factories.sources import make_source
 from tests.factories.tasks import make_task
@@ -54,7 +55,7 @@ def test_an_idle_worker_beside_old_pending_work_is_a_stall_and_a_busy_one_is_not
     _pending("classify_mail", 15)
     assert _stalls() == {("queue_stalled", "idle-fresh")}
     # The threshold is persisted config, not a constant.
-    db.execute("UPDATE app_config SET value = '30' WHERE key = 'queue_stall_minutes'")
+    write_config("queue_stall_minutes", 30)
     assert _stalls() == set()
 
 
@@ -101,7 +102,7 @@ def test_ingest_pending_past_two_cycles_is_a_backlog_and_within_one_is_not(set_c
     alerts = _detect_queue()
     assert [(a["kind"], a["subject"]) for a in alerts] == [("ingest_backlog", "ingest_source")]
     assert alerts[0]["detail"]["pending"] == 2 and alerts[0]["detail"]["limit_minutes"] == 120
-    db.execute("UPDATE app_config SET value = '3' WHERE key = 'ingest_backlog_cycles'")
+    write_config("ingest_backlog_cycles", 3)
     assert _queue_alerts() == set()
 
 

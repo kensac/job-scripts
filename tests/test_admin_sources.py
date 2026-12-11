@@ -280,8 +280,8 @@ def test_sources_carry_their_format_and_a_switch_flips_a_whole_category(client, 
 
 
 def test_the_fetch_retry_window_is_persisted_config_with_a_floor(client, admin_headers):
-    """The window used to be a constant. It is a row an admin edits; the seed
-    is its default, and the route refuses the values that would defeat it
+    """The window used to be a constant. It is a setting an admin edits over
+    its registered default, and the route refuses the values that would defeat it
     (zero hours is the hourly hammering the key exists to stop, and a bool is
     an int to isinstance)."""
     assert (

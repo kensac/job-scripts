@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from api import db, schema
+from api import db
 from api.config import _CONFIG_KEYS_BY_SECTION, CONFIG_KEYS, group_access_allowed
 from api.config_keys.access import PUBLIC_LISTS_CREDIT_URL
 from api.config_keys.applications import APPLICATION_DRAFT_INSTRUCTIONS
@@ -21,6 +21,7 @@ from api.routers.filtering import run_controls
 from core.shapes import ONE_PERSON_PER_CYCLE
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
+from tests.config_support import write_config
 
 
 def test_every_key_is_served_with_its_type_help_and_choices(client, admin_headers, set_config):
@@ -126,7 +127,7 @@ def test_spend_routing_and_provider_billing_are_advanced():
 
 def test_every_key_has_a_label_a_tier_and_bounds_its_default_meets():
     """What the page shows a person: a name in words rather than the key, a
-    tier, a unit the page knows, and bounds that the seeded default is
+    tier, a unit the page knows, and bounds that the registered default is
     inside of, since a number box whose default it refuses is a box nobody
     can reset."""
     from typing import get_args
@@ -229,18 +230,26 @@ def test_section_registries_have_distinct_keys_and_matching_sections():
 
 def test_the_served_default_is_the_registry_default(client, admin_headers):
     """The page marks a key changed by comparing its value to this; a served
-    default that is not the seed would mark every untouched key changed."""
+    default that is not the one a read falls back to would mark every
+    untouched key changed."""
     body = client.get("/v1/admin/config", headers=admin_headers).json()
     for key, spec in body["keys"].items():
         assert spec["default"] == CONFIG_KEYS[key].default, key
 
 
-def test_every_seeded_key_is_in_the_registry_and_the_reverse():
-    seeded = {key for key, _ in schema._APP_CONFIG_SEED}
-    assert seeded == set(CONFIG_KEYS)
+def test_the_served_value_is_the_row_or_else_the_default(client, admin_headers):
+    """Nothing writes a row for a default, so the page is served what each
+    key reads as: its row where it has one, its registered default where it
+    has none, and nothing for a row the registry no longer declares."""
+    write_config(PUBLIC_LISTS_CREDIT_URL.key, "https://example.com/credit")
+    write_config("a_retired_setting", True)
+    config = client.get("/v1/admin/config", headers=admin_headers).json()["config"]
+    assert config[PUBLIC_LISTS_CREDIT_URL.key] == "https://example.com/credit"
+    assert config[FETCH_HOST_LIMITS.key] == FETCH_HOST_LIMITS.default
+    assert "a_retired_setting" not in config
 
 
-def test_seeded_layout_round_trips_through_admin(client, admin_headers):
+def test_the_default_layout_round_trips_through_admin(client, admin_headers):
     layout = CONFIG_KEYS["board_default_column_layout"].default
     response = client.put(
         "/v1/admin/config/board_default_column_layout",
@@ -276,7 +285,7 @@ def test_host_limits_reject_boolean_rates_without_coercion(client, admin_headers
 
 def test_malformed_stored_group_flags_fail_closed():
     for key in ("gmail_connect_groups", "filter_rejudge_on_change_groups"):
-        db.execute("UPDATE app_config SET value = %s WHERE key = %s", (db.jsonb([{}]), key))
+        write_config(key, [{}])
     assert connect_allowed(["jobtracker-admins"]) is False
     assert (
         run_controls._rejudge_on_change(

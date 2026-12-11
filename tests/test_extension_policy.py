@@ -6,6 +6,7 @@ from api import db
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
+from tests.config_support import write_config
 
 PATH = "/v1/extension/config?schema_version=1&adapter=ashby"
 ADMIN_PATH = "/v1/admin/config/extension_policy"
@@ -72,10 +73,7 @@ def test_invalid_policy_cannot_replace_current_policy(client, user_headers, admi
 
 
 def test_corrupt_persisted_policy_is_unavailable_not_enabled(client, user_headers):
-    db.execute(
-        "UPDATE app_config SET value = %s WHERE key = 'extension_policy'",
-        (db.jsonb({"actions": []}),),
-    )
+    write_config("extension_policy", {"actions": []})
     response = client.get(PATH, headers=user_headers)
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "INVALID_EXTENSION_POLICY"

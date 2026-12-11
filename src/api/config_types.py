@@ -134,13 +134,13 @@ class ConfigKey[T]:
 
     def read(self) -> T:
         """The setting's value now, as its value type: the stored row, or the
-        registered default when the row is absent.
+        registered default when there is no row.
 
-        api.schema seeds after migrating, so a container that migrates and
-        then dies leaves the row absent; the default is what a successful seed
-        would have written, where a caller's own fallback would silently turn
-        a feature gate off. Nothing is cached: each read is one query, so a
-        save applies on the next read, in whatever transaction is open."""
+        A row is an administrator's value; nothing writes one for a default.
+        The registered default is the one fallback, so a caller never supplies
+        its own (one that differed would silently turn a feature gate off).
+        Nothing is cached: each read is one query, so a save applies on the
+        next read, in whatever transaction is open."""
         row = db.query_one("SELECT value FROM app_config WHERE key = %s", (self.key,))
         return self._adapter.validate_python(self.default if row is None else row["value"])
 

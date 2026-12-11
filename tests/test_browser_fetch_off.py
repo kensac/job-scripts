@@ -25,6 +25,7 @@ from tasks import ingest
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
+from tests.config_support import write_config
 from tests.factories.jobs import make_job
 from tests.factories.sources import make_source
 from tests.factories.tasks import make_task
@@ -76,7 +77,7 @@ def _latest(url: str) -> dict:
 async def test_without_the_browser_a_shell_is_recorded_as_needing_it(browser_off, static):
     # The engine says chromium; a host without the browser tries the static
     # tier anyway, since it is the only page tier it has.
-    db.execute("UPDATE app_config SET value = '\"chromium\"' WHERE key = 'fetch_engine'")
+    write_config("fetch_engine", "chromium")
     static["page"] = PAGE
     content, _ = await verdicts.refresh_content("https://jobs.example.com/whole")
     assert content and content.startswith("Software Engineer")
@@ -119,7 +120,7 @@ def test_no_browser_is_started_on_a_host_without_one(browser_off, monkeypatch):
 
 def _config(**values: int) -> None:
     for key, value in values.items():
-        db.execute("UPDATE app_config SET value = %s WHERE key = %s", (db.jsonb(value), key))
+        write_config(key, value)
 
 
 def _fetches(url: str, method: str, *hours_ago: int) -> None:
@@ -162,10 +163,7 @@ def test_needing_the_browser_holds_off_only_the_hosts_without_it(monkeypatch):
 
 
 def test_needing_the_browser_spends_none_of_the_hosts_allowance():
-    db.execute(
-        "UPDATE app_config SET value = %s WHERE key = 'fetch_host_limits'",
-        (db.jsonb({"paced.test": 2}),),
-    )
+    write_config("fetch_host_limits", {"paced.test": 2})
     _fetches("https://paced.test/a", page_fetches.NEEDS_BROWSER, 0)
     _fetches("https://paced.test/b", page_fetches.NEEDS_BROWSER, 0)
     assert not verdicts.host_paced("https://paced.test/c")

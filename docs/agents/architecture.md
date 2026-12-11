@@ -256,7 +256,7 @@ present one as the other.
 
 **Extraction is paid for only where its result can be read, and not at all
 where nothing reads it.** Requirements extraction is off
-(`requirements_extraction_enabled`, persisted config, seeded false): its one
+(`requirements_extraction_enabled`, persisted config, default false): its one
 consumer is the market table, and on 2026-09-07 the deployed arm (nano,
 minimal) named a seniority for 5 of the 92 postings the reference named one
 for. Turning it on is a config row; choosing an arm worth paying for is an

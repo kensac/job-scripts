@@ -12,6 +12,7 @@ from tasks.ingest import schedule_filter_runs
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
+from tests.config_support import write_config
 from tests.factories.users import make_filter, make_user, subscribe, user_id_for_subject
 
 
@@ -75,10 +76,7 @@ def test_scheduler_refuses_pending_individual_run():
 def test_save_defers_when_an_overlapping_run_exists(client, user_headers):
     uid = user_id_for_subject("test-user")
     flt = make_filter(uid, enabled=True)
-    db.execute(
-        "UPDATE app_config SET value = %s WHERE key = %s",
-        (db.jsonb(["*"]), "filter_rejudge_on_change_groups"),
-    )
+    write_config("filter_rejudge_on_change_groups", ["*"])
     db.execute(
         "INSERT INTO tasks (kind, payload) VALUES ('run_all_filters', %s)",
         (db.jsonb({"user_id": uid}),),
@@ -207,10 +205,7 @@ def test_migration_refuses_ambiguous_choices_without_changing_them():
 def test_repeating_enabled_filter_save_does_not_queue_another_judgement(client, user_headers):
     uid = user_id_for_subject("test-user")
     flt = make_filter(uid, enabled=True)
-    db.execute(
-        "UPDATE app_config SET value = %s WHERE key = 'filter_rejudge_on_change_groups'",
-        (db.jsonb(["*"]),),
-    )
+    write_config("filter_rejudge_on_change_groups", ["*"])
     response = client.patch(
         f"/v1/user/filters/{flt['id']}",
         json={"enabled": True, "prompt": flt["prompt"]},

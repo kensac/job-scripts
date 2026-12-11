@@ -4,6 +4,7 @@ import pytest
 
 from api import db
 from tasks.derivations import compensation as comp
+from tests.config_support import write_config
 from tests.factories.batches import make_batch_result
 from tests.factories.jobs import make_ready_job
 from tests.factories.sources import make_source
@@ -14,7 +15,7 @@ from tests.factories.verdicts import make_verdict
 
 @pytest.mark.asyncio
 async def test_paid_compensation_result_survives_demand_disappearing(monkeypatch):
-    db.execute("UPDATE app_config SET value='true' WHERE key='compensation_demand_gate_enabled'")
+    write_config("compensation_demand_gate_enabled", True)
     user = make_user()
     job, url = make_ready_job()
     make_board_row(user, job)
@@ -35,7 +36,7 @@ async def test_paid_compensation_result_survives_demand_disappearing(monkeypatch
 
 @pytest.mark.asyncio
 async def test_comp_waits_for_current_filter_pass_or_personal_tracking(monkeypatch):
-    db.execute("UPDATE app_config SET value='true' WHERE key='compensation_demand_gate_enabled'")
+    write_config("compensation_demand_gate_enabled", True)
     user = make_user()
     source = make_source()
     subscribe(user, source)
@@ -69,7 +70,7 @@ async def test_comp_waits_for_current_filter_pass_or_personal_tracking(monkeypat
 
 @pytest.mark.asyncio
 async def test_comp_admits_a_published_managed_board_without_personal_subscription(monkeypatch):
-    db.execute("UPDATE app_config SET value='true' WHERE key='compensation_demand_gate_enabled'")
+    write_config("compensation_demand_gate_enabled", True)
     source = make_source()
     job, url = make_ready_job(source=source)
     sponsor = make_user()
@@ -103,7 +104,7 @@ async def test_comp_admits_a_published_managed_board_without_personal_subscripti
 async def test_comp_reads_the_board_of_a_person_without_a_filter(monkeypatch):
     """Their board is every subscribed posting inside their criteria; pay
     shows on it, so it is demand. A posting off the board is not."""
-    db.execute("UPDATE app_config SET value='true' WHERE key='compensation_demand_gate_enabled'")
+    write_config("compensation_demand_gate_enabled", True)
     user = make_user()
     db.execute("INSERT INTO user_settings (user_id, api_key_enc) VALUES (%s, %s)", (user, b"own"))
     source = make_source()

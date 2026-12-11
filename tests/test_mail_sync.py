@@ -263,7 +263,7 @@ async def test_sync_does_not_queue_classification_when_switched_off(monkeypatch)
     _gmail_stub(monkeypatch, [])
     queued: list[str] = []
     monkeypatch.setattr(mail_sync, "enqueue", lambda kind, *_args, **_kwargs: queued.append(kind))
-    db.execute("UPDATE app_config SET value = 'false' WHERE key = 'mail_classification_enabled'")
+    write_config("mail_classification_enabled", False)
 
     await mail_sync.handle_sync_gmail(1, {"user_id": uid})
 

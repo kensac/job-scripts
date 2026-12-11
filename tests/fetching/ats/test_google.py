@@ -14,6 +14,7 @@ from core.fetching.ats import resolvers
 from core.fetching.ats.common import Status
 from core.fetching.ats.google import GOOGLE
 from core.fetching.ats.mail_domains import is_ats_email_domain
+from tests.config_support import write_config
 from tests.factories.jobs import make_job
 from tests.fetching.ats.responses import AtsResponse
 
@@ -147,7 +148,7 @@ def _no_page(monkeypatch):
     ["<html><body>How we hire</body></html>", _page([["1", *ROW[1:]]])],
 )
 async def test_a_posting_the_resolver_cannot_read_never_stores_the_site(monkeypatch, engine, text):
-    db.execute("UPDATE app_config SET value = %s WHERE key = 'fetch_engine'", (db.jsonb(engine),))
+    write_config("fetch_engine", engine)
     make_job(url=PAGE)
     _serve(monkeypatch, text)
     _no_page(monkeypatch)

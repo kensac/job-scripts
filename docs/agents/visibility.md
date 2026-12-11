@@ -47,7 +47,7 @@ seconds a sort.
 
 Membership changes when a preference changes or a verdict lands, so a
 preference write asks for a recompute within a minute, and the scheduler asks
-every `board_refresh_minutes` (persisted config, seeded 3) for everyone the
+every `board_refresh_minutes` (persisted config, default 3) for everyone the
 predicate can admit anything for: a subscription, any `user_jobs` row or an
 upload. A users row with none of those is skipped; one such row drew 825
 recomputes in a day for zero rows. Neither asks while a recompute for that
@@ -168,7 +168,7 @@ tool for this.
 
 **Everyone reaches the shared key unless the default says otherwise.** A
 person whose groups hold no `group_budgets` row runs on the instance's keys
-under `default_weekly_token_budget` (app_config, seeded 1,000,000 tokens a
+under `default_weekly_token_budget` (app_config, default 1,000,000 tokens a
 week, the capped model policy), so a new built-in account works without an
 administrator first assigning a group. Any group budget of theirs replaces
 the default; zero turns the default off, leaving such people on their own
@@ -180,7 +180,7 @@ filter runs) read the same grant through
 people on the default out of every one of them.
 
 **A filter save does not re-judge the board unless the person's group is in
-`filter_rejudge_on_change_groups`** (app_config, seeded `[]`, `"*"` for
+`filter_rejudge_on_change_groups`** (app_config, default `[]`, `"*"` for
 everyone). Three edits on one new account cost 10.27 dollars in a day
 (2026-09-08): every save queued a full live run under the new hash while the
 previous run kept judging under the old one. Outside the list a save returns

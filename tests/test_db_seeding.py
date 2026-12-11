@@ -1,53 +1,46 @@
+"""What a start writes besides the migration: each group's token budget, and
+no setting. A setting with no row reads as its registered default."""
+
 from __future__ import annotations
 
 import pytest
 from psycopg.errors import NotNullViolation
 
 from api import db, schema
-from api.config_keys.access import GMAIL_CONNECT_GROUPS, SIGNUPS_ENABLED
-from api.config_keys.catalog import REQUIREMENTS_EXTRACTION_ENABLED
-from api.config_keys.mail import MAIL_CLASSIFICATION_ENABLED
 
 
-def test_seed_defaults_restores_missing_rows_and_preserves_overrides():
+def _budgets() -> dict[str, int | None]:
+    rows = db.query("SELECT group_name, weekly_token_budget FROM group_budgets")
+    return {r["group_name"]: r["weekly_token_budget"] for r in rows}
+
+
+def test_seeding_restores_missing_budgets_and_preserves_overrides():
     db.execute("DELETE FROM group_budgets")
-    db.execute("DELETE FROM app_config")
-    db.execute("INSERT INTO app_config (key, value) VALUES ('signups_enabled', 'false')")
     db.execute(
         "INSERT INTO group_budgets (group_name, weekly_token_budget) VALUES ('jobtracker-admins', 123)"
     )
-    schema.seed_defaults()
-    schema.seed_defaults()
-    assert SIGNUPS_ENABLED.read() is False
-    assert GMAIL_CONNECT_GROUPS.read() == ["*"]
-    assert REQUIREMENTS_EXTRACTION_ENABLED.read() is False
-    assert MAIL_CLASSIFICATION_ENABLED.read() is True
-    assert db.query_one(
-        "SELECT weekly_token_budget FROM group_budgets WHERE group_name = 'jobtracker-admins'"
-    ) == {"weekly_token_budget": 123}
-    assert {r["key"] for r in db.query("SELECT key FROM app_config")} == {
-        key for key, _ in schema._APP_CONFIG_SEED
-    }
+    schema.seed_group_budgets()
+    schema.seed_group_budgets()
+    assert _budgets() == {**dict(schema._GROUP_BUDGET_SEED), "jobtracker-admins": 123}
 
 
-def test_seed_defaults_rolls_back_both_tables_on_failure(monkeypatch):
+def test_a_start_writes_no_setting():
+    schema.init_schema()
+    assert db.query("SELECT key FROM app_config") == []
+
+
+def test_seeding_rolls_back_on_failure(monkeypatch):
     db.execute("DELETE FROM group_budgets")
-    db.execute("DELETE FROM app_config")
-    monkeypatch.setattr(schema, "_APP_CONFIG_SEED", [*schema._APP_CONFIG_SEED, (None, True)])
+    monkeypatch.setattr(schema, "_GROUP_BUDGET_SEED", [*schema._GROUP_BUDGET_SEED, (None, 1)])
     with pytest.raises(NotNullViolation):
-        schema.seed_defaults()
-    assert db.query("SELECT * FROM group_budgets") == []
-    assert db.query("SELECT * FROM app_config") == []
+        schema.seed_group_budgets()
+    assert _budgets() == {}
 
 
-def test_seed_defaults_participates_in_caller_transaction():
+def test_seeding_participates_in_caller_transaction():
     db.execute("DELETE FROM group_budgets")
-    db.execute("DELETE FROM app_config")
     with pytest.raises(RuntimeError, match="roll back"), db.transaction():
-        schema.seed_defaults()
-        assert db.query_one(
-            "SELECT weekly_token_budget FROM group_budgets WHERE group_name = 'jobtracker-admins'"
-        ) == {"weekly_token_budget": None}
+        schema.seed_group_budgets()
+        assert _budgets()["jobtracker-admins"] is None
         raise RuntimeError("roll back")
-    assert db.query("SELECT * FROM group_budgets") == []
-    assert db.query("SELECT * FROM app_config") == []
+    assert _budgets() == {}

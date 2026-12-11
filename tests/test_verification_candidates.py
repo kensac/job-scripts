@@ -13,9 +13,7 @@ from tests.factories.verdicts import make_verdict
 
 
 def _disable() -> None:
-    db.execute(
-        "UPDATE app_config SET value = 'false' WHERE key = 'verification_reachability_gate_enabled'"
-    )
+    write_config("verification_reachability_gate_enabled", False)
 
 
 def test_a_person_without_a_filter_reads_their_subscriptions_within_their_criteria():
@@ -87,9 +85,7 @@ def _reachable() -> set[int]:
 
 
 def _enable() -> None:
-    db.execute(
-        "UPDATE app_config SET value = 'true' WHERE key = 'verification_reachability_gate_enabled'"
-    )
+    write_config("verification_reachability_gate_enabled", True)
 
 
 def _paid_personal_target(source: str, criteria: dict) -> int:
@@ -488,10 +484,7 @@ def test_the_restructured_sweep_selects_exactly_what_the_old_one_did():
         ],
     }
     for gate in (True, False):
-        db.execute(
-            "UPDATE app_config SET value = %s WHERE key = 'verification_reachability_gate_enabled'",
-            (db.jsonb(gate),),
-        )
+        write_config("verification_reachability_gate_enabled", gate)
         for cap in (100, 3):
             params = {**verification_candidates.params(), "cap": cap, "in_flight": [in_flight]}
             old = db.query(_OLD_CANDIDATES, params)

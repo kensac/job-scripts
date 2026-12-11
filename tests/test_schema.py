@@ -42,7 +42,7 @@ def _record_steps(monkeypatch, fail: str | None = None) -> list[tuple[str, bool]
 
     monkeypatch.setattr(schema.database_requirements, "check", step("check"))
     monkeypatch.setattr(schema, "_migrate", step("migrate"))
-    monkeypatch.setattr(schema, "seed_defaults", step("seed"))
+    monkeypatch.setattr(schema, "seed_group_budgets", step("seed"))
     return steps
 
 

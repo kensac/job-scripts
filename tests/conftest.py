@@ -321,6 +321,6 @@ def runs_permitted():
 
 @pytest.fixture
 def set_config():
-    """Write one app_config row for this test. The per-test reset reseeds the
-    defaults, so nothing needs putting back."""
+    """Write one app_config row for this test. The per-test reset empties
+    app_config, so nothing needs putting back."""
     return write_config

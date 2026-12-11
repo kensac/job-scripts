@@ -84,7 +84,7 @@ _CAN_SKIP_CONSTRAINTS = bool(
 def reset_to_empty() -> None:
     """Leave the database as a truncate-everything reset left it: no rows
     outside the persistent tables, every sequence back at its start, and the
-    seeded defaults present."""
+    group budgets a start seeds present."""
     rows = db.query(_DIRTY_TABLES_SQL)
     if rows:
         bulk = [r["t"] for r in rows if r["n"] > _BULK_ROWS]
@@ -105,4 +105,4 @@ def reset_to_empty() -> None:
     advanced = [r["sequencename"] for r in db.query(_ADVANCED_SEQUENCES_SQL)]
     if advanced:
         db.execute("; ".join(f'ALTER SEQUENCE "{s}" RESTART' for s in advanced))
-    schema.seed_defaults()
+    schema.seed_group_budgets()

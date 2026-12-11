@@ -14,6 +14,7 @@ from alembic.runtime.migration import MigrationContext
 from api import db, time_zone
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
+from tests.config_support import write_config
 
 _PATH = next(
     (Path(__file__).parents[1] / "alembic" / "versions").glob(
@@ -61,12 +62,11 @@ def test_the_setting_takes_only_an_iana_name(client, admin_headers):
 
 
 def test_a_value_written_around_validation_reads_as_utc():
-    db.execute("UPDATE app_config SET value = '\"Nowhere/Town\"' WHERE key = 'time_zone'")
+    write_config("time_zone", "Nowhere/Town")
     assert time_zone.name() == "UTC"
 
 
 def test_an_existing_instance_keeps_its_hour_and_the_zone_it_meant():
-    db.execute("DELETE FROM app_config WHERE key IN ('daily_ingest_hour', 'time_zone')")
     db.execute("INSERT INTO app_config (key, value) VALUES ('daily_ingest_hour_eastern', '9')")
     _upgrade()
     assert _row("daily_ingest_hour") == 9
@@ -75,7 +75,6 @@ def test_an_existing_instance_keeps_its_hour_and_the_zone_it_meant():
 
 
 def test_an_instance_without_the_old_key_gets_the_defaults():
-    db.execute("DELETE FROM app_config WHERE key IN ('daily_ingest_hour', 'time_zone')")
     _upgrade()
     assert _row("daily_ingest_hour") is None
     assert _row("time_zone") is None

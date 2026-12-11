@@ -1,8 +1,8 @@
 """Persisted application setting registry and group access policy.
 
 Code reads a setting through its constant in api.config_keys
-(`SESSION_DAYS.read()`); CONFIG_KEYS is every setting by key, for the seed,
-the admin page and a read by a name held as data (`CONFIG_KEYS[name].read()`).
+(`SESSION_DAYS.read()`); CONFIG_KEYS is every setting by key, for the admin
+page and a read by a name held as data (`CONFIG_KEYS[name].read()`).
 """
 
 from __future__ import annotations

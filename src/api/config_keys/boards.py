@@ -133,7 +133,7 @@ PAY_SCREENS = ConfigKey[dict[str, str | None]](
     "entry here for the same hash wins, and null turns the preset's screen off.",
 )
 
-# Groups whose filter saves re-judge the board at once. Seeded closed:
+# Groups whose filter saves re-judge the board at once. Closed by default:
 # three edits on one new account cost 10.27 dollars in a day
 # (2026-09-08), so for everyone else an edit waits for the hourly
 # sweep at batch price. "*" opens it to everyone.
@@ -149,7 +149,7 @@ FILTER_REJUDGE_ON_CHANGE_GROUPS = ConfigKey[list[str]](
     'everyone else waits for the hourly sweep. "*" means everyone.',
 )
 
-# Groups whose members may start a filter run by hand. Seeded closed, so
+# Groups whose members may start a filter run by hand. Closed by default, so
 # only admins can: a run re-judges every posting in the catalog against a
 # prompt, and it is the most expensive thing a button can do. The hourly
 # sweep still re-judges everyone's board at batch price, so a person who

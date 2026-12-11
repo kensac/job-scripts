@@ -66,7 +66,8 @@ def set_active(job_id: int, active: bool) -> bool:
 
 
 # Read at query time so toggling source_title_patterns_enabled never rewrites history.
-# Defaults to 'true' when unseeded, matching api.config (pinned by test_source_observations.py).
+# With no row the switch is at its registered default, 'true' (api.config_keys;
+# pinned by test_source_observations.py).
 PATTERNS_ENFORCED: LiteralString = (
     "(COALESCE((SELECT c.value FROM app_config c"
     " WHERE c.key = 'source_title_patterns_enabled'), 'true') = 'true')"

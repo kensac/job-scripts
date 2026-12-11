@@ -77,7 +77,7 @@ def test_title_pattern_bypass_admits_every_posting_but_preserves_pattern_evidenc
         "UPDATE sources SET company = 'Rocket Lab', title_pattern = %s WHERE name = 'rocketlab'",
         (r"engineer i\b|intern|new grad",),
     )
-    db.execute("UPDATE app_config SET value = 'false' WHERE key = 'source_title_patterns_enabled'")
+    write_config("source_title_patterns_enabled", False)
     postings = [
         _posting("Avionics Design Engineer I"),
         _posting("Senior Avionics Design Engineer"),
@@ -132,7 +132,7 @@ def test_a_posting_whose_fetch_failed_today_is_not_fetched_again_this_hour(monke
     )
     _failed_fetch(fresh.url, 1)
     _failed_fetch(stale.url, 30)
-    db.execute("UPDATE app_config SET value = '12' WHERE key = 'fetch_retry_after_hours'")
+    write_config("fetch_retry_after_hours", 12)
 
     fetched = []
 
