@@ -1,33 +1,33 @@
 {
   "batches": [
     {
-      "base": "66e339e1b186e10187563c60af93c1933a858d9c",
-      "branch": "merge-queue/batch-347",
+      "base": "b163a06fc251e30c04fc1523b6acf871f1ebd8d2",
+      "branch": "merge-queue/batch-348",
       "commits": {
-        "2371": "b163a06fc251e30c04fc1523b6acf871f1ebd8d2"
+        "2373": "d8a291675592bfc32922a1308e14196ca018a6c3"
       },
-      "created_at": "2026-12-11T08:41:38+00:00",
-      "head": "b163a06fc251e30c04fc1523b6acf871f1ebd8d2",
-      "id": 347,
+      "created_at": "2026-12-11T08:44:30+00:00",
+      "head": "d8a291675592bfc32922a1308e14196ca018a6c3",
+      "id": 348,
       "prs": [
-        2371
+        2373
       ],
       "why": "the only ready entry"
     }
   ],
-  "dashboard_digest": "817bf7427ea6a9af",
-  "dashboard_times_digest": "2205b0234e9c1303",
-  "dashboard_written_at": "2026-12-11T08:41:38+00:00",
+  "dashboard_digest": "54201ae17a0ce760",
+  "dashboard_times_digest": "4e8db87ea6471bd6",
+  "dashboard_written_at": "2026-12-11T08:44:30+00:00",
   "entries": {
-    "2371": {
+    "2373": {
       "batch_limit": null,
-      "comment_id": 7614978209,
-      "enqueued_at": "2026-12-11T08:41:38+00:00",
-      "head": "083ae0af9b9194e4d989c4d23c77df0c77efa447",
+      "comment_id": 7615045468,
+      "enqueued_at": "2026-12-11T08:44:30+00:00",
+      "head": "0bf0855de91845b22064c7c931c4f287ee2c439f",
       "own_checks_superseded": true,
-      "pr": 2371,
+      "pr": 2373,
       "priority": 0,
-      "status_digest": "f6d50e7d6474950f"
+      "status_digest": "59cb35350aac7ce7"
     }
   },
   "history": [
@@ -814,6 +814,17 @@
       "queued_at": "2026-12-11T08:38:53+00:00",
       "tested_since": "2026-12-11T08:38:53+00:00",
       "title": "Move posting_embeddings' run out of its initializer into a handler module"
+    },
+    {
+      "at": "2026-12-11T08:44:30+00:00",
+      "author": "kensac",
+      "batch": 347,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2371,
+      "queued_at": "2026-12-11T08:41:38+00:00",
+      "tested_since": "2026-12-11T08:41:38+00:00",
+      "title": "Move the provider registry out of core.providers' initializer into core.providers.registry"
     }
   ],
   "landed": [
@@ -1036,8 +1047,12 @@
     {
       "head": "f6e10c138d172f1dfe26e039e7e3ba75f910b33e",
       "pr": 2369
+    },
+    {
+      "head": "083ae0af9b9194e4d989c4d23c77df0c77efa447",
+      "pr": 2371
     }
   ],
-  "next_batch": 348,
+  "next_batch": 349,
   "version": 1
 }
