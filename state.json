@@ -1,33 +1,33 @@
 {
   "batches": [
     {
-      "base": "5b59d3936b4755ee5611781fcdf6be550d29e63b",
-      "branch": "merge-queue/batch-340",
+      "base": "e7c475e4b4f1add8b0d14684ed6e14303dc5ff85",
+      "branch": "merge-queue/batch-341",
       "commits": {
-        "2358": "e7c475e4b4f1add8b0d14684ed6e14303dc5ff85"
+        "2357": "0688cc008e498271b8e5f9afc4f9b37c4b3e6344"
       },
-      "created_at": "2026-12-11T08:06:37+00:00",
-      "head": "e7c475e4b4f1add8b0d14684ed6e14303dc5ff85",
-      "id": 340,
+      "created_at": "2026-12-11T08:09:45+00:00",
+      "head": "0688cc008e498271b8e5f9afc4f9b37c4b3e6344",
+      "id": 341,
       "prs": [
-        2358
+        2357
       ],
       "why": "the only ready entry"
     }
   ],
-  "dashboard_digest": "7d3e0c7b0cdc603c",
-  "dashboard_times_digest": "ae70980e669536f0",
-  "dashboard_written_at": "2026-12-11T08:06:37+00:00",
+  "dashboard_digest": "7598873e10c7d9e6",
+  "dashboard_times_digest": "b849fc84a93ac98e",
+  "dashboard_written_at": "2026-12-11T08:09:45+00:00",
   "entries": {
-    "2358": {
+    "2357": {
       "batch_limit": null,
-      "comment_id": 7614154585,
-      "enqueued_at": "2026-12-11T08:06:37+00:00",
-      "head": "de90c38eb2a4ec865ce87407fd38809161a7d37c",
+      "comment_id": 7614224338,
+      "enqueued_at": "2026-12-11T08:09:45+00:00",
+      "head": "0c5a3d8d638166ccaab23305acb3a1d0f30ff55f",
       "own_checks_superseded": true,
-      "pr": 2358,
+      "pr": 2357,
       "priority": 0,
-      "status_digest": "93c25ecb047b45c7"
+      "status_digest": "54903e22333f54d1"
     }
   },
   "history": [
@@ -737,6 +737,17 @@
       "queued_at": "2026-12-11T07:12:52+00:00",
       "tested_since": "2026-12-11T07:12:52+00:00",
       "title": "Update dependency lucide-react to v1.89.0"
+    },
+    {
+      "at": "2026-12-11T08:09:45+00:00",
+      "author": "kensac",
+      "batch": 340,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2358,
+      "queued_at": "2026-12-11T08:06:37+00:00",
+      "tested_since": "2026-12-11T08:06:37+00:00",
+      "title": "Move core.batch's entry points out of its initializer into core.batch.dispatch"
     }
   ],
   "landed": [
@@ -931,8 +942,12 @@
     {
       "head": "79098d0c4335c42e29f5e4217a62cacbfd84f168",
       "pr": 2355
+    },
+    {
+      "head": "de90c38eb2a4ec865ce87407fd38809161a7d37c",
+      "pr": 2358
     }
   ],
-  "next_batch": 341,
+  "next_batch": 342,
   "version": 1
 }
