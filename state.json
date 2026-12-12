@@ -1,8 +1,8 @@
 {
   "batches": [],
-  "dashboard_digest": "72c84b6b7a1a183f",
-  "dashboard_times_digest": "a0905f58d659cf1f",
-  "dashboard_written_at": "2026-12-11T21:14:54+00:00",
+  "dashboard_digest": "587a2e94cda61ee5",
+  "dashboard_times_digest": "8b99b59d82b7e73d",
+  "dashboard_written_at": "2026-12-12T00:10:24+00:00",
   "entries": {},
   "history": [
     {
@@ -975,6 +975,15 @@
       "queued_at": "2026-12-11T21:12:42+00:00",
       "tested_since": "2026-12-11T21:12:42+00:00",
       "title": "Update non-major dependencies"
+    },
+    {
+      "at": "2026-12-12T00:10:24+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2385,
+      "queued_at": "2026-12-12T00:10:24+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Keep setting defaults in code: an app_config row is an override"
     }
   ],
   "landed": [
@@ -1267,6 +1276,6 @@
       "pr": 2402
     }
   ],
-  "next_batch": 362,
+  "next_batch": 363,
   "version": 1
 }
