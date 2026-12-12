@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "c8f375175d9261f146dd1188cfbf688271c5322d",
-      "branch": "merge-queue/batch-366",
-      "commits": {
-        "2409": "da02043caf5ce80b05c69bbb30d96f245e9e02c5"
-      },
-      "created_at": "2026-12-12T15:13:08+00:00",
-      "head": "da02043caf5ce80b05c69bbb30d96f245e9e02c5",
-      "id": 366,
-      "prs": [
-        2409
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "5d4df25ee772f693",
-  "dashboard_times_digest": "2b240e24821bd925",
-  "dashboard_written_at": "2026-12-12T15:13:08+00:00",
-  "entries": {
-    "2409": {
-      "batch_limit": null,
-      "comment_id": 7654023713,
-      "enqueued_at": "2026-12-12T15:13:08+00:00",
-      "head": "b21bcefe9587d40c0b753265d4d1b81315d4b21f",
-      "own_checks_superseded": true,
-      "pr": 2409,
-      "priority": 0,
-      "status_digest": "045b3f245bd96037"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "4b9bbc86f62a34df",
+  "dashboard_times_digest": "f8a16b236428707b",
+  "dashboard_written_at": "2026-12-12T15:15:10+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1043,6 +1017,17 @@
       "queued_at": "2026-12-12T05:10:12+00:00",
       "tested_since": "2026-12-12T05:10:12+00:00",
       "title": "Update dependency curl_cffi to v0.17.1"
+    },
+    {
+      "at": "2026-12-12T15:15:10+00:00",
+      "author": "renovate-hetzner",
+      "batch": 366,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2409,
+      "queued_at": "2026-12-12T15:13:08+00:00",
+      "tested_since": "2026-12-12T15:13:08+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
@@ -1345,6 +1330,10 @@
     {
       "head": "4de5b6afa859df51ac37a08e65bf6a30becb6616",
       "pr": 2407
+    },
+    {
+      "head": "b21bcefe9587d40c0b753265d4d1b81315d4b21f",
+      "pr": 2409
     }
   ],
   "next_batch": 367,
