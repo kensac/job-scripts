@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "d720d25751fe39abea1423c79aaa7b1a6cb6443f",
-      "branch": "merge-queue/batch-368",
-      "commits": {
-        "2414": "6802aef61ce1fa7a6238323671991b5238972e4d"
-      },
-      "created_at": "2026-12-12T18:12:53+00:00",
-      "head": "6802aef61ce1fa7a6238323671991b5238972e4d",
-      "id": 368,
-      "prs": [
-        2414
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "a20715b0239bb888",
-  "dashboard_times_digest": "c47eebad8a13409a",
-  "dashboard_written_at": "2026-12-12T18:12:53+00:00",
-  "entries": {
-    "2414": {
-      "batch_limit": null,
-      "comment_id": 7657192385,
-      "enqueued_at": "2026-12-12T18:12:53+00:00",
-      "head": "8b88f07d9f792f1a00522e116f7af064c0bab123",
-      "own_checks_superseded": true,
-      "pr": 2414,
-      "priority": 0,
-      "status_digest": "a38dc2571a26cdbb"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "faa118307aca347f",
+  "dashboard_times_digest": "f6515f9d693ba9e8",
+  "dashboard_written_at": "2026-12-12T18:15:14+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1065,6 +1039,17 @@
       "queued_at": "2026-12-12T16:11:44+00:00",
       "tested_since": "2026-12-12T16:11:44+00:00",
       "title": "Update dependency posthog to v8.15.4"
+    },
+    {
+      "at": "2026-12-12T18:15:14+00:00",
+      "author": "renovate-hetzner",
+      "batch": 368,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2414,
+      "queued_at": "2026-12-12T18:12:53+00:00",
+      "tested_since": "2026-12-12T18:12:53+00:00",
+      "title": "Update dependency posthog-js to v1.458.1"
     }
   ],
   "landed": [
@@ -1375,6 +1360,10 @@
     {
       "head": "cdd054f46f1ff565d4974de5f4d48a8dfbfdf9e1",
       "pr": 2411
+    },
+    {
+      "head": "8b88f07d9f792f1a00522e116f7af064c0bab123",
+      "pr": 2414
     }
   ],
   "next_batch": 369,
