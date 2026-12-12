@@ -361,7 +361,7 @@ prices the same one the handler applies.** The size is an `app_config` row
 named in `api.task_config.PER_CYCLE_KEYS`, and the sweep and the page's
 per-sweep cost both read it through `configured_shape`, so a change reaches
 both on the next cycle. A handler that caps from anything else makes the page
-price a sweep that is not running. The shape's declared `per_cycle` is the row's seeded default,
+price a sweep that is not running. The shape's declared `per_cycle` is the key's registered default,
 and its derivation stays beside it in `core.shapes`.
 **A default is sized for one person on one machine**
 (`core.shapes.ONE_PERSON_PER_CYCLE`, measured on the starter catalog's boards),

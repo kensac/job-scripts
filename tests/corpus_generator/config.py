@@ -69,7 +69,9 @@ LINKS = {
 HOT_SLICE = 0.05
 HOT_SHARE = 0.5
 
-# Filled by the app's own seed rather than by the profile. Deliberately just
+# Not drawn from the profile. `group_budgets` is filled by the app's own seed;
+# `app_config` is left empty, so every setting reads as its registered default,
+# as on a new instance (a row is an administrator's value). Deliberately just
 # these two: nothing seeds `sources` any more, so the profile's sixteen real
 # source names are the only thing that puts a catalog there at all. They used
 # to come from configs.toml, which was never in the repository, so the seed

@@ -23,6 +23,7 @@ from tasks import account_deletion
 from tests.auth_support import auth_headers
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
+from tests.config_support import write_config
 from tests.factories.jobs import make_job, upload
 from tests.factories.sources import make_source
 from tests.factories.tasks import make_task
@@ -332,7 +333,7 @@ def test_a_password_account_must_give_its_password():
 
 def test_an_account_without_a_password_types_its_address_from_a_recent_sign_in(client):
     make_user(sub="resident-admin", groups=ADMIN)
-    db.execute("UPDATE app_config SET value = 'true'::jsonb WHERE key = 'signups_enabled'")
+    write_config("signups_enabled", True)
     headers = auth_headers("sso-person", "sso@example.test", [])
     assert client.post("/v1/users/bootstrap", headers=headers).status_code == 200
     user_id = db.query_one("SELECT id FROM users WHERE sub = 'sso-person'")["id"]

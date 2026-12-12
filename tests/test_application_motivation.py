@@ -9,16 +9,14 @@ from core.fetching.ats.common import AtsResult, Status
 from tests.apply_support import owner_config
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
+from tests.config_support import write_config
 from tests.factories.jobs import make_ready_job
 from tests.factories.users import make_user
 from tests.resume_support import seed_text_resume
 
 
 def test_the_contract_survives_saved_resume_only_instructions():
-    db.execute(
-        "UPDATE app_config SET value = %s WHERE key = 'application_draft_instructions'",
-        (db.jsonb("Write only about what the resume shows."),),
-    )
+    write_config("application_draft_instructions", "Write only about what the resume shows.")
     uid = make_user()
     db.execute(
         "INSERT INTO user_settings (user_id, writing_style) VALUES (%s, %s)",

@@ -1,9 +1,9 @@
 """Task declarations shared by handlers, routing, and fleet pricing.
 
 SHAPES declares each task's purpose, candidate models, output cap, token
-estimate, cycle size, and supporting evidence. Declared cycle sizes seed
-app_config; handlers and the fleet budget read persisted overrides via
-api.task_config.configured_shape."""
+estimate, cycle size, and supporting evidence. Declared cycle sizes are
+the registered defaults of their app_config keys; handlers and the fleet
+budget read persisted overrides via api.task_config.configured_shape."""
 
 from __future__ import annotations
 

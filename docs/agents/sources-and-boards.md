@@ -438,7 +438,7 @@ accepted pull does.
 
 **A host with a request rate books each address's time for every request a
 pull makes.** `host_requests_per_hour` names a rate per address for a pace
-key (seeded for `myworkdayjobs.com` and `apply.workable.com`). A pull of it
+key (set by default for `myworkdayjobs.com` and `apply.workable.com`). A pull of it
 takes the slot for its estimated requests (the scheduler's, in the task's
 payload) and pushes `host_budget.pulls_open_at` that many request intervals
 out, times the address's slowdown; `hosts.settle` corrects that to the

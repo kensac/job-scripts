@@ -82,8 +82,7 @@ def test_the_admin_detail_says_the_cap_is_the_default(client, admin_headers, ung
 
 
 def test_a_missing_row_reads_the_registered_default():
-    """The seed never ran: the read is the registered million, as before."""
-    db.execute("DELETE FROM app_config WHERE key = %s", (DEFAULT,))
+    """No administrator set one: the read is the registered million."""
     assert entitlements.owner_budget([]) == (True, 1_000_000)
     assert entitlements.entitled_params() == {"default_weekly_token_budget": 1_000_000}
 
@@ -92,10 +91,7 @@ def test_a_hand_stored_null_is_refused_rather_than_read_as_zero():
     """The callers' old `or 0` read a stored JSON null as zero, closing shared
     access. The typed read refuses the row instead: a save validates a
     nonnegative int, so only a hand edit can store null."""
-    db.execute(
-        "UPDATE app_config SET value = 'null'::jsonb WHERE key = %s",
-        (DEFAULT,),
-    )
+    db.execute("INSERT INTO app_config (key, value) VALUES (%s, 'null'::jsonb)", (DEFAULT,))
     with pytest.raises(ValueError):
         entitlements.owner_budget([])
     with pytest.raises(ValueError):

@@ -179,7 +179,7 @@ async def fetch_page(url: str) -> tuple[str | None, bool]:
 # under 1,016 characters of text (median 0, p90 323) and every real page over
 # 767 (p10 3,828); at 1,500 no shell passed and 2 of 111 real pages fell
 # through to the browser, which is the safe direction. The number lives in
-# app_config (static_fetch_min_chars); this is what the seed says.
+# app_config (static_fetch_min_chars); this is its registered default.
 
 
 async def fetch_static(url: str, min_chars: int) -> str | None:

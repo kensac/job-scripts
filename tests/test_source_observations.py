@@ -154,9 +154,8 @@ def test_availability_is_read_from_the_latest_observation_of_switched_on_sources
     assert _available(A) is True
 
 
-def test_an_unseeded_enforcement_switch_reads_as_its_seeded_default():
+def test_an_enforcement_switch_with_no_row_reads_as_its_registered_default():
     # PATTERNS_ENFORCED spells the default in SQL; it must be api.config's.
-    db.execute("DELETE FROM app_config WHERE key = 'source_title_patterns_enabled'")
     enforced = db.query_one(f"SELECT {catalog.PATTERNS_ENFORCED} AS e")["e"]
     assert enforced is CONFIG_KEYS["source_title_patterns_enabled"].default
 

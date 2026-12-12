@@ -99,8 +99,9 @@ From the `api layers` contract, highest first.
 - **The schema at startup**: `schema`, which the api and the worker call
   before anything else touches the database. It checks the database's
   requirements and migrates to head under the fleet's advisory lock, then
-  seeds defaults. It sits above the persistence it drives, so `db` runs no
-  migration and a module that only queries does not reach the migrations.
+  seeds the group budgets. It sits above the persistence it drives, so `db`
+  runs no migration and a module that only queries does not reach the
+  migrations.
 - **Persistence, settings and identity**: `db` (raw SQL), `orm` (the
   schema), the setting registry (`config`, `config_keys`, `config_types`),
   `database_requirements`, and `identity` (the caller as a value and the

@@ -74,7 +74,6 @@ def _stored(store: PayloadStore, key: str) -> bytes:
 
 def test_the_mode_defaults_to_off_in_the_registry_and_in_the_upload_sql():
     assert CONFIG_KEYS["payload_compression_mode"].default == "off"
-    db.execute("DELETE FROM app_config WHERE key = 'payload_compression_mode'")
     assert claim(["payloads/v2/sha256/" + "a" * 64 + ".json"]) is False
 
 

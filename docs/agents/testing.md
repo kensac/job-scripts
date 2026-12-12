@@ -223,7 +223,8 @@ runs and are cheap to drop.
 ## The per-test reset empties what the test filled
 
 The reset between tests must leave no rows outside the persistent tables,
-every sequence back at its start, and the seeded defaults present. How it gets
+every sequence back at its start, and the seeded group budgets present (no
+setting has a row, so each reads as its registered default). How it gets
 there is a cost question, and the cost is per RELATION, not per row: emptying
 a table takes about the same time whether it held one row or none.
 

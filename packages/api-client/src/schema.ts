@@ -15356,10 +15356,11 @@ export interface components {
         };
         /**
          * Tunables
-         * @description The stored values beside the registry that describes them, both keyed
-         *     by the config key. `config` holds only keys app_config has a row for;
-         *     `keys` holds every key the registry declares, which is what lets the page
-         *     render one it has never seen. Outside fleet mode (`fleet_mode` false) the
+         * @description The value of every setting beside the registry that describes it, both
+         *     keyed by the config key. `keys` holds every key the registry declares,
+         *     which is what lets the page render one it has never seen; `config` holds
+         *     each of those keys' stored value, or its registered default where
+         *     app_config has no row for it. Outside fleet mode (`fleet_mode` false) the
          *     keys that matter only to several workers are left out of both.
          */
         Tunables: {

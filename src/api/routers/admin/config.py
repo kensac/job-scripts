@@ -54,10 +54,11 @@ class Tunable(BaseModel):
 
 
 class Tunables(BaseModel):
-    """The stored values beside the registry that describes them, both keyed
-    by the config key. `config` holds only keys app_config has a row for;
-    `keys` holds every key the registry declares, which is what lets the page
-    render one it has never seen. Outside fleet mode (`fleet_mode` false) the
+    """The value of every setting beside the registry that describes it, both
+    keyed by the config key. `keys` holds every key the registry declares,
+    which is what lets the page render one it has never seen; `config` holds
+    each of those keys' stored value, or its registered default where
+    app_config has no row for it. Outside fleet mode (`fleet_mode` false) the
     keys that matter only to several workers are left out of both."""
 
     config: dict[str, JsonValue]
@@ -69,14 +70,15 @@ class Tunables(BaseModel):
 def get_config(user: AuthedUser = Depends(require_admin)) -> Tunables:
     in_fleet = fleet.active()
     shown = {key: spec for key, spec in CONFIG_KEYS.items() if in_fleet or not spec.fleet}
-    rows = db.query("SELECT key, value FROM app_config ORDER BY key")
+    stored = {
+        r["key"]: r["value"]
+        for r in db.query("SELECT key, value FROM app_config WHERE key = ANY(%s)", (list(shown),))
+    }
     return Tunables(
         fleet_mode=in_fleet,
-        config={
-            r["key"]: r["value"]
-            for r in rows
-            if in_fleet or not (r["key"] in CONFIG_KEYS and CONFIG_KEYS[r["key"]].fleet)
-        },
+        # As stored, not as read: a value that no longer validates is shown
+        # for an administrator to correct rather than refusing the page.
+        config={key: stored.get(key, spec.default) for key, spec in shown.items()},
         # The whole registry entry travels: the page picks its control
         # from kind and type, files the key under section, and marks a
         # value that differs from default as changed, none of which it

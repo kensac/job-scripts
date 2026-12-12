@@ -27,6 +27,7 @@ from tasks import content, ingest, verify
 from tasks.filtering import execution as filter_execution
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
+from tests.config_support import write_config
 from tests.factories.jobs import make_job
 from tests.factories.sources import make_source
 from tests.factories.tasks import make_task
@@ -53,7 +54,7 @@ def _success(url: str, hours_ago: int) -> None:
 
 def _config(**values: int) -> None:
     for key, value in values.items():
-        db.execute("UPDATE app_config SET value = %s WHERE key = %s", (db.jsonb(value), key))
+        write_config(key, value)
 
 
 def _given_up(url: str) -> None:

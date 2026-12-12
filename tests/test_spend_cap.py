@@ -137,8 +137,7 @@ class TestTheCapAtTheSpend:
         cap.check_spend_cap()
 
     def test_a_missing_row_caps_at_the_registered_twenty_dollars(self):
-        """The seed never ran: the cap is the registered default, as before."""
-        db.execute("DELETE FROM app_config WHERE key = 'weekly_spend_cap_usd'")
+        """No administrator set a cap: it is the registered default."""
         assert cap.spend_cap_status()["cap_usd"] == Decimal(20)
 
     def test_a_hand_stored_fractional_cap_is_refused(self, set_config):

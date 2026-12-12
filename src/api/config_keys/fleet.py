@@ -184,7 +184,7 @@ WORKER_TASK_SLOTS = ConfigKey[dict[str, int]](
     "on memory pressure.",
 )
 
-# What one task of a kind costs in slots. The kinds seeded at 2 can hold
+# What one task of a kind costs in slots. The kinds set to 2 can hold
 # SCRAPE_CONCURRENCY browsers at once (its default is 2; tasks.runtime.limits),
 # where an ingest holds at most one. A kind not listed costs one slot.
 WORKER_TASK_WEIGHTS = ConfigKey[dict[str, int]](

@@ -1,8 +1,9 @@
 """Write an app_config value the way an administrator's change leaves it.
 
-The per-test reset reseeds the defaults, so a test that writes a value never
-needs to put it back. conftest's set_config fixture returns write_config, for
-a test that prefers a fixture to an import.
+The per-test reset empties app_config, so a test that writes a value never
+needs to put it back: every setting it did not write reads as its default.
+conftest's set_config fixture returns write_config, for a test that prefers a
+fixture to an import.
 """
 
 from __future__ import annotations

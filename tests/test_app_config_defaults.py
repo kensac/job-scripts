@@ -1,13 +1,12 @@
-"""A setting reads the same whether or not the seed ran, and every read is
+"""A setting with no row reads as its registered default, and every read is
 one query of its row.
 
-The seed runs after the migration (api.schema), in a separate transaction and
-outside the advisory lock, so a container that migrates and then dies leaves
-alembic reporting head with the row absent. A caller's own fallback would
-then silently win. For a feature gate that reads as "the feature did not
-ship": no error, no exception, nothing a health check can see, and
-indistinguishable from a deploy that never happened. So ConfigKey.read falls
-back to the registered default, which is what the seed would have written.
+Nothing writes a row for a default (api.schema seeds no setting), so a row is
+an administrator's value and the registered default is the one fallback. A
+caller's own fallback would silently win where no administrator set the key.
+For a feature gate that reads as "the feature did not ship": no error, no
+exception, nothing a health check can see, and indistinguishable from a
+deploy that never happened.
 """
 
 from __future__ import annotations
@@ -25,26 +24,21 @@ from api.oauth.provider import connect_allowed
 from tests.config_support import write_config
 
 
-def _clear(key: str) -> None:
-    db.execute("DELETE FROM app_config WHERE key = %s", (key,))
-
-
-def test_seeded_key_falls_back_to_its_seeded_value():
-    _clear(GMAIL_CONNECT_GROUPS.key)
+def test_a_key_with_no_row_reads_its_registered_default():
     assert GMAIL_CONNECT_GROUPS.read() == ["*"]
 
 
-def test_stored_value_still_wins_over_the_seed():
-    """Seeding is a default, not an override. Widening the gate through the
-    admin endpoint must survive."""
+def test_a_stored_value_wins_over_the_default():
+    """A row is an override. Widening the gate through the admin endpoint
+    must survive."""
     write_config(GMAIL_CONNECT_GROUPS.key, ["everyone"])
     assert GMAIL_CONNECT_GROUPS.read() == ["everyone"]
 
 
-def test_the_gate_holds_when_the_seed_never_ran():
-    """The end-to-end consequence: an admin keeps access to a feature whose
-    config row is missing, rather than the feature silently not existing."""
-    _clear(GMAIL_CONNECT_GROUPS.key)
+def test_the_gate_holds_with_no_row():
+    """The end-to-end consequence: an admin keeps access to a feature no
+    administrator has configured, rather than the feature silently not
+    existing."""
     assert connect_allowed(["jobtracker-admins"]) is True
     assert connect_allowed([]) is True
 
@@ -54,18 +48,18 @@ def test_a_read_is_its_value_type():
     neither casts nor validates what the registry already declares."""
     write_config(SESSION_DAYS.key, 9)
     assert SESSION_DAYS.read() == 9
-    _clear(EXTENSION_POLICY.key)
     assert EXTENSION_POLICY.read() == ExtensionPolicy()
 
 
 @pytest.mark.parametrize("key", sorted(CONFIG_KEYS))
-def test_every_seeded_value_and_default_reads(key):
-    """Each seeded row, and each default with no row, reads as its type: a
-    read never refuses what the seed writes."""
+def test_every_default_reads_the_same_with_and_without_a_row(key):
+    """Each default reads as its type with no row, and the same once stored,
+    as saving the default leaves it (and as the rows an earlier release
+    seeded hold it)."""
     setting = CONFIG_KEYS[key]
-    seeded = setting.read()
-    _clear(key)
-    assert setting.read() == seeded
+    unstored = setting.read()
+    write_config(key, setting.default)
+    assert setting.read() == unstored
 
 
 def test_a_read_is_one_query_of_its_row_and_nothing_is_cached(monkeypatch):

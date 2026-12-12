@@ -18,6 +18,7 @@ from core.payloads.objects import PayloadStore, PayloadUnavailable
 from tasks import ingest
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
+from tests.config_support import write_config
 from tests.factories.sources import make_source
 from tests.factories.tasks import make_task
 from tests.listings_support import (
@@ -319,7 +320,7 @@ def test_an_update_keeps_long_text_it_did_not_change_where_it_already_is(monkeyp
 
 def test_last_seen_refreshes_once_the_refresh_interval_has_passed(monkeypatch):
     make_source("acme")
-    db.execute("UPDATE app_config SET value = '24' WHERE key = 'listings_seen_refresh_hours'")
+    write_config("listings_seen_refresh_hours", 24)
     ingest_listed(monkeypatch, LISTED[:2])
     stale, fresh = LISTED[0].url, LISTED[1].url
     db.execute(
@@ -350,7 +351,7 @@ def test_a_dropped_listing_is_kept_and_read_as_no_longer_listed(monkeypatch, cli
     because the pull refreshes it."""
     make_source("acme")
     db.execute("UPDATE sources SET title_pattern = 'new grad' WHERE name = 'acme'")
-    db.execute("UPDATE app_config SET value = '24' WHERE key = 'listings_seen_refresh_hours'")
+    write_config("listings_seen_refresh_hours", 24)
     ingest_listed(monkeypatch, LISTED)
     still_listed, gone, lagging = LISTED[1].url, LISTED[2].url, LISTED[3].url
     for url, age in ((still_listed, "40 days"), (gone, "25 hours"), (lagging, "23 hours")):
