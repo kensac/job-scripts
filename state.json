@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "99b41a4882581420cb783226723175f48c08db75",
-      "branch": "merge-queue/batch-364",
-      "commits": {
-        "2405": "9d6bb7a46492c19322700682ea747685f6b26036"
-      },
-      "created_at": "2026-12-12T01:10:52+00:00",
-      "head": "9d6bb7a46492c19322700682ea747685f6b26036",
-      "id": 364,
-      "prs": [
-        2405
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "2c28b31bf32518e0",
-  "dashboard_times_digest": "175960e7586c13ef",
-  "dashboard_written_at": "2026-12-12T01:10:52+00:00",
-  "entries": {
-    "2405": {
-      "batch_limit": null,
-      "comment_id": 7640923750,
-      "enqueued_at": "2026-12-12T01:10:52+00:00",
-      "head": "eea5d9dc75a083c5a170813209caa7c291f0e2b2",
-      "own_checks_superseded": true,
-      "pr": 2405,
-      "priority": 0,
-      "status_digest": "e8c82dc7ac897d0f"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "d647914ee10670e5",
+  "dashboard_times_digest": "f2f3ebb3ac88c66f",
+  "dashboard_written_at": "2026-12-12T01:13:14+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1021,6 +995,17 @@
       "queued_at": "2026-12-12T00:13:27+00:00",
       "tested_since": "2026-12-12T00:13:27+00:00",
       "title": "Keep setting defaults in code: an app_config row is an override"
+    },
+    {
+      "at": "2026-12-12T01:13:14+00:00",
+      "author": "renovate-hetzner",
+      "batch": 364,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2405,
+      "queued_at": "2026-12-12T01:10:52+00:00",
+      "tested_since": "2026-12-12T01:10:52+00:00",
+      "title": "Update dependency fastapi to v0.166.0"
     }
   ],
   "landed": [
@@ -1315,6 +1300,10 @@
     {
       "head": "81f9d3b60cd68a77496969a6c0556aa1bb91cf41",
       "pr": 2385
+    },
+    {
+      "head": "eea5d9dc75a083c5a170813209caa7c291f0e2b2",
+      "pr": 2405
     }
   ],
   "next_batch": 365,
