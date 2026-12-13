@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from core.fetching.ats.common import goldman_place, goldman_text
+from core.fetching.ats.goldman import goldman_place, goldman_text
 from core.fetching.boards.common import (
     PartialPull,
     iso_posted_timestamp,
