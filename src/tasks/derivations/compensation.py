@@ -8,7 +8,7 @@ from typing import Any
 from api import clearance_check, compensation_candidates, db
 from api.budget import entitlements
 from api.config_keys.catalog import COMPENSATION_DEMAND_GATE_ENABLED
-from core import catalog, page_fetches, verdict_reads
+from core import catalog, page_fetches
 from core.batch.specs import BatchResult, BatchSpec, structured_response_spec
 from core.derivations.compensation import (
     COMP_BASES,
@@ -20,6 +20,7 @@ from core.derivations.compensation import (
 )
 from core.page_fetches import CONTENT_LATERAL
 from core.shapes import COMP_TASK
+from core.verdicts import reads
 from tasks.derivations.sweep import Derivation, Row
 from tasks.rescrape import Unchanged
 
@@ -66,7 +67,7 @@ def _select(cap: int, payload: dict[str, Any]) -> list[Row]:
                OR {_UNREADABLE})
           AND {catalog.IS_AVAILABLE.format(job="j")}
           AND {eligible}
-          AND {verdict_reads.verified_open("j")}
+          AND {reads.verified_open("j")}
         ORDER BY j.id DESC
         LIMIT %(cap)s
         """,

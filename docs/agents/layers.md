@@ -134,16 +134,17 @@ From the `core layers` contract, highest first:
   mail before the pipeline and its owner's addresses (`mail`), the model
   catalog (`pricing`, `routing`,
   `fallback`, `batch_capabilities`, `provider_costs`), the batch transport
-  (`batch`), the answer ledger (`store`, `verdict_reads`,
-  `query_instructions`, `answer_inputs`, `latest_posting_checks`),
-  `near_copy`, and task declarations (`shapes`). `fetching`, `payloads`,
-  `derivations` and `providers` are independent of each other, and so are
-  `batch`, `catalog` and `mail`.
+  (`batch`), the answer ledger (`verdicts`: its writer, reads, projection,
+  instruction texts, rebuilt inputs, check registry and model equivalence,
+  layered in that package by its own contract), `near_copy`, and task
+  declarations (`shapes`). `fetching`, `payloads`, `derivations` and
+  `providers` are independent of each other, and so are `batch`, `catalog`,
+  `mail` and `verdicts`.
 - **Vocabulary**: value types and registries with no engine behind them:
-  `answers`, `checks`, `derivations`, `payload_versions`, `providers`, `screening`,
-  `pay_screen`, `filters`, `reason_taxonomy`, `volume_gate`, `needs`,
-  `verdict_equivalence`, and `reach` (the SQL every sweep composes for
-  which postings anyone can reach).
+  `answers`, `derivations`, `payload_versions`, `providers`, `screening`,
+  `pay_screen`, `filters`, `reason_taxonomy`, `volume_gate`, `needs`, and
+  `reach` (the SQL every sweep composes for which postings anyone can
+  reach).
 - **Kernel**: the process and its connections: `env`, `environment`,
   `secret_env`, `build`, `paths`, `pool`, `connection_settings`,
   `disposable_db`, `migration_locks`.

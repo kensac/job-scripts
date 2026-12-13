@@ -304,7 +304,7 @@ a millisecond. A query issued once per candidate costs its round trips (BEGIN,
 the statement, COMMIT) times the candidate count, which a near host never
 notices and a far host pays in hours: a managed-board run's verdict-cache loop
 went from 105,273 round trips to 6 (measured 2026-10-04). Read a candidate list's facts in one
-statement over `= ANY(%s)` (`store.decided_custom_urls`, `page_fetches.get_contents`)
+statement over `= ANY(%s)` (`ledger.decided_custom_urls`, `page_fetches.get_contents`)
 before the per-candidate work starts, and test it by counting statements for N
 candidates, as `tests/test_verdict_cache_batch.py` does. A loop whose every
 pass also makes a provider call is still batched when the query can be lifted
@@ -1771,7 +1771,7 @@ this rule exists to avoid.
 
 ## Shared query instruction text
 
-`core.query_instructions` stores exact instruction strings separately from
+`core.verdicts.instructions` stores exact instruction strings separately from
 verdict `prompt_hash` and the prompt-reporting catalog. NULL and empty strings
 remain distinct. A row holds only `instructions_id`, a reference into
 `ai_instruction_texts`; cached page content and accounting columns are
@@ -1780,7 +1780,7 @@ Query detail and custom-result readers hydrate through the
 reference and fail explicitly if referenced content is missing or its digest
 is wrong. Keep dictionary rows permanently while referenced.
 
-The custom-verdict cache check (`store.decided_custom_urls`) answers which of
+The custom-verdict cache check (`ledger.decided_custom_urls`) answers which of
 a run's urls have a decided verdict and returns nothing else, so it selects
 only each url's latest row's instruction reference, in one statement for the
 whole list. It never reads the page text: the filter sweeps asked it once per

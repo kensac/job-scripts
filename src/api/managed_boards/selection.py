@@ -10,7 +10,7 @@ from api import clearance_check, db, prompt_screens
 from api.board import criteria as board_criteria
 from api.board import eligibility
 from api.verdict_equivalence import answering_models
-from core import routing, shapes, verdict_reads
+from core import routing, shapes
 from core.batch.specs import BATCH_CHARS_PER_TOKEN
 from core.filters import (
     build_custom_decision_instructions,
@@ -20,7 +20,8 @@ from core.filters import (
 from core.providers.spec import StructuredOutput
 from core.routing import NoEligibleModel, TaskShape, resolve
 from core.screening import Recipe, TitleGateConfig, screen
-from core.store import decided_custom_urls
+from core.verdicts import reads
+from core.verdicts.ledger import decided_custom_urls
 
 # What one verdict is expected to cost in output tokens, for the pre-run
 # budget reservation. An ESTIMATE, never a cap: it was passed to the model as
@@ -156,7 +157,7 @@ def _reservation(board: _Board, candidates: list[_Candidate]) -> int:
     )
 
 
-_LATEST_CUSTOM = verdict_reads.latest_per(
+_LATEST_CUSTOM = reads.latest_per(
     "v.url, v.prompt_hash",
     "v.url, v.prompt_hash, v.status",
     "v.check_type = 'custom' AND v.model = ANY(%(models)s) "

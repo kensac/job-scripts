@@ -23,9 +23,10 @@ from api.board.ats import ATS_SQL, AtsName
 from api.connections import MAX_FIRST, PageInfo, cursor_for, decode_cursor
 from api.identity import AuthedUser
 from api.problem import refuse
-from core import catalog, verdict_reads
+from core import catalog
 from core.derivations.compensation import CompBasis, CompPeriod
-from core.verdict_reads import Openness
+from core.verdicts import reads
+from core.verdicts.reads import Openness
 
 router = APIRouter()
 
@@ -36,7 +37,7 @@ _COLUMNS = f"""
     j.date_posted, j.created_at AS added_at,
     pay.comp_min, pay.comp_max, pay.comp_text, pay.comp_currency,
     pay.comp_period, pay.comp_basis,
-    {verdict_reads.closed_verdict("j.url")} AS closed_verdict
+    {reads.closed_verdict("j.url")} AS closed_verdict
 """
 
 # Applied by any of the three records that say so: the board's status, the
@@ -52,7 +53,7 @@ _UNAPPLIED = f"""
         WHERE f.user_id = %(uid)s AND f.job_id = j.id AND f.submitted_at IS NOT NULL
     )
     AND {catalog.IS_AVAILABLE.format(job="j")}
-    AND {verdict_reads.posting_status("j", "closed")} IS DISTINCT FROM 'rejected'
+    AND {reads.posting_status("j", "closed")} IS DISTINCT FROM 'rejected'
 """
 
 
