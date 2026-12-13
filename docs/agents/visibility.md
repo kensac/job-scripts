@@ -583,8 +583,9 @@ their writing style. Each kind has a typed read (`criteria`, `credentials`,
 `prefs`, `profile`, `writing_style`, `digest_recipients`); a statement that
 needs settings beside other tables takes its SQL piece from the module
 (`join`, `has_own_key_sql`, `CRITERIA_LOCATIONS_SQL`). The defaults a person
-without a row reads live there once. `tests/test_user_settings_owner.py`
-fails on SQL naming the table anywhere else.
+without a row reads live there once. The table is declared private to its
+owner, so `tests/test_table_owners.py` fails on SQL reading or writing it
+anywhere else (layers.md, "Every table has one owner").
 
 The kinds stay in one table. Measured 2026-10-10: two rows, no stored API
 key, every kind read by person id. A table per kind adds a join to every

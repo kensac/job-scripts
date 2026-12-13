@@ -1,6 +1,5 @@
 """The call ledger: one row per paid provider request, from one writer."""
 
-import pathlib
 from decimal import ROUND_HALF_UP, Decimal
 
 from api import db, model_calls
@@ -146,15 +145,3 @@ def test_live_calls_are_recorded_and_batched_bookings_are_not():
 def test_a_call_with_no_tokens_is_not_a_row():
     model_calls.record([model_calls.Call("explain", MODEL, FLEET, "server", {})])
     assert _calls() == []
-
-
-def test_model_calls_has_one_writer():
-    root = pathlib.Path(__file__).resolve().parents[1]
-    trees = (root / "src", root / "tools" / "evaluation")
-    writers = [
-        p.relative_to(root).as_posix()
-        for tree in trees
-        for p in tree.rglob("*.py")
-        if "INSERT INTO model_calls" in p.read_text()
-    ]
-    assert writers == ["src/api/model_calls.py"]

@@ -4,8 +4,9 @@ Four tables say which sources feed whom: `user_sources` (the boards a person
 picked one by one), `user_source_groups` (the bundles a person follows),
 `managed_board_sources` (the boards a managed board reads) and
 `source_groups.members` (the boards a bundle offers). Every insert, update
-and delete against them is here; `tests/test_source_selection_owner.py`
-fails on one anywhere else, and on a read of `user_sources` too.
+and delete against them is here: this module is their declared owner, and
+`user_sources` is private to it, so `tests/test_table_owners.py` fails on a
+write of any of them anywhere else, and on a read of `user_sources` too.
 
 A person's sources are the view `user_source_set`: their picks plus every
 active member of every bundle they follow, so a member added to a bundle
