@@ -211,11 +211,6 @@ class BoardNotFound(requests.HTTPError):
         )
 
 
-def is_board_not_found(error: str | None) -> bool:
-    """Whether a failed pull's recorded error is a `BoardNotFound`."""
-    return bool(error and error.startswith(f"{BOARD_NOT_FOUND}:"))
-
-
 def raise_for_board(resp: requests.Response) -> None:
     """`raise_for_status` for a reader whose platform answers 404 for a board
     that does not exist and 200 for one with no openings, so its 404 is

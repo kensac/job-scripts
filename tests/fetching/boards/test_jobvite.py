@@ -7,7 +7,8 @@ import pytest
 
 from core.fetching import client
 from core.fetching.boards import formats
-from core.fetching.boards.common import BoardNotFound, is_board_not_found
+from core.fetching.boards.common import BoardNotFound
+from core.fetching.boards.formats import is_board_not_found
 from tests.fetching.boards.responses import BoardResponse
 
 _URL = "https://jobs.jobvite.com/nutanix/jobs"
