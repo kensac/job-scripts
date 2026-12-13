@@ -100,6 +100,14 @@ def _verdict_total(verdict: str) -> int:
 _verdict_totals: StaleByKey[str, int] = StaleByKey(ADMIN_STATS_CACHE_SECONDS.read)
 
 
+def warm() -> None:
+    """Start computing the list's lifetime totals, all checked urls and each
+    verdict tab's, in the background (api.app, at startup)."""
+    _checked_urls.warm()
+    for verdict in _VERDICT_HOLDS:
+        _verdict_totals.warm(verdict, lambda verdict=verdict: _verdict_total(verdict))
+
+
 # Sortable columns of the rolled-up posting: key -> (expression over the
 # rollup's columns, its type for the cursor, whether it can be NULL). Values
 # are looked up here, never interpolated from the request, which is what

@@ -173,8 +173,14 @@ def rejection_reasons(
 
 _reports: StaleByKey[tuple, RejectionReasons] = StaleByKey(ADMIN_STATS_CACHE_SECONDS.read)
 
-# The page's first view, warmed at startup (api.app).
-DEFAULT_REPORT: tuple = (30, None, DEFAULT_MIN_DECISIONS, 3, ())
+# The page's first view: the route's defaults, every person.
+_DEFAULT_REPORT: tuple = (30, None, DEFAULT_MIN_DECISIONS, 3, ())
+
+
+def warm() -> None:
+    """Start computing the page's first view in the background (api.app, at
+    startup)."""
+    _reports.warm(_DEFAULT_REPORT, lambda: _rejection_report(*_DEFAULT_REPORT))
 
 
 def _query_prompt_totals(hash_clause: str, params: dict[str, Any]) -> list[dict[str, Any]]:

@@ -240,6 +240,11 @@ def _compute_options() -> QueryFilterOptions:
 _options = Stale(_compute_options, ADMIN_STATS_CACHE_SECONDS.read)
 
 
+def warm() -> None:
+    """Start computing the filter options in the background (api.app, at startup)."""
+    _options.warm()
+
+
 class QueryListing(BaseModel):
     """`_LIST_COLS`, in types: one model call as the ledger lists it.
 

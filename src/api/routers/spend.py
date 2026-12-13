@@ -88,9 +88,14 @@ class Spend(BaseModel):
     interactive_contexts: list[str]
 
 
+# The page's first view; a window warmed for any other length leaves that
+# view to wait the full computation after every roll.
+_DEFAULT_DAYS = 30
+
+
 @router.get("/admin/spend")
 def spend(
-    days: int = Query(30, ge=1, le=365),
+    days: int = Query(_DEFAULT_DAYS, ge=1, le=365),
     user: AuthedUser = Depends(require_admin),
 ) -> Spend:
     """Served stale for admin_stats_cache_seconds per window: the cuts read
@@ -99,6 +104,12 @@ def spend(
 
 
 _spend_pages: StaleByKey[int, Spend] = StaleByKey(ADMIN_STATS_CACHE_SECONDS.read)
+
+
+def warm() -> None:
+    """Start computing the page's default window in the background
+    (api.app, at startup)."""
+    _spend_pages.warm(_DEFAULT_DAYS, lambda: _spend(_DEFAULT_DAYS))
 
 
 def _spend(days: int) -> Spend:
