@@ -55,8 +55,9 @@ task's kind did not declare it and raises under the test suite. A new kind
 that reads one is declared in the same change.
 
 **The admin fleet view has three owners.**
-`api.routers.admin.fleet_tasks` lists and cancels tasks and reads one
-task's history (`api.task_history`); the summary uses
+`api.routers.admin.fleet_tasks` lists, cancels and retries tasks, and
+reads one task's history (`api.task_history`) and the tasks below it
+(`api.queue.children`); the summary uses
 the full filter selection while cursor pagination narrows only rows.
 `api.routers.admin.fleet_workers` reads worker heartbeats, running work and
 throughput without claiming tasks. `api.routers.admin.fleet_batches` lists
@@ -94,6 +95,25 @@ place to resume from is. `tests/test_task_writes_owned.py` fails on a write
 that sets a task's status or inserts one without `recorded`. The admin queue
 reads a task's history at `GET /admin/tasks/{id}/events`, a connection,
 oldest first.
+
+**An admin retries an ended task as a new task, and cancels a tree at
+once.** `api.task_admission.retry` copies a failed or cancelled task's kind
+and payload (less the batch keys bound to its run) into a new task with the
+dedupe key `retry:<id>`, so a task is retried at most once and each history
+names the other (`retried` on the ended task, the key on the new one's
+`enqueued`). The ended row is never put back: it is the record other reads
+count, its attempts are the claim's generation stamp, and a parent put back
+would split again beside its old chunks. A kind admitted once per subject
+goes through `admit`, so a retry waits for a pull or parse already in
+flight. It refuses, writing nothing, a task below a parent (retry the
+parent), an application draft, a task holding uncollected provider batches
+or an unreadable payload (`tasks.runtime.payload_recovery` keeps those under
+their own id), and a payload of another version than the kind now writes,
+since the copy is stamped with the current one. `api.queue.cancel_tree`
+cancels a task and every live task below it by `parent_id`, at any depth, in
+one recorded statement. `GET /admin/tasks/{id}/children` lists the tasks
+directly below one, each with its latest step, and the status of everything
+below it.
 
 The history is kept, as every task row is (engineering-standards.md, "Always
 retain all data"). Priced on production on 2026-12-13: about three events a

@@ -298,3 +298,44 @@ export function listTaskEvents(
     }),
   )
 }
+
+export type TaskChildren = Schema<'TaskChildren'>
+export type TaskChild = Schema<'TaskChild'>
+export type TaskRetried = Schema<'TaskRetried'>
+export type TreeCancelled = Schema<'TreeCancelled'>
+
+/** GET /admin/tasks/{id}/children: the tasks directly below one, oldest
+ *  first, with the status of everything below it. */
+export function listTaskChildren(
+  taskId: number,
+  p: { first: number; after: string | null },
+): Promise<TaskChildren> {
+  return data(
+    adminApi().GET('/v1/admin/tasks/{task_id}/children', {
+      params: {
+        path: { task_id: taskId },
+        query: { first: p.first, after: p.after || undefined },
+      },
+    }),
+  )
+}
+
+/** POST /admin/tasks/{id}/retry: a new task that does an ended task's work
+ *  again. A refusal (409) says why, in the API's words. */
+export function retryAdminTask(taskId: number): Promise<TaskRetried> {
+  return data(
+    adminApi().POST('/v1/admin/tasks/{task_id}/retry', {
+      params: { path: { task_id: taskId } },
+    }),
+  )
+}
+
+/** POST /admin/tasks/{id}/cancel-tree: the task and every live task below
+ *  it, cancelled at once. */
+export function cancelAdminTaskTree(taskId: number): Promise<TreeCancelled> {
+  return data(
+    adminApi().POST('/v1/admin/tasks/{task_id}/cancel-tree', {
+      params: { path: { task_id: taskId } },
+    }),
+  )
+}

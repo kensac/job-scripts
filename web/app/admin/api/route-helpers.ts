@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { AdminApiError, adminErrorResponse } from '@/app/admin/lib/api'
 import { firstParam } from '@/app/admin/lib/connection'
 import { LEDGER_STEP } from '@/app/admin/lib/ledger-step'
+import { requireJobScriptsAdmin } from '@/app/admin/lib/guard'
 
 /**
  * A numeric query parameter clamped to [min, max]. Absent or unparseable
@@ -56,4 +57,27 @@ export function adminErrorOrNotDeployed(e: unknown): NextResponse {
     )
   }
   return adminErrorResponse(e)
+}
+
+/**
+ * A route about one task, under `/admin/api/tasks/[id]`: the admin guard,
+ * the task id from the path (400 when it is not one), and the API's answer
+ * to `call`, or its refusal with the API's code and message.
+ */
+export async function taskRoute(
+  ctx: { params: Promise<{ id: string }> },
+  call: (taskId: number) => Promise<unknown>,
+  init?: { status: number },
+): Promise<NextResponse> {
+  const denied = await requireJobScriptsAdmin()
+  if (denied) return denied
+  const taskId = Number((await ctx.params).id)
+  if (!Number.isInteger(taskId) || taskId < 1) {
+    return NextResponse.json({ error: 'invalid task id' }, { status: 400 })
+  }
+  try {
+    return NextResponse.json(await call(taskId), init)
+  } catch (e) {
+    return adminErrorResponse(e)
+  }
 }

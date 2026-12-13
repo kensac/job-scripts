@@ -1,8 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, X } from 'lucide-react'
+import { Ban, ChevronRight, RotateCcw, X } from 'lucide-react'
+import { toast } from 'sonner'
 import {
+  Btn,
+  ConfirmBtn,
   ConnectionFooter,
   fetchListJson,
   Skeleton,
@@ -11,9 +14,17 @@ import {
   Td,
   useConnection,
 } from '@/app/admin/ui/kit'
-import { fmtAge, fmtDateTime, fmtInt, humanize } from '@/app/admin/lib/format'
+import {
+  errorMessage,
+  fmtAge,
+  fmtDateTime,
+  fmtInt,
+  humanize,
+} from '@/app/admin/lib/format'
 import type {
   AdminWorker,
+  TaskChild,
+  TaskChildren as TaskChildrenPage,
   TaskEvent,
   TaskHistory as TaskHistoryPage,
 } from '@/app/admin/lib/api'
@@ -35,6 +46,9 @@ export interface QueueTask {
   finished_at: string | null
   /** Served by presence (job-scripts #360). */
   cancellable?: boolean
+  /** Ended and not below a parent: what a retry reaches. Absent on a row
+   *  a live event wrote (canRetry). */
+  retryable?: boolean
 }
 
 export interface QueueData {
@@ -63,6 +77,14 @@ function fmtTaskDuration(t: QueueTask): string {
 const CANCELLABLE = new Set(['pending', 'waiting', 'running', 'awaiting_batch'])
 export const canCancel = (t: QueueTask) =>
   t.cancellable ?? CANCELLABLE.has(t.status)
+
+/** Fallback for a row a live event wrote, which carries neither flag: the
+ *  API's own rule (an ended task not below a parent), read off the row. A
+ *  retry the API still refuses says why. */
+const RETRYABLE = new Set(['failed', 'cancelled'])
+export const canRetry = (t: QueueTask) =>
+  t.retryable ??
+  (RETRYABLE.has(t.status) && (t.payload?.parent_id ?? null) === null)
 
 /** Inline progress: a thin bar with the count beside it, table-friendly. */
 function ProgressCell({ t }: { t: QueueTask }) {
@@ -245,6 +267,7 @@ function eventTone(
     case 'released':
     case 'reaped':
     case 'deferred':
+    case 'retried':
       return 'warn'
     default:
       return 'quiet'
@@ -263,6 +286,7 @@ function eventDetail(e: TaskEvent): string[] {
   if (Array.isArray(d.batch_ids))
     said.push(`${fmtInt(d.batch_ids.length)} batches`)
   if (typeof d.error === 'string') said.push(d.error)
+  if (d.retry != null) said.push(`retried as #${String(d.retry)}`)
   return said
 }
 
@@ -271,7 +295,7 @@ function eventDetail(e: TaskEvent): string[] {
  * release at a deploy and reap, which the row itself overwrites. Re-read
  * when the row's status or attempt moves, so an open history keeps up.
  */
-function TaskHistory({ t }: { t: QueueTask }) {
+function TaskHistory({ t, revision }: { t: QueueTask; revision: number }) {
   const history = useConnection<TaskEvent, TaskHistoryPage>({
     query: t.id,
     nodeKey: (e) => e.id,
@@ -285,7 +309,8 @@ function TaskHistory({ t }: { t: QueueTask }) {
     },
   })
   const { liveRefresh } = history
-  const step = `${t.status}:${t.attempts}`
+  // An action taken here (a retry) is a step the row does not show.
+  const step = `${t.status}:${t.attempts}:${revision}`
   const seen = useRef(step)
   useEffect(() => {
     if (seen.current === step) return
@@ -329,11 +354,230 @@ function TaskHistory({ t }: { t: QueueTask }) {
   )
 }
 
-/** One task row, and its detail (timings, payload, error, chunks, history)
- *  when open. */
+/** How a status count reads in a sentence: "3 running". */
+function statusCounts(statuses: Record<string, number>): string {
+  return Object.entries(statuses)
+    .map(([status, n]) => `${fmtInt(n)} ${status}`)
+    .join(' · ')
+}
+
+/**
+ * Every task below this one, read from the server (api.queue.children)
+ * rather than gathered from whichever rows the queue happens to have
+ * loaded: the tree's status as one word and as counts at any depth, the
+ * tasks directly below it with what each last did, and a cancel that
+ * reaches all of them at once. Says nothing for a task with nothing below
+ * it. Re-read when the task's own row moves.
+ */
+function TaskTree({ t }: { t: QueueTask }) {
+  const tree = useConnection<TaskChild, TaskChildrenPage>({
+    query: t.id,
+    nodeKey: (c) => c.id,
+    fetchPage: (after, first, signal) => {
+      const q = new URLSearchParams({ first: String(first) })
+      if (after) q.set('after', after)
+      return fetchListJson(
+        `${BASE_PATH}/admin/api/tasks/${encodeURIComponent(t.id)}/children?${q}`,
+        signal,
+      )
+    },
+  })
+  const { liveRefresh } = tree
+  const moved = `${t.status}:${t.attempts}:${t.progress?.done ?? ''}`
+  const seen = useRef(moved)
+  useEffect(() => {
+    if (seen.current === moved) return
+    seen.current = moved
+    liveRefresh()
+  }, [moved, liveRefresh])
+  const [cancelling, setCancelling] = useState(false)
+
+  if (tree.status === 'loading') return <Skeleton className="mt-3 h-4 w-48" />
+  if (tree.status === 'error' || tree.status === 'missing') {
+    return (
+      <p className="mt-3 text-xs text-[var(--x-danger)]">
+        Could not read the tasks below this one
+        {tree.failure ? `: ${tree.failure.message}` : '.'}
+      </p>
+    )
+  }
+  const page = tree.page
+  if (!page || page.total_count === 0) return null
+  const live = Object.entries(page.statuses).some(
+    ([status, n]) => n > 0 && CANCELLABLE.has(status),
+  )
+
+  const cancelTree = async () => {
+    setCancelling(true)
+    try {
+      const res = await fetch(
+        `${BASE_PATH}/admin/api/tasks/${encodeURIComponent(t.id)}/cancel-tree`,
+        { method: 'POST' },
+      )
+      const body = (await res.json().catch(() => null)) as {
+        cancelled?: number[]
+      } | null
+      if (!res.ok) throw new Error(errorMessage(body) ?? `${res.status}`)
+      const n = body?.cancelled?.length ?? 0
+      toast.success(`Cancelled ${fmtInt(n)} task${n === 1 ? '' : 's'}.`)
+      tree.refresh()
+    } catch (e) {
+      toast.error(
+        `Could not cancel the tree; nothing changed. ${e instanceof Error ? e.message : ''}`,
+      )
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  return (
+    <div className="mt-3">
+      <p className="flex flex-wrap items-center gap-2 text-xs text-[var(--x-slate)]">
+        <span className="text-[11px] tracking-wide text-[var(--x-ash)] uppercase">
+          Below it
+        </span>
+        {page.status && <Tag tone={taskTone(page.status)}>{page.status}</Tag>}
+        <span className="tabular-nums">{statusCounts(page.statuses)}</span>
+        {live && (
+          <ConfirmBtn
+            variant="outline"
+            size="sm"
+            className="text-[var(--x-danger)]"
+            disabled={cancelling}
+            confirm="Cancel it and every live task below it?"
+            onConfirm={() => void cancelTree()}
+          >
+            <Ban className="h-3.5 w-3.5" strokeWidth={1.5} />
+            Cancel with everything below it
+          </ConfirmBtn>
+        )}
+      </p>
+      <ul className="mt-1 space-y-1">
+        {tree.nodes.map((c) => (
+          <li
+            key={c.id}
+            className="flex flex-wrap items-center gap-x-2 text-xs text-[var(--x-slate)]"
+          >
+            <Tag tone={taskTone(c.status)}>{c.status}</Tag>
+            <span>
+              {humanize(c.kind)} #{c.id}
+            </span>
+            {c.worker && <span className="font-mono">{c.worker}</span>}
+            {c.last_step && (
+              <span>
+                {c.last_step.event} {fmtAge(c.last_step.at)} ago
+              </span>
+            )}
+            {c.error && (
+              <span className="break-all text-[var(--x-danger)]">
+                {c.error}
+              </span>
+            )}
+            {c.progress &&
+              typeof c.progress.done === 'number' &&
+              typeof c.progress.total === 'number' && (
+                <span className="tabular-nums">
+                  {c.progress.done}/{c.progress.total}
+                </span>
+              )}
+          </li>
+        ))}
+      </ul>
+      <ConnectionFooter
+        list={tree}
+        noun="tasks"
+        empty="Nothing is below this task."
+      />
+    </div>
+  )
+}
+
+/**
+ * What an admin can do to the open task: retry it when it ended. A retry
+ * is a new task (api.task_admission.retry), so the outcome names it; a
+ * refusal stays on screen in the API's words, with the task that already
+ * holds the work when that is why.
+ */
+function TaskActions({
+  t,
+  onActed,
+}: {
+  t: QueueTask
+  /** A step was recorded that the row itself does not show. */
+  onActed: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [outcome, setOutcome] = useState<
+    { retry: number } | { refused: string } | null
+  >(null)
+  if (!canRetry(t)) return null
+
+  const retry = async () => {
+    setBusy(true)
+    try {
+      const res = await fetch(
+        `${BASE_PATH}/admin/api/tasks/${encodeURIComponent(t.id)}/retry`,
+        { method: 'POST' },
+      )
+      const body = (await res.json().catch(() => null)) as {
+        task_id?: number
+      } | null
+      if (res.ok && typeof body?.task_id === 'number') {
+        setOutcome({ retry: body.task_id })
+        toast.success(`Queued #${body.task_id} to retry #${t.id}.`)
+        onActed()
+      } else {
+        setOutcome({
+          refused: errorMessage(body) ?? `The server answered ${res.status}.`,
+        })
+      }
+    } catch {
+      setOutcome({ refused: 'Could not reach the server; nothing changed.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <p className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+      <Btn
+        size="sm"
+        disabled={busy || (outcome !== null && 'retry' in outcome)}
+        onClick={() => void retry()}
+      >
+        <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
+        Retry as a new task
+      </Btn>
+      {outcome && 'retry' in outcome && (
+        <span className="text-[var(--x-slate)]">
+          Retried as #{outcome.retry}
+        </span>
+      )}
+      {outcome && 'refused' in outcome && (
+        <span className="text-[var(--x-danger)]">
+          Not retried: {outcome.refused}
+        </span>
+      )}
+    </p>
+  )
+}
+
+/** The open task's actions, the tasks below it, and its history. */
+function TaskDetail({ t }: { t: QueueTask }) {
+  const [revision, setRevision] = useState(0)
+  return (
+    <>
+      <TaskActions t={t} onActed={() => setRevision((r) => r + 1)} />
+      <TaskTree t={t} />
+      <TaskHistory t={t} revision={revision} />
+    </>
+  )
+}
+
+/** One task row, and its detail (timings, payload, error, actions, the
+ *  tasks below it, history) when open. */
 export function TaskRow({
   t,
-  chunks,
   open,
   onToggleOpen,
   selected,
@@ -341,8 +585,6 @@ export function TaskRow({
   userNames,
 }: {
   t: QueueTask
-  /** Chunk tasks whose payload.parent_id is this task. */
-  chunks: QueueTask[]
   open: boolean
   onToggleOpen: () => void
   selected: boolean
@@ -434,26 +676,7 @@ export function TaskRow({
             {t.error && (
               <p className="mt-2 text-xs text-[var(--x-danger)]">{t.error}</p>
             )}
-            {chunks.length > 0 && (
-              <ul className="mt-2 space-y-1">
-                {chunks.map((c) => (
-                  <li
-                    key={c.id}
-                    className="flex items-center gap-2 text-xs text-[var(--x-slate)]"
-                  >
-                    <Tag tone={taskTone(c.status)}>{c.status}</Tag>
-                    <span>chunk #{c.id}</span>
-                    {c.worker && <span className="font-mono">{c.worker}</span>}
-                    {c.progress && (
-                      <span className="ml-auto tabular-nums">
-                        {c.progress.done}/{c.progress.total}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <TaskHistory t={t} />
+            <TaskDetail t={t} />
           </Td>
         </tr>
       )}
