@@ -10,9 +10,9 @@ from core.fetching.ats.common import (
     AtsResolver,
     AtsResult,
     Status,
-    greenhouse_text,
     parse_posted_date,
 )
+from core.fetching.ats.greenhouse import greenhouse_text
 
 
 class Gem(AtsResolver):

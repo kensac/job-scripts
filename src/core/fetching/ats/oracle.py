@@ -11,9 +11,23 @@ from core.fetching.ats.common import (
     AtsResolver,
     AtsResult,
     Status,
-    oracle_text,
+    clean_html,
+    join_posting_sections,
     parse_posted_date,
 )
+
+
+def oracle_text(item: dict) -> str:
+    """One requisition as Oracle Recruiting's detail call returns it. The
+    listing call carries the same keys minus the description, so a listing
+    row would read short; the resolver fetches the detail instead."""
+    return join_posting_sections(
+        item.get("Title"),
+        item.get("PrimaryLocation"),
+        clean_html(item.get("ExternalDescriptionStr") or ""),
+        clean_html(item.get("ExternalResponsibilitiesStr") or ""),
+        clean_html(item.get("ExternalQualificationsStr") or ""),
+    )
 
 
 class Oracle(AtsResolver):

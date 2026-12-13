@@ -10,8 +10,17 @@ from core.fetching.ats.common import (
     AtsResolver,
     AtsResult,
     Status,
-    greenhouse_text,
+    clean_html,
+    join_posting_sections,
 )
+
+
+def greenhouse_text(data: dict) -> str:
+    return join_posting_sections(
+        data.get("title"),
+        (data.get("location") or {}).get("name"),
+        clean_html(data.get("content", "")),
+    )
 
 
 class Greenhouse(AtsResolver):
