@@ -101,6 +101,11 @@ _content_mix = Stale(
 )
 
 
+def warm() -> None:
+    """Start computing the content mix in the background (api.app, at startup)."""
+    _content_mix.warm()
+
+
 @router.get("/health")
 def data_health(user: AuthedUser = Depends(require_admin)) -> DataHealth:
     """Open data-health alerts plus recently resolved ones, so an upstream

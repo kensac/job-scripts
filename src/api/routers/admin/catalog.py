@@ -105,6 +105,13 @@ def _count_open_postings() -> dict[str, int]:
 
 open_postings: Stale[dict[str, int]] = Stale(_count_open_postings, ADMIN_STATS_CACHE_SECONDS.read)
 
+
+def warm() -> None:
+    """Start counting open postings per location in the background (api.app,
+    at startup)."""
+    open_postings.warm()
+
+
 _UNPLACED = "country IS NULL AND NOT remote"
 
 _LOCATION_COLUMNS = "text, country, region, city, remote, places, model, classified_at"

@@ -98,13 +98,23 @@ def report(
     replays every screen over the window's postings, 36 s on production
     (2026-10-13)."""
     args = (days, prompt_hash, user, managed_board_id, filter_id)
-    # Keyed on today's screens too: the report is derived from them, and a
-    # changed screen must not be answered with the old funnel.
-    screens = json.dumps(prompt_screens.title(), sort_keys=True)
-    return _reports.get((*args, screens), lambda: _report(*args))
+    return _reports.get(_report_key(args), lambda: _report(*args))
 
 
 _reports: StaleByKey[tuple, GateReport] = StaleByKey(ADMIN_STATS_CACHE_SECONDS.read)
+
+
+def _report_key(args: tuple) -> tuple:
+    """Keyed on today's screens too: the report is derived from them, and a
+    changed screen must not be answered with the old funnel."""
+    return (*args, json.dumps(prompt_screens.title(), sort_keys=True))
+
+
+def warm() -> None:
+    """Start computing the page's first view, unscoped over 30 days, in the
+    background (api.app, at startup)."""
+    args = (30, None, None, None, None)
+    _reports.warm(_report_key(args), lambda: _report(*args))
 
 
 def _report(
