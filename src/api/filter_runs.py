@@ -17,6 +17,7 @@ from pydantic import BaseModel
 from api import db, events, queue
 from api.budget import entitlements
 from api.task_admission import ACTIVE_STATUSES, InFlight
+from api.task_priority import Priority
 
 AdmissionPolicy = Literal["interactive", "scheduled"]
 
@@ -104,8 +105,13 @@ def enqueue(
         blocked = conflict(user_id, filter_id, policy=policy)
         if blocked:
             return RunAdmission(None, blocked)
+        # A person who pressed run waits on it, and on its chunks, which
+        # queue.insert claims at least as soon as their parent.
         task_id = queue.insert(
-            "run_all_filters" if filter_id is None else "run_filter", payload, dedupe_key
+            "run_all_filters" if filter_id is None else "run_filter",
+            payload,
+            dedupe_key,
+            priority=Priority.INTERACTIVE if policy == "interactive" else Priority.BACKGROUND,
         )
     if task_id is not None:
         events.publish_task(task_id)

@@ -20,6 +20,7 @@ from api.problem import refuse
 from api.reports import ReportKind, report_kinds
 from api.routers.admin.shared import count_of, require_admin
 from api.stale_cache import Stale
+from api.task_priority import Priority
 from api.updates import NonNullUpdate
 from core import catalog, verdict_reads
 
@@ -463,6 +464,7 @@ def reparse_job(job_id: int, user: AuthedUser = Depends(require_admin)) -> Repar
         "extract_upload",
         {"job_id": job_id},
         {"user_id": user.id, "force": True},
+        priority=Priority.INTERACTIVE,
     )
     if admission.conflict:
         raise refuse(

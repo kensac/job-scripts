@@ -7,6 +7,7 @@ from typing import Any
 from api import db, embedding_settings, hosts, metrics, pull_cadence, task_history, telemetry
 from api.config_keys.fleet import TASK_HEARTBEAT_TIMEOUT_MINUTES, TASK_MAX_ATTEMPTS
 from api.queue import RETRIES_SPENT
+from api.task_priority import CLAIM_HEAD_START
 from api.worker_lifecycle import capabilities
 from core import payload_versions
 from core.env import WORKER_NAME, env_list
@@ -58,7 +59,9 @@ def excluded_kinds() -> list[str]:
 
 
 # The order eligible tasks are claimed in: by age, except that a scheduled
-# source pull counts as created one of its source's own intervals later.
+# source pull counts as created one of its source's own intervals later, and
+# a task a person is waiting on counts as due a head start earlier
+# (api.task_priority, which says why and why bulk work is not starved).
 #
 # A scheduled pull is the task whose payload names a host (the key api.hosts
 # paces on); the hourly scheduler makes one per active source at once, about
@@ -71,8 +74,8 @@ def excluded_kinds() -> list[str]:
 # The shift is the source's pull interval (api.pull_cadence): a pull that waits that long
 # has missed one pull of its own, and the scheduler makes no second one while
 # it is pending, so nothing stacks. It bounds the wait too: a pull created at T
-# is claimed before any task created after T plus its interval. A source pull
-# a person asked for carries no host and is not shifted.
+# is claimed before any background task created after T plus its interval. A
+# source pull a person asked for carries no host and is not shifted.
 #
 # A deferred task counts from when it is due again, not from when it was
 # made. A refused pull is deferred five seconds; counted from its creation it
@@ -85,7 +88,8 @@ def excluded_kinds() -> list[str]:
 CLAIM_ORDER = f"""
     GREATEST(created_at, not_before) + CASE WHEN payload ? 'host' THEN COALESCE(
         (SELECT make_interval(hours => {pull_cadence.INTERVAL_SQL}) FROM sources s
-          WHERE s.name = tasks.payload->>'source'), interval '0') ELSE interval '0' END,
+          WHERE s.name = tasks.payload->>'source'), interval '0') ELSE interval '0' END
+      - {CLAIM_HEAD_START},
     id"""
 
 

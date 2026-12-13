@@ -58,6 +58,7 @@ from api.routers.admin import health as admin_health
 from api.routers.admin import ledger_stats, posting_inspection, query_ledger, review_gates
 from api.routers.filtering import admin_insights, presets
 from api.routers.mail import debug_analytics
+from api.task_priority import Priority
 from core import environment
 from core.payloads import stores as payload_stores
 
@@ -76,9 +77,10 @@ async def _lifespan(app: FastAPI):
     payload_stores.claim()
     accounts_users.seed_admin_from_env()
     # Every person's board membership is recomputed once per process start,
-    # so a roll never serves an empty board for longer than a worker's poll.
+    # to catch up with whatever the roll changed. Nobody asked for it, so it
+    # takes its turn behind what people did ask for (api.task_priority).
     for u in db.query("SELECT id FROM users"):
-        visibility.request_refresh(u["id"])
+        visibility.request_refresh(u["id"], Priority.BACKGROUND)
     metrics.serve()
     telemetry.init("jobtracker-api")
     # Opt-in: warming starts every heavy admin computation at each start,

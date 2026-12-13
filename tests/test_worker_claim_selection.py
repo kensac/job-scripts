@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from api import db, worker
+from api.task_priority import Priority
 from tasks import runtime as tasks_runtime
 from tests.factories.sources import make_source, pull_every
 from tests.worker_queue_support import _clear_claim as _clear_claim
@@ -80,6 +81,57 @@ def test_claim_does_not_shift_a_pull_a_person_asked_for():
     manual_id = tasks_runtime.enqueue("ingest_source", {"source": make_source()})
     tasks_runtime.enqueue("poll_batches", {})
     assert worker._claim_task()["id"] == manual_id
+
+
+def _age(task_id: int, hours: float) -> None:
+    db.execute(
+        "UPDATE tasks SET created_at = now() - make_interval(secs => %s) WHERE id = %s",
+        (hours * 3600, task_id),
+    )
+
+
+def test_claim_takes_a_task_a_person_waits_on_before_an_older_backlog():
+    """A board recompute a person asked for waited up to 908 s behind the
+    hourly pulls still queued from the cycle before (30 days to 2026-12-13)."""
+    for _ in range(3):
+        _age(tasks_runtime.enqueue("poll_batches", {}), 2)
+    asked = tasks_runtime.enqueue("recompute_board", {"user_id": 1}, priority=Priority.INTERACTIVE)
+    assert worker._claim_task()["id"] == asked
+
+
+def test_claim_still_takes_background_work_older_than_the_head_start():
+    """A stream of requests delays a sweep by at most the head start."""
+    starved = tasks_runtime.enqueue("poll_batches", {})
+    _age(starved, 25)
+    tasks_runtime.enqueue("recompute_board", {"user_id": 1}, priority=Priority.INTERACTIVE)
+    assert worker._claim_task()["id"] == starved
+
+
+def test_a_part_is_claimed_as_soon_as_the_run_it_belongs_to():
+    run = tasks_runtime.enqueue("run_filter", {"user_id": 1}, priority=Priority.INTERACTIVE)
+    chunk = tasks_runtime.enqueue("run_filter_chunk", {"parent_id": run})
+    row = db.query_one("SELECT priority FROM tasks WHERE id = %s", (chunk,))
+    assert row["priority"] == Priority.INTERACTIVE
+
+
+def test_asking_for_queued_work_raises_it_and_nothing_else():
+    """The page asking for a fit the schedule already queued waits on that
+    one; a task already claimed is left as it is."""
+    queued = tasks_runtime.enqueue("train_taste", {"user_id": 1}, dedupe_key="fit:1")
+    claimed = tasks_runtime.enqueue("train_taste", {"user_id": 2}, dedupe_key="fit:2")
+    db.execute("UPDATE tasks SET status = 'running' WHERE id = %s", (claimed,))
+    for key in ("fit:1", "fit:2"):
+        assert (
+            tasks_runtime.enqueue(
+                "train_taste", {"user_id": 0}, dedupe_key=key, priority=Priority.INTERACTIVE
+            )
+            is None
+        )
+    rows = db.query("SELECT id, priority FROM tasks WHERE id IN (%s, %s)", (queued, claimed))
+    assert {r["id"]: r["priority"] for r in rows} == {
+        queued: Priority.INTERACTIVE,
+        claimed: Priority.BACKGROUND,
+    }
 
 
 def test_claim_task_leaves_a_kind_this_image_cannot_run_for_one_that_can():
