@@ -439,6 +439,11 @@ public = ["core.batch.dispatch", "core.batch.progress", "core.batch.specs"]
 interfaces = ["tasks.batches", "tasks.runtime"]
 
 [[tool.importlinter.contracts]]
+name = "core.catalog is entered through its public modules"
+type = "public_surface"
+package = "core.catalog"
+
+[[tool.importlinter.contracts]]
 name = "core.derivations is entered through its public modules"
 type = "public_surface"
 package = "core.derivations"
@@ -465,6 +470,13 @@ public = [
 # The services that drive the engine: the page fetch tiers, the re-read of
 # one posting (which knows a vendor's shell and unreadable pages), and ingest.
 interfaces = ["api.fetching", "api.page_refresh", "tasks.ingest"]
+
+[[tool.importlinter.contracts]]
+name = "core.mail is entered through its public modules"
+type = "public_surface"
+package = "core.mail"
+public = ["core.mail.html"]
+interfaces = ["api.mail", "tasks.mail"]
 
 [[tool.importlinter.contracts]]
 name = "core.payloads is entered through its public modules"
