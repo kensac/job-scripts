@@ -50,7 +50,7 @@ class InFlight(BaseModel):
 
     Declared here rather than in the router that surfaces it, because the
     columns are this function's and a router copying them is how the two
-    drift. `filter_runs` finds its own conflicting task with its own query
+    drift. `api.filters.runs` finds its own conflicting task with its own query
     and returns this same shape, which is why `kind` is here: it was already
     in that query, and one model for one idea beats two that agree today."""
 

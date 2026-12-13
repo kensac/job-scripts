@@ -24,7 +24,6 @@ from typing import Any
 from api import (
     ai_pause,
     db,
-    filter_runs,
     hosts,
     metrics,
     page_refresh,
@@ -41,6 +40,7 @@ from api.config_keys.fetching import (
     INGEST_HOST_PACE_SECONDS,
     INGEST_OTHER_ADDRESS_DAYS,
 )
+from api.filters import runs as filter_runs
 from api.fleet import WORKER_FRESH
 from core import catalog, env, page_fetches
 from core.fetching import client, redirects

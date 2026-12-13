@@ -741,15 +741,21 @@ refinement from overwriting a newer edit.
 
 ## Filter route ownership
 
+`api.filters` owns `user_filters` and `filter_presets`. `saved` writes the
+person-scoped filter rows under one set of rules (valid `on_ambiguous`,
+unique names, one enabled filter, the user row locked). `runs` owns manual
+run permission, budget admission, in-flight task lookup and the run a save
+starts. `presets` edits the shared library and adopts a preset or applies a
+search preset through `saved`, so a preset is adopted under the same write
+rules as a hand-written filter.
+
 `api.routers.filters` assembles the person's filter CRUD routes, run controls,
 shared presets and prompt assistance in that order, from
-`api.routers.filtering`. `saved_filters` owns the person-scoped filter rows
-and writes. `run_controls` owns manual run permission, budget admission and
-in-flight task lookup. `presets` owns current coverage and adoption. A preset
-is adopted through the same filter write rules as a hand-written filter.
-`search_presets` owns the search presets (`core.search_presets`), the
-starting point a first-run picker offers: `GET /search-presets` says what
-each sets, and `PUT /user/search-preset` applies one or records `none`.
+`api.routers.filtering`; each route calls `api.filters` for its write.
+`presets` also serves a preset's current coverage. `search_presets` serves
+the search presets (`core.search_presets`), the starting point a first-run
+picker offers: `GET /search-presets` says what each sets, and
+`PUT /user/search-preset` applies one or records `none`.
 Applying writes ordinary settings and nothing hidden: a filter holding the
 preset's prompt, under the same one-enabled and unique-name rules, and the
 person's `for_you_scope` when the preset names one. The answer is kept in `user_settings.search_preset`

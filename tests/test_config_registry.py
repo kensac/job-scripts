@@ -14,10 +14,10 @@ from api.config_keys.applications import APPLICATION_DRAFT_INSTRUCTIONS
 from api.config_keys.boards import BOARD_DEFAULT_COLUMN_LAYOUT
 from api.config_keys.fetching import FETCH_HOST_LIMITS
 from api.config_types import ConfigKey, Unit
+from api.filters import runs
 from api.identity import AuthedUser
 from api.oauth.provider import connect_allowed
 from api.routers.admin.config import tunable
-from api.routers.filtering import run_controls
 from core.shapes import ONE_PERSON_PER_CYCLE
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -288,7 +288,7 @@ def test_malformed_stored_group_flags_fail_closed():
         write_config(key, [{}])
     assert connect_allowed(["jobtracker-admins"]) is False
     assert (
-        run_controls._rejudge_on_change(
+        runs.rejudge_on_change(
             AuthedUser(
                 id=1,
                 sub="test",

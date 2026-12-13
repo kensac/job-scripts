@@ -50980,7 +50980,7 @@
           "created_at"
         ],
         "title": "InFlight",
-        "description": "The task a person is waiting on, as the page shows it.\n\nDeclared here rather than in the router that surfaces it, because the\ncolumns are this function's and a router copying them is how the two\ndrift. `filter_runs` finds its own conflicting task with its own query\nand returns this same shape, which is why `kind` is here: it was already\nin that query, and one model for one idea beats two that agree today."
+        "description": "The task a person is waiting on, as the page shows it.\n\nDeclared here rather than in the router that surfaces it, because the\ncolumns are this function's and a router copying them is how the two\ndrift. `api.filters.runs` finds its own conflicting task with its own query\nand returns this same shape, which is why `kind` is here: it was already\nin that query, and one model for one idea beats two that agree today."
       },
       "IngestBody": {
         "properties": {

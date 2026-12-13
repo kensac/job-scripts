@@ -75,8 +75,9 @@ From the `api layers` contract, highest first.
 - **Read models and request authentication.** Modules that compose several
   contexts for one surface: `analytics`, `companies`, `posting_path`,
   `for_you`, `health`, `managed_boards`, `job_imports`, `live_events`,
-  `filter_runs`, `reports`, `resolve`, `compensation_candidates`, and
-  `auth`, which turns a request into a caller. They are independent of each
+  `reports`, `resolve`, `compensation_candidates`, `filters` (a person's
+  filters, whose writes refresh the board and start runs), and `auth`,
+  which turns a request into a caller. They are independent of each
   other. `verification_candidates`, which `compensation_candidates` reads,
   sits just below them.
 - **Bounded contexts.** `board` (who sees which posting), `mail` (the
@@ -195,8 +196,8 @@ history row, a lock order, a published event) cannot be skipped.
   module or one task handler alone uses may be owned by it until a second
   caller appears (`saved_views`, `gmail_scan_cursors`); a derived fact is
   owned by its derivation (`tasks.registry.DERIVATIONS`). A table with no
-  service yet (`sources`, `source_requests`, `user_filters`) names the
-  route that holds most of its writes until the service exists.
+  service yet (`sources`, `source_requests`) names the route that holds
+  most of its writes until the service exists.
 - **Private tables.** `owned_by(..., private=True)` also keeps the reads in
   the owner, for a table whose defaults or shape must be spelled once
   (`user_settings`, `user_sources`).

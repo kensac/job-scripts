@@ -162,7 +162,7 @@ class UserFilter(Base):
         Index(
             "uq_user_filters_one_enabled", "user_id", unique=True, postgresql_where=text("enabled")
         ),
-        owned_by("api.routers.filtering.saved_filters"),
+        owned_by("api.filters.saved"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -188,7 +188,7 @@ class FilterPreset(Base):
     (user_filters.preset_id); active presets are the ones offered."""
 
     __tablename__ = "filter_presets"
-    __table_args__ = (owned_by("api.routers.admin.filters"),)
+    __table_args__ = (owned_by("api.filters.presets"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     name: Mapped[str] = mapped_column(Text, unique=True)
