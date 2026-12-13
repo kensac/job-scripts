@@ -46,6 +46,7 @@ BACKGROUND = 20_000
 
 # Held-out folds the evaluation stores, and the folds and regularisation
 # strengths the fit chooses among by held-out ROC AUC (LogisticRegressionCV).
+# The strength stored is C, the inverse of the alpha chosen, as it always was.
 _EVALUATION_FOLDS = 5
 _FIT_FOLDS = 4
 _STRENGTHS = 10
@@ -125,7 +126,7 @@ def _fit(x: Any, y: Any) -> Any:
     from sklearn.linear_model import LogisticRegressionCV
 
     return LogisticRegressionCV(
-        Cs=_STRENGTHS, cv=_FIT_FOLDS, scoring="roc_auc", class_weight="balanced", max_iter=4000
+        alphas=_STRENGTHS, cv=_FIT_FOLDS, scoring="roc_auc", class_weight="balanced", max_iter=4000
     ).fit(x, y)
 
 
@@ -149,11 +150,14 @@ def evaluate(applied: Any, background: Any) -> dict[str, Any]:
         )
         held_a = fit.decision_function(applied[test_a])
         held_b = np.sort(fit.decision_function(background[test_b]))
+        # A float, as documented: scikit-learn ships no stubs, and pyright
+        # infers a union from the function's body.
         aucs.append(
-            float(
+            cast(
+                "float",
                 roc_auc_score(
                     np.r_[np.ones(len(held_a)), np.zeros(len(held_b))], np.r_[held_a, held_b]
-                )
+                ),
             )
         )
         ranks.extend(1 - np.searchsorted(held_b, held_a) / len(held_b))
@@ -183,7 +187,7 @@ def train(user_id: int, window_days: int, embedding_model: str) -> dict[str, Any
         np.vstack([applied, background]),
         np.r_[np.ones(len(applied)), np.zeros(len(background))],
     )
-    evaluation["strength"] = float(fit.C_[0])
+    evaluation["strength"] = 1 / float(fit.alpha_)
     stored_examples = {
         "applied": len(applied),
         "background": len(background),
