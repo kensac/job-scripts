@@ -54,7 +54,8 @@ task's kind did not declare it and raises under the test suite. A new kind
 that reads one is declared in the same change.
 
 **The admin fleet view has three owners.**
-`api.routers.admin.fleet_tasks` lists and cancels tasks; the summary uses
+`api.routers.admin.fleet_tasks` lists and cancels tasks and reads one
+task's history (`api.task_history`); the summary uses
 the full filter selection while cursor pagination narrows only rows.
 `api.routers.admin.fleet_workers` reads worker heartbeats, running work and
 throughput without claiming tasks. `api.routers.admin.fleet_batches` lists
@@ -71,8 +72,33 @@ behind the claim. `api.queue` inserts (`enqueue`), merges payload keys
 (`merge_payload`, unguarded on purpose: the keys record paid or finished work)
 and cancels. A handler that restates one of these writes drifts from it.
 `tests/test_task_writes_owned.py` fails on an
-`UPDATE tasks` anywhere else, and on an `INSERT INTO tasks` outside the
-admission paths it lists with their reasons.
+`UPDATE tasks` anywhere else, and on an `INSERT INTO tasks` outside
+`api.queue.insert`, which the admission paths call inside the transaction
+that checked for a conflict.
+
+**Every step a task takes is recorded in `task_events`, by the statement
+that takes it.** The row is overwritten at each step, so before this a
+retry, a reap, a deferral or a release at a deploy erased the step before
+it: on 2026-12-13 a deploy's release gave the attempt back and left no trace
+on the row at all, though Loki counted 898 of them in 30 days on three of
+five hosts. Each owner's write is wrapped in `api.task_history.recorded`, a
+data-modifying CTE that appends one event per row it moved, so the history
+commits with the row or not at all, with no extra round trip and no trigger.
+The events and what each one's `detail` carries are in that module's
+docstring. Progress and heartbeats are not steps; a checkpoint that stores a
+place to resume from is. `tests/test_task_writes_owned.py` fails on a write
+that sets a task's status or inserts one without `recorded`. The admin queue
+reads a task's history at `GET /admin/tasks/{id}/events`, a connection,
+oldest first.
+
+The history is kept, as every task row is (engineering-standards.md, "Always
+retain all data"). Priced on production on 2026-12-13: about three events a
+task (enqueued, claimed, ended; a deferral, a park or a release adds its own
+and a claim after it), 48,000 a day at 22,000 tasks a day, about 100 bytes of
+row each (an enqueue with its dedupe key 140) and 40 of index, so about 7 MB
+a day and 2.5 GB a year, against `tasks` growing about 3.9 GB a year. Its one
+index is the primary key `(task_id, id)`, which is also how a history is
+read.
 
 **A worker claims only kinds its own image has a handler for.** A roll goes
 host by host, so for a minute an old image and a new one share the queue. A

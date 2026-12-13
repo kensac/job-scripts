@@ -8,8 +8,9 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from api import db, queue, scoping, task_admission
+from api import db, queue, scoping, task_admission, task_history
 from api import params as params_
+from api.connections import MAX_FIRST
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
@@ -148,6 +149,20 @@ def list_tasks(
         filterable=["status", "kind", "source", "worker", "user"],
         statuses=list(TASK_STATUSES),
     )
+
+
+@router.get("/tasks/{task_id}/events")
+def task_events(
+    task_id: int,
+    first: int = Query(ge=1, le=MAX_FIRST),
+    after: str | None = None,
+    user: AuthedUser = Depends(require_admin),
+) -> task_history.TaskHistory:
+    """Every step the task took, oldest first (api.task_history). A task
+    enqueued before its history was recorded has none."""
+    if db.query_one("SELECT 1 FROM tasks WHERE id = %s", (task_id,)) is None:
+        raise refuse(404, "TASK_NOT_FOUND", "no such task")
+    return task_history.history(task_id, first, after)
 
 
 class CancelTasksBody(BaseModel):

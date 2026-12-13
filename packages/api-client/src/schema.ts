@@ -2488,6 +2488,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/tasks/{task_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Events
+         * @description Every step the task took, oldest first (api.task_history). A task
+         *     enqueued before its history was recorded has none.
+         */
+        get: operations["task_events_v1_admin_tasks__task_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/tasks/cancel": {
         parameters: {
             query?: never;
@@ -14839,6 +14860,37 @@ export interface components {
             digest_algorithm: string;
             /** Chunk Count */
             chunk_count: number;
+        };
+        /** TaskEvent */
+        TaskEvent: {
+            /** Id */
+            id: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Event */
+            event: string;
+            /** Worker */
+            worker: string | null;
+            /** Attempt */
+            attempt: number;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * TaskHistory
+         * @description A connection (api.connections) of one task's events, oldest first.
+         */
+        TaskHistory: {
+            /** Nodes */
+            nodes: components["schemas"]["TaskEvent"][];
+            page_info: components["schemas"]["PageInfo"];
+            /** Total Count */
+            total_count: number;
         };
         /**
          * TaskModel
@@ -28764,6 +28816,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskQueue"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_events_v1_admin_tasks__task_id__events_get: {
+        parameters: {
+            query: {
+                first: number;
+                after?: string | null;
+            };
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskHistory"];
                 };
             };
             /** @description Bad Request */

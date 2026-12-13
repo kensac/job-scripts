@@ -238,7 +238,7 @@ layers = [
     # What a model call may use, below the code that makes or pays for one.
     "model_choice",
     # Platform services every context uses.
-    "crypto : events : fetching : fleet : hosts : instance : metrics : outbound_mail : pull_budget : pull_cadence : queue : run_configs : ssrf : task_admission : task_jobs : telemetry : time_zone : user_settings",
+    "crypto : events : fetching : fleet : hosts : instance : metrics : outbound_mail : pull_budget : pull_cadence : queue : run_configs : ssrf : task_admission : task_history : task_jobs : telemetry : time_zone : user_settings",
     # The database brought to this release at startup: migrated, then seeded.
     "schema",
     # Persistence, settings and identity.

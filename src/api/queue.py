@@ -12,7 +12,7 @@ import datetime
 from collections.abc import Sequence
 from typing import Any, LiteralString
 
-from api import db, events, pull_cadence, time_zone
+from api import db, events, pull_cadence, task_history, time_zone
 from api.config_keys.fetching import (
     DAILY_INGEST_HOUR,
     INGEST_GIVE_UP_AFTER_FAILURES,
@@ -31,23 +31,38 @@ from api.config_keys.fetching import (
 RETRIES_SPENT: LiteralString = "(attempts - batch_resumes)"
 
 
-def enqueue(kind: str, payload: dict[str, Any], dedupe_key: str | None = None) -> int | None:
-    """Insert a task; with a dedupe_key, at most one task per key ever exists,
-    so every fleet worker can race to enqueue and exactly one wins.
+def insert(kind: str, payload: dict[str, Any], dedupe_key: str | None = None) -> int | None:
+    """Insert a task, recording that it was enqueued; None when another task
+    already holds `dedupe_key`. With a key, at most one task per key ever
+    exists, so every fleet worker can race to enqueue and exactly one wins.
+
+    Runs on the caller's transaction and publishes nothing: an admission
+    path checks for a conflicting task under a lock and inserts in the same
+    transaction, and publishes once it commits. `enqueue` is the rest.
 
     parent_id is mirrored out of the payload into its own column: it is the
     only payload field that gets queried, and no index can serve
     payload->>'parent_id'. It stays in the payload too so a chunk handler
     reading its own payload is unchanged."""
     row = db.query_one(
-        "INSERT INTO tasks (kind, payload, dedupe_key, parent_id) "
-        "VALUES (%s, %s, %s, %s) "
-        "ON CONFLICT (dedupe_key) DO NOTHING RETURNING id",
+        task_history.recorded(
+            "INSERT INTO tasks (kind, payload, dedupe_key, parent_id) "
+            "VALUES (%s, %s, %s, %s) ON CONFLICT (dedupe_key) DO NOTHING "
+            "RETURNING id, worker, attempts, dedupe_key, parent_id",
+            "enqueued",
+            detail=task_history.fields("dedupe_key", "parent_id"),
+        ),
         (kind, db.jsonb(payload), dedupe_key, payload.get("parent_id")),
     )
-    if row:
-        events.publish_task(row["id"])
     return row["id"] if row else None
+
+
+def enqueue(kind: str, payload: dict[str, Any], dedupe_key: str | None = None) -> int | None:
+    """`insert`, then tell the live feeds a task arrived."""
+    task_id = insert(kind, payload, dedupe_key)
+    if task_id is not None:
+        events.publish_task(task_id)
+    return task_id
 
 
 def release_dedupe_key(task_id: int) -> None:
@@ -108,12 +123,16 @@ def cancel(
         params["except_kind"] = except_kind
     params["reason"] = reason
     rows = db.query(
-        f"""
-        UPDATE tasks SET status = 'cancelled', error = %(reason)s,
-                         finished_at = now()
-        WHERE {" AND ".join(clauses)}
-        RETURNING id
-        """,
+        task_history.recorded(
+            f"""
+            UPDATE tasks SET status = 'cancelled', error = %(reason)s,
+                             finished_at = now()
+            WHERE {" AND ".join(clauses)}
+            RETURNING id, worker, attempts, error
+            """,
+            "cancelled",
+            detail=task_history.ERROR,
+        ),
         params,
     )
     cancelled = [r["id"] for r in rows]

@@ -450,6 +450,32 @@ class Task(Base):
     finished_at: Mapped[datetime.datetime | None]
 
 
+class TaskEvent(Base):
+    """One step of a task's life, appended by the statement that took it
+    (api.task_history), so a retry, reap or deferral no longer erases the
+    step before it. Never updated or deleted.
+
+    The key leads with task_id, so it is also the one index a task's history
+    is read through, in order; an index on id alone would add about a fifth
+    of the table again for no reader. No foreign key to tasks: a task row is
+    never deleted, and the constraint would put triggers on tasks, whose
+    creation queues behind every open writer of it (core.migration_locks)."""
+
+    __tablename__ = "task_events"
+
+    task_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    at: Mapped[datetime.datetime] = mapped_column(server_default=_now)
+    event: Mapped[str] = mapped_column(Text)
+    # The worker the step concerns: the one that claimed, released, deferred
+    # or finished the task, or the one the reaper took it from.
+    worker: Mapped[str | None] = mapped_column(Text)
+    # tasks.attempts after the step: a claim's generation, or one fewer when
+    # the step gave the attempt back (a deferral, a release at shutdown).
+    attempt: Mapped[int] = mapped_column(BigInteger)
+    detail: Mapped[Any | None] = mapped_column(JSONB)
+
+
 class RunConfig(Base):
     """One stored copy of the settings a run executes, which tasks point at.
 

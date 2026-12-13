@@ -15,7 +15,7 @@ import logging
 from decimal import Decimal
 from typing import Any
 
-from api import ai_pause, db, events, model_fallback
+from api import ai_pause, db, events, model_fallback, task_history
 from api.ai import batch_results
 from api.ai.batch_results import consume_result as consume_result
 from api.ai.batch_results import snapshot_specs as snapshot_specs
@@ -102,11 +102,16 @@ def park_awaiting_batch(task_id: int, batch_ids: list[str]) -> bool:
     with db.pool.connection() as conn:
         _record_batch_ids(task_id, batch_ids, conn=conn)
         result = conn.execute(
-            f"""
-            UPDATE tasks SET status = 'awaiting_batch', started_at = NULL,
-                last_heartbeat = NULL
-            WHERE id = %(tid)s AND status = 'running'{owned}
-            """,
+            task_history.recorded(
+                f"""
+                UPDATE tasks SET status = 'awaiting_batch', started_at = NULL,
+                    last_heartbeat = NULL
+                WHERE id = %(tid)s AND status = 'running'{owned}
+                RETURNING id, worker, attempts, payload->'batch_ids' AS batch_ids
+                """,
+                "parked",
+                detail=task_history.fields("batch_ids"),
+            ),
             {"tid": task_id, **owned_params},
         )
         parked = bool(result.rowcount)
@@ -477,9 +482,12 @@ def resume_parked(task_id: int) -> None:
     """Back to pending for the claim that collects. That claim is not a retry,
     so it is counted in batch_resumes and the retry budget gives it back."""
     db.execute(
-        "UPDATE tasks SET status = 'pending', started_at = NULL, last_heartbeat = NULL, "
-        "batch_resumes = batch_resumes + 1 "
-        "WHERE id = %s AND status = 'awaiting_batch'",
+        task_history.recorded(
+            "UPDATE tasks SET status = 'pending', started_at = NULL, last_heartbeat = NULL, "
+            "batch_resumes = batch_resumes + 1 "
+            "WHERE id = %s AND status = 'awaiting_batch' RETURNING id, worker, attempts",
+            "resumed",
+        ),
         (task_id,),
     )
     events.publish_task(task_id)

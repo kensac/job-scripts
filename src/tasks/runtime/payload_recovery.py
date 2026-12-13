@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from api import db, events, task_jobs
+from api import db, events, task_history, task_jobs
 from api.ai import batch_results, request_snapshots
 from core.payloads.objects import BundleCache, PayloadStore, PayloadUnavailable
 from core.pool import in_transaction
@@ -96,12 +96,20 @@ def retry(task_id: int, store: PayloadStore | None = None) -> str:
             return "conflict"
         if parent is not None and parent["status"] == "failed":
             db.execute(
-                "UPDATE tasks SET status='waiting',error=NULL,finished_at=NULL WHERE id=%s",
+                task_history.recorded(
+                    "UPDATE tasks SET status='waiting',error=NULL,finished_at=NULL WHERE id=%s "
+                    "RETURNING id, worker, attempts",
+                    "recovered",
+                ),
                 (parent_id,),
             )
         db.execute(
-            "UPDATE tasks SET status='pending',payload=payload-%s,error=NULL,finished_at=NULL,"
-            "started_at=NULL,last_heartbeat=NULL,worker=NULL WHERE id=%s",
+            task_history.recorded(
+                "UPDATE tasks SET status='pending',payload=payload-%s,error=NULL,finished_at=NULL,"
+                "started_at=NULL,last_heartbeat=NULL,worker=NULL WHERE id=%s "
+                "RETURNING id, worker, attempts",
+                "recovered",
+            ),
             (MARKER, task_id),
         )
     events.publish_task(task_id)

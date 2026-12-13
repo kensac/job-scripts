@@ -10,7 +10,7 @@ from typing import Any
 
 import psycopg
 
-from api import ai_pause, db, events, metrics, telemetry
+from api import ai_pause, db, events, metrics, task_history, telemetry
 from api.config_keys.fleet import TASK_MAX_ATTEMPTS
 from core import needs
 from core.needs import NEEDS
@@ -146,10 +146,22 @@ def _defer(task: dict[str, Any], claim: TaskClaim, deferred: Deferred) -> None:
     """Back to pending until the host's slot opens, the attempt given back:
     waiting on a limit is not a failure and must not count as one."""
     db.execute(
-        "UPDATE tasks SET status = 'pending', started_at = NULL, last_heartbeat = NULL, "
-        "worker = NULL, attempts = GREATEST(attempts - 1, 0), not_before = %s "
-        "WHERE id = %s AND status = 'running' AND worker = %s AND attempts = %s",
-        (deferred.not_before, claim.task_id, claim.worker, claim.attempts),
+        task_history.recorded(
+            "UPDATE tasks SET status = 'pending', started_at = NULL, last_heartbeat = NULL, "
+            "worker = NULL, attempts = GREATEST(attempts - 1, 0), not_before = %(not_before)s "
+            "WHERE id = %(tid)s AND status = 'running' AND worker = %(worker)s "
+            "AND attempts = %(attempts)s RETURNING id, worker, attempts, not_before",
+            "deferred",
+            detail=task_history.fields("not_before"),
+            # The row no longer names the worker that deferred it.
+            worker="%(worker)s",
+        ),
+        {
+            "not_before": deferred.not_before,
+            "tid": claim.task_id,
+            "worker": claim.worker,
+            "attempts": claim.attempts,
+        },
     )
     metrics.TASKS_PROCESSED.labels(task["kind"], "deferred").inc()
     logger.debug(f"Task {task['id']} {deferred}")
@@ -162,9 +174,13 @@ def _requeue_after_transient(
     healthier worker (or this one, later) takes it. Failing permanently here
     costs the source a whole ingest cycle."""
     db.execute(
-        "UPDATE tasks SET status = 'pending', started_at = NULL, "
-        "last_heartbeat = NULL, error = %s WHERE id = %s AND status = 'running' "
-        "AND worker = %s AND attempts = %s",
+        task_history.recorded(
+            "UPDATE tasks SET status = 'pending', started_at = NULL, "
+            "last_heartbeat = NULL, error = %s WHERE id = %s AND status = 'running' "
+            "AND worker = %s AND attempts = %s RETURNING id, worker, attempts, error",
+            "requeued",
+            detail=task_history.ERROR,
+        ),
         (
             f"retrying after transient error: {str(exc)[:200]}",
             claim.task_id,

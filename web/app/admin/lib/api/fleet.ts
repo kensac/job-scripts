@@ -1,4 +1,5 @@
-import { adminFetch, filterableEcho, toArray } from './client'
+import type { Schema } from '@jobtracker/api-client'
+import { adminApi, adminFetch, data, filterableEcho, toArray } from './client'
 
 export interface BatchJobRow {
   id: number
@@ -278,4 +279,22 @@ export async function cancelAdminTasks(selection: {
     selection,
   )
   return { cancelled: toArray(r?.cancelled), skipped: toArray(r?.skipped) }
+}
+
+export type TaskEvent = Schema<'TaskEvent'>
+export type TaskHistory = Schema<'TaskHistory'>
+
+/** GET /admin/tasks/{id}/events: every step the task took, oldest first. */
+export function listTaskEvents(
+  taskId: number,
+  p: { first: number; after: string | null },
+): Promise<TaskHistory> {
+  return data(
+    adminApi().GET('/v1/admin/tasks/{task_id}/events', {
+      params: {
+        path: { task_id: taskId },
+        query: { first: p.first, after: p.after || undefined },
+      },
+    }),
+  )
 }

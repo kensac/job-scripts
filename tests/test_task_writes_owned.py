@@ -6,7 +6,8 @@ records batches, all behind the claim
 (tasks/runtime/). api/queue.py inserts a task, merges payload keys and cancels.
 A handler that restates one of these writes drifts from it: the filter batch
 runner's own heartbeat had no claim guard and vouched for the run that replaced
-it (#844).
+it (#844). Every one of them that moves a task records the step
+(api.task_history), so a write that does not would leave a hole in the history.
 """
 
 from __future__ import annotations
@@ -27,15 +28,17 @@ _UPDATE_OWNERS = (
     "api/queue.py",
 )
 
-# Admission paths insert inside a transaction that checked for a conflicting
-# task under a lock, and publish only after that transaction commits, which
-# queue.enqueue (it publishes immediately) cannot do for them.
-_INSERT_OWNERS = {
-    "api/queue.py": "enqueue",
-    "api/task_admission.py": "drafts, uploads and source pulls, under the subject lock",
-    "api/filter_runs.py": "filter runs, under the user lock",
-    "api/managed_boards/admission.py": "managed-board runs, after the budget reservation",
-}
+# Admission paths call queue.insert inside the transaction that checked for a
+# conflicting task, and publish once it commits.
+_INSERT_OWNERS = {"api/queue.py"}
+
+# A statement that sets a task's status or inserts one, and the call that
+# records it, which opens before the statement does.
+_MOVES = re.compile(
+    r"\bUPDATE\s+tasks\s+SET\b(?:(?!\bWHERE\b).)*?\bstatus\s*=|\bINSERT\s+INTO\s+tasks\b",
+    re.IGNORECASE | re.DOTALL,
+)
+_RECORDED = re.compile(r'\brecorded\(\s*(?:f?"""\s*)?\Z')
 
 
 def _writers(pattern: re.Pattern[str]) -> set[str]:
@@ -52,6 +55,23 @@ def test_only_the_runtime_worker_and_queue_update_a_task():
     )
 
 
-def test_only_admission_paths_insert_a_task():
-    strays = _writers(_INSERT) - set(_INSERT_OWNERS)
-    assert not strays, f"{sorted(strays)} insert tasks directly. Use api.queue.enqueue."
+def test_only_the_queue_inserts_a_task():
+    strays = _writers(_INSERT) - _INSERT_OWNERS
+    assert not strays, f"{sorted(strays)} insert tasks directly. Use api.queue.insert or enqueue."
+
+
+def test_every_write_that_moves_a_task_records_the_step():
+    """The statement's text opens on the line after `recorded(` (or after
+    the f-string quote that follows it). A move written without it fails
+    here, named by file and line."""
+    unrecorded = []
+    for path in SRC.rglob("*.py"):
+        text = path.read_text()
+        for match in _MOVES.finditer(text):
+            if not _RECORDED.search(text[: text.rfind("\n", 0, match.start())]):
+                line = text.count("\n", 0, match.start()) + 1
+                unrecorded.append(f"{path.relative_to(SRC)}:{line}")
+    assert not unrecorded, (
+        f"{unrecorded} move a task without recording the step. Wrap the statement in "
+        "api.task_history.recorded."
+    )

@@ -92,9 +92,10 @@ From the `api layers` contract, highest first.
   and the `AIConfig` a call runs on) sits just below them, so the budget
   chooses a call without importing the code that makes it.
 - **Platform services** every context uses: the task queue (`queue`,
-  `task_admission`, `task_jobs`, `run_configs`), live pushes (`events`),
-  observability (`metrics`, `telemetry`), the fleet (`fleet`, `hosts`,
-  `pull_cadence`, `pull_budget`, `fetching`), outbound mail (`outbound_mail`),
+  `task_admission`, `task_history`, `task_jobs`, `run_configs`), live
+  pushes (`events`), observability (`metrics`, `telemetry`), the fleet
+  (`fleet`, `hosts`, `pull_cadence`, `pull_budget`, `fetching`), outbound
+  mail (`outbound_mail`),
   `user_settings`, `time_zone`, `instance`, `crypto`, `ssrf`.
 - **The schema at startup**: `schema`, which the api and the worker call
   before anything else touches the database. It checks the database's

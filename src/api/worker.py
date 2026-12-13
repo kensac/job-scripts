@@ -26,6 +26,7 @@ from api import (
     hosts,
     metrics,
     schema,
+    task_history,
     telemetry,
 )
 from api.config_keys.fleet import WORKER_MEMORY_RESERVE_MB, WORKER_TASK_SLOTS, WORKER_TASK_WEIGHTS
@@ -97,10 +98,12 @@ _task_limit: int | None = None
 # the statement itself: _graceful_exit calls os._exit(), so a test can never
 # reach it, and a second copy in the test file would go green while this one
 # drifted.
-_REQUEUE_ON_EXIT_SQL = (
+_REQUEUE_ON_EXIT_SQL = task_history.recorded(
     "UPDATE tasks SET status = 'pending', attempts = GREATEST(attempts - 1, 0), "
     "started_at = NULL, last_heartbeat = NULL "
-    "WHERE id = %s AND status = 'running' AND worker = %s AND attempts = %s"
+    "WHERE id = %s AND status = 'running' AND worker = %s AND attempts = %s "
+    "RETURNING id, worker, attempts",
+    "released",
 )
 
 

@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from api import db, events
+from api import db, events, queue
 from api.budget import entitlements
 from api.task_admission import ACTIVE_STATUSES, InFlight
 
@@ -104,15 +104,9 @@ def enqueue(
         blocked = conflict(user_id, filter_id, policy=policy)
         if blocked:
             return RunAdmission(None, blocked)
-        row = db.query_one(
-            "INSERT INTO tasks (kind, payload, dedupe_key) VALUES (%s, %s, %s) "
-            "ON CONFLICT (dedupe_key) DO NOTHING RETURNING id",
-            (
-                "run_all_filters" if filter_id is None else "run_filter",
-                db.jsonb(payload),
-                dedupe_key,
-            ),
+        task_id = queue.insert(
+            "run_all_filters" if filter_id is None else "run_filter", payload, dedupe_key
         )
-    if row:
-        events.publish_task(row["id"])
-    return RunAdmission(row["id"] if row else None)
+    if task_id is not None:
+        events.publish_task(task_id)
+    return RunAdmission(task_id)
