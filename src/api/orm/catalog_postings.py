@@ -209,7 +209,7 @@ class PageFetch(Base):
     )
     url: Mapped[str] = mapped_column(Text)
     # passed: text came back. failed: nothing usable did; the run of these is
-    # what parks a posting (api.ai.verdicts.fetch_parked_sql).
+    # what parks a posting (api.page_refresh.fetch_parked_sql).
     status: Mapped[str] = mapped_column(Text)
     # How the text was read: 'ats text', 'listing text', 'static', 'scraped',
     # or why it was not. Rows moved from ai_queries add two: 'verification'

@@ -7,8 +7,7 @@ import datetime
 
 import pytest
 
-from api import db
-from api.ai import verdicts
+from api import db, page_refresh
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED, Status
 from core.fetching.ats.mail_domains import is_ats_email_domain
@@ -137,6 +136,6 @@ async def test_an_unanswered_phenom_posting_skips_the_static_shell(monkeypatch):
 
     monkeypatch.setattr("api.fetching.fetch_static", static)
     monkeypatch.setattr("api.fetching.fetch_page", page)
-    await verdicts.refresh_content(MERCK_URL)
+    await page_refresh.refresh_content(MERCK_URL)
     assert [url for url, _ in asked] == ["https://jobs.merck.com/widgets"]
     assert fetched == [MERCK_URL]

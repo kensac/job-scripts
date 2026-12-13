@@ -14,8 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import db, fetching, hosts
-from api.ai import verdicts
+from api import db, fetching, hosts, page_refresh
 from api.health import detectors
 from core import page_fetches, store
 from core.batch import dispatch
@@ -164,12 +163,12 @@ def test_a_paced_host_defers_once_its_hour_is_used(client, admin_headers):
     )
     assert r.status_code == 200, r.text
     assert r.json()["value"] == {"www.tesla.com": 2}
-    assert verdicts.host_paced("https://www.tesla.com/careers/1") is False
+    assert page_refresh.host_paced("https://www.tesla.com/careers/1") is False
     page_fetches.record("https://www.tesla.com/careers/1", "passed", "scraped")
     page_fetches.record("https://www.tesla.com/careers/2", "failed", "fetch returned nothing")
-    assert verdicts.host_paced("https://www.tesla.com/careers/3") is True
+    assert page_refresh.host_paced("https://www.tesla.com/careers/3") is True
     # Another host is not paced, and a host absent from the map never is.
-    assert verdicts.host_paced("https://jobs.example.com/1") is False
+    assert page_refresh.host_paced("https://jobs.example.com/1") is False
 
     bad = client.put(
         "/v1/admin/config/fetch_host_limits",
@@ -191,7 +190,7 @@ async def test_a_deferred_fetch_writes_nothing_so_the_next_cycle_retries(monkeyp
 
     monkeypatch.setattr(fetching, "fetch_page", fetch_page)
     monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
-    content, closure = await verdicts.refresh_content("https://slow.example.com/2")
+    content, closure = await page_refresh.refresh_content("https://slow.example.com/2")
     assert (content, closure) == (None, None) and fetched == []
     assert (
         db.query_one(
@@ -271,7 +270,7 @@ async def test_a_refused_posting_read_backs_the_host_off_instead_of_scraping(mon
     # The read takes the address's slot like a pull (api.hosts.take_read).
     db.execute("UPDATE host_budget SET next_allowed_at = now() - interval '1 second'")
     url = "https://acme.wd5.myworkdayjobs.com/Ext/job/NY/Engineer_1"
-    assert await verdicts.refresh_content(url) == (None, None)
+    assert await page_refresh.refresh_content(url) == (None, None)
     assert fetched == []
     row = db.query_one(
         "SELECT pace_seconds, refused FROM host_budget WHERE host = 'myworkdayjobs.com' "

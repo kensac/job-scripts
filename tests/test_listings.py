@@ -8,8 +8,7 @@ import asyncio
 import dataclasses
 import datetime
 
-from api import db
-from api.ai import verdicts
+from api import db, page_refresh
 from core import page_fetches
 from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
@@ -191,7 +190,7 @@ def test_every_listing_is_stored_with_its_text_and_the_text_becomes_the_content(
         return None, None
 
     monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: [kept, dropped])
-    monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
+    monkeypatch.setattr(page_refresh, "refresh_content", no_fetch)
     task_id = make_task("ingest_source", {"source": "acme"}, status="running")
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "acme"}))
 

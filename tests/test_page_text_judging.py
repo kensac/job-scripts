@@ -6,8 +6,7 @@ from __future__ import annotations
 
 import asyncio
 
-from api import db
-from api.ai import verdicts
+from api import db, page_refresh
 from core import page_fetches, store
 from tasks import page_text_judging
 from tests.factories.jobs import make_job
@@ -142,6 +141,6 @@ def test_a_rejected_fetch_counts_toward_the_fetch_streak(objects):
     make_job(url=url, title="Software Engineer - Austin")
     page_fetches.record("https://jobs.test/a", "passed", "scraped", NOTICE)
     page_fetches.record(url, "passed", "scraped", NOTICE)
-    assert verdicts.fetch_failure_streaks([url]) == {url: 1}
+    assert page_refresh.fetch_failure_streaks([url]) == {url: 1}
     page_fetches.record(url, "passed", "scraped", _posting("Software Engineer - Austin"))
-    assert verdicts.fetch_failure_streaks([url]) == {}
+    assert page_refresh.fetch_failure_streaks([url]) == {}

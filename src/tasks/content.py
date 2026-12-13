@@ -10,8 +10,7 @@ import asyncio
 import logging
 from typing import Any
 
-from api import db, prompt_screens, verification_candidates
-from api.ai import verdicts
+from api import db, page_refresh, prompt_screens, verification_candidates
 from api.config_keys.fetching import CONTENT_BACKFILL_PER_CYCLE
 from core import catalog, page_fetches, screening, verdict_reads
 from core.payloads import listings
@@ -48,7 +47,7 @@ def _backlog(cap: int) -> list[dict[str, Any]]:
             SELECT 1 FROM page_fetches q WHERE q.url = j.url
               AND q.created_at > now() - %(retry)s::interval)
           -- A run of empty fetches waits longer each time, then stops.
-          AND NOT {verdicts.fetch_parked_sql("j.url")}
+          AND NOT {page_refresh.fetch_parked_sql("j.url")}
           -- A posting its board reports gone has no page to fetch. That
           -- result is recorded as a closed verdict, not a content row, so
           -- the window above never saw it: 40 gone postings were re-fetched
@@ -133,7 +132,7 @@ async def handle_fetch_missing_content(task_id: int, payload: dict[str, Any]) ->
     scrape_sem = asyncio.Semaphore(SCRAPE_CONCURRENCY)
 
     async def fetch(row: dict[str, Any]) -> bool:
-        content, _closure = await verdicts.refresh_content(
+        content, _closure = await page_refresh.refresh_content(
             row["url"],
             company=row["company"],
             job_title=row["title"],

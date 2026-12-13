@@ -15,8 +15,7 @@ import asyncio
 
 import pytest
 
-from api import db, fetching, model_choice
-from api.ai import verdicts
+from api import db, fetching, model_choice, page_refresh
 from api.model_calls import Payer
 from core import catalog, page_fetches
 from core.fetching.ats import resolvers
@@ -78,7 +77,7 @@ def test_the_wait_doubles_with_each_consecutive_failure_up_to_the_cap():
     _failures(capped_due, 101, 200, 300, 400, 500, 600)
 
     urls = [one_due, two_waiting, two_due, three_waiting, capped_due, "https://b.test/never"]
-    assert verdicts.fetch_parked_urls(urls) == {two_waiting, three_waiting}
+    assert page_refresh.fetch_parked_urls(urls) == {two_waiting, three_waiting}
 
 
 def test_a_success_resets_the_run():
@@ -88,21 +87,21 @@ def test_a_success_resets_the_run():
     _success(url, 200)  # the page came back once
     _failures(url, 30)  # and failed once since: the first wait, 24 h
 
-    assert verdicts.fetch_parked_urls([url]) == set()
-    assert verdicts.fetch_failure_streaks([url]) == {url: 1}
+    assert page_refresh.fetch_parked_urls([url]) == set()
+    assert page_refresh.fetch_failure_streaks([url]) == {url: 1}
 
 
 def test_the_tunables_are_read_from_app_config():
     url = "https://b.test/tunable"
     _failures(url, 3, 100)  # two failures, the last 3 h ago
     _config(fetch_retry_after_hours=24, fetch_retry_max_hours=1000, fetch_give_up_after_failures=9)
-    assert verdicts.fetch_parked_urls([url]) == {url}
+    assert page_refresh.fetch_parked_urls([url]) == {url}
     _config(fetch_retry_after_hours=1)  # waits 2 h now
-    assert verdicts.fetch_parked_urls([url]) == set()
+    assert page_refresh.fetch_parked_urls([url]) == set()
     _config(fetch_retry_after_hours=24, fetch_retry_max_hours=2)  # the cap binds
-    assert verdicts.fetch_parked_urls([url]) == set()
+    assert page_refresh.fetch_parked_urls([url]) == set()
     _config(fetch_give_up_after_failures=2)
-    assert verdicts.fetch_parked_urls([url]) == {url}
+    assert page_refresh.fetch_parked_urls([url]) == {url}
 
 
 def test_the_tunables_are_registered_with_their_defaults(client, admin_headers):
@@ -220,7 +219,7 @@ async def test_a_live_filter_run_does_not_fetch_a_given_up_posting(monkeypatch):
         fetched.append(url)
         return None, None
 
-    monkeypatch.setattr(filter_execution.verdicts, "refresh_page", refresh)
+    monkeypatch.setattr(filter_execution.page_refresh, "refresh_page", refresh)
     hooks = filter_execution.ExecutionHooks(
         verdict_label="managed:test",
         key_source="owner",

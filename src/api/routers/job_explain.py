@@ -10,9 +10,8 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import clearance_check, db, model_calls
+from api import clearance_check, db, model_calls, page_refresh, verdicts
 from api.ai import access as ai_access
-from api.ai import verdicts
 from api.auth import require_user
 from api.board.access import require_visible_job
 from api.budget import booking
@@ -130,7 +129,7 @@ async def explain_check(
     job = require_visible_job(user, job_id, "j.id, j.url, j.company, j.title")
     plan = _plan_check(body.check, user.id)
 
-    fresh, closure_signal = await verdicts.refresh_page(
+    fresh, closure_signal = await page_refresh.refresh_page(
         job["url"], company=job["company"], job_title=job["title"], context="explain"
     )
     if fresh is None:

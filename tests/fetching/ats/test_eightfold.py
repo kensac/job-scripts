@@ -7,8 +7,7 @@ import datetime
 
 import pytest
 
-from api import db
-from api.ai import verdicts
+from api import db, page_refresh
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED, Status
 from core.fetching.ats.eightfold import EIGHTFOLD
@@ -181,7 +180,7 @@ async def test_refresh_finds_the_tenant_by_a_source_on_the_posting_host(monkeypa
 
     monkeypatch.setattr("api.fetching.fetch_page", no_page)
     monkeypatch.setattr("api.fetching.fetch_static", no_page)
-    assert await verdicts.refresh_content(NGC_URL) == (None, "ats_gone")
+    assert await page_refresh.refresh_content(NGC_URL) == (None, "ats_gone")
 
 
 @pytest.mark.asyncio
@@ -202,7 +201,7 @@ async def test_an_unanswered_eightfold_posting_skips_the_static_shell(monkeypatc
 
     monkeypatch.setattr("api.fetching.fetch_static", static)
     monkeypatch.setattr("api.fetching.fetch_page", page)
-    await verdicts.refresh_content(NGC_URL)
+    await page_refresh.refresh_content(NGC_URL)
     assert fetched == [NGC_URL]
 
 
@@ -230,5 +229,5 @@ async def test_an_unanswered_posting_on_eightfolds_host_skips_the_static_shell(m
 
     monkeypatch.setattr("api.fetching.fetch_static", static)
     monkeypatch.setattr("api.fetching.fetch_page", page)
-    await verdicts.refresh_content(url)
+    await page_refresh.refresh_content(url)
     assert fetched == [url]

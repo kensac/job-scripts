@@ -8,8 +8,8 @@ from decimal import Decimal
 
 import pytest
 
-from api import db, model_calls, model_choice
-from api.ai import live_calls, verdicts
+from api import db, model_calls, model_choice, page_refresh
+from api.ai import live_calls
 from api.model_calls import Payer
 from core import pricing
 from core.checks import JobClosedResponse
@@ -46,7 +46,7 @@ def test_an_admin_recheck_is_one_call_and_spend_counts_it_once(
             raise model_calls.PaidParseError("invalid output", USAGE)
         return JobClosedResponse(is_closed=False, reason="open"), USAGE
 
-    monkeypatch.setattr(verdicts, "refresh_page", fresh)
+    monkeypatch.setattr(page_refresh, "refresh_page", fresh)
     monkeypatch.setattr(live_calls, "parse", parse)
 
     if paid_error:

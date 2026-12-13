@@ -27,13 +27,13 @@ from api import (
     filter_runs,
     hosts,
     metrics,
+    page_refresh,
     pull_budget,
     pull_cadence,
     queue,
     telemetry,
     time_zone,
 )
-from api.ai import verdicts
 from api.budget import entitlements
 from api.config_keys.catalog import LISTINGS_SEEN_REFRESH_HOURS, SOURCE_TITLE_PATTERNS_ENABLED
 from api.config_keys.fetching import (
@@ -491,8 +491,8 @@ async def _cache_pages(
     # ~2,800 sequential queries pulling ~15MB to compute a boolean, hourly.
     have_content = content_ready_urls([p.url for p in candidates])
     # A posting whose fetch keeps coming back empty waits longer each time
-    # and is eventually given up on (verdicts.fetch_parked_sql).
-    tried_recently = verdicts.fetch_parked_urls(
+    # and is eventually given up on (page_refresh.fetch_parked_sql).
+    tried_recently = page_refresh.fetch_parked_urls(
         [p.url for p in candidates if p.url not in have_content]
     )
     cached = fetch_failed = needs_browser = gone = deferred = 0
@@ -540,7 +540,7 @@ async def _cache_pages(
         )
         held = deferred
         try:
-            content, closure = await verdicts.refresh_content(
+            content, closure = await page_refresh.refresh_content(
                 p.url, company=p.company, job_title=p.title, context="ingest", on_deferred=defer
             )
         except Exception as exc:

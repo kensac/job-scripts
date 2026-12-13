@@ -6,8 +6,7 @@ from __future__ import annotations
 
 import asyncio
 
-from api import db
-from api.ai import verdicts
+from api import db, page_refresh
 from core import latest_posting_checks, page_fetches, verdict_reads
 from tasks import page_text_judging
 from tests.factories.jobs import make_job
@@ -77,5 +76,5 @@ def test_a_page_that_is_not_the_posting_is_not_its_content(objects):
     url = "https://jobs.test/Software Engineer"
     make_job(url=url, title="Software Engineer")
     notice = page_fetches.record(url, "passed", "scraped", NOTICE)
-    page = asyncio.run(verdicts._page(notice, NOTICE))
+    page = asyncio.run(page_refresh._page(notice, NOTICE))
     assert not page.own

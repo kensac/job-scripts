@@ -7,8 +7,7 @@ import datetime
 import logging
 from typing import Any
 
-from api import db, metrics, model_calls
-from api.ai import verdicts
+from api import db, metrics, model_calls, page_refresh, verdicts
 from api.ai.batch_results import progress_counts
 from api.board.person_state import UNTOUCHED
 from api.config_keys.catalog import REVERIFY_DAYS, REVERIFY_PER_CYCLE
@@ -206,7 +205,7 @@ def _pending_reverify_rows(
     # A page that keeps coming back empty waits longer each time and is
     # eventually given up on; a forced sweep is an admin's call and asks
     # anyway, like a manual re-check.
-    parked = verdicts.fetch_parked_urls(urls)
+    parked = page_refresh.fetch_parked_urls(urls)
     todo = [r for r in rows if r["url"] not in fresh and r["url"] not in parked]
     return todo, len(todo) + len(fresh), len(fresh)
 
@@ -226,7 +225,7 @@ async def _gather_reverify_pages(
     needs_ai: list[tuple[str, Page]] = []
 
     async def gather(r: dict[str, Any]) -> None:
-        page, _closure = await verdicts.refresh_page(
+        page, _closure = await page_refresh.refresh_page(
             r["url"],
             company=r["company"],
             job_title=r["title"],

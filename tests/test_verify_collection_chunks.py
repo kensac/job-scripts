@@ -13,8 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import db
-from api.ai import verdicts
+from api import db, verdicts
 from core.answers import joint_question_key
 from tasks import verify
 from tasks.runtime import batching

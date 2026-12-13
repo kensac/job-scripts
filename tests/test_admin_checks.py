@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from api import db
-from api.ai import live_calls, verdicts
+from api import db, page_refresh, verdicts
+from api.ai import live_calls
 from core import page_fetches
 from core.checks import JobClosedResponse
 from core.store import Page
@@ -83,7 +83,7 @@ def test_recheck_refetches_and_reports_gone_without_asking_the_model(
         )
         return None, "redirected_away"
 
-    monkeypatch.setattr(verdicts, "refresh_page", fake_refresh)
+    monkeypatch.setattr(page_refresh, "refresh_page", fake_refresh)
     resp = client.post(
         "/v1/admin/checks/run", json={"job_id": jid, "check": "closed"}, headers=admin_headers
     )
@@ -131,7 +131,7 @@ def test_a_recheck_runs_on_the_chosen_model_and_that_choice_becomes_the_default(
             ), usage
         return JobClosedResponse(is_closed=False, reason="still open"), usage
 
-    monkeypatch.setattr(verdicts, "refresh_page", fake_refresh)
+    monkeypatch.setattr(page_refresh, "refresh_page", fake_refresh)
     monkeypatch.setattr(live_calls, "parse", fake_parse)
 
     opts = client.get("/v1/admin/checks/options", headers=admin_headers).json()

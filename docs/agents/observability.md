@@ -448,7 +448,7 @@ work can still run live when its key/provider path does not use batches.
 Price the actual transport with `core.pricing`, not a blanket batch discount.
 
 Filter request inputs live in `core.filters.build_custom_input`, shared by live,
-batch and experiment callers. `api.ai.verdicts.Verdict` is their common verdict
+batch and experiment callers. `api.verdicts.Verdict` is their common verdict
 shape and `record_ai_verdict` persists it; transport exceptions and retries remain
 the caller's concern.
 Ordinary custom filters request only `FilterDecision.should_filter`; missing
@@ -532,7 +532,7 @@ acknowledgement, COMMIT), which for a 23,396-result run measured 230,353
 round trips: 6.6 h from a worker 103 ms from the database. Filter collection
 (`tasks.filtering.execution`) passes `COLLECT_CHUNK` results to
 `batch_results.consume_results`, which locks and acknowledges them in one
-statement each; verdicts go in through `verdicts.record_ai_verdicts` (one
+statement each; verdicts go in through `api.verdicts.record_ai_verdicts` (one
 pipelined insert) and outcomes and ledger rows through `db.pipeline()`. The
 same run is 852 round trips, about 88 s at 103 ms. The contract is the one
 `consume_result` has, held per chunk:

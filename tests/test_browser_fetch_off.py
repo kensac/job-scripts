@@ -11,8 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import db, fetching, worker
-from api.ai import verdicts
+from api import db, fetching, page_refresh, worker
 from api.health.sources import _detect_sources
 from api.posting_path.catalog import _content_step
 from core import env, page_fetches
@@ -79,12 +78,12 @@ async def test_without_the_browser_a_shell_is_recorded_as_needing_it(browser_off
     # tier anyway, since it is the only page tier it has.
     write_config("fetch_engine", "chromium")
     static["page"] = PAGE
-    content, _ = await verdicts.refresh_content("https://jobs.example.com/whole")
+    content, _ = await page_refresh.refresh_content("https://jobs.example.com/whole")
     assert content and content.startswith("Software Engineer")
     assert _latest("https://jobs.example.com/whole") == {"status": "passed", "method": "static"}
 
     static["page"] = SHELL
-    content, closure = await verdicts.refresh_content("https://jobs.example.com/shell")
+    content, closure = await page_refresh.refresh_content("https://jobs.example.com/shell")
     assert content is None and closure is None
     assert _latest("https://jobs.example.com/shell") == {
         "status": "failed",
@@ -102,7 +101,7 @@ async def test_a_page_the_static_tier_reads_as_a_shell_is_not_fetched_without_th
     # so with no browser it is recorded as needing one, not read as a shell.
     static["page"] = PAGE
     url = "https://acme.eightfold.ai/careers/job/123"
-    content, _ = await verdicts.refresh_content(url)
+    content, _ = await page_refresh.refresh_content(url)
     assert content is None and static["calls"] == []
     assert _latest(url)["method"] == page_fetches.NEEDS_BROWSER
 
@@ -143,8 +142,8 @@ def test_needing_the_browser_waits_like_a_failure_and_never_gives_up(browser_off
 
     # The same three rows give up on a failed page and only wait on one the
     # browser was never asked for.
-    assert verdicts.fetch_parked_urls([waiting, long_ago, failed]) == {waiting, failed}
-    assert verdicts.fetch_failure_streaks([waiting, long_ago, failed]) == {failed: 3}
+    assert page_refresh.fetch_parked_urls([waiting, long_ago, failed]) == {waiting, failed}
+    assert page_refresh.fetch_failure_streaks([waiting, long_ago, failed]) == {failed: 3}
 
 
 def test_needing_the_browser_holds_off_only_the_hosts_without_it(monkeypatch):
@@ -154,22 +153,22 @@ def test_needing_the_browser_holds_off_only_the_hosts_without_it(monkeypatch):
     # without the browser. A host with it reads the page now.
     _fetches(url, page_fetches.NEEDS_BROWSER, 50, 200, 300)
     monkeypatch.setattr(env, "BROWSER_FETCH", False)
-    assert verdicts.fetch_parked_urls([url]) == {url}
+    assert page_refresh.fetch_parked_urls([url]) == {url}
     monkeypatch.setattr(env, "BROWSER_FETCH", True)
-    assert verdicts.fetch_parked_urls([url]) == set()
+    assert page_refresh.fetch_parked_urls([url]) == set()
     # A real failure among them still parks every host, on its own run.
     _fetches(url, "fetch returned nothing", 2)
-    assert verdicts.fetch_parked_urls([url]) == {url}
+    assert page_refresh.fetch_parked_urls([url]) == {url}
 
 
 def test_needing_the_browser_spends_none_of_the_hosts_allowance():
     write_config("fetch_host_limits", {"paced.test": 2})
     _fetches("https://paced.test/a", page_fetches.NEEDS_BROWSER, 0)
     _fetches("https://paced.test/b", page_fetches.NEEDS_BROWSER, 0)
-    assert not verdicts.host_paced("https://paced.test/c")
+    assert not page_refresh.host_paced("https://paced.test/c")
     _fetches("https://paced.test/d", "fetch returned nothing", 0)
     _fetches("https://paced.test/e", "fetch returned nothing", 0)
-    assert verdicts.host_paced("https://paced.test/c")
+    assert page_refresh.host_paced("https://paced.test/c")
 
 
 def test_the_posting_path_says_it_waits_for_the_browser():

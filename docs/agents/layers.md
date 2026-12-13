@@ -82,12 +82,17 @@ From the `api layers` contract, highest first.
   inbound mail pipeline), `apply` (assisted application), `accounts`
   (sign-in, sessions, invites, deletion), `embedding_settings`. Independent
   of each other; what two of them share lives a band lower.
+- **Page refresh**: `page_refresh` re-reads a posting's page under the host's
+  pacing and keeps automatic paths off a page whose fetches keep coming back
+  empty. It sits above the supporting records because a board that reports
+  the posting gone is a closed verdict, which it records through `verdicts`.
 - **Supporting records**: `applications` (the record that a person applied,
   written by the board, by an extension submit, by a person assigning mail,
   and by the mail matcher),
   `resumes`, `oauth`, `signals`, `locations`, `source_selection`,
-  `clearance_check`.
-- **Model calls and spend**: `ai`, `budget`, `spend`, `model_calls`,
+  `clearance_check`, and `verdicts` (a live check and the verdict rows every
+  check writes, live, batched or manual).
+- **Model calls and spend**: `ai` (model calls only), `budget`, `spend`, `model_calls`,
   `model_fallback`, `ledger_rollup`, `task_config`, `verdict_equivalence`,
   `ai_pause`, `prompt_screens`. `model_choice` (the catalog, the defaults
   and the `AIConfig` a call runs on) sits just below them, so the budget

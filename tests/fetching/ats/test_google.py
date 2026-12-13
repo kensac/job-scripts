@@ -8,8 +8,7 @@ import json
 
 import pytest
 
-from api import db
-from api.ai import verdicts
+from api import db, page_refresh
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import Status
 from core.fetching.ats.google import GOOGLE
@@ -152,9 +151,9 @@ async def test_a_posting_the_resolver_cannot_read_never_stores_the_site(monkeypa
     make_job(url=PAGE)
     _serve(monkeypatch, text)
     _no_page(monkeypatch)
-    assert await verdicts.refresh_content(PAGE) == (None, None)
+    assert await page_refresh.refresh_content(PAGE) == (None, None)
     rows = db.query("SELECT status, method, content FROM page_fetches WHERE url = %s", (PAGE,))
-    assert rows == [{"status": "failed", "method": verdicts.GOOGLE_UNREAD, "content": None}]
+    assert rows == [{"status": "failed", "method": page_refresh.GOOGLE_UNREAD, "content": None}]
 
 
 @pytest.mark.asyncio
@@ -162,5 +161,5 @@ async def test_a_posting_the_resolver_reads_is_stored_as_its_own_text(monkeypatc
     make_job(url=PAGE)
     _serve(monkeypatch, _page([ROW]))
     _no_page(monkeypatch)
-    text, closure = await verdicts.refresh_content(PAGE)
+    text, closure = await page_refresh.refresh_content(PAGE)
     assert closure is None and text and text.startswith("Software Engineer III")

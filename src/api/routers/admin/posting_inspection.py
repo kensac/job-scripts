@@ -8,9 +8,8 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import db, sorting
+from api import db, page_refresh, sorting
 from api import params as params_
-from api.ai import verdicts
 from api.board import column_filters as column_filters_
 from api.config_keys.fetching import FETCH_GIVE_UP_AFTER_FAILURES
 from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
@@ -261,12 +260,12 @@ _RECENT_POSTINGS = f"""
     CROSS JOIN LATERAL (
         SELECT {_POSTING_TOTALS} FROM ledger_rows WHERE url = selected.url
     ) totals
-    CROSS JOIN LATERAL ({verdicts.FETCH_STREAK.format(url="selected.url")}) streak
+    CROSS JOIN LATERAL ({page_refresh.FETCH_STREAK.format(url="selected.url")}) streak
     ORDER BY selected.position
 """
 
 
-_URL_STREAK = verdicts.FETCH_STREAK.format(url="ledger_rows.url")
+_URL_STREAK = page_refresh.FETCH_STREAK.format(url="ledger_rows.url")
 
 
 def _checked_posting(row: dict, give_up: int) -> CheckedPosting:
@@ -574,7 +573,7 @@ class PostingTimeline(BaseModel):
 
 @router.get("/jobs/timeline")
 def job_timeline(url: str, user: AuthedUser = Depends(require_admin)) -> PostingTimeline:
-    failures = verdicts.fetch_failure_streaks([url]).get(url, 0)
+    failures = page_refresh.fetch_failure_streaks([url]).get(url, 0)
     return PostingTimeline(
         content_failures=failures,
         unfetchable=failures >= FETCH_GIVE_UP_AFTER_FAILURES.read(),

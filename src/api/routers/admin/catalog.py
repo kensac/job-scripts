@@ -9,9 +9,8 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from api import db, pagination, scoping, task_admission
+from api import db, pagination, scoping, task_admission, verdicts
 from api import params as params_
-from api.ai import verdicts
 from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.identity import AuthedUser

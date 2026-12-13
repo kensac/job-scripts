@@ -14,8 +14,7 @@ import sqlalchemy as sa
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
-from api import db, pull_cadence, queue, worker
-from api.ai import verdicts
+from api import db, page_refresh, pull_cadence, queue, worker
 from core.fetching import client as fetch_client
 from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
@@ -102,7 +101,7 @@ def _quiet_then_new(monkeypatch, postings: list[list[JobPosting]]) -> None:
         return None, None
 
     monkeypatch.setattr(formats, "fetch_listings", fetch_listings)
-    monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
+    monkeypatch.setattr(page_refresh, "refresh_content", no_fetch)
 
 
 def _posting(n: int) -> JobPosting:

@@ -5,8 +5,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 
-from api import db, fetching
-from api.ai import verdicts
+from api import db, fetching, page_refresh, verdicts
 from core import catalog
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED
@@ -58,7 +57,7 @@ def test_title_pattern_keeps_the_rest_of_the_board_out_of_the_catalog(monkeypatc
         return None, None
 
     monkeypatch.setattr(formats, "fetch_listings", fetch_listings)
-    monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
+    monkeypatch.setattr(page_refresh, "refresh_content", no_fetch)
     task_id = make_task("ingest_source", {"source": "rocketlab"})
 
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "rocketlab"}))
@@ -88,7 +87,7 @@ def test_title_pattern_bypass_admits_every_posting_but_preserves_pattern_evidenc
     async def no_fetch(*a, **kw):
         return None, None
 
-    monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
+    monkeypatch.setattr(page_refresh, "refresh_content", no_fetch)
     task_id = make_task("ingest_source", {"source": "rocketlab"})
 
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "rocketlab"}))
@@ -345,7 +344,7 @@ def test_a_partial_pull_admits_what_it_saw_and_retires_nothing(monkeypatch):
         return None, None
 
     monkeypatch.setattr(formats, "fetch_listings", fetch_listings)
-    monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
+    monkeypatch.setattr(page_refresh, "refresh_content", no_fetch)
 
     def active() -> set[str]:
         rows = db.query("SELECT title FROM jobs WHERE source = 'capped' AND available")

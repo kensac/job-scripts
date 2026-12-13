@@ -31,7 +31,7 @@ BROWSER_CONTENT_WAIT: float = 15.0
 class BrowserOff(RuntimeError):
     """This host runs without the browser (JOBTRACKER_BROWSER_FETCH=0). The
     page fetch stops at the cheaper tiers before it gets here
-    (api.ai.verdicts), so reaching it is a caller that skipped that check."""
+    (api.page_refresh), so reaching it is a caller that skipped that check."""
 
 
 def require_browser() -> None:

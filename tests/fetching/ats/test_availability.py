@@ -2,8 +2,7 @@
 
 import pytest
 
-from api import db
-from api.ai import verdicts
+from api import db, page_refresh
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED, AtsResult, Status
 from core.fetching.ats.greenhouse import Greenhouse
@@ -80,7 +79,7 @@ async def test_embedded_greenhouse_uses_configured_source_not_host_guess(monkeyp
 
     monkeypatch.setattr(resolvers, "resolve", resolve)
     monkeypatch.setattr("api.fetching.fetch_page", no_page)
-    content, signal = await verdicts.refresh_content(url)
+    content, signal = await page_refresh.refresh_content(url)
     assert (content, signal) == (None, "ats_gone")
     assert asked == ["https://boards.greenhouse.io/actualcompany/jobs/8227399"]
     row = db.query_one(

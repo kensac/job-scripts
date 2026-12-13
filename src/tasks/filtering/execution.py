@@ -15,8 +15,8 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-from api import ai_pause, db, model_calls, model_choice, model_fallback
-from api.ai import batch_results, verdicts
+from api import ai_pause, db, model_calls, model_choice, model_fallback, page_refresh, verdicts
+from api.ai import batch_results
 from api.ai.batch_results import progress_counts
 from api.budget import booking, cap, entitlements
 from api.config_keys.boards import MANAGED_BOARD_CACHE_WRITES_ENABLED
@@ -177,7 +177,7 @@ async def execute_live(
     stored = get_contents(
         [job["url"] for job in jobs if "content" not in job and job["url"] not in decided]
     )
-    parked = verdicts.fetch_parked_urls(
+    parked = page_refresh.fetch_parked_urls(
         [
             job["url"]
             for job in jobs
@@ -195,7 +195,7 @@ async def execute_live(
         frozen_content = "content" in job
         page = frozen_page(job) if frozen_content else stored.get(job["url"])
         if not page and not frozen_content and job["url"] not in parked:
-            page, _closure = await verdicts.refresh_page(
+            page, _closure = await page_refresh.refresh_page(
                 job["url"],
                 company=job.get("company") or "",
                 job_title=job.get("title") or "",
@@ -266,15 +266,15 @@ async def prepare_content(
     jobs: list[dict[str, Any]],
     *,
     cancelled: Callable[[], bool],
-    refresh_page: Callable[..., Awaitable[tuple[Page | None, Any]]] = verdicts.refresh_page,
+    refresh_page: Callable[..., Awaitable[tuple[Page | None, Any]]] = page_refresh.refresh_page,
 ) -> tuple[dict[str, Page], int]:
     """The page of every job that has one stored or can fetch one now, and
     how many are still without. A page that keeps coming back empty is not
-    fetched again yet (verdicts.fetch_parked_urls). The count is kept on the
+    fetched again yet (page_refresh.fetch_parked_urls). The count is kept on the
     task so a resumed chunk reports it."""
     contents = get_contents([job["url"] for job in jobs])
     missing = [job for job in jobs if job["url"] not in contents]
-    parked = verdicts.fetch_parked_urls([job["url"] for job in missing])
+    parked = page_refresh.fetch_parked_urls([job["url"] for job in missing])
     pending = [job for job in missing if job["url"] not in parked]
     semaphore = asyncio.Semaphore(SCRAPE_CONCURRENCY)
 

@@ -7,8 +7,8 @@ import logging
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from api import db, managed_boards, model_calls
-from api.ai import batch_results, verdicts
+from api import db, managed_boards, model_calls, verdicts
+from api.ai import batch_results
 from api.ai.batch_results import progress_counts
 from api.config_keys.boards import VERIFY_ANSWERS_BOARD_QUESTIONS, VERIFY_NEAR_COPY_REUSE
 from api.verdict_equivalence import answering_models

@@ -7,8 +7,7 @@ import datetime
 
 import pytest
 
-from api import db
-from api.ai import verdicts
+from api import db, page_refresh
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import AtsResult, Status, parse_posted_date
 from core.fetching.ats.workday import Workday
@@ -58,8 +57,8 @@ async def test_refresh_content_dates_an_undated_job_and_keeps_a_stated_date(monk
             Status.OK, "Engineer\n\n" + "text " * 400, "workday", datetime.date(2026, 8, 12)
         ),
     )
-    await verdicts.refresh_content(undated)
-    await verdicts.refresh_content(dated)
+    await page_refresh.refresh_content(undated)
+    await page_refresh.refresh_content(dated)
     rows = {
         r["url"]: r["date_posted"]
         for r in db.query(

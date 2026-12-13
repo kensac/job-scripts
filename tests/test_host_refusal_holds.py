@@ -8,8 +8,7 @@ import datetime
 
 import pytest
 
-from api import db, fetching, hosts, worker
-from api.ai import verdicts
+from api import db, fetching, hosts, page_refresh, worker
 from api.health import subjects
 from api.health.queue import _detect_queue
 from core.fetching.ats import resolvers
@@ -158,14 +157,14 @@ async def test_posting_reads_report_refusals_and_answers(monkeypatch):
     )
     text = "Senior engineer. " * 40
     monkeypatch.setattr(resolvers, "resolve", lambda url: AtsResult(Status.OK, text, "workday"))
-    page, _ = await verdicts.refresh_content(POSTING)
+    page, _ = await page_refresh.refresh_content(POSTING)
     assert page == text
     answered = _row()
     assert answered["refused_streak"] == 0 and answered["held_until"] is None
 
     db.execute("UPDATE host_budget SET next_allowed_at = now() - interval '1 second'")
     monkeypatch.setattr(resolvers, "resolve", lambda url: AtsResult(Status.REFUSED))
-    assert await verdicts.refresh_content(POSTING) == (None, None)
+    assert await page_refresh.refresh_content(POSTING) == (None, None)
     refused = _row()
     assert refused["refused_streak"] == 1
     assert _seconds_until(refused["held_until"]) == pytest.approx(hosts.REFUSED_MIN_SECONDS, abs=5)

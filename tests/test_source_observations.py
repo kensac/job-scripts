@@ -5,8 +5,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 
-from api import db
-from api.ai import verdicts
+from api import db, page_refresh
 from api.config import CONFIG_KEYS
 from core import catalog
 from core.fetching.boards import formats
@@ -111,7 +110,7 @@ def test_ingest_records_the_pull_under_its_task(monkeypatch):
     async def no_fetch(*a, **kw):
         return None, None
 
-    monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
+    monkeypatch.setattr(page_refresh, "refresh_content", no_fetch)
     task_id = make_task("ingest_source", {"source": "rocketlab"})
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "rocketlab"}))
 

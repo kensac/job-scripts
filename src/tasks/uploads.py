@@ -6,8 +6,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import db
-from api.ai import live_calls, verdicts
+from api import db, page_refresh
+from api.ai import live_calls
 from api.budget import booking
 from api.budget.entitlements import load_config
 from core import catalog
@@ -38,7 +38,7 @@ async def handle_extract_upload(payload: dict[str, Any]) -> None:
 
     content = None if payload.get("force") else get_content(job.url)
     if not content:
-        content, _closure = await verdicts.refresh_content(
+        content, _closure = await page_refresh.refresh_content(
             job.url,
             company=job.company or "",
             job_title=job.title or "",

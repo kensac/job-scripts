@@ -12,7 +12,7 @@ from api.config_types import ConfigKey, by_key
 # automatic path tries it again, after its first failure. Without it the
 # hourly cycle is the retry: 24 attempts a day at the same dead URL from
 # every worker. Each further consecutive failure doubles the wait
-# (verdicts.fetch_parked_sql).
+# (api.page_refresh.fetch_parked_sql).
 FETCH_RETRY_AFTER_HOURS = ConfigKey[int](
     key="fetch_retry_after_hours",
     label="First retry of an empty page fetch",
