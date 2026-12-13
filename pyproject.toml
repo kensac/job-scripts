@@ -389,6 +389,13 @@ public = [
 interfaces = ["api.routers.admin.people_budgets"]
 
 [[tool.importlinter.contracts]]
+name = "api.filters is entered through its public modules"
+type = "public_surface"
+package = "api.filters"
+public = ["api.filters.runs"]
+interfaces = ["api.routers.admin.filters", "api.routers.filtering"]
+
+[[tool.importlinter.contracts]]
 name = "api.health is entered through its public modules"
 type = "public_surface"
 package = "api.health"
