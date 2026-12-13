@@ -1,3 +1,14 @@
+"""A person's custom filter as a model is asked it, and the hash that names it.
+
+A filter is free-text criteria and an ambiguity rule: on `keep` a posting
+the criteria cannot be judged on stays, on `filter` it is filtered out.
+`build_custom_instructions` is the explanation prompt, and
+`compute_filter_hash` names a filter's criteria by hashing it, so the hash
+keys every verdict ever recorded for that filter: its bytes are preserved.
+`build_custom_decision_instructions` asks the same question for the bare
+decision, without a reason.
+"""
+
 from __future__ import annotations
 
 import hashlib

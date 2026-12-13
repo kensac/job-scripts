@@ -1,3 +1,13 @@
+"""The guard that keeps destructive tooling off a real database.
+
+A database a tool may empty or create must be named like a throwaway one
+(`*_test`, `*_ci` or `test_*`; with `allow_dev`, also `*_dev` and `dev_*`),
+read from the connection string without connecting. The test suite, its
+corpus, the dev seed and the dev database's bootstrap check through it, and
+`python -m core.disposable_db --env VAR` is the Makefile's check before it
+migrates the test or dev database.
+"""
+
 from __future__ import annotations
 
 import argparse

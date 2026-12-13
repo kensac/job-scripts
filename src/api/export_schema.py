@@ -1,3 +1,7 @@
+"""Print the API's OpenAPI document, which `make schema` writes to
+`openapi.json` and CI compares with the committed one. Run as
+`python -m api.export_schema`; it needs no database."""
+
 import json
 import os
 
