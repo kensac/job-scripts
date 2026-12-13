@@ -14881,7 +14881,7 @@ export interface components {
             } | null;
         };
         /** @enum {string} */
-        TaskEventKind: "enqueued" | "prioritised" | "claimed" | "deferred" | "checkpointed" | "parked" | "resumed" | "waiting" | "requeued" | "released" | "reaped" | "recovered" | "done" | "failed" | "cancelled";
+        TaskEventKind: "enqueued" | "prioritised" | "claimed" | "deferred" | "checkpointed" | "parked" | "resumed" | "waiting" | "requeued" | "draining" | "released" | "reaped" | "recovered" | "done" | "failed" | "cancelled";
         /**
          * TaskHistory
          * @description A connection (api.connections) of one task's events, oldest first.
