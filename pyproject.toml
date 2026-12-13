@@ -240,14 +240,15 @@ layers = [
     # closed verdict, so it sits above the verdict rows it records.
     "page_refresh",
     "applications | clearance_check | locations | oauth | resumes | signals | source_selection | verdicts",
+    # The database brought to this release at startup: migrated, then each
+    # group's budget seeded through its owner (budget.groups).
+    "schema",
     # Model calls and what they cost.
     "ai : ai_pause : budget : ledger_rollup : model_calls : model_fallback : prompt_screens : spend : task_config : verdict_equivalence",
     # What a model call may use, below the code that makes or pays for one.
     "model_choice",
     # Platform services every context uses.
     "crypto : events : fetching : fleet : hosts : instance : metrics : outbound_mail : pull_budget : pull_cadence : queue : run_configs : ssrf : task_admission : task_history : task_jobs : task_priority : telemetry : time_zone : user_settings",
-    # The database brought to this release at startup: migrated, then seeded.
-    "schema",
     # Persistence, settings and identity.
     "config : config_keys : config_types : database_requirements : db : identity : orm",
     # Request and response vocabulary with no state.

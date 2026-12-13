@@ -93,6 +93,13 @@ From the `api layers` contract, highest first.
   `resumes`, `oauth`, `signals`, `locations`, `source_selection`,
   `clearance_check`, and `verdicts` (a live check and the verdict rows every
   check writes, live, batched or manual).
+- **The schema at startup**: `schema`, which the api and the worker call
+  before anything else touches the database. It checks the database's
+  requirements and migrates to head under the fleet's advisory lock, then
+  seeds the group budgets through their owner, `budget.groups`. It sits above
+  the persistence it drives and the budget it seeds, and only the processes
+  import it, so `db` runs no migration and a module that only queries does
+  not reach the migrations.
 - **Model calls and spend**: `ai` (model calls only), `budget`, `spend`, `model_calls`,
   `model_fallback`, `ledger_rollup`, `task_config`, `verdict_equivalence`,
   `ai_pause`, `prompt_screens`. `model_choice` (the catalog, the defaults
@@ -104,12 +111,6 @@ From the `api layers` contract, highest first.
   (`fleet`, `hosts`, `pull_cadence`, `pull_budget`, `fetching`), outbound
   mail (`outbound_mail`),
   `user_settings`, `time_zone`, `instance`, `crypto`, `ssrf`.
-- **The schema at startup**: `schema`, which the api and the worker call
-  before anything else touches the database. It checks the database's
-  requirements and migrates to head under the fleet's advisory lock, then
-  seeds the group budgets. It sits above the persistence it drives, so `db`
-  runs no migration and a module that only queries does not reach the
-  migrations.
 - **Persistence, settings and identity**: `db` (raw SQL), `orm` (the
   schema), the setting registry (`config`, `config_keys`, `config_types`),
   `database_requirements`, and `identity` (the caller as a value and the

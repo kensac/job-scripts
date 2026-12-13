@@ -7,7 +7,8 @@ schema.
 
 from __future__ import annotations
 
-from api import db, schema
+from api import db
+from api.budget import groups
 
 # Tables that must SURVIVE the reset. Everything else is derived, because a
 # hand-maintained enumeration silently rots: ai_batches was missing from the
@@ -105,4 +106,4 @@ def reset_to_empty() -> None:
     advanced = [r["sequencename"] for r in db.query(_ADVANCED_SEQUENCES_SQL)]
     if advanced:
         db.execute("; ".join(f'ALTER SEQUENCE "{s}" RESTART' for s in advanced))
-    schema.seed_group_budgets()
+    groups.seed()
