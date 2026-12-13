@@ -127,7 +127,6 @@ LOCATIONS = Derivation(
     kind="classify_locations",
     purpose=LOCATIONS_TASK.purpose,
     noun="location",
-    table="locations",
     per_cycle_key="classify_locations_per_cycle",
     select=_select,
     requests=_requests,

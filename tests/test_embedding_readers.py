@@ -10,7 +10,6 @@ import pytest
 
 from api import db, embedding_settings, identity, user_settings, worker
 from core.tech_scope import SOFTWARE_DATA_ML
-from tasks import rescrape
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers
@@ -88,12 +87,6 @@ class TestSimilarPostings:
         assert r.status_code == 409
         assert r.json()["detail"]["code"] == "EMBEDDINGS_OFF"
         assert r.json()["detail"]["message"] == embedding_settings.UNSET
-
-
-def test_a_table_rescrape_does_not_know_is_refused_rather_than_formatted_into_sql():
-    assert {"job_comp", "job_requirements"} == rescrape.STAMPABLE
-    with pytest.raises(ValueError, match="not a re-stampable table"):
-        rescrape.drop_unchanged([], table="job_embeddings", limit=10)
 
 
 def _scheduled() -> set[str]:

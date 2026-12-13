@@ -1,8 +1,13 @@
-"""The writes to posting_embeddings, embedding_models and the call ledger."""
+"""The writes to posting_embeddings, embedding_models and the call ledger.
+
+The one writer of posting_embeddings: a module that needs a vector gone
+calls `remove_read_from` here rather than deleting it."""
 
 from __future__ import annotations
 
 from typing import Any
+
+from psycopg import Connection
 
 from api import db, model_calls
 from core.derivations.embeddings import Embedded, EmbeddingUnavailable, Endpoint
@@ -119,3 +124,15 @@ def restamp(model: str, postings: list[PostingToEmbed]) -> int:
         """,
         (db.jsonb(rows), model),
     )
+
+
+def remove_read_from(fetch_ids: list[int], conn: Connection[dict[str, Any]]) -> int:
+    """Removes the vectors embedded from these page fetches, in the caller's
+    transaction: a fetch found not to be its posting's text
+    (tasks.page_text_judging) leaves the posting to be embedded again from its
+    own text, or unembedded when it has none. The vectors removed."""
+    return conn.execute(
+        "DELETE FROM posting_embeddings e USING page_fetches f "
+        "WHERE f.id = ANY(%s) AND e.url = f.url AND e.content_row_id = f.id",
+        (fetch_ids,),
+    ).rowcount

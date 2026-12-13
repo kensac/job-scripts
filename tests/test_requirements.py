@@ -16,6 +16,7 @@ from tasks.derivations.requirements import (
     _select,
     _store,
     _years,
+    restamp,
 )
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
@@ -364,12 +365,8 @@ class TestRescrapedPages:
         make_fetch(url, content=CONTENT)
         candidates = _select(10, {})
         assert url in [r["url"] for r in candidates], "the newer row makes it a candidate"
-        assert url not in [
-            r["url"]
-            for r in rescrape.drop_unchanged(
-                candidates, table="job_requirements", limit=REQUIREMENTS_INPUT_CHARS
-            )
-        ]
+        changed, _ = rescrape.split_unchanged(candidates, limit=REQUIREMENTS_INPUT_CHARS)
+        assert url not in [r["url"] for r in changed]
 
     def test_an_unchanged_rescrape_stops_coming_back(self):
         """Re-stamped rather than merely skipped, or it is re-examined every
@@ -384,11 +381,8 @@ class TestRescrapedPages:
             row["content_row_id"],
         )
         make_fetch(url, content=CONTENT)
-        rescrape.drop_unchanged(
-            _select(10, {}),
-            table="job_requirements",
-            limit=REQUIREMENTS_INPUT_CHARS,
-        )
+        _, unchanged = rescrape.split_unchanged(_select(10, {}), limit=REQUIREMENTS_INPUT_CHARS)
+        restamp(unchanged)
         assert url not in _candidates()
 
     def test_a_row_that_does_not_know_its_page_is_re_read_once(self):
