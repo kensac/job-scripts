@@ -1,33 +1,33 @@
 {
   "batches": [
     {
-      "base": "2535b858694bb429285f3750d74ccb935d58cf71",
-      "branch": "merge-queue/batch-402",
+      "base": "c6a6512565f32d4c86ee2670ff8ef5c3be79dc4d",
+      "branch": "merge-queue/batch-403",
       "commits": {
-        "2482": "c6a6512565f32d4c86ee2670ff8ef5c3be79dc4d"
+        "2485": "bc52d515a5fdd87692d34c51fd06b4d5576ea7d0"
       },
-      "created_at": "2026-12-13T20:33:24+00:00",
-      "head": "c6a6512565f32d4c86ee2670ff8ef5c3be79dc4d",
-      "id": 402,
+      "created_at": "2026-12-13T20:37:49+00:00",
+      "head": "bc52d515a5fdd87692d34c51fd06b4d5576ea7d0",
+      "id": 403,
       "prs": [
-        2482
+        2485
       ],
       "why": "the only ready entry"
     }
   ],
-  "dashboard_digest": "e7c38549c9ba6d75",
-  "dashboard_times_digest": "dbd04b0785fd29ca",
-  "dashboard_written_at": "2026-12-13T20:33:24+00:00",
+  "dashboard_digest": "28f1996f90f815a5",
+  "dashboard_times_digest": "0305743f75485e3e",
+  "dashboard_written_at": "2026-12-13T20:37:49+00:00",
   "entries": {
-    "2482": {
+    "2485": {
       "batch_limit": null,
-      "comment_id": 7679756368,
-      "enqueued_at": "2026-12-13T20:33:24+00:00",
-      "head": "e32ded7c9aa663d9381c53547c38f719747bbf63",
+      "comment_id": 7679932066,
+      "enqueued_at": "2026-12-13T20:37:49+00:00",
+      "head": "d92d62adcf6ecf0f016f2cf1b56c9892148a9319",
       "own_checks_superseded": true,
-      "pr": 2482,
+      "pr": 2485,
       "priority": 0,
-      "status_digest": "24c95be43e4a2d16"
+      "status_digest": "fef580e40808a6a7"
     }
   },
   "history": [
@@ -1704,13 +1704,20 @@
       "queued_at": "2026-12-13T20:31:40+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Mark latest checks dirty only through their owner"
+    },
+    {
+      "at": "2026-12-13T20:37:49+00:00",
+      "author": "kensac",
+      "batch": 402,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2482,
+      "queued_at": "2026-12-13T20:33:24+00:00",
+      "tested_since": "2026-12-13T20:33:24+00:00",
+      "title": "Mark latest checks dirty only through their owner"
     }
   ],
   "landed": [
-    {
-      "head": "8aecd9fdb64cb3264e4c875923ec8ee779554c0d",
-      "pr": 2282
-    },
     {
       "head": "59a3e1d1fbef9c84dcd89b8c0e62b923b2e43c07",
       "pr": 2285
@@ -2106,8 +2113,12 @@
     {
       "head": "51ca92f7307edcbae880ecae3578673830dd7f0e",
       "pr": 2458
+    },
+    {
+      "head": "e32ded7c9aa663d9381c53547c38f719747bbf63",
+      "pr": 2482
     }
   ],
-  "next_batch": 403,
+  "next_batch": 404,
   "version": 1
 }
