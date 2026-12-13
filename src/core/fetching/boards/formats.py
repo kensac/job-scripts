@@ -61,7 +61,7 @@ from core.fetching.boards.clearcompany import (
     read_clearcompany,
 )
 from core.fetching.boards.comeet import COMEET_BOARD, COMEET_HOST, comeet_board_of, read_comeet
-from core.fetching.boards.common import Board, url_segments
+from core.fetching.boards.common import BOARD_NOT_FOUND, Board, url_segments
 from core.fetching.boards.curately import (
     CURATELY_HOST,
     CURATELY_SEARCH,
@@ -800,3 +800,15 @@ def fetch_listings(
     # the count.
     logger.debug(f"Fetched {len(postings)} postings from {url}")
     return postings
+
+
+# A failed pull keeps only its error's message (tasks.error), and a pull that
+# raised `BoardNotFound` begins it with BOARD_NOT_FOUND. Readers of failed
+# pulls tell those apart with these: `is_board_not_found` for one recorded
+# error, BOARD_NOT_FOUND_LIKE for a LIKE over the tasks table.
+BOARD_NOT_FOUND_LIKE = f"{BOARD_NOT_FOUND}:%"
+
+
+def is_board_not_found(error: str | None) -> bool:
+    """Whether a failed pull's recorded error is a `BoardNotFound`."""
+    return bool(error and error.startswith(f"{BOARD_NOT_FOUND}:"))

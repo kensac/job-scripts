@@ -30,8 +30,7 @@ from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import DIAGNOSTICS, count_of, require_admin
 from api.stale_cache import StaleByKey
-from core import screening, verdict_reads
-from core.catalog.observations import IS_AVAILABLE
+from core import catalog, screening, verdict_reads
 from core.screening import Recipe
 from core.store import PERSON_SOURCE
 
@@ -82,7 +81,7 @@ _CRITERIA_CASES = "".join(
     for name, condition in board_criteria.CONDITIONS.items()
 )
 _RETIRED_OR_OUTSIDE_CRITERIA = f"""
-  WHEN NOT {IS_AVAILABLE.format(job="j")} THEN 'retired'{_CRITERIA_CASES}"""
+  WHEN NOT {catalog.IS_AVAILABLE.format(job="j")} THEN 'retired'{_CRITERIA_CASES}"""
 _CLOSED_OR_RESTRICTED = f"""
   WHEN {_CLOSED_STATUS} IS DISTINCT FROM 'passed'
     THEN CASE WHEN {_CLOSED_STATUS} = 'rejected' THEN 'closed' ELSE 'awaiting_open_check' END

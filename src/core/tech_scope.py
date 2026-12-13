@@ -27,8 +27,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Literal, LiteralString, cast
 
-from core import screening
-from core.catalog.observations import IS_AVAILABLE
+from core import catalog, screening
 from core.pool import connection
 
 logger = logging.getLogger(__name__)
@@ -71,7 +70,7 @@ def out_by_title(title: str = "j.title") -> str:
 # first seen when the board gives no date, within the window.
 # %(window_days)s is a parameter.
 RECENT = (
-    IS_AVAILABLE.format(job="j")
+    catalog.IS_AVAILABLE.format(job="j")
     + """
     AND COALESCE(j.date_posted, j.created_at) > now() - make_interval(days => %(window_days)s)
 """

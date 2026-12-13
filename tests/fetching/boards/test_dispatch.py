@@ -10,7 +10,7 @@ import requests
 from core.fetching import client, listings
 from core.fetching.boards import common as board_common
 from core.fetching.boards import formats
-from core.fetching.boards.common import BoardNotFound, is_board_not_found
+from core.fetching.boards.common import BoardNotFound
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -536,7 +536,7 @@ def test_a_board_the_platform_does_not_have_is_not_found(monkeypatch, url, body)
     with pytest.raises(BoardNotFound) as raised:
         formats.fetch_listings(url, "Acme")
     # The failed task keeps only the text, and the format detector reads it.
-    assert is_board_not_found(str(raised.value))
+    assert formats.is_board_not_found(str(raised.value))
     assert raised.value.response is not None and raised.value.response.status_code == 404
 
 
@@ -546,7 +546,7 @@ def test_any_other_refusal_is_not_a_missing_board(monkeypatch, url, body):
     with pytest.raises(requests.HTTPError) as raised:
         formats.fetch_listings(url, "Acme")
     assert not isinstance(raised.value, BoardNotFound)
-    assert not is_board_not_found(str(raised.value))
+    assert not formats.is_board_not_found(str(raised.value))
 
 
 def test_an_airtable_share_is_read_in_the_zone_it_is_given(monkeypatch):
