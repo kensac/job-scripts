@@ -72,20 +72,6 @@ _EXTRA_WRITERS = {
     # C3: saved filters become a service, api.filters.
     ("user_filters", "api.routers.filtering.presets"): "C3",
     ("user_filters", "api.routers.filtering.search_presets"): "C3",
-    # C6: the small owners take their admin and route writes.
-    ("app_config", "api.routers.admin.config"): "C6",
-    ("app_config_changes", "api.routers.admin.config"): "C6",
-    ("group_budgets", "api.routers.admin.people_budgets"): "C6",
-    ("group_budgets", "api.schema"): "C6",
-    ("health_alerts", "api.model_fallback"): "C6",
-    ("health_alerts", "tasks.health"): "C6",
-    ("job_list_feedback", "api.routers.admin.job_list_feedback"): "C6",
-    ("job_list_feedback", "api.routers.public_job_list_feedback"): "C6",
-    ("model_prices", "api.routers.admin.model_prices"): "C6",
-    ("reports", "api.routers.admin.catalog"): "C6",
-    ("reports", "api.routers.job_reports"): "C6",
-    ("reports", "api.routers.public_job_list_feedback"): "C6",
-    ("task_model_overrides", "api.routers.task_models"): "C6",
     # C7: derived facts are written by their derivation.
     ("latest_posting_checks_dirty", "tasks.page_text_judging"): "C7",
     # Not yet planned: each moves into its owner the same way.

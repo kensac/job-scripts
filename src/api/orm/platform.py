@@ -281,7 +281,7 @@ class GroupBudget(Base):
     """The weekly token budget and model allowlist for one identity group."""
 
     __tablename__ = "group_budgets"
-    __table_args__ = (owned_by("api.budget"),)
+    __table_args__ = (owned_by("api.budget.groups"),)
 
     group_name: Mapped[str] = mapped_column(Text, primary_key=True)
     weekly_token_budget: Mapped[int | None] = mapped_column(BigInteger)
@@ -679,7 +679,7 @@ class HealthAlert(Base):
             unique=True,
             postgresql_where=text("resolved_at IS NULL"),
         ),
-        owned_by("api.health.alerts"),
+        owned_by("api.health_alerts"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
