@@ -18,6 +18,7 @@ from api.config_keys.fetching import (
     INGEST_GIVE_UP_AFTER_FAILURES,
     INGEST_RETRY_MAX_HOURS,
 )
+from api.task_priority import Priority
 from core import payload_versions
 
 # The retry budget, which is not the claim count. Every claim increments
@@ -32,7 +33,13 @@ from core import payload_versions
 RETRIES_SPENT: LiteralString = "(attempts - batch_resumes)"
 
 
-def insert(kind: str, payload: dict[str, Any], dedupe_key: str | None = None) -> int | None:
+def insert(
+    kind: str,
+    payload: dict[str, Any],
+    dedupe_key: str | None = None,
+    *,
+    priority: Priority = Priority.BACKGROUND,
+) -> int | None:
     """Insert a task, recording that it was enqueued; None when another task
     already holds `dedupe_key`. With a key, at most one task per key ever
     exists, so every fleet worker can race to enqueue and exactly one wins.
@@ -45,35 +52,73 @@ def insert(kind: str, payload: dict[str, Any], dedupe_key: str | None = None) ->
     version its kind's writers produce (core.payload_versions), which is what
     lets a claim leave a payload to an image that reads its shape.
 
+    `priority` says whether a person is waiting on it (api.task_priority).
+    When the key's task already exists and is still pending, the person now
+    waits on that one, so it is raised to `priority`. A task inserted under
+    a parent is claimed at least as soon as its parent: whoever waits on the
+    parent waits on its parts.
+
     parent_id is mirrored out of the payload into its own column: it is the
     only payload field that gets queried, and no index can serve
     payload->>'parent_id'. It stays in the payload too so a chunk handler
     reading its own payload is unchanged."""
     row = db.query_one(
         task_history.recorded(
-            "INSERT INTO tasks (kind, payload, dedupe_key, parent_id, payload_version) "
-            "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (dedupe_key) DO NOTHING "
-            "RETURNING id, worker, attempts, dedupe_key, parent_id",
+            "INSERT INTO tasks (kind, payload, dedupe_key, parent_id, payload_version, priority) "
+            "VALUES (%(kind)s, %(payload)s, %(dedupe_key)s, %(parent_id)s, %(payload_version)s, "
+            "  GREATEST(%(priority)s, (SELECT p.priority FROM tasks p WHERE p.id = %(parent_id)s))) "
+            "ON CONFLICT (dedupe_key) DO NOTHING "
+            "RETURNING id, worker, attempts, dedupe_key, parent_id, "
+            "  NULLIF(priority, 0) AS priority",
             "enqueued",
-            detail=("dedupe_key", "parent_id"),
+            detail=("dedupe_key", "parent_id", "priority"),
         ),
-        (
-            kind,
-            db.jsonb(payload),
-            dedupe_key,
-            payload.get("parent_id"),
-            payload_versions.current(kind),
-        ),
+        {
+            "kind": kind,
+            "payload": db.jsonb(payload),
+            "dedupe_key": dedupe_key,
+            "parent_id": payload.get("parent_id"),
+            "payload_version": payload_versions.current(kind),
+            "priority": int(priority),
+        },
     )
-    return row["id"] if row else None
+    if row:
+        return row["id"]
+    if dedupe_key is not None and priority > Priority.BACKGROUND:
+        existing = db.query_one("SELECT id FROM tasks WHERE dedupe_key = %s", (dedupe_key,))
+        if existing:
+            raise_priority([existing["id"]], priority)
+    return None
 
 
-def enqueue(kind: str, payload: dict[str, Any], dedupe_key: str | None = None) -> int | None:
+def enqueue(
+    kind: str,
+    payload: dict[str, Any],
+    dedupe_key: str | None = None,
+    *,
+    priority: Priority = Priority.BACKGROUND,
+) -> int | None:
     """`insert`, then tell the live feeds a task arrived."""
-    task_id = insert(kind, payload, dedupe_key)
+    task_id = insert(kind, payload, dedupe_key, priority=priority)
     if task_id is not None:
         events.publish_task(task_id)
     return task_id
+
+
+def raise_priority(task_ids: Sequence[int], priority: Priority) -> None:
+    """Raise those of these tasks still pending to `priority`, because a
+    person now waits on work that was already queued. A claimed task is past
+    the point where priority matters, and none is ever lowered."""
+    db.execute(
+        task_history.recorded(
+            "UPDATE tasks SET priority = %(priority)s "
+            "WHERE id = ANY(%(ids)s) AND status = 'pending' AND priority < %(priority)s "
+            "RETURNING id, worker, attempts, priority",
+            "prioritised",
+            detail=("priority",),
+        ),
+        {"ids": list(task_ids), "priority": int(priority)},
+    )
 
 
 def release_dedupe_key(task_id: int) -> None:

@@ -10,9 +10,12 @@ migration time behind every open writer (core.migration_locks).
 
 The events, with what `detail` carries:
 
-- `enqueued`: `dedupe_key` and `parent_id` when the task has them. An enqueue
+- `enqueued`: `dedupe_key` and `parent_id` when the task has them, and
+  `priority` when a person is waiting on it (api.task_priority). An enqueue
   that lost its dedupe key to an existing task inserted nothing, so it is not
   a step of any task and writes no event.
+- `prioritised`: `priority`. A person asked for work already queued, and the
+  pending task was raised to wait no longer than a new one would.
 - `claimed`: `attempt` is the claim's generation stamp.
 - `deferred`: `not_before`, when a host's slot reopens; the attempt is given
   back.
@@ -45,6 +48,7 @@ from api.connections import Keyset, PageInfo, decode_cursor, page_of, position_o
 
 type TaskEventKind = Literal[
     "enqueued",
+    "prioritised",
     "claimed",
     "deferred",
     "checkpointed",

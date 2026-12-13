@@ -92,7 +92,7 @@ From the `api layers` contract, highest first.
   and the `AIConfig` a call runs on) sits just below them, so the budget
   chooses a call without importing the code that makes it.
 - **Platform services** every context uses: the task queue (`queue`,
-  `task_admission`, `task_history`, `task_jobs`, `run_configs`), live
+  `task_admission`, `task_history`, `task_priority`, `task_jobs`, `run_configs`), live
   pushes (`events`), observability (`metrics`, `telemetry`), the fleet
   (`fleet`, `hosts`, `pull_cadence`, `pull_budget`, `fetching`), outbound
   mail (`outbound_mail`),

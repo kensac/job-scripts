@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from api import db, events, task_admission
+from api.task_priority import Priority
 from tests.application_support import _available_owner_key as _available_owner_key
 from tests.application_support import board_job_for
 from tests.client_support import client as client
@@ -65,4 +66,6 @@ def test_admission_outside_a_transaction_is_refused():
     no transaction open, each statement would commit on its own and the lock
     that keeps two requests from both queueing would hold for nothing."""
     with pytest.raises(RuntimeError):
-        task_admission.admit("application_draft", {"user_id": 1, "job_id": 1}, {})
+        task_admission.admit(
+            "application_draft", {"user_id": 1, "job_id": 1}, {}, priority=Priority.INTERACTIVE
+        )

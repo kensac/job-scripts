@@ -17,6 +17,7 @@ from typing import Any
 from api import db, events, queue, task_admission
 from api.ai import batch_results
 from api.budget import booking
+from api.task_priority import Priority
 from core.shapes import APPLICATION_TASK
 
 logger = logging.getLogger(__name__)
@@ -33,7 +34,10 @@ def enqueue_drafts(user_id: int, job_id: int, payload: dict[str, Any]) -> task_a
     any worker starts it."""
     with db.transaction():
         admission = task_admission.admit(
-            "application_draft", {"user_id": user_id, "job_id": job_id}, payload
+            "application_draft",
+            {"user_id": user_id, "job_id": job_id},
+            payload,
+            priority=Priority.INTERACTIVE,
         )
         if admission.task_id is not None:
             reserve_task(admission.task_id, user_id)

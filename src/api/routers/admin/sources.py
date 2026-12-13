@@ -15,6 +15,7 @@ from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of,
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import DIAGNOSTICS, SUMMARY_MAX_HOURS, count_of, require_admin
+from api.task_priority import Priority
 
 router = APIRouter()
 
@@ -269,10 +270,15 @@ def trigger_ingest(body: IngestBody, user: AuthedUser = Depends(require_admin)) 
     if unknown:
         raise refuse(400, "UNKNOWN_SOURCE", f"unknown or inactive: {unknown}")
     cycle = f"manual-{user.id}-{int(time.time())}"
+    # The boards named are the ones someone is watching. A pull of every
+    # board is a sweep, and takes its turn with the schedule's.
+    priority = Priority.INTERACTIVE if body.sources else Priority.BACKGROUND
     queued: list[SourceTask] = []
     in_flight: list[SourceTask] = []
     for name in wanted:
-        admission = task_admission.enqueue("ingest_source", {"source": name}, {"cycle": cycle})
+        admission = task_admission.enqueue(
+            "ingest_source", {"source": name}, {"cycle": cycle}, priority=priority
+        )
         if admission.conflict:
             in_flight.append(SourceTask(source=name, task_id=admission.conflict.id))
         else:

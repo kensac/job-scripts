@@ -67327,6 +67327,7 @@
         "type": "string",
         "enum": [
           "enqueued",
+          "prioritised",
           "claimed",
           "deferred",
           "checkpointed",

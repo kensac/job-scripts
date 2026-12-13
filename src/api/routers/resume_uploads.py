@@ -14,6 +14,7 @@ from api.auth import require_user
 from api.config_keys.applications import RESUME_PDF_UPLOADS_ENABLED
 from api.identity import AuthedUser
 from api.problem import refuse
+from api.task_priority import Priority
 from core.payloads.blob_parts import PART_BYTES, BlobPartStore
 
 router = APIRouter()
@@ -184,6 +185,7 @@ def complete_upload(
             queue.enqueue(
                 "process_resume_upload",
                 {"upload_id": str(upload_id)},
+                priority=Priority.INTERACTIVE,
             )
         assert row is not None
         return ResumeUploadState(**row)
