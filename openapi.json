@@ -21634,6 +21634,453 @@
         }
       }
     },
+    "/v1/admin/tasks/{task_id}/children": {
+      "get": {
+        "summary": "Task Children",
+        "description": "The tasks directly below this one, oldest first, each with its latest\nstep, and the status of everything below it (api.queue.children).",
+        "operationId": "task_children_v1_admin_tasks__task_id__children_get",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "First"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskChildren"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/tasks/{task_id}/retry": {
+      "post": {
+        "summary": "Retry Task",
+        "description": "Queue a failed or cancelled task again, as a new task with the same\nkind and payload (api.task_admission.retry). 409 says why it was\nrefused, with `task_id` naming the task that already holds the work\nwhen that is why.",
+        "operationId": "retry_task_v1_admin_tasks__task_id__retry_post",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRetried"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/tasks/{task_id}/cancel-tree": {
+      "post": {
+        "summary": "Cancel Task Tree",
+        "description": "Cancel a task and every live task below it, at any depth, at once\n(api.queue.cancel_tree). A task already ended keeps its ending.",
+        "operationId": "cancel_task_tree_v1_admin_tasks__task_id__cancel_tree_post",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreeCancelled"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/tasks/cancel": {
       "post": {
         "summary": "Cancel Tasks",
@@ -60922,6 +61369,10 @@
           "cancellable": {
             "type": "boolean",
             "title": "Cancellable"
+          },
+          "retryable": {
+            "type": "boolean",
+            "title": "Retryable"
           }
         },
         "type": "object",
@@ -60938,10 +61389,11 @@
           "started_at",
           "last_heartbeat",
           "finished_at",
-          "cancellable"
+          "cancellable",
+          "retryable"
         ],
         "title": "QueuedTask",
-        "description": "One row of the queue. `payload` is the task's subject and `progress` is\nwhat the handler has said about itself so far, both shaped by the kind, so\nneither is declared further.\n\n`cancellable` is not a column: it is whether the row's status is one a\ncancel would reach, resolved on read so the page does not carry a second\ncopy of that list."
+        "description": "One row of the queue. `payload` is the task's subject and `progress` is\nwhat the handler has said about itself so far, both shaped by the kind, so\nneither is declared further.\n\n`cancellable` is not a column: it is whether the row's status is one a\ncancel would reach, resolved on read so the page does not carry a second\ncopy of that list. `retryable` is the same for a retry: an ended task\nthat is not below a parent. A retry can still be refused for what the\ntask holds (api.task_admission.retry), and says why."
       },
       "Rate": {
         "properties": {
@@ -67270,6 +67722,148 @@
         "title": "TableManifest",
         "description": "What the extension fetches first: the published revision and how many\nchunks carry it."
       },
+      "TaskChild": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "worker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "last_step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "attempts",
+          "worker",
+          "progress",
+          "error",
+          "created_at",
+          "finished_at",
+          "last_step"
+        ],
+        "title": "TaskChild",
+        "description": "A task directly below another, with its latest step from its history\n(api.task_history): what it last did, and when."
+      },
+      "TaskChildren": {
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/TaskChild"
+            },
+            "type": "array",
+            "title": "Nodes"
+          },
+          "page_info": {
+            "$ref": "#/components/schemas/PageInfo"
+          },
+          "total_count": {
+            "type": "integer",
+            "title": "Total Count"
+          },
+          "statuses": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Statuses"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nodes",
+          "page_info",
+          "total_count",
+          "statuses",
+          "status"
+        ],
+        "title": "TaskChildren",
+        "description": "A connection (api.connections) of the tasks directly below a task,\noldest first, and the status of everything below it at any depth:\n`statuses` counts each status and `status` reads them as one\n(TREE_PRECEDENCE), None when nothing is below it."
+      },
       "TaskEvent": {
         "properties": {
           "id": {
@@ -67341,7 +67935,8 @@
           "recovered",
           "done",
           "failed",
-          "cancelled"
+          "cancelled",
+          "retried"
         ]
       },
       "TaskHistory": {
@@ -67691,6 +68286,25 @@
         ],
         "title": "TaskQueue",
         "description": "`summary` counts the whole selection, not the page, so a filtered view\nsays how much it matched rather than how much it drew.\n\n`statuses` is the lifecycle in order, which is what lets the page render\nthem in that order rather than alphabetically."
+      },
+      "TaskRetried": {
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "title": "Task Id"
+          },
+          "retry_of": {
+            "type": "integer",
+            "title": "Retry Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id",
+          "retry_of"
+        ],
+        "title": "TaskRetried",
+        "description": "The new task that does the retried task's work again."
       },
       "TaskState": {
         "properties": {
@@ -68607,6 +69221,23 @@
           "url"
         ],
         "title": "TrackedFill"
+      },
+      "TreeCancelled": {
+        "properties": {
+          "cancelled": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Cancelled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cancelled"
+        ],
+        "title": "TreeCancelled",
+        "description": "Every task the cancel reached: the task itself when it was still\nlive, and each live task below it."
       },
       "Tunable": {
         "properties": {

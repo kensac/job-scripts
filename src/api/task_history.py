@@ -34,7 +34,12 @@ The events, with what `detail` carries:
 - `reaped`: its heartbeat lapsed and the reaper put it back; `worker` is the
   worker it was taken from.
 - `recovered`: payload recovery put a failed task back.
-- `done`, `failed`, `cancelled`: `error` when the row has one.
+- `done`, `failed`, `cancelled`: `error` when the row has one. A task
+  cancelled with its parent (api.queue.cancel_tree) says which.
+- `retried`: an admin asked for an ended task again; `retry` is the id of
+  the new task that does it (api.task_admission.retry). The ended task's
+  row is not touched. The new task's `enqueued` carries the dedupe key
+  `retry:<id of this task>`, so each names the other.
 
 A step that writes the task row is recorded by wrapping that write in
 `recorded`. A step that does not (a signal, say) calls `record`.
@@ -43,6 +48,7 @@ A step that writes the task row is recorded by wrapping that write in
 from __future__ import annotations
 
 import datetime
+from collections.abc import Sequence
 from typing import Any, Literal, LiteralString, get_args, overload
 
 from pydantic import BaseModel
@@ -67,6 +73,7 @@ type TaskEventKind = Literal[
     "done",
     "failed",
     "cancelled",
+    "retried",
 ]
 """Every step a task can take: the one place a new kind is declared (and
 described in the module docstring). Writers and readers name kinds only
@@ -193,3 +200,20 @@ def history(task_id: int, first: int, after: str | None) -> TaskHistory | None:
     total = db.query_one("SELECT count(*) AS c FROM task_events WHERE task_id = %s", (task_id,))
     nodes, page_info = page_of(rows, first, query, lambda r: position_of(r.id, r.id))
     return TaskHistory(nodes=nodes, page_info=page_info, total_count=total["c"] if total else 0)
+
+
+def latest(task_ids: Sequence[int]) -> dict[int, TaskEvent]:
+    """Each named task's most recent step, by task id; a task with no
+    recorded step is absent. One probe of the primary key per task, read
+    backwards, so a page of tasks costs a page of index reads."""
+    rows = db.query(
+        """
+        SELECT t.id AS task_id, e.id, e.at, e.event, e.worker, e.attempt, e.detail
+        FROM unnest(%s::bigint[]) AS t(id)
+        CROSS JOIN LATERAL (
+            SELECT id, at, event, worker, attempt, detail FROM task_events
+            WHERE task_id = t.id ORDER BY id DESC LIMIT 1) e
+        """,
+        (list(task_ids),),
+    )
+    return {r.pop("task_id"): TaskEvent.model_validate(r) for r in rows}

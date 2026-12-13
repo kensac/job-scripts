@@ -82,7 +82,8 @@ type Tab = (typeof TABS)[number]
 
 /**
  * The worker queue as a proper ledger table: one row per task, inline
- * progress, expandable detail (payload, error, chunks), live row updates
+ * progress, expandable detail (payload, error, retry, the tasks below it,
+ * history), live row updates
  * from the event stream - no polling.
  */
 export default function QueuePage() {
@@ -370,28 +371,17 @@ export default function QueuePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event])
 
-  // Chunk grouping: children (payload.parent_id) nest inside the parent's
-  // expanded detail instead of the top level.
-  const chunksByParent = new Map<string, QueueTask[]>()
-  const parents: QueueTask[] = []
-  for (const t of rows) {
-    const rawParent = t.payload?.parent_id
-    const parentId =
-      typeof rawParent === 'string' || typeof rawParent === 'number'
-        ? String(rawParent)
-        : null
-    if (parentId) {
-      const list = chunksByParent.get(parentId) ?? []
-      list.push(t)
-      chunksByParent.set(parentId, list)
-    } else {
-      parents.push(t)
-    }
-  }
-  const parentIds = new Set(parents.map((t) => t.id))
-  for (const [pid, list] of chunksByParent) {
-    if (!parentIds.has(pid)) parents.push(...list)
-  }
+  // A task below a loaded parent is read in that parent's detail, from the
+  // server (TaskTree), so it is not listed twice; one whose parent is not
+  // loaded stays at the top level.
+  const loadedIds = new Set(rows.map((t) => t.id))
+  const parents = rows.filter((t) => {
+    const parent = t.payload?.parent_id
+    return !(
+      (typeof parent === 'string' || typeof parent === 'number') &&
+      loadedIds.has(String(parent))
+    )
+  })
 
   const cancellableIds = useMemo(
     () => rows.filter(canCancel).map((t) => t.id),
@@ -733,7 +723,6 @@ export default function QueuePage() {
                   <TaskRow
                     key={t.id}
                     t={t}
-                    chunks={chunksByParent.get(t.id) ?? []}
                     open={openId === t.id}
                     onToggleOpen={() =>
                       setOpenId(openId === t.id ? null : t.id)

@@ -1,4 +1,5 @@
-"""Admin task queue and cancellation routes."""
+"""Admin task queue routes: the queue, a task's history and the tasks
+below it, and cancelling and retrying tasks."""
 
 from __future__ import annotations
 
@@ -32,7 +33,9 @@ class QueuedTask(BaseModel):
 
     `cancellable` is not a column: it is whether the row's status is one a
     cancel would reach, resolved on read so the page does not carry a second
-    copy of that list.
+    copy of that list. `retryable` is the same for a retry: an ended task
+    that is not below a parent. A retry can still be refused for what the
+    task holds (api.task_admission.retry), and says why.
     """
 
     id: int
@@ -48,6 +51,7 @@ class QueuedTask(BaseModel):
     last_heartbeat: datetime.datetime | None
     finished_at: datetime.datetime | None
     cancellable: bool
+    retryable: bool
 
 
 class KindStatusCount(BaseModel):
@@ -123,10 +127,15 @@ def list_tasks(
         f"""
         SELECT id, kind, payload, status, attempts, worker, progress, error,
                created_at, started_at, last_heartbeat, finished_at,
-               status = ANY(%(cancellable)s) AS cancellable
+               status = ANY(%(cancellable)s) AS cancellable,
+               status = ANY(%(retryable)s) AND parent_id IS NULL AS retryable
         FROM tasks {page_where} ORDER BY id DESC LIMIT %(limit)s
         """,
-        {**params, "cancellable": list(CANCELLABLE)},
+        {
+            **params,
+            "cancellable": list(CANCELLABLE),
+            "retryable": list(task_admission.RETRYABLE_STATUSES),
+        },
     )
     summary = db.query_as(
         KindStatusCount,
@@ -164,6 +173,63 @@ def task_events(
     if found is None:
         raise refuse(404, "TASK_NOT_FOUND", "no such task")
     return found
+
+
+@router.get("/tasks/{task_id}/children")
+def task_children(
+    task_id: int,
+    first: int = Query(ge=1, le=MAX_FIRST),
+    after: str | None = None,
+    user: AuthedUser = Depends(require_admin),
+) -> queue.TaskChildren:
+    """The tasks directly below this one, oldest first, each with its latest
+    step, and the status of everything below it (api.queue.children)."""
+    found = queue.children(task_id, first, after)
+    if found is None:
+        raise refuse(404, "TASK_NOT_FOUND", "no such task")
+    return found
+
+
+class TaskRetried(BaseModel):
+    """The new task that does the retried task's work again."""
+
+    task_id: int
+    retry_of: int
+
+
+@router.post("/tasks/{task_id}/retry", status_code=201)
+def retry_task(task_id: int, user: AuthedUser = Depends(require_admin)) -> TaskRetried:
+    """Queue a failed or cancelled task again, as a new task with the same
+    kind and payload (api.task_admission.retry). 409 says why it was
+    refused, with `task_id` naming the task that already holds the work
+    when that is why."""
+    retried = task_admission.retry(task_id)
+    if retried is None:
+        raise refuse(404, "TASK_NOT_FOUND", "no such task")
+    if retried.task_id is None:
+        assert retried.refused is not None
+        code, message = retried.refused.upper(), task_admission.RETRY_REFUSALS[retried.refused]
+        if retried.existing is not None:
+            raise refuse(409, code, message, task_id=retried.existing)
+        raise refuse(409, code, message)
+    return TaskRetried(task_id=retried.task_id, retry_of=task_id)
+
+
+class TreeCancelled(BaseModel):
+    """Every task the cancel reached: the task itself when it was still
+    live, and each live task below it."""
+
+    cancelled: list[int]
+
+
+@router.post("/tasks/{task_id}/cancel-tree")
+def cancel_task_tree(task_id: int, user: AuthedUser = Depends(require_admin)) -> TreeCancelled:
+    """Cancel a task and every live task below it, at any depth, at once
+    (api.queue.cancel_tree). A task already ended keeps its ending."""
+    cancelled = queue.cancel_tree(task_id, CANCELLABLE, "cancelled by admin")
+    if cancelled is None:
+        raise refuse(404, "TASK_NOT_FOUND", "no such task")
+    return TreeCancelled(cancelled=cancelled)
 
 
 class CancelTasksBody(BaseModel):
