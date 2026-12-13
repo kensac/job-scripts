@@ -17,8 +17,8 @@ from api.auth import require_user
 from api.identity import AuthedUser
 from api.models import Ok
 from api.problem import ProblemResponse, refuse
+from api.resumes import revisions
 from api.resumes.attachment import attached_name
-from api.resumes.revisions import archive_resume, lock_owner
 from core.payloads.blob_parts import BlobPart, BlobPartStore
 
 router = APIRouter()
@@ -26,17 +26,11 @@ router = APIRouter()
 MAX_NAME_CHARS = 120
 # A character can use two JSON Unicode escapes.
 MAX_RENAME_BODY_BYTES = MAX_NAME_CHARS * 12 + 32
-_RESUME_COLS = (
-    "id, name, filename, (SELECT chars FROM resume_text_versions "
-    "WHERE id = text_version_id AND ready) AS chars, ''::text AS text, text_version_id, "
-    "(pdf_upload_id IS NOT NULL) AS has_pdf, "
-    "created_at, updated_at"
-)
 
 
 class Resume(BaseModel):
-    """`_RESUME_COLS`, in types. `text` is what the drafts are written from;
-    `pdf` is not here because the file is fetched from its own route."""
+    """A resume in the person's library. `text` is what the drafts are written
+    from; `pdf` is not here because the file is fetched from its own route."""
 
     id: int
     name: str
@@ -67,7 +61,7 @@ class ResumeRename(BaseModel):
 @router.get("/user/resumes")
 def list_resumes(user: AuthedUser = Depends(require_user)) -> ResumeList:
     rows = db.query(
-        f"SELECT {_RESUME_COLS} FROM user_resumes WHERE user_id = %s ORDER BY updated_at DESC",
+        f"SELECT {revisions.RESUME_COLUMNS} FROM user_resumes WHERE user_id = %s ORDER BY updated_at DESC",
         (user.id,),
     )
     if any(row["chars"] is None for row in rows):
@@ -128,36 +122,6 @@ def resume_pdf(resume_id: int, user: AuthedUser = Depends(require_user)) -> Resp
     )
 
 
-def _rename_resume(resume_id: int, name: str, user_id: int) -> Resume:
-    with db.transaction():
-        lock_owner(user_id)
-        old = db.query_one(
-            "SELECT id FROM user_resumes WHERE id = %s AND user_id = %s",
-            (resume_id, user_id),
-        )
-        if old is None:
-            raise refuse(404, "NOT_FOUND", "unknown resume")
-        occupied = db.query_one(
-            "SELECT id FROM user_resumes WHERE user_id = %s AND name = %s",
-            (user_id, name),
-        )
-        if occupied is not None and occupied["id"] != resume_id:
-            raise refuse(409, "NAME_EXISTS", "another resume has that name")
-        archive_resume(resume_id, user_id)
-        row = db.query_one_as(
-            Resume,
-            f"""
-        UPDATE user_resumes
-           SET name = %s, updated_at = now()
-         WHERE id = %s AND user_id = %s
-        RETURNING {_RESUME_COLS}
-        """,
-            (name, resume_id, user_id),
-        )
-    assert row is not None
-    return row
-
-
 @router.patch("/user/resumes/{resume_id}")
 async def patch_resume(
     resume_id: int, request: Request, user: AuthedUser = Depends(require_user)
@@ -183,24 +147,10 @@ async def patch_resume(
         raise refuse(400, "INVALID_NAME", "send a resume name") from exc
     if not name:
         raise refuse(400, "INVALID_NAME", "send a resume name")
-    return await run_in_threadpool(_rename_resume, resume_id, name, user.id)
+    return Resume(**await run_in_threadpool(revisions.rename, resume_id, user.id, name))
 
 
 @router.delete("/user/resumes/{resume_id}")
 def delete_resume(resume_id: int, user: AuthedUser = Depends(require_user)) -> Ok:
-    with db.transaction():
-        lock_owner(user.id)
-        old = db.query_one(
-            "SELECT id FROM user_resumes WHERE id = %s AND user_id = %s",
-            (resume_id, user.id),
-        )
-        if old is None:
-            raise refuse(404, "NOT_FOUND", "unknown resume")
-        archive_resume(resume_id, user.id)
-        row = db.query_one(
-            "DELETE FROM user_resumes WHERE id = %s AND user_id = %s RETURNING id",
-            (resume_id, user.id),
-        )
-    if not row:
-        raise refuse(404, "NOT_FOUND", "unknown resume")
+    revisions.delete(resume_id, user.id)
     return Ok()
