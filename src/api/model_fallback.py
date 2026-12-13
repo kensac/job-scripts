@@ -1,7 +1,8 @@
 """Which providers are out of credit, and where their work goes instead.
 
 A provider's exhaustion is an open `health_alerts` row of kind
-`provider_exhausted`, subject the provider. The alert is the state: every
+`provider_exhausted`, subject the provider, opened and resolved through
+`api.health_alerts`. The alert is the state: every
 worker reads the same row, the existing notifier mails it, and the row records
 the reason and when it started and was last seen. It is not owned by a
 detector, so a detection run never resolves it; a submission the provider
@@ -21,7 +22,7 @@ from collections.abc import Collection
 from dataclasses import replace
 from typing import Any
 
-from api import db, metrics, telemetry
+from api import db, health_alerts, metrics, telemetry
 from api.config_keys.fleet import INGEST_INTERVAL_MINUTES, MODEL_FALLBACK_CHAINS
 from api.verdict_equivalence import answering_models
 from core import routing
@@ -87,51 +88,24 @@ def mark(provider: str, reason: str, *, model: str | None, purpose: str | None) 
     """Record that `provider` refused work because the account cannot pay."""
     metrics.PROVIDER_EXHAUSTED.labels(provider).inc()
     logger.warning(f"{provider} is out of credit ({model}, {purpose}): {reason}")
-    row = db.query_one(
-        """
-        INSERT INTO health_alerts (kind, subject, severity, message, detail)
-        VALUES (%(kind)s, %(provider)s, 'critical', %(message)s, %(detail)s)
-        ON CONFLICT (kind, subject) WHERE resolved_at IS NULL
-        DO UPDATE SET last_seen = now()
-        RETURNING id, (xmax = 0) AS is_new
-        """,
-        {
-            "kind": ALERT_KIND,
-            "provider": provider,
-            "message": (
-                f"{provider} refused work because the account cannot pay: {reason}. "
-                "Purposes with a fallback chain (model_fallback_chains) run on its next "
-                "model; the rest fail until the account is paid. The provider is tried "
-                "again every scheduler cycle."
-            ),
-            "detail": db.jsonb({"reason": reason, "model": model, "purpose": purpose}),
-        },
+    health_alerts.open_or_refresh(
+        ALERT_KIND,
+        provider,
+        "critical",
+        f"{provider} refused work because the account cannot pay: {reason}. "
+        "Purposes with a fallback chain (model_fallback_chains) run on its next "
+        "model; the rest fail until the account is paid. The provider is tried "
+        "again every scheduler cycle.",
+        {"reason": reason, "model": model, "purpose": purpose},
+        # The first refusal's words stand; a later one only says it is still out.
+        restate=False,
     )
-    if row and row["is_new"]:
-        telemetry.capture(
-            "alert_opened",
-            properties={
-                "kind": ALERT_KIND,
-                "subject": provider,
-                "severity": "critical",
-                "alert_id": row["id"],
-            },
-        )
 
 
 def clear(provider: str) -> None:
     """The provider accepted new work, so its account can pay again."""
-    rows = db.query(
-        "UPDATE health_alerts SET resolved_at = now() "
-        "WHERE kind = %s AND subject = %s AND resolved_at IS NULL RETURNING id",
-        (ALERT_KIND, provider),
-    )
-    for row in rows:
+    for _ in health_alerts.resolve_open(ALERT_KIND, provider):
         logger.info(f"{provider} accepted work again; its exhaustion alert is resolved")
-        telemetry.capture(
-            "alert_resolved",
-            properties={"kind": ALERT_KIND, "subject": provider, "alert_id": row["id"]},
-        )
 
 
 def next_for(shape: TaskShape, primary: str, tried: set[str], blocked: set[str]) -> Choice | None:

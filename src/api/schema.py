@@ -3,10 +3,11 @@
 The api and every worker call init_schema before anything else touches the
 database: it checks the database offers what the schema needs, migrates to
 head one process at a time across the fleet, then seeds each group's token
-budget. Settings are not seeded: a setting with no app_config row reads as its
-registered default (api.config_types.ConfigKey.read), so a row is an
-administrator's value. The test suite provisions its database the same way,
-and its reset reseeds with seed_group_budgets.
+budget (api.budget.groups, which owns them). Settings are not seeded: a
+setting with no app_config row reads as its registered default
+(api.config_types.ConfigKey.read), so a row is an administrator's value. The
+test suite provisions its database the same way, and its reset reseeds with
+api.budget.groups.seed.
 """
 
 from __future__ import annotations
@@ -17,21 +18,9 @@ from alembic import command
 from alembic.config import Config
 
 from api import database_requirements
-from api.identity import ADMIN_GROUPS, INTERNAL_GROUPS
+from api.budget import groups
 from core.paths import PROJECT_ROOT
-from core.pool import DATABASE_URL, connection, pool, transaction
-
-# Weekly owner-key token budgets by group. Seeded once with ON CONFLICT DO
-# NOTHING so runtime edits via /v1/admin/group-budgets stick; a person in no
-# group here gets the `default_weekly_token_budget` cap (api.budget). The
-# admin groups (JOBTRACKER_ADMIN_GROUPS) have no cap. The internal groups (JOBTRACKER_INTERNAL_GROUPS) start at five
-# million tokens a week, a judgment carried over from the first deployment's
-# internal tier; an administrator changes it per group.
-_GROUP_BUDGET_SEED = [
-    *((group, None) for group in sorted(ADMIN_GROUPS)),
-    *((group, 5_000_000) for group in sorted(INTERNAL_GROUPS - ADMIN_GROUPS)),
-]
-
+from core.pool import DATABASE_URL, pool
 
 # Advisory lock key serializing startup `alembic upgrade head` across hosts: on a
 # lockstep roll up to four processes can enter it within the same minute.
@@ -66,18 +55,7 @@ def init_schema() -> None:
             _migrate()
         finally:
             conn.execute("SELECT pg_advisory_unlock(%s)", (_SCHEMA_LOCK_KEY,))
-    seed_group_budgets()
-
-
-def seed_group_budgets() -> None:
-    """Insert each group budget that is missing, in one transaction, leaving
-    every existing budget as an administrator set it."""
-    with transaction(), connection() as conn, conn.cursor() as cursor:
-        cursor.executemany(
-            "INSERT INTO group_budgets (group_name, weekly_token_budget) "
-            "VALUES (%s, %s) ON CONFLICT (group_name) DO NOTHING",
-            _GROUP_BUDGET_SEED,
-        )
+    groups.seed()
 
 
 def _migrate() -> None:

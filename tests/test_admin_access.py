@@ -132,7 +132,7 @@ def test_closed_signups_admit_the_configured_admin_groups(client, admin_headers,
 def test_seeded_defaults_name_the_configured_admin_groups():
     # The seeds are computed at import, so a fresh interpreter reads the
     # renamed groups. Nothing seeds or allows 'jobtracker-admins' once it is renamed.
-    probe = "from api import schema; print(schema._GROUP_BUDGET_SEED)"
+    probe = "from api.budget import groups; print(groups.SEED)"
     out = subprocess.run(
         [sys.executable, "-c", probe],
         env={

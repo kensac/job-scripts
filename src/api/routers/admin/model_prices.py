@@ -2,8 +2,8 @@
 
 A datasheet in core.providers is reviewed, dated code. A model it does not
 list (an OpenAI-compatible endpoint a person or the instance brings, a local
-model) is priced here instead, as data, and core.pricing reads it in both of
-its renderings. A model priced by neither is refused before any call to it
+model) is priced here instead, as data, which core.pricing writes
+(set_owner_price) and reads in both of its renderings. A model priced by neither is refused before any call to it
 (core.pricing.UnpricedModel), so it never runs uncounted.
 """
 
@@ -21,6 +21,7 @@ from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of,
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import count_of, require_admin
+from core import pricing
 from core.providers import registry
 
 router = APIRouter()
@@ -126,26 +127,22 @@ def put_model_price(
     name = model
     if not name.strip():
         raise refuse(400, "INVALID_MODEL", "name the model to price")
-    if registry.model(name) is not None:
+    cached = body.rate_cached_in_per_mtok
+    try:
+        pricing.set_owner_price(
+            name,
+            rate_in=Decimal(str(body.rate_in_per_mtok)),
+            rate_out=Decimal(str(body.rate_out_per_mtok)),
+            rate_cached_in=Decimal(str(cached)) if cached is not None else None,
+            note=body.note.strip(),
+            set_by=user.id,
+        )
+    except pricing.DatasheetPriced as exc:
         raise refuse(
             409,
             "DATASHEET_PRICED",
-            f"{name} is priced by the {registry.provider_of(name)} datasheet "
-            "in core.providers; change it there",
-        )
-    cached = body.rate_cached_in_per_mtok
-    db.execute(
-        "INSERT INTO model_prices (model, rate_in, rate_out, rate_cached_in, note, set_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s)",
-        (
-            name,
-            Decimal(str(body.rate_in_per_mtok)),
-            Decimal(str(body.rate_out_per_mtok)),
-            Decimal(str(cached)) if cached is not None else None,
-            body.note.strip(),
-            user.id,
-        ),
-    )
+            f"{name} is priced by the {exc.provider} datasheet in core.providers; change it there",
+        ) from exc
     row = db.query_one(f"SELECT * FROM ({_CURRENT}) p WHERE model = %s", (name,))
     assert row is not None
     return _entry(row)

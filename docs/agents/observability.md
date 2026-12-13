@@ -1038,7 +1038,8 @@ when it is unset. A host whose healthcheck or scrape reads `/metrics` sets it.
 
 **Conditions** (`api/health/`, `health_alerts`) answer "is something wrong":
 app-aware detectors comparing a window against a baseline, opening and
-resolving alerts, mailing once. A new detector is written when a pattern
+resolving alerts through the table's one writer (`api/health_alerts.py`),
+mailing once. A new detector is written when a pattern
 emerges, never one per traceback.
 
 **Errors, events, logs and traces** (`api/telemetry.py`, PostHog, one project

@@ -251,8 +251,9 @@ force on the wall clock, which is when the call is recorded.
 priced by neither is never called.** An OpenAI-compatible endpoint a person
 or the instance brings, or a local model, has no datasheet. Its price is a
 `model_prices` row an administrator sets (`PUT /admin/model-prices/{model}`,
-USD per million tokens, $0 allowed), appended per change so a call is priced
-at the row in force when it ran. `core.pricing.rates_for` reads it after the
+USD per million tokens, $0 allowed), appended per change by
+`core.pricing.set_owner_price` so a call is priced at the row in force when it
+ran. `core.pricing.rates_for` reads it after the
 datasheets, through `OWNER_PRICE_SQL`, the statement an SQL caller joins to
 bind the same row into `cost_sql`. A model with neither price is refused
 before any request: `api.ai.live_calls.parse` raises `UnpricedModel`, and
