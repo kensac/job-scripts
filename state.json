@@ -1,33 +1,33 @@
 {
   "batches": [
     {
-      "base": "728fe414c32aa03de540a59bc16873aae94a3082",
-      "branch": "merge-queue/batch-378",
+      "base": "f618befd401d8103212289ae59b00449ec412c0a",
+      "branch": "merge-queue/batch-379",
       "commits": {
-        "2431": "f618befd401d8103212289ae59b00449ec412c0a"
+        "2430": "19f0e4ff81592897c97d20110d31e5abc6df9adc"
       },
-      "created_at": "2026-12-13T18:47:48+00:00",
-      "head": "f618befd401d8103212289ae59b00449ec412c0a",
-      "id": 378,
+      "created_at": "2026-12-13T18:50:43+00:00",
+      "head": "19f0e4ff81592897c97d20110d31e5abc6df9adc",
+      "id": 379,
       "prs": [
-        2431
+        2430
       ],
-      "why": "the only ready entry"
+      "why": "both ready entries"
     }
   ],
-  "dashboard_digest": "f15042768b1128ff",
-  "dashboard_times_digest": "639092eeabd8b019",
-  "dashboard_written_at": "2026-12-13T18:47:48+00:00",
+  "dashboard_digest": "31c0becb7f1953a1",
+  "dashboard_times_digest": "1520a16416388b3e",
+  "dashboard_written_at": "2026-12-13T18:50:43+00:00",
   "entries": {
-    "2431": {
+    "2430": {
       "batch_limit": null,
-      "comment_id": 7678141119,
-      "enqueued_at": "2026-12-13T18:47:48+00:00",
-      "head": "07d520e1d38a7f3a99b30b629ac80502477e6879",
+      "comment_id": 7678138163,
+      "enqueued_at": "2026-12-13T18:50:43+00:00",
+      "head": "add6111a3a2746dcfe91428dc1641767709db53b",
       "own_checks_superseded": true,
-      "pr": 2431,
+      "pr": 2430,
       "priority": 0,
-      "status_digest": "e0e00b4057da4205"
+      "status_digest": "e104cab4bcb8ff57"
     }
   },
   "history": [
@@ -1173,6 +1173,26 @@
       "queued_at": "2026-12-13T18:44:39+00:00",
       "tested_since": "2026-12-13T18:44:39+00:00",
       "title": "Update non-major dependencies"
+    },
+    {
+      "at": "2026-12-13T18:50:43+00:00",
+      "author": "kensac",
+      "batch": 378,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2431,
+      "queued_at": "2026-12-13T18:47:48+00:00",
+      "tested_since": "2026-12-13T18:47:48+00:00",
+      "title": "State the one way a task handler resumes after it is put back"
+    },
+    {
+      "at": "2026-12-13T18:50:43+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2434,
+      "queued_at": "2026-12-13T18:50:43+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Claim a task a person is waiting on ahead of the backlog"
     }
   ],
   "landed": [
@@ -1519,8 +1539,12 @@
     {
       "head": "312ec895dd874d28ac4230f704158f7251b5508d",
       "pr": 2432
+    },
+    {
+      "head": "07d520e1d38a7f3a99b30b629ac80502477e6879",
+      "pr": 2431
     }
   ],
-  "next_batch": 379,
+  "next_batch": 380,
   "version": 1
 }
