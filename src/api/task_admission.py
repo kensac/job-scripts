@@ -19,7 +19,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from api import db, events, pull_cadence
+from api import db, events, pull_cadence, queue
 from core import catalog
 from core.pool import in_transaction
 
@@ -170,9 +170,4 @@ def admit(
             catalog.set_extraction_status(subject["job_id"], "pending")
         elif owner["extraction_status"] != "pending":
             return Admission()
-    row = db.query_one(
-        "INSERT INTO tasks (kind, payload, dedupe_key) VALUES (%s, %s, %s) "
-        "ON CONFLICT (dedupe_key) DO NOTHING RETURNING id",
-        (kind, db.jsonb({**payload, **subject}), dedupe_key),
-    )
-    return Admission(task_id=row["id"] if row else None)
+    return Admission(task_id=queue.insert(kind, {**payload, **subject}, dedupe_key))

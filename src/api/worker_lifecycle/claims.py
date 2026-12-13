@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from api import db, embedding_settings, hosts, metrics, pull_cadence, telemetry
+from api import db, embedding_settings, hosts, metrics, pull_cadence, task_history, telemetry
 from api.config_keys.fleet import TASK_HEARTBEAT_TIMEOUT_MINUTES, TASK_MAX_ATTEMPTS
 from api.queue import RETRIES_SPENT
 from api.worker_lifecycle import capabilities
@@ -102,29 +102,32 @@ def claim_task(worker_name: str, too_heavy: list[str] | None = None) -> dict[str
     exclude = excluded_kinds() + (too_heavy or [])
     kinds_clause = _kinds_clause(WORKER_KINDS, exclude)
     return db.query_one(
-        f"""
-        UPDATE tasks SET status = 'running', started_at = now(),
-                         last_heartbeat = now(), attempts = attempts + 1,
-                         worker = %(worker)s
-        WHERE id = (SELECT id FROM tasks WHERE status = 'pending'
-                      AND kind = ANY(%(known)s) {kinds_clause}
-                      -- Not before its time, and not against a host whose
-                      -- slot for this address is still closed, or whose
-                      -- request rate has this address's pulls booked
-                      -- (api.hosts).
-                      AND (not_before IS NULL OR not_before <= now())
-                      AND NOT EXISTS (
-                          SELECT 1 FROM host_budget b
-                          WHERE b.host = tasks.payload->>'host'
-                            AND b.egress_group = %(egress)s
-                            AND (b.next_allowed_at > now() OR b.pulls_open_at > now()))
-                      -- Nor a pull this address was refused, which another
-                      -- address can make (tasks.ingest.refused_here).
-                      AND NOT (COALESCE(tasks.payload->'refused_by', '[]'::jsonb)
-                               ? %(egress)s)
-                    ORDER BY {CLAIM_ORDER} LIMIT 1 FOR UPDATE SKIP LOCKED)
-        RETURNING id, kind, payload, attempts, worker, {RETRIES_SPENT} AS retries_spent
-        """,
+        task_history.recorded(
+            f"""
+            UPDATE tasks SET status = 'running', started_at = now(),
+                             last_heartbeat = now(), attempts = attempts + 1,
+                             worker = %(worker)s
+            WHERE id = (SELECT id FROM tasks WHERE status = 'pending'
+                          AND kind = ANY(%(known)s) {kinds_clause}
+                          -- Not before its time, and not against a host whose
+                          -- slot for this address is still closed, or whose
+                          -- request rate has this address's pulls booked
+                          -- (api.hosts).
+                          AND (not_before IS NULL OR not_before <= now())
+                          AND NOT EXISTS (
+                              SELECT 1 FROM host_budget b
+                              WHERE b.host = tasks.payload->>'host'
+                                AND b.egress_group = %(egress)s
+                                AND (b.next_allowed_at > now() OR b.pulls_open_at > now()))
+                          -- Nor a pull this address was refused, which another
+                          -- address can make (tasks.ingest.refused_here).
+                          AND NOT (COALESCE(tasks.payload->'refused_by', '[]'::jsonb)
+                                   ? %(egress)s)
+                        ORDER BY {CLAIM_ORDER} LIMIT 1 FOR UPDATE SKIP LOCKED)
+            RETURNING id, kind, payload, attempts, worker, {RETRIES_SPENT} AS retries_spent
+            """,
+            "claimed",
+        ),
         {
             "known": list(HANDLERS),
             "kinds": WORKER_KINDS,
@@ -147,11 +150,15 @@ def reap_stale_tasks(worker_name: str) -> None:
         "minutes": TASK_HEARTBEAT_TIMEOUT_MINUTES.read(),
     }
     requeued = db.execute_count(
-        f"""
-        UPDATE tasks SET status = 'pending', started_at = NULL, last_heartbeat = NULL
-        WHERE status = 'running' AND {RETRIES_SPENT} < %(attempts)s
-          AND COALESCE(last_heartbeat, started_at) < now() - make_interval(mins => %(minutes)s)
-        """,
+        task_history.recorded(
+            f"""
+            UPDATE tasks SET status = 'pending', started_at = NULL, last_heartbeat = NULL
+            WHERE status = 'running' AND {RETRIES_SPENT} < %(attempts)s
+              AND COALESCE(last_heartbeat, started_at) < now() - make_interval(mins => %(minutes)s)
+            RETURNING id, worker, attempts
+            """,
+            "reaped",
+        ),
         limits,
     )
     if requeued:
@@ -160,13 +167,18 @@ def reap_stale_tasks(worker_name: str) -> None:
         # handler on that worker could record. The reaper is the only witness.
         telemetry.capture("tasks_reaped", properties={"requeued": requeued, "worker": worker_name})
     lost = db.execute_count(
-        f"""
-        UPDATE tasks SET status = 'failed', finished_at = now(),
-                         error = 'worker lost (heartbeat timeout after '
-                                 || {RETRIES_SPENT} || ' attempts)'
-        WHERE status = 'running' AND {RETRIES_SPENT} >= %(attempts)s
-          AND COALESCE(last_heartbeat, started_at) < now() - make_interval(mins => %(minutes)s)
-        """,
+        task_history.recorded(
+            f"""
+            UPDATE tasks SET status = 'failed', finished_at = now(),
+                             error = 'worker lost (heartbeat timeout after '
+                                     || {RETRIES_SPENT} || ' attempts)'
+            WHERE status = 'running' AND {RETRIES_SPENT} >= %(attempts)s
+              AND COALESCE(last_heartbeat, started_at) < now() - make_interval(mins => %(minutes)s)
+            RETURNING id, worker, attempts, error
+            """,
+            "failed",
+            detail=("error",),
+        ),
         limits,
     )
     if lost:

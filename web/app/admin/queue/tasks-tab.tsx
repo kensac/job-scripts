@@ -1,10 +1,22 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, X } from 'lucide-react'
-import { Skeleton, Tag, taskTone, Td } from '@/app/admin/ui/kit'
+import {
+  ConnectionFooter,
+  fetchListJson,
+  Skeleton,
+  Tag,
+  taskTone,
+  Td,
+  useConnection,
+} from '@/app/admin/ui/kit'
 import { fmtAge, fmtDateTime, fmtInt, humanize } from '@/app/admin/lib/format'
-import type { AdminWorker } from '@/app/admin/lib/api'
+import type {
+  AdminWorker,
+  TaskEvent,
+  TaskHistory as TaskHistoryPage,
+} from '@/app/admin/lib/api'
 import { BASE_PATH } from '@/lib/base-path'
 
 export interface QueueTask {
@@ -217,7 +229,108 @@ export function WorkersStrip({ tick }: { tick: number }) {
   )
 }
 
-/** One task row, and its detail (timings, payload, error, chunks) when open. */
+/** How a step reads at a glance: an ending in its status colour, a step
+ *  that put the task back (and so redid work) as a warning. */
+function eventTone(
+  event: string,
+): 'quiet' | 'good' | 'live' | 'danger' | 'warn' {
+  switch (event) {
+    case 'done':
+      return 'good'
+    case 'failed':
+      return 'danger'
+    case 'claimed':
+      return 'live'
+    case 'requeued':
+    case 'released':
+    case 'reaped':
+    case 'deferred':
+      return 'warn'
+    default:
+      return 'quiet'
+  }
+}
+
+/** What a step's detail says, in words (api.task_history names the keys). */
+function eventDetail(e: TaskEvent): string[] {
+  const d = e.detail ?? {}
+  const said: string[] = []
+  if (typeof d.not_before === 'string')
+    said.push(`until ${fmtDateTime(d.not_before)}`)
+  if (d.parent_id != null) said.push(`chunk of #${String(d.parent_id)}`)
+  if (typeof d.dedupe_key === 'string') said.push(`key ${d.dedupe_key}`)
+  if (typeof d.label === 'string') said.push(d.label)
+  if (Array.isArray(d.batch_ids))
+    said.push(`${fmtInt(d.batch_ids.length)} batches`)
+  if (typeof d.error === 'string') said.push(d.error)
+  return said
+}
+
+/**
+ * Every step the task took, oldest first: each claim, deferral, requeue,
+ * release at a deploy and reap, which the row itself overwrites. Re-read
+ * when the row's status or attempt moves, so an open history keeps up.
+ */
+function TaskHistory({ t }: { t: QueueTask }) {
+  const history = useConnection<TaskEvent, TaskHistoryPage>({
+    query: t.id,
+    nodeKey: (e) => e.id,
+    fetchPage: (after, first, signal) => {
+      const q = new URLSearchParams({ first: String(first) })
+      if (after) q.set('after', after)
+      return fetchListJson(
+        `${BASE_PATH}/admin/api/tasks/${encodeURIComponent(t.id)}/events?${q}`,
+        signal,
+      )
+    },
+  })
+  const { liveRefresh } = history
+  const step = `${t.status}:${t.attempts}`
+  const seen = useRef(step)
+  useEffect(() => {
+    if (seen.current === step) return
+    seen.current = step
+    liveRefresh()
+  }, [step, liveRefresh])
+  return (
+    <div className="mt-3">
+      <p className="text-[11px] tracking-wide text-[var(--x-ash)] uppercase">
+        History
+      </p>
+      <ol className="mt-1 space-y-1">
+        {history.nodes.map((e) => (
+          <li
+            key={e.id}
+            className="flex flex-wrap items-baseline gap-x-2 text-xs text-[var(--x-slate)]"
+          >
+            <span className="w-36 shrink-0 tabular-nums">
+              {fmtDateTime(e.at)}
+            </span>
+            <Tag tone={eventTone(e.event)}>{e.event}</Tag>
+            {e.worker && <span className="font-mono">{e.worker}</span>}
+            <span className="tabular-nums">attempt {e.attempt}</span>
+            {eventDetail(e).map((part) => (
+              <span
+                key={part}
+                className={`break-all ${e.event === 'failed' ? 'text-[var(--x-danger)]' : 'text-[var(--x-ink)]'}`}
+              >
+                {part}
+              </span>
+            ))}
+          </li>
+        ))}
+      </ol>
+      <ConnectionFooter
+        list={history}
+        noun="steps"
+        empty="No steps recorded: this task was queued before its history was kept."
+      />
+    </div>
+  )
+}
+
+/** One task row, and its detail (timings, payload, error, chunks, history)
+ *  when open. */
 export function TaskRow({
   t,
   chunks,
@@ -237,15 +350,11 @@ export function TaskRow({
   /** payload.user_id to a person, for the detail. */
   userNames: Map<string, string>
 }) {
-  const expandable =
-    chunks.length > 0 ||
-    t.error !== null ||
-    (t.payload !== null && Object.keys(t.payload).length > 0)
   return (
     <>
       <tr
-        onClick={() => expandable && onToggleOpen()}
-        className={`h-11 border-b border-[var(--x-hair)] last:border-0 ${expandable ? 'cursor-pointer hover:bg-[var(--x-wash)]' : ''}`}
+        onClick={onToggleOpen}
+        className="h-11 cursor-pointer border-b border-[var(--x-hair)] last:border-0 hover:bg-[var(--x-wash)]"
       >
         <Td className="px-3" onClick={(e) => e.stopPropagation()}>
           {canCancel(t) && (
@@ -258,12 +367,10 @@ export function TaskRow({
           )}
         </Td>
         <Td className="pl-1">
-          {expandable && (
-            <ChevronRight
-              className={`h-3.5 w-3.5 text-[var(--x-ash)] transition-transform ${open ? 'rotate-90' : ''}`}
-              strokeWidth={1.5}
-            />
-          )}
+          <ChevronRight
+            className={`h-3.5 w-3.5 text-[var(--x-ash)] transition-transform ${open ? 'rotate-90' : ''}`}
+            strokeWidth={1.5}
+          />
         </Td>
         <Td mono nowrap className="text-[var(--x-slate)] tabular-nums">
           {t.id}
@@ -346,6 +453,7 @@ export function TaskRow({
                 ))}
               </ul>
             )}
+            <TaskHistory t={t} />
           </Td>
         </tr>
       )}

@@ -16,9 +16,9 @@ import datetime
 import logging
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
-from typing import Any, LiteralString, NamedTuple
+from typing import Any, Literal, LiteralString, NamedTuple
 
-from api import db, events
+from api import db, events, task_history
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +84,7 @@ class Deferred(Exception):
         self.not_before = not_before
 
 
-def finish(task_id: int, status: str, error: str | None = None) -> None:
+def finish(task_id: int, status: Literal["done", "failed"], error: str | None = None) -> None:
     """Ends the task and closes out its batch lifecycle.
 
     Only running tasks can be finished; an admin 'cancelled' status sticks, and
@@ -102,13 +102,18 @@ def finish(task_id: int, status: str, error: str | None = None) -> None:
     """
     owned, owned_params = claim_guard(task_id)
     db.execute(
-        f"""
-        UPDATE tasks SET status = %(status)s, error = %(error)s, finished_at = now(),
-            payload = CASE WHEN %(status)s = 'done'
-                           THEN COALESCE(payload, '{{}}'::jsonb) - 'batch_ids'
-                           ELSE payload END
-        WHERE id = %(tid)s AND status = 'running'{owned}
-        """,
+        task_history.recorded(
+            f"""
+            UPDATE tasks SET status = %(status)s, error = %(error)s, finished_at = now(),
+                payload = CASE WHEN %(status)s = 'done'
+                               THEN COALESCE(payload, '{{}}'::jsonb) - 'batch_ids'
+                               ELSE payload END
+            WHERE id = %(tid)s AND status = 'running'{owned}
+            RETURNING id, worker, attempts, error
+            """,
+            status,
+            detail=("error",),
+        ),
         {
             "status": status,
             "error": error,
@@ -125,11 +130,15 @@ def fail_unavailable_payload(task_id: int, error: str) -> None:
     (tasks.runtime.payload_recovery.retry)."""
     owned, owned_params = claim_guard(task_id)
     db.execute(
-        "UPDATE tasks SET status='failed',error=%(error)s,finished_at=now(),"
-        "attempts=GREATEST(attempts-1,0),"
-        "payload=COALESCE(payload,'{}'::jsonb) || "
-        '\'{"payload_recovery":{"reason":"payload_unavailable"}}\'::jsonb '
-        f"WHERE id=%(tid)s AND status='running'{owned}",
+        task_history.recorded(
+            "UPDATE tasks SET status='failed',error=%(error)s,finished_at=now(),"
+            "attempts=GREATEST(attempts-1,0),"
+            "payload=COALESCE(payload,'{}'::jsonb) || "
+            '\'{"payload_recovery":{"reason":"payload_unavailable"}}\'::jsonb '
+            f"WHERE id=%(tid)s AND status='running'{owned} RETURNING id, worker, attempts, error",
+            "failed",
+            detail=("error",),
+        ),
         {"tid": task_id, "error": error, **owned_params},
     )
     events.publish_task(task_id)
@@ -194,7 +203,12 @@ def maybe_finalize_parent(parent_id: int, chunks_finished: Mapping[str, ChunksFi
         )
         n_failed = failed["c"] if failed else 0
         db.execute(
-            "UPDATE tasks SET status=%s,error=%s,finished_at=now() WHERE id=%s AND status='waiting'",
+            task_history.recorded(
+                "UPDATE tasks SET status=%s,error=%s,finished_at=now() WHERE id=%s "
+                "AND status='waiting' RETURNING id, worker, attempts, error",
+                "failed" if n_failed else "done",
+                detail=("error",),
+            ),
             (
                 "failed" if n_failed else "done",
                 f"{n_failed} chunk(s) failed" if n_failed else None,
@@ -215,9 +229,14 @@ def reconcile_chunks(chunks_finished: Mapping[str, ChunksFinished]) -> None:
     and finalizes any waiting parent whose chunks all ended without the
     worker finalizing it (a chunk cancelled or reaped, for instance)."""
     db.execute(
-        "UPDATE tasks SET status = 'cancelled', error = 'parent cancelled', finished_at = now() "
-        "WHERE kind = ANY(%s) AND status = 'pending' "
-        "AND parent_id IN (SELECT id FROM tasks WHERE status = 'cancelled')",
+        task_history.recorded(
+            "UPDATE tasks SET status = 'cancelled', error = 'parent cancelled', "
+            "finished_at = now() WHERE kind = ANY(%s) AND status = 'pending' "
+            "AND parent_id IN (SELECT id FROM tasks WHERE status = 'cancelled') "
+            "RETURNING id, worker, attempts, error",
+            "cancelled",
+            detail=("error",),
+        ),
         (CHUNK_KINDS,),
     )
     for r in db.query(
@@ -241,15 +260,26 @@ def _write_progress(
     owned, owned_params = claim_guard(task_id)
     merge: LiteralString = "payload = payload || %(payload)s, " if payload else ""
     running: LiteralString = " AND status = 'running'" if running_only else ""
-    return db.execute_count(
-        # progress_at moves ONLY when the value differs. A handler that reports
-        # the same numbers again has not advanced, and stamping it would make a
-        # stalled handler indistinguishable from a working one - the same
-        # mistake as a timer-driven heartbeat, one column along.
+    # progress_at moves ONLY when the value differs. A handler that reports
+    # the same numbers again has not advanced, and stamping it would make a
+    # stalled handler indistinguishable from a working one - the same
+    # mistake as a timer-driven heartbeat, one column along.
+    statement: str = (
         f"UPDATE tasks SET {merge}progress = %(progress)s, last_heartbeat = now(), "
         f"    progress_at = CASE WHEN progress IS DISTINCT FROM %(progress)s "
         f"                       THEN now() ELSE progress_at END "
-        f"WHERE id = %(tid)s{running}{owned}",
+        f"WHERE id = %(tid)s{running}{owned}"
+    )
+    if payload:
+        # A stored place to resume from is a step; progress alone is not, a
+        # pull reports it every minute and the row keeps the latest.
+        statement = task_history.recorded(
+            statement + " RETURNING id, worker, attempts, progress->'label' AS label",
+            "checkpointed",
+            detail=("label",),
+        )
+    return db.execute_count(
+        statement,
         {
             "progress": db.jsonb(progress),
             "payload": db.jsonb(payload),
@@ -309,8 +339,11 @@ def park_waiting(task_id: int, total: int, label: str) -> None:
     parks: a worker that lost it would otherwise park the run that replaced it."""
     owned, owned_params = claim_guard(task_id)
     db.execute(
-        "UPDATE tasks SET status = 'waiting', progress = %(progress)s "
-        f"WHERE id = %(tid)s AND status = 'running'{owned}",
+        task_history.recorded(
+            "UPDATE tasks SET status = 'waiting', progress = %(progress)s "
+            f"WHERE id = %(tid)s AND status = 'running'{owned} RETURNING id, worker, attempts",
+            "waiting",
+        ),
         {
             "progress": db.jsonb({"done": 0, "total": total, "label": label}),
             "tid": task_id,

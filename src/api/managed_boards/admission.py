@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from api import clearance_check, db, events, prompt_screens, run_configs, task_jobs
+from api import clearance_check, db, events, prompt_screens, queue, run_configs, task_jobs
 from api.budget import entitlements
 from api.managed_boards.selection import (
     MANAGED_FILTER_EXECUTION_VERSION,
@@ -300,15 +300,9 @@ def admit(board_id: int, *, dedupe_key: str | None = None) -> ManagedBoardRunQue
             if plan.board.execution_mode == "managed_filter"
             else "run_managed_board"
         )
-        row = db.query_one_as(
-            _TaskId,
-            "INSERT INTO tasks (kind, payload, dedupe_key) VALUES (%s, %s, %s) "
-            "ON CONFLICT (dedupe_key) DO NOTHING RETURNING id",
-            (task_kind, db.jsonb(payload), dedupe_key),
-        )
-        if row is None:
+        task_id = queue.insert(task_kind, payload, dedupe_key)
+        if task_id is None:
             raise RunRefusal("ALREADY_SCHEDULED", "this board was already scheduled this cycle")
-        task_id = row.id
     events.publish_task(task_id)
     return ManagedBoardRunQueued(
         task_id=task_id, reserved_tokens=plan.reserved, candidate_count=len(plan.jobs)
