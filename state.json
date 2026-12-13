@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "5f99b951e7db605ac2016ed94a67be89d2c31823",
-      "branch": "merge-queue/batch-372",
-      "commits": {
-        "2420": "c9a5bedc0379b9a31f9795002649d39d0b72cb41"
-      },
-      "created_at": "2026-12-13T12:17:18+00:00",
-      "head": "c9a5bedc0379b9a31f9795002649d39d0b72cb41",
-      "id": 372,
-      "prs": [
-        2420
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "bcf35aa1486b24a1",
-  "dashboard_times_digest": "db8d2e3181fe40f1",
-  "dashboard_written_at": "2026-12-13T12:17:18+00:00",
-  "entries": {
-    "2420": {
-      "batch_limit": null,
-      "comment_id": 7672035549,
-      "enqueued_at": "2026-12-13T12:17:18+00:00",
-      "head": "18dbfebc397b308ef9df6540c18ca2cfea61e686",
-      "own_checks_superseded": true,
-      "pr": 2420,
-      "priority": 0,
-      "status_digest": "efd2ad014f6a18e2"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "c59e9270f64f4790",
+  "dashboard_times_digest": "35a35873a786f9e1",
+  "dashboard_written_at": "2026-12-13T12:19:24+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1107,6 +1081,17 @@
       "queued_at": "2026-12-13T12:12:08+00:00",
       "tested_since": "2026-12-13T12:12:08+00:00",
       "title": "Update non-major dependencies"
+    },
+    {
+      "at": "2026-12-13T12:19:24+00:00",
+      "author": "renovate-hetzner",
+      "batch": 372,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2420,
+      "queued_at": "2026-12-13T12:17:18+00:00",
+      "tested_since": "2026-12-13T12:17:18+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
@@ -1429,6 +1414,10 @@
     {
       "head": "8e8a19488e155270274ba5ee8de3886d4db32b0d",
       "pr": 2416
+    },
+    {
+      "head": "18dbfebc397b308ef9df6540c18ca2cfea61e686",
+      "pr": 2420
     }
   ],
   "next_batch": 373,
