@@ -23,7 +23,8 @@ from api import applications, db
 from api.board import criteria
 from api.board import eligibility as board_eligibility
 from api.board.eligibility import settings_params
-from api.queue import enqueue
+from api.queue import enqueue, raise_priority
+from api.task_priority import Priority
 from core import verdict_reads
 
 logger = logging.getLogger(__name__)
@@ -222,17 +223,33 @@ def computed_at(user_id: int) -> datetime.datetime | None:
 # A recompute for user u.id is waiting to be claimed. One waiting is enough:
 # it reads everything as of when it runs. A running one is not, because it may
 # have read the board before what prompted the request.
-RECOMPUTE_PENDING = """EXISTS (
-    SELECT 1 FROM tasks t WHERE t.kind = 'recompute_board' AND t.status = 'pending'
-      AND t.payload->>'user_id' = u.id::text)"""
+_PENDING_RECOMPUTES = """
+    SELECT t.id FROM tasks t WHERE t.kind = 'recompute_board' AND t.status = 'pending'
+      AND t.payload->>'user_id' = u.id::text"""
+RECOMPUTE_PENDING = f"EXISTS ({_PENDING_RECOMPUTES})"
 
 
-def request_refresh(user_id: int) -> None:
+def request_refresh(user_id: int, priority: Priority = Priority.INTERACTIVE) -> None:
     """Ask for a recompute soon: at most one task per person per minute,
     and none while one is already waiting, so a burst of preference edits is
-    one recompute, and the fleet's five second poll is the latency."""
+    one recompute, and the fleet's five second poll is the latency.
 
-    if db.query_one(f"SELECT 1 FROM users u WHERE u.id = %s AND {RECOMPUTE_PENDING}", (user_id,)):
+    By default the person just changed what their board is made of and is
+    waiting to see it, so a recompute already waiting, perhaps the
+    schedule's, is raised to that priority rather than left behind the
+    backlog it was queued into."""
+
+    waiting = db.query(
+        f"SELECT pending.id FROM users u, LATERAL ({_PENDING_RECOMPUTES}) pending WHERE u.id = %s",
+        (user_id,),
+    )
+    if waiting:
+        raise_priority([row["id"] for row in waiting], priority)
         return
     bucket = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M")
-    enqueue("recompute_board", {"user_id": user_id}, dedupe_key=f"board:{user_id}:{bucket}")
+    enqueue(
+        "recompute_board",
+        {"user_id": user_id},
+        dedupe_key=f"board:{user_id}:{bucket}",
+        priority=priority,
+    )

@@ -24,6 +24,7 @@ from api.queue import enqueue
 from api.routers.admin.shared import require_admin
 from api.task_admission import ACTIVE_STATUSES
 from api.task_admission import enqueue as admit
+from api.task_priority import Priority
 from core import recommendations, taste
 from core.tech_scope import ForYouScope
 
@@ -171,7 +172,12 @@ def _model(user_id: int, embedding_model: str) -> tuple[TasteModel | None, bool,
     today = datetime.datetime.now(datetime.UTC).date()
     if row is None or row["trained_at"].astimezone(datetime.UTC).date() < today:
         key = f"train-taste:{user_id}:{today.isoformat()}"
-        enqueue("train_taste", {"cycle": today.isoformat(), "user_id": user_id}, dedupe_key=key)
+        enqueue(
+            "train_taste",
+            {"cycle": today.isoformat(), "user_id": user_id},
+            dedupe_key=key,
+            priority=Priority.INTERACTIVE,
+        )
     # The person's latest fit, scheduled or asked for: running, or failed
     # after the model shown was fitted.
     fit = db.query_one(
@@ -214,6 +220,7 @@ def _ranking(user_id: int, model: TasteModel) -> bool:
         "rank_for_you",
         {"user_id": user_id, "model_id": model.id},
         dedupe_key=f"rank-for-you:{user_id}:model-{model.id}",
+        priority=Priority.INTERACTIVE,
     )
     return True
 
@@ -472,7 +479,9 @@ def rebuild_recommendations(user: AuthedUser = Depends(require_admin)) -> Rebuil
             409, "FOR_YOU_OFF", "For you ranks nothing until you choose a scope in your settings"
         )
     _embedding_model()
-    admission = admit("train_taste", {"user_id": user.id}, {"cycle": "rebuild"})
+    admission = admit(
+        "train_taste", {"user_id": user.id}, {"cycle": "rebuild"}, priority=Priority.INTERACTIVE
+    )
     if admission.conflict is not None:
         raise refuse(
             409,
