@@ -22,7 +22,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, BYTEA, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from api.orm.base import Base, _now
+from api.orm.base import Base, _now, owned_by
 
 
 class User(Base):
@@ -33,6 +33,7 @@ class User(Base):
     budget: the proxy's on every proxied request, otherwise as stored."""
 
     __tablename__ = "users"
+    __table_args__ = (owned_by("api.accounts"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     sub: Mapped[str] = mapped_column(Text, unique=True)
@@ -63,6 +64,7 @@ class UserIdentity(Base):
             name="user_identities_password_hash",
         ),
         Index("idx_user_identities_user", "user_id"),
+        owned_by("api.accounts"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -91,7 +93,10 @@ class UserSession(Base):
     revoked; neither deletes the row."""
 
     __tablename__ = "user_sessions"
-    __table_args__ = (Index("idx_user_sessions_user", "user_id"),)
+    __table_args__ = (
+        Index("idx_user_sessions_user", "user_id"),
+        owned_by("api.accounts.sessions"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(
@@ -112,7 +117,10 @@ class AccessToken(Base):
     sha256 of the token is kept; the token is shown once."""
 
     __tablename__ = "access_tokens"
-    __table_args__ = (Index("idx_access_tokens_user", "user_id", "id"),)
+    __table_args__ = (
+        Index("idx_access_tokens_user", "user_id", "id"),
+        owned_by("api.accounts.access_tokens"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(
@@ -131,6 +139,7 @@ class Invite(Base):
     shown once and mailed."""
 
     __tablename__ = "invites"
+    __table_args__ = (owned_by("api.accounts.invites"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     email: Mapped[str] = mapped_column(Text)
@@ -163,6 +172,7 @@ class AuthAttempt(Base):
         ),
         Index("idx_auth_attempts_email", "email", "created_at"),
         Index("idx_auth_attempts_address", "address", "created_at"),
+        owned_by("api.accounts.attempts"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -181,6 +191,7 @@ class AccountToken(Base):
     __table_args__ = (
         CheckConstraint("purpose IN ('verify', 'reset')", name="account_tokens_purpose"),
         Index("idx_account_tokens_identity", "identity_id"),
+        owned_by("api.accounts.mail_links"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -199,6 +210,7 @@ class AppConfig(Base):
     (docs/agents/config-registry.md) and read with its constant's read()."""
 
     __tablename__ = "app_config"
+    __table_args__ = (owned_by("api.config"),)
 
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     value: Mapped[Any] = mapped_column(JSONB)
@@ -209,7 +221,10 @@ class AppConfigChange(Base):
     made it, appended as it happens."""
 
     __tablename__ = "app_config_changes"
-    __table_args__ = (Index("idx_app_config_changes_key_id", "key", "id"),)
+    __table_args__ = (
+        Index("idx_app_config_changes_key_id", "key", "id"),
+        owned_by("api.config"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     key: Mapped[str] = mapped_column(Text)
@@ -242,6 +257,7 @@ class AccountDeletion(Base):
             "id",
             postgresql_where=text("finished_at IS NULL"),
         ),
+        owned_by("api.accounts.deletion"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -265,6 +281,7 @@ class GroupBudget(Base):
     """The weekly token budget and model allowlist for one identity group."""
 
     __tablename__ = "group_budgets"
+    __table_args__ = (owned_by("api.budget"),)
 
     group_name: Mapped[str] = mapped_column(Text, primary_key=True)
     weekly_token_budget: Mapped[int | None] = mapped_column(BigInteger)
@@ -278,6 +295,7 @@ class HostBudget(Base):
     from refusals. See api.hosts."""
 
     __tablename__ = "host_budget"
+    __table_args__ = (owned_by("api.hosts"),)
 
     host: Mapped[str] = mapped_column(Text, primary_key=True)
     egress_group: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -316,6 +334,7 @@ class UserSettings(Base):
         CheckConstraint(
             "for_you_scope IN ('software_data_ml')", name="ck_user_settings_for_you_scope"
         ),
+        owned_by("api.user_settings", private=True),
     )
 
     user_id: Mapped[int] = mapped_column(
@@ -472,6 +491,7 @@ class TaskEvent(Base):
     creation queues behind every open writer of it (core.migration_locks)."""
 
     __tablename__ = "task_events"
+    __table_args__ = (owned_by("api.task_history"),)
 
     task_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -497,6 +517,7 @@ class RunConfig(Base):
     """
 
     __tablename__ = "run_configs"
+    __table_args__ = (owned_by("api.run_configs"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     digest: Mapped[bytes] = mapped_column(BYTEA, unique=True)
@@ -514,7 +535,10 @@ class TaskModelOverride(Base):
     """
 
     __tablename__ = "task_model_overrides"
-    __table_args__ = (Index("idx_task_model_overrides_purpose", "purpose", "id"),)
+    __table_args__ = (
+        Index("idx_task_model_overrides_purpose", "purpose", "id"),
+        owned_by("api.task_config"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     purpose: Mapped[str] = mapped_column(Text)
@@ -609,6 +633,7 @@ class PayloadStoreRecord(Base):
     __table_args__ = (
         CheckConstraint("kind IN ('s3', 'filesystem')", name="payload_stores_kind"),
         CheckConstraint("(moved_to IS NULL) = (moved_at IS NULL)", name="payload_stores_moved"),
+        owned_by("core.payloads.stores"),
     )
 
     name: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -629,6 +654,7 @@ class PayloadCollectionMark(Base):
     deleting is refused."""
 
     __tablename__ = "payload_collection_marks"
+    __table_args__ = (owned_by("core.payloads.collection"),)
 
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     size: Mapped[int] = mapped_column(BigInteger)
@@ -653,6 +679,7 @@ class HealthAlert(Base):
             unique=True,
             postgresql_where=text("resolved_at IS NULL"),
         ),
+        owned_by("api.health.alerts"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -684,6 +711,7 @@ class Report(Base):
         CheckConstraint(
             "user_id IS NOT NULL OR managed_board_id IS NOT NULL", name="ck_reports_has_origin"
         ),
+        owned_by("api.reports"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)

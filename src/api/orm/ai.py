@@ -21,7 +21,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from api.orm.base import Base, _now
+from api.orm.base import Base, _now, owned_by
 
 
 class AiQuery(Base):
@@ -108,6 +108,7 @@ class AiQuery(Base):
             postgresql_using="gin",
             postgresql_ops={"reason": "gin_trgm_ops"},
         ),
+        owned_by("core.store"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -167,6 +168,7 @@ class LatestPostingCheck(Base):
     """
 
     __tablename__ = "latest_posting_checks"
+    __table_args__ = (owned_by("core.latest_posting_checks"),)
 
     job_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True
@@ -182,7 +184,10 @@ class LatestPostingCheckDirty(Base):
     a writer never waits on another; removed by the fold that took it in."""
 
     __tablename__ = "latest_posting_checks_dirty"
-    __table_args__ = (Index("idx_latest_posting_checks_dirty_url", "url"),)
+    __table_args__ = (
+        Index("idx_latest_posting_checks_dirty_url", "url"),
+        owned_by("core.latest_posting_checks"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     url: Mapped[str] = mapped_column(Text)
@@ -194,6 +199,7 @@ class AiInstructionText(Base):
     repeating them (core.query_instructions)."""
 
     __tablename__ = "ai_instruction_texts"
+    __table_args__ = (owned_by("core.query_instructions"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     sha256: Mapped[str] = mapped_column(Text, unique=True)
@@ -269,7 +275,10 @@ class BatchObject(Base):
     and version follow from it. Never updated or deleted."""
 
     __tablename__ = "batch_objects"
-    __table_args__ = (UniqueConstraint("bucket", "key"),)
+    __table_args__ = (
+        UniqueConstraint("bucket", "key"),
+        owned_by("api.ai.request_snapshots"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     bucket: Mapped[str] = mapped_column(Text)
@@ -285,6 +294,7 @@ class BatchRequest(Base):
     (api.ai.batch_results.snapshot_specs)."""
 
     __tablename__ = "batch_requests"
+    __table_args__ = (owned_by("api.ai.batch_results"),)
 
     task_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("tasks.id", ondelete="CASCADE"), primary_key=True
@@ -327,6 +337,7 @@ class BatchResultReceipt(Base):
             "AND (response_object IS NULL) = (response_object_size IS NULL)",
             name="ck_batch_result_receipts_response_whole",
         ),
+        owned_by("api.ai.batch_results"),
     )
 
     provider_batch_id: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -351,7 +362,10 @@ class AiBatchError(Base):
     that cannot take the schema. Stored whole and groomed later."""
 
     __tablename__ = "ai_batch_errors"
-    __table_args__ = (Index("idx_ai_batch_errors_batch", "provider_batch_id"),)
+    __table_args__ = (
+        Index("idx_ai_batch_errors_batch", "provider_batch_id"),
+        owned_by("core.store"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     provider_batch_id: Mapped[str] = mapped_column(Text)
@@ -434,6 +448,7 @@ class ModelCall(Base):
             "source IN ('call', 'verdict', 'receipt', 'batch', 'usage')",
             name="ck_model_calls_source",
         ),
+        owned_by("api.model_calls"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -504,6 +519,7 @@ class ModelPrice(Base):
         ),
         CheckConstraint("btrim(model) <> ''", name="ck_model_prices_model"),
         Index("idx_model_prices_model_effective", "model", "effective_from", "id"),
+        owned_by("core.pricing"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -534,6 +550,7 @@ class AnswerUsageHourly(Base):
     __table_args__ = (
         CheckConstraint("arm IN ('answer', 'fetch')", name="ck_answer_usage_hourly_arm"),
         Index("idx_answer_usage_hourly_hour", "hour"),
+        owned_by("api.ledger_rollup"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -568,7 +585,10 @@ class LedgerDirtyHour(Base):
     the rollup refresh deletes the rows it has recomputed."""
 
     __tablename__ = "ledger_dirty_hours"
-    __table_args__ = (Index("idx_ledger_dirty_hours_hour", "hour"),)
+    __table_args__ = (
+        Index("idx_ledger_dirty_hours_hour", "hour"),
+        owned_by("api.ledger_rollup"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     hour: Mapped[datetime.datetime]
@@ -579,7 +599,10 @@ class LedgerRollupState(Base):
     answer_usage_hourly (an hour with no rows has no groups)."""
 
     __tablename__ = "ledger_rollup_state"
-    __table_args__ = (CheckConstraint("id = 1", name="ck_ledger_rollup_state_single"),)
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_ledger_rollup_state_single"),
+        owned_by("api.ledger_rollup"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     computed_until: Mapped[datetime.datetime]

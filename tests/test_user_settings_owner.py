@@ -8,31 +8,9 @@ drifts from what the route serves fails here.
 
 from __future__ import annotations
 
-import pathlib
-import re
-
 from api import crypto, db, user_settings
 from api.board import eligibility
 from tests.factories.users import make_user
-
-_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
-_OWNER = _SRC / "api" / "user_settings.py"
-
-# Any statement that names the table: a read, a join, an insert, an update.
-_RAW = re.compile(r"\b(?:FROM|JOIN|INTO|UPDATE)\s+user_settings\b", re.IGNORECASE)
-
-
-def test_no_sql_against_user_settings_outside_the_owner():
-    copies = [
-        f"{path.relative_to(_SRC)}:{text.count(chr(10), 0, m.start()) + 1}"
-        for path in sorted(_SRC.rglob("*.py"))
-        if path != _OWNER
-        for text in [path.read_text()]
-        for m in _RAW.finditer(text)
-    ]
-    assert not copies, "Read and write user_settings through api.user_settings: " + ", ".join(
-        copies
-    )
 
 
 def test_a_person_without_a_row_reads_the_defaults():
