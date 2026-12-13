@@ -1,4 +1,5 @@
-"""Password hashing, and replacing a stored password.
+"""Password hashing, and every write to a password identity: a sign-in, a
+verified address, and replacing the stored password.
 
 Hashing is argon2id through argon2-cffi, at its RFC 9106 low-memory profile
 (64 MiB, 3 passes, 4 lanes), which is the library's default.
@@ -45,9 +46,30 @@ def verify(stored_hash: str | None, password: str) -> bool:
         return False
 
 
-def needs_rehash(stored_hash: str) -> bool:
-    """True once the library's parameters have moved past the stored hash's."""
-    return _hasher.check_needs_rehash(stored_hash)
+def record_sign_in(identity_id: int, stored_hash: str, password: str) -> None:
+    """A sign-in with `password`, already verified against `stored_hash`:
+    the identity was used now, and once the library's parameters have moved
+    past the stored hash's, `password` is stored hashed at the current ones."""
+    fresh = hash_password(password) if _hasher.check_needs_rehash(stored_hash) else None
+    db.execute(
+        "UPDATE user_identities SET password_hash = COALESCE(%s, password_hash), "
+        "last_used_at = now() WHERE id = %s",
+        (fresh, identity_id),
+    )
+
+
+def verify_address(identity_id: int) -> int:
+    """The address of this identity is known to reach its person: a mailed
+    link was followed, or there was nobody yet to protect it from. The first
+    time it was proved is kept. The person's id."""
+    row = db.query_one(
+        "UPDATE user_identities SET email_verified_at = COALESCE(email_verified_at, now()) "
+        "WHERE id = %s RETURNING user_id",
+        (identity_id,),
+    )
+    if row is None:
+        raise LookupError(f"no identity {identity_id}")
+    return row["user_id"]
 
 
 def replace(
