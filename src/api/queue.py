@@ -12,12 +12,15 @@ import datetime
 from collections.abc import Sequence
 from typing import Any, LiteralString
 
+from pydantic import BaseModel
+
 from api import db, events, pull_cadence, task_history, time_zone
 from api.config_keys.fetching import (
     DAILY_INGEST_HOUR,
     INGEST_GIVE_UP_AFTER_FAILURES,
     INGEST_RETRY_MAX_HOURS,
 )
+from api.connections import Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.task_priority import Priority
 from core import payload_versions
 
@@ -158,7 +161,7 @@ def cancel(
     `user_id` matches the person a task's payload names, as every task run
     for one person carries it."""
     clauses: list[LiteralString] = ["status = ANY(%(cancellable)s)"]
-    params: dict[str, Any] = {"cancellable": list(cancellable)}
+    params: dict[str, Any] = {"cancellable": list(cancellable), "reason": reason}
     if ids is not None:
         clauses.append("id = ANY(%(id)s)")
         params["id"] = list(ids)
@@ -177,13 +180,46 @@ def cancel(
     if except_kind is not None:
         clauses.append("kind <> %(except_kind)s")
         params["except_kind"] = except_kind
-    params["reason"] = reason
+    return _cancel(" AND ".join(clauses), "%(reason)s", params)
+
+
+# Every task below %(root)s, at any depth, by parent_id: a parent's chunks,
+# and theirs. Each step down probes idx_tasks_parent. A child is always
+# enqueued after its parent, so the walk cannot cycle.
+_DESCENDANTS: LiteralString = """
+    WITH RECURSIVE tree AS (
+        SELECT id, status FROM tasks WHERE parent_id = %(root)s
+        UNION ALL
+        SELECT t.id, t.status FROM tasks t JOIN tree ON t.parent_id = tree.id)
+"""
+
+
+def cancel_tree(task_id: int, cancellable: Sequence[str], reason: str) -> list[int] | None:
+    """Cancels a task and every task below it (`_DESCENDANTS`) that is in a
+    `cancellable` status, in one statement, so no part of the tree is
+    cancelled without the rest; a task already ended keeps its ending. The
+    task itself records `reason`, each task below it that it was cancelled
+    with this one. Returns the ids cancelled, or None when there is no such
+    task. A chunk its parent enqueues after this commits is swept by the
+    worker's reconciler (tasks.runtime.reconcile_chunks)."""
+    if db.query_one("SELECT 1 FROM tasks WHERE id = %s", (task_id,)) is None:
+        return None
+    return _cancel(
+        f"status = ANY(%(cancellable)s) AND (id = %(root)s OR id IN ({_DESCENDANTS} "
+        "SELECT id FROM tree))",
+        "CASE WHEN id = %(root)s THEN %(reason)s ELSE 'cancelled with task ' || %(root)s END",
+        {"cancellable": list(cancellable), "root": task_id, "reason": reason},
+    )
+
+
+def _cancel(where: LiteralString, error: LiteralString, params: dict[str, Any]) -> list[int]:
+    """Cancels the tasks `where` selects, each with the error `error`
+    computes, recording the step on each, and announces them."""
     rows = db.query(
         task_history.recorded(
             f"""
-            UPDATE tasks SET status = 'cancelled', error = %(reason)s,
-                             finished_at = now()
-            WHERE {" AND ".join(clauses)}
+            UPDATE tasks SET status = 'cancelled', error = {error}, finished_at = now()
+            WHERE {where}
             RETURNING id, worker, attempts, error
             """,
             "cancelled",
@@ -195,6 +231,91 @@ def cancel(
     for task_id in cancelled:
         events.publish_task(task_id)
     return cancelled
+
+
+# How a tree reads as one status: as live as its liveliest task and, once
+# every task has ended, a failure over a cancellation over done. A tree with
+# one chunk still running is running, whatever the rest did.
+TREE_PRECEDENCE: tuple[str, ...] = (
+    "running",
+    "awaiting_batch",
+    "waiting",
+    "pending",
+    "failed",
+    "cancelled",
+    "done",
+)
+
+
+class TaskChild(BaseModel):
+    """A task directly below another, with its latest step from its history
+    (api.task_history): what it last did, and when."""
+
+    id: int
+    kind: str
+    status: str
+    attempts: int
+    worker: str | None
+    progress: dict[str, Any] | None
+    error: str | None
+    created_at: datetime.datetime
+    finished_at: datetime.datetime | None
+    last_step: task_history.TaskEvent | None
+
+
+class TaskChildren(BaseModel):
+    """A connection (api.connections) of the tasks directly below a task,
+    oldest first, and the status of everything below it at any depth:
+    `statuses` counts each status, most live first (TREE_PRECEDENCE), and
+    `status` is the first of them, None when nothing is below it."""
+
+    nodes: list[TaskChild]
+    page_info: PageInfo
+    total_count: int
+    statuses: dict[str, int]
+    status: str | None
+
+
+_BY_ID = Keyset(sort="id", sort_type="bigint", tie="id", tie_type="bigint", descending=False)
+
+
+def children(task_id: int, first: int, after: str | None) -> TaskChildren | None:
+    """The first `first` tasks directly below `task_id` after the cursor
+    `after`, and the status of its whole tree; None when there is no such
+    task."""
+    if db.query_one("SELECT 1 FROM tasks WHERE id = %s", (task_id,)) is None:
+        return None
+    query = {"children_of": task_id}
+    position = decode_cursor(after, query) if after else None
+    args: dict[str, Any] = {"root": task_id, "limit": first + 1}
+    rows = db.query(
+        f"""
+        SELECT id, kind, status, attempts, worker, progress, error, created_at, finished_at
+        FROM tasks WHERE parent_id = %(root)s AND {_BY_ID.after(position, args)}
+        ORDER BY {_BY_ID.order_by()} LIMIT %(limit)s
+        """,
+        args,
+    )
+    steps = task_history.latest([r["id"] for r in rows[:first]])
+    found = [TaskChild(**r, last_step=steps.get(r["id"])) for r in rows]
+    nodes, page_info = page_of(found, first, query, lambda c: position_of(c.id, c.id))
+    total = db.query_one("SELECT count(*) AS c FROM tasks WHERE parent_id = %s", (task_id,))
+    counted = {
+        r["status"]: r["count"]
+        for r in db.query(
+            f"{_DESCENDANTS} SELECT status, count(*) AS count FROM tree GROUP BY status",
+            {"root": task_id},
+        )
+    }
+    # Most live first, as the tree's status is read.
+    statuses = {s: counted[s] for s in TREE_PRECEDENCE if s in counted}
+    return TaskChildren(
+        nodes=nodes,
+        page_info=page_info,
+        total_count=total["c"] if total else 0,
+        statuses=statuses,
+        status=next(iter(statuses), None),
+    )
 
 
 # What a pull of a source that is off fails with. The task never asked the

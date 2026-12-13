@@ -2509,6 +2509,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/tasks/{task_id}/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Task Children
+         * @description The tasks directly below this one, oldest first, each with its latest
+         *     step, and the status of everything below it (api.queue.children).
+         */
+        get: operations["task_children_v1_admin_tasks__task_id__children_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tasks/{task_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Task
+         * @description Queue a failed or cancelled task again, as a new task with the same
+         *     kind and payload (api.task_admission.retry). 409 says why it was
+         *     refused, with `task_id` naming the task that already holds the work
+         *     when that is why.
+         */
+        post: operations["retry_task_v1_admin_tasks__task_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tasks/{task_id}/cancel-tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Task Tree
+         * @description Cancel a task and every live task below it, at any depth, at once
+         *     (api.queue.cancel_tree). A task already ended keeps its ending.
+         */
+        post: operations["cancel_task_tree_v1_admin_tasks__task_id__cancel_tree_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/tasks/cancel": {
         parameters: {
             query?: never;
@@ -12474,7 +12539,9 @@ export interface components {
          *
          *     `cancellable` is not a column: it is whether the row's status is one a
          *     cancel would reach, resolved on read so the page does not carry a second
-         *     copy of that list.
+         *     copy of that list. `retryable` is the same for a retry: an ended task
+         *     that is not below a parent. A retry can still be refused for what the
+         *     task holds (api.task_admission.retry), and says why.
          */
         QueuedTask: {
             /** Id */
@@ -12510,6 +12577,8 @@ export interface components {
             finished_at: string | null;
             /** Cancellable */
             cancellable: boolean;
+            /** Retryable */
+            retryable: boolean;
         };
         /**
          * Rate
@@ -14861,6 +14930,57 @@ export interface components {
             /** Chunk Count */
             chunk_count: number;
         };
+        /**
+         * TaskChild
+         * @description A task directly below another, with its latest step from its history
+         *     (api.task_history): what it last did, and when.
+         */
+        TaskChild: {
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Attempts */
+            attempts: number;
+            /** Worker */
+            worker: string | null;
+            /** Progress */
+            progress: {
+                [key: string]: unknown;
+            } | null;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            last_step: components["schemas"]["TaskEvent"] | null;
+        };
+        /**
+         * TaskChildren
+         * @description A connection (api.connections) of the tasks directly below a task,
+         *     oldest first, and the status of everything below it at any depth:
+         *     `statuses` counts each status, most live first (TREE_PRECEDENCE), and
+         *     `status` is the first of them, None when nothing is below it.
+         */
+        TaskChildren: {
+            /** Nodes */
+            nodes: components["schemas"]["TaskChild"][];
+            page_info: components["schemas"]["PageInfo"];
+            /** Total Count */
+            total_count: number;
+            /** Statuses */
+            statuses: {
+                [key: string]: number;
+            };
+            /** Status */
+            status: string | null;
+        };
         /** TaskEvent */
         TaskEvent: {
             /** Id */
@@ -14881,7 +15001,7 @@ export interface components {
             } | null;
         };
         /** @enum {string} */
-        TaskEventKind: "enqueued" | "prioritised" | "claimed" | "deferred" | "checkpointed" | "parked" | "resumed" | "waiting" | "requeued" | "draining" | "released" | "reaped" | "recovered" | "done" | "failed" | "cancelled";
+        TaskEventKind: "enqueued" | "prioritised" | "claimed" | "deferred" | "checkpointed" | "parked" | "resumed" | "waiting" | "requeued" | "draining" | "released" | "reaped" | "recovered" | "done" | "failed" | "cancelled" | "retried";
         /**
          * TaskHistory
          * @description A connection (api.connections) of one task's events, oldest first.
@@ -15025,6 +15145,16 @@ export interface components {
             filterable: string[];
             /** Statuses */
             statuses: string[];
+        };
+        /**
+         * TaskRetried
+         * @description The new task that does the retried task's work again.
+         */
+        TaskRetried: {
+            /** Task Id */
+            task_id: number;
+            /** Retry Of */
+            retry_of: number;
         };
         /**
          * TaskState
@@ -15358,6 +15488,15 @@ export interface components {
             job_id: number;
             /** Url */
             url: string;
+        };
+        /**
+         * TreeCancelled
+         * @description Every task the cancel reached: the task itself when it was still
+         *     live, and each live task below it.
+         */
+        TreeCancelled: {
+            /** Cancelled */
+            cancelled: number[];
         };
         /**
          * Tunable
@@ -28902,6 +29041,255 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskHistory"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_children_v1_admin_tasks__task_id__children_get: {
+        parameters: {
+            query: {
+                first: number;
+                after?: string | null;
+            };
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskChildren"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_task_v1_admin_tasks__task_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRetried"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_task_tree_v1_admin_tasks__task_id__cancel_tree_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeCancelled"];
                 };
             };
             /** @description Bad Request */
