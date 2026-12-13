@@ -21,7 +21,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, BYTEA, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from api.orm.base import Base, _now
+from api.orm.base import Base, _now, owned_by
 
 
 class EmailMessage(Base):
@@ -52,6 +52,7 @@ class EmailMessage(Base):
             postgresql_include=["current_event_id", "sent_at", "from_email", "subject"],
             postgresql_where=text("current_match_id IS NOT NULL"),
         ),
+        owned_by("api.mail"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -111,6 +112,7 @@ class GmailScanCursor(Base):
     """The next full-mailbox page to finish for one person."""
 
     __tablename__ = "gmail_scan_cursors"
+    __table_args__ = (owned_by("tasks.mail.sync"),)
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -127,7 +129,10 @@ class EmailEvent(Base):
     one in force."""
 
     __tablename__ = "email_events"
-    __table_args__ = (Index("idx_email_events_latest", "message_id", "kind", text("id DESC")),)
+    __table_args__ = (
+        Index("idx_email_events_latest", "message_id", "kind", text("id DESC")),
+        owned_by("api.mail.events"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     message_id: Mapped[int] = mapped_column(
@@ -165,6 +170,7 @@ class Application(Base):
             postgresql_where=text("job_id IS NOT NULL"),
         ),
         Index("idx_applications_company", "user_id", text("lower(company_name)")),
+        owned_by("api.applications"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -195,6 +201,7 @@ class ApplicationMatch(Base):
     __table_args__ = (
         Index("idx_application_matches_latest", "message_id", text("id DESC")),
         Index("idx_application_matches_app", "application_id"),
+        owned_by("api.mail.match"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -231,6 +238,7 @@ class UserOAuthToken(Base):
     """
 
     __tablename__ = "user_oauth_tokens"
+    __table_args__ = (owned_by("api.oauth.grants"),)
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -266,6 +274,7 @@ class ImapMailbox(Base):
         # third value.
         CheckConstraint("security IN ('tls', 'starttls')", name="ck_imap_mailboxes_security"),
         CheckConstraint("port BETWEEN 1 AND 65535", name="ck_imap_mailboxes_port"),
+        owned_by("api.mail.imap_accounts"),
     )
 
     user_id: Mapped[int] = mapped_column(
@@ -311,6 +320,7 @@ class ImapFolderCursor(Base):
             ondelete="CASCADE",
             name="imap_folder_cursors_user_id_fkey",
         ),
+        owned_by("api.mail.imap_accounts"),
     )
 
     user_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -350,6 +360,7 @@ class EventAnswer(Base):
             "answer IN ('accepted', 'dismissed', 'done', 'reopened')",
             name="ck_event_answers_answer",
         ),
+        owned_by("api.mail.pipeline.actions"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)

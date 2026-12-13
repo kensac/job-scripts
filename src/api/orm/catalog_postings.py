@@ -18,7 +18,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from api.orm.base import Base, _now
+from api.orm.base import Base, _now, owned_by
 
 
 class Job(Base):
@@ -72,6 +72,7 @@ class Job(Base):
         # 2026-11-01). The ascending sort, NULLS LAST then id DESC, cannot
         # read it in either direction.
         Index("idx_jobs_date_posted", text("date_posted DESC NULLS LAST"), text("id DESC")),
+        owned_by("core.catalog"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -121,6 +122,7 @@ class PostingUpload(Base):
             "status IN ('pending', 'done', 'failed')", name="ck_posting_uploads_status"
         ),
         Index("idx_posting_uploads_uploaded_by", "uploaded_by"),
+        owned_by("core.catalog"),
     )
 
     job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("jobs.id"), primary_key=True)
@@ -137,6 +139,7 @@ class PageTextRejection(Base):
     fetch itself stays, as the record of what the page said."""
 
     __tablename__ = "page_text_rejections"
+    __table_args__ = (owned_by("core.page_fetches"),)
 
     fetch_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("page_fetches.id", ondelete="CASCADE"), primary_key=True
@@ -202,6 +205,7 @@ class PageFetch(Base):
             "content_sha256",
             postgresql_where=text("content_sha256 IS NOT NULL"),
         ),
+        owned_by("core.page_fetches"),
     )
 
     id: Mapped[int] = mapped_column(
@@ -231,6 +235,7 @@ class UrlRedirect(Base):
     later pull."""
 
     __tablename__ = "url_redirects"
+    __table_args__ = (owned_by("core.fetching.redirects"),)
 
     url: Mapped[str] = mapped_column(Text, primary_key=True)
     target: Mapped[str] = mapped_column(Text)

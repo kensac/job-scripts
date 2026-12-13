@@ -38,10 +38,9 @@ owners are `core.catalog.jobs` for ingest, corrections and uploads, and
 across these modules and preserve each operation's transaction boundary.
 `jobs.active` is frozen and written by nothing; availability is
 `jobs.available`, stored by `core.catalog.observations`.
-`tests/test_catalog_one_writer.py` fails on an `INSERT`, `UPDATE`, `DELETE` or
-`MERGE` of `jobs` anywhere else under `src`; its allow-list holds only
-dev-only seed writes and fails once a listed file stops writing. The two
-catalog owner modules must each still contain a job write.
+`core.catalog` is the declared owner of `jobs`, so `tests/test_table_owners.py`
+fails on a write of it anywhere else (layers.md, "Every table has one
+owner").
 
 ## Naming and deprecations
 
