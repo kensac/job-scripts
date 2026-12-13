@@ -2,42 +2,40 @@
   "batches": [
     {
       "base": "0dad33870d1f8476ecaa169f5a7d723294f21ff4",
-      "branch": "merge-queue/batch-388",
+      "branch": "merge-queue/batch-389",
       "commits": {
-        "2444": "867840553f94ed34cabdc7c31e542735ee0ba797",
-        "2450": "16f307f7812d410a62cf393e15de660f39acc31f",
-        "2453": "63b3a87653f6d4d5393933441674833f01fc02be",
-        "2454": "b016cce175f8319afa05ff85507101782a9227fc",
-        "2456": "7c44c1f0690d41122152b91a53b073cdc8244500",
-        "2457": "9acd140eb17529f2418370df0aae4f8d196a4fa4"
+        "2438": "5b2d295e3dc0857732dec10f3fc03539132322f7",
+        "2450": "5c8ec8d5c770fae13a14dfc04c282115d0bb4b8a",
+        "2453": "da4082fad78c9ea9017609fdab5b6c1c75734255",
+        "2454": "dc06ca7ef660bab595de1c01f549378751ecd617",
+        "2457": "315d2e5686e6d3eef9fb210ab56d06d68cc16007"
       },
-      "created_at": "2026-12-13T19:43:18+00:00",
-      "head": "867840553f94ed34cabdc7c31e542735ee0ba797",
-      "id": 388,
+      "created_at": "2026-12-13T19:47:05+00:00",
+      "head": "5b2d295e3dc0857732dec10f3fc03539132322f7",
+      "id": 389,
       "prs": [
         2453,
         2454,
         2450,
-        2456,
         2457,
-        2444
+        2438
       ],
       "why": "the first 6 ready entries: #2453 is retested in batches of at most 6 after its batch failed"
     }
   ],
-  "dashboard_digest": "13e4de4576757b27",
-  "dashboard_times_digest": "80585b1bdba355a6",
-  "dashboard_written_at": "2026-12-13T19:43:18+00:00",
+  "dashboard_digest": "91ab7448c9a29a57",
+  "dashboard_times_digest": "52e972e64d403d3f",
+  "dashboard_written_at": "2026-12-13T19:47:05+00:00",
   "entries": {
-    "2444": {
+    "2438": {
       "batch_limit": null,
-      "comment_id": 7678374450,
-      "enqueued_at": "2026-12-13T19:40:04+00:00",
-      "head": "119800070798249b720a7f6dbacee8b1022790ae",
+      "comment_id": 7678458261,
+      "enqueued_at": "2026-12-13T19:47:05+00:00",
+      "head": "351c4d53ac0456477baa0677d847cc2488439348",
       "own_checks_superseded": true,
-      "pr": 2444,
+      "pr": 2438,
       "priority": 0,
-      "status_digest": "e3234ec1554139c8"
+      "status_digest": "bc660f73a992f6c4"
     },
     "2450": {
       "batch_limit": 6,
@@ -47,7 +45,7 @@
       "own_checks_superseded": true,
       "pr": 2450,
       "priority": 0,
-      "status_digest": "e3234ec1554139c8"
+      "status_digest": "bc660f73a992f6c4"
     },
     "2453": {
       "batch_limit": 6,
@@ -57,7 +55,7 @@
       "own_checks_superseded": true,
       "pr": 2453,
       "priority": 0,
-      "status_digest": "e3234ec1554139c8"
+      "status_digest": "bc660f73a992f6c4"
     },
     "2454": {
       "batch_limit": 6,
@@ -67,17 +65,7 @@
       "own_checks_superseded": true,
       "pr": 2454,
       "priority": 0,
-      "status_digest": "e3234ec1554139c8"
-    },
-    "2456": {
-      "batch_limit": 6,
-      "comment_id": 7678544990,
-      "enqueued_at": "2026-12-13T19:34:28+00:00",
-      "head": "86805c481fca20aeae53a09c7ae6d2bfac701e70",
-      "own_checks_superseded": true,
-      "pr": 2456,
-      "priority": 0,
-      "status_digest": "e3234ec1554139c8"
+      "status_digest": "bc660f73a992f6c4"
     },
     "2457": {
       "batch_limit": 6,
@@ -87,14 +75,23 @@
       "own_checks_superseded": true,
       "pr": 2457,
       "priority": 0,
-      "status_digest": "e3234ec1554139c8"
+      "status_digest": "bc660f73a992f6c4"
     },
-    "2460": {
+    "2458": {
       "batch_limit": null,
-      "comment_id": 7678819303,
-      "enqueued_at": "2026-12-13T19:40:04+00:00",
-      "head": "ee24927802b16cda15403f9beb0ec486e61b462a",
-      "pr": 2460,
+      "comment_id": 7678545263,
+      "enqueued_at": "2026-12-13T19:47:05+00:00",
+      "head": "441ffa367762111885efe383ed8f935a8b869392",
+      "pr": 2458,
+      "priority": 0,
+      "status_digest": "6d185542298715d0"
+    },
+    "2468": {
+      "batch_limit": null,
+      "comment_id": 7679156834,
+      "enqueued_at": "2026-12-13T19:47:05+00:00",
+      "head": "4976df9c0c5b81d9bcc0c58067663ac9d83558c9",
+      "pr": 2468,
       "priority": 0,
       "status_digest": "bb62559f41f00ebe"
     }
@@ -1513,6 +1510,33 @@
       "queued_at": "2026-12-13T19:19:13+00:00",
       "tested_since": "2026-12-13T19:40:56+00:00",
       "title": "Close fourteen packages to everything but their public modules"
+    },
+    {
+      "at": "2026-12-13T19:47:05+00:00",
+      "author": "kensac",
+      "kind": "withdrawn",
+      "pr": 2444,
+      "queued_at": "2026-12-13T19:40:04+00:00",
+      "reason": "new commits were pushed after it was queued; label it again to requeue",
+      "title": "Record each table's owner on its model, and hold every write to it"
+    },
+    {
+      "at": "2026-12-13T19:47:05+00:00",
+      "author": "kensac",
+      "kind": "withdrawn",
+      "pr": 2456,
+      "queued_at": "2026-12-13T19:34:28+00:00",
+      "reason": "the queue label was removed",
+      "title": "One owner each for the small tables: config, model prices, group budgets, task model overrides, reports, health alerts"
+    },
+    {
+      "at": "2026-12-13T19:47:05+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2460,
+      "queued_at": "2026-12-13T19:40:04+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Retry an ended task and cancel a task with everything below it on the admin queue"
     }
   ],
   "landed": [
@@ -1917,6 +1941,6 @@
       "pr": 2440
     }
   ],
-  "next_batch": 389,
+  "next_batch": 390,
   "version": 1
 }
