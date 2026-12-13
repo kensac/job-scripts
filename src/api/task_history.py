@@ -28,6 +28,9 @@ The events, with what `detail` carries:
   worker it was taken from.
 - `recovered`: payload recovery put a failed task back.
 - `done`, `failed`, `cancelled`: `error` when the row has one.
+
+A step that writes the task row is recorded by wrapping that write in
+`recorded`. A step that does not (a signal, say) calls `record`.
 """
 
 from __future__ import annotations
@@ -97,6 +100,26 @@ def recorded(statement: str, event: str, *, detail: str = "NULL", worker: str = 
             INSERT INTO task_events (task_id, event, worker, attempt, detail)
             SELECT id, '{event}', {worker}, attempts, {detail} FROM changed)
         SELECT * FROM changed"""
+
+
+def record(
+    task_id: int, event: str, *, worker: str | None = None, detail: dict[str, Any] | None = None
+) -> None:
+    """Append `event` to a task's history for a step that does not write the
+    task row itself (a signal sent to the task, or consumed by it). Runs on
+    the caller's transaction when there is one, so the step and the write it
+    describes commit together; `attempt` is the task's attempts now.
+
+    A step that does write the row goes through `recorded` instead, so the
+    row and its history cannot disagree. A new event is added to `EVENTS`
+    and described in this module's docstring."""
+    if event not in EVENTS:
+        raise ValueError(f"unknown task event {event!r}")
+    db.execute(
+        "INSERT INTO task_events (task_id, event, worker, attempt, detail) "
+        "SELECT id, %s, %s, attempts, %s FROM tasks WHERE id = %s",
+        (event, worker, db.jsonb(detail) if detail is not None else None, task_id),
+    )
 
 
 class TaskEvent(BaseModel):

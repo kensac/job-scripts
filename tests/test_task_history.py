@@ -9,7 +9,7 @@ import datetime
 import psycopg
 import pytest
 
-from api import db, queue, worker
+from api import db, queue, task_history, worker
 from api.config_keys.fleet import TASK_MAX_ATTEMPTS
 from tasks import runtime as tasks_runtime
 from tasks.runtime import Deferred
@@ -205,6 +205,20 @@ def test_a_parent_records_its_wait_and_how_its_chunks_ended():
     history = _history(parent)
     assert [e["event"] for e in history] == ["enqueued", "claimed", "waiting", "failed"]
     assert history[-1]["detail"] == {"error": "1 chunk(s) failed"}
+
+
+def test_a_step_that_writes_no_task_row_is_recorded_beside_it():
+    task_id = queue.enqueue("run_filter", {})
+    worker._claim_task()
+    task_history.record(task_id, "checkpointed", worker="w1", detail={"label": "by hand"})
+    assert _history(task_id)[-1] == {
+        "event": "checkpointed",
+        "worker": "w1",
+        "attempt": 1,
+        "detail": {"label": "by hand"},
+    }
+    with pytest.raises(ValueError):
+        task_history.record(task_id, "no-such-step")
 
 
 def test_the_admin_reads_a_tasks_history_as_a_connection(client, admin_headers):
