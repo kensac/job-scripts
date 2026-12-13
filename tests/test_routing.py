@@ -30,10 +30,10 @@ from core.shapes import (
     SHAPES,
 )
 from core.store import add_ai_result, decided_custom_urls
-from tasks import verify
 from tasks.derivations import compensation as comp
 from tasks.filtering import execution as filter_execution
 from tasks.runtime import run_batched
+from tasks.verification import near_copies, new_postings, questions, reverification, selection
 from tests.factories.jobs import make_ready_job
 
 MON_PEAK = datetime.datetime(2026, 9, 7, 3, tzinfo=datetime.UTC)
@@ -204,14 +204,14 @@ class TestNoSilentSubstitution:
         decision someone should have to make deliberately."""
         for shape in (
             comp.COMP_TASK,
-            verify.VERIFY_TASK,
+            shapes.VERIFY_TASK,
             shapes.BACKFILL_TASK,
             shapes.ONGOING_TASK,
         ):
             assert len(shape.candidates) == 1, shape.candidates
 
     def test_wired_extraction_defaults_use_the_requested_model(self):
-        for shape in (comp.COMP_TASK, verify.VERIFY_TASK, shapes.LOCATIONS_TASK):
+        for shape in (comp.COMP_TASK, shapes.VERIFY_TASK, shapes.LOCATIONS_TASK):
             choice = resolve(shape)
             assert choice.model == "gpt-6-luna"
             assert choice.params["reasoning_effort"] == "low"
@@ -271,12 +271,15 @@ class TestCustomVerdictCostCliff:
         assert 'snapshot.prompt_hash,\n            answering_models("custom", cfg.model)' in source
 
 
+_VERIFICATION_MODULES = (near_copies, new_postings, questions, reverification, selection)
+
+
 def test_no_call_site_still_hardcodes_a_batched_model():
     """The thing this PR is for: a model string at a call site is a choice
     nobody can review, price or capability-check."""
     import inspect
 
-    for module in (comp, verify):
+    for module in (comp, *_VERIFICATION_MODULES):
         source = inspect.getsource(module)
         assert "DEFAULT_OPENAI_MODEL" not in source, module.__name__
 

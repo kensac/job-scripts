@@ -23,8 +23,9 @@ from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED
 from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
-from tasks import content, ingest, verify
+from tasks import content, ingest
 from tasks.filtering import execution as filter_execution
+from tasks.verification import reverification
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.config_support import write_config
@@ -263,7 +264,7 @@ async def test_reverify_does_not_fetch_a_given_up_posting(monkeypatch):
         {"url": "https://b.test/rv-new", "company": "C", "title": "T"},
     ]
 
-    await verify._reverify_jobs(make_task("reverify_chunk", status="running"), rows)
+    await reverification._reverify_jobs(make_task("reverify_chunk", status="running"), rows)
 
     assert fetched == ["https://b.test/rv-new"]
 

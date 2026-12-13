@@ -16,7 +16,6 @@ import pytest
 from api import db
 from api.ai import verdicts
 from core.answers import joint_question_key
-from tasks import verify
 from tasks.runtime import batching
 from tasks.verification import new_postings
 from tests.config_support import write_config
@@ -65,7 +64,7 @@ async def _posted(submitted, n: int, name: str):
         for i in range(n)
     ]
     sweep = make_task("verify_new", {}, status="running")
-    await verify.handle_verify_new(sweep, {})
+    await new_postings.handle_verify_new(sweep, {})
     specs = {spec.custom_id: spec for spec in submitted}
     assert set(specs) == set(urls)
     return board, urls, specs, submitted[0].context["model"]
@@ -141,7 +140,7 @@ async def test_a_chunk_writes_what_each_result_would(submitted, monkeypatch, mod
         monkeypatch.setattr(verdicts, "record_ai_verdict", per_result)
 
     before = db.query_one("SELECT COALESCE(max(id), 0) AS id FROM ai_queries")["id"]
-    await verify.handle_verify_new(task, {})
+    await new_postings.handle_verify_new(task, {})
 
     rows = db.query(
         "SELECT url, check_type, status, filter_name, total_tokens FROM ledger_rows "
@@ -200,7 +199,7 @@ async def _round_trips(submitted, monkeypatch, submitting, n: int) -> int:
     _collecting(monkeypatch, results, model)
     with counting(monkeypatch) as counter:
         before = counter.round_trips
-        await verify.handle_verify_new(task, {})
+        await new_postings.handle_verify_new(task, {})
         return counter.round_trips - before
 
 

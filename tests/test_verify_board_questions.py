@@ -22,8 +22,7 @@ from core.answers import (
     joint_verification,
 )
 from core.store import decided_custom_urls
-from tasks import verify
-from tasks.verification import new_postings
+from tasks.verification import new_postings, questions
 from tests.config_support import write_config
 from tests.factories.answers import answer_pointers
 from tests.factories.batches import make_batch_result
@@ -40,7 +39,7 @@ pytestmark = pytest.mark.usefixtures("openai_key")
 
 async def _sweep() -> None:
     task_id = make_task("verify_new", {}, status="running")
-    await verify.handle_verify_new(task_id, {})
+    await new_postings.handle_verify_new(task_id, {})
 
 
 @pytest.mark.asyncio
@@ -70,7 +69,7 @@ async def test_a_posting_no_board_admits_keeps_the_plain_request(submitted):
 
     [spec] = submitted
     content = store.get_content(url)
-    plain = verify._verification_spec(url, content)
+    plain = questions._verification_spec(url, content)
     assert (spec.instructions, spec.input, spec.schema) == (
         plain.instructions,
         plain.input,
@@ -139,7 +138,7 @@ async def _collect(monkeypatch, spec, *, model: str):
         return [result], SimpleNamespace(model=model)
 
     monkeypatch.setattr(new_postings, "run_batched", collect)
-    await verify.handle_verify_new(task, {})
+    await new_postings.handle_verify_new(task, {})
 
 
 @pytest.mark.asyncio
