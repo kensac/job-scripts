@@ -1,7 +1,9 @@
-"""The jobs table has one catalog owner across its job and observation modules.
+"""The catalog's own writes of jobs and posting uploads, and the frozen column.
 
-Writes were spread over nine files, each with its own statement and none
-bound by the lock order multi-row writers keep (core.catalog._LOCK_ORDER).
+core.catalog owns jobs (tests/test_table_owners.py holds every table to its
+owner). Writes were once spread over nine files, each with its own statement
+and none bound by the lock order multi-row writers keep
+(core.catalog._LOCK_ORDER).
 """
 
 from __future__ import annotations
@@ -16,48 +18,6 @@ from tests.factories.jobs import make_job
 from tests.factories.users import make_user
 
 _SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
-_OWNERS = {
-    _SRC / "core" / "catalog" / "jobs.py",
-    _SRC / "core" / "catalog" / "observations.py",
-}
-
-_RAW = re.compile(
-    r"\b(?:INSERT\s+INTO|DELETE\s+FROM|UPDATE|MERGE\s+INTO)\s+(?:public\.)?jobs\b",
-    re.IGNORECASE,
-)
-
-# Each entry leaves when its write moves; test_allowed_writers_still_write
-# fails once a file here no longer writes, so the list cannot go stale.
-_ALLOWED = {
-    # Seeds a disposable database only (make dev-api refuses any other).
-    "api/devseed.py": "dev seed of postings in a disposable database",
-}
-
-
-def _writers() -> dict[str, list[int]]:
-    found: dict[str, list[int]] = {}
-    for path in sorted(_SRC.rglob("*.py")):
-        if path in _OWNERS:
-            continue
-        text = path.read_text()
-        for m in _RAW.finditer(text):
-            found.setdefault(str(path.relative_to(_SRC)), []).append(
-                text.count("\n", 0, m.start()) + 1
-            )
-    return found
-
-
-def test_no_jobs_write_outside_the_catalog():
-    copies = [f"{p}:{n}" for p, lines in _writers().items() if p not in _ALLOWED for n in lines]
-    assert not copies, "Write jobs through core.catalog: " + ", ".join(copies)
-
-
-def test_allowed_writers_still_write():
-    assert not set(_ALLOWED) - set(_writers()), "Remove these from _ALLOWED"
-
-
-def test_catalog_owner_modules_still_write():
-    assert all(_RAW.search(path.read_text()) for path in _OWNERS)
 
 
 def test_correct_posting_routes_active_and_refuses_other_columns():

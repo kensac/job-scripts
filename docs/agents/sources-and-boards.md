@@ -98,9 +98,9 @@ on a switched-off copy drops out of every followed bundle.
 (`user_sources`), a managed board's sources (`managed_board_sources`) and a
 bundle's members (`source_groups.members`) are written only by
 `api/source_selection.py`, and so are the bundles a person follows
-(`user_source_groups`). `tests/test_source_selection_owner.py` fails on an
-insert, update or delete against them anywhere else, and on a read of
-`user_sources`. Deleting a source takes it out of every selection through
+(`user_source_groups`). It is their declared owner, and `user_sources` is
+private to it, so `tests/test_table_owners.py` fails on a write of any of
+them anywhere else, and on a read of `user_sources`. Deleting a source takes it out of every selection through
 `forget_source`.
 
 **Joining a bundle is following it.** A person's sources are their one-by-one
