@@ -5355,7 +5355,7 @@ export interface components {
         };
         /**
          * Answer
-         * @description `_ANSWER_COLS`, in types. `turns` is the back-and-forth, oldest first:
+         * @description An answer as stored. `turns` is the back-and-forth, oldest first:
          *     the person's edits and instructions and the model's rewrites, each with a
          *     role, a kind and a time.
          */

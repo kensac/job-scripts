@@ -41712,7 +41712,7 @@
           "updated_at"
         ],
         "title": "Answer",
-        "description": "`_ANSWER_COLS`, in types. `turns` is the back-and-forth, oldest first:\nthe person's edits and instructions and the model's rewrites, each with a\nrole, a kind and a time."
+        "description": "An answer as stored. `turns` is the back-and-forth, oldest first:\nthe person's edits and instructions and the model's rewrites, each with a\nrole, a kind and a time."
       },
       "AnswerList": {
         "properties": {
