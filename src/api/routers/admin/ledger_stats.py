@@ -234,3 +234,8 @@ _stats = Stale(
     lambda: _compute_stats(),  # noqa: PLW0108
     ADMIN_STATS_CACHE_SECONDS.read,
 )
+
+
+def warm() -> None:
+    """Start computing the ledger stats in the background (api.app, at startup)."""
+    _stats.warm()

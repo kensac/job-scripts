@@ -347,6 +347,11 @@ _GENERATIONS = itertools.count(1)
 TABLES: Stale[_SourceTables] = Stale(_collect_tables, ADMIN_STATS_CACHE_SECONDS.read)
 
 
+def warm() -> None:
+    """Start collecting the source tables in the background (api.app, at startup)."""
+    TABLES.warm()
+
+
 def _assemble(tables: _SourceTables, min_sample: int) -> list[BoardAnalytics]:
     # A configured source with no postings is not an empty row to skip - it is
     # a board that is being ingested and returning nothing, which is the
