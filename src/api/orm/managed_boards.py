@@ -83,7 +83,7 @@ class ManagedBoard(Base):
 
 
 class ManagedBoardSource(Base):
-    """A source a managed board reads, written only by api.source_selection."""
+    """A source a managed board reads, written only by api.sources.selection."""
 
     __tablename__ = "managed_board_sources"
     __table_args__ = (

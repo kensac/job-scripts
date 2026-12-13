@@ -11,9 +11,10 @@ ingest tasks for a source that no longer exists."""
 
 from __future__ import annotations
 
-from api import db, pull_cadence
+from api import db
 from api.routers.source_management.listing import SourceLedger, SourceName
 from api.routers.sources import Source
+from api.sources import cadence
 from core.fetching.boards import formats
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -189,6 +190,6 @@ def test_admin_ledger_answers_as_before(client, admin_headers):
             text_needs_browser=formats.kind(r["listings_url"]) in formats.TEXT_NEEDS_BROWSER,
             task=tasks.get(r["name"]),
         ).model_dump(mode="json")
-        for r in pull_cadence.served(old)
+        for r in cadence.served(old)
     ]
     assert got == want

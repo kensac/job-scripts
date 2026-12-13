@@ -309,7 +309,7 @@ def test_the_fetch_retry_window_is_persisted_config_with_a_floor(client, admin_h
 
 def test_a_bundle_takes_a_cap_in_one_write(client, admin_headers):
     """ "Pull at least every N hours" caps the interval the scheduler computes
-    (api.pull_cadence), set in bulk through the same switch as the on/off
+    (api.sources.cadence), set in bulk through the same switch as the on/off
     flag. Each write also keeps the column an image from before the computed
     interval reads: the cap, or 24 with none."""
     for name in ("ashby_a", "ashby_b", "gh_hourly"):

@@ -7,8 +7,9 @@ import asyncio
 import pytest
 import requests
 
-from api import db, queue, source_selection, worker
+from api import db, queue, worker
 from api.health.boards import _detect_boards
+from api.sources import selection
 from core import catalog
 from core.fetching.boards import formats
 from tasks import ingest
@@ -174,15 +175,15 @@ def test_a_board_that_reaches_nobody_is_surfaced():
         "UPDATE sources SET created_at = now() - interval '2 days' WHERE name <> 'just_added'"
     )
     user = make_user()
-    source_selection.change(user, ["held"], [])
-    source_selection.save_group("g", ["bundled"], None, True)
-    source_selection.join_group(user, "g", only=False)
+    selection.change(user, ["held"], [])
+    selection.save_group("g", ["bundled"], None, True)
+    selection.join_group(user, "g", only=False)
     board = db.query_one(
         "INSERT INTO managed_boards (slug, name, sponsor_user_id, prompt, prompt_hash, "
         "requested_model) VALUES ('b', 'B', %s, 'p', 'h', 'm') RETURNING id",
         (user,),
     )["id"]
-    source_selection.set_board_sources(board, ["managed"])
+    selection.set_board_sources(board, ["managed"])
 
     found = [a for a in _detect_boards() if a["kind"] == "sources_unreached"]
     assert [a["detail"]["sources"] for a in found] == [["nobody"]]

@@ -89,6 +89,10 @@ posting joined; the rebuild's own time is `managed_boards.projection_updated_at`
 `tests/test_managed_board_projection_diff.py` keeps the old writer as the
 oracle and checks a reader during an open rebuild.
 
+`api.managed_boards.configuration` owns a board's definition: create, edit
+under the expected revision, the bootstrap boards, and the new revision when
+a source the board reads leaves the catalog. The board's sources are written
+through `api.sources.selection` in the same transaction.
 `api.managed_boards.selection` owns candidate and verification-question selection.
 `api.managed_boards.admission` plans a run, stores its verified candidates
 outside a transaction, then takes the sponsor's advisory lock (7002,

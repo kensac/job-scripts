@@ -91,7 +91,7 @@ From the `api layers` contract, highest first.
 - **Supporting records**: `applications` (the record that a person applied,
   written by the board, by an extension submit, by a person assigning mail,
   and by the mail matcher),
-  `resumes`, `oauth`, `signals`, `locations`, `source_selection`,
+  `resumes`, `oauth`, `signals`, `locations`,
   `clearance_check`, and `verdicts` (a live check and the verdict rows every
   check writes, live, batched or manual).
 - **The schema at startup**: `schema`, which the api and the worker call
@@ -110,8 +110,8 @@ From the `api layers` contract, highest first.
   `task_admission`, `task_history`, `task_priority`, `task_jobs`, `run_configs`), live
   pushes (`events`), observability (`metrics`, `telemetry`, and
   `health_alerts`, the one writer of alerts, below both the detectors and
-  the model calls that raise them), the fleet
-  (`fleet`, `hosts`, `pull_cadence`, `pull_budget`, `fetching`), outbound
+  the model calls that raise them), the fleet (`fleet`, `hosts`,
+  `fetching`), the source catalog (`sources`), outbound
   mail (`outbound_mail`),
   `user_settings`, `time_zone`, `instance`, `crypto`, `ssrf`.
 - **Persistence, settings and identity**: `db` (raw SQL), `orm` (the

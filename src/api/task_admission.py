@@ -22,7 +22,8 @@ from typing import Any, Literal, TypeIs
 
 from pydantic import BaseModel, ConfigDict
 
-from api import db, events, pull_cadence, queue, task_history
+from api import db, events, queue, task_history
+from api.sources import cadence
 from api.task_priority import Priority
 from core import catalog, payload_versions
 from core.pool import in_transaction
@@ -146,9 +147,9 @@ def admit(
     # that same lock rather than introducing a second lock order.
     if kind == "ingest_source":
         owner = db.query_one(
-            f"SELECT active, {pull_cadence.INTERVAL_SQL} AS interval_hours "
+            f"SELECT active, {cadence.INTERVAL_SQL} AS interval_hours "
             "FROM sources s WHERE name = %(source)s FOR UPDATE",
-            {"source": subject["source"], **pull_cadence.params()},
+            {"source": subject["source"], **cadence.params()},
         )
     elif kind == "train_taste":
         # A person's fit: their own row, so two clicks queue one fit.

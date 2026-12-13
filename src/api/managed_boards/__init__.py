@@ -1,10 +1,21 @@
-"""Public entry points for managed-board run selection, admission, and records."""
+"""Public entry points for managed-board definitions, run selection, admission, and records."""
 
 from api.managed_boards.admission import (
     ACTIVE_SQL,
     ManagedBoardRunQueued,
     RunRefusal,
     admit,
+)
+from api.managed_boards.configuration import (
+    BOARD_COLUMNS,
+    ManagedBoard,
+    ManagedBoardCreate,
+    ManagedBoardPatch,
+    bootstrap,
+    create,
+    edit,
+    lose_source,
+    require,
 )
 from api.managed_boards.records import (
     LATEST_SQL,
@@ -29,22 +40,31 @@ from api.managed_boards.selection import (
 
 __all__ = [
     "ACTIVE_SQL",
+    "BOARD_COLUMNS",
     "FILTER_OUTPUT_RESERVATION_TOKENS",
     "LATEST_SQL",
     "MANAGED_FILTER_EXECUTION_VERSION",
     "MANAGED_FILTER_TRANSPORT",
     "BoardQuestion",
+    "ManagedBoard",
     "ManagedBoardCost",
+    "ManagedBoardCreate",
+    "ManagedBoardPatch",
     "ManagedBoardRun",
     "ManagedBoardRunQueued",
     "RunRefusal",
     "_board",
     "_candidates",
     "admit",
+    "bootstrap",
     "cost",
+    "create",
+    "edit",
     "latest",
+    "lose_source",
     "record_tokens",
     "replace_projection",
+    "require",
     "run_jobs",
     "starter_model",
     "verification_questions",

@@ -81,7 +81,7 @@ DAILY_INGEST_HOUR = ConfigKey[int](
     "unaffected. A change applies from the next occurrence of the new hour.",
 )
 
-# Each source's pull interval is computed (api.pull_cadence): this after
+# Each source's pull interval is computed (api.sources.cadence): this after
 # a pull that saw a posting appear, come back or close, doubled after
 # each pull that saw none, up to ingest_ceiling_hours. Three hours is the
 # first step towards discovering a posting within the hour; the ramp is

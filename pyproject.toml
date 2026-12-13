@@ -239,7 +239,7 @@ layers = [
     # Re-reading a posting's page: a board that reports the posting gone is a
     # closed verdict, so it sits above the verdict rows it records.
     "page_refresh",
-    "applications | clearance_check | locations | oauth | resumes | signals | source_selection | verdicts",
+    "applications | clearance_check | locations | oauth | resumes | signals | verdicts",
     # The database brought to this release at startup: migrated, then each
     # group's budget seeded through its owner (budget.groups).
     "schema",
@@ -248,7 +248,7 @@ layers = [
     # What a model call may use, below the code that makes or pays for one.
     "model_choice",
     # Platform services every context uses.
-    "crypto : events : fetching : fleet : health_alerts : hosts : instance : metrics : outbound_mail : pull_budget : pull_cadence : queue : run_configs : ssrf : task_admission : task_history : task_jobs : task_priority : telemetry : time_zone : user_settings",
+    "crypto : events : fetching : fleet : health_alerts : hosts : instance : metrics : outbound_mail : queue : run_configs : sources : ssrf : task_admission : task_history : task_jobs : task_priority : telemetry : time_zone : user_settings",
     # Persistence, settings and identity.
     "config : config_keys : config_types : database_requirements : db : identity : orm",
     # Request and response vocabulary with no state.

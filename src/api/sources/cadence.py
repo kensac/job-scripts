@@ -13,7 +13,7 @@ the source's own cap (sources.pull_cap_hours, "pull at least every N hours").
 So a change to either setting applies at once, without rewriting a row.
 Failure back-off (queue.pull_wait_hours) starts from it, and still wins.
 
-How many of the pulls due one scheduling cycle enqueues is api.pull_budget,
+How many of the pulls due one scheduling cycle enqueues is api.sources.pull_budget,
 which reads the requests `record_pull` stores.
 """
 
@@ -81,33 +81,33 @@ class Cadence:
 
 def pulled_at_least(cap: int | None, current: Cadence | None = None) -> int:
     """ingest_interval_hours as the API serves it: the cap, or the ceiling."""
-    ceiling = (current or cadence()).ceiling
+    ceiling = (current or settings()).ceiling
     return min(cap, ceiling) if cap is not None else ceiling
 
 
 def served(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Rows carrying pull_cap_hours, with ingest_interval_hours as served."""
-    current = cadence()
+    current = settings()
     return [
         {**row, "ingest_interval_hours": pulled_at_least(row["pull_cap_hours"], current)}
         for row in rows
     ]
 
 
-def cadence() -> Cadence:
+def settings() -> Cadence:
     return Cadence(target=INGEST_TARGET_HOURS.read(), ceiling=INGEST_CEILING_HOURS.read())
 
 
 def params(current: Cadence | None = None) -> dict[str, int]:
     """The parameters INTERVAL_SQL and OVERDUE_SQL name."""
-    current = current or cadence()
+    current = current or settings()
     return {"cadence_target": current.target, "cadence_ceiling": current.ceiling}
 
 
 def record_pull(source: str, *, changed: bool, complete: bool, requests: int) -> int:
     """Store what a successful pull says of its source's interval and
     requests, and return the interval stored."""
-    current = cadence()
+    current = settings()
     row = db.query_one("SELECT pull_interval_hours FROM sources WHERE name = %s", (source,))
     if row is None:
         return current.target

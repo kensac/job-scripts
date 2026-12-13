@@ -14,13 +14,14 @@ from typing import Any, LiteralString
 
 from pydantic import BaseModel
 
-from api import db, events, pull_cadence, task_history, time_zone
+from api import db, events, task_history, time_zone
 from api.config_keys.fetching import (
     DAILY_INGEST_HOUR,
     INGEST_GIVE_UP_AFTER_FAILURES,
     INGEST_RETRY_MAX_HOURS,
 )
 from api.connections import Keyset, PageInfo, decode_cursor, page_of, position_of
+from api.sources import cadence
 from api.task_priority import Priority
 from core import payload_versions
 
@@ -343,16 +344,16 @@ _FAILURE_RUN = f"""
 def failure_runs(sources: list[str] | None = None, at_least: int = 1) -> dict[str, dict[str, Any]]:
     """Each source's run of failed pulls (failures, failed_at in order,
     last_failed, last_error, with the source's active, interval_hours (its
-    pull interval, api.pull_cadence) and listings_url), for the named sources
+    pull interval, api.sources.cadence) and listings_url), for the named sources
     or every source, where the run is at least `at_least` long."""
     rows = db.query(
         f"""
-        SELECT s.name, s.active, {pull_cadence.INTERVAL_SQL} AS interval_hours,
+        SELECT s.name, s.active, {cadence.INTERVAL_SQL} AS interval_hours,
                s.listings_url, run.*
         FROM sources s CROSS JOIN LATERAL ({_FAILURE_RUN}) run
         WHERE (%(names)s::text[] IS NULL OR s.name = ANY(%(names)s)) AND run.failures >= %(at_least)s
         """,
-        {"names": sources, "at_least": at_least, **pull_cadence.params()},
+        {"names": sources, "at_least": at_least, **cadence.params()},
     )
     return {r["name"]: r for r in rows}
 

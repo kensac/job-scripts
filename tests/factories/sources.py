@@ -20,7 +20,7 @@ def make_source(name: str | None = None, *, active: bool = True) -> str:
 
 def pull_every(name: str, hours: int) -> None:
     """Pull source `name` every `hours` hours: its computed interval and its
-    cap both (api.pull_cadence), with the ceiling raised to a week so the
+    cap both (api.sources.cadence), with the ceiling raised to a week so the
     interval is exactly `hours`."""
     write_config("ingest_ceiling_hours", 168)
     db.execute(

@@ -19,7 +19,7 @@ expression to test.
 # narrower than AI_ELIGIBLE_JOB below and deliberately so; see there.
 #
 # A person's sources are their picks plus the active members of the bundles
-# they follow (api.source_selection). Both predicates read the two as IN lists
+# they follow (api.sources.selection). Both predicates read the two as IN lists
 # joined by OR rather than the user_source_set union: the planner guesses 200
 # distinct sources for a union and walks the jobs index once per source,
 # about three times slower on production (2026-10-10, measured in

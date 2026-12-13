@@ -1,6 +1,6 @@
 """Each source's pull interval is computed from what its pulls see, capped by
-the source and the ceiling (api.pull_cadence), and the scheduler enqueues the
-pulls due within its request budget (api.pull_budget)."""
+the source and the ceiling (api.sources.cadence), and the scheduler enqueues the
+pulls due within its request budget (api.sources.pull_budget)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,8 @@ import sqlalchemy as sa
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
-from api import db, page_refresh, pull_cadence, queue, worker
+from api import db, page_refresh, queue, worker
+from api.sources import cadence
 from core.fetching import client as fetch_client
 from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
@@ -67,27 +68,27 @@ def _interval(source: str) -> int | None:
 
 
 def test_the_interval_doubles_after_a_quiet_pull_and_resets_on_a_change():
-    cadence = pull_cadence.Cadence(target=3, ceiling=12)
+    current = cadence.Cadence(target=3, ceiling=12)
     hours, seen = None, []
     for _ in range(4):
-        hours = cadence.after_pull(hours, changed=False, complete=True)
+        hours = current.after_pull(hours, changed=False, complete=True)
         seen.append(hours)
     assert seen == [6, 12, 12, 12]
-    assert cadence.after_pull(12, changed=True, complete=True) == 3
+    assert current.after_pull(12, changed=True, complete=True) == 3
     # A partial pull cannot say nothing changed: the interval stays.
-    assert cadence.after_pull(6, changed=False, complete=False) == 6
+    assert current.after_pull(6, changed=False, complete=False) == 6
     # A partial pull that saw a change still resets.
-    assert cadence.after_pull(12, changed=True, complete=False) == 3
+    assert current.after_pull(12, changed=True, complete=False) == 3
 
 
 def test_the_interval_read_is_inside_the_current_settings_and_the_cap():
-    cadence = pull_cadence.Cadence(target=3, ceiling=12)
-    assert cadence.interval(None, None) == 3, "never computed reads as the target"
-    assert cadence.interval(1, None) == 3, "a target raised since lifts it"
-    assert cadence.interval(48, None) == 12, "a ceiling lowered since bounds it"
-    assert cadence.interval(12, 4) == 4, "the source's cap wins"
-    assert cadence.interval(None, 1) == 1, "an hourly cap stays hourly"
-    assert cadence.interval(6, 24) == 6, "a cap above the interval changes nothing"
+    current = cadence.Cadence(target=3, ceiling=12)
+    assert current.interval(None, None) == 3, "never computed reads as the target"
+    assert current.interval(1, None) == 3, "a target raised since lifts it"
+    assert current.interval(48, None) == 12, "a ceiling lowered since bounds it"
+    assert current.interval(12, 4) == 4, "the source's cap wins"
+    assert current.interval(None, 1) == 1, "an hourly cap stays hourly"
+    assert current.interval(6, 24) == 6, "a cap above the interval changes nothing"
 
 
 def _quiet_then_new(monkeypatch, postings: list[list[JobPosting]]) -> None:

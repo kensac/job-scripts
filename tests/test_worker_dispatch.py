@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from api import db, fetching, source_selection, worker
+from api import db, fetching, worker
 from api.ai import live_calls
 from api.config_keys.fleet import TASK_MAX_ATTEMPTS
+from api.sources import selection
 from core import page_fetches
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED
@@ -278,8 +279,8 @@ async def test_content_backfill_reaches_a_published_boards_only_source(monkeypat
         (user_id_for_subject("mb-sponsor"),),
     )
     db.execute("INSERT INTO sources (name, listings_url) VALUES ('mbdraft', 'https://md')")
-    source_selection.set_board_sources(board["id"], ["mbonly"])
-    source_selection.set_board_sources(draft["id"], ["mbdraft"])
+    selection.set_board_sources(board["id"], ["mbonly"])
+    selection.set_board_sources(draft["id"], ["mbdraft"])
     db.execute(
         "INSERT INTO jobs (url, source, company, title, available) VALUES "
         "('https://mb.test/analyst', 'mbonly', 'Bank', 'Investment Banking Analyst', true), "
