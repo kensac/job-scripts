@@ -1,4 +1,4 @@
-"""Source selection has one owner: api.source_selection.
+"""Source selection has one owner: api.sources.selection.
 
 Writes to user_sources, managed_board_sources and source_groups were spread
 over four routers and the dev seed, each with its own transaction shape. A
@@ -8,13 +8,14 @@ table alone, or a followed bundle would not reach them.
 
 from __future__ import annotations
 
-from api import db, source_selection
+from api import db
+from api.sources import selection
 from tests.factories.sources import make_source
 from tests.factories.users import make_user
 
 
 def _held(uid: int) -> list[str]:
-    return source_selection.held(uid)
+    return selection.held(uid)
 
 
 def _picks(uid: int) -> list[str]:
@@ -30,40 +31,40 @@ def test_change_join_replace_and_forget():
     uid = make_user()
     for name, active in (("a", True), ("b", True), ("off", False)):
         make_source(name, active=active)
-    source_selection.replace(uid, ["off", "a"])
+    selection.replace(uid, ["off", "a"])
 
-    assert source_selection.change(uid, ["b", "a"], ["a", "off"]) == (["b"], ["off"])
+    assert selection.change(uid, ["b", "a"], ["a", "off"]) == (["b"], ["off"])
     assert _held(uid) == ["a", "b"]
 
-    source_selection.replace(uid, ["off", "a"])
-    source_selection.save_group("gb", ["b"], "", None)
-    source_selection.save_group("ga", ["a"], "", None)
+    selection.replace(uid, ["off", "a"])
+    selection.save_group("gb", ["b"], "", None)
+    selection.save_group("ga", ["a"], "", None)
     # "Only these" keeps a held board that is switched off.
-    source_selection.join_group(uid, "gb", only=True)
+    selection.join_group(uid, "gb", only=True)
     assert _held(uid) == ["b", "off"]
-    source_selection.join_group(uid, "ga", only=False)
+    selection.join_group(uid, "ga", only=False)
     assert _held(uid) == ["a", "b", "off"]
 
-    source_selection.save_group("g", ["a", "b"], "bundle", None)
-    assert source_selection.save_group("g", None, None, False)["members"] == ["a", "b"]
-    source_selection.forget_source("a")
+    selection.save_group("g", ["a", "b"], "bundle", None)
+    assert selection.save_group("g", None, None, False)["members"] == ["a", "b"]
+    selection.forget_source("a")
     assert _held(uid) == ["b", "off"]
     assert db.query_one("SELECT members FROM source_groups WHERE name = 'g'") == {"members": ["b"]}
-    assert source_selection.delete_group("g")
-    assert not source_selection.delete_group("g")
+    assert selection.delete_group("g")
+    assert not selection.delete_group("g")
 
 
 def test_a_followed_bundle_reaches_members_added_later():
     uid = make_user()
     for name, active in (("a", True), ("b", True), ("c", True), ("off", False), ("solo", True)):
         make_source(name, active=active)
-    source_selection.save_group("g", ["a", "off"], "", None)
-    source_selection.change(uid, ["solo"], [])
-    source_selection.join_group(uid, "g", only=False)
-    assert source_selection.followed(uid) == {"g"}
+    selection.save_group("g", ["a", "off"], "", None)
+    selection.change(uid, ["solo"], [])
+    selection.join_group(uid, "g", only=False)
+    assert selection.followed(uid) == {"g"}
 
     # A member added later, and one switched on later, reach the follower.
-    source_selection.save_group("g", ["a", "b", "off"], None, None)
+    selection.save_group("g", ["a", "b", "off"], None, None)
     assert _held(uid) == ["a", "b", "solo"]
     db.execute("UPDATE sources SET active = true WHERE name = 'off'")
     assert _held(uid) == ["a", "b", "off", "solo"]
@@ -71,22 +72,22 @@ def test_a_followed_bundle_reaches_members_added_later():
 
     # Leaving one board leaves the bundle and keeps the rest as picks, so
     # the next member added does not arrive.
-    assert source_selection.change(uid, [], ["b"]) == ([], ["b"])
-    assert source_selection.followed(uid) == set()
+    assert selection.change(uid, [], ["b"]) == ([], ["b"])
+    assert selection.followed(uid) == set()
     assert _held(uid) == ["a", "solo"]
-    source_selection.save_group("g", ["a", "b", "c", "off"], None, None)
+    selection.save_group("g", ["a", "b", "c", "off"], None, None)
     assert _held(uid) == ["a", "solo"]
 
     # A deleted bundle leaves its followers what it reached.
-    source_selection.join_group(uid, "g", only=False)
+    selection.join_group(uid, "g", only=False)
     assert _held(uid) == ["a", "b", "c", "solo"]
-    assert source_selection.delete_group("g")
-    assert source_selection.followed(uid) == set()
+    assert selection.delete_group("g")
+    assert selection.followed(uid) == set()
     assert _held(uid) == _picks(uid) == ["a", "b", "c", "solo"]
 
     # Saving an exact set ends every follow.
-    source_selection.save_group("h", ["a"], "", None)
-    source_selection.join_group(uid, "h", only=True)
-    source_selection.replace(uid, ["c"])
-    assert source_selection.followed(uid) == set()
+    selection.save_group("h", ["a"], "", None)
+    selection.join_group(uid, "h", only=True)
+    selection.replace(uid, ["c"])
+    assert selection.followed(uid) == set()
     assert _held(uid) == ["c"]

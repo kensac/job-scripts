@@ -86,7 +86,7 @@ format is a way of selecting rows for that flag and the interval through
 **A board has one active reader.** Two active sources whose listings URLs
 match without regard to case read one board. A case-only difference gives
 every posting a second URL, so it is verified, filtered and shown twice. An
-identical URL pulls the board twice. `catalog.check_one_active_per_board` refuses a create or patch that
+identical URL pulls the board twice. `api.sources.catalog.check_one_active_per_board` refuses a create or patch that
 would add one. A bulk switch on leaves such a copy off, so a bundle can hold
 the switched-off copy next to its keeper. To retire a copy, switch it off.
 Give the keeper the copy's bundles, managed boards and picks. Then move the
@@ -97,11 +97,11 @@ on a switched-off copy drops out of every followed bundle.
 **Who reads which source is written in one place.** A person's picks
 (`user_sources`), a managed board's sources (`managed_board_sources`) and a
 bundle's members (`source_groups.members`) are written only by
-`api/source_selection.py`, and so are the bundles a person follows
+`api/sources/selection.py`, and so are the bundles a person follows
 (`user_source_groups`). It is their declared owner, and `user_sources` is
 private to it, so `tests/test_table_owners.py` fails on a write of any of
-them anywhere else, and on a read of `user_sources`. Deleting a source takes it out of every selection through
-`forget_source`.
+them anywhere else, and on a read of `user_sources`. Deleting a source takes
+it out of every selection through `forget_source`.
 
 **Joining a bundle is following it.** A person's sources are their one-by-one
 picks plus every active member of every bundle they follow, so a member added
@@ -118,16 +118,30 @@ The list shape (`GET /admin/sources`) carries everything but `title_pattern`;
 one row (`GET /admin/sources/{name}`) carries it. At 1,732 sources the pattern
 was more than half of a 1.8 MB body, and only the edit form reads it.
 
+**The source catalog is one package, `api.sources`, and it holds every
+write to `sources`, `source_requests`, `source_groups`, `user_sources`,
+`user_source_groups` and `managed_board_sources`.** Its members:
+`catalog` (add, edit, remove and bulk switch, with the row checks above, and
+ingest's switch-off after `ingest_give_up_after_failures`), `cadence` (the
+computed pull interval, "Pull cadence" below), `pull_budget` (how many due
+pulls a cycle enqueues), `selection` (who reads which source) and `requests`
+(boards people ask for, and the answers). A route or a task calls it and
+writes none of these tables itself. It sits with the platform services,
+because the queue, the scheduler and host pacing read a source's cadence.
+Removing a source is the one write that spans two owners: the route moves
+every managed board that read it to a new revision
+(`api.managed_boards.lose_source`) and then removes it (`catalog.remove`), in
+one transaction, boards locked first.
+
 `api.routers.source_admin` assembles the routes in
-`api.routers.source_management` in this order: listing, catalog writes, bulk
-switches and title screening. `listing.py` owns the names, counts and full
-ledger shapes. `catalog.py` owns single-source validation and writes, including
-the dependency check and managed-board revision when deleting.
-`bulk_switch.py` selects rows by format, bundle and explicit name, then writes
-the source rows themselves. `title_screening.py` previews a candidate against
-current catalog and screened listings and reads screened rows. Keep source format derived from the
-listings URL, not stored as another source field. Keep the title pattern out
-of the full ledger, and include it on the single-source edit read.
+`api.routers.source_management` in this order: listing, starter catalog,
+catalog writes, bulk switches and title screening. `listing.py` owns the
+names, counts and full ledger shapes. `catalog.py` and `bulk_switch.py` parse
+a request and call `api.sources.catalog`. `title_screening.py` previews a
+candidate against current catalog and screened listings and reads screened
+rows. Keep source format derived from the listings URL, not stored as another
+source field. Keep the title pattern out of the full ledger, and include it on
+the single-source edit read.
 
 **A paged listing stops on the count its first page states.** Workday sends
 `total` on the first page only and 0 on every later one; a fetcher that re-reads
@@ -1612,12 +1626,12 @@ The goal is discovery (a posting goes up, then the catalog first sees it)
 under 3 hours on most sources, and under one hour where the hosts allow it.
 
 **Each source's interval is computed from what its pulls see**
-(`api.pull_cadence`). After a pull that recorded any observation (a posting
+(`api.sources.cadence`). After a pull that recorded any observation (a posting
 appeared, came back, was filtered or left: `catalog.observe`) it is
 `ingest_target_hours`. After a complete pull that recorded none it doubles,
 up to `ingest_ceiling_hours`. A partial pull that saw no change leaves it as
 it was. The value is stored in `sources.pull_interval_hours` and read within
-the current settings (`pull_cadence.INTERVAL_SQL`): never shorter than the
+the current settings (`cadence.INTERVAL_SQL`): never shorter than the
 target, never longer than the ceiling or the source's own cap
 (`pull_cap_hours`). The scheduler, the claim order and failure back-off all
 read that interval. Failure back-off still wins.

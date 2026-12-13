@@ -1,9 +1,9 @@
-"""How many pulls one scheduling cycle takes (api.pull_budget): the
+"""How many pulls one scheduling cycle takes (api.sources.pull_budget): the
 estimate of an unmeasured source, and the order due sources are taken in."""
 
 from __future__ import annotations
 
-from api import pull_budget
+from api.sources import pull_budget
 
 
 def test_an_unmeasured_source_is_estimated_by_its_format():

@@ -63,12 +63,6 @@ _EVERY_TABLE = {
 # it does. Never add a line; call the owner. A second writer that stays says
 # why.
 _EXTRA_WRITERS = {
-    # C2: the source catalog becomes one package, api.sources.
-    ("managed_boards", "api.routers.admin.managed_boards"): "C2",
-    ("managed_boards", "api.routers.source_management.catalog"): "C2",
-    ("source_requests", "api.routers.admin.sources"): "C2",
-    ("sources", "api.pull_cadence"): "C2",
-    ("sources", "tasks.ingest"): "C2",
     # C7: derived facts are written by their derivation.
     ("latest_posting_checks_dirty", "tasks.page_text_judging"): "C7",
     # Not yet planned: each moves into its owner the same way.

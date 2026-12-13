@@ -86,13 +86,14 @@ import random
 import socket
 from typing import Any
 
-from api import db, pull_budget
+from api import db
 from api.config_keys.fetching import (
     HOST_PACE_CAP_SECONDS,
     HOST_REQUESTS_PER_HOUR,
     INGEST_HOST_PACE_SECONDS,
 )
 from api.fleet import WORKER_FRESH
+from api.sources import pull_budget
 
 EGRESS_GROUP = (
     os.environ.get("JOBTRACKER_EGRESS_GROUP")

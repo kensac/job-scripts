@@ -7,9 +7,10 @@ import datetime
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import db, fetching, pull_cadence
+from api import db, fetching
 from api.identity import AuthedUser
 from api.routers.admin.shared import require_admin
+from api.sources import cadence
 from core.fetching.boards import formats
 
 router = APIRouter()
@@ -77,8 +78,8 @@ class SourceLedger(BaseModel):
     active: bool
     created_at: datetime.datetime
     company: str | None
-    ingest_interval_hours: int = Field(description=pull_cadence.INTERVAL_DESCRIPTION)
-    pull_cap_hours: int | None = Field(default=None, description=pull_cadence.CAP_DESCRIPTION)
+    ingest_interval_hours: int = Field(description=cadence.INTERVAL_DESCRIPTION)
+    pull_cap_hours: int | None = Field(default=None, description=cadence.CAP_DESCRIPTION)
     groups: list[str]
     jobs: int
     subscribers: int
@@ -245,7 +246,7 @@ def _list_source_ledgers() -> SourceLedgers:
     # what ingest will actually do with the row. This is the top-level
     # category the switch endpoint selects by.
     ledgers = []
-    for source_row in pull_cadence.served(source_rows):
+    for source_row in cadence.served(source_rows):
         source_kind = formats.kind(source_row["listings_url"])
         ledgers.append(
             SourceLedger(

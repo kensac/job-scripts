@@ -9,12 +9,14 @@ import time
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from api import db, hosts, pull_cadence, scoping, source_selection, task_admission
+from api import db, hosts, scoping, task_admission
 from api import params as params_
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import DIAGNOSTICS, SUMMARY_MAX_HOURS, count_of, require_admin
+from api.sources import cadence, requests, selection
+from api.sources.requests import SourceRequestResolved
 from api.task_priority import Priority
 
 router = APIRouter()
@@ -72,8 +74,8 @@ def list_source_requests(
     if ids:
         clauses.append(scoping.column("sr.user_id"))
     where = "WHERE " + " AND ".join(clauses) if clauses else ""
-    selection = {"status": statuses, "user_ids": ids}
-    params = {**selection, "limit": first + 1}
+    filtered = {"status": statuses, "user_ids": ids}
+    params = {**filtered, "limit": first + 1}
     after_clause = _REQUEST_ORDER.after(position, params)
     rows = db.query_as(
         RequestedSource,
@@ -88,7 +90,7 @@ def list_source_requests(
         params,
     )
     nodes, page_info = page_of(rows, first, query, lambda r: position_of(r.id, r.id))
-    total = count_of(f"SELECT count(*) AS c FROM source_requests sr {where}", selection)
+    total = count_of(f"SELECT count(*) AS c FROM source_requests sr {where}", filtered)
     return RequestedSources(
         filters=params_.applied(status=statuses, user=scoping.echo(ids)),
         filterable=["status", "user"],
@@ -103,26 +105,11 @@ class ResolveSourceRequest(BaseModel):
     note: str = ""
 
 
-class SourceRequestResolved(BaseModel):
-    id: int
-    status: str
-
-
 @router.post("/source-requests/{request_id}/resolve")
 def resolve_source_request(
     request_id: int, body: ResolveSourceRequest, user: AuthedUser = Depends(require_admin)
 ) -> SourceRequestResolved:
-    if body.action not in ("added", "dismissed"):
-        raise refuse(400, "INVALID_ACTION", "action must be added or dismissed")
-    row = db.query_one_as(
-        SourceRequestResolved,
-        "UPDATE source_requests SET status = %s, resolution_note = %s, resolved_at = now() "
-        "WHERE id = %s RETURNING id, status",
-        (body.action, body.note or None, request_id),
-    )
-    if not row:
-        raise refuse(404, "NOT_FOUND", "unknown request")
-    return row
+    return requests.resolve(request_id, body.action, body.note)
 
 
 class SourceIngest(BaseModel):
@@ -141,8 +128,8 @@ class SourceIngest(BaseModel):
     name: str
     active: bool
     company: str | None
-    ingest_interval_hours: int = Field(description=pull_cadence.INTERVAL_DESCRIPTION)
-    pull_cap_hours: int | None = Field(default=None, description=pull_cadence.CAP_DESCRIPTION)
+    ingest_interval_hours: int = Field(description=cadence.INTERVAL_DESCRIPTION)
+    pull_cap_hours: int | None = Field(default=None, description=cadence.CAP_DESCRIPTION)
     groups: list[str]
     pulls: int
     failed_pulls: int
@@ -217,7 +204,7 @@ def ingest_summary(hours: int = 24, user: AuthedUser = Depends(require_admin)) -
             FROM source_groups g, unnest(g.members) AS m GROUP BY m
         )
         SELECT s.name, s.active, s.company, s.pull_cap_hours,
-               {pull_cadence.OVERDUE_SQL} AS ingest_interval_hours,
+               {cadence.OVERDUE_SQL} AS ingest_interval_hours,
                COALESCE(b.groups, '{{}}') AS groups,
                COALESCE(p.pulls, 0) AS pulls,
                COALESCE(p.failed_pulls, 0) AS failed_pulls,
@@ -235,7 +222,7 @@ def ingest_summary(hours: int = 24, user: AuthedUser = Depends(require_admin)) -
         LEFT JOIN bundles b ON b.source = s.name
         ORDER BY new_jobs DESC, s.name
         """,
-        {"hours": hours, **pull_cadence.params()},
+        {"hours": hours, **cadence.params()},
     )
     totals = IngestTotals(
         **{field: sum(getattr(r, field) or 0 for r in rows) for field in IngestTotals.model_fields}
@@ -322,9 +309,7 @@ def upsert_source_group(
         unknown = [m for m in body.members if m not in known]
         if unknown:
             raise refuse(400, "UNKNOWN_SOURCE", f"unknown sources: {unknown}")
-    return SourceBundle(
-        **source_selection.save_group(name, body.members, body.description, body.active)
-    )
+    return SourceBundle(**selection.save_group(name, body.members, body.description, body.active))
 
 
 class BundleDeleted(BaseModel):
@@ -334,7 +319,7 @@ class BundleDeleted(BaseModel):
 
 @router.delete("/source-groups/{name}")
 def delete_source_group(name: str, user: AuthedUser = Depends(require_admin)) -> BundleDeleted:
-    if not source_selection.delete_group(name):
+    if not selection.delete_group(name):
         raise refuse(404, "NOT_FOUND", "unknown group")
     return BundleDeleted(ok=True, deleted=name)
 

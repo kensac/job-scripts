@@ -44,7 +44,7 @@ def _sources():
 
 
 def test_adding_twice_adds_each_board_once(client, admin_headers):
-    catalog = starter_catalog.catalog()
+    catalog = starter_catalog.starter_boards()
     before = client.get("/v1/admin/sources/starter-catalog", headers=admin_headers)
     assert before.status_code == 200
     assert {e["status"] for e in before.json()["entries"]} == {"missing"}
@@ -72,7 +72,7 @@ def test_adding_twice_adds_each_board_once(client, admin_headers):
 
 
 def test_a_board_already_read_is_kept_and_a_taken_name_is_not_reused(client, admin_headers):
-    catalog = starter_catalog.catalog()
+    catalog = starter_catalog.starter_boards()
     read, named = catalog[0], catalog[1]
     # The same board in another spelling of its case, switched off by hand.
     db.execute(

@@ -33,9 +33,10 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-from api import applications, db, identity, source_selection
+from api import applications, db, identity
 from api.mail import events as mail_events
 from api.mail import match as mail_match
+from api.sources import selection
 from core.disposable_db import require_disposable_name
 from core.filters import build_custom_instructions, compute_prompt_hash
 
@@ -81,7 +82,7 @@ def seed() -> dict[str, int]:
             "ON CONFLICT (name) DO UPDATE SET active = EXCLUDED.active",
             (name, f"https://{name}.test/list.json", active),
         )
-    source_selection.change(user_id, ["devboard"], [])
+    selection.change(user_id, ["devboard"], [])
 
     jobs = [
         # (company, title, active, comp_min, comp_max, currency, closed_verdict)

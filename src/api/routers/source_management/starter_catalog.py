@@ -7,7 +7,7 @@ company, and the listings URL in the form its format's reader accepts. Each
 was pulled with the format's own reader before it was listed (the pull
 request that changed the file records when). The administrator's onboarding
 adds them through POST, which writes through the same path as a single
-create (`catalog.insert_source`) and is idempotent: a board some source
+create (`api.sources.catalog.add`) and is idempotent: a board some source
 already reads is left as it is, so calling it twice adds each board once.
 
 Every catalog board, added or already present, is put in one bundle, so a
@@ -26,10 +26,10 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db, source_selection
+from api import db
 from api.identity import AuthedUser
 from api.routers.admin.shared import require_admin
-from api.routers.source_management.catalog import insert_source
+from api.sources import catalog, selection
 from core.fetching.boards import formats
 
 router = APIRouter()
@@ -47,7 +47,7 @@ class StarterBoard(BaseModel):
 
 
 @functools.cache
-def catalog() -> tuple[StarterBoard, ...]:
+def starter_boards() -> tuple[StarterBoard, ...]:
     with CATALOG_FILE.open("rb") as f:
         rows = tomllib.load(f)["boards"]
     return tuple(StarterBoard(**row, kind=formats.kind(row["listings_url"])) for row in rows)
@@ -76,8 +76,8 @@ class StarterCatalog(BaseModel):
 def _entries(added: frozenset[str] = frozenset()) -> list[StarterEntry]:
     """Each catalog board against the sources table. A board is read by a
     source whose URL matches without regard to case, as
-    `catalog.check_one_active_per_board` compares them."""
-    rows = catalog()
+    `api.sources.catalog.check_one_active_per_board` compares them."""
+    rows = starter_boards()
     readers = {
         r["url"]: r["source"]
         for r in db.query(
@@ -123,7 +123,7 @@ def add_starter_catalog(user: AuthedUser = Depends(require_admin)) -> StarterCat
         added = set()
         for entry in _entries():
             if entry.status == "missing":
-                insert_source(
+                catalog.add(
                     entry.name,
                     entry.listings_url,
                     description=DESCRIPTION,
@@ -135,7 +135,7 @@ def add_starter_catalog(user: AuthedUser = Depends(require_admin)) -> StarterCat
         members = list(group["members"]) if group else []
         reached = [e.source for e in entries if e.source and e.source not in members]
         if reached or group is None:
-            source_selection.save_group(
+            selection.save_group(
                 BUNDLE, members + reached, DESCRIPTION if group is None else None, None
             )
     return StarterCatalog(bundle=BUNDLE, entries=entries)

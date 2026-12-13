@@ -18,8 +18,6 @@ from api import (
     embedding_settings,
     hosts,
     managed_boards,
-    pull_budget,
-    pull_cadence,
     queue,
     telemetry,
     user_settings,
@@ -31,6 +29,7 @@ from api.config_keys.instance import PAYLOAD_COLLECTION_MODE, PAYLOAD_COMPRESSIO
 from api.config_keys.mail import MAIL_CLASSIFICATION_ENABLED
 from api.mail import match as mail_match
 from api.queue import enqueue
+from api.sources import cadence, pull_budget
 from api.worker_lifecycle import capabilities
 from core.derivations.embeddings import KIND as EMBED
 from core.env import WORKER_NAME
@@ -123,7 +122,7 @@ def schedule_ingest_cycle() -> None:
 
 def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     """One ingest_source task for each active source that is due, within the
-    cycle's request budget (api.pull_budget).
+    cycle's request budget (api.sources.pull_budget).
 
     One set-based query, then ON CONFLICT inserts; the per-cycle dedupe key
     is what makes this race-safe across the fleet. It must stay one query:
@@ -146,7 +145,7 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     claimed as soon as it finishes.
 
     A source is skipped while its last successful or in-flight ingest is
-    younger than its interval (pull_cadence.INTERVAL_SQL). The last pull of
+    younger than its interval (cadence.INTERVAL_SQL). The last pull of
     every source is read in one pass over the pulls within the ceiling
     (idx_tasks_status, idx_tasks_ingest_finished) and hash-joined: probing
     idx_tasks_ingest_source once per source was about 5,200 probes and 15,500
@@ -168,7 +167,7 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     (pull_budget.take); the rest are due again next cycle.
     Each pull carries its estimate, which is how a later pass in the same
     cycle counts what this one spent."""
-    current = pull_cadence.cadence()
+    current = cadence.settings()
     due = db.query(
         f"""
         WITH latest AS (
@@ -181,7 +180,7 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
           GROUP BY 1),
         cadence AS (
           SELECT s.name, s.listings_url, s.pull_requests,
-                 {pull_cadence.INTERVAL_SQL} AS hours, {pull_cadence.OVERDUE_SQL} AS cap
+                 {cadence.INTERVAL_SQL} AS hours, {cadence.OVERDUE_SQL} AS cap
           FROM sources s WHERE s.active)
         SELECT c.name, c.listings_url, c.pull_requests,
                l.pulled_at IS NULL
@@ -200,7 +199,7 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
             # No interval and no cap reaches past the ceiling, so no pull
             # older than it decides anything here.
             "widest": current.ceiling,
-            **pull_cadence.params(current),
+            **cadence.params(current),
         },
     )
     backing_off = queue.backing_off([source["name"] for source in due])

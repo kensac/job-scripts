@@ -13,7 +13,7 @@ from api.config_keys.catalog import LISTINGS_SEEN_REFRESH_HOURS
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
-from api.routers.source_management.catalog import check_pattern_length
+from api.sources.catalog import check_pattern_length
 from core import catalog
 
 router = APIRouter()

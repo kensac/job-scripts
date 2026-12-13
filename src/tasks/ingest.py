@@ -27,8 +27,6 @@ from api import (
     hosts,
     metrics,
     page_refresh,
-    pull_budget,
-    pull_cadence,
     queue,
     telemetry,
     time_zone,
@@ -36,12 +34,13 @@ from api import (
 from api.budget import entitlements
 from api.config_keys.catalog import LISTINGS_SEEN_REFRESH_HOURS, SOURCE_TITLE_PATTERNS_ENABLED
 from api.config_keys.fetching import (
-    INGEST_GIVE_UP_AFTER_FAILURES,
     INGEST_HOST_PACE_SECONDS,
     INGEST_OTHER_ADDRESS_DAYS,
 )
 from api.filters import runs as filter_runs
 from api.fleet import WORKER_FRESH
+from api.sources import cadence, pull_budget
+from api.sources.catalog import switch_off_after_failures
 from core import catalog, env, page_fetches
 from core.fetching import client, redirects
 from core.fetching.boards import formats
@@ -83,24 +82,11 @@ def _worker_could_not_resolve(source: str, exc: BaseException) -> bool:
 
 
 def _switch_off_if_given_up(source: str, exc: Exception) -> None:
-    """This failed pull, with the run before it, reached
-    ingest_give_up_after_failures: the board is switched off, which makes
-    its postings unavailable (catalog.AVAILABLE) and puts it on the
-    sources_switched_off warning so an administrator sees why. Switched back on, the board is pulled at
-    the next cycle and one more failure switches it off again."""
+    """Count this failed pull with the run of failures before it, and switch
+    the board off once the run is long enough (api.sources.catalog)."""
     run = queue.failure_runs([source]).get(source)
     failures = (run["failures"] if run else 0) + 1  # this pull is still running
-    if failures < INGEST_GIVE_UP_AFTER_FAILURES.read():
-        return
-    if not db.execute_count(
-        "UPDATE sources SET active = false WHERE name = %s AND active", (source,)
-    ):
-        return
-    logger.warning(f"Ingest {source}: switched off after {failures} failed pulls in a row")
-    telemetry.capture(
-        "source_switched_off",
-        properties={"source": source, "failures": failures, "error": str(exc)[:500]},
-    )
+    switch_off_after_failures(source, failures, exc)
 
 
 async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
@@ -138,9 +124,9 @@ async def handle_ingest_source(task_id: int, payload: dict[str, Any]) -> None:
     hosts.succeeded(host)
     listed, moved = await asyncio.to_thread(_resolve_redirects, listed)
     pull = _record_pull(task_id, source, listed, moved, complete)
-    # The source's next interval and request estimate (api.pull_cadence): a
+    # The source's next interval and request estimate (api.sources.cadence): a
     # posting that appeared, came back or left is a change.
-    interval = pull_cadence.record_pull(
+    interval = cadence.record_pull(
         source["name"], changed=bool(pull.observed), complete=complete, requests=requests
     )
 

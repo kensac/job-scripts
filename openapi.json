@@ -30727,7 +30727,7 @@
     "/v1/admin/sources/switch": {
       "post": {
         "summary": "Switch Sources",
-        "description": "One write sets a whole category of boards: on or off, and how often\nat least they are pulled.\n\nsources.active is already the switch that stops both the scrape and the AI\nspend on a board's postings (SUBSCRIBED_SOURCE in core/store.py), and\ningest_interval_hours caps the interval the scheduler computes\n(api.pull_cadence), so a category is a way\nof SELECTING rows for those writes, not a second layer of state. Every row\nshows its own values afterwards, and nothing is overridden silently. The\ntop level is the format (all Workday boards), the level below is a bundle\n(the quant firms), and names catch the rest.",
+        "description": "One write sets a whole category of boards: on or off, and how often\nat least they are pulled.\n\nsources.active is already the switch that stops both the scrape and the AI\nspend on a board's postings (SUBSCRIBED_SOURCE in core/store.py), and\ningest_interval_hours caps the interval the scheduler computes\n(api.sources.cadence), so a category is a way\nof SELECTING rows for those writes, not a second layer of state. Every row\nshows its own values afterwards, and nothing is overridden silently. The\ntop level is the format (all Workday boards), the level below is a bundle\n(the quant firms), and names catch the rest.",
         "operationId": "switch_sources_v1_admin_sources_switch_post",
         "parameters": [
           {

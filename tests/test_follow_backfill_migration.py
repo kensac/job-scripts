@@ -11,7 +11,8 @@ import sqlalchemy as sa
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
-from api import db, source_selection
+from api import db
+from api.sources import selection
 from tests.factories.sources import make_source
 from tests.factories.users import make_user
 
@@ -41,17 +42,17 @@ def test_follows_bundles_held_whole_only():
         make_source(name, active=active)
     # Held whole (the switched-off member is not on offer), held in part,
     # and held by nobody.
-    source_selection.save_group("whole", ["a", "off"], "", None)
-    source_selection.save_group("part", ["a", "b"], "", None)
-    source_selection.save_group("none", ["c"], "", None)
-    source_selection.replace(uid, ["a"])
-    source_selection.replace(other, ["b", "c"])
-    before = (source_selection.held(uid), source_selection.held(other))
+    selection.save_group("whole", ["a", "off"], "", None)
+    selection.save_group("part", ["a", "b"], "", None)
+    selection.save_group("none", ["c"], "", None)
+    selection.replace(uid, ["a"])
+    selection.replace(other, ["b", "c"])
+    before = (selection.held(uid), selection.held(other))
 
     _upgrade()
     _upgrade()
 
-    assert source_selection.followed(uid) == {"whole"}
-    assert source_selection.followed(other) == {"none"}
-    assert (source_selection.held(uid), source_selection.held(other)) == before
+    assert selection.followed(uid) == {"whole"}
+    assert selection.followed(other) == {"none"}
+    assert (selection.held(uid), selection.held(other)) == before
     assert db.query_one("SELECT count(*) AS n FROM user_source_groups") == {"n": 2}

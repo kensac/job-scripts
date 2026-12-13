@@ -10,12 +10,14 @@ import datetime
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import db, fetching, source_selection
+from api import db, fetching
 from api.auth import require_user
 from api.board import visibility
 from api.identity import AuthedUser
 from api.models import SourcesPut
 from api.problem import refuse
+from api.sources import requests, selection
+from api.sources.requests import NewSourceRequest
 from core.fetching.boards import formats
 
 router = APIRouter()
@@ -38,8 +40,8 @@ class SourceGroupList(BaseModel):
 
 @router.get("/source-groups")
 def list_source_groups(user: AuthedUser = Depends(require_user)) -> SourceGroupList:
-    enabled = set(source_selection.held(user.id))
-    following = source_selection.followed(user.id)
+    enabled = set(selection.held(user.id))
+    following = selection.followed(user.id)
     groups = db.query(
         """
         SELECT g.name, g.members, g.description,
@@ -78,9 +80,9 @@ def apply_source_group(
         raise refuse(400, "INVALID_MODE", "mode must be replace or add")
     if not db.query_one("SELECT 1 FROM source_groups WHERE name = %s AND active", (body.name,)):
         raise refuse(404, "NOT_FOUND", "unknown group")
-    source_selection.join_group(user.id, body.name, only=body.mode == "replace")
+    selection.join_group(user.id, body.name, only=body.mode == "replace")
     visibility.request_refresh(user.id)
-    enabled = source_selection.held(user.id)
+    enabled = selection.held(user.id)
     return GroupApplied(ok=True, enabled=enabled, mode=body.mode)
 
 
@@ -89,33 +91,11 @@ class SourceRequestBody(BaseModel):
     note: str = Field(default="", max_length=2000)
 
 
-class NewSourceRequest(BaseModel):
-    """The receipt for a board someone asked for. Narrower than the row the
-    list returns: a request a moment old has no resolution, and shipping the
-    resolution fields as nulls would say it was looked at and left."""
-
-    id: int
-    url: str
-    note: str
-    status: str
-    created_at: datetime.datetime
-
-
 @router.post("/user/source-requests")
 def create_source_request(
     body: SourceRequestBody, user: AuthedUser = Depends(require_user)
 ) -> NewSourceRequest:
-    if not body.url.startswith(("http://", "https://")):
-        raise refuse(400, "INVALID_URL", "the board link must be a URL")
-    row = db.query_one_as(
-        NewSourceRequest,
-        "INSERT INTO source_requests (user_id, url, note) VALUES (%s, %s, %s) "
-        "RETURNING id, url, note, status, created_at",
-        (user.id, body.url, body.note),
-    )
-    # An INSERT that did not raise returned its row.
-    assert row
-    return row
+    return requests.ask(user.id, body.url, body.note)
 
 
 class SourceRequest(NewSourceRequest):
@@ -237,7 +217,7 @@ def _check_names(user_id: int, names: set[str], adding: set[str]) -> None:
     unknown = sorted(n for n in names if n not in known)
     if unknown:
         raise refuse(400, "UNKNOWN_SOURCE", f"unknown sources: {unknown}")
-    held = set(source_selection.held(user_id))
+    held = set(selection.held(user_id))
     off = sorted(n for n in adding if not known[n] and n not in held)
     if off:
         raise refuse(400, "SOURCE_INACTIVE", f"switched off, cannot subscribe: {off}")
@@ -251,8 +231,8 @@ def patch_sources(body: SourcesPatch, user: AuthedUser = Depends(require_user)) 
     subscribed; an unknown name, or a new subscription to a switched-off
     board, refuses the write whole rather than applying half."""
     _check_names(user.id, set(body.add) | set(body.remove), set(body.add))
-    added, removed = source_selection.change(user.id, body.add, body.remove)
-    enabled = source_selection.held(user.id)
+    added, removed = selection.change(user.id, body.add, body.remove)
+    enabled = selection.held(user.id)
     visibility.request_refresh(user.id)
     return SourcesPatched(
         ok=True,
@@ -265,6 +245,6 @@ def patch_sources(body: SourcesPatch, user: AuthedUser = Depends(require_user)) 
 @router.put("/user/sources")
 def put_sources(body: SourcesPut, user: AuthedUser = Depends(require_user)) -> SourcesReplaced:
     _check_names(user.id, set(body.enabled), set(body.enabled))
-    source_selection.replace(user.id, body.enabled)
+    selection.replace(user.id, body.enabled)
     visibility.request_refresh(user.id)
     return SourcesReplaced(ok=True)

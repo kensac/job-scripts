@@ -9,8 +9,9 @@ import datetime
 
 import pytest
 
-from api import db, hosts, pull_budget, worker
+from api import db, hosts, worker
 from api.health.queue import _detect_queue
+from api.sources import pull_budget
 from core.fetching import client
 from core.fetching.boards import formats
 from tasks import ingest

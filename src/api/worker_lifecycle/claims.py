@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from api import db, embedding_settings, hosts, metrics, pull_cadence, task_history, telemetry
+from api import db, embedding_settings, hosts, metrics, task_history, telemetry
 from api.config_keys.fleet import TASK_HEARTBEAT_TIMEOUT_MINUTES, TASK_MAX_ATTEMPTS
 from api.queue import RETRIES_SPENT
+from api.sources import cadence
 from api.task_priority import CLAIM_HEAD_START
 from api.worker_lifecycle import capabilities
 from core import payload_versions
@@ -71,7 +72,7 @@ def excluded_kinds() -> list[str]:
 # 05:11 waited 95 minutes behind 240 pulls and 115 board recomputes, so paid
 # batches sat uncollected.
 #
-# The shift is the source's pull interval (api.pull_cadence): a pull that waits that long
+# The shift is the source's pull interval (api.sources.cadence): a pull that waits that long
 # has missed one pull of its own, and the scheduler makes no second one while
 # it is pending, so nothing stacks. It bounds the wait too: a pull created at T
 # is claimed before any background task created after T plus its interval. A
@@ -87,7 +88,7 @@ def excluded_kinds() -> list[str]:
 # never a sources row that admission locks.
 CLAIM_ORDER = f"""
     GREATEST(created_at, not_before) + CASE WHEN payload ? 'host' THEN COALESCE(
-        (SELECT make_interval(hours => {pull_cadence.INTERVAL_SQL}) FROM sources s
+        (SELECT make_interval(hours => {cadence.INTERVAL_SQL}) FROM sources s
           WHERE s.name = tasks.payload->>'source'), interval '0') ELSE interval '0' END
       - {CLAIM_HEAD_START},
     id"""
@@ -151,7 +152,7 @@ def claim_task(worker_name: str, too_heavy: list[str] | None = None) -> dict[str
             "exclude": exclude,
             "worker": worker_name,
             "egress": hosts.EGRESS_GROUP,
-            **pull_cadence.params(),
+            **cadence.params(),
         },
     )
 
