@@ -19,10 +19,10 @@
     "@playwright/test": "1.65.2",
     "@types/chrome": "0.3.10",
     "@types/jsdom": "30.0.0",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "esbuild": "0.28.2",
     "happy-dom": "21.0.4",
-    "jsdom": "31.0.1",
+    "jsdom": "31.1.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "wxt": "0.21.5"
