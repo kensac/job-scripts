@@ -7,7 +7,7 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from api import db
+from api import applications, db
 from api.mail import match as mail_match
 from api.mail.current import current_event, current_match
 from api.mail.match_decision import DERIVED
@@ -126,7 +126,13 @@ def _insert_application(
     user_id: int, anchor_message: dict[str, Any], applied_at: datetime | None
 ) -> int | None:
     """Creates an email-derived application named by `anchor_message`,
-    returning its id, or None when the anchor already holds an application."""
+    returning its id, or None when the anchor already holds an application.
+
+    The one write to `applications` outside `api.applications`, its owner.
+    The guard is the reason: it reads the anchor message's current match, a
+    mail fact, in the same statement, and `api.applications` sits below mail
+    so it cannot read one. Any later change to the row goes through the
+    owner."""
     # Guard against concurrent workers claiming the same anchor message;
     # duplicate applications at one employer would break `_by_company`. Not a
     # unique constraint: company and title are nullable free text, and genuine
@@ -135,7 +141,7 @@ def _insert_application(
         """
         INSERT INTO applications (user_id, job_id, company_name, title,
                                   source_provenance, applied_at)
-        SELECT %(user)s, NULL, %(company)s, %(title)s, 'email', %(sent)s
+        SELECT %(user)s, NULL, %(company)s, %(title)s, %(provenance)s, %(sent)s
         WHERE NOT EXISTS (
             SELECT 1 FROM application_matches am
             WHERE am.message_id = %(msg)s
@@ -151,6 +157,7 @@ def _insert_application(
             "user": user_id,
             "company": anchor_message["company"],
             "title": anchor_message["title"],
+            "provenance": applications.EMAIL,
             "sent": applied_at,
             "msg": anchor_message["id"],
         },
@@ -259,10 +266,7 @@ def recompute_derived_floors(user_id: int) -> int:
             candidates.append(earliest_loose[key])
         floor = min(candidates)
         if floor < app["applied_at"]:
-            db.execute(
-                "UPDATE applications SET applied_at = %s WHERE id = %s AND applied_at > %s",
-                (floor, app["id"], floor),
-            )
+            applications.lower_applied_at(app["id"], floor)
             moved += 1
     if moved:
         logger.info(f"user {user_id}: lowered {moved} derived applied_at floor(s)")

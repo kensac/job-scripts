@@ -1,10 +1,23 @@
-"""`applications` is the one record that a person applied.
+"""`applications` is the one record that a person applied, and this module
+is the one place that writes it.
 
-Three writers, one per provenance: the board (`tracker`, when a row moves
-into an applied status), the extension's submit (`apply`, for a form whose
-posting is not on the board), and the mail matcher (`email`, in
-`tasks.mail.matching.derived.seed_from_mail`). The board and the submit write it in the
-transaction that records the act, so there is no sweep that catches up.
+Four provenances, one per way an application comes to exist:
+
+- `tracker`: the board, when a row moves into an applied status
+  (`from_board`).
+- `apply`: the extension's submit, for a form whose posting is not on the
+  board (`from_form`).
+- `manual`: a person assigning mail to an employer they have no
+  application for (`from_assignment`).
+- `email`: the mail matcher, in
+  `tasks.mail.matching.derived.seed_from_mail`. That insert is the one write
+  outside this module, declared with its reason there: its guard reads the
+  anchor message's current match, a mail fact, and this module sits below
+  mail. Every later change to an `email` application (its date floor, a
+  dismissal) comes back here.
+
+The board and the submit write it in the transaction that records the act,
+so there is no sweep that catches up.
 
 Every application names its employer. One linked to a posting takes the
 posting's company and title, and a posting still being read (a person's
@@ -17,8 +30,10 @@ posting is not written at all unless something names the employer.
 from __future__ import annotations
 
 import datetime
+from typing import Any
 
 from api import db
+from api.problem import refuse
 
 # The board statuses that mean an application exists. "No Longer Interested"
 # is excluded: it is the status this user assigns to postings they decided
@@ -27,6 +42,27 @@ APPLIED_STATUSES = ("Application Submitted", "Follow-up")
 
 TRACKER = "tracker"
 APPLY = "apply"
+MANUAL = "manual"
+EMAIL = "email"
+
+# Only an application mail invented can be dismissed. The others exist because
+# the person entered them (the board, a submitted form, an assignment), so no
+# mail correction may remove them.
+DISMISSIBLE = frozenset({EMAIL})
+
+
+def owned(application_id: int, user_id: int) -> dict[str, Any]:
+    """The caller's own application, or a 404. Another person's is refused the
+    same way as a missing one, so the answer says nothing about whether the id
+    exists."""
+    row = db.query_one(
+        "SELECT id, source_provenance, dismissed_at FROM applications "
+        "WHERE id = %s AND user_id = %s",
+        (application_id, user_id),
+    )
+    if row is None:
+        raise refuse(404, "NOT_FOUND", "application not found")
+    return row
 
 
 def applied_on(alias: str) -> str:
@@ -121,3 +157,59 @@ def from_form(user_id: int, board: str | None, submitted_at: datetime.datetime) 
     )
     assert row is not None
     return row["id"]
+
+
+def from_assignment(
+    user_id: int, company: str | None, title: str | None, applied_at: datetime.datetime | None
+) -> int | None:
+    """A job-less application for a person assigning mail to an employer they
+    have no application for, dated by that mail, or None when `company` is
+    blank. Never linked to a posting: an email does not get to invent a
+    `jobs` row, and mail predating the catalog has none."""
+    company = (company or "").strip()
+    if not company:
+        return None
+    row = db.query_one(
+        "INSERT INTO applications (user_id, job_id, company_name, title, "
+        "source_provenance, applied_at) VALUES (%s, NULL, %s, %s, %s, %s) RETURNING id",
+        (user_id, company, (title or "").strip() or None, MANUAL, applied_at),
+    )
+    assert row is not None
+    return row["id"]
+
+
+def lower_applied_at(application_id: int, floor: datetime.datetime) -> None:
+    """Move an application's day back to `floor` if that is earlier. Never
+    later: raising a floor could invalidate the matches already made against
+    it."""
+    db.execute(
+        "UPDATE applications SET applied_at = %s WHERE id = %s AND applied_at > %s",
+        (floor, application_id, floor),
+    )
+
+
+def dismiss(user_id: int, application_id: int, reason: str | None) -> None:
+    """This application should never have existed: it stays, stops counting,
+    and can be restored. Refused on any provenance but `email`."""
+    application = owned(application_id, user_id)
+    if application["source_provenance"] not in DISMISSIBLE:
+        raise refuse(
+            409,
+            "TRACKER_APPLICATION",
+            "only a mail-derived application can be dismissed; this one came from the tracker",
+        )
+    db.execute(
+        "UPDATE applications SET dismissed_at = now(), dismissed_reason = %s, updated_at = now() "
+        "WHERE id = %s",
+        (reason, application_id),
+    )
+
+
+def restore(user_id: int, application_id: int) -> None:
+    """Undo a dismissal."""
+    owned(application_id, user_id)
+    db.execute(
+        "UPDATE applications SET dismissed_at = NULL, dismissed_reason = NULL, "
+        "updated_at = now() WHERE id = %s",
+        (application_id,),
+    )
