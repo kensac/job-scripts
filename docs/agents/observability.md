@@ -136,9 +136,40 @@ signal coupled to the work stops when the work stops. Neither alone is
 sufficient, and reaping keyed on the wrong one either kills healthy work or
 never recovers stuck work.
 
-A handler that never yields holds its worker until it finishes. Long handlers
-should hold progress in the database so an interruption resumes rather than
-restarts.
+A handler that never yields holds its worker until it finishes.
+
+**A handler that is put back continues; it does not redo.** A deploy's
+release, the reaper and a transient error each return a task to pending,
+and the next claim runs its handler from the top (the task's history,
+`task_events`, shows which and how often). There are two ways for that run
+to continue, and a handler uses one of them rather than state of its own:
+
+- **Select by predicate.** The handler reads only what is still undone, so a
+  second run starts where the first stopped: `fetch_missing_content` takes
+  postings with no page text, `compress_payloads` skips objects already
+  compressed. This needs no checkpoint and is the default.
+- **`tasks.runtime.checkpoint(..., payload={...})`** when the work is a walk
+  whose place no predicate can recover. It stores the place in the task's
+  payload in the same statement as the progress, only while the claim is
+  still this run's, and the handler reads it back when it starts
+  (`embed_postings` resumes from `below`, `posting_embeddings.handler._walk_start`).
+  Each such checkpoint is a `checkpointed` step in the history.
+
+Paid model work resumes through its batch ids and receipts instead (Batched
+work, below).
+
+Measured on 2026-12-13 over 30 days, which is why no other kind
+checkpoints: the reaper and transient errors reran 41 of 461,000 tasks, and
+deploy releases about 900 on the three hosts Loki reads. Taking half of each
+released task's run as lost, ingest pulls lost about 77 hours of 1,762, 63 of
+them in pulls over 30 minutes long (sliced Workday and Eightfold tenants);
+the retired `embed_postings_local` about 45, which `embed_postings` now
+resumes by its cursor; every other kind under 8, most of it resumed by
+predicate already. A pull is not checkpointed: whether it saw
+the whole board decides which postings it retires, so a pull stitched from
+two runs an hour apart is not one reading, and each board format pages
+differently. Fewer pulls interrupted is a question of how a deploy stops a
+worker, not of checkpoints.
 
 A worker runs one task at a time unless `JOBTRACKER_TASK_SLOTS` or
 `worker_task_slots` gives it more, and
