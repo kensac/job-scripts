@@ -476,7 +476,7 @@ function TaskTree({ t }: { t: QueueTask }) {
             {c.progress &&
               typeof c.progress.done === 'number' &&
               typeof c.progress.total === 'number' && (
-                <span className="ml-auto tabular-nums">
+                <span className="tabular-nums">
                   {c.progress.done}/{c.progress.total}
                 </span>
               )}

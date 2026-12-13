@@ -213,6 +213,7 @@ def test_a_task_lists_what_is_below_it_with_its_last_step_and_the_trees_status(
     assert first["total_count"] == 3 and first["page_info"]["has_next_page"] is True
     # Below it at any depth: the grandchild counts.
     assert first["statuses"] == {"pending": 2, "running": 1, "done": 1}
+    assert list(first["statuses"]) == ["running", "pending", "done"]
     assert first["status"] == "running"
 
     rest = client.get(

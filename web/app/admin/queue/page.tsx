@@ -373,8 +373,9 @@ export default function QueuePage() {
 
   // A task below a loaded parent is read in that parent's detail, from the
   // server (TaskTree), so it is not listed twice; one whose parent is not
-  // loaded stays at the top level.
-  const loadedIds = new Set(rows.map((t) => t.id))
+  // loaded stays at the top level. Compared as text: the API serves ids as
+  // numbers, whatever QueueTask says.
+  const loadedIds = new Set(rows.map((t) => String(t.id)))
   const parents = rows.filter((t) => {
     const parent = t.payload?.parent_id
     return !(

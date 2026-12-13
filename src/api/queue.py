@@ -266,8 +266,8 @@ class TaskChild(BaseModel):
 class TaskChildren(BaseModel):
     """A connection (api.connections) of the tasks directly below a task,
     oldest first, and the status of everything below it at any depth:
-    `statuses` counts each status and `status` reads them as one
-    (TREE_PRECEDENCE), None when nothing is below it."""
+    `statuses` counts each status, most live first (TREE_PRECEDENCE), and
+    `status` is the first of them, None when nothing is below it."""
 
     nodes: list[TaskChild]
     page_info: PageInfo
@@ -300,19 +300,21 @@ def children(task_id: int, first: int, after: str | None) -> TaskChildren | None
     found = [TaskChild(**r, last_step=steps.get(r["id"])) for r in rows]
     nodes, page_info = page_of(found, first, query, lambda c: position_of(c.id, c.id))
     total = db.query_one("SELECT count(*) AS c FROM tasks WHERE parent_id = %s", (task_id,))
-    statuses = {
+    counted = {
         r["status"]: r["count"]
         for r in db.query(
             f"{_DESCENDANTS} SELECT status, count(*) AS count FROM tree GROUP BY status",
             {"root": task_id},
         )
     }
+    # Most live first, as the tree's status is read.
+    statuses = {s: counted[s] for s in TREE_PRECEDENCE if s in counted}
     return TaskChildren(
         nodes=nodes,
         page_info=page_info,
         total_count=total["c"] if total else 0,
         statuses=statuses,
-        status=next((s for s in TREE_PRECEDENCE if s in statuses), None),
+        status=next(iter(statuses), None),
     )
 
 

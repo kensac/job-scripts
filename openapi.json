@@ -67862,7 +67862,7 @@
           "status"
         ],
         "title": "TaskChildren",
-        "description": "A connection (api.connections) of the tasks directly below a task,\noldest first, and the status of everything below it at any depth:\n`statuses` counts each status and `status` reads them as one\n(TREE_PRECEDENCE), None when nothing is below it."
+        "description": "A connection (api.connections) of the tasks directly below a task,\noldest first, and the status of everything below it at any depth:\n`statuses` counts each status, most live first (TREE_PRECEDENCE), and\n`status` is the first of them, None when nothing is below it."
       },
       "TaskEvent": {
         "properties": {

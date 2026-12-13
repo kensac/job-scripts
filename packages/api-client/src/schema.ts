@@ -14965,8 +14965,8 @@ export interface components {
          * TaskChildren
          * @description A connection (api.connections) of the tasks directly below a task,
          *     oldest first, and the status of everything below it at any depth:
-         *     `statuses` counts each status and `status` reads them as one
-         *     (TREE_PRECEDENCE), None when nothing is below it.
+         *     `statuses` counts each status, most live first (TREE_PRECEDENCE), and
+         *     `status` is the first of them, None when nothing is below it.
          */
         TaskChildren: {
             /** Nodes */
