@@ -12,7 +12,7 @@ from api.budget import booking
 from api.budget.entitlements import load_config
 from core import catalog
 from core.answers import JobExtract
-from core.store import get_content
+from core.page_fetches import get_content
 
 
 class UploadedJob(BaseModel):

@@ -4,7 +4,7 @@ from api import db, page_refresh, verdicts
 from api.ai import live_calls
 from core import page_fetches
 from core.checks import JobClosedResponse
-from core.store import Page
+from core.page_fetches import Page
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories.users import user_id_for_subject

@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from api import db, grouped, ledger_rollup, model_calls
 from api.spend.window import _ANSWERS, _WINDOW, _WINDOW_START
-from core.store import AI_ELIGIBLE_JOB
+from core.reach import AI_ELIGIBLE_JOB
 
 
 class VerdictTotals(BaseModel):

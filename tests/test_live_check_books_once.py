@@ -13,7 +13,7 @@ from api.ai import live_calls
 from api.model_calls import Payer
 from core import pricing
 from core.checks import JobClosedResponse
-from core.store import Page
+from core.page_fetches import Page
 from tasks.filtering import execution as filter_execution
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client

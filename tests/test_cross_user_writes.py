@@ -12,7 +12,7 @@ from api import db, model_choice, page_refresh
 from api.ai import access as ai_access
 from api.ai import live_calls
 from core import verdict_reads
-from core.store import Page
+from core.page_fetches import Page
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
 from tests.client_support import user_headers as user_headers

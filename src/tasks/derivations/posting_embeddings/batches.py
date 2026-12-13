@@ -16,7 +16,7 @@ from api import db
 from api.board import visibility
 from core.derivations import company_text
 from core.derivations.text_process import TextProcess
-from core.store import CONTENT_LATERAL
+from core.page_fetches import CONTENT_LATERAL
 from tasks.derivations.posting_embeddings.profiles import read_profiles, refresh_profiles
 from tasks.derivations.posting_embeddings.texts import in_text_process, readable
 

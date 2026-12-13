@@ -17,8 +17,8 @@ import pytest
 from pydantic import BaseModel
 
 from api import model_calls
-from core import pricing, store
-from core.batch import dispatch, gemini_batches
+from core import pricing
+from core.batch import collection, dispatch, gemini_batches
 from core.batch.specs import BatchSpec, structured_response_spec, wire_id
 from core.fallback import ProviderExhausted, exhaustion_reason
 
@@ -130,10 +130,12 @@ def vendor(monkeypatch):
     monkeypatch.setattr(gemini_batches, "_batch_client", client)
     monkeypatch.setattr(dispatch, "_client", lambda: pytest.fail("reached the OpenAI client"))
     recorded: dict = {}
-    monkeypatch.setattr(store, "record_batch_errors", lambda bid, errors: recorded.update(errors))
+    monkeypatch.setattr(
+        collection, "record_batch_errors", lambda bid, errors: recorded.update(errors)
+    )
     seen["recorded"] = recorded
-    # The submitting task's frozen requests (store.submitted_custom_ids).
-    monkeypatch.setattr(store, "submitted_custom_ids", lambda _: [URL, "plain_id"])
+    # The submitting task's frozen requests (collection.submitted_custom_ids).
+    monkeypatch.setattr(dispatch, "submitted_custom_ids", lambda _: [URL, "plain_id"])
     return seen
 
 

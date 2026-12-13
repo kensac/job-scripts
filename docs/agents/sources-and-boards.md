@@ -107,7 +107,7 @@ insert, update or delete against them anywhere else, and on a read of
 picks plus every active member of every bundle they follow, so a member added
 to a bundle later reaches them (2026-10-10). Read them through the
 view `user_source_set`, or, in a predicate over postings,
-`core.store.PERSON_SOURCE` / `SUBSCRIBED_SOURCE`, which read the two parts as
+`core.reach.PERSON_SOURCE` / `SUBSCRIBED_SOURCE`, which read the two parts as
 two IN lists: the union's distinct count is a planner guess of 200, and the
 plan it picks walked the jobs index once per source, about three times
 slower. Leaving one board of a followed bundle leaves the bundle and keeps

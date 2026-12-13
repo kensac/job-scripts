@@ -17,7 +17,7 @@ from tests.factories.users import make_user
 
 _SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 _OWNER = _SRC / "api" / "source_selection.py"
-_STORE = _SRC / "core" / "store.py"
+_REACH = _SRC / "core" / "reach.py"
 
 _RAW = re.compile(
     r"\b(?:INSERT\s+INTO|DELETE\s+FROM|UPDATE)\s+"
@@ -35,7 +35,7 @@ def test_no_selection_sql_outside_the_owner():
         for text in [path.read_text()]
         for m in _RAW.finditer(text)
         # core cannot import api, so the predicate over postings lives there.
-        if not (path == _STORE and m.group(0).upper().startswith(("FROM", "JOIN")))
+        if not (path == _REACH and m.group(0).upper().startswith(("FROM", "JOIN")))
     ]
     assert not copies, "Use api.source_selection or the user_source_set view: " + ", ".join(copies)
 

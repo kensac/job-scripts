@@ -104,9 +104,10 @@ storage behind a kind changes the view and no reader.
   not, and re-paid for the same 126 postings every hour until 2026-10-18.
 - **An answer points at what produced it**: the fetch it judged
   (`ai_queries.page_fetch_id`) and the call that paid for it
-  (`model_call_id`). A writer carries the fetch with its text: `store.Page`
-  from `get_contents` and `api.page_refresh.refresh_page`, a board run's frozen
-  `content_query_id`, and `page_fetch_id` in a batch request's context. A
+  (`model_call_id`). A writer carries the fetch with its text:
+  `page_fetches.Page` from `get_contents` and `api.page_refresh.refresh_page`,
+  a board run's frozen `content_query_id`, and `page_fetch_id` in a batch
+  request's context. A
   batched answer finds its call by `(batch_id, url) = (provider_batch_id,
   custom_id)`, because the receipt checkpoint records the call before any
   consumer writes an answer. `run_check` books a live call itself

@@ -2,7 +2,7 @@ import pytest
 
 from api import db, model_choice
 from api.model_calls import Payer
-from core.store import Page
+from core.page_fetches import Page
 from tasks.filtering import execution as filter_execution
 from tests.factories.jobs import make_job
 from tests.factories.tasks import make_task

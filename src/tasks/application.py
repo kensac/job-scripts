@@ -35,8 +35,8 @@ from api.config_keys.applications import (
 from api.model_calls import Payer
 from core import catalog
 from core.batch.specs import BatchSpec, structured_response_spec
+from core.page_fetches import get_content
 from core.shapes import APPLICATION_TASK
-from core.store import get_content
 from tasks import batch_policy
 from tasks.application_forms import read_form, sync_form_questions
 from tasks.runtime import (

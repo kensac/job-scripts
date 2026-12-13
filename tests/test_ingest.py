@@ -12,7 +12,7 @@ from core.fetching.ats.common import UNSUPPORTED
 from core.fetching.boards import formats
 from core.fetching.boards.common import PartialPull
 from core.fetching.posting import JobPosting
-from core.store import AI_ELIGIBLE_JOB
+from core.reach import AI_ELIGIBLE_JOB
 from tasks import ingest
 from tests.config_support import write_config
 from tests.factories.jobs import upload

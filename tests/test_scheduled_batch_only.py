@@ -3,9 +3,9 @@ from types import SimpleNamespace
 import pytest
 
 from api import db, model_choice
-from core import store
+from core import page_fetches
 from core.filters import build_custom_input
-from core.store import Page
+from core.page_fetches import Page
 from tasks.filtering import personal_runs as filters
 from tests.factories.answers import answer_pointers
 from tests.factories.batches import make_batch_result
@@ -199,7 +199,9 @@ def test_bulk_content_preserves_single_url_raw_content_semantics():
     make_fetch(urls[1], content="raw first")
     make_fetch(urls[2], content="nonempty")
     make_fetch(urls[2], content="")
-    expected = {url: content for url in urls if (content := store.get_content(url)) is not None}
+    expected = {
+        url: content for url in urls if (content := page_fetches.get_content(url)) is not None
+    }
     assert expected == {urls[0]: "old raw", urls[1]: "raw first", urls[2]: "nonempty"}
     newest = {
         row["url"]: row["id"]
@@ -209,10 +211,10 @@ def test_bulk_content_preserves_single_url_raw_content_semantics():
             (urls,),
         )
     }
-    assert store.get_contents(urls) == {
-        url: store.Page(newest[url], text) for url, text in expected.items()
+    assert page_fetches.get_contents(urls) == {
+        url: page_fetches.Page(newest[url], text) for url, text in expected.items()
     }
-    assert store.get_contents([]) == {}
+    assert page_fetches.get_contents([]) == {}
 
 
 @pytest.mark.asyncio

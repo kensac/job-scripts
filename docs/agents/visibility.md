@@ -23,7 +23,7 @@ classification as an append-only correction.
 Two tables, two questions.
 
 `user_job_working_set` is what a person's filters picked. `materialize_passing`
-writes it and `demote_closed` prunes it. Paid scope (`core/store.py`
+writes it and `demote_closed` prunes it. Paid scope (`core/reach.py`
 `ON_A_BOARD`) reads it plus person rows, and the re-verification sweep finds
 its candidates in it, leaving out a pair the person acted on. It does not make
 a posting visible: FULL admits a picked posting only through its structural

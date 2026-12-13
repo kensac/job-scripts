@@ -5,7 +5,7 @@ from api.ai.batch_results import snapshot_specs
 from api.model_calls import Payer
 from core.answers import FilterDecision
 from core.batch.specs import _build_line, structured_response_spec
-from core.store import Page
+from core.page_fetches import Page
 from tasks.filtering import execution as filter_execution
 from tests.config_support import write_config
 from tests.factories.jobs import make_ready_job

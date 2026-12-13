@@ -5,7 +5,7 @@ from api.board import criteria
 from api.board.person_state import PERSON_STATE
 from api.verification_candidates import ENTITLED
 from core import verdict_reads
-from core.store import AI_ELIGIBLE_JOB
+from core.reach import AI_ELIGIBLE_JOB
 
 _LATEST_FILTER = verdict_reads.latest_per(
     "url, prompt_hash",

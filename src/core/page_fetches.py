@@ -15,6 +15,10 @@ write time, or on a row written before references. page_texts carries both shape
 member. Every reader that wants the text selects `content_ref` beside
 `input_content` and passes the rows through resolve. `chars` is the text's
 length either way.
+
+A posting's text is read here too: CONTENT_LATERAL is the one spelling of
+which stored text feeds a check, and get_content / get_contents read a
+posting's newest text with the fetch it came from (Page).
 """
 
 from __future__ import annotations
@@ -330,5 +334,79 @@ def text_of(fetch_id: int) -> str | None:
     with connection() as conn:
         row = conn.execute(
             "SELECT input_content, content_ref FROM page_fetch_texts WHERE id = %s", (fetch_id,)
+        ).fetchone()
+    return resolve([row])[0]["input_content"] if row else None
+
+
+# A page shorter than this is a login wall, an error stub or a cookie banner,
+# not a posting. It is the threshold every content-consuming sweep already
+# used inline; naming it here keeps the three of them from drifting apart.
+# idx_page_fetches_url_text's predicate repeats the number: change both.
+MIN_CONTENT_CHARS = 200
+
+
+# The one spelling of "which stored page text feeds the AI for this url".
+#
+# The newest page text longer than MIN_CONTENT_CHARS, from page_texts.
+# Formatted with the url expression to join against, so a sweep over jobs
+# passes 'j.url'; every caller gets the same row for the same url.
+#
+# `columns` is what to take from that row. Usually input_content, but a sweep
+# deciding WHETHER to re-read a page wants only the row's id: input_content is
+# TOASTed and id is not, so asking "has the page changed" costs an index read
+# instead of detoasting the whole corpus. Both spellings pick the same row,
+# which is the point of having one lateral rather than two.
+#
+# Not always the same row as get_content(), which takes the newest text of
+# any length.
+#
+# A caller taking input_content also takes content_ref and passes its rows
+# through resolve: a row held by reference reads NULL here.
+CONTENT_LATERAL = (
+    """
+        JOIN LATERAL (
+            SELECT {columns} FROM page_texts q
+            WHERE q.url = {url} AND q.chars > """
+    + str(MIN_CONTENT_CHARS)
+    + """
+            ORDER BY q.id DESC LIMIT 1
+        ) q ON TRUE
+"""
+)
+
+
+class Page(NamedTuple):
+    """Page text and the fetch it came from, which an answer judging the text
+    points at (ai_queries.page_fetch_id). `own` is False for a fetch just
+    made whose text is not the posting's (page_text_rejections): only the
+    closed check reads such a page, since a closure page is evidence; no
+    question about the posting's content is asked of it. Text read through
+    page_texts is always the posting's own."""
+
+    fetch_id: int
+    text: str
+    own: bool = True
+
+
+def get_contents(urls: list[str]) -> dict[str, Page]:
+    """Newest page text per URL, with the same eligibility as get_content."""
+    if not urls:
+        return {}
+    with connection() as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT ON (url) url, id, input_content, content_ref FROM page_texts "
+            "WHERE url = ANY(%s) ORDER BY url, id DESC",
+            (urls,),
+        ).fetchall()
+    return {row["url"]: Page(row["id"], row["input_content"]) for row in resolve(rows)}
+
+
+def get_content(url: str) -> str | None:
+    """Most recent page text fetched for a url (page_texts)."""
+    with connection() as conn:
+        row = conn.execute(
+            "SELECT input_content, content_ref FROM page_texts "
+            "WHERE url = %s ORDER BY id DESC LIMIT 1",
+            (url,),
         ).fetchone()
     return resolve([row])[0]["input_content"] if row else None

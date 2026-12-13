@@ -138,7 +138,8 @@ From the `core layers` contract, highest first:
 - **Vocabulary**: value types and registries with no engine behind them:
   `answers`, `checks`, `derivations`, `payload_versions`, `providers`, `screening`,
   `pay_screen`, `filters`, `reason_taxonomy`, `volume_gate`, `needs`,
-  `verdict_equivalence`.
+  `verdict_equivalence`, and `reach` (the SQL every sweep composes for
+  which postings anyone can reach).
 - **Kernel**: the process and its connections: `env`, `environment`,
   `secret_env`, `build`, `paths`, `pool`, `connection_settings`,
   `disposable_db`, `migration_locks`.

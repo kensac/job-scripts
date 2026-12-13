@@ -166,7 +166,7 @@ class PageFetch(Base):
         CheckConstraint("status IN ('passed', 'failed')", name="ck_page_fetches_status"),
         Index("idx_page_fetches_url_id", "url", text("id DESC")),
         # The fetches page_texts' readers want: text longer than
-        # core.store.MIN_CONTENT_CHARS, in either shape. Index-only for
+        # core.page_fetches.MIN_CONTENT_CHARS, in either shape. Index-only for
         # CONTENT_LATERAL's id and the content backfill's gap check
         # (migrations 1276e94618f8, 7e5c9370784e): the predicate is the view's
         # condition and the lateral's, spelled as they are.

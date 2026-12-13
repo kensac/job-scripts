@@ -20,8 +20,9 @@ from core.derivations.requirements import (
     RequirementsExtract,
     in_vocabulary,
 )
+from core.page_fetches import CONTENT_LATERAL
+from core.reach import AI_ELIGIBLE_JOB
 from core.shapes import REQUIREMENTS_TASK
-from core.store import AI_ELIGIBLE_JOB, CONTENT_LATERAL
 from tasks.derivations.sweep import Derivation, Row
 from tasks.rescrape import Unchanged
 

@@ -18,8 +18,8 @@ from core.derivations.compensation import (
     PERIOD_TO_YEARLY,
     CompExtract,
 )
+from core.page_fetches import CONTENT_LATERAL
 from core.shapes import COMP_TASK
-from core.store import CONTENT_LATERAL
 from tasks.derivations.sweep import Derivation, Row
 from tasks.rescrape import Unchanged
 

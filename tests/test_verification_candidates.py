@@ -3,7 +3,8 @@ from api.board import criteria
 from api.locations import LocationExtract
 from api.locations import store as store_location
 from core import catalog, verdict_reads
-from core.store import AI_ELIGIBLE_JOB, CONTENT_LATERAL, ON_A_BOARD
+from core.page_fetches import CONTENT_LATERAL
+from core.reach import AI_ELIGIBLE_JOB, ON_A_BOARD
 from tasks.verification import selection
 from tests.config_support import write_config
 from tests.factories.jobs import make_job, make_ready_job

@@ -6,7 +6,7 @@ from api.budget import entitlements
 from api.config_keys.boards import VERIFICATION_VOLUME_GATE
 from api.config_keys.catalog import VERIFICATION_REACHABILITY_GATE_ENABLED
 from core import screening
-from core.store import AI_ELIGIBLE_JOB, ON_A_BOARD
+from core.reach import AI_ELIGIBLE_JOB, ON_A_BOARD
 from core.volume_gate import VolumeGate
 
 # A person who may run AI work (api.budget.entitlements.entitled_sql). Formatted over a

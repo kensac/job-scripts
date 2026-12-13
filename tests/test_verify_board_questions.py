@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from api import db
-from core import store
+from core import page_fetches
 from core.answers import (
     _INPUT_NOTE,
     _VERIFY_INSTRUCTIONS,
@@ -68,7 +68,7 @@ async def test_a_posting_no_board_admits_keeps_the_plain_request(submitted):
     await _sweep()
 
     [spec] = submitted
-    content = store.get_content(url)
+    content = page_fetches.get_content(url)
     plain = questions._verification_spec(url, content)
     assert (spec.instructions, spec.input, spec.schema) == (
         plain.instructions,

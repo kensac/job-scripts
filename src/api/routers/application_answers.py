@@ -24,7 +24,7 @@ from api.routers.application_resumes import ResumeRef
 from core.answers import DEFAULT_STYLE
 from core.fetching import forms
 from core.fetching.hosts import hostname
-from core.store import get_content
+from core.page_fetches import get_content
 
 router = APIRouter()
 

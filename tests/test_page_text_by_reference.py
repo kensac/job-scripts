@@ -28,14 +28,16 @@ def test_a_held_fetch_reads_as_its_text_through_every_helper(objects):
     assert db.query_one("SELECT input_content FROM page_texts WHERE id = %s", (fetch_id,)) == {
         "input_content": None
     }
-    assert store.get_content(URL) == TEXT
-    assert store.get_contents([URL])[URL] == store.Page(fetch_id, TEXT)
+    assert page_fetches.get_content(URL) == TEXT
+    assert page_fetches.get_contents([URL])[URL] == page_fetches.Page(fetch_id, TEXT)
     assert page_fetches.text_of(fetch_id) == TEXT
     # The shared lookup still picks it: its length is stored beside the link.
     [row] = page_fetches.resolve(
         db.query(
             "SELECT q.id, q.input_content, q.content_ref FROM (SELECT %s::text AS url) j "
-            + store.CONTENT_LATERAL.format(url="j.url", columns="id, input_content, content_ref"),
+            + page_fetches.CONTENT_LATERAL.format(
+                url="j.url", columns="id, input_content, content_ref"
+            ),
             (URL,),
         )
     )
@@ -46,7 +48,7 @@ def test_a_link_that_cannot_be_read_fails_instead_of_reading_empty(objects):
     make_fetch(URL, content=TEXT)
     memory(objects).stored.clear()
     with pytest.raises(PayloadUnavailable):
-        store.get_content(URL)
+        page_fetches.get_content(URL)
 
 
 def test_a_half_moved_row_is_refused(objects):

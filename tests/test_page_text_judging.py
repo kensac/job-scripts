@@ -7,7 +7,7 @@ from __future__ import annotations
 import asyncio
 
 from api import db, page_refresh
-from core import page_fetches, store
+from core import page_fetches
 from tasks import page_text_judging
 from tests.factories.jobs import make_job
 from tests.factories.tasks import make_task
@@ -83,8 +83,8 @@ def test_readers_fall_back_to_the_postings_own_text(objects):
     notice = page_fetches.record(url, "passed", "scraped", NOTICE)
 
     assert notice in _rejected()
-    assert store.get_content(url) == _posting("Backend Engineer")
-    assert store.get_contents([url])[url].fetch_id == own
+    assert page_fetches.get_content(url) == _posting("Backend Engineer")
+    assert page_fetches.get_contents([url])[url].fetch_id == own
     # What the rejected fetch held is still readable by its id.
     assert page_fetches.text_of(notice) == NOTICE
 

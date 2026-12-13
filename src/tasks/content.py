@@ -13,9 +13,10 @@ from typing import Any
 from api import db, page_refresh, prompt_screens, verification_candidates
 from api.config_keys.fetching import CONTENT_BACKFILL_PER_CYCLE
 from core import catalog, page_fetches, screening, verdict_reads
+from core.page_fetches import MIN_CONTENT_CHARS
 from core.payloads import listings
 from core.payloads.objects import BundleCache, PayloadUnavailable
-from core.store import MIN_CONTENT_CHARS, SUBSCRIBED_SOURCE
+from core.reach import SUBSCRIBED_SOURCE
 from tasks.board import fetch_retry_interval
 from tasks.runtime import SCRAPE_CONCURRENCY, AdaptiveLimiter, cancelled, set_progress
 

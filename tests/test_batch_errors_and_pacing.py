@@ -16,8 +16,8 @@ import pytest
 
 from api import db, fetching, hosts, page_refresh
 from api.health import detectors
-from core import page_fetches, store
-from core.batch import dispatch
+from core import page_fetches
+from core.batch import collection, dispatch
 from core.batch.collection import _collect_batch
 from core.batch.specs import BatchResult, BatchSpec, _build_line
 from core.fetching.ats import resolvers
@@ -244,7 +244,7 @@ async def test_a_hashed_line_answers_the_request_it_was_sent_for():
 @pytest.mark.asyncio
 async def test_a_later_collection_maps_a_hashed_line_through_the_frozen_requests(monkeypatch):
     wire = _build_line(BatchSpec(LONG_URL), "m", "low", 10)["custom_id"]
-    monkeypatch.setattr(store, "submitted_custom_ids", lambda batch_id: ["u1", LONG_URL])
+    monkeypatch.setattr(collection, "submitted_custom_ids", lambda batch_id: ["u1", LONG_URL])
     fake = SimpleNamespace(
         id="b-later", status="completed", output_file_id="o1", error_file_id=None, errors=None
     )

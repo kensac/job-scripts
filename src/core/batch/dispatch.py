@@ -19,10 +19,10 @@ from collections.abc import Awaitable, Callable, Iterable
 
 lazy from openai import AsyncOpenAI
 
-from core import batch_capabilities, store
+from core import batch_capabilities
 from core.batch import anthropic_batches as anthropic
 from core.batch import gemini_batches as gemini
-from core.batch.collection import _collect_batch
+from core.batch.collection import _collect_batch, submitted_custom_ids
 from core.batch.progress import TERMINAL_STATES, BatchProgress, is_terminal, read_batch_progress
 from core.batch.specs import (
     BATCH_MAX_REQUESTS,
@@ -432,7 +432,7 @@ async def _collect_anthropic(
                 continue
             known = given
             if known is None:
-                known = anthropic.wire_ids(store.submitted_custom_ids(batch_id))
+                known = anthropic.wire_ids(submitted_custom_ids(batch_id))
             collected: dict[str, BatchResult] = {}
             await anthropic.collect(claude, batch, collected, known, create_missing=True)
         except Exception as exc:
@@ -465,7 +465,7 @@ async def _collect_gemini(
                 continue
             known = given
             if known is None:
-                known = gemini.wire_ids(store.submitted_custom_ids(batch_id))
+                known = gemini.wire_ids(submitted_custom_ids(batch_id))
             collected: dict[str, BatchResult] = {}
             await gemini.collect(gem, job, collected, known, create_missing=True)
         except Exception as exc:

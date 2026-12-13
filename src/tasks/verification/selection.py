@@ -12,7 +12,7 @@ from typing import Any
 from api import ai_pause, db, verification_candidates
 from api.config_keys.catalog import VERIFY_NEW_PER_CYCLE
 from core import catalog, verdict_reads
-from core.store import CONTENT_LATERAL, MIN_CONTENT_CHARS
+from core.page_fetches import CONTENT_LATERAL, MIN_CONTENT_CHARS
 
 
 def _in_flight(task_id: int) -> list[str]:
