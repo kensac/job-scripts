@@ -561,12 +561,12 @@ upstream. A worker idle beside pulls whose slots are closed is not stalled.
 Every pull records every listing in `listings`, matched by the pattern or not.
 Each row holds the posting text the listing call carried and the raw record
 minus that text. Greenhouse (with `content=true`), Lever, Ashby and Gem carry the
-text; it is assembled by the same `core/fetching/ats/common.py` helpers the resolvers
-use, so it is what a per-posting fetch would have returned. ByteDance carries
-it too, as a description and a requirement, and Jibe carries it; neither has a
+text; it is assembled by the same function in each vendor's
+`core/fetching/ats/` module that its resolver uses, so it is what a
+per-posting fetch would have returned. ByteDance carries it too, as a description and a requirement, and Jibe carries it; neither has a
 resolver. Amazon carries it too (the description and both qualification
 lists); it has no resolver, so a re-check fetches the posting page. Goldman
-carries it (`ats.goldman_text`), and its resolver reads the same text back
+carries it (`ats.goldman.goldman_text`), and its resolver reads the same text back
 from the site's GraphQL `role`. Google's feed carries it, and the `GoogleCareers`
 resolver reads the same text back from the posting's page. The page's text is
 the site, its navigation and a search sidebar with the posting about 4,500

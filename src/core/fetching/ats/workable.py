@@ -9,9 +9,21 @@ from core.fetching.ats.common import (
     UNSUPPORTED,
     AtsResolver,
     AtsResult,
+    clean_html,
+    join_posting_sections,
     parse_posted_date,
-    workable_text,
 )
+
+
+def workable_text(data: dict) -> str:
+    loc = data.get("location") or {}
+    return join_posting_sections(
+        data.get("title"),
+        ", ".join(str(loc[k]) for k in ("city", "region", "country") if loc.get(k)),
+        clean_html(data.get("description") or ""),
+        clean_html(data.get("requirements") or ""),
+        clean_html(data.get("benefits") or ""),
+    )
 
 
 class Workable(AtsResolver):
