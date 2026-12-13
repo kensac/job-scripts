@@ -102,9 +102,14 @@ def test_the_sweep_judges_older_fetches_once_their_text_is_shared(objects):
     )
     second = page_fetches.record("https://jobs.test/late", "passed", "scraped", NOTICE)
     assert _rejected() == {second}
+    # Folded: only what the sweep marks is dirty below.
+    db.execute("DELETE FROM latest_posting_checks_dirty")
 
     through = _run()
     assert _rejected() == {first, second}
+    # An answer that read the newly rejected fetch stops counting, so its
+    # posting's latest checks are folded again.
+    assert {r["url"] for r in db.query("SELECT url FROM latest_posting_checks_dirty")} == {early}
     # The embedding made from the notice goes with it, so the posting is
     # embedded again from its own text.
     assert db.query_one("SELECT 1 FROM posting_embeddings WHERE url = %s", (early,)) is None

@@ -2,8 +2,9 @@
 answer to each posting check, and keep the projection equal to `verdicts`.
 
 Triggers on ai_queries and jobs append the url of every answer or posting a
-write touches to latest_posting_checks_dirty (migration d81c5e2b7a43). This
-module is the projection's only writer:
+write touches to latest_posting_checks_dirty (migration d81c5e2b7a43);
+`mark_dirty` appends the ones whose answers change by a write the triggers do
+not see. This module is the projection's only writer:
 - `fold` recomputes the jobs of every dirty url from `verdicts`, writes the
   rows that differ, and deletes the dirty rows it saw;
 - `fold(everything=True)` does the same for every job: the first fill, and a
@@ -20,7 +21,10 @@ delete and stays for the next fold; until then a reader reads that url from
 
 from __future__ import annotations
 
-from typing import LiteralString, cast
+from collections.abc import Iterable
+from typing import Any, LiteralString, cast
+
+from psycopg import Connection
 
 from core.pool import pool
 from core.verdicts import reads
@@ -91,6 +95,18 @@ CURRENT: LiteralString = f"""
     UNION ALL
     SELECT t.job_id, t.check_type, t.status FROM ({_LATEST.format(jobs=_DIRTY_JOBS)}) t
 """
+
+
+def mark_dirty(urls: Iterable[str], conn: Connection[dict[str, Any]]) -> None:
+    """Marks these postings for the next fold, in the caller's transaction,
+    for an answer that stops counting by a write the triggers do not see (a
+    page fetch found not to be its posting's text, tasks.page_text_judging).
+    Until the fold, readers read them live from `verdicts`."""
+    conn.execute(
+        "INSERT INTO latest_posting_checks_dirty (url) SELECT DISTINCT unnest(%s::text[])",
+        (sorted(set(urls)),),
+    )
+
 
 # One fold at a time across the fleet.
 _LOCK_KEY = "hashtextextended('latest_posting_checks', 0)"

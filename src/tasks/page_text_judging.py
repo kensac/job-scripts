@@ -35,6 +35,7 @@ from api import db
 from core import page_fetches
 from core.payloads.objects import payload_digest
 from core.pool import connection
+from core.verdicts import latest
 from tasks.derivations.posting_embeddings import storage as embeddings
 from tasks.runtime import cancelled, checkpoint
 
@@ -134,11 +135,10 @@ def step(after: int, through: int) -> tuple[int, int, int]:
                 # An answer read off a rejected fetch no longer counts
                 # (verdicts); its postings' latest checks are folded again,
                 # and read live from verdicts until they are.
-                conn.execute(
-                    "INSERT INTO latest_posting_checks_dirty (url) "
-                    "SELECT DISTINCT url FROM page_fetches WHERE id = ANY(%s)",
-                    (rejected,),
-                )
+                urls = conn.execute(
+                    "SELECT url FROM page_fetches WHERE id = ANY(%s)", (rejected,)
+                ).fetchall()
+                latest.mark_dirty((r["url"] for r in urls), conn)
                 removed = embeddings.remove_read_from(rejected, conn)
     return rows[-1]["id"], len(rejected), removed
 

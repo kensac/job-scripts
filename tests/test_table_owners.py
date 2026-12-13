@@ -63,8 +63,6 @@ _EVERY_TABLE = {
 # it does. Never add a line; call the owner. A second writer that stays says
 # why.
 _EXTRA_WRITERS = {
-    # C7: derived facts are written by their derivation.
-    ("latest_posting_checks_dirty", "tasks.page_text_judging"): "C7",
     # Not yet planned: each moves into its owner the same way.
     ("account_deletions", "tasks.account_deletion"): "into api.accounts.deletion",
     ("imap_folder_cursors", "tasks.mail.imap_sync"): "into api.mail.imap_accounts",
