@@ -258,7 +258,7 @@ layers = [
     # The bounded contexts and the engines that run model work.
     "answer_inputs : batch : batch_capabilities : catalog : fallback : fetching : latest_posting_checks : mail : near_copy : page_fetches : payloads : pricing : provider_costs : query_instructions : routing : shapes : store : verdict_reads",
     # Vocabulary: value types and registries.
-    "answers : checks : derivations : filters : identity : needs : pay_screen : payload_versions : providers : reason_taxonomy : screening : verdict_equivalence : volume_gate",
+    "answers : checks : derivations : filters : needs : pay_screen : payload_versions : providers : reason_taxonomy : screening : verdict_equivalence : volume_gate",
     # The process kernel.
     "build : connection_settings : disposable_db : env : environment : migration_locks : paths : pool : secret_env",
 ]

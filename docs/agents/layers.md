@@ -121,7 +121,8 @@ From the `core layers` contract, highest first:
 - **Contexts and engines.** Fetching (`fetching`: boards, applicant-tracking
   systems, pages, urls), the catalog (`catalog`, the one writer of `jobs` and
   `listings`), page fetches (`page_fetches`), payloads (`payloads`), inbound
-  mail before the pipeline (`mail`), the model catalog (`pricing`, `routing`,
+  mail before the pipeline and its owner's addresses (`mail`), the model
+  catalog (`pricing`, `routing`,
   `fallback`, `batch_capabilities`, `provider_costs`), the batch transport
   (`batch`), the answer ledger (`store`, `verdict_reads`,
   `query_instructions`, `answer_inputs`, `latest_posting_checks`),
@@ -131,7 +132,7 @@ From the `core layers` contract, highest first:
 - **Vocabulary**: value types and registries with no engine behind them:
   `answers`, `checks`, `derivations`, `payload_versions`, `providers`, `screening`,
   `pay_screen`, `filters`, `reason_taxonomy`, `volume_gate`, `needs`,
-  `identity`, `verdict_equivalence`.
+  `verdict_equivalence`.
 - **Kernel**: the process and its connections: `env`, `environment`,
   `secret_env`, `build`, `paths`, `pool`, `connection_settings`,
   `disposable_db`, `migration_locks`.
