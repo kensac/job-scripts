@@ -406,7 +406,7 @@ interfaces = ["api.routers.job_path"]
 name = "api.resolve is entered through its public modules"
 type = "public_surface"
 package = "api.resolve"
-public = ["api.resolve.choice_policy", "api.resolve.contracts"]
+public = ["api.resolve.choice_policy", "api.resolve.commands", "api.resolve.contracts"]
 interfaces = ["api.routers.resolve"]
 
 [[tool.importlinter.contracts]]
