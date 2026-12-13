@@ -18,7 +18,6 @@ from core.answers import VERIFY_INPUT_CHARS
 from core.batch.specs import BatchResult
 from core.derivations.compensation import COMP_INPUT_CHARS
 from core.filters import build_custom_decision_instructions
-from tasks import verify as task_verify
 from tasks.derivations import compensation as task_comp
 from tasks.verification import new_postings
 from tests.factories.jobs import make_ready_job, make_requirements
@@ -90,7 +89,7 @@ async def test_task_and_experiment_inputs_share_the_derivation_cap(
     else:
         make_ready_job(content=content, closed="", clearance="")
         monkeypatch.setattr(new_postings, "run_batched", capture)
-        await task_verify.handle_verify_new(make_task("verify_new", status="running"), {})
+        await new_postings.handle_verify_new(make_task("verify_new", status="running"), {})
 
     assert len(captured) == 1
     experiment_input = exp.steps()[family].build_input({"input_content": content})

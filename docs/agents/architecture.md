@@ -289,7 +289,8 @@ The new-posting sweep selects uncleared postings
 (`tasks/verification/near_copies.py`), and records new closed, clearance and
 board verdicts (`tasks/verification/new_postings.py`). Keep candidate selection and result settlement
 with their respective sweep; only request construction is shared. The task
-registry still maps the same three handler kinds through `tasks/verify.py`.
+registry maps the three handler kinds straight to `new_postings` and
+`reverification`.
 
 **The same question is not bought twice.** A verification verdict records
 `request_sha256`, the hash of everything that could change its answer: model,

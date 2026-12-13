@@ -6,8 +6,7 @@ import pytest
 from api import db
 from api.verdicts import Verdict, record_ai_verdict
 from core.batch.specs import BatchSpec
-from tasks import verify
-from tasks.verification import new_postings
+from tasks.verification import new_postings, reverification
 from tests.factories.batches import make_batch_result
 from tests.factories.tasks import make_task
 
@@ -45,9 +44,9 @@ async def test_joint_verification_allocates_cost_once_and_survives_replay(monkey
     monkeypatch.setattr(new_postings, "run_batched", collect)
     for _ in range(2):
         if kind == "verify_new":
-            await verify.handle_verify_new(task, {})
+            await new_postings.handle_verify_new(task, {})
         else:
-            verify._record_reverify_results(task, [result])
+            reverification._record_reverify_results(task, [result])
     rows = db.query(
         "SELECT check_type, cost_usd, total_tokens FROM ledger_rows WHERE url=%s ORDER BY id",
         (url,),
