@@ -55,52 +55,6 @@ _AVAILABLE = catalog.IS_AVAILABLE.format(job="j")
 PURPOSE = application_writes.PURPOSE
 
 
-def ensure_answer_rows(
-    user_id: int, job_id: int, questions: list[dict[str, Any]], *, task_id: int | None = None
-) -> None:
-    """An answer row for each form question (key, label, required), its
-    question text kept current. A row whose question text changed moves to a
-    new draft revision, unless task `task_id` holds the reservation for its
-    current revision."""
-    with db.transaction():
-        # Admission locks job -> task -> answers. Inserts also acquire a job
-        # foreign-key lock, so take that first rather than after answer locks.
-        db.query_one("SELECT id FROM jobs WHERE id = %s FOR KEY SHARE", (job_id,))
-        task = (
-            db.query_one("SELECT payload FROM tasks WHERE id = %s FOR UPDATE", (task_id,))
-            if task_id
-            else None
-        )
-        reserved = (task["payload"].get("draft_requests") or {}) if task else {}
-        db.query(
-            "SELECT id FROM application_answers WHERE user_id = %s AND job_id = %s ORDER BY id FOR UPDATE",
-            (user_id, job_id),
-        )
-        for question in sorted(questions, key=lambda value: value["key"]):
-            owned_revision = reserved.get(f"{job_id}|{question['key']}", {}).get("revision")
-            db.execute(
-                """
-                INSERT INTO application_answers (user_id, job_id, key, question, source, required)
-                VALUES (%s, %s, %s, %s, 'form', %s)
-                ON CONFLICT (user_id, job_id, key) DO UPDATE
-                    SET question = EXCLUDED.question, required = EXCLUDED.required,
-                        draft_revision = CASE
-                            WHEN application_answers.question IS DISTINCT FROM EXCLUDED.question
-                             AND application_answers.draft_revision IS DISTINCT FROM %s
-                            THEN application_answers.draft_revision + 1
-                            ELSE application_answers.draft_revision END
-                """,
-                (
-                    user_id,
-                    job_id,
-                    question["key"],
-                    question["label"],
-                    bool(question.get("required")),
-                    owned_revision,
-                ),
-            )
-
-
 def auto_draft(user_id: int) -> bool:
     """Whether the sweep drafts for this person. On unless they turned it off
     (prefs.auto_draft = false); the resume is what opts a person in."""
@@ -308,7 +262,7 @@ async def handle_application_draft(task_id: int, payload: dict[str, Any]) -> Non
         # date) is drafted only when asked for by key: a live Greenhouse form
         # carried seven of them beside two real questions, and a draft for
         # "LinkedIn Profile" is noise the person has to delete.
-        ensure_answer_rows(
+        application_writes.ensure_answer_rows(
             user_id,
             job_id,
             [q for q in questions if q.get("kind") == "long" or q["key"] in (keys or [])],
@@ -451,7 +405,7 @@ def _open_answer_rows(user_id: int) -> None:
         ),
         {"uid": user_id},
     ):
-        ensure_answer_rows(
+        application_writes.ensure_answer_rows(
             user_id, r["job_id"], [q for q in r["questions"] if q.get("kind") == "long"]
         )
 

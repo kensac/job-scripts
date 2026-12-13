@@ -4,6 +4,7 @@ import pytest
 
 from api import db, model_choice
 from api.ai import live_calls
+from api.apply import writes as application_writes
 from api.budget import entitlements
 from core import pricing
 from core.query_instructions import hydrate
@@ -137,7 +138,7 @@ async def test_every_consumed_application_result_records_transport_and_cached_us
     job = _job_with_page()
     text = _answer_live(monkeypatch, outcome, '{"answer": "Fits."}')
     seed_text_resume(uid, "main", "Python")
-    application.ensure_answer_rows(uid, job["id"], [{"key": "why", "label": "Why us?"}])
+    application_writes.ensure_answer_rows(uid, job["id"], [{"key": "why", "label": "Why us?"}])
     task_id = make_task("application_draft", {"user_id": uid}, status="running")
     monkeypatch.setattr(application, "load_config", lambda *args: (ent, cfg))
 

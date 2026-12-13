@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 
 from api import db
-from api.apply.writes import reserve_task
+from api.apply.writes import ensure_answer_rows, reserve_task
 from core import pricing
 from core.batch import dispatch
 from core.batch.specs import BatchResult, BatchSpec
@@ -107,7 +107,7 @@ async def test_application_collects_paid_drafts_after_resume_removed_and_auto_dr
 ):
     uid = make_user()
     job_id = make_job()
-    application.ensure_answer_rows(uid, job_id, [{"key": "why", "label": "Why us?"}])
+    ensure_answer_rows(uid, job_id, [{"key": "why", "label": "Why us?"}])
     db.execute(
         "INSERT INTO user_settings (user_id, prefs) VALUES (%s, %s)",
         (uid, db.jsonb({"auto_draft": False})),
