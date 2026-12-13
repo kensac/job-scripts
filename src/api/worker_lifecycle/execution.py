@@ -150,11 +150,12 @@ def _defer(task: dict[str, Any], claim: TaskClaim, deferred: Deferred) -> None:
             "UPDATE tasks SET status = 'pending', started_at = NULL, last_heartbeat = NULL, "
             "worker = NULL, attempts = GREATEST(attempts - 1, 0), not_before = %(not_before)s "
             "WHERE id = %(tid)s AND status = 'running' AND worker = %(worker)s "
-            "AND attempts = %(attempts)s RETURNING id, worker, attempts, not_before",
-            "deferred",
-            detail=task_history.fields("not_before"),
+            "AND attempts = %(attempts)s "
             # The row no longer names the worker that deferred it.
-            worker="%(worker)s",
+            "RETURNING id, attempts, not_before, %(worker)s::text AS deferred_by",
+            "deferred",
+            detail=("not_before",),
+            worker="deferred_by",
         ),
         {
             "not_before": deferred.not_before,
@@ -179,7 +180,7 @@ def _requeue_after_transient(
             "last_heartbeat = NULL, error = %s WHERE id = %s AND status = 'running' "
             "AND worker = %s AND attempts = %s RETURNING id, worker, attempts, error",
             "requeued",
-            detail=task_history.ERROR,
+            detail=("error",),
         ),
         (
             f"retrying after transient error: {str(exc)[:200]}",

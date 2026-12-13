@@ -132,7 +132,7 @@ def test_a_worker_lost_for_good_is_failed_with_the_reapers_error():
     assert "worker lost" in failed["detail"]["error"]
 
 
-def test_a_release_at_shutdown_is_recorded_only_while_the_claim_is_ours():
+def test_a_release_at_shutdown_is_recorded():
     """What a deploy does to a running task, invisible in the row because the
     attempt is given back."""
     mine = queue.enqueue("run_filter", {})
@@ -145,6 +145,8 @@ def test_a_release_at_shutdown_is_recorded_only_while_the_claim_is_ours():
         "detail": None,
     }
 
+
+def test_a_release_after_the_claim_moved_on_records_nothing():
     taken = queue.enqueue("run_filter", {})
     worker._claim_task()
     reclaim_elsewhere(taken)

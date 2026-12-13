@@ -31,7 +31,7 @@ const history = {
       id: 2,
       at: '2026-12-13T10:01:00Z',
       event: 'claimed',
-      worker: 'oci',
+      worker: 'worker-a',
       attempt: 1,
       detail: null,
     },
@@ -39,7 +39,7 @@ const history = {
       id: 3,
       at: '2026-12-13T10:04:00Z',
       event: 'released',
-      worker: 'oci',
+      worker: 'worker-a',
       attempt: 0,
       detail: null,
     },
@@ -47,7 +47,7 @@ const history = {
       id: 4,
       at: '2026-12-13T10:06:00Z',
       event: 'failed',
-      worker: 'hetzner',
+      worker: 'worker-b',
       attempt: 1,
       detail: { error: 'board answered 500' },
     },
@@ -87,7 +87,7 @@ describe('an open task', () => {
     expect(steps).toHaveLength(4)
     expect(steps[0]).toContain('key ingest:acme:1')
     expect(steps[2]).toContain('released')
-    expect(steps[2]).toContain('oci')
+    expect(steps[2]).toContain('worker-a')
     expect(steps[3]).toContain('board answered 500')
   })
 })

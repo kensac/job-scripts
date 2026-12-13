@@ -112,7 +112,7 @@ def finish(task_id: int, status: Literal["done", "failed"], error: str | None = 
             RETURNING id, worker, attempts, error
             """,
             status,
-            detail=task_history.ERROR,
+            detail=("error",),
         ),
         {
             "status": status,
@@ -137,7 +137,7 @@ def fail_unavailable_payload(task_id: int, error: str) -> None:
             '\'{"payload_recovery":{"reason":"payload_unavailable"}}\'::jsonb '
             f"WHERE id=%(tid)s AND status='running'{owned} RETURNING id, worker, attempts, error",
             "failed",
-            detail=task_history.ERROR,
+            detail=("error",),
         ),
         {"tid": task_id, "error": error, **owned_params},
     )
@@ -207,7 +207,7 @@ def maybe_finalize_parent(parent_id: int, chunks_finished: Mapping[str, ChunksFi
                 "UPDATE tasks SET status=%s,error=%s,finished_at=now() WHERE id=%s "
                 "AND status='waiting' RETURNING id, worker, attempts, error",
                 "failed" if n_failed else "done",
-                detail=task_history.ERROR,
+                detail=("error",),
             ),
             (
                 "failed" if n_failed else "done",
@@ -235,7 +235,7 @@ def reconcile_chunks(chunks_finished: Mapping[str, ChunksFinished]) -> None:
             "AND parent_id IN (SELECT id FROM tasks WHERE status = 'cancelled') "
             "RETURNING id, worker, attempts, error",
             "cancelled",
-            detail=task_history.ERROR,
+            detail=("error",),
         ),
         (CHUNK_KINDS,),
     )
@@ -276,7 +276,7 @@ def _write_progress(
         statement = task_history.recorded(
             statement + " RETURNING id, worker, attempts, progress->'label' AS label",
             "checkpointed",
-            detail=task_history.fields("label"),
+            detail=("label",),
         )
     return db.execute_count(
         statement,

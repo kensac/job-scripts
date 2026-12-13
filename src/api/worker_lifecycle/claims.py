@@ -177,7 +177,7 @@ def reap_stale_tasks(worker_name: str) -> None:
             RETURNING id, worker, attempts, error
             """,
             "failed",
-            detail=task_history.ERROR,
+            detail=("error",),
         ),
         limits,
     )

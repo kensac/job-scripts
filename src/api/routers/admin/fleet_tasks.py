@@ -160,9 +160,10 @@ def task_events(
 ) -> task_history.TaskHistory:
     """Every step the task took, oldest first (api.task_history). A task
     enqueued before its history was recorded has none."""
-    if db.query_one("SELECT 1 FROM tasks WHERE id = %s", (task_id,)) is None:
+    found = task_history.history(task_id, first, after)
+    if found is None:
         raise refuse(404, "TASK_NOT_FOUND", "no such task")
-    return task_history.history(task_id, first, after)
+    return found
 
 
 class CancelTasksBody(BaseModel):

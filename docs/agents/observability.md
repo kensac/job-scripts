@@ -84,8 +84,11 @@ on the row at all, though Loki counted 898 of them in 30 days on three of
 five hosts. Each owner's write is wrapped in `api.task_history.recorded`, a
 data-modifying CTE that appends one event per row it moved, so the history
 commits with the row or not at all, with no extra round trip and no trigger.
-The events and what each one's `detail` carries are in that module's
-docstring. Progress and heartbeats are not steps; a checkpoint that stores a
+The module is the table's only reader and writer: a closed
+`TaskEventKind` declares every event (its docstring says what each one's
+`detail` carries), `recorded` extends a write that moves a task, `record`
+appends a step that writes no task row (a signal), and `history` reads one
+task's events. A new kind or reader touches that module alone. Progress and heartbeats are not steps; a checkpoint that stores a
 place to resume from is. `tests/test_task_writes_owned.py` fails on a write
 that sets a task's status or inserts one without `recorded`. The admin queue
 reads a task's history at `GET /admin/tasks/{id}/events`, a connection,

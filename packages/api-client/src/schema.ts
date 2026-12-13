@@ -14870,8 +14870,7 @@ export interface components {
              * Format: date-time
              */
             at: string;
-            /** Event */
-            event: string;
+            event: components["schemas"]["TaskEventKind"];
             /** Worker */
             worker: string | null;
             /** Attempt */
@@ -14881,6 +14880,8 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** @enum {string} */
+        TaskEventKind: "enqueued" | "claimed" | "deferred" | "checkpointed" | "parked" | "resumed" | "waiting" | "requeued" | "released" | "reaped" | "recovered" | "done" | "failed" | "cancelled";
         /**
          * TaskHistory
          * @description A connection (api.connections) of one task's events, oldest first.

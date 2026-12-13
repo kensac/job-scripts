@@ -36,14 +36,14 @@ A step that writes the task row is recorded by wrapping that write in
 from __future__ import annotations
 
 import datetime
-from typing import Any, LiteralString, overload
+from typing import Any, Literal, LiteralString, get_args, overload
 
 from pydantic import BaseModel
 
 from api import db
 from api.connections import Keyset, PageInfo, decode_cursor, page_of, position_of
 
-EVENTS = (
+type TaskEventKind = Literal[
     "enqueued",
     "claimed",
     "deferred",
@@ -58,52 +58,71 @@ EVENTS = (
     "done",
     "failed",
     "cancelled",
-)
+]
+"""Every step a task can take: the one place a new kind is declared (and
+described in the module docstring). Writers and readers name kinds only
+through this type."""
+
+EVENTS: tuple[TaskEventKind, ...] = get_args(TaskEventKind.__value__)
 
 
-def fields(*columns: LiteralString) -> LiteralString:
-    """A detail of the returned `columns` that are not null, by name; NULL
+def _known(event: str) -> None:
+    if event not in EVENTS:
+        raise ValueError(f"unknown task event {event!r}")
+
+
+def _detail(columns: tuple[str, ...]) -> str:
+    """The named returned columns that are not null, as a JSON object; NULL
     when all are."""
+    if not columns:
+        return "NULL"
+    for column in columns:
+        if not column.isidentifier():
+            raise ValueError(f"not a column name: {column!r}")
     pairs = ", ".join(f"'{c}', {c}" for c in columns)
     return f"NULLIF(jsonb_strip_nulls(jsonb_build_object({pairs})), '{{}}'::jsonb)"
-
-
-# The detail of a step that sets the row's error.
-ERROR = fields("error")
 
 
 @overload
 def recorded(
     statement: LiteralString,
-    event: LiteralString,
+    event: TaskEventKind,
     *,
-    detail: LiteralString = ...,
+    detail: tuple[LiteralString, ...] = ...,
     worker: LiteralString = ...,
 ) -> LiteralString: ...
 @overload
-def recorded(statement: str, event: str, *, detail: str = ..., worker: str = ...) -> str: ...
-def recorded(statement: str, event: str, *, detail: str = "NULL", worker: str = "worker") -> str:
-    """`statement` with one `event` appended to task_events per tasks row it
-    wrote, as a single statement whose result is `statement`'s own.
+def recorded(
+    statement: str, event: TaskEventKind, *, detail: tuple[str, ...] = ..., worker: str = ...
+) -> str: ...
+def recorded(
+    statement: str, event: TaskEventKind, *, detail: tuple[str, ...] = (), worker: str = "worker"
+) -> str:
+    """`statement`, a write that moves a task, extended to record `event`
+    for every tasks row it wrote, in the same statement, so the row and its
+    history commit together. Its result is `statement`'s own.
 
     `statement` is an INSERT or UPDATE of tasks whose RETURNING names `id`,
-    `worker` and `attempts`, and whatever `detail` reads. `detail` and
-    `worker` are SQL over those returned columns (or a bound parameter of
-    the statement): the row as the step left it. A data-modifying CTE runs
-    once whether or not the outer query reads it, and both writes commit
-    together."""
-    if event not in EVENTS:
-        raise ValueError(f"unknown task event {event!r}")
+    `attempts`, the column `worker` names (default the row's worker), and
+    each column in `detail`: the row as the step left it. A data-modifying
+    CTE runs once whether or not the outer query reads it."""
+    _known(event)
+    if not worker.isidentifier():
+        raise ValueError(f"not a column name: {worker!r}")
     return f"""
         WITH changed AS ({statement}),
         recorded AS (
             INSERT INTO task_events (task_id, event, worker, attempt, detail)
-            SELECT id, '{event}', {worker}, attempts, {detail} FROM changed)
+            SELECT id, '{event}', {worker}, attempts, {_detail(detail)} FROM changed)
         SELECT * FROM changed"""
 
 
 def record(
-    task_id: int, event: str, *, worker: str | None = None, detail: dict[str, Any] | None = None
+    task_id: int,
+    event: TaskEventKind,
+    *,
+    worker: str | None = None,
+    detail: dict[str, Any] | None = None,
 ) -> None:
     """Append `event` to a task's history for a step that does not write the
     task row itself (a signal sent to the task, or consumed by it). Runs on
@@ -113,8 +132,7 @@ def record(
     A step that does write the row goes through `recorded` instead, so the
     row and its history cannot disagree. A new event is added to `EVENTS`
     and described in this module's docstring."""
-    if event not in EVENTS:
-        raise ValueError(f"unknown task event {event!r}")
+    _known(event)
     db.execute(
         "INSERT INTO task_events (task_id, event, worker, attempt, detail) "
         "SELECT id, %s, %s, attempts, %s FROM tasks WHERE id = %s",
@@ -125,7 +143,7 @@ def record(
 class TaskEvent(BaseModel):
     id: int
     at: datetime.datetime
-    event: str
+    event: TaskEventKind
     worker: str | None
     attempt: int
     detail: dict[str, Any] | None
@@ -146,8 +164,11 @@ _IN_ORDER = Keyset(
 )
 
 
-def history(task_id: int, first: int, after: str | None) -> TaskHistory:
-    """The first `first` of a task's events after the cursor `after`."""
+def history(task_id: int, first: int, after: str | None) -> TaskHistory | None:
+    """The first `first` of a task's events after the cursor `after`; None
+    when there is no such task."""
+    if db.query_one("SELECT 1 FROM tasks WHERE id = %s", (task_id,)) is None:
+        return None
     query = {"task": task_id}
     position = decode_cursor(after, query) if after else None
     args: dict[str, Any] = {"task": task_id, "limit": first + 1}

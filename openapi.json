@@ -67282,8 +67282,7 @@
             "title": "At"
           },
           "event": {
-            "type": "string",
-            "title": "Event"
+            "$ref": "#/components/schemas/TaskEventKind"
           },
           "worker": {
             "anyOf": [
@@ -67323,6 +67322,25 @@
           "detail"
         ],
         "title": "TaskEvent"
+      },
+      "TaskEventKind": {
+        "type": "string",
+        "enum": [
+          "enqueued",
+          "claimed",
+          "deferred",
+          "checkpointed",
+          "parked",
+          "resumed",
+          "waiting",
+          "requeued",
+          "released",
+          "reaped",
+          "recovered",
+          "done",
+          "failed",
+          "cancelled"
+        ]
       },
       "TaskHistory": {
         "properties": {

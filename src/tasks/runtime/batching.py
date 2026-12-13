@@ -110,7 +110,7 @@ def park_awaiting_batch(task_id: int, batch_ids: list[str]) -> bool:
                 RETURNING id, worker, attempts, payload->'batch_ids' AS batch_ids
                 """,
                 "parked",
-                detail=task_history.fields("batch_ids"),
+                detail=("batch_ids",),
             ),
             {"tid": task_id, **owned_params},
         )

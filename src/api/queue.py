@@ -50,7 +50,7 @@ def insert(kind: str, payload: dict[str, Any], dedupe_key: str | None = None) ->
             "VALUES (%s, %s, %s, %s) ON CONFLICT (dedupe_key) DO NOTHING "
             "RETURNING id, worker, attempts, dedupe_key, parent_id",
             "enqueued",
-            detail=task_history.fields("dedupe_key", "parent_id"),
+            detail=("dedupe_key", "parent_id"),
         ),
         (kind, db.jsonb(payload), dedupe_key, payload.get("parent_id")),
     )
@@ -131,7 +131,7 @@ def cancel(
             RETURNING id, worker, attempts, error
             """,
             "cancelled",
-            detail=task_history.ERROR,
+            detail=("error",),
         ),
         params,
     )
