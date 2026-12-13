@@ -3613,10 +3613,10 @@ export interface paths {
          *     at least they are pulled.
          *
          *     sources.active is already the switch that stops both the scrape and the AI
-         *     spend on a board's postings (SUBSCRIBED_SOURCE in core/store.py), and
+         *     spend on a board's postings (SUBSCRIBED_SOURCE in core/reach.py), and
          *     ingest_interval_hours caps the interval the scheduler computes
-         *     (api.sources.cadence), so a category is a way
-         *     of SELECTING rows for those writes, not a second layer of state. Every row
+         *     (api.sources.cadence), so a category is a way of SELECTING rows for
+         *     those writes, not a second layer of state. Every row
          *     shows its own values afterwards, and nothing is overridden silently. The
          *     top level is the format (all Workday boards), the level below is a bundle
          *     (the quant firms), and names catch the rest.
@@ -5986,9 +5986,9 @@ export interface components {
          *
          *     `configured` is false for a source that has supplied postings and has no
          *     catalog row. `funnel` is keyed by check name rather than declaring one
-         *     field per check, because the checks are a registry (core.checks) and a
-         *     model enumerating them would be the literal that registry exists to
-         *     remove; the `custom` key carries the wider shape.
+         *     field per check, because the checks are a registry (core.verdicts.checks)
+         *     and a model enumerating them would be the literal that registry exists
+         *     to remove; the `custom` key carries the wider shape.
          */
         BoardAnalytics: {
             /** Source */

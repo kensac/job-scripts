@@ -245,9 +245,9 @@ class BoardAnalytics(BaseModel):
 
     `configured` is false for a source that has supplied postings and has no
     catalog row. `funnel` is keyed by check name rather than declaring one
-    field per check, because the checks are a registry (core.checks) and a
-    model enumerating them would be the literal that registry exists to
-    remove; the `custom` key carries the wider shape.
+    field per check, because the checks are a registry (core.verdicts.checks)
+    and a model enumerating them would be the literal that registry exists
+    to remove; the `custom` key carries the wider shape.
     """
 
     source: str
