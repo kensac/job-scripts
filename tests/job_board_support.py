@@ -7,7 +7,7 @@ passed; subscribe with tests.factories.users.subscribe.
 from __future__ import annotations
 
 from api import db
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 from tests.factories.jobs import upload
 
 # Searches whose text must match literally: (search, a title that contains it,

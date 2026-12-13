@@ -3,8 +3,8 @@ from __future__ import annotations
 from api import db, page_refresh, verdicts
 from api.ai import live_calls
 from core import page_fetches
-from core.checks import JobClosedResponse
 from core.page_fetches import Page
+from core.verdicts.checks import JobClosedResponse
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.factories.users import user_id_for_subject

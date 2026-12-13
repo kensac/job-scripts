@@ -52,7 +52,7 @@ Each phase ships on its own and leaves the system working.
 | # | Phase | State |
 |---|---|---|
 | 0 | The layering is enforced | **Done.** `lint-imports` runs in CI over the contracts in `pyproject.toml` |
-| 1 | Check types are a registry | **Done.** A new posting check is a `core.checks.POSTING_CHECKS` registration |
+| 1 | Check types are a registry | **Done.** A new posting check is a `core.verdicts.checks.POSTING_CHECKS` registration |
 | 2 | A board row and the working set are told apart | **Done.** `user_jobs` holds person state, `user_job_working_set` what the filters picked |
 | 3 | Catalog observations are facts | **Done.** Availability is `source_observations`; `jobs.active` is frozen |
 | 4 | ~~Derivations are content addressed~~ | **Dropped.** Measured; see below |
@@ -80,10 +80,10 @@ storage behind a kind changes the view and no reader.
 
 - **`verdicts`** is the decided answers. `tests/test_verdicts_view.py` fails
   when a new reader restates which rows are answers instead of reading the
-  view, and when a module outside `core/verdict_reads.py` writes a
+  view, and when a module outside `core/verdicts/reads.py` writes a
   latest-answer shape (`ORDER BY id DESC` over the view, or an `EXISTS` on one
   posting's answers); its allow-list names each exception and why.
-- **How an answer is read is `core/verdict_reads.py`'s**: `latest`,
+- **How an answer is read is `core/verdicts/reads.py`'s**: `latest`,
   `latest_status`, `read_latest`, `latest_per`, `latest_checks` (keyed on
   `jobs.id`, not url), `closed_verdict`, `has_verdict`, `verified_open`. What
   a posting is now is its latest answer, never "ever rejected" or "ever
@@ -92,7 +92,7 @@ storage behind a kind changes the view and no reader.
 - **`page_texts`** is the fetches that brought text back. A custom filter's
   input, which wraps the page with company and title, is not page text.
 - **Page fetches are their own table, `page_fetches`, written only by
-  `core.page_fetches.record`.** `core.store.ai_result_row` refuses
+  `core.page_fetches.record`.** `core.verdicts.ledger.ai_result_row` refuses
   `check_type = 'content'`, so a fetch cannot be written where no view reads
   it. Fetch ids come from `ai_queries_id_seq`, so every `content_row_id` that
   named a fetch before the move still does.
@@ -115,7 +115,7 @@ storage behind a kind changes the view and no reader.
   no fetch or call produced (near-copy reuse, an ATS closure, ingest) has
   neither.
 - **Writers store no copy of the input or the usage.** What an answer was
-  asked is `core.answer_inputs.sql` over its fetch. Readers read both through
+  asked is `core.verdicts.inputs.sql` over its fetch. Readers read both through
   `ledger_rows`: the input rebuilt from the fetch, and the call's numbers on
   the first answer naming the call with zeros on its siblings. Each derived
   column is a correlated lookup in the select list, not a join, because a

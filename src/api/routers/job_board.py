@@ -23,9 +23,10 @@ from api.board.ats import ATS_SQL, AtsName
 from api.config_keys.boards import BOARD_DEFAULT_SORT
 from api.identity import AuthedUser
 from api.reports import ReportKind, report_kinds
-from core import catalog, taste, verdict_reads
+from core import catalog, taste
 from core.derivations.compensation import CompBasis, CompPeriod
-from core.verdict_reads import Openness
+from core.verdicts import reads
+from core.verdicts.reads import Openness
 
 router = APIRouter()
 
@@ -44,7 +45,7 @@ _JOB_ROW = f"""
     (SELECT p.status FROM posting_uploads p WHERE p.job_id = j.id) AS extraction_status,
     pay.comp_min, pay.comp_max, pay.comp_text, pay.comp_currency,
     pay.comp_period, pay.comp_basis,
-    {verdict_reads.closed_verdict("j.url")} AS closed_verdict,
+    {reads.closed_verdict("j.url")} AS closed_verdict,
     uj.status, {applications.applied_on("uj")} AS date_applied, uj.notes, uj.size, uj.recruiter,
     uj.connection1, uj.connection2, uj.documents,
     COALESCE(uj.hidden, FALSE) AS hidden

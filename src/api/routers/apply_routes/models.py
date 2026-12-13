@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from api.apply.fields import ResolvedField
 from core.derivations.compensation import CompPeriod
-from core.verdict_reads import Openness
+from core.verdicts.reads import Openness
 
 
 class RememberedAnswer(BaseModel):

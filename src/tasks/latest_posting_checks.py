@@ -1,4 +1,4 @@
-"""Fold dirty urls into latest_posting_checks (core.latest_posting_checks).
+"""Fold dirty urls into latest_posting_checks (core.verdicts.latest).
 
 Every scheduler cycle a fold takes in the urls whose answers or postings
 changed: production wrote about 1,213 non-custom answers (some 600 distinct
@@ -21,7 +21,7 @@ import asyncio
 import logging
 from typing import Any
 
-from core import latest_posting_checks
+from core.verdicts import latest
 from tasks.runtime import set_progress
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 async def handle_fold_latest_posting_checks(task_id: int, payload: dict[str, Any]) -> None:
     everything = bool(payload.get("everything"))
-    counts = await asyncio.to_thread(latest_posting_checks.fold, everything=everything)
+    counts = await asyncio.to_thread(latest.fold, everything=everything)
     logger.info("latest_posting_checks fold (everything=%s): %s", everything, counts)
     set_progress(
         task_id,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 
 
 def make_verdict(

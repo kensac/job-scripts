@@ -7,7 +7,7 @@ from api.ai import live_calls
 from api.apply import writes as application_writes
 from api.budget import entitlements
 from core import pricing
-from core.query_instructions import hydrate
+from core.verdicts.instructions import hydrate
 from tasks import application
 from tasks.filtering import personal_runs as filters
 from tests.factories.batches import make_batch_result

@@ -5,7 +5,7 @@ from api.ai import batch_results
 from api.ai.batch_results import checkpoint, snapshot_specs, unconsumed
 from core.batch.specs import BatchResult, BatchSpec
 from core.shapes import APPLICATION_TASK
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 from tasks import runtime
 from tasks.filtering import personal_runs as filters
 from tasks.runtime import batching

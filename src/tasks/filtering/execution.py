@@ -34,7 +34,7 @@ from core.fallback import (
 from core.filters import build_custom_decision_instructions, build_custom_input
 from core.page_fetches import Page, get_contents
 from core.providers import registry
-from core.store import decided_custom_urls
+from core.verdicts.ledger import decided_custom_urls
 from tasks.runtime import (
     SCRAPE_CONCURRENCY,
     AdaptiveLimiter,

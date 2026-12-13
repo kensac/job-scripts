@@ -15,9 +15,10 @@ from typing import Any, LiteralString, cast
 
 from psycopg import Connection
 
-from core import query_instructions, verdict_reads
 from core.env import WORKER_NAME
 from core.pool import connection
+from core.verdicts import reads
+from core.verdicts.instructions import hydrate, intern
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +99,7 @@ def _interned(conn: Connection[dict[str, Any]], rows: list[dict[str, Any]]) -> l
     for row in rows:
         text = row["instructions"]
         if text is not None and text not in ids:
-            ids[text] = query_instructions.intern(conn, text)
+            ids[text] = intern(conn, text)
         interned.append({**row, "instructions_id": ids[text] if text is not None else None})
     return interned
 
@@ -128,7 +129,7 @@ def ai_result_row(
     created_at is left to the database clock: comparing an app-host time with
     a batch's database time can discard a valid reverify as stale. What the
     answer was asked and what its call cost are not stored here: page_fetch_id
-    names the fetch it read (core.answer_inputs rebuilds the input) and
+    names the fetch it read (core.verdicts.inputs rebuilds the input) and
     model_call_id the call, which model_calls priced once when it was made.
     ledger_rows reads both.
     """
@@ -196,11 +197,11 @@ def decided_custom_urls(
     clause = " AND model = ANY(%s)" if models is not None else ""
     params = (urls, prompt_hash, models) if models is not None else (urls, prompt_hash)
     with connection() as conn:
-        sql = verdict_reads.latest_per(
+        sql = reads.latest_per(
             "url",
             "url, instructions_id",
             f"url = ANY(%s) AND check_type = 'custom' AND prompt_hash = %s{clause}",
         )
         rows = conn.execute(_as_query(sql), params).fetchall()
-    query_instructions.hydrate(rows)
+    hydrate(rows)
     return {row["url"] for row in rows}

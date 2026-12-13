@@ -9,8 +9,8 @@ import datetime
 from dataclasses import dataclass
 from typing import Literal, LiteralString, cast
 
-from core.checks import POSTING_CHECKS
 from core.pool import connection
+from core.verdicts.checks import POSTING_CHECKS
 
 
 def _check(check: str) -> str:

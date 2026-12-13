@@ -12,7 +12,7 @@ from core import page_fetches, routing
 from core.fallback import MANAGED_BOARD_PURPOSE
 from core.filters import compute_filter_hash
 from core.providers import registry
-from core.store import decided_custom_urls
+from core.verdicts.ledger import decided_custom_urls
 from tasks.filtering.execution import (
     ExecutionHooks,
     FilterSnapshot,

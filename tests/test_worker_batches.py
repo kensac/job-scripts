@@ -10,7 +10,7 @@ from core.batch.progress import BatchProgress
 from core.batch.specs import BatchResult
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 from tasks import batches as tasks_batches
 from tasks import runtime as tasks_runtime
 from tasks.verification import new_postings, reverification

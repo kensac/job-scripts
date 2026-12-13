@@ -9,7 +9,7 @@ import pytest
 
 from api import db, model_choice, run_configs, task_jobs
 from core.payloads.objects import PayloadUnavailable
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 from tasks.board import in_flight_urls, submission_exclusions
 from tasks.filtering import personal_runs as filters
 from tasks.runtime import payload_recovery

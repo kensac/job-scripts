@@ -18,11 +18,11 @@ from api.budget import booking
 from api.identity import AuthedUser
 from api.problem import AI_REFUSALS, refuse
 from api.reports import request_recheck
-from core import verdict_reads
-from core.answer_inputs import LIVE_CHECK_INPUT_CHARS
 from core.answers import FilterVerdict
-from core.checks import POSTING_CHECKS
 from core.filters import build_custom_instructions
+from core.verdicts import reads
+from core.verdicts.checks import POSTING_CHECKS
+from core.verdicts.inputs import LIVE_CHECK_INPUT_CHARS
 
 router = APIRouter()
 
@@ -174,7 +174,7 @@ async def explain_check(
     rejected, reason = plan.verdict_of(parsed)
     status: Verdict = "rejected" if rejected else "passed"
     if plan.shared_check is not None:
-        standing = verdict_reads.read_latest(job["url"], plan.shared_check)
+        standing = reads.read_latest(job["url"], plan.shared_check)
         if not standing or standing.status != status:
             request_recheck(job)
     return Explained(check=body.check, status=status, reason=reason)

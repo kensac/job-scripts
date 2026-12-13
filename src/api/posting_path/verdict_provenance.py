@@ -6,7 +6,7 @@ import contextvars
 from typing import Any
 
 from api import db
-from core import verdict_reads
+from core.verdicts import reads
 
 # One path reads each closed and clearance verdict once.
 _LATEST: contextvars.ContextVar[dict[tuple[str, str], Any]] = contextvars.ContextVar("path_latest")
@@ -35,10 +35,10 @@ def _verdict_detail(*parts: str | None) -> str:
     return "; ".join(part.rstrip(". ") for part in parts if part)
 
 
-def _latest_verdict(url: str, check: str) -> verdict_reads.LatestVerdict | None:
+def _latest_verdict(url: str, check: str) -> reads.LatestVerdict | None:
     key = (url, check)
     if key not in _LATEST.get():
-        _LATEST.get()[key] = verdict_reads.read_latest(url, check)
+        _LATEST.get()[key] = reads.read_latest(url, check)
     return _LATEST.get()[key]
 
 
