@@ -1,3 +1,13 @@
+"""The API process: the FastAPI application every route is mounted on.
+
+Its lifespan migrates and seeds the schema, asks for every person's board to
+be refreshed, starts metrics, telemetry and live events, and warms the slow
+pages' caches. Beside the routers it holds what applies to every request:
+compression, deprecation headers, the answers for a paused model call, a
+reached spend cap and an unhandled error (which is also recorded), and the
+check that refuses to start on an unusable environment.
+"""
+
 from __future__ import annotations
 
 import json
