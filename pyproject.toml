@@ -421,6 +421,17 @@ public = ["api.spend.balance", "api.spend.ledger"]
 interfaces = ["api.routers.spend"]
 
 [[tool.importlinter.contracts]]
+name = "api.ai is entered through its public modules"
+type = "public_surface"
+package = "api.ai"
+public = [
+    "api.ai.access",
+    "api.ai.batch_results",
+    "api.ai.live_calls",
+    "api.ai.request_snapshots",
+]
+
+[[tool.importlinter.contracts]]
 name = "core.batch is entered through its public modules"
 type = "public_surface"
 package = "core.batch"
@@ -437,6 +448,23 @@ public = [
     "core.derivations.requirements",
 ]
 interfaces = ["api.embedding_settings", "tasks.derivations"]
+
+[[tool.importlinter.contracts]]
+name = "core.fetching is entered through its public modules"
+type = "public_surface"
+package = "core.fetching"
+public = [
+    "core.fetching.ats.mail_domains",
+    "core.fetching.ats.resolvers",
+    "core.fetching.boards.formats",
+    "core.fetching.forms",
+    "core.fetching.hosts",
+    "core.fetching.posting",
+    "core.fetching.urls",
+]
+# The services that drive the engine: the page fetch tiers, the re-read of
+# one posting (which knows a vendor's shell and unreadable pages), and ingest.
+interfaces = ["api.fetching", "api.page_refresh", "tasks.ingest"]
 
 [[tool.importlinter.contracts]]
 name = "core.payloads is entered through its public modules"
