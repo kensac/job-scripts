@@ -1,65 +1,54 @@
-"""A page scraped again that did not change, re-stamped rather than re-paid for.
+"""A page scraped again that did not change, told from one that did.
 
 A url reaches a sweep's candidate list when its current content row is not the
 one its answer came from, which a re-scrape makes true whether or not the page
 actually changed. A re-scrape that changed nothing is the common case.
-Comparing the stored hash to the new text separates the two, and the unchanged
-ones have their row id refreshed so they do not come back every cycle. Nothing
-is paid for; the row keeps the answer it had.
+Comparing the stored hash to the new text separates the two. The unchanged
+ones are re-stamped by the derivation that owns their answer (its
+`Derivation.restamp`), so they do not come back every cycle. Nothing is paid
+for; the row keeps the answer it had.
 
-Every answer-table sweep calls this rather than spelling its own copy.
+Every answer-table sweep calls this rather than spelling its own copy. It
+writes nothing: each answer table is written only by its derivation.
 """
 
 from __future__ import annotations
 
 import hashlib
-import logging
-from typing import Any, LiteralString
+from typing import Any, NamedTuple
 
 from api import db
 from core.store import CONTENT_LATERAL
 
-logger = logging.getLogger(__name__)
 
-# One literal statement per answer table, rather than a table name formatted
-# into one: the set of tables this may re-stamp and the set of statements it
-# can run are the same set, so neither can drift and nothing is interpolated
-# into SQL. A new sweep adds its line here deliberately.
-_RESTAMP: dict[str, LiteralString] = {
-    "job_requirements": "UPDATE job_requirements SET content_row_id = %s WHERE url = %s",
-    "job_comp": "UPDATE job_comp SET content_row_id = %s WHERE url = %s",
-}
-STAMPABLE = frozenset(_RESTAMP)
+class Unchanged(NamedTuple):
+    """A re-scrape whose text is the one its answer was computed from: the
+    answer moves to the url's current content row, in the order an
+    `UPDATE ... SET content_row_id = %s WHERE url = %s` takes."""
+
+    content_row_id: int | None
+    url: str
 
 
-def drop_unchanged(rows: list[dict[str, Any]], *, table: str, limit: int) -> list[dict[str, Any]]:
-    """The rows whose text actually moved, re-stamping the ones that did not.
+def split_unchanged(
+    rows: list[dict[str, Any]], *, limit: int
+) -> tuple[list[dict[str, Any]], list[Unchanged]]:
+    """The rows whose text actually moved, and the re-scrapes that did not.
 
     `rows` must carry `input_content`, `stored_hash`, `content_row_id` and
     `url`. Each row gets `content_hash` set, so a caller that goes on to store
     an answer has the hash it was computed over without hashing twice.
     """
-    statement = _RESTAMP.get(table)
-    if statement is None:
-        raise ValueError(f"{table!r} is not a re-stampable table")
-
     changed = []
-    unchanged: list[tuple[int | None, str]] = []
+    unchanged: list[Unchanged] = []
     for row in rows:
         text = row["input_content"][:limit]
         row["content_hash"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
         if row["stored_hash"] and row["stored_hash"] == row["content_hash"]:
-            unchanged.append((row["content_row_id"], row["url"]))
+            unchanged.append(Unchanged(row["content_row_id"], row["url"]))
         else:
             changed.append(row)
-
-    if unchanged:
-        with db.pool.connection() as conn:
-            conn.cursor().executemany(statement, unchanged)
-        logger.info(
-            f"{len(unchanged)} page(s) re-scraped without changing; {table} rows re-stamped"
-        )
-    return changed
+    return changed, unchanged
 
 
 def current_contents(pairs: list[tuple[str, int | None]]) -> set[tuple[str, int]]:

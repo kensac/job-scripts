@@ -50,7 +50,12 @@ class Derivation:
 
     `select(cap, payload)` returns at most `cap` missing or stale candidates.
     Page-text rows provide url, content_row_id and input_content. They also
-    provide stored_hash when skip_unchanged is set.
+    provide stored_hash when the registration has a `restamp`.
+
+    `restamp(unchanged)` moves the stored answers of re-scrapes whose text did
+    not change onto their current content row (tasks.rescrape), so they are
+    neither paid for again nor selected again. The registration writes its
+    own table; the sweep only tells it which rows.
 
     `requests(rows)` builds batch specs. Collection must keep reading contexts
     submitted by older workers. `store(result, context, answer)` returns a
@@ -67,7 +72,6 @@ class Derivation:
     kind: str
     purpose: str
     noun: str
-    table: str
     per_cycle_key: str
     select: Callable[[int, dict[str, Any]], list[Row]]
     requests: Callable[[list[Row]], list[BatchSpec]]
@@ -76,7 +80,7 @@ class Derivation:
     shape: TaskShape
     answer: type[BaseModel]
     context_keys: Sequence[str] = ()
-    skip_unchanged: bool = False
+    restamp: Callable[[list[rescrape.Unchanged]], None] | None = None
     switch: str | None = None
     store_many: Callable[[list[Store]], list[str]] | None = None
 
@@ -199,11 +203,15 @@ async def sweep(task_id: int, derivation: Derivation, payload: dict[str, Any]) -
             )
             return
         rows = derivation.select(CONFIG_KEYS[derivation.per_cycle_key].read(), payload)
-        if derivation.skip_unchanged:
+        if derivation.restamp is not None:
             assert derivation.input_chars is not None
-            rows = rescrape.drop_unchanged(
-                rows, table=derivation.table, limit=derivation.input_chars
-            )
+            rows, unchanged = rescrape.split_unchanged(rows, limit=derivation.input_chars)
+            if unchanged:
+                derivation.restamp(unchanged)
+                logger.info(
+                    f"{len(unchanged)} page(s) re-scraped without changing; "
+                    f"{derivation.noun} re-stamped"
+                )
         specs = derivation.requests(rows) if rows else []
         if not specs:
             set_progress(task_id, 0, 0, f"no {derivation.noun} to derive")

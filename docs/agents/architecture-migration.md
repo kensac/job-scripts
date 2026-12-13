@@ -202,8 +202,10 @@ has a newer page than the verdict, 2026-09-10:
 
 Pages are re-fetched mainly by the re-verification sweep, so "the page
 changed" is partly a measure of how often we look. `tasks/rescrape.py`
-re-stamps rather than re-pays an unchanged page for the derived tables, and
-is there to extend the day a measurement asks for it.
+tells an unchanged page from a changed one, and the derivation that owns
+each derived table re-stamps its unchanged rows (`Derivation.restamp`) rather
+than re-paying for them; it is there to extend the day a measurement asks for
+it.
 
 **Derived posting contracts live in `core.derivations`.** Compensation periods
 and conversion, embedding dimensions, requirement vocabularies, and skill normalization are shared by their worker, API, and

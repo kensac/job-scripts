@@ -18,9 +18,9 @@ are judged again when the next fetch of that text arrives.
 An answer that read a rejected fetch stops counting (the verdicts view,
 migration 835b21f59b79), so the postings it judged are marked for the
 latest-check fold in the same transaction. A newly rejected fetch's
-embedding is removed with it there too, so tasks.derivations.posting_embeddings
-embeds the posting again from its own text, or leaves it unembedded when it
-has none. The other
+embedding is removed with it there too, by the embeddings' own writer
+(tasks.derivations.posting_embeddings.storage), so the posting is embedded
+again from its own text, or left unembedded when it has none. The other
 derivations re-derive by themselves: each compares its stored content_row_id
 with the posting's current text, which no longer is the rejected fetch.
 """
@@ -35,6 +35,7 @@ from api import db
 from core import page_fetches
 from core.payloads.objects import payload_digest
 from core.pool import connection
+from tasks.derivations.posting_embeddings import storage as embeddings
 from tasks.runtime import cancelled, checkpoint
 
 logger = logging.getLogger(__name__)
@@ -138,11 +139,7 @@ def step(after: int, through: int) -> tuple[int, int, int]:
                     "SELECT DISTINCT url FROM page_fetches WHERE id = ANY(%s)",
                     (rejected,),
                 )
-                removed = conn.execute(
-                    "DELETE FROM posting_embeddings e USING page_fetches f "
-                    "WHERE f.id = ANY(%s) AND e.url = f.url AND e.content_row_id = f.id",
-                    (rejected,),
-                ).rowcount
+                removed = embeddings.remove_read_from(rejected, conn)
     return rows[-1]["id"], len(rejected), removed
 
 
