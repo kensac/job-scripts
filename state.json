@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "c029d2c525260702b82cf4ba0501cbba138ab381",
-      "branch": "merge-queue/batch-371",
-      "commits": {
-        "2416": "5f99b951e7db605ac2016ed94a67be89d2c31823"
-      },
-      "created_at": "2026-12-13T12:12:08+00:00",
-      "head": "5f99b951e7db605ac2016ed94a67be89d2c31823",
-      "id": 371,
-      "prs": [
-        2416
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "f4482923959d16e7",
-  "dashboard_times_digest": "a434f8f85d12f9ac",
-  "dashboard_written_at": "2026-12-13T12:12:08+00:00",
-  "entries": {
-    "2416": {
-      "batch_limit": null,
-      "comment_id": 7658083863,
-      "enqueued_at": "2026-12-13T12:12:08+00:00",
-      "head": "8e8a19488e155270274ba5ee8de3886d4db32b0d",
-      "own_checks_superseded": true,
-      "pr": 2416,
-      "priority": 0,
-      "status_digest": "282cd604eadd9097"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "dd546b1df6687489",
+  "dashboard_times_digest": "26dd4039e503fb6b",
+  "dashboard_written_at": "2026-12-13T12:14:57+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1096,6 +1070,17 @@
       "queued_at": "2026-12-13T06:51:41+00:00",
       "tested_since": "2026-12-13T06:51:41+00:00",
       "title": "Update ag-grid monorepo to v37"
+    },
+    {
+      "at": "2026-12-13T12:14:57+00:00",
+      "author": "renovate-hetzner",
+      "batch": 371,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2416,
+      "queued_at": "2026-12-13T12:12:08+00:00",
+      "tested_since": "2026-12-13T12:12:08+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
@@ -1414,6 +1399,10 @@
     {
       "head": "94e1872515d392ed09e43e25ba294a1e52308b12",
       "pr": 2413
+    },
+    {
+      "head": "8e8a19488e155270274ba5ee8de3886d4db32b0d",
+      "pr": 2416
     }
   ],
   "next_batch": 372,
