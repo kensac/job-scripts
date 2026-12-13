@@ -100,9 +100,14 @@ services:
   worker:
     <<: *app
     command: ["python", "-m", "api.worker"]
+    # A stopping worker lets its tasks finish for JOBTRACKER_DRAIN_SECONDS,
+    # then gives back what is left; the stop timeout covers that and the
+    # release (api.worker_lifecycle.drain).
+    stop_grace_period: 330s
     environment:
       <<: *app-env
       JOBTRACKER_WORKER_NAME: worker
+      JOBTRACKER_DRAIN_SECONDS: "300"
     healthcheck:
       test:
         - CMD

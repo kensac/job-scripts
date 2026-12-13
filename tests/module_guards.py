@@ -38,6 +38,7 @@ GUARDED = frozenset(
         "core.payloads.objects",
         "core.payloads.stores",
         "api.worker_lifecycle.capabilities",
+        "api.worker",
     }
 )
 

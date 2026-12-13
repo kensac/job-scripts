@@ -153,10 +153,18 @@ at that limit fails each task that starts a thread. A compose file sets only
 
 ## Interrupting work
 
-A deploy recreates containers, which kills in-flight work gracefully: the task
-requeues without consuming a retry, and its identity survives.
+A deploy recreates containers, and a stopping worker drains
+(`api.worker_lifecycle.drain`): it claims nothing new, lets the tasks it holds
+run on for `JOBTRACKER_DRAIN_SECONDS`, and releases whatever is still running
+then, without consuming a retry. It releases sooner when nothing left is
+likely to finish in the window. A container's stop timeout
+(`stop_grace_period`) must exceed the window by the time a release takes
+(30 seconds is ample), or the worker is killed mid-drain and every task it
+held waits out the reaper instead. A worker drains in place: its replacement
+starts once it exits, so a drain costs no memory, only the host's claims for
+up to the window.
 
-**But a long task restarts from the beginning.** Back-to-back deploys can
+**But a released task restarts from the beginning.** Back-to-back deploys can
 prevent a long operation from ever completing. Before rolling, check what is
 running and how long it has been running.
 

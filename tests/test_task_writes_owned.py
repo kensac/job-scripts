@@ -1,7 +1,8 @@
 """A task row is written by the code that owns it, and nowhere else.
 
-The worker claims, requeues and reaps (api/worker.py, api/worker_lifecycle/claims.py,
-api/worker_lifecycle/execution.py). The runtime writes progress, parks, finishes and
+The worker claims, requeues, reaps and releases (api/worker.py,
+api/worker_lifecycle/claims.py, api/worker_lifecycle/execution.py,
+api/worker_lifecycle/drain.py). The runtime writes progress, parks, finishes and
 records batches, all behind the claim
 (tasks/runtime/). api/queue.py inserts every task, merges payload keys and cancels.
 A handler that restates one of these writes drifts from it: the filter batch
@@ -24,6 +25,7 @@ _UPDATE_OWNERS = (
     "tasks/runtime/",
     "api/worker.py",
     "api/worker_lifecycle/claims.py",
+    "api/worker_lifecycle/drain.py",
     "api/worker_lifecycle/execution.py",
     "api/queue.py",
 )

@@ -6,15 +6,13 @@ import pytest
 
 from api import db, worker
 from api.config_keys.fleet import TASK_MAX_ATTEMPTS
+from api.worker_lifecycle import drain
 from tasks import runtime as tasks_runtime
 from tests.worker_queue_support import _clear_claim as _clear_claim
 from tests.worker_queue_support import (
     hold_claim,
     reclaim_elsewhere,
 )
-
-_REQUEUE_SQL = worker._REQUEUE_ON_EXIT_SQL
-
 
 pytestmark = pytest.mark.usefixtures("_clear_claim")
 
@@ -36,10 +34,10 @@ def test_finish_preserves_cancelled_task():
     assert row["status"] == "cancelled"
 
 
-def test_graceful_exit_requeue_sql_decrements_attempts_on_running_task():
+def test_a_release_at_stop_gives_the_attempt_back():
     task_id = tasks_runtime.enqueue("run_filter", {})
     worker._claim_task()
-    db.execute(_REQUEUE_SQL, (task_id, worker.WORKER_NAME, 1))
+    db.execute(drain.RELEASE_SQL, (task_id, worker.WORKER_NAME, 1, "window_closed"))
     row = db.query_one(
         "SELECT status, attempts, started_at, last_heartbeat FROM tasks WHERE id = %s",
         (task_id,),
@@ -50,22 +48,22 @@ def test_graceful_exit_requeue_sql_decrements_attempts_on_running_task():
     assert row["last_heartbeat"] is None
 
 
-def test_graceful_exit_requeue_sql_noop_on_done_task():
+def test_a_release_at_stop_leaves_a_done_task():
     task_id = tasks_runtime.enqueue("run_filter", {})
     worker._claim_task()
     tasks_runtime.finish(task_id, "done")
-    db.execute(_REQUEUE_SQL, (task_id, worker.WORKER_NAME, 1))
+    db.execute(drain.RELEASE_SQL, (task_id, worker.WORKER_NAME, 1, "window_closed"))
     row = db.query_one("SELECT status FROM tasks WHERE id = %s", (task_id,))
     assert row["status"] == "done"
 
 
-def test_graceful_exit_requeue_sql_noop_once_the_claim_is_gone():
+def test_a_release_at_stop_leaves_a_task_claimed_elsewhere():
     """A deploy is when a worker is most likely to have already lost its task:
-    SIGTERM must not requeue a run another worker is midway through."""
+    a stop must not requeue a run another worker is midway through."""
     task_id = tasks_runtime.enqueue("run_filter", {})
     worker._claim_task()
     reclaim_elsewhere(task_id)
-    db.execute(_REQUEUE_SQL, (task_id, worker.WORKER_NAME, 1))
+    db.execute(drain.RELEASE_SQL, (task_id, worker.WORKER_NAME, 1, "window_closed"))
     row = db.query_one("SELECT status, attempts, worker FROM tasks WHERE id = %s", (task_id,))
     assert row["status"] == "running"
     assert row["attempts"] == 2

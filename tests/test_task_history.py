@@ -11,6 +11,7 @@ import pytest
 
 from api import db, queue, task_history, worker
 from api.config_keys.fleet import TASK_MAX_ATTEMPTS
+from api.worker_lifecycle import drain
 from tasks import runtime as tasks_runtime
 from tasks.runtime import Deferred
 from tests.client_support import admin_headers as admin_headers
@@ -137,12 +138,12 @@ def test_a_release_at_shutdown_is_recorded():
     attempt is given back."""
     mine = queue.enqueue("run_filter", {})
     worker._claim_task()
-    db.execute(worker._REQUEUE_ON_EXIT_SQL, (mine, worker.WORKER_NAME, 1))
+    db.execute(drain.RELEASE_SQL, (mine, worker.WORKER_NAME, 1, "window_closed"))
     assert _history(mine)[-1] == {
         "event": "released",
         "worker": worker.WORKER_NAME,
         "attempt": 0,
-        "detail": None,
+        "detail": {"reason": "window_closed"},
     }
 
 
@@ -150,7 +151,7 @@ def test_a_release_after_the_claim_moved_on_records_nothing():
     taken = queue.enqueue("run_filter", {})
     worker._claim_task()
     reclaim_elsewhere(taken)
-    db.execute(worker._REQUEUE_ON_EXIT_SQL, (taken, worker.WORKER_NAME, 1))
+    db.execute(drain.RELEASE_SQL, (taken, worker.WORKER_NAME, 1, "window_closed"))
     assert _events(taken) == ["enqueued", "claimed"]
 
 

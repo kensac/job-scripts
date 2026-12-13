@@ -3,8 +3,8 @@
 `python -m api.worker` runs main(), which every housekeeping tick reaps lost
 claims and schedules the cycle's tasks, then claims and runs tasks one at a
 time or, when this host is given more than one slot, several at once.
-Claiming, scheduling and running one task live in api.worker_lifecycle; the
-handlers themselves live in src/tasks/.
+Claiming, scheduling, running one task and stopping live in
+api.worker_lifecycle; the handlers themselves live in src/tasks/.
 """
 
 from __future__ import annotations
@@ -26,12 +26,11 @@ from api import (
     hosts,
     metrics,
     schema,
-    task_history,
     telemetry,
 )
 from api.config_keys.fleet import WORKER_MEMORY_RESERVE_MB, WORKER_TASK_SLOTS, WORKER_TASK_WEIGHTS
 from api.queue import enqueue as enqueue
-from api.worker_lifecycle import capabilities
+from api.worker_lifecycle import capabilities, drain
 from api.worker_lifecycle import claims as worker_claims
 from api.worker_lifecycle import execution as worker_execution
 from api.worker_lifecycle import scheduling as worker_scheduling
@@ -64,7 +63,17 @@ schedule_ingest_cycle = worker_scheduling.schedule_ingest_cycle
 
 
 def _claim_task(too_heavy: list[str] | None = None) -> dict[str, Any] | None:
-    return worker_claims.claim_task(WORKER_NAME, too_heavy)
+    """Claim a task and hold it, unless the worker is stopping. One step under
+    the drain's gate, so a drain that starts mid-claim still sees the task."""
+    with _drain.claiming() as open_:
+        if not open_:
+            return None
+        task = worker_claims.claim_task(WORKER_NAME, too_heavy)
+        if task:
+            claim = TaskClaim(task["id"], task["worker"], task["attempts"])
+            with _in_flight_lock:
+                _in_flight[claim.task_id] = drain.Held(claim, task["kind"], time.monotonic())
+        return task
 
 
 def reap_stale_tasks() -> None:
@@ -79,58 +88,34 @@ def reap_stale_tasks() -> None:
 _TASK_SLOTS_ENV = os.environ.get("JOBTRACKER_TASK_SLOTS")
 TASK_SLOTS = int(_TASK_SLOTS_ENV) if _TASK_SLOTS_ENV else None
 
-# Every claim this process holds, by task id. A handler reads its own claim
+# Every task this process holds, by task id. A handler reads its own claim
 # from the runtime contextvar, which is per task: each task runs in its own
-# asyncio task, and a threaded one on its own loop in its own thread. A signal
-# handler runs outside every one of those contexts, so the loop mirrors the
-# claims here. Written under the lock by the thread that runs the task; the
-# signal handler only copies it, because a signal can land while the lock is
-# held on the very thread that would wait for it.
-_in_flight: dict[int, TaskClaim] = {}
+# asyncio task, and a threaded one on its own loop in its own thread. The
+# drain and the status report run outside every one of those contexts, so the
+# worker mirrors its claims here: added when a task is claimed, removed once
+# its run has settled the row.
+_in_flight: dict[int, drain.Held] = {}
 _in_flight_lock = threading.Lock()
+
+
+def _held() -> list[drain.Held]:
+    with _in_flight_lock:
+        return list(_in_flight.values())
+
+
+# What a stop signal does (api.worker_lifecycle.drain): no new claims, the
+# tasks held run on for the host's drain window, and what is left is released.
+_drain = drain.Drain(WORKER_NAME, drain.WINDOW_SECONDS, _held)
 
 # The adaptive limit of a worker running several tasks, for worker_status;
 # None while it runs one at a time.
 _task_limit: int | None = None
 
 
-# Kept as a named constant so the test that pins this statement asserts against
-# the statement itself: _graceful_exit calls os._exit(), so a test can never
-# reach it, and a second copy in the test file would go green while this one
-# drifted.
-_REQUEUE_ON_EXIT_SQL = task_history.recorded(
-    "UPDATE tasks SET status = 'pending', attempts = GREATEST(attempts - 1, 0), "
-    "started_at = NULL, last_heartbeat = NULL "
-    "WHERE id = %s AND status = 'running' AND worker = %s AND attempts = %s "
-    "RETURNING id, worker, attempts",
-    "released",
-)
-
-
-def _graceful_exit(signum: int, frame: Any) -> None:
-    """Deploys must not leave in-flight tasks in 'running' limbo until the
-    reaper times out: requeue every one immediately (chunks resume from cached
-    verdicts) without burning an attempt, then exit. Not waited on: a pull can
-    run half an hour and a deploy's stop grace is seconds, so a task left to
-    finish is a task killed mid-write.
-
-    Guarded by each claim: a deploy is exactly when a worker is most likely to
-    have already lost a task to the reaper, and requeueing then would hand
-    back a run another worker is midway through - while crediting it an attempt
-    it never spent. One failed requeue leaves that task to the reaper and does
-    not stop the others.
-    """
-    _release_all()
-    os._exit(0)
-
-
-def _release_all() -> None:
-    for claim in _in_flight.copy().values():
-        try:
-            db.execute(_REQUEUE_ON_EXIT_SQL, (claim.task_id, claim.worker, claim.attempts))
-            logger.info(f"SIGTERM: requeued task {claim.task_id}")
-        except Exception:  # noqa: S110 - nothing may block exit, not even logging
-            pass
+def _stop(signum: int, frame: Any) -> None:
+    """SIGTERM (a deploy recreating the container) or SIGINT: drain. A
+    second signal releases what is still held at once."""
+    _drain.request()
 
 
 # How often a busy worker proves it is alive.
@@ -227,8 +212,6 @@ async def run_task(task: dict[str, Any]) -> bool:
     out of memory or threads, which a worker running several tasks backs off
     on; every other ending is the task's own."""
     claim = TaskClaim(task["id"], task["worker"], task["attempts"])
-    with _in_flight_lock:
-        _in_flight[claim.task_id] = claim
     set_current_claim(claim)
     try:
         return await _run_held(task, claim)
@@ -476,8 +459,9 @@ def main() -> None:
     global _task_limit
     logging.basicConfig(level=telemetry.log_level())
     telemetry.quiet_request_loggers()
-    signal.signal(signal.SIGTERM, _graceful_exit)
-    signal.signal(signal.SIGINT, _graceful_exit)
+    _drain.start()
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
     environment.refuse_unusable(process="worker")
     schema.init_schema()
     payload_stores.claim()
