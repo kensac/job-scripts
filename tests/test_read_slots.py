@@ -9,8 +9,7 @@ import time
 
 import pytest
 
-from api import db, hosts
-from api.ai import verdicts
+from api import db, hosts, page_refresh
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import AtsResult, Status
 from core.fetching.boards import formats
@@ -80,7 +79,9 @@ def test_a_read_on_a_held_host_does_not_ask_it(monkeypatch):
     before = db.query_one("SELECT * FROM host_budget WHERE host = %s", (WORKDAY,))
 
     deferred: list[int] = []
-    result = asyncio.run(verdicts.refresh_content(POSTING, on_deferred=lambda: deferred.append(1)))
+    result = asyncio.run(
+        page_refresh.refresh_content(POSTING, on_deferred=lambda: deferred.append(1))
+    )
 
     assert result == (None, None)
     assert asked == [] and deferred == [1]
@@ -91,7 +92,7 @@ def test_a_read_on_a_held_host_does_not_ask_it(monkeypatch):
 def test_reads_and_pulls_share_one_pace(monkeypatch):
     asked = _asked(monkeypatch)
     _open_slot()
-    page, _ = asyncio.run(verdicts.refresh_content(POSTING))
+    page, _ = asyncio.run(page_refresh.refresh_content(POSTING))
     assert page == TEXT and len(asked) == 1
     # The read took the slot: a pull on this address waits out the pace.
     opens = hosts.take(WORKDAY)
@@ -99,7 +100,7 @@ def test_reads_and_pulls_share_one_pace(monkeypatch):
 
     _open_slot()
     assert hosts.take(WORKDAY) is None, "a pull takes the open slot"
-    assert asyncio.run(verdicts.refresh_content(POSTING)) == (None, None)
+    assert asyncio.run(page_refresh.refresh_content(POSTING)) == (None, None)
     assert len(asked) == 1, "and the read after it waits out the pace"
 
 
@@ -109,7 +110,7 @@ def test_a_pull_gets_the_slot_while_reads_wait(monkeypatch):
     _pending_pull()
     _open_slot()
 
-    assert asyncio.run(verdicts.refresh_content(POSTING)) == (None, None)
+    assert asyncio.run(page_refresh.refresh_content(POSTING)) == (None, None)
     assert asked == [], "the open slot is the waiting pull's"
     assert hosts.take(WORKDAY) is None, "and the pull takes it"
 

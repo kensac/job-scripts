@@ -11,8 +11,8 @@ from decimal import Decimal
 
 import pytest
 
-from api import db, model_choice
-from api.ai import batch_results, live_calls, verdicts
+from api import db, model_choice, verdicts
+from api.ai import batch_results, live_calls
 from api.budget import booking, cap, entitlements
 from api.model_calls import Payer
 from core.batch.specs import BatchResult, BatchSpec

@@ -8,8 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import db, fetching
-from api.ai import verdicts
+from api import db, fetching, page_refresh
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED
 from tests.client_support import admin_headers as admin_headers
@@ -70,7 +69,7 @@ async def test_refresh_content_serves_static_first_and_falls_back_to_the_browser
     monkeypatch.setattr(resolvers, "resolve", lambda url: UNSUPPORTED)
 
     cffi["resp"] = _resp(PAGE)
-    content, closure = await verdicts.refresh_content("https://jobs.example.com/a")
+    content, closure = await page_refresh.refresh_content("https://jobs.example.com/a")
     assert content and content.startswith("Software Engineer") and closure is None
     assert fetched == []
     row = db.query_one(
@@ -80,7 +79,7 @@ async def test_refresh_content_serves_static_first_and_falls_back_to_the_browser
     assert row is not None and row["reason"] == "static"
 
     cffi["resp"] = _resp(SHELL)
-    content, _ = await verdicts.refresh_content("https://jobs.example.com/b")
+    content, _ = await page_refresh.refresh_content("https://jobs.example.com/b")
     assert (
         content and content.startswith("browser text") and fetched == ["https://jobs.example.com/b"]
     )
@@ -108,7 +107,7 @@ async def test_the_engine_is_config_and_chromium_skips_the_static_tier(
     )
     assert r.status_code == 200, r.text
     cffi["resp"] = _resp(PAGE)
-    await verdicts.refresh_content("https://jobs.example.com/c")
+    await page_refresh.refresh_content("https://jobs.example.com/c")
     assert fetched == ["https://jobs.example.com/c"] and cffi.get("called", 0) == 0
 
     bad = client.put(

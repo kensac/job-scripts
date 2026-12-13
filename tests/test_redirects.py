@@ -9,8 +9,7 @@ import dataclasses
 
 import pytest
 
-from api import db
-from api.ai import verdicts
+from api import db, page_refresh
 from core.fetching import client, redirects
 from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
@@ -78,7 +77,7 @@ def _ingest(monkeypatch, postings: list[JobPosting]) -> None:
         return None, None
 
     monkeypatch.setattr(formats, "fetch_listings", lambda url, company=None, **_: postings)
-    monkeypatch.setattr(verdicts, "refresh_content", no_fetch)
+    monkeypatch.setattr(page_refresh, "refresh_content", no_fetch)
     task_id = make_task("ingest_source", {"source": "vansh"})
     asyncio.run(ingest.handle_ingest_source(task_id, {"source": "vansh"}))
 

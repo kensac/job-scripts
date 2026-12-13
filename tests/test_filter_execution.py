@@ -91,7 +91,7 @@ async def test_frozen_content_never_refetches_or_reads_a_later_page(monkeypatch)
     monkeypatch.setattr(
         filter_execution, "get_contents", lambda urls: {"https://job": Page(9, "later content")}
     )
-    monkeypatch.setattr(filter_execution.verdicts, "refresh_page", must_not_refresh)
+    monkeypatch.setattr(filter_execution.page_refresh, "refresh_page", must_not_refresh)
     monkeypatch.setattr(filter_execution, "check_filter", checked)
     hooks = filter_execution.ExecutionHooks(
         verdict_label="managed:test",

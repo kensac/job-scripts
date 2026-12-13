@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from api import db, model_calls, model_choice
+from api import db, model_calls, model_choice, page_refresh
 from api.ai import access as ai_access
-from api.ai import live_calls, verdicts
+from api.ai import live_calls
 from core import pricing
 from core.checks import JobClosedResponse
 from core.store import Page
@@ -78,7 +78,7 @@ def test_live_usage_is_recorded_once_with_cache_even_without_usable_output(
                 return Page(make_fetch(url, content=text), text), None
 
             # The real run_check, which books the call with its verdict.
-            monkeypatch.setattr(verdicts, "refresh_page", fresh)
+            monkeypatch.setattr(page_refresh, "refresh_page", fresh)
             path, body, purpose = f"/v1/user/jobs/{job_id}/explain", {"check": "closed"}, "explain"
         elif kind == "suggest":
             path, body, purpose = (

@@ -22,7 +22,7 @@ async def test_a_fetch_that_raises_is_logged_with_its_traceback(monkeypatch, cap
     async def raises(url, **_):
         raise RuntimeError("scraper fell over")
 
-    monkeypatch.setattr(content.verdicts, "refresh_content", raises)
+    monkeypatch.setattr(content.page_refresh, "refresh_content", raises)
 
     with caplog.at_level(logging.WARNING, logger="tasks.content"):
         await content.handle_fetch_missing_content(make_task("fetch_missing_content"), {})

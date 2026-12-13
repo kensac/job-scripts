@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import pytest
 
-from api import db, model_choice
+from api import db, model_choice, page_refresh
 from api.ai import access as ai_access
-from api.ai import live_calls, verdicts
+from api.ai import live_calls
 from core import verdict_reads
 from core.store import Page
 from tests.client_support import client as client
@@ -59,7 +59,7 @@ def caller_model(monkeypatch):
     async def fresh(*args, **kwargs):
         return Page(1, "a posting body long enough to check " * 5), None
 
-    monkeypatch.setattr(verdicts, "refresh_page", fresh)
+    monkeypatch.setattr(page_refresh, "refresh_page", fresh)
     prompts: list[str] = []
 
     async def parse(cfg, instructions, input_text, response_model):

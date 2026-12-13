@@ -232,7 +232,10 @@ layers = [
     "verification_candidates",
     # Bounded contexts.
     "accounts | apply | board | embedding_settings | mail",
-    "applications | clearance_check | locations | oauth | resumes | signals | source_selection",
+    # Re-reading a posting's page: a board that reports the posting gone is a
+    # closed verdict, so it sits above the verdict rows it records.
+    "page_refresh",
+    "applications | clearance_check | locations | oauth | resumes | signals | source_selection | verdicts",
     # Model calls and what they cost.
     "ai : ai_pause : budget : ledger_rollup : model_calls : model_fallback : prompt_screens : spend : task_config : verdict_equivalence",
     # What a model call may use, below the code that makes or pays for one.

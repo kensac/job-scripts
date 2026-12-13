@@ -413,7 +413,7 @@ S22 a day later, none had been closed, and Workday as a whole had 1,578
 available postings retrying and 255 given up (2026-11-25).
 
 **A posting read takes a slot from the same budget, and a waiting pull
-goes first.** `verdicts.refresh_page` takes this address's slot for the
+goes first.** `api.page_refresh.refresh_page` takes this address's slot for the
 board host (`hosts.take_read`) before it asks the resolver, and for the
 posting page's own host before it fetches that, when the two differ. An open
 slot goes to a pull instead while one is waiting on the host that this
@@ -1013,7 +1013,7 @@ title carrying a word its page never says: a location or seniority suffix on
 one description shared by several postings ("Software Engineer - Austin" and
 "- Denver" on a page that says neither). Such a posting has no text and its
 next fetch is rejected again, so a rejected fetch counts toward the fetch
-streak (`verdicts.FETCH_STREAK`) and the posting is retried less often, then
+streak (`api.page_refresh.FETCH_STREAK`) and the posting is retried less often, then
 not at all, as any page that keeps failing is.
 
 **An answer read off a rejected page is no evidence.** The `verdicts` view,
@@ -1487,7 +1487,7 @@ actually puts back.
 
 It belongs to reverify and not to `verify_new`, which judges from the cached
 page copy. For a posting that was closed, that copy is the one that showed it
-closed; only reverify re-fetches (`verdicts.refresh_page`).
+closed; only reverify re-fetches (`api.page_refresh.refresh_page`).
 
 An aggregator row is never retired, so it has no edge and this cannot reach
 it. That is a deliberate hole, not an oversight: those feeds hold a posting
@@ -1559,7 +1559,7 @@ try.
 ## A host that blocks bursts is drip-fed, not pulled off
 
 `fetch_host_limits` (persisted config, host to page fetches per hour) paces
-the browser fetch fleet-wide. `verdicts.host_paced` counts the hour's
+the browser fetch fleet-wide. `api.page_refresh.host_paced` counts the hour's
 `page_fetches` rows for the host and defers the fetch, writing nothing, so the next cycle
 tries again.
 
@@ -1576,7 +1576,7 @@ worker, which was most of the fleet's block rate.
 
 The run of `page_fetches` rows that brought back no posting text since the
 URL's last one that did decides whether an automatic path may fetch it
-(`verdicts.fetch_parked_sql`): failed rows, and passed rows whose text is
+(`api.page_refresh.fetch_parked_sql`): failed rows, and passed rows whose text is
 rejected as not the posting's, so a site that only ever serves its shell is
 retried less often like any other failure, not fetched every cycle. After
 the k-th consecutive failure the wait is `fetch_retry_after_hours * 2^(k-1)`,

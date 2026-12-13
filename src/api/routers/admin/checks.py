@@ -9,8 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db, model_calls, model_choice, user_settings
-from api.ai import verdicts
+from api import db, model_calls, model_choice, page_refresh, user_settings, verdicts
 from api.budget import booking, entitlements
 from api.identity import AuthedUser
 from api.problem import PROVIDER_REFUSALS, UNAVAILABLE_REFUSALS, refuse
@@ -217,7 +216,7 @@ async def run_single_check(
     target = _resolve_check(body.check, body.with_reason)
     # Re-fetch: a recheck against cached text cannot discover that a posting
     # has since closed, which is usually the whole reason for asking.
-    fresh, closure_signal = await verdicts.refresh_page(
+    fresh, closure_signal = await page_refresh.refresh_page(
         job["url"], company=job["company"], job_title=job["title"], context="manual"
     )
     if fresh is None:

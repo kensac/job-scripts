@@ -75,7 +75,7 @@ async def test_legacy_scheduled_children_reject_changed_unsupported_config(
 
     monkeypatch.setattr(filters, "_run_live", no_op)
     monkeypatch.setattr(filters, "submit_or_collect", forbidden)
-    monkeypatch.setattr(filters.verdicts, "refresh_page", forbidden)
+    monkeypatch.setattr(filters.page_refresh, "refresh_page", forbidden)
     tid = make_task(kind, payload, status="running")
     handler = (
         filters.handle_run_filter_chunk
@@ -116,7 +116,7 @@ async def test_scheduled_chunk_fetches_then_batches(setup, monkeypatch):
             )
         ]
 
-    monkeypatch.setattr(filters.verdicts, "refresh_page", fetch)
+    monkeypatch.setattr(filters.page_refresh, "refresh_page", fetch)
     monkeypatch.setattr(filters, "submit_or_collect", submit)
     tid = make_task("run_filter_batch_chunk", payload, status="running")
     await filters.handle_run_filter_batch_chunk(tid, payload)
@@ -137,7 +137,7 @@ async def test_recent_failed_fetch_is_not_repeated_by_scheduled_chunk(setup, mon
     async def forbidden(*args, **kwargs):
         pytest.fail("recent failed fetch or missing content must not make a request")
 
-    monkeypatch.setattr(filters.verdicts, "refresh_page", forbidden)
+    monkeypatch.setattr(filters.page_refresh, "refresh_page", forbidden)
     monkeypatch.setattr(filters, "submit_or_collect", forbidden)
     tid = make_task("run_filter_batch_chunk", payload, status="running")
     await filters.handle_run_filter_batch_chunk(tid, payload)

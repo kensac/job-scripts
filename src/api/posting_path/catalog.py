@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from api import clearance_check, db
-from api.ai import verdicts
+from api import clearance_check, db, page_refresh
 from api.config_keys.fetching import FETCH_GIVE_UP_AFTER_FAILURES
 from api.posting_path.models import PathStep
 from api.posting_path.verdict_provenance import (
@@ -82,7 +81,7 @@ def _content_step(job: dict[str, Any]) -> PathStep:
         "AND status = 'passed' ORDER BY id DESC LIMIT 1",
         (job["url"],),
     )
-    failures = verdicts.fetch_failure_streaks([job["url"]]).get(job["url"], 0)
+    failures = page_refresh.fetch_failure_streaks([job["url"]]).get(job["url"], 0)
     give_up = FETCH_GIVE_UP_AFTER_FAILURES.read()
     if row and not failures:
         return PathStep(

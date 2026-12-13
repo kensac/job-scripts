@@ -14,8 +14,8 @@ import inspect
 import pytest
 from pydantic import BaseModel, Field
 
-from api import db
-from api.ai import live_calls, verdicts
+from api import db, page_refresh
+from api.ai import live_calls
 from api.analytics.queries import _VERDICT_CHECKS
 from api.health import sources as health_sources
 from api.orm.ai import AiQuery
@@ -62,7 +62,7 @@ def _stub_model(monkeypatch, spec):
         usage = {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
         return response_model(names_a_manager=True, reason="names Ada"), usage
 
-    monkeypatch.setattr(verdicts, "refresh_page", fake_refresh)
+    monkeypatch.setattr(page_refresh, "refresh_page", fake_refresh)
     monkeypatch.setattr(live_calls, "parse", fake_parse)
     return seen
 
@@ -151,7 +151,7 @@ def test_the_job_route_refuses_a_bad_check_before_fetching(
         fetched.append(url)
         return Page(1, "A posting body long enough to check."), None
 
-    monkeypatch.setattr(verdicts, "refresh_page", fake_refresh)
+    monkeypatch.setattr(page_refresh, "refresh_page", fake_refresh)
     monkeypatch.setattr("core.routing.server_key", lambda provider: "sk-test")
     job_id = _a_job("https://registry.test/bad-check")
     uid = db.query_one("SELECT id FROM users WHERE email = 'user@example.com'")["id"]

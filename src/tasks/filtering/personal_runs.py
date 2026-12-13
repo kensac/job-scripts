@@ -21,8 +21,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal, NamedTuple
 
-from api import db, metrics, model_choice, prompt_screens, run_configs, task_jobs
-from api.ai import verdicts
+from api import db, metrics, model_choice, page_refresh, prompt_screens, run_configs, task_jobs
 from api.budget import booking, entitlements
 from api.budget.entitlements import Entitlement, load_config
 from api.config_keys.boards import VERIFY_NEAR_COPY_REUSE
@@ -415,7 +414,7 @@ async def handle_run_filter_batch_chunk(task_id: int, payload: dict[str, Any]) -
             task_id,
             jobs,
             cancelled=lambda: cancelled(task_id),
-            refresh_page=verdicts.refresh_page,
+            refresh_page=page_refresh.refresh_page,
         )
         if cancelled(task_id) or (parent_id and parent_cancelled(parent_id)):
             return
