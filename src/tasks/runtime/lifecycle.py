@@ -318,7 +318,10 @@ def checkpoint(
     """set_progress for a handler that resumes from its payload: `payload`
     keys merge in the same statement as the progress, so a resumed run never
     reads progress that its checkpoint did not reach. Writes only while the
-    task is running and still ours; False means stop.
+    task is running and still ours; False means stop. The one way a handler
+    stores where to resume (docs/agents/observability.md, "A handler that is
+    put back continues"); a checkpoint with `payload` is a step in the
+    task's history.
 
     Publishes nothing: a caller checkpoints inside its own transaction, and
     the publish is an HTTP call that would hold that transaction's locks."""
