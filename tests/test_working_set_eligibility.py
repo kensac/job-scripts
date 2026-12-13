@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from api import db
-from core.store import AI_ELIGIBLE_JOB
+from core.reach import AI_ELIGIBLE_JOB
 from tests.factories.jobs import make_job
 from tests.factories.sources import make_source
 from tests.factories.users import make_board_row, make_user

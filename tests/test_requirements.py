@@ -8,7 +8,7 @@ from api import db
 from core import page_fetches
 from core.derivations import skills
 from core.derivations.requirements import CLEARANCE_LEVELS, DEGREE_LEVELS, MAX_PLAUSIBLE_YOE
-from core.store import CONTENT_LATERAL
+from core.page_fetches import CONTENT_LATERAL
 from tasks import rescrape
 from tasks.derivations.requirements import (
     REQUIREMENTS_INPUT_CHARS,

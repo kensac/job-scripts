@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from api import db
-from core.store import AI_ELIGIBLE_JOB, SUBSCRIBED_SOURCE
+from core.reach import AI_ELIGIBLE_JOB, SUBSCRIBED_SOURCE
 from tasks.derivations.requirements import _select
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client

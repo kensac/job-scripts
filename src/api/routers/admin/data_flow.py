@@ -31,8 +31,8 @@ from api.problem import refuse
 from api.routers.admin.shared import DIAGNOSTICS, count_of, require_admin
 from api.stale_cache import StaleByKey
 from core import catalog, screening, verdict_reads
+from core.reach import PERSON_SOURCE
 from core.screening import Recipe
-from core.store import PERSON_SOURCE
 
 router = APIRouter(tags=[DIAGNOSTICS])
 

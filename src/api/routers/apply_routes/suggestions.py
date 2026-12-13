@@ -30,8 +30,8 @@ from api.identity import AuthedUser
 from api.problem import AI_REFUSALS, refuse
 from api.routers.apply_routes.events import record_apply_event
 from api.routers.apply_routes.models import Suggested
+from core.page_fetches import get_content
 from core.providers import registry
-from core.store import get_content
 
 router = APIRouter()
 

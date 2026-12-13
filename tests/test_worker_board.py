@@ -3,7 +3,8 @@ from __future__ import annotations
 from api import db
 from api.board import visibility
 from core import catalog
-from core.store import AI_ELIGIBLE_JOB, add_ai_result
+from core.reach import AI_ELIGIBLE_JOB
+from core.store import add_ai_result
 from tasks import board as tasks_board
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
@@ -189,7 +190,7 @@ def test_the_working_set_is_scope_and_not_what_a_person_sees(user_headers):
     """The two meanings that once shared user_jobs, pinned apart.
 
     A working-set pair carries scope: it makes the posting worth paying to
-    check (core/store.py ON_A_BOARD) and it is where the re-verification
+    check (core/reach.py ON_A_BOARD) and it is where the re-verification
     sweep finds candidates. It does NOT make the posting visible, because
     visibility.FULL admits a picked posting through its structural branch.
 
@@ -214,7 +215,7 @@ def test_the_working_set_is_scope_and_not_what_a_person_sees(user_headers):
     )
     assert job_id in visibility.member_ids(user_id), (
         "a working-set pair is not what makes a posting visible; if this fails, "
-        "the two meanings have been merged and the comments in board.py and store.py lie"
+        "the two meanings have been merged and the comments in board.py and reach.py lie"
     )
 
 

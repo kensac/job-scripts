@@ -1,4 +1,6 @@
-"""Provider batch output collection and durable error receipts."""
+"""Provider batch output collection: each result mapped back to the request it
+answers (by the submitting task's frozen ids where the wire id was hashed),
+and durable receipts of the errors a batch returned."""
 
 from __future__ import annotations
 
@@ -9,8 +11,8 @@ from collections.abc import Iterator
 lazy from openai import AsyncOpenAI
 lazy from openai.types import Batch
 
-from core import store
 from core.batch.specs import BatchResult, wire_id
+from core.pool import connection
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +89,7 @@ def _originals(results: dict[str, BatchResult], batch_id: str):
         nonlocal loaded
         if custom_id and custom_id.startswith("h-") and custom_id not in known and not loaded:
             loaded = True
-            known.update({wire_id(c): c for c in store.submitted_custom_ids(batch_id)})
+            known.update({wire_id(c): c for c in submitted_custom_ids(batch_id)})
         return known.get(custom_id, custom_id) if custom_id else custom_id
 
     return original
@@ -147,14 +149,14 @@ def batch_errors(results: dict[str, BatchResult], batch_id: str) -> dict[str, st
 
 
 def record_errors(batch_id: str, errors: dict[str, str]) -> None:
-    """Store a batch's errors as the provider wrote them (store.record_batch_errors).
+    """Store a batch's errors as the provider wrote them (record_batch_errors).
 
     A failed write is logged, not raised: the results are collected either
     way, and losing them over their receipt would be worse."""
     if not errors:
         return
     try:
-        store.record_batch_errors(batch_id, errors)
+        record_batch_errors(batch_id, errors)
     except Exception as exc:
         logger.warning(f"Failed to record batch errors for {batch_id}: {exc}")
 
@@ -178,3 +180,36 @@ def _record_errors(batch: Batch, results: dict[str, BatchResult]) -> None:
     if messages and not errors:
         errors = {"": "; ".join(messages)}
     record_errors(batch.id, errors)
+
+
+def submitted_custom_ids(provider_batch_id: str) -> list[str]:
+    """The ids of the requests frozen for the task that submitted this batch.
+
+    A superset of the batch's own requests when the task submitted several
+    waves, which is all a caller mapping results back by id needs."""
+    with connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT q.custom_id FROM ai_batches b JOIN batch_requests q ON q.task_id = b.task_id "
+            "WHERE b.provider_batch_id = %s",
+            (provider_batch_id,),
+        )
+        return [row["custom_id"] for row in cur.fetchall()]
+
+
+def record_batch_errors(provider_batch_id: str, errors: dict[str, str]) -> None:
+    """Every per-request error a batch returned, as the provider wrote it.
+
+    The batch row counts failures; only the text says whether the submission
+    was rejected (every request, one reason) or a few inputs were bad. It was
+    read at collection and dropped by every handler that skips errored
+    results, so 21,525 failed requirements requests on 2026-09-04 left no
+    reason anywhere. Stored whole.
+    """
+    rows = [(provider_batch_id, cid, err) for cid, err in errors.items() if err]
+    if not rows:
+        return
+    with connection() as conn, conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO ai_batch_errors (provider_batch_id, custom_id, error) VALUES (%s, %s, %s)",
+            rows,
+        )

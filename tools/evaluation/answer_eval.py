@@ -25,7 +25,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from api import db
-from core.store import get_contents
+from core.page_fetches import get_contents
 
 # Posting text beyond this is not shown to the judge; it judges the answer,
 # not the posting.

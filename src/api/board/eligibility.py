@@ -10,7 +10,7 @@ from typing import Any
 from api import clearance_check, user_settings
 from api.board import criteria
 from core import catalog, verdict_reads
-from core.store import PERSON_SOURCE
+from core.reach import PERSON_SOURCE
 
 SUBSCRIBED = PERSON_SOURCE.format(source="j.source", user="%(uid)s")
 

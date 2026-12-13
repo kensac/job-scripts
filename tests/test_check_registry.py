@@ -22,7 +22,7 @@ from api.orm.ai import AiQuery
 from api.orm.base import Base
 from core import checks
 from core.checks import CLOSED, POSTING_CHECK_NAMES, JobClosedResponse, JobClosedVerdict
-from core.store import Page
+from core.page_fetches import Page
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers

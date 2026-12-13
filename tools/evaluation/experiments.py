@@ -21,8 +21,9 @@ from pydantic import BaseModel
 
 from api import clearance_check, db
 from core import catalog, page_fetches, verdict_reads
+from core.page_fetches import CONTENT_LATERAL
 from core.providers import registry
-from core.store import AI_ELIGIBLE_JOB, CONTENT_LATERAL
+from core.reach import AI_ELIGIBLE_JOB
 
 Params = dict[str, Any]
 Posting = dict[str, Any]

@@ -17,9 +17,11 @@ from api.verdict_equivalence import answering_models
 from core import catalog, routing, verdict_reads
 from core.answers import VERIFICATION_REQUEST
 from core.batch.specs import BatchResult
+from core.page_fetches import Page
 from core.providers import registry
+from core.reach import AI_ELIGIBLE_JOB
 from core.shapes import VERIFY_TASK
-from core.store import AI_ELIGIBLE_JOB, Page, add_ai_results, ai_result_row
+from core.store import add_ai_results, ai_result_row
 from tasks.board import demote_closed
 from tasks.runtime import (
     SCRAPE_CONCURRENCY,

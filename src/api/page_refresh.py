@@ -31,7 +31,7 @@ from core.fetching.ats.eightfold import EIGHTFOLD
 from core.fetching.ats.google import GOOGLE
 from core.fetching.ats.resolvers import listing_prefixes
 from core.fetching.hosts import hostname, pace_key
-from core.store import Page
+from core.page_fetches import Page
 
 logger = logging.getLogger(__name__)
 

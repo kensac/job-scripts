@@ -260,7 +260,7 @@ a millisecond. A query issued once per candidate costs its round trips (BEGIN,
 the statement, COMMIT) times the candidate count, which a near host never
 notices and a far host pays in hours: a managed-board run's verdict-cache loop
 went from 105,273 round trips to 6 (measured 2026-10-04). Read a candidate list's facts in one
-statement over `= ANY(%s)` (`store.decided_custom_urls`, `store.get_contents`)
+statement over `= ANY(%s)` (`store.decided_custom_urls`, `page_fetches.get_contents`)
 before the per-candidate work starts, and test it by counting statements for N
 candidates, as `tests/test_verdict_cache_batch.py` does. A loop whose every
 pass also makes a provider call is still batched when the query can be lifted

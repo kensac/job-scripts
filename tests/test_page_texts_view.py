@@ -6,7 +6,7 @@ import pathlib
 import re
 
 from api import db
-from core import page_fetches, store
+from core import page_fetches
 
 SRC = pathlib.Path(__file__).resolve().parents[1] / "src"
 
@@ -33,9 +33,9 @@ def test_the_text_lookups_are_index_only():
     db.execute("VACUUM ANALYZE page_fetches")
     lookups = (
         "SELECT q.id FROM (SELECT 'https://x/a' AS url) j "
-        + store.CONTENT_LATERAL.format(url="j.url", columns="q.id"),
+        + page_fetches.CONTENT_LATERAL.format(url="j.url", columns="q.id"),
         "SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM page_texts q WHERE q.url = 'https://x/a' "
-        f"AND q.chars > {store.MIN_CONTENT_CHARS})",
+        f"AND q.chars > {page_fetches.MIN_CONTENT_CHARS})",
     )
     with db.pool.connection() as conn:
         conn.execute("SET LOCAL enable_seqscan = off")

@@ -68,7 +68,7 @@ UNNAMED_MIN_SHARE = 0.5
 MIN_PARAGRAPH_CHARS = 20
 # What is left must still be a posting; when stripping leaves less than this,
 # the posting is embedded as written. The same floor page_texts calls a page
-# (core.store.MIN_CONTENT_CHARS).
+# (core.page_fetches.MIN_CONTENT_CHARS).
 MIN_KEPT_CHARS = 200
 
 # Distinct titles a profile reads, one posting each: twice the twenty per

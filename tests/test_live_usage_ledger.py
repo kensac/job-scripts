@@ -10,7 +10,7 @@ from api.ai import access as ai_access
 from api.ai import live_calls
 from core import pricing
 from core.checks import JobClosedResponse
-from core.store import Page
+from core.page_fetches import Page
 from tasks import uploads
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers

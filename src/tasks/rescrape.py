@@ -18,7 +18,7 @@ import hashlib
 from typing import Any, NamedTuple
 
 from api import db
-from core.store import CONTENT_LATERAL
+from core.page_fetches import CONTENT_LATERAL
 
 
 class Unchanged(NamedTuple):

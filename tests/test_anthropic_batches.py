@@ -16,8 +16,8 @@ import pytest
 from anthropic import AsyncAnthropic
 from pydantic import BaseModel
 
-from core import pricing, store
-from core.batch import anthropic_batches, dispatch
+from core import pricing
+from core.batch import anthropic_batches, collection, dispatch
 from core.batch.specs import BatchSpec, structured_response_spec
 
 URL = "https://boards.greenhouse.io/acme/jobs/1234567?gh_src=a-very-long-tracking-parameter"
@@ -109,9 +109,9 @@ def vendor(monkeypatch):
     )
     monkeypatch.setattr(anthropic_batches, "_batch_client", client)
     monkeypatch.setattr(dispatch, "_client", lambda: pytest.fail("reached the OpenAI client"))
-    monkeypatch.setattr(store, "record_batch_errors", lambda *a: None)
-    # The submitting task's frozen requests (store.submitted_custom_ids).
-    monkeypatch.setattr(store, "submitted_custom_ids", lambda _: [URL, "plain_id"])
+    monkeypatch.setattr(collection, "record_batch_errors", lambda *a: None)
+    # The submitting task's frozen requests (collection.submitted_custom_ids).
+    monkeypatch.setattr(dispatch, "submitted_custom_ids", lambda _: [URL, "plain_id"])
     return seen
 
 

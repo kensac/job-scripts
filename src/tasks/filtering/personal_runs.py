@@ -30,9 +30,10 @@ from api.model_calls import Payer
 from api.task_jobs import run_jobs
 from api.verdict_equivalence import answering_models
 from core import pay_screen, verdict_reads
+from core.page_fetches import get_contents
 from core.payloads.objects import MAX_CONNECTIONS, PayloadStore
 from core.screening import screen
-from core.store import add_ai_results, ai_result_row, decided_custom_urls, get_contents
+from core.store import add_ai_results, ai_result_row, decided_custom_urls
 from tasks import batch_policy
 from tasks.board import (
     candidates_for,
