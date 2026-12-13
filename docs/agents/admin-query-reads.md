@@ -24,12 +24,15 @@ An admin page whose answer is an aggregate over the whole ledger or catalog
 report) reads through `api.stale_cache`: `Stale` for one value, `StaleByKey`
 for one per query. The first read in a process waits; after that a read
 older than `admin_stats_cache_seconds` returns the cached answer and starts
-one background recompute. `_warm_admin_pages` in `api.app` warms the
-default views that take 15 to 70 s (stats, query options, checked urls, spend,
-the review-gate report), the jobs list's Passed and Rejected totals, and the
-dashboard's content mix that every live tick refetches, at startup when the
-api's host sets `JOBTRACKER_WARM_ADMIN_PAGES=1`, so a roll does not make the
-next visitor wait. Unset, each computes on its first visit. Key the cache on
+one background recompute. A module that serves such a page owns its warming
+in a public `warm()`, which starts its default view computing; never reach
+into its cache from outside. `_warm_admin_pages` in `api.app` calls each
+`warm()` for the default views that take 15 to 70 s (stats, query options,
+checked urls, spend, the review-gate report), the jobs list's Passed and
+Rejected totals, and the dashboard's content mix that every live tick
+refetches, at startup when the api's host sets
+`JOBTRACKER_WARM_ADMIN_PAGES=1`, so a roll does not make the next visitor
+wait. Unset, each computes on its first visit. Key the cache on
 everything the answer depends on, config included (the review report keys
 on `title_screens`). conftest clears every cache before each test.
 

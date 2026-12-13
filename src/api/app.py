@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -11,7 +10,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from api import ai_pause, db, live_events, metrics, prompt_screens, schema, telemetry, versioning
+from api import ai_pause, db, live_events, metrics, schema, telemetry, versioning
 from api.accounts import users as accounts_users
 from api.ai import access as ai_access
 from api.analytics import assembly as source_analytics
@@ -100,31 +99,16 @@ def _warm_admin_pages() -> None:
     jobs list's verdict tabs, start computing now, in the background, so the
     first visit after a roll does not wait for them (api.stale_cache). Run at
     start only with JOBTRACKER_WARM_ADMIN_PAGES=1."""
-    ledger_stats._stats.warm()
-    query_ledger._options.warm()
-    posting_inspection._checked_urls.warm()
-    for verdict in posting_inspection._VERDICT_HOLDS:
-        posting_inspection._verdict_totals.warm(
-            verdict, lambda verdict=verdict: posting_inspection._verdict_total(verdict)
-        )
-    admin_health._content_mix.warm()
-    admin_catalog.open_postings.warm()
-    source_analytics.TABLES.warm()
-    debug_analytics._consistency.warm()
-    admin_insights._reports.warm(
-        admin_insights.DEFAULT_REPORT,
-        lambda: admin_insights._rejection_report(*admin_insights.DEFAULT_REPORT),
-    )
-    # Both panels sit on the spend page and read its default window. A report
-    # warmed for any other window leaves the page's own request to wait the
-    # full computation after every roll.
-    days = 30
-    spend._spend_pages.warm(days, lambda: spend._spend(days))
-    default_report = (days, None, None, None, None)
-    screens = json.dumps(prompt_screens.title(), sort_keys=True)
-    review_gates._reports.warm(
-        (*default_report, screens), lambda: review_gates._report(*default_report)
-    )
+    ledger_stats.warm()
+    query_ledger.warm()
+    posting_inspection.warm()
+    admin_health.warm()
+    admin_catalog.warm()
+    source_analytics.warm()
+    debug_analytics.warm()
+    admin_insights.warm()
+    spend.warm()
+    review_gates.warm()
 
 
 app = FastAPI(

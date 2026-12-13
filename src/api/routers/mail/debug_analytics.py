@@ -88,6 +88,12 @@ _consistency: Stale[tuple[list[dict[str, Any]], int]] = Stale(
 )
 
 
+def warm() -> None:
+    """Start grouping the classification consistency in the background
+    (api.app, at startup)."""
+    _consistency.warm()
+
+
 @router.get("/admin/mail/consistency", tags=[DIAGNOSTICS])
 def classification_consistency(
     limit: int = Query(default=25, ge=1, le=200),
