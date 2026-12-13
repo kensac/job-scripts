@@ -2,41 +2,44 @@
   "batches": [
     {
       "base": "cd50688c5581b0cd6e86b1030ef951f28c7e374a",
-      "branch": "merge-queue/batch-395",
+      "branch": "merge-queue/batch-396",
       "commits": {
-        "2472": "e3eaa9d6020b5601417a2b835acc35c7c4e7f618"
+        "2456": "945888e4480d8dc6a91d159b48f5343d9bcc1d03",
+        "2473": "0c04adbc29a8508c1972d10e4a0501d0ab8be81d"
       },
-      "created_at": "2026-12-13T20:12:27+00:00",
-      "head": "e3eaa9d6020b5601417a2b835acc35c7c4e7f618",
-      "id": 395,
+      "created_at": "2026-12-13T20:15:55+00:00",
+      "head": "945888e4480d8dc6a91d159b48f5343d9bcc1d03",
+      "id": 396,
       "prs": [
-        2472
+        2473,
+        2456
       ],
-      "why": "the first ready entry: #2472 is retested in batches of at most 1 after its batch failed"
+      "why": "all 3 ready entries"
     }
   ],
-  "dashboard_digest": "a3f0fbf3ccd968ba",
-  "dashboard_times_digest": "d246bb862d4dde25",
-  "dashboard_written_at": "2026-12-13T20:12:27+00:00",
+  "dashboard_digest": "b9650a561f63083c",
+  "dashboard_times_digest": "9128d1ebe644d699",
+  "dashboard_written_at": "2026-12-13T20:15:55+00:00",
   "entries": {
-    "2472": {
-      "batch_limit": 1,
-      "comment_id": 7679320139,
-      "enqueued_at": "2026-12-13T19:58:04+00:00",
-      "head": "a1a93a6a0febafc3b41ff9db379e284f22c58604",
+    "2456": {
+      "batch_limit": null,
+      "comment_id": 7678544990,
+      "enqueued_at": "2026-12-13T20:15:55+00:00",
+      "head": "a5b6587d024bd85e53e27c4a1f5ea853800aa2cc",
       "own_checks_superseded": true,
-      "pr": 2472,
+      "pr": 2456,
       "priority": 0,
-      "status_digest": "eb0992c304c7e435"
+      "status_digest": "d170f0e114228de4"
     },
     "2473": {
       "batch_limit": null,
       "comment_id": 7679398560,
       "enqueued_at": "2026-12-13T20:03:23+00:00",
       "head": "27ab3c5578e58da8c13f4bd115aec1466e307c21",
+      "own_checks_superseded": true,
       "pr": 2473,
       "priority": 0,
-      "status_digest": "9117df7f97c65e9a"
+      "status_digest": "d170f0e114228de4"
     }
   },
   "history": [
@@ -1604,6 +1607,24 @@
       "queued_at": "2026-12-13T19:58:04+00:00",
       "reason": "its batch failed and it failed again when tested on its own",
       "title": "Close api.resumes to everything but its text and attachment modules"
+    },
+    {
+      "at": "2026-12-13T20:15:55+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2472,
+      "queued_at": "2026-12-13T19:58:04+00:00",
+      "reason": "its batch failed and it failed again when tested on its own",
+      "title": "Gather the answer ledger into core.verdicts"
+    },
+    {
+      "at": "2026-12-13T20:15:55+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2471,
+      "queued_at": "2026-12-13T20:15:55+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Close api.resumes to everything but its text and attachment modules"
     }
   ],
   "landed": [
@@ -2008,6 +2029,6 @@
       "pr": 2460
     }
   ],
-  "next_batch": 396,
+  "next_batch": 397,
   "version": 1
 }
