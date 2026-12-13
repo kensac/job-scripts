@@ -58,8 +58,9 @@ which package holds what; read it first. Where new code goes:
   `mail/`, `filtering/`, `source_management/`, `apply_routes/`) is registered
   by the module beside it (`administration.py`, `correspondence.py`,
   `filters.py` and `filter_insights.py`, `source_admin.py`, `apply.py`), never
-  by its `__init__`. Keep a domain's handlers, request shapes and queries
-  together in its package.
+  by its `__init__`. Keep a domain's handlers, request shapes and read-only
+  queries together in its package; every write goes through the table's
+  owner ([layers.md](docs/agents/layers.md), "Every table has one owner").
 - Callers import a split package's public operations from the package itself
   (`api.managed_boards`, `api.mail.pipeline`, `tasks.runtime`). Each
   transaction boundary stays in the module that owns it.
