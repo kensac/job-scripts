@@ -13,9 +13,11 @@ from pydantic import BaseModel
 from api.auth import require_user
 from api.identity import AuthedUser
 from api.mail import pipeline as mail_pipeline
-from api.mail.pipeline import Proposal, ProposalAnswered
+from api.mail.pipeline import Proposal
 from api.models import Ok
 from api.problem import refuse
+from api.resolve.commands import answer_proposal
+from api.resolve.contracts import ProposalAnswered
 from api.routers.mail.shared.evidence import Evidence, evidence_for
 
 router = APIRouter()
@@ -88,7 +90,7 @@ def answer_suggestion(
             "INVALID_RESPONSE",
             f"response must be {mail_pipeline.ACCEPTED} or {mail_pipeline.DISMISSED}",
         )
-    answered = mail_pipeline.answer_proposal(user.id, application_id, event_id, body.response)
+    answered = answer_proposal(user.id, application_id, event_id, body.response)
     if answered is None:
         raise refuse(404, "NOT_FOUND", "no suggestion for that event")
     return answered

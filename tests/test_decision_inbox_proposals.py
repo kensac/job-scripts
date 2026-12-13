@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from api import db
+import json
+
+from api import db, events
 from tests.client_support import client as client
 from tests.decision_inbox_support import (
     attach_by_matcher,
@@ -64,7 +66,16 @@ def test_accepting_a_proposal_reports_what_it_actually_touched(client, me):
     )
 
 
-def test_accepting_moves_a_board_that_exists(client, me):
+def test_accepting_moves_a_board_that_exists(client, me, monkeypatch):
+    """Through api.board.person_state: the move is in the row's status
+    history and an open board is told of it."""
+    published: list[dict] = []
+    notify = events._notify
+    monkeypatch.setattr(
+        events,
+        "_notify",
+        lambda payloads: (published.extend(map(json.loads, payloads)), notify(payloads)),
+    )
     headers, uid = me
     job, _url = make_ready_job()
     db.execute(
@@ -90,6 +101,38 @@ def test_accepting_moves_a_board_that_exists(client, me):
             "status"
         ]
         == "Rejected"
+    )
+    history = db.query(
+        "SELECT old_status, new_status FROM user_job_history WHERE user_id = %s AND job_id = %s",
+        (uid, job),
+    )
+    assert [(h["old_status"], h["new_status"]) for h in history] == [
+        ("Application Submitted", "Rejected")
+    ]
+    assert {"kind": "board_row", "user_id": uid, "job_id": job} in published
+
+
+def test_accepting_never_puts_a_posting_back_on_the_board(client, me):
+    """An application keeps its job_id after its board row is deleted. The
+    board writer upserts, so the move asks first: accepting there records the
+    answer and leaves the board without the posting."""
+    headers, uid = me
+    job, _url = make_ready_job()
+    app = insert_tracked_application(uid, job_id=job)
+    mid = insert_classified_message(uid, "<removed@x>", "rejection", "Acme")
+    attach_by_matcher(mid, app)
+
+    item = queue_items(client, headers, "status_proposal")[0]
+    body = client.post(
+        f"/v1/user/resolve/{item['id']}", json={"choice": "accept_status"}, headers=headers
+    ).json()
+    assert body["board_updated"] is False
+    assert body["reason"] == "Recorded. This application is not on your board, so no status moved."
+    assert (
+        db.query_one(
+            "SELECT count(*) AS n FROM user_jobs WHERE user_id = %s AND job_id = %s", (uid, job)
+        )["n"]
+        == 0
     )
 
 

@@ -394,7 +394,11 @@ fresh copy:
   matcher, fetcher and source rules, chosen by the listings URL. See [sources-and-boards.md](sources-and-boards.md).
 - **What the mail implies the board should say**: `api.mail.pipeline.proposals_for`
   and `answer_proposal`. The route that lists proposals and the queue that
-  merges them into everything else read the same function.
+  merges them into everything else read the same function. Answering one
+  records the answer and returns the move it asks for; mail never writes
+  `user_jobs`. `api.resolve.commands.answer_proposal`, which both answering
+  routes call, makes the move through `api.board.person_state` in the same
+  transaction, so it is in `user_job_history` and reaches an open board.
 
 ## Compensation source provenance
 
