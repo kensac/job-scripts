@@ -383,6 +383,7 @@ public = [
     "api.budget.booking",
     "api.budget.cap",
     "api.budget.entitlements",
+    "api.budget.groups",
     "api.budget.reservations",
 ]
 interfaces = ["api.routers.admin.people_budgets"]
