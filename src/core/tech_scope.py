@@ -47,7 +47,8 @@ TECHNICAL = "technical_title_v1"
 EXAMPLES_PER_GROUP = 15_000
 
 # Folds and regularisation strengths the fit chooses among by held-out ROC
-# AUC (LogisticRegressionCV): the strength is measured, not picked.
+# AUC (LogisticRegressionCV): the strength is measured, not picked. The
+# strength stored is C, the inverse of the alpha chosen, as it always was.
 _FOLDS = 4
 _STRENGTHS = 6
 
@@ -182,17 +183,20 @@ def train(window_days: int, embedding_model: str) -> dict[str, Any]:
     x = np.array(software + other, dtype=np.float32)
     y = np.r_[np.ones(len(software)), np.zeros(len(other))]
     fit = LogisticRegressionCV(
-        Cs=_STRENGTHS,
+        alphas=_STRENGTHS,
         cv=_FOLDS,
         scoring="roc_auc",
         class_weight="balanced",
         max_iter=3000,
     ).fit(x, y)
-    held_out_auc = float(fit.scores_[1.0].mean(axis=0).max())
+    held_out_auc = float(fit.scores_.mean(axis=0).max())
     weights = "[" + ",".join(repr(float(w)) for w in fit.coef_[0]) + "]"
     stored = {
         "examples": {"software": len(software), "other": len(other), "window_days": window_days},
-        "evaluation": {"held_out_roc_auc": round(held_out_auc, 4), "strength": float(fit.C_[0])},
+        "evaluation": {
+            "held_out_roc_auc": round(held_out_auc, 4),
+            "strength": 1 / float(fit.alpha_),
+        },
     }
     with connection() as conn:
         row = conn.execute(
