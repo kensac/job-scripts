@@ -15,8 +15,11 @@ from api.health.evidence import (
     _int_from,
     _pct,
 )
-from core.fetching.boards.common import BOARD_NOT_FOUND, is_board_not_found
-from core.fetching.boards.formats import format_for_url
+from core.fetching.boards.formats import (
+    BOARD_NOT_FOUND_LIKE,
+    format_for_url,
+    is_board_not_found,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +58,7 @@ def _streaks_reached(days: int) -> list[dict[str, Any]]:
         """,
         {
             "inactive": queue.INACTIVE_SOURCE_ERROR,
-            "not_found": f"{BOARD_NOT_FOUND}:%",
+            "not_found": BOARD_NOT_FOUND_LIKE,
             "days": days,
             "streak": INGEST_FAILURE_STREAK,
         },
