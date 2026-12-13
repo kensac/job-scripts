@@ -9,8 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, JsonValue, ValidationError
 
-from api import db, fleet, scoping
-from api.config import CONFIG_KEYS
+from api import config, db, fleet, scoping
 from api.config_types import ConfigKey, Unit
 from api.identity import AuthedUser
 from api.problem import refuse
@@ -69,7 +68,7 @@ class Tunables(BaseModel):
 @router.get("/config")
 def get_config(user: AuthedUser = Depends(require_admin)) -> Tunables:
     in_fleet = fleet.active()
-    shown = {key: spec for key, spec in CONFIG_KEYS.items() if in_fleet or not spec.fleet}
+    shown = {key: spec for key, spec in config.CONFIG_KEYS.items() if in_fleet or not spec.fleet}
     stored = {
         r["key"]: r["value"]
         for r in db.query("SELECT key, value FROM app_config WHERE key = ANY(%s)", (list(shown),))
@@ -218,9 +217,9 @@ class TunableWritten(BaseModel):
 def put_config(
     key: str, body: ConfigPut, user: AuthedUser = Depends(require_admin)
 ) -> TunableWritten:
-    spec = CONFIG_KEYS.get(key)
+    spec = config.CONFIG_KEYS.get(key)
     if spec is None:
-        raise refuse(400, "UNKNOWN_KEY", f"key must be one of {sorted(CONFIG_KEYS)}")
+        raise refuse(400, "UNKNOWN_KEY", f"key must be one of {sorted(config.CONFIG_KEYS)}")
     if spec.fleet and not fleet.active():
         raise refuse(
             409,
@@ -228,30 +227,7 @@ def put_config(
             f"{key} applies only to a fleet of workers; set fleet_mode to on to change it",
         )
     try:
-        value = spec.validate(body.value)
+        value = config.set_value(spec, body.value, actor_user_id=user.id)
     except ValueError as exc:
         raise refuse(400, "INVALID_VALUE", f"{key}: {refusal(exc)}") from exc
-    with db.transaction():
-        # Lock the key even before its first row exists. Concurrent saves
-        # must record the actual predecessor, not the same stale old value.
-        db.execute("SELECT pg_advisory_xact_lock(hashtextextended('app_config:' || %s, 0))", (key,))
-        old = db.query_one("SELECT value FROM app_config WHERE key = %s FOR UPDATE", (key,))
-        if old is None or old["value"] != value:
-            db.execute(
-                "INSERT INTO app_config_changes "
-                "(key, old_value, new_value, old_value_present, actor_user_id) "
-                "VALUES (%s, %s, %s, %s, %s)",
-                (
-                    key,
-                    db.jsonb(old["value"] if old else None),
-                    db.jsonb(value),
-                    old is not None,
-                    user.id,
-                ),
-            )
-            db.execute(
-                "INSERT INTO app_config (key, value) VALUES (%s, %s) "
-                "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-                (key, db.jsonb(value)),
-            )
     return TunableWritten(key=key, value=value)

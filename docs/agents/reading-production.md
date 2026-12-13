@@ -76,8 +76,8 @@ Read these before writing SQL from table names:
 
 When a write is authorised (rule 4 in AGENTS.md), make it through the code the
 admin route runs, inside the api container, so the validation, locks and history
-rows happen. A hand `UPDATE` skips them. A setting goes through `put_config`'s
-transaction ([config-registry.md](config-registry.md)). An off-cycle task goes
+rows happen. A hand `UPDATE` skips them. A setting goes through `api.config.set_value`
+([config-registry.md](config-registry.md)). An off-cycle task goes
 through `task_admission.enqueue` with a `manual-` cycle, as `trigger_ingest`
 does, so the scheduled cycle's dedupe is untouched. No task can be pinned to
 one worker; which kinds a host runs is its environment
