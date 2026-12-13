@@ -23,9 +23,9 @@
       "why": "all 5 ready entries"
     }
   ],
-  "dashboard_digest": "947e056a67763dce",
-  "dashboard_times_digest": "5a695034fc176fef",
-  "dashboard_written_at": "2026-12-13T19:07:55+00:00",
+  "dashboard_digest": "52ec95c40cd7c14d",
+  "dashboard_times_digest": "e279608a64abdac7",
+  "dashboard_written_at": "2026-12-13T19:13:11+00:00",
   "entries": {
     "2434": {
       "batch_limit": null,
@@ -35,16 +35,16 @@
       "own_checks_superseded": true,
       "pr": 2434,
       "priority": 0,
-      "status_digest": "2ba81d097512e0ef"
+      "status_digest": "7544038c9096ccff"
     },
-    "2438": {
+    "2437": {
       "batch_limit": null,
-      "comment_id": 7678458261,
-      "enqueued_at": "2026-12-13T19:07:55+00:00",
-      "head": "55347bbd84b38a8dc3fcfab8717159a570510a36",
-      "pr": 2438,
+      "comment_id": 7678542275,
+      "enqueued_at": "2026-12-13T19:13:11+00:00",
+      "head": "4d64229ce302c082c4fa989121cb94b496b32539",
+      "pr": 2437,
       "priority": 0,
-      "status_digest": "495fbec8e9840a20"
+      "status_digest": "59478d6a1cfcd413"
     },
     "2441": {
       "batch_limit": null,
@@ -54,7 +54,16 @@
       "own_checks_superseded": true,
       "pr": 2441,
       "priority": 0,
-      "status_digest": "2ba81d097512e0ef"
+      "status_digest": "7544038c9096ccff"
+    },
+    "2442": {
+      "batch_limit": null,
+      "comment_id": 7678542851,
+      "enqueued_at": "2026-12-13T19:13:11+00:00",
+      "head": "db3ca86249a7b3bfac13d042d643e56e19673984",
+      "pr": 2442,
+      "priority": 0,
+      "status_digest": "0488e69ad0463398"
     },
     "2444": {
       "batch_limit": null,
@@ -64,7 +73,7 @@
       "own_checks_superseded": true,
       "pr": 2444,
       "priority": 0,
-      "status_digest": "2ba81d097512e0ef"
+      "status_digest": "7544038c9096ccff"
     },
     "2445": {
       "batch_limit": null,
@@ -74,7 +83,16 @@
       "own_checks_superseded": true,
       "pr": 2445,
       "priority": 0,
-      "status_digest": "2ba81d097512e0ef"
+      "status_digest": "7544038c9096ccff"
+    },
+    "2446": {
+      "batch_limit": null,
+      "comment_id": 7678543701,
+      "enqueued_at": "2026-12-13T19:13:11+00:00",
+      "head": "a8d0ef5f4a19434d9babb8c8fb8f4022d03b47bd",
+      "pr": 2446,
+      "priority": 0,
+      "status_digest": "e26a203a154ee0cb"
     },
     "2447": {
       "batch_limit": null,
@@ -84,7 +102,7 @@
       "own_checks_superseded": true,
       "pr": 2447,
       "priority": 0,
-      "status_digest": "2ba81d097512e0ef"
+      "status_digest": "7544038c9096ccff"
     },
     "2451": {
       "batch_limit": null,
@@ -93,7 +111,7 @@
       "head": "8a7ea464afcf61e1aedbe2ce1abb99e62bc32f76",
       "pr": 2451,
       "priority": 0,
-      "status_digest": "a642ca40aedb8d9a"
+      "status_digest": "e4f84230fffa671a"
     },
     "2452": {
       "batch_limit": null,
@@ -102,7 +120,34 @@
       "head": "73412828eb081efc99ee0f103b3b5ab6c1bcca84",
       "pr": 2452,
       "priority": 0,
-      "status_digest": "f47d45cc80934195"
+      "status_digest": "542893bbba824aff"
+    },
+    "2455": {
+      "batch_limit": null,
+      "comment_id": 7678544704,
+      "enqueued_at": "2026-12-13T19:13:11+00:00",
+      "head": "f7cf1d015f3d7b7c573abe5c9eaad4bf17ef2928",
+      "pr": 2455,
+      "priority": 0,
+      "status_digest": "81e5d054289f82dc"
+    },
+    "2456": {
+      "batch_limit": null,
+      "comment_id": 7678544990,
+      "enqueued_at": "2026-12-13T19:13:11+00:00",
+      "head": "6e6a3ec78ecfb18be260e3e6a9173e6bff06d98a",
+      "pr": 2456,
+      "priority": 0,
+      "status_digest": "b106e5c9c72c82cf"
+    },
+    "2458": {
+      "batch_limit": null,
+      "comment_id": 7678545263,
+      "enqueued_at": "2026-12-13T19:13:11+00:00",
+      "head": "8add48650145dbd2afbe38df406fc3e7bad8731e",
+      "pr": 2458,
+      "priority": 0,
+      "status_digest": "883791217255bf8c"
     }
   },
   "history": [
@@ -1290,6 +1335,15 @@
       "queued_at": "2026-12-13T18:58:46+00:00",
       "tested_since": "2026-12-13T18:58:46+00:00",
       "title": "Move the board when a mail proposal is accepted through the board's own writer"
+    },
+    {
+      "at": "2026-12-13T19:13:11+00:00",
+      "author": "kensac",
+      "kind": "withdrawn",
+      "pr": 2438,
+      "queued_at": "2026-12-13T19:07:55+00:00",
+      "reason": "new commits were pushed after it was queued; label it again to requeue",
+      "title": "Split core.store: page text, reach and batch bookkeeping leave the ledger writer"
     }
   ],
   "landed": [
