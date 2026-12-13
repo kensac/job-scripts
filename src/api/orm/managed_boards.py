@@ -88,7 +88,7 @@ class ManagedBoardSource(Base):
     __tablename__ = "managed_board_sources"
     __table_args__ = (
         Index("idx_managed_board_sources_source", "source", "managed_board_id"),
-        owned_by("api.source_selection"),
+        owned_by("api.sources.selection"),
     )
 
     managed_board_id: Mapped[int] = mapped_column(

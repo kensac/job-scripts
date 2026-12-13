@@ -195,9 +195,7 @@ history row, a lock order, a published event) cannot be skipped.
   every caller, so a route and a task can both reach it. A table one route
   module or one task handler alone uses may be owned by it until a second
   caller appears (`saved_views`, `gmail_scan_cursors`); a derived fact is
-  owned by its derivation (`tasks.registry.DERIVATIONS`). A table with no
-  service yet (`sources`, `source_requests`) names the route that holds
-  most of its writes until the service exists.
+  owned by its derivation (`tasks.registry.DERIVATIONS`).
 - **Private tables.** `owned_by(..., private=True)` also keeps the reads in
   the owner, for a table whose defaults or shape must be spelled once
   (`user_settings`, `user_sources`).

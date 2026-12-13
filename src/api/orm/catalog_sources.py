@@ -172,7 +172,7 @@ class Source(Base):
     read, whether it is pulled, and how often."""
 
     __tablename__ = "sources"
-    __table_args__ = (owned_by("api.routers.source_management"),)
+    __table_args__ = (owned_by("api.sources"),)
 
     name: Mapped[str] = mapped_column(Text, primary_key=True)
     listings_url: Mapped[str] = mapped_column(Text)
@@ -206,7 +206,7 @@ class SourceGroup(Base):
     reach its followers through the user_source_set view."""
 
     __tablename__ = "source_groups"
-    __table_args__ = (owned_by("api.source_selection"),)
+    __table_args__ = (owned_by("api.sources.selection"),)
 
     name: Mapped[str] = mapped_column(Text, primary_key=True)
     members: Mapped[list[str]] = mapped_column(server_default=text("'{}'"))
@@ -220,7 +220,7 @@ class UserSource(Base):
     view and written only by api.sources.selection."""
 
     __tablename__ = "user_sources"
-    __table_args__ = (owned_by("api.source_selection", private=True),)
+    __table_args__ = (owned_by("api.sources.selection", private=True),)
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -235,7 +235,7 @@ class UserSourceGroup(Base):
     reader reads (api/sources/selection.py)."""
 
     __tablename__ = "user_source_groups"
-    __table_args__ = (owned_by("api.source_selection"),)
+    __table_args__ = (owned_by("api.sources.selection"),)
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -253,7 +253,7 @@ class SourceRequest(Base):
     __tablename__ = "source_requests"
     __table_args__ = (
         Index("idx_source_requests_status", "status", "id"),
-        owned_by("api.routers.sources"),
+        owned_by("api.sources.requests"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
