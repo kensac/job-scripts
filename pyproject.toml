@@ -466,6 +466,21 @@ public = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "api.sources is entered through its public modules"
+type = "public_surface"
+package = "api.sources"
+# What the queue, the scheduler, host pacing and managed boards read: a
+# source's cadence and estimate, and who reads it. Writes to the catalog and
+# to requests go through the routes and the ingest task that serve them.
+public = ["api.sources.cadence", "api.sources.pull_budget", "api.sources.selection"]
+interfaces = [
+    "api.routers.admin.sources",
+    "api.routers.source_management",
+    "api.routers.sources",
+    "tasks.ingest",
+]
+
+[[tool.importlinter.contracts]]
 name = "core.batch is entered through its public modules"
 type = "public_surface"
 package = "core.batch"
