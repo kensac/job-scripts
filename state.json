@@ -2,44 +2,42 @@
   "batches": [
     {
       "base": "cd50688c5581b0cd6e86b1030ef951f28c7e374a",
-      "branch": "merge-queue/batch-393",
+      "branch": "merge-queue/batch-394",
       "commits": {
-        "2471": "8795f662ef62e406b304140b5f9fdfca305a496a",
-        "2472": "72b9d65813e0747a2fd4141cb78bd8af9103ff38"
+        "2471": "6e7e50d2406fb4e3191a6f6fdf049f8373414c1f"
       },
-      "created_at": "2026-12-13T20:06:18+00:00",
-      "head": "72b9d65813e0747a2fd4141cb78bd8af9103ff38",
-      "id": 393,
+      "created_at": "2026-12-13T20:08:43+00:00",
+      "head": "6e7e50d2406fb4e3191a6f6fdf049f8373414c1f",
+      "id": 394,
       "prs": [
-        2471,
-        2472
+        2471
       ],
-      "why": "the first 2 ready entries: #2471 is retested in batches of at most 2 after its batch failed"
+      "why": "the first ready entry: #2471 is retested in batches of at most 1 after its batch failed"
     }
   ],
-  "dashboard_digest": "f5de746f1eda828b",
-  "dashboard_times_digest": "80a441768c02f3c7",
-  "dashboard_written_at": "2026-12-13T20:06:18+00:00",
+  "dashboard_digest": "ad9daf37665a2c3b",
+  "dashboard_times_digest": "399ff40d43218ef1",
+  "dashboard_written_at": "2026-12-13T20:08:43+00:00",
   "entries": {
     "2471": {
-      "batch_limit": 2,
+      "batch_limit": 1,
       "comment_id": 7679319833,
       "enqueued_at": "2026-12-13T19:58:04+00:00",
       "head": "ef67e76d4a7d30df0d3fc85dbe4477812dc02dd9",
       "own_checks_superseded": true,
       "pr": 2471,
       "priority": 0,
-      "status_digest": "6b00d3d8bafa93be"
+      "status_digest": "b92674c51d71b7f0"
     },
     "2472": {
-      "batch_limit": 2,
+      "batch_limit": 1,
       "comment_id": 7679320139,
       "enqueued_at": "2026-12-13T19:58:04+00:00",
       "head": "a1a93a6a0febafc3b41ff9db379e284f22c58604",
       "own_checks_superseded": true,
       "pr": 2472,
       "priority": 0,
-      "status_digest": "6b00d3d8bafa93be"
+      "status_digest": "af5d1f98d6c20e10"
     },
     "2473": {
       "batch_limit": null,
@@ -2011,6 +2009,6 @@
       "pr": 2460
     }
   ],
-  "next_batch": 394,
+  "next_batch": 395,
   "version": 1
 }
