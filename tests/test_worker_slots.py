@@ -1,7 +1,7 @@
 """A worker running several tasks at once (api.worker._Slots).
 
 What has to hold when tasks share a process: each runs exactly once, each
-writes only under its own claim, SIGTERM releases every one of them, and the
+writes only under its own claim, a stop releases every one of them, and the
 limit backs off when memory runs short.
 """
 
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import os
 import threading
 import time
 from pathlib import Path
@@ -17,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from api import db, worker
+from api.worker_lifecycle import drain
 from tasks.runtime import lifecycle
 from tasks.runtime.limits import available_memory_mb
 from tests.factories.tasks import make_task
@@ -115,7 +115,7 @@ def test_a_lost_claim_stops_only_its_own_task(monkeypatch, slots):
     assert _row(a) == {"status": "running", "attempts": 2, "worker": "other-host"}
 
 
-def test_sigterm_releases_every_task_it_holds(monkeypatch, slots):
+def test_a_stop_with_no_window_releases_every_task_it_holds(monkeypatch, slots):
     held = [make_task(KIND) for _ in range(2)]
     gone = make_task(KIND, {"lose": True})
     release = threading.Event()
@@ -137,12 +137,12 @@ def test_sigterm_releases_every_task_it_holds(monkeypatch, slots):
     started.wait()
     assert sorted(worker._in_flight) == sorted([*held, gone])
 
-    def no_exit(code):
-        raise SystemExit(code)
-
-    monkeypatch.setattr(os, "_exit", no_exit)
-    with pytest.raises(SystemExit):
-        worker._graceful_exit(15, None)
+    exited = threading.Event()
+    stop = drain.Drain(worker.WORKER_NAME, 0, worker._held, lambda code: exited.set())
+    monkeypatch.setattr(worker, "_drain", stop)
+    stop.start()
+    stop.request()
+    assert exited.wait(10)
     for t in held:
         assert _row(t) == {"status": "pending", "attempts": 0, "worker": worker.WORKER_NAME}
     # Taken by another worker before the signal: not ours to hand back.

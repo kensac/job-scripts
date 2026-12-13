@@ -38,8 +38,9 @@ still apply.
 Cancellation remains an atomic transition from active states. Queue claim and
 reaping policy belong to `api.worker_lifecycle.claims`; task execution and failure
 settlement and claim-guarded heartbeats belong to `api.worker_lifecycle.execution`;
-cycle scheduling belongs to `api.worker_lifecycle.scheduling`. `api.worker` owns the
-process loop, held claims, slots and signal release. Claim-aware writes and progress updates
+cycle scheduling belongs to `api.worker_lifecycle.scheduling`, and how a stopping
+worker finishes or releases what it holds to `api.worker_lifecycle.drain`.
+`api.worker` owns the process loop, held claims and slots. Claim-aware writes and progress updates
 belong to `tasks.runtime.lifecycle`.
 
 **A task kind declares the secrets it needs.** `core.needs.NEEDS` names,
@@ -182,6 +183,29 @@ the whole board decides which postings it retires, so a pull stitched from
 two runs an hour apart is not one reading, and each board format pages
 differently. Fewer pulls interrupted is a question of how a deploy stops a
 worker, not of checkpoints.
+
+**A stopping worker drains rather than releasing at once**
+(`api.worker_lifecycle.drain`). On a stop signal it claims nothing new; the
+tasks it holds run on, heartbeats and all, for the host's
+`JOBTRACKER_DRAIN_SECONDS`; what is still running then is released, its
+`released` step naming why (`window_closed`). Each held task is first judged
+against its kind's runs of the last week that lasted longer than it has so
+far: when more than half ended within the window it is likely to finish, and
+the step `draining` records the verdict. Once only unlikely tasks are left the
+worker releases them without waiting (`would_not_finish`), because waiting
+would only keep the host's free slots idle. A second signal releases at once
+(`second_signal`). A released task's handler is not stopped, so nothing is
+released until the process is about to exit: a handler left running would
+write beside the worker that claims the task next.
+
+Elapsed time is the signal because pull times are heavy-tailed. Over the 30
+days to 2026-12-13, 93% of ingest pulls still running at 30 seconds ended
+within five more minutes, 43% of those at ten minutes, and 17% of those at
+half an hour. A worker stopped at a random moment holds a pull that ends
+within 300 seconds 76% of the time, which recovers about a quarter of the
+pull time that releases redid; most of the rest is in the half-hour sliced
+pulls that no window short of their length saves. `worker_drained` reports
+each stop: held, released, why, and how long it took.
 
 A worker runs one task at a time unless `JOBTRACKER_TASK_SLOTS` or
 `worker_task_slots` gives it more, and
@@ -1007,7 +1031,7 @@ inside which request or task". Four things ship:
   would otherwise leave no trace, for example (`task_failed`, `task_requeued`,
   `tasks_reaped`, `tasks_lost`, `ingest_pull_failed`, `source_switched_off`, `fetch_failed`,
   `fetch_deferred`, `ai_call_failed`, `alert_opened`, `alert_resolved`,
-  `worker_started`).
+  `worker_started`, `worker_drained`).
 - Every log record at INFO and above, through OpenTelemetry, uvicorn's request
   log included except probe paths (`/healthz`, `/metrics`). Its loggers do not
   propagate, so the handler is attached to them by name.

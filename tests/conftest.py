@@ -248,6 +248,16 @@ def _one_machine_with_every_secret(monkeypatch, _late_imports_refused):
 
 
 @pytest.fixture(autouse=True)
+def _holding_nothing(_late_imports_refused):
+    """A test that claims by hand (api.worker._claim_task) holds the task as
+    the worker does until a run of it ends; the next test holds none."""
+    yield
+    if worker := loaded("api.worker"):
+        with worker._in_flight_lock:
+            worker._in_flight.clear()
+
+
+@pytest.fixture(autouse=True)
 def _cold_stale_caches():
     """Admin totals are cached per process (api.stale_cache); each test reads
     its own rows, not the previous test's totals."""
