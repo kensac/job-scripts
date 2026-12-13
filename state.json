@@ -2,33 +2,23 @@
   "batches": [
     {
       "base": "cd50688c5581b0cd6e86b1030ef951f28c7e374a",
-      "branch": "merge-queue/batch-394",
+      "branch": "merge-queue/batch-395",
       "commits": {
-        "2471": "6e7e50d2406fb4e3191a6f6fdf049f8373414c1f"
+        "2472": "e3eaa9d6020b5601417a2b835acc35c7c4e7f618"
       },
-      "created_at": "2026-12-13T20:08:43+00:00",
-      "head": "6e7e50d2406fb4e3191a6f6fdf049f8373414c1f",
-      "id": 394,
+      "created_at": "2026-12-13T20:12:27+00:00",
+      "head": "e3eaa9d6020b5601417a2b835acc35c7c4e7f618",
+      "id": 395,
       "prs": [
-        2471
+        2472
       ],
-      "why": "the first ready entry: #2471 is retested in batches of at most 1 after its batch failed"
+      "why": "the first ready entry: #2472 is retested in batches of at most 1 after its batch failed"
     }
   ],
-  "dashboard_digest": "ad9daf37665a2c3b",
-  "dashboard_times_digest": "399ff40d43218ef1",
-  "dashboard_written_at": "2026-12-13T20:08:43+00:00",
+  "dashboard_digest": "a3f0fbf3ccd968ba",
+  "dashboard_times_digest": "d246bb862d4dde25",
+  "dashboard_written_at": "2026-12-13T20:12:27+00:00",
   "entries": {
-    "2471": {
-      "batch_limit": 1,
-      "comment_id": 7679319833,
-      "enqueued_at": "2026-12-13T19:58:04+00:00",
-      "head": "ef67e76d4a7d30df0d3fc85dbe4477812dc02dd9",
-      "own_checks_superseded": true,
-      "pr": 2471,
-      "priority": 0,
-      "status_digest": "b92674c51d71b7f0"
-    },
     "2472": {
       "batch_limit": 1,
       "comment_id": 7679320139,
@@ -37,7 +27,7 @@
       "own_checks_superseded": true,
       "pr": 2472,
       "priority": 0,
-      "status_digest": "af5d1f98d6c20e10"
+      "status_digest": "eb0992c304c7e435"
     },
     "2473": {
       "batch_limit": null,
@@ -46,7 +36,7 @@
       "head": "27ab3c5578e58da8c13f4bd115aec1466e307c21",
       "pr": 2473,
       "priority": 0,
-      "status_digest": "b8131f93a0ef5d99"
+      "status_digest": "9117df7f97c65e9a"
     }
   },
   "history": [
@@ -1605,6 +1595,15 @@
       "queued_at": "2026-12-13T19:58:04+00:00",
       "tested_since": "2026-12-13T20:03:23+00:00",
       "title": "Retry an ended task and cancel a task with everything below it on the admin queue"
+    },
+    {
+      "at": "2026-12-13T20:12:27+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2471,
+      "queued_at": "2026-12-13T19:58:04+00:00",
+      "reason": "its batch failed and it failed again when tested on its own",
+      "title": "Close api.resumes to everything but its text and attachment modules"
     }
   ],
   "landed": [
@@ -2009,6 +2008,6 @@
       "pr": 2460
     }
   ],
-  "next_batch": 395,
+  "next_batch": 396,
   "version": 1
 }
