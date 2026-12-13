@@ -33,7 +33,7 @@ class UserResume(Base):
     __tablename__ = "user_resumes"
     __table_args__ = (
         UniqueConstraint("user_id", "name"),
-        owned_by("api.resumes"),
+        owned_by("api.resumes.revisions"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -57,7 +57,7 @@ class ResumeUpload(Base):
     the resume named by completed_resume_id."""
 
     __tablename__ = "resume_uploads"
-    __table_args__ = (owned_by("api.resumes"),)
+    __table_args__ = (owned_by("api.resumes.uploads"),)
 
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"))
@@ -77,7 +77,7 @@ class ResumeUploadPart(Base):
     against."""
 
     __tablename__ = "resume_upload_parts"
-    __table_args__ = (owned_by("api.resumes"),)
+    __table_args__ = (owned_by("api.resumes.uploads"),)
 
     upload_id: Mapped[uuid.UUID] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("resume_uploads.id"), primary_key=True
@@ -93,7 +93,7 @@ class ResumeTextVersion(Base):
     (resume_text_parts); ready once every part is stored."""
 
     __tablename__ = "resume_text_versions"
-    __table_args__ = (owned_by("api.resumes"),)
+    __table_args__ = (owned_by("api.resumes.text_versions"),)
 
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"))
@@ -107,7 +107,7 @@ class ResumeTextPart(Base):
     """One part of a resume's extracted text, in order by part_index."""
 
     __tablename__ = "resume_text_parts"
-    __table_args__ = (owned_by("api.resumes"),)
+    __table_args__ = (owned_by("api.resumes.text_versions"),)
 
     version_id: Mapped[uuid.UUID] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("resume_text_versions.id"), primary_key=True

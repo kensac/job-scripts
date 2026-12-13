@@ -364,7 +364,7 @@ class AiBatchError(Base):
     __tablename__ = "ai_batch_errors"
     __table_args__ = (
         Index("idx_ai_batch_errors_batch", "provider_batch_id"),
-        owned_by("core.store"),
+        owned_by("core.batch.collection"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)

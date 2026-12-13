@@ -72,15 +72,6 @@ _EXTRA_WRITERS = {
     # C3: saved filters become a service, api.filters.
     ("user_filters", "api.routers.filtering.presets"): "C3",
     ("user_filters", "api.routers.filtering.search_presets"): "C3",
-    # C4b: api.resumes takes the resume tables.
-    ("resume_text_parts", "api.routers.resume_text_versions"): "C4b",
-    ("resume_text_versions", "api.routers.resume_text_versions"): "C4b",
-    ("resume_upload_parts", "api.routers.resume_uploads"): "C4b",
-    ("resume_uploads", "api.routers.resume_uploads"): "C4b",
-    ("resume_uploads", "tasks.resume_uploads"): "C4b",
-    ("user_resumes", "api.routers.application_resumes"): "C4b",
-    ("user_resumes", "api.routers.resume_text_versions"): "C4b",
-    ("user_resumes", "tasks.resume_uploads"): "C4b",
     # C6: the small owners take their admin and route writes.
     ("app_config", "api.routers.admin.config"): "C6",
     ("app_config_changes", "api.routers.admin.config"): "C6",
@@ -119,7 +110,7 @@ _EXTRA_WRITERS = {
 _EXTRA_READERS = {
     # Stays: core cannot import api, so the predicate over the postings a
     # person can reach lives in core.
-    ("user_sources", "core.store"): "stays",
+    ("user_sources", "core.reach"): "stays",
 }
 
 
