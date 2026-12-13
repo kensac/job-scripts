@@ -89,6 +89,12 @@ def test_assigning_to_a_new_company_never_invents_a_job(client, user_headers):
     assert detail["job_id"] is None
     assert detail["source_provenance"] == "manual"
     assert db.query_one("SELECT count(*) AS n FROM jobs")["n"] == before
+    # Dated by the mail it was created from, as the matcher dates its own.
+    assert db.query_one(
+        "SELECT a.applied_at = m.sent_at AS same FROM applications a, email_messages m "
+        "WHERE a.id = %s AND m.id = %s",
+        (app_id, mid),
+    ) == {"same": True}
 
 
 def test_reassigning_moves_the_message_and_keeps_the_old_row(client, user_headers):

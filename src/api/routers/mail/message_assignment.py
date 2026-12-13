@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
@@ -66,17 +68,12 @@ class MessageAssigned(BaseModel):
     messages_assigned: int
 
 
-def _target_application(message_id: int, body: Assignment, user_id: int) -> int:
+def _target_application(message: dict[str, Any], body: Assignment, user_id: int) -> int:
     """The application the assignment names, creating it from a board job or
-    from a company and title when that is what was given."""
+    from a company and title when that is what was given. A created
+    job-less application is dated by the message being assigned."""
     if body.application_id is not None:
-        owned = db.query_one(
-            "SELECT id FROM applications WHERE id = %s AND user_id = %s",
-            (body.application_id, user_id),
-        )
-        if owned is None:
-            raise refuse(404, "NOT_FOUND", "application not found")
-        return body.application_id
+        return applications.owned(body.application_id, user_id)["id"]
     if body.job_id is not None:
         job = db.query_one(
             "SELECT 1 FROM user_jobs WHERE user_id = %s AND job_id = %s",
@@ -85,16 +82,11 @@ def _target_application(message_id: int, body: Assignment, user_id: int) -> int:
         if job is None:
             raise refuse(404, "NOT_FOUND", "job not on your board")
         return applications.from_board(user_id, body.job_id, None, set_date=False)
-    company = (body.company_name or "").strip()
-    if company:
-        created = db.query_one(
-            "INSERT INTO applications (user_id, job_id, company_name, title, "
-            "source_provenance, applied_at) VALUES (%s, NULL, %s, %s, 'manual', "
-            "(SELECT sent_at FROM email_messages WHERE id = %s)) RETURNING id",
-            (user_id, company, (body.title or "").strip() or None, message_id),
-        )
-        assert created is not None
-        return created["id"]
+    created = applications.from_assignment(
+        user_id, body.company_name, body.title, message["sent_at"]
+    )
+    if created is not None:
+        return created
     raise refuse(
         400,
         "TARGET_REQUIRED",
@@ -151,8 +143,8 @@ def assign_message(
     predating the catalog. Never the other way round: an email does not get to
     invent a `jobs` row.
     """
-    owned_message(message_id, user.id)
-    application_id = _target_application(message_id, body, user.id)
+    message = owned_message(message_id, user.id)
+    application_id = _target_application(message, body, user.id)
     targets = [message_id]
     if body.whole_thread:
         targets.extend(_conversation_siblings(message_id, user.id))

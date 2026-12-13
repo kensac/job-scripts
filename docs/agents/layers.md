@@ -84,7 +84,8 @@ From the `api layers` contract, highest first.
   (sign-in, sessions, invites, deletion), `embedding_settings`. Independent
   of each other; what two of them share lives a band lower.
 - **Supporting records**: `applications` (the record that a person applied,
-  written by the board, by an extension submit, and by the mail matcher),
+  written by the board, by an extension submit, by a person assigning mail,
+  and by the mail matcher),
   `resumes`, `oauth`, `signals`, `locations`, `source_selection`,
   `clearance_check`.
 - **Model calls and spend**: `ai`, `budget`, `spend`, `model_calls`,

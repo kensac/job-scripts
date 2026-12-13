@@ -68,12 +68,19 @@ the password is sent only after implicit TLS or STARTTLS.
 - `applications`: `job_id` is nullable. **Never synthesise a job row from an
   email.** Mail predating the catalog is the normal case. It is the one
   record that a person applied, written where the act is recorded and not by
-  a sweep (`api/applications.py`). It has three provenances: `tracker`,
-  written by the board write that moves a row into an applied status;
-  `apply`, written by an extension submit whose posting is not on the board
-  (the fill's `application_id` names it, and a submit on a board posting
-  names that posting's application); and `email`, written by the matcher. A
-  posting has at most one application per person (a unique index).
+  a sweep. `api/applications.py` is its one writer, with one declared
+  exception below. It has four provenances: `tracker`, written by the board
+  write that moves a row into an applied status; `apply`, written by an
+  extension submit whose posting is not on the board (the fill's
+  `application_id` names it, and a submit on a board posting names that
+  posting's application); `manual`, written when a person assigns mail to an
+  employer they have no application for, dated by that mail; and `email`,
+  written by the matcher. The matcher's insert
+  (`tasks.mail.matching.derived`) is the exception: its guard reads the
+  anchor message's current match, a mail fact `api.applications` sits below,
+  so it stays beside the guard. Every later write to an `email` application
+  (its date floor, a dismissal) goes through the owner. A posting has at
+  most one application per person (a unique index).
   **Every application names its employer.** A linked one copies its
   posting's company and title, and a trigger on `jobs` copies them in when a
   posting it was written against blank (an upload before extraction, a feed
