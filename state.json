@@ -2,22 +2,23 @@
   "batches": [
     {
       "base": "4daf338b95f443edfcbdc42e3405ac76db4db5a4",
-      "branch": "merge-queue/batch-385",
+      "branch": "merge-queue/batch-386",
       "commits": {
-        "2437": "9807739426d0d282c8863a8bab3b50cab9ae26de",
-        "2440": "dea83174995ec855593739307558d147082f0cb7",
-        "2442": "0a1e8cf3317d3ea27d06f30673c83719ec558ea6",
-        "2444": "e72542d37241f78aa268f24da0deb226007ebaa2",
-        "2446": "80a42eac2ac001fec1930730e927adf51b29ec65",
-        "2452": "04ef4517680270f6da96a68a8c099b4421668ac0",
-        "2453": "fe1336c38a2baf4dd018228a9dd36f6af8d810bd",
-        "2454": "224a93a9bb2d5516a8930d2fdbbda917765271c7",
-        "2455": "74b7fcb22a3007f44c633a086f267d871a9ea79a",
-        "2463": "d2eff259f87dbf937e035b8c6d48b4de394719ee"
+        "2437": "ac1d3f017a5a616d01e596fc6d28a9d79faaf9e3",
+        "2440": "b19ce4d618c75a6d43485d104a59dc0aba01d442",
+        "2442": "de65f0568ed0338c5f90400a5caec89985c34ec9",
+        "2446": "6981e05c960c958976eac7d7b02489a3c87cabc5",
+        "2450": "5233c93c7c6a62a7c8684310ff8286d379decc72",
+        "2452": "c5d4967b30065bc709ec5c21e419aba270544f95",
+        "2453": "0c5bf7d6441062eccea6ebc1cdf3dfbd1d0301be",
+        "2454": "397018e0fdb6482257d3a49067c52ad2279442a6",
+        "2455": "9afddcc1cc11b673acc151591332f9f787b8a04b",
+        "2456": "2348f8af021f7e32b58ba8c43630f7ea881f0e65",
+        "2457": "efebc361193dd684c054bf016adaf9cc6b881c05"
       },
-      "created_at": "2026-12-13T19:28:32+00:00",
-      "head": "d2eff259f87dbf937e035b8c6d48b4de394719ee",
-      "id": 385,
+      "created_at": "2026-12-13T19:34:28+00:00",
+      "head": "efebc361193dd684c054bf016adaf9cc6b881c05",
+      "id": 386,
       "prs": [
         2452,
         2437,
@@ -27,15 +28,16 @@
         2440,
         2453,
         2454,
-        2444,
-        2463
+        2450,
+        2456,
+        2457
       ],
-      "why": "all 16 ready entries"
+      "why": "all 13 ready entries"
     }
   ],
-  "dashboard_digest": "2571ab69283a7b65",
-  "dashboard_times_digest": "342b2d35941314dd",
-  "dashboard_written_at": "2026-12-13T19:28:32+00:00",
+  "dashboard_digest": "e165d4eceee5a1b4",
+  "dashboard_times_digest": "61c342ad128a58fe",
+  "dashboard_written_at": "2026-12-13T19:34:28+00:00",
   "entries": {
     "2437": {
       "batch_limit": null,
@@ -45,7 +47,7 @@
       "own_checks_superseded": true,
       "pr": 2437,
       "priority": 0,
-      "status_digest": "0dcc2029ecae379b"
+      "status_digest": "cb2451bf3caf0c0c"
     },
     "2440": {
       "batch_limit": null,
@@ -55,7 +57,7 @@
       "own_checks_superseded": true,
       "pr": 2440,
       "priority": 0,
-      "status_digest": "0dcc2029ecae379b"
+      "status_digest": "cb2451bf3caf0c0c"
     },
     "2442": {
       "batch_limit": null,
@@ -65,17 +67,7 @@
       "own_checks_superseded": true,
       "pr": 2442,
       "priority": 0,
-      "status_digest": "0dcc2029ecae379b"
-    },
-    "2444": {
-      "batch_limit": null,
-      "comment_id": 7678374450,
-      "enqueued_at": "2026-12-13T19:28:32+00:00",
-      "head": "d81ae000a12429d5bd4d6dd9af11331e6f3f6341",
-      "own_checks_superseded": true,
-      "pr": 2444,
-      "priority": 0,
-      "status_digest": "0dcc2029ecae379b"
+      "status_digest": "cb2451bf3caf0c0c"
     },
     "2446": {
       "batch_limit": null,
@@ -85,7 +77,17 @@
       "own_checks_superseded": true,
       "pr": 2446,
       "priority": 0,
-      "status_digest": "0dcc2029ecae379b"
+      "status_digest": "cb2451bf3caf0c0c"
+    },
+    "2450": {
+      "batch_limit": null,
+      "comment_id": 7678753256,
+      "enqueued_at": "2026-12-13T19:34:28+00:00",
+      "head": "e832bdc2dc9be57688c84502f50ce91a59f7fda1",
+      "own_checks_superseded": true,
+      "pr": 2450,
+      "priority": 0,
+      "status_digest": "cb2451bf3caf0c0c"
     },
     "2452": {
       "batch_limit": null,
@@ -95,7 +97,7 @@
       "own_checks_superseded": true,
       "pr": 2452,
       "priority": 0,
-      "status_digest": "0dcc2029ecae379b"
+      "status_digest": "cb2451bf3caf0c0c"
     },
     "2453": {
       "batch_limit": null,
@@ -105,7 +107,7 @@
       "own_checks_superseded": true,
       "pr": 2453,
       "priority": 0,
-      "status_digest": "0dcc2029ecae379b"
+      "status_digest": "cb2451bf3caf0c0c"
     },
     "2454": {
       "batch_limit": null,
@@ -115,7 +117,7 @@
       "own_checks_superseded": true,
       "pr": 2454,
       "priority": 0,
-      "status_digest": "0dcc2029ecae379b"
+      "status_digest": "cb2451bf3caf0c0c"
     },
     "2455": {
       "batch_limit": null,
@@ -125,17 +127,27 @@
       "own_checks_superseded": true,
       "pr": 2455,
       "priority": 0,
-      "status_digest": "0dcc2029ecae379b"
+      "status_digest": "cb2451bf3caf0c0c"
     },
-    "2463": {
+    "2456": {
       "batch_limit": null,
-      "comment_id": 7678826175,
-      "enqueued_at": "2026-12-13T19:28:32+00:00",
-      "head": "3d3020e27eae0aaee76e79c2239cfd232be79c6f",
+      "comment_id": 7678544990,
+      "enqueued_at": "2026-12-13T19:34:28+00:00",
+      "head": "86805c481fca20aeae53a09c7ae6d2bfac701e70",
       "own_checks_superseded": true,
-      "pr": 2463,
+      "pr": 2456,
       "priority": 0,
-      "status_digest": "0dcc2029ecae379b"
+      "status_digest": "cb2451bf3caf0c0c"
+    },
+    "2457": {
+      "batch_limit": null,
+      "comment_id": 7678755999,
+      "enqueued_at": "2026-12-13T19:34:28+00:00",
+      "head": "8a2e58a13268623ae09097aa755262671082a216",
+      "own_checks_superseded": true,
+      "pr": 2457,
+      "priority": 0,
+      "status_digest": "cb2451bf3caf0c0c"
     }
   },
   "history": [
@@ -1450,6 +1462,42 @@
       "queued_at": "2026-12-13T19:28:32+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Retry an ended task and cancel a task with everything below it on the admin queue"
+    },
+    {
+      "at": "2026-12-13T19:34:28+00:00",
+      "author": "kensac",
+      "kind": "withdrawn",
+      "pr": 2444,
+      "queued_at": "2026-12-13T19:28:32+00:00",
+      "reason": "the queue label was removed",
+      "title": "Record each table's owner on its model, and hold every write to it"
+    },
+    {
+      "at": "2026-12-13T19:34:28+00:00",
+      "author": "renovate-hetzner",
+      "kind": "withdrawn",
+      "pr": 2463,
+      "queued_at": "2026-12-13T19:28:32+00:00",
+      "reason": "new commits were pushed after it was queued; label it again to requeue",
+      "title": "Update dependency selenium to v4.55.0"
+    },
+    {
+      "at": "2026-12-13T19:34:28+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2438,
+      "queued_at": "2026-12-13T19:34:28+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Split core.store: page text, reach and batch bookkeeping leave the ledger writer"
+    },
+    {
+      "at": "2026-12-13T19:34:28+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2458,
+      "queued_at": "2026-12-13T19:34:28+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Gather the source catalog into api.sources, the one writer of its tables"
     }
   ],
   "landed": [
@@ -1830,6 +1878,6 @@
       "pr": 2451
     }
   ],
-  "next_batch": 386,
+  "next_batch": 387,
   "version": 1
 }
