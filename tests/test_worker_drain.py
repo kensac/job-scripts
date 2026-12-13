@@ -27,6 +27,7 @@ class _Stop:
     def drain(self, window: float) -> drain.Drain:
         d = drain.Drain(worker.WORKER_NAME, window, worker._held, lambda code: self.exited.set())
         self._monkeypatch.setattr(worker, "_drain", d)
+        d.start()
         return d
 
 

@@ -125,8 +125,8 @@ def likely_to_finish(kind: str, elapsed: float, within: float) -> bool | None:
 
 
 class Drain:
-    """One worker's stop: `request` from its signal handler, `claiming`
-    around each claim.
+    """One worker's stop: `start` once, `request` from its signal handler,
+    `claiming` around each claim.
 
     `held` returns the tasks the worker holds now; a task leaves it when its
     run has settled the row. `end_process` ends the process (os._exit, so no
@@ -157,18 +157,24 @@ class Drain:
         with self._gate:
             yield not self._stopping.is_set()
 
-    def request(self) -> None:
-        """A stop signal: the first starts the drain, any later one cuts it
-        short. Safe in a signal handler: it takes no lock the interrupted
-        thread may hold, and `next` on the counter is one step, so a signal
-        landing inside this call cannot start a second drain."""
-        if next(self._signals):
-            self._cut_short.set()
-            return
-        self._stopping.set()
+    def start(self) -> None:
+        """Start the thread that drains the worker once a stop is requested.
+        Started ahead, because starting a thread takes a lock the main thread
+        may be holding when a signal interrupts it."""
         threading.Thread(target=self._run, name="drain", daemon=True).start()
 
+    def request(self) -> None:
+        """A stop signal: the first starts the drain, any later one cuts it
+        short. Safe in a signal handler: it only sets events the drain
+        thread waits on, and `next` on the counter is one step, so a signal
+        landing inside this call cannot count as the first twice."""
+        if next(self._signals):
+            self._cut_short.set()
+        else:
+            self._stopping.set()
+
     def _run(self) -> None:
+        self._stopping.wait()
         began = time.monotonic()
         deadline = began + self.window
         with self._gate:

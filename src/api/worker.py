@@ -459,6 +459,7 @@ def main() -> None:
     global _task_limit
     logging.basicConfig(level=telemetry.log_level())
     telemetry.quiet_request_loggers()
+    _drain.start()
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
     environment.refuse_unusable(process="worker")

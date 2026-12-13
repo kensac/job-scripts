@@ -140,6 +140,7 @@ def test_a_stop_with_no_window_releases_every_task_it_holds(monkeypatch, slots):
     exited = threading.Event()
     stop = drain.Drain(worker.WORKER_NAME, 0, worker._held, lambda code: exited.set())
     monkeypatch.setattr(worker, "_drain", stop)
+    stop.start()
     stop.request()
     assert exited.wait(10)
     for t in held:
