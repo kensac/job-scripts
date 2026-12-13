@@ -232,7 +232,7 @@ layers = [
     # The HTTP interface (the task interface is the sibling package `tasks`).
     "routers",
     # Read models that compose several contexts for one page or task.
-    "analytics | auth | companies | compensation_candidates | filter_runs | for_you | health | job_imports | live_events | managed_boards | posting_path | reports | resolve",
+    "analytics | auth | companies | compensation_candidates | filters | for_you | health | job_imports | live_events | managed_boards | posting_path | reports | resolve",
     "verification_candidates",
     # Bounded contexts.
     "accounts | apply | board | embedding_settings | mail",

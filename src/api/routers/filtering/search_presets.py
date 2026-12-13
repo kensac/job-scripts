@@ -1,39 +1,29 @@
 """Search presets (core.search_presets): what each one sets, and applying one.
 
 A first-run picker lists them with GET /search-presets and answers with
-PUT /user/search-preset. Applying writes ordinary settings the person then
-edits like any other: a filter holding the preset's prompt, and their
-`for_you_scope`. "none" writes nothing but the answer, so a person who
+PUT /user/search-preset. Applying one (api.filters.presets) writes ordinary
+settings the person then edits like any other: a filter holding the preset's
+prompt, and their `for_you_scope`. "none" writes nothing but the answer, so a person who
 starts from nothing is told apart from one who was never asked.
 """
 
 from __future__ import annotations
 
 import datetime
-from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db, user_settings
+from api import user_settings
 from api.auth import require_user
+from api.filters import presets, saved
 from api.identity import AuthedUser
-from api.problem import refuse
-from api.routers.filtering.saved_filters import (
-    FILTER_COLS,
-    Filter,
-    SavedFilter,
-    after_filter_change,
-    refuse_second_enabled,
-)
 from core import search_presets
 from core.pay_screen import PayRecipe
 from core.screening import Recipe
 from core.tech_scope import ForYouScope
 
 router = APIRouter()
-
-Answer = Literal[search_presets.PresetKey, "none"]
 
 
 class SearchPreset(BaseModel):
@@ -69,14 +59,14 @@ class SearchPresets(BaseModel):
 
 
 class SearchPresetPick(BaseModel):
-    preset: Answer
+    preset: presets.Answer
 
 
 class SearchPresetApplied(BaseModel):
     """What the answer wrote. `filter` is null for "none"."""
 
     choice: SearchPresetChoice
-    filter: SavedFilter | None
+    filter: saved.SavedFilter | None
     for_you_scope: ForYouScope | None
 
 
@@ -115,51 +105,9 @@ def apply_search_preset(
     so a person with a filter already on is refused with 409 ONE_FILTER
     naming it, and one with a filter of the preset's name with 409
     DUPLICATE_NAME; nothing is written either way."""
-    preset = search_presets.PRESETS.get(body.preset)
-    row: Filter | None = None
-    with db.transaction():
-        db.query_one("SELECT id FROM users WHERE id = %s FOR UPDATE", (user.id,))
-        if preset is not None:
-            if db.query_one(
-                "SELECT id FROM user_filters WHERE user_id = %s AND name = %s",
-                (user.id, preset.filter_name),
-            ):
-                raise refuse(
-                    409,
-                    "DUPLICATE_NAME",
-                    f'You already have a filter named "{preset.filter_name}".',
-                )
-            refuse_second_enabled(user.id)
-            row = db.query_one_as(
-                Filter,
-                f"""
-                INSERT INTO user_filters
-                    (user_id, name, prompt, on_ambiguous, fail_closed, enabled, prompt_hash)
-                VALUES (%s, %s, %s, %s, FALSE, TRUE, %s)
-                RETURNING {FILTER_COLS}
-                """,
-                (
-                    user.id,
-                    preset.filter_name,
-                    preset.prompt,
-                    preset.on_ambiguous,
-                    preset.prompt_hash,
-                ),
-            )
-            assert row is not None
-            # A preset that ranks nothing leaves what For you ranks as it is.
-            if preset.for_you_scope is not None:
-                user_settings.save(
-                    user.id,
-                    user_settings.Update(
-                        for_you_scope=preset.for_you_scope, for_you_scope_set=True
-                    ),
-                )
-        user_settings.record_search_preset(user.id, body.preset)
+    added = presets.apply_search_preset(user, body.preset)
     choice = _choice(user.id)
     assert choice is not None
     return SearchPresetApplied(
-        choice=choice,
-        filter=after_filter_change(user, row, None) if row is not None else None,
-        for_you_scope=user_settings.for_you_scope(user.id),
+        choice=choice, filter=added, for_you_scope=user_settings.for_you_scope(user.id)
     )

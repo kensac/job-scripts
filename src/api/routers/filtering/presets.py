@@ -1,4 +1,5 @@
-"""Shared filter presets and their current verdict coverage."""
+"""Shared filter presets, their current verdict coverage, and adopting one
+(api.filters.presets)."""
 
 from __future__ import annotations
 
@@ -10,15 +11,8 @@ from pydantic import BaseModel
 from api import clearance_check, db
 from api.auth import require_user
 from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
+from api.filters import presets, saved
 from api.identity import AuthedUser
-from api.problem import refuse
-from api.routers.filtering.saved_filters import (
-    FILTER_COLS,
-    Filter,
-    SavedFilter,
-    after_filter_change,
-    refuse_second_enabled,
-)
 from api.stale_cache import StaleByKey
 from core import catalog, verdict_reads
 from core.filters import compute_filter_hash
@@ -132,12 +126,12 @@ LEFT JOIN (
 
 @router.get("/filter-presets")
 def list_presets(user: AuthedUser = Depends(require_user)) -> PresetList:
-    presets = db.query_as(
+    offered = db.query_as(
         FilterPreset,
         "SELECT id, name, description, prompt, on_ambiguous, fail_closed "
         "FROM filter_presets WHERE active ORDER BY name",
     )
-    hashes = {p.id: compute_filter_hash(p.prompt, p.on_ambiguous) for p in presets}
+    hashes = {p.id: compute_filter_hash(p.prompt, p.on_ambiguous) for p in offered}
     key = _coverage_key(hashes.values(), _gates())
     eligible, coverage = _coverage.get(key, lambda: _preset_coverage_rows(*key))
     return PresetList(
@@ -146,7 +140,7 @@ def list_presets(user: AuthedUser = Depends(require_user)) -> PresetList:
                 **preset.model_dump(),
                 coverage=_preset_coverage(coverage.get(hashes[preset.id]), eligible),
             )
-            for preset in presets
+            for preset in offered
         ],
         eligible_postings=eligible,
     )
@@ -204,46 +198,5 @@ def _preset_coverage(row: dict | None, eligible: int) -> PresetCoverage:
 
 
 @router.post("/filter-presets/{preset_id}/adopt")
-def adopt_preset(preset_id: int, user: AuthedUser = Depends(require_user)) -> SavedFilter:
-    with db.transaction():
-        db.query_one("SELECT id FROM users WHERE id = %s FOR UPDATE", (user.id,))
-        # Named columns rather than a star, for the same reason as the patch
-        # above: the row and what reads it can then only drift together.
-        preset = db.query_one_as(
-            FilterPreset,
-            "SELECT id, name, description, prompt, on_ambiguous, fail_closed "
-            "FROM filter_presets WHERE id = %s AND active",
-            (preset_id,),
-        )
-        if not preset:
-            raise refuse(404, "NOT_FOUND", "unknown preset")
-        name = preset.name
-        # Adopted is a fact on the row (preset_id), not a guess from the name: a
-        # renamed adopted filter is still adopted, and a hand-written filter that
-        # happens to share the name still blocks, because the name is unique.
-        if db.query_one(
-            "SELECT id FROM user_filters WHERE user_id = %s AND (preset_id = %s OR name = %s)",
-            (user.id, preset_id, name),
-        ):
-            raise refuse(409, "ALREADY_ADOPTED", "this preset is already in your filters")
-        refuse_second_enabled(user.id)
-        row = db.query_one_as(
-            Filter,
-            f"""
-            INSERT INTO user_filters
-                (user_id, name, prompt, on_ambiguous, fail_closed, enabled, prompt_hash, preset_id)
-            VALUES (%s, %s, %s, %s, %s, TRUE, %s, %s)
-            RETURNING {FILTER_COLS}
-            """,
-            (
-                user.id,
-                name,
-                preset.prompt,
-                preset.on_ambiguous,
-                preset.fail_closed,
-                compute_filter_hash(preset.prompt, preset.on_ambiguous),
-                preset_id,
-            ),
-        )
-        assert row is not None
-    return after_filter_change(user, row, None)
+def adopt_preset(preset_id: int, user: AuthedUser = Depends(require_user)) -> saved.SavedFilter:
+    return presets.adopt(user, preset_id)

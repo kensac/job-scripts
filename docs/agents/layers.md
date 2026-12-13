@@ -75,8 +75,9 @@ From the `api layers` contract, highest first.
 - **Read models and request authentication.** Modules that compose several
   contexts for one surface: `analytics`, `companies`, `posting_path`,
   `for_you`, `health`, `managed_boards`, `job_imports`, `live_events`,
-  `filter_runs`, `reports`, `resolve`, `compensation_candidates`, and
-  `auth`, which turns a request into a caller. They are independent of each
+  `reports`, `resolve`, `compensation_candidates`, `filters` (a person's
+  filters, whose writes refresh the board and start runs), and `auth`,
+  which turns a request into a caller. They are independent of each
   other. `verification_candidates`, which `compensation_candidates` reads,
   sits just below them.
 - **Bounded contexts.** `board` (who sees which posting), `mail` (the

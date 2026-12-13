@@ -1,7 +1,7 @@
 """Search presets: a starting point a person picks for their search.
 
 A preset is a filter prompt with the screens written for it and what For you
-ranks. Applying one (api.routers.filtering.search_presets) writes ordinary
+ranks. Applying one (api.filters.presets) writes ordinary
 settings the person then owns and edits: a filter holding the prompt, and
 their `for_you_scope`. Nothing reads which preset was picked to decide
 anything; it is kept only as the person's answer.

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from api import db
 from api.config_keys.boards import FILTER_REJUDGE_ON_CHANGE_GROUPS
-from api.routers.filtering.run_controls import DEFERRED_MESSAGE
+from api.filters.runs import DEFERRED_MESSAGE
 from core.filters import build_custom_instructions, compute_prompt_hash
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client

@@ -25,7 +25,7 @@ heartbeats while it holds a task.
 serializes application drafts, upload extraction and source pulls against a
 stable job or source row before checking for conflicting tasks. Its
 `in_flight` reader also supplies the application view. Filter runs use
-`api.filter_runs`, which locks the user row because single-filter and all-filter
+`api.filters.runs`, which locks the user row because single-filter and all-filter
 runs overlap. Route authorization stays with the caller; admission does not
 grant access to a subject.
 
