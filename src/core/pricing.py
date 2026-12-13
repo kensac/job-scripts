@@ -7,6 +7,8 @@ an OpenAI-compatible endpoint a person or the instance brings or a local model
 test keeps the two calculations aligned. Batch and cached-input rates come
 from each provider and model, not global discounts.
 
+`set_owner_price` is the one write of `model_prices`.
+
 A model with neither is unpriced, and a call to it is refused before it is
 made (`require_price`): its spend could not be counted, and counting it as
 free would understate every total it joins.
@@ -18,7 +20,7 @@ import datetime
 from decimal import Decimal
 from urllib.parse import quote
 
-from core.pool import connection
+from core.pool import connection, run_statement
 from core.providers import registry
 from core.providers.spec import RateChange, Rates, Source, Tier
 
@@ -67,6 +69,41 @@ def unpriced_message(model: str) -> str:
         f"sets it under the admin model prices (PUT /v1/admin/model-prices/"
         f"{quote(model, safe='/')}), in USD "
         "per million tokens; 0 is a valid price for a model you run yourself."
+    )
+
+
+class DatasheetPriced(ValueError):
+    """An owner price for a model a provider datasheet lists. Its price is
+    reviewed code, and two prices for one name would price its calls twice
+    over."""
+
+    def __init__(self, model: str):
+        self.model = model
+        self.provider = registry.provider_of(model)
+        super().__init__(f"{model} is priced by the {self.provider} datasheet")
+
+
+def set_owner_price(
+    model: str,
+    *,
+    rate_in: Decimal,
+    rate_out: Decimal,
+    rate_cached_in: Decimal | None,
+    note: str,
+    set_by: int,
+) -> None:
+    """Price `model` from now on, in USD per million tokens; a null cached
+    rate bills cache hits at the input rate. A new row is appended rather
+    than the old one changed, so the price any earlier call ran at stays
+    readable. Raises DatasheetPriced for a model a datasheet lists."""
+    if registry.model(model) is not None:
+        raise DatasheetPriced(model)
+    run_statement(
+        lambda conn: conn.execute(
+            "INSERT INTO model_prices (model, rate_in, rate_out, rate_cached_in, note, set_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (model, rate_in, rate_out, rate_cached_in, note, set_by),
+        )
     )
 
 

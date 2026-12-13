@@ -1,12 +1,13 @@
 """Recording what the detectors found as alerts: open or refresh one per
-finding, and resolve the ones that stopped firing."""
+finding, and resolve the ones that stopped firing, through the table's owner
+(api.health_alerts)."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from typing import Any
 
-from api import db, telemetry
+from api import db, health_alerts
 from api.health.detectors import OWNERS, DetectionRun, owner
 
 # How long a condition must go undetected before it is considered over. A
@@ -45,37 +46,11 @@ def _open_or_refresh(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
     subject. Returns the findings that opened a new alert, with its id."""
     fresh: list[dict[str, Any]] = []
     for f in found:
-        row = db.query_one(
-            """
-            INSERT INTO health_alerts (kind, subject, severity, message, detail)
-            VALUES (%(kind)s, %(subject)s, %(severity)s, %(message)s, %(detail)s)
-            ON CONFLICT (kind, subject) WHERE resolved_at IS NULL
-            DO UPDATE SET last_seen = now(), message = EXCLUDED.message,
-                          detail = EXCLUDED.detail, severity = EXCLUDED.severity
-            RETURNING id, (xmax = 0) AS is_new
-            """,
-            {
-                "kind": f["kind"],
-                "subject": f["subject"],
-                "severity": f["severity"],
-                "message": f["message"],
-                "detail": db.jsonb(f["detail"]),
-            },
+        opened = health_alerts.open_or_refresh(
+            f["kind"], f["subject"], f["severity"], f["message"], f["detail"]
         )
-        if row and row["is_new"]:
-            fresh.append({**f, "id": row["id"]})
-            # The condition's timeline beside the raw failures: a detector
-            # opening is an event too, so the error tracker can show what
-            # was wrong when the tracebacks started.
-            telemetry.capture(
-                "alert_opened",
-                properties={
-                    "kind": f["kind"],
-                    "subject": f["subject"],
-                    "severity": f["severity"],
-                    "alert_id": row["id"],
-                },
-            )
+        if opened is not None:
+            fresh.append({**f, "id": opened})
     return fresh
 
 
@@ -122,12 +97,4 @@ def _resolve_stopped(
         )
     ]
     if stale:
-        db.execute(
-            "UPDATE health_alerts SET resolved_at = now() WHERE id = ANY(%s)",
-            ([r["id"] for r in stale],),
-        )
-        for r in stale:
-            telemetry.capture(
-                "alert_resolved",
-                properties={"kind": r["kind"], "subject": r["subject"], "alert_id": r["id"]},
-            )
+        health_alerts.resolve([r["id"] for r in stale])

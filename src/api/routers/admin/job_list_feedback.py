@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from api import db
+from api import db, reports
 from api import params as params_
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
 from api.identity import AuthedUser
@@ -121,14 +121,9 @@ def resolve_job_list_feedback(
     administrator on a stale inbox) cannot overwrite the first."""
     if body.action not in ("resolved", "dismissed"):
         raise refuse(400, "INVALID_ACTION", "action must be resolved or dismissed")
-    row = db.query_one_as(
-        ListFeedbackResolved,
-        "UPDATE job_list_feedback SET status = %s, resolution_note = %s, resolved_at = now() "
-        "WHERE id = %s AND status = 'open' RETURNING id, status",
-        (body.action, body.note or None, feedback_id),
-    )
+    row = reports.resolve_list_feedback(feedback_id, body.action, body.note)
     if row:
-        return row
+        return ListFeedbackResolved(**row)
     current = db.query_one("SELECT status FROM job_list_feedback WHERE id = %s", (feedback_id,))
     if current is None:
         raise refuse(404, "NOT_FOUND", "unknown feedback")

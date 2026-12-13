@@ -22,11 +22,10 @@ from typing import Any
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from api import db, model_fallback
+from api import db, model_fallback, task_config
 from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
-from api.task_config import configured_shape
 from core import routing
 from core.fallback import (
     FILTER_PURPOSE,
@@ -339,7 +338,7 @@ def _candidate_view(
 
 
 def _view(purpose: str, health: dict[str, BatchHealth]) -> TaskModel:
-    shape = configured_shape(SHAPES[purpose])
+    shape = task_config.configured_shape(SHAPES[purpose])
     override = _override(purpose)
     candidacies = candidates_for(shape)
     current_model = _running_model(shape, override)
@@ -466,7 +465,7 @@ def put_task_model(
     re-derived later against a sanctioned list that has since moved.
     """
     _known_purpose(purpose)
-    shape = configured_shape(SHAPES[purpose])
+    shape = task_config.configured_shape(SHAPES[purpose])
     if body.model is not None:
         if registry.model(body.model) is None:
             raise refuse(400, "UNKNOWN_MODEL", f"{body.model} is not declared")
@@ -475,17 +474,12 @@ def put_task_model(
         except NoEligibleModel as exc:
             raise refuse(400, "INELIGIBLE_MODEL", str(exc)) from exc
         _require_cost_acknowledgement(purpose, shape, body)
-    db.execute(
-        "INSERT INTO task_model_overrides (purpose, model, overrode_sanctioned, reason, "
-        "acknowledged_cost, changed_by) VALUES (%s, %s, %s, %s, %s, %s)",
-        (
-            purpose,
-            body.model,
-            bool(body.model) and body.model not in shape.candidates,
-            body.reason,
-            body.acknowledge_cost,
-            user.id,
-        ),
+    task_config.set_model(
+        shape,
+        body.model,
+        reason=body.reason,
+        acknowledged_cost=body.acknowledge_cost,
+        changed_by=user.id,
     )
     return _view(purpose, _model_health())
 
@@ -562,7 +556,7 @@ class ModelFallbackView(BaseModel):
 def _fallback_shape(purpose: str) -> tuple[TaskShape, str | None]:
     if purpose in (FILTER_PURPOSE, MANAGED_BOARD_PURPOSE):
         return custom_filter_shape("", None, purpose), None
-    shape = configured_shape(SHAPES[purpose])
+    shape = task_config.configured_shape(SHAPES[purpose])
     return shape, _running_model(shape, _override(purpose))
 
 

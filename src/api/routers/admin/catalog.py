@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from api import db, pagination, scoping, task_admission, verdicts
+from api import db, pagination, reports, scoping, task_admission, verdicts
 from api import params as params_
 from api.config_keys.health import ADMIN_STATS_CACHE_SECONDS
 from api.connections import MAX_FIRST, Keyset, PageInfo, decode_cursor, page_of, position_of
@@ -367,15 +367,10 @@ def resolve_report(
 ) -> ReportResolved:
     if body.action not in ("resolved", "dismissed"):
         raise refuse(400, "INVALID_ACTION", "action must be resolved or dismissed")
-    row = db.query_one_as(
-        ReportResolved,
-        "UPDATE reports SET status = %s, resolution_note = %s, resolved_at = now() "
-        "WHERE id = %s RETURNING id, status",
-        (body.action, body.note or None, report_id),
-    )
+    row = reports.resolve_report(report_id, body.action, body.note)
     if not row:
         raise refuse(404, "NOT_FOUND", "unknown report")
-    return row
+    return ReportResolved(**row)
 
 
 class JobCorrection(BaseModel):

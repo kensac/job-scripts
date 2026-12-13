@@ -1,8 +1,10 @@
-"""The model a person has configured for a task, if any.
+"""The model an administrator has configured for a task, if any, and the
+one writer of `task_model_overrides`.
 
-Below the handlers, beside the router that writes these rows. It was inside
-the task runtime, which meant `api.budget` had to import a handler module to
-price the fleet at the models the fleet is actually running.
+Below the handlers and the task models page, which records a choice through
+`set_model`. It was inside the task runtime, which meant `api.budget` had to
+import a handler module to price the fleet at the models the fleet is
+actually running.
 """
 
 from __future__ import annotations
@@ -67,3 +69,33 @@ def configured_model(purpose: str) -> str | None:
         logger.warning(f"could not read the configured model for {purpose}", exc_info=True)
         return None
     return (row or {}).get("model") or None
+
+
+def set_model(
+    shape: TaskShape,
+    model: str | None,
+    *,
+    reason: str | None,
+    acknowledged_cost: bool,
+    changed_by: int,
+) -> None:
+    """Record a model for this task, or clear the choice with None.
+
+    Appends a row rather than changing one, so the table is the history a
+    monthly review reads. A model outside the shape's sanctioned candidates is
+    recorded as such, so the row itself says an override was made rather than
+    leaving it to be re-derived against a sanctioned list that has since
+    moved. Whether the model can run the task is the caller's check, made
+    before this."""
+    db.execute(
+        "INSERT INTO task_model_overrides (purpose, model, overrode_sanctioned, reason, "
+        "acknowledged_cost, changed_by) VALUES (%s, %s, %s, %s, %s, %s)",
+        (
+            shape.purpose,
+            model,
+            bool(model) and model not in shape.candidates,
+            reason,
+            acknowledged_cost,
+            changed_by,
+        ),
+    )
