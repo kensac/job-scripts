@@ -263,9 +263,9 @@ layers = [
     # What one person's ranking and scope are computed from.
     "recommendations : search_presets : taste : tech_scope",
     # The bounded contexts and the engines that run model work.
-    "answer_inputs : batch : batch_capabilities : catalog : fallback : fetching : latest_posting_checks : mail : near_copy : page_fetches : payloads : pricing : provider_costs : query_instructions : routing : shapes : store : verdict_reads",
+    "batch : batch_capabilities : catalog : fallback : fetching : mail : near_copy : page_fetches : payloads : pricing : provider_costs : routing : shapes : verdicts",
     # Vocabulary: value types and registries.
-    "answers : checks : derivations : filters : needs : pay_screen : payload_versions : providers : reach : reason_taxonomy : screening : verdict_equivalence : volume_gate",
+    "answers : derivations : filters : needs : pay_screen : payload_versions : providers : reach : reason_taxonomy : screening : volume_gate",
     # The process kernel.
     "build : connection_settings : disposable_db : env : environment : migration_locks : paths : pool : secret_env",
 ]
@@ -279,7 +279,20 @@ modules = ["core.derivations", "core.fetching", "core.payloads", "core.providers
 [[tool.importlinter.contracts]]
 name = "core composite contexts are independent"
 type = "independence"
-modules = ["core.batch", "core.catalog", "core.mail"]
+modules = ["core.batch", "core.catalog", "core.mail", "core.verdicts"]
+
+# The answer ledger: its writers above the reads they share, above the
+# vocabulary an answer is judged in.
+[[tool.importlinter.contracts]]
+name = "verdict ledger layers"
+type = "layers"
+containers = ["core.verdicts"]
+exhaustive = true
+layers = [
+    "latest | ledger",
+    "inputs | instructions | reads",
+    "checks | equivalence",
+]
 
 [[tool.importlinter.contracts]]
 name = "task layers"
@@ -501,3 +514,17 @@ name = "core.providers is entered through its public modules"
 type = "public_surface"
 package = "core.providers"
 public = ["core.providers.registry", "core.providers.spec"]
+
+[[tool.importlinter.contracts]]
+name = "core.verdicts is entered through its public modules"
+type = "public_surface"
+package = "core.verdicts"
+public = [
+    "core.verdicts.checks",
+    "core.verdicts.equivalence",
+    "core.verdicts.inputs",
+    "core.verdicts.instructions",
+    "core.verdicts.latest",
+    "core.verdicts.ledger",
+    "core.verdicts.reads",
+]

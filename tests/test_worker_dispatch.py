@@ -10,7 +10,7 @@ from api.config_keys.fleet import TASK_MAX_ATTEMPTS
 from core import page_fetches
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 from tasks import content as tasks_content
 from tasks import runtime as tasks_runtime
 from tasks.registry import CHUNKS_FINISHED

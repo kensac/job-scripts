@@ -11,8 +11,9 @@ from typing import Any
 
 from api import ai_pause, db, verification_candidates
 from api.config_keys.catalog import VERIFY_NEW_PER_CYCLE
-from core import catalog, verdict_reads
+from core import catalog
 from core.page_fetches import CONTENT_LATERAL, MIN_CONTENT_CHARS
+from core.verdicts import reads
 
 
 def _in_flight(task_id: int) -> list[str]:
@@ -54,13 +55,13 @@ def candidates_sql() -> str:
           AND NOT (j.url = ANY(%(in_flight)s::text[]))
           -- A pause's backlog is not bought when AI comes back (api.ai_pause).
           AND NOT {ai_pause.SKIPPED.format(job="j")} AND (
-            NOT {verdict_reads.has_verdict("j.url", "closed")}
+            NOT {reads.has_verdict("j.url", "closed")}
             -- Short-circuited pipelines (and any upstream verdict that later
             -- flips to passing) leave downstream checks MISSING, not false;
             -- a job invisible for want of a clearance verdict never heals
             -- unless the sweep looks for holes in every check, not just the
             -- first one.
-            OR NOT {verdict_reads.has_verdict("j.url", "clearance")}
+            OR NOT {reads.has_verdict("j.url", "clearance")}
         )
     ),
     reached AS MATERIALIZED (
@@ -92,8 +93,8 @@ def candidates_sql() -> str:
     )
     SELECT j.url, j.source, j.company, j.title, q.input_content, q.content_ref,
            q.id AS page_fetch_id,
-           NOT {verdict_reads.has_verdict("j.url", "closed")} AS needs_closed,
-           NOT {verdict_reads.has_verdict("j.url", "clearance")} AS needs_clearance
+           NOT {reads.has_verdict("j.url", "closed")} AS needs_closed,
+           NOT {reads.has_verdict("j.url", "clearance")} AS needs_clearance
     FROM chosen c JOIN jobs j ON j.id = c.id
     {CONTENT_LATERAL.format(url="j.url", columns="id, input_content, content_ref")}
     ORDER BY c.date_posted DESC NULLS LAST
@@ -111,16 +112,16 @@ def listed_sql() -> str:
     return f"""
     SELECT j.url, j.source, j.company, j.title, q.input_content, q.content_ref,
            q.id AS page_fetch_id,
-           NOT {verdict_reads.has_verdict("j.url", "closed")} AS needs_closed,
-           NOT {verdict_reads.has_verdict("j.url", "clearance")} AS needs_clearance
+           NOT {reads.has_verdict("j.url", "closed")} AS needs_closed,
+           NOT {reads.has_verdict("j.url", "clearance")} AS needs_clearance
     FROM jobs j
     {CONTENT_LATERAL.format(url="j.url", columns="id, input_content, content_ref")}
     WHERE j.url = ANY(%(urls)s::text[])
       AND {catalog.IS_AVAILABLE.format(job="j")}
       AND NOT (j.url = ANY(%(in_flight)s::text[]))
       AND (
-        NOT {verdict_reads.has_verdict("j.url", "closed")}
-        OR NOT {verdict_reads.has_verdict("j.url", "clearance")}
+        NOT {reads.has_verdict("j.url", "closed")}
+        OR NOT {reads.has_verdict("j.url", "clearance")}
       )
     ORDER BY j.date_posted DESC NULLS LAST
     """

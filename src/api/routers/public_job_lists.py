@@ -31,9 +31,10 @@ from api.config_keys.access import (
 from api.params import csv
 from api.problem import refuse
 from api.reports import PublicReportKind, public_report_kinds
-from core import catalog, page_fetches, verdict_reads
+from core import catalog, page_fetches
 from core.derivations.compensation import PayPeriodParam, canonical_compensation_period
-from core.verdict_reads import Openness
+from core.verdicts import reads
+from core.verdicts.reads import Openness
 
 
 def require_public_lists() -> None:
@@ -373,7 +374,7 @@ _CARD_COLUMNS = f"""
 mj.job_id, {{sort_expression}} AS sort_value, j.company, j.title, j.locations, j.terms,
 ({ATS_SQL}) AS ats, j.date_posted, j.created_at AS added_at,
 {catalog.IS_AVAILABLE.format(job="j")} AS active,
-{verdict_reads.closed_verdict("j.url")} AS closed_verdict,
+{reads.closed_verdict("j.url")} AS closed_verdict,
 pay.comp_min, pay.comp_max, pay.comp_currency, pay.comp_period, pay.comp_basis, pay.comp_text, j.url
 """
 
@@ -479,9 +480,7 @@ def _viewer_filters(request: _ListRequest) -> tuple[list[str], dict[str, object]
         # A board may admit postings the clearance gate rejected (citizenship,
         # clearance, ITAR); a viewer can drop them. No verdict yet is not a rejection.
         # An instance that does not apply the check has no restriction to drop.
-        filters.append(
-            f"AND {verdict_reads.posting_status('j', 'clearance')} IS DISTINCT FROM 'rejected'"
-        )
+        filters.append(f"AND {reads.posting_status('j', 'clearance')} IS DISTINCT FROM 'rejected'")
     return filters, params
 
 

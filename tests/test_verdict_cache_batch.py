@@ -14,11 +14,11 @@ import pytest
 
 from api import db, model_choice
 from api.model_calls import Payer
-from core import query_instructions, store
 from core.filters import compute_filter_hash
 from core.pool import connection
-from core.query_instructions import InstructionUnavailable
-from core.store import add_ai_result
+from core.verdicts import instructions, ledger
+from core.verdicts.instructions import InstructionUnavailable
+from core.verdicts.ledger import add_ai_result
 from tasks import managed_boards as managed_task
 from tasks.filtering import execution as filter_execution
 from tests.factories.jobs import make_ready_job
@@ -41,7 +41,7 @@ def _per_job(url: str, prompt_hash: str, model: str | None = None) -> bool:
         ).fetchone()
     if row is None:
         return False
-    query_instructions.hydrate([row])
+    instructions.hydrate([row])
     return True
 
 
@@ -85,16 +85,16 @@ def _mixed_fixture() -> list[str]:
 def test_batched_answers_match_the_per_job_check(prompt_hash, model):
     urls = _mixed_fixture()
     expected = {url for url in urls if _per_job(url, prompt_hash, model)}
-    assert store.decided_custom_urls(urls, prompt_hash, model) == expected
+    assert ledger.decided_custom_urls(urls, prompt_hash, model) == expected
 
 
 def test_the_fixture_distinguishes_every_condition():
     """Guards the parametrised comparison from passing on an all-miss fixture."""
     u = _mixed_fixture()
-    assert store.decided_custom_urls(u, "h1", "m1") == {u[0], u[1], u[6], u[8], u[9]}
-    assert store.decided_custom_urls(u, "h1", None) == {u[0], u[1], u[5], u[6], u[8], u[9]}
-    assert store.decided_custom_urls(u, "h2", None) == {u[4]}
-    assert store.decided_custom_urls([], "h1", "m1") == set()
+    assert ledger.decided_custom_urls(u, "h1", "m1") == {u[0], u[1], u[6], u[8], u[9]}
+    assert ledger.decided_custom_urls(u, "h1", None) == {u[0], u[1], u[5], u[6], u[8], u[9]}
+    assert ledger.decided_custom_urls(u, "h2", None) == {u[4]}
+    assert ledger.decided_custom_urls([], "h1", "m1") == set()
 
 
 def test_a_corrupt_referenced_dictionary_entry_raises():
@@ -103,7 +103,7 @@ def test_a_corrupt_referenced_dictionary_entry_raises():
     with pytest.raises(InstructionUnavailable):
         _per_job(url, "h1", "m1")
     with pytest.raises(InstructionUnavailable):
-        store.decided_custom_urls(["https://cache.test/fine", url], "h1", "m1")
+        ledger.decided_custom_urls(["https://cache.test/fine", url], "h1", "m1")
 
 
 def test_a_missing_referenced_dictionary_entry_raises():
@@ -119,7 +119,7 @@ def test_a_missing_referenced_dictionary_entry_raises():
     with pytest.raises(InstructionUnavailable):
         _per_job(url, "h1", "m1")
     with pytest.raises(InstructionUnavailable):
-        store.decided_custom_urls([url], "h1", "m1")
+        ledger.decided_custom_urls([url], "h1", "m1")
 
 
 def _record_statements(monkeypatch) -> list[str]:

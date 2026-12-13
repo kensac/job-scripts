@@ -2,8 +2,8 @@
 
 from api import applications, signals
 from api.board.person_state import PERSON_STATE
-from core import latest_posting_checks, verdict_reads
-from core.checks import POSTING_CHECK_NAMES
+from core.verdicts import latest, reads
+from core.verdicts.checks import POSTING_CHECK_NAMES
 
 # 'content' and 'extraction' are not in it, deliberately, because they record
 # a scrape attempt rather than a judgement about the posting and neither
@@ -32,7 +32,7 @@ GROUP BY source
 """
 
 # Each posting's latest answer to each check, read as a set from the
-# projection (core.latest_posting_checks.CURRENT) and hash-joined to its
+# projection (core.verdicts.latest.CURRENT) and hash-joined to its
 # source. Built here from `verdicts` it took 7.2 s on a production copy
 # (2026-11-26).
 _FUNNEL_SQL = f"""
@@ -40,13 +40,13 @@ SELECT j.source, c.check_type,
        count(*) AS checked,
        count(*) FILTER (WHERE c.status = 'passed') AS passed,
        count(*) FILTER (WHERE c.status = 'rejected') AS rejected
-FROM ({latest_posting_checks.CURRENT}) c
+FROM ({latest.CURRENT}) c
 JOIN jobs j ON j.id = c.job_id
 WHERE c.check_type = ANY(%(checks)s)
 GROUP BY j.source, c.check_type
 """
 
-_LATEST_FILTER_PER_JOB = verdict_reads.latest_per(
+_LATEST_FILTER_PER_JOB = reads.latest_per(
     "j.id, v.prompt_hash",
     "j.source AS source, j.id AS job_id, v.status",
     "v.check_type = 'custom' AND v.prompt_hash IS NOT NULL",

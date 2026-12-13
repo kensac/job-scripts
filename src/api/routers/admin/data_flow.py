@@ -30,9 +30,10 @@ from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import DIAGNOSTICS, count_of, require_admin
 from api.stale_cache import StaleByKey
-from core import catalog, screening, verdict_reads
+from core import catalog, screening
 from core.reach import PERSON_SOURCE
 from core.screening import Recipe
+from core.verdicts import reads
 
 router = APIRouter(tags=[DIAGNOSTICS])
 
@@ -73,9 +74,9 @@ STAGES: dict[str, tuple[str, str]] = {
     "listed": ("pass", "On the board"),
 }
 
-_CLOSED_STATUS = verdict_reads.posting_status("j", "closed")
-_CLEARANCE_STATUS = verdict_reads.posting_status("j", "clearance")
-_BOARD_VERDICT = verdict_reads.latest_status("j.url", "custom", prompt_hash="%(prompt_hash)s")
+_CLOSED_STATUS = reads.posting_status("j", "closed")
+_CLEARANCE_STATUS = reads.posting_status("j", "clearance")
+_BOARD_VERDICT = reads.latest_status("j.url", "custom", prompt_hash="%(prompt_hash)s")
 _CRITERIA_CASES = "".join(
     f"\n  WHEN NOT {condition} THEN 'criteria_{name}'"
     for name, condition in board_criteria.CONDITIONS.items()
@@ -98,7 +99,7 @@ STAGE_SQL = f"""CASE{_RETIRED_OR_OUTSIDE_CRITERIA}
 
 # A person's board needs their enabled filter to keep a posting (one at most,
 # uq_user_filters_one_enabled; none keeps everything, as on their board).
-_FILTER_VERDICT = verdict_reads.latest_status("j.url", "custom", prompt_hash="f.hash")
+_FILTER_VERDICT = reads.latest_status("j.url", "custom", prompt_hash="f.hash")
 USER_STAGE_SQL = f"""CASE{_RETIRED_OR_OUTSIDE_CRITERIA}
   WHEN EXISTS (SELECT 1 FROM unnest(%(screens)s::text[]) r(recipe)
                WHERE {screening.skips_sql("r.recipe")}) THEN 'title_screen'{_CLOSED_OR_RESTRICTED}
@@ -351,10 +352,10 @@ def _sample_rows(ids: list[int], params: dict) -> dict[int, dict]:
     rows = db.query(
         f"""
         SELECT j.id, j.title, j.company, j.source,
-               ({verdict_reads.latest("j.url", "custom", "reason", prompt_hash=_SAMPLE_PROMPT_HASHES)})
+               ({reads.latest("j.url", "custom", "reason", prompt_hash=_SAMPLE_PROMPT_HASHES)})
                  AS verdict_reason,
-               ({verdict_reads.latest("j.url", "clearance", "reason")}) AS clearance_reason,
-               ({verdict_reads.latest("j.url", "closed", "reason")}) AS closed_reason
+               ({reads.latest("j.url", "clearance", "reason")}) AS clearance_reason,
+               ({reads.latest("j.url", "closed", "reason")}) AS closed_reason
         FROM jobs j WHERE j.id = ANY(%(ids)s)
         """,
         {**params, "ids": ids},

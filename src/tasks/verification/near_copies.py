@@ -5,8 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from api import db, metrics
-from core import catalog, near_copy, verdict_reads
-from core.store import add_ai_results, ai_result_row
+from core import catalog, near_copy
+from core.verdicts import reads
+from core.verdicts.ledger import add_ai_results, ai_result_row
 from tasks.verification.selection import _in_flight
 
 
@@ -41,8 +42,8 @@ def _reuse_near_copies(
             "SELECT DISTINCT ON (j.source, j.near_copy_key) j.source, j.near_copy_key, j.url "
             "FROM jobs j WHERE (j.source, j.near_copy_key) IN "
             "(SELECT * FROM unnest(%s::text[], %s::text[])) AND NOT (j.url = ANY(%s::text[])) "
-            f"AND {verdict_reads.has_verdict('j.url', 'closed')} "
-            f"AND {verdict_reads.has_verdict('j.url', 'clearance')} "
+            f"AND {reads.has_verdict('j.url', 'closed')} "
+            f"AND {reads.has_verdict('j.url', 'clearance')} "
             "ORDER BY j.source, j.near_copy_key, j.id DESC",
             (sources, digests, list(near_copy_keys)),
         )
@@ -76,10 +77,10 @@ def _copy_twin_verdicts(reuse: list[tuple[dict[str, Any], str]]) -> None:
     under each published board or enabled filter prompt that the posting has
     no verdict for from the same model."""
     twin_urls = sorted({twin for _, twin in reuse})
-    checks = verdict_reads.latest_checks(twin_urls)
+    checks = reads.latest_checks(twin_urls)
     customs: dict[str, list[dict[str, Any]]] = {}
     for row in db.query(
-        verdict_reads.latest_per(
+        reads.latest_per(
             "url, prompt_hash, model",
             "url, prompt_hash, model, filter_name, status, reason, parsed_json",
             "url = ANY(%s) AND check_type = 'custom' AND prompt_hash IN ("

@@ -1,6 +1,6 @@
 """Shared setup and response helpers for filter insight tests."""
 
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 
 
 def reject_with_reason(url: str, reason: str, prompt_hash: str, filter_name: str) -> None:

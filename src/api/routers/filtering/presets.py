@@ -20,8 +20,9 @@ from api.routers.filtering.saved_filters import (
     refuse_second_enabled,
 )
 from api.stale_cache import StaleByKey
-from core import catalog, verdict_reads
+from core import catalog
 from core.filters import compute_filter_hash
+from core.verdicts import reads
 
 router = APIRouter()
 
@@ -77,7 +78,7 @@ class PresetList(BaseModel):
 def _latest_gates(gates: tuple[str, ...]) -> str:
     # The checks are literals, not a parameter, so the plan stays the one
     # measured below for each set.
-    return verdict_reads.latest_per(
+    return reads.latest_per(
         "j.id, v.check_type",
         "j.id AS job_id, j.url AS url, v.check_type, v.status",
         catalog.IS_AVAILABLE.format(job="j")
@@ -88,7 +89,7 @@ def _latest_gates(gates: tuple[str, ...]) -> str:
     )
 
 
-_LATEST_JUDGED = verdict_reads.latest_per(
+_LATEST_JUDGED = reads.latest_per(
     "url, prompt_hash",
     "url, prompt_hash, status",
     "check_type = 'custom' AND prompt_hash = ANY(%(hashes)s)",

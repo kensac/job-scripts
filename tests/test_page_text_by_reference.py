@@ -8,9 +8,10 @@ import psycopg
 import pytest
 
 from api import db
-from core import page_fetches, store
+from core import page_fetches
 from core.filters import build_custom_input
 from core.payloads.objects import PayloadUnavailable
+from core.verdicts import ledger
 from tasks.derivations import compensation
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
@@ -59,7 +60,7 @@ def test_a_half_moved_row_is_refused(objects):
 
 def test_the_admin_detail_rebuilds_an_answer_from_held_text(client, admin_headers, objects):
     fetch_id = make_fetch(URL, content=TEXT)
-    answer_id = store.add_ai_result(
+    answer_id = ledger.add_ai_result(
         URL,
         "passed",
         check_type="custom",

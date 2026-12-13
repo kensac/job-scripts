@@ -270,7 +270,7 @@ triggers on `ai_queries` and `jobs` only append the touched urls to
 no lock it did not take before; `tasks.latest_posting_checks` is the only
 writer of the projection, folding the dirty urls in one statement under an
 advisory lock each cycle and every job once a day; and a reader
-(`verdict_reads.posting_status`) takes a url with a dirty row from
+(`verdicts.reads.posting_status`) takes a url with a dirty row from
 `verdicts` and every other url from the projection (migration
 `d81c5e2b7a43`). A write the triggers cannot see (a load under
 `session_replication_role = replica`, a TRUNCATE) is read stale until a fold

@@ -6,8 +6,9 @@ from __future__ import annotations
 from typing import Any
 
 from api import db, model_calls
-from core import answer_inputs, page_fetches
-from core.store import add_ai_result
+from core import page_fetches
+from core.verdicts import inputs
+from core.verdicts.ledger import add_ai_result
 
 
 def paid_answer(
@@ -52,7 +53,7 @@ def paid_answer(
 
 def answer_pointers(url: str) -> list[dict[str, Any]]:
     """Every answer for `url` in id order, with what it points at: `rebuilt`
-    is its input as core.answer_inputs rebuilds it from its fetch's resolved
+    is its input as core.verdicts.inputs rebuilds it from its fetch's resolved
     text, and `call_tokens` its call's."""
     answers = db.query(
         """
@@ -71,7 +72,7 @@ def answer_pointers(url: str) -> list[dict[str, Any]]:
             else None
         )
         rebuilt = db.query_one(
-            f"SELECT {answer_inputs.sql('q', '%(text)s::text')} AS rebuilt "
+            f"SELECT {inputs.sql('q', '%(text)s::text')} AS rebuilt "
             "FROM ai_queries q WHERE q.id = %(id)s",
             {"text": text, "id": answer.pop("id")},
         )

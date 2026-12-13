@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from core import reason_taxonomy
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 

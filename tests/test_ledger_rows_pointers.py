@@ -8,7 +8,7 @@ from decimal import Decimal
 from api import db
 from core.answers import VERIFY_INPUT_CHARS
 from core.filters import build_custom_input
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 from tests.factories.answers import paid_answer
 from tests.factories.jobs import make_fetch
 from tests.ledger_support import ledger_input

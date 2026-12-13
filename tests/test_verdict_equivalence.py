@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 
 from api.verdict_equivalence import answering_models
-from core import store
-from core.store import add_ai_result
-from core.verdict_equivalence import ModelEquivalence
+from core.verdicts import ledger
+from core.verdicts.equivalence import ModelEquivalence
+from core.verdicts.ledger import add_ai_result
 from tasks.verification import reverification
 from tasks.verification.questions import _verification_spec, question_sha256
 from tests.factories.jobs import make_ready_job
@@ -49,11 +49,11 @@ def test_the_setting_refuses_what_it_cannot_mean(value):
 def test_a_filter_verdict_from_a_grouped_model_is_reused_until_ungrouped(set_config):
     url = "https://equiv.test/1"
     add_ai_result(url, "passed", check_type="custom", prompt_hash="h1", model=LUNA)
-    assert store.decided_custom_urls([url], "h1", answering_models("custom", HAIKU)) == set()
+    assert ledger.decided_custom_urls([url], "h1", answering_models("custom", HAIKU)) == set()
     set_config("verdict_model_equivalence", _groups("custom", LUNA, HAIKU))
-    assert store.decided_custom_urls([url], "h1", answering_models("custom", HAIKU)) == {url}
+    assert ledger.decided_custom_urls([url], "h1", answering_models("custom", HAIKU)) == {url}
     set_config("verdict_model_equivalence", [])
-    assert store.decided_custom_urls([url], "h1", answering_models("custom", HAIKU)) == set()
+    assert ledger.decided_custom_urls([url], "h1", answering_models("custom", HAIKU)) == set()
 
 
 def test_reverify_accepts_a_grouped_models_answer_to_the_same_page(set_config):

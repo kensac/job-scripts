@@ -27,7 +27,7 @@ from api.orm.base import Base, _now, owned_by
 class AiQuery(Base):
     """Every model answer about a posting, and every failed attempt at one.
     What it was asked is the page_fetches row it names (page_fetch_id,
-    rebuilt by core.answer_inputs) and what it cost is the model_calls row
+    rebuilt by core.verdicts.inputs) and what it cost is the model_calls row
     (model_call_id); neither is copied here.
 
     The oldest table here: created by core/store.py's own DDL from the first
@@ -157,7 +157,7 @@ class LatestPostingCheck(Base):
     posting's url and the check. Written only by tasks.latest_posting_checks,
     which folds in the urls latest_posting_checks_dirty names; a reader takes
     a url with a dirty row from `verdicts` instead, so it is never behind
-    (core.latest_posting_checks).
+    (core.verdicts.latest).
 
     Read per posting, the latest answer was an index probe into ai_queries
     for every candidate, the largest single cost of a scan over the
@@ -196,7 +196,7 @@ class LatestPostingCheckDirty(Base):
 class AiInstructionText(Base):
     """Each distinct instruction text once, keyed by its SHA-256, so a
     verdict row refers to the instructions it was asked under instead of
-    repeating them (core.query_instructions)."""
+    repeating them (core.verdicts.instructions)."""
 
     __tablename__ = "ai_instruction_texts"
     __table_args__ = (owned_by("core.query_instructions"),)
