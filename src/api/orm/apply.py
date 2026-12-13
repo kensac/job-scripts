@@ -23,7 +23,7 @@ from sqlalchemy.dialects.postgresql import BYTEA, JSONB, TIMESTAMP
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from api.orm.base import Base, _now
+from api.orm.base import Base, _now, owned_by
 
 
 class UserResume(Base):
@@ -31,7 +31,10 @@ class UserResume(Base):
     at upload. The drafts in application_answers are written from it."""
 
     __tablename__ = "user_resumes"
-    __table_args__ = (UniqueConstraint("user_id", "name"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "name"),
+        owned_by("api.resumes"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"))
@@ -54,6 +57,7 @@ class ResumeUpload(Base):
     the resume named by completed_resume_id."""
 
     __tablename__ = "resume_uploads"
+    __table_args__ = (owned_by("api.resumes"),)
 
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"))
@@ -73,6 +77,7 @@ class ResumeUploadPart(Base):
     against."""
 
     __tablename__ = "resume_upload_parts"
+    __table_args__ = (owned_by("api.resumes"),)
 
     upload_id: Mapped[uuid.UUID] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("resume_uploads.id"), primary_key=True
@@ -88,6 +93,7 @@ class ResumeTextVersion(Base):
     (resume_text_parts); ready once every part is stored."""
 
     __tablename__ = "resume_text_versions"
+    __table_args__ = (owned_by("api.resumes"),)
 
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"))
@@ -101,6 +107,7 @@ class ResumeTextPart(Base):
     """One part of a resume's extracted text, in order by part_index."""
 
     __tablename__ = "resume_text_parts"
+    __table_args__ = (owned_by("api.resumes"),)
 
     version_id: Mapped[uuid.UUID] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("resume_text_versions.id"), primary_key=True
@@ -114,6 +121,7 @@ class UserResumeRevision(Base):
     the same PDF upload and text version (api.resumes.revisions)."""
 
     __tablename__ = "user_resume_revisions"
+    __table_args__ = (owned_by("api.resumes"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"))
@@ -133,6 +141,7 @@ class ResumeBackfillRun(Base):
     """Durable part and verification progress for one old resume value."""
 
     __tablename__ = "resume_backfill_runs"
+    __table_args__ = (owned_by("api.resumes"),)
 
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     source_kind: Mapped[str] = mapped_column(Text)
@@ -156,6 +165,7 @@ class ResumeLegacyClearRun(Base):
     """Verification progress before one copied resume value is cleared."""
 
     __tablename__ = "resume_legacy_clear_runs"
+    __table_args__ = (owned_by("api.resumes"),)
 
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     source_kind: Mapped[str] = mapped_column(Text)
@@ -180,6 +190,7 @@ class ApplicationForm(Base):
     read; error says why the last read failed."""
 
     __tablename__ = "application_forms"
+    __table_args__ = (owned_by("tasks.application_forms"),)
 
     url: Mapped[str] = mapped_column(Text, primary_key=True)
     questions: Mapped[Any | None] = mapped_column(JSONB)
@@ -193,7 +204,10 @@ class ApplicationAnswer(Base):
     turns is the back-and-forth that produced the draft."""
 
     __tablename__ = "application_answers"
-    __table_args__ = (UniqueConstraint("user_id", "job_id", "key"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "job_id", "key"),
+        owned_by("api.apply"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
@@ -215,7 +229,10 @@ class ApplicationAnswerBank(Base):
     thing is filled from it (api.apply)."""
 
     __tablename__ = "application_answer_bank"
-    __table_args__ = (UniqueConstraint("user_id", "label_norm"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "label_norm"),
+        owned_by("api.apply"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
@@ -241,6 +258,7 @@ class BackgroundEntry(Base):
         CheckConstraint(
             "kind IN ('project', 'experience', 'story', 'other')", name="ck_background_entries_kind"
         ),
+        owned_by("api.apply.background"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -261,7 +279,10 @@ class ApplicationFill(Base):
     resolver change is measured against."""
 
     __tablename__ = "application_fills"
-    __table_args__ = (Index("application_fills_user_created", "user_id", "created_at"),)
+    __table_args__ = (
+        Index("application_fills_user_created", "user_id", "created_at"),
+        owned_by("api.apply"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
@@ -295,6 +316,7 @@ class ApplicationReport(Base):
     Read when triaging what to teach the reader or the resolver next."""
 
     __tablename__ = "application_reports"
+    __table_args__ = (owned_by("api.apply"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
@@ -308,7 +330,10 @@ class ApplicationReportUpload(Base):
     """A report upload stays addressable after its chunks become a report."""
 
     __tablename__ = "application_report_uploads"
-    __table_args__ = (UniqueConstraint("report_id"),)
+    __table_args__ = (
+        UniqueConstraint("report_id"),
+        owned_by("api.apply"),
+    )
 
     id: Mapped[Any] = mapped_column(UUID(as_uuid=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
@@ -328,6 +353,7 @@ class ApplicationReportChunk(Base):
     """One bounded part of a report until the whole report is committed."""
 
     __tablename__ = "application_report_chunks"
+    __table_args__ = (owned_by("api.apply"),)
 
     upload_id: Mapped[Any] = mapped_column(
         UUID(as_uuid=True),
@@ -352,6 +378,7 @@ class ExtensionTable(Base):
             unique=True,
             postgresql_where=text("enabled"),
         ),
+        owned_by("api.apply.tables"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)

@@ -8,36 +8,9 @@ table alone, or a followed bundle would not reach them.
 
 from __future__ import annotations
 
-import pathlib
-import re
-
 from api import db, source_selection
 from tests.factories.sources import make_source
 from tests.factories.users import make_user
-
-_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
-_OWNER = _SRC / "api" / "source_selection.py"
-_STORE = _SRC / "core" / "store.py"
-
-_RAW = re.compile(
-    r"\b(?:INSERT\s+INTO|DELETE\s+FROM|UPDATE)\s+"
-    r"(?:user_sources|user_source_groups|managed_board_sources|source_groups)\b"
-    r"|\b(?:FROM|JOIN)\s+user_sources\b",
-    re.IGNORECASE,
-)
-
-
-def test_no_selection_sql_outside_the_owner():
-    copies = [
-        f"{path.relative_to(_SRC)}:{text.count(chr(10), 0, m.start()) + 1}"
-        for path in sorted(_SRC.rglob("*.py"))
-        if path != _OWNER
-        for text in [path.read_text()]
-        for m in _RAW.finditer(text)
-        # core cannot import api, so the predicate over postings lives there.
-        if not (path == _STORE and m.group(0).upper().startswith(("FROM", "JOIN")))
-    ]
-    assert not copies, "Use api.source_selection or the user_source_set view: " + ", ".join(copies)
 
 
 def _held(uid: int) -> list[str]:

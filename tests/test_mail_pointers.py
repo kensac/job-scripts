@@ -3,9 +3,6 @@ each log, set by its one writer in the statement that appends."""
 
 from __future__ import annotations
 
-import pathlib
-import re
-
 from api import db
 from api.health.mail import _detect_mail
 from api.mail import current, events
@@ -13,8 +10,6 @@ from api.mail import match as mail_match
 from tasks.mail import pointers as mail_pointers
 from tests.factories.tasks import make_task
 from tests.factories.users import make_user
-
-_SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
 
 
 def _message(user_id: int, n: int) -> int:
@@ -135,18 +130,3 @@ def test_lag_after_a_finished_backfill_is_an_alert():
     assert [(a["kind"], a["detail"]["stale"]) for a in found] == [("mail_pointer_stale", 1)]
     make_task("backfill_mail_pointers", {}, status="pending")
     assert _detect_mail() == [], "quiet while a backfill is queued"
-
-
-def test_each_log_has_one_writer():
-    writers = {
-        "email_events": _SRC / "api" / "mail" / "events.py",
-        "application_matches": _SRC / "api" / "mail" / "match.py",
-    }
-    found = [
-        f"{table}: {path.relative_to(_SRC)}"
-        for path in sorted(_SRC.rglob("*.py"))
-        for table, owner in writers.items()
-        if path != owner
-        and re.search(rf"INSERT\s+INTO\s+{table}\b", path.read_text(), re.IGNORECASE)
-    ]
-    assert not found, "append through mail.events.append or mail.match.record: " + ", ".join(found)

@@ -17,7 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from api.orm.base import Base, _now
+from api.orm.base import Base, _now, owned_by
 
 
 class ManagedBoard(Base):
@@ -48,6 +48,7 @@ class ManagedBoard(Base):
             "AND public_revision IS NOT NULL) OR (NOT published)",
             name="ck_managed_boards_public_state",
         ),
+        owned_by("api.managed_boards"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -85,7 +86,10 @@ class ManagedBoardSource(Base):
     """A source a managed board reads, written only by api.source_selection."""
 
     __tablename__ = "managed_board_sources"
-    __table_args__ = (Index("idx_managed_board_sources_source", "source", "managed_board_id"),)
+    __table_args__ = (
+        Index("idx_managed_board_sources_source", "source", "managed_board_id"),
+        owned_by("api.source_selection"),
+    )
 
     managed_board_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("managed_boards.id", ondelete="CASCADE"), primary_key=True
@@ -100,6 +104,7 @@ class ManagedBoardJob(Base):
     write, ordered by sort_at."""
 
     __tablename__ = "managed_board_jobs"
+    __table_args__ = (owned_by("api.managed_boards"),)
 
     managed_board_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("managed_boards.id", ondelete="CASCADE"), primary_key=True
@@ -129,6 +134,7 @@ class JobListFeedback(Base):
         Index("idx_job_list_feedback_status", "status", "id"),
         # The public intake's hourly count reads rows by age.
         Index("idx_job_list_feedback_created", "created_at"),
+        owned_by("api.reports"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)

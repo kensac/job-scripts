@@ -59,9 +59,10 @@ Highest first. A layer may import any layer below it and nothing above it.
    paths are part of the deployment contract, so they stay where they are.
 2. **Interfaces.** `api.routers` (HTTP) and `tasks` (work the worker runs).
    They are siblings: a handler never imports a route and a route never
-   imports a handler. Each is thin: it parses, authorises, calls a service
-   and shapes the answer. The worker imports `tasks`; nothing else in `api`
-   does.
+   imports a handler. Each parses, authorises, calls a service and shapes
+   the answer. A route may hold read-only queries for its own page; every
+   write goes through the table's owner (below). The worker imports
+   `tasks`; nothing else in `api` does.
 3. **Application services**, the rest of `api`, in four bands (below).
 4. **`core`**: the domain vocabulary and the engines that need no person,
    no request and no `app_config` setting. Nothing in `core` imports `api` or
@@ -173,9 +174,44 @@ Ask in this order and stop at the first answer.
    call the same thing.
 5. **Do two modules import each other?** Either one holds a piece of the
    other (move the piece), or they are one concept (merge them).
-6. **Which context owns the data?** The module that writes a table owns
-   it; others read through it or through a shared SQL fragment it exposes.
-   One writer per log ([architecture.md](architecture.md)) is the same rule.
+6. **Which context owns the data?** The table's declared owner (below).
+   Others write it by calling the owner, and read it directly or through a
+   shared SQL fragment the owner exposes. One writer per log
+   ([architecture.md](architecture.md)) is the same rule.
+
+## Every table has one owner
+
+Each table names one owner, the module or package that holds every write to
+it, on its model: `owned_by("api.applications")` as the last item of
+`__table_args__` (`api.orm.base`). Everyone else changes the table by
+calling the owner. An owner that lacks the operation gains it; a caller
+never writes the table itself, so a rule the owner keeps with a write (a
+history row, a lock order, a published event) cannot be skipped.
+
+- **Who owns.** A service (`api` outside `api.routers`) or `core`, below
+  every caller, so a route and a task can both reach it. A table one route
+  module or one task handler alone uses may be owned by it until a second
+  caller appears (`saved_views`, `gmail_scan_cursors`); a derived fact is
+  owned by its derivation (`tasks.registry.DERIVATIONS`). A table with no
+  service yet (`sources`, `source_requests`, `user_filters`) names the
+  route that holds most of its writes until the service exists.
+- **Private tables.** `owned_by(..., private=True)` also keeps the reads in
+  the owner, for a table whose defaults or shape must be spelled once
+  (`user_settings`, `user_sources`).
+- **Where the rule ends.** Account deletion (`api.accounts.deletion`)
+  removes a person's rows from every table, and the dev seed fills a
+  disposable database. The queue's tables (`tasks`, `worker_status`,
+  `ai_batches`) have no owner until the queue's own package is settled.
+
+`tests/test_table_owners.py` reads the owners from the metadata and every
+SQL statement under `src/` and `tools/`, and fails on a table with no owner,
+an owner that is not a module, a write outside the owner, and a read of a
+private table outside it. Today's other writers are its `_EXTRA_WRITERS`,
+each tagged with the change that moves it or why it stays; the list only
+shrinks, and the test fails on an entry that no longer happens, so moving a
+write deletes its line. Never add one: call the owner. `Table.info`, where
+the owner is kept, is not compared by Alembic, so declaring or moving an
+owner needs no migration.
 
 ## Package initializers
 
