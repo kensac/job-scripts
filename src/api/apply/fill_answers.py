@@ -1,6 +1,9 @@
-"""Serialize answer intent without holding a transaction across model calls.
+"""A fill's rows in `application_fills`: opening one for a form, linking it
+to the posting it applies to, and the answers to its fields. Submitting one
+is `submissions`.
 
-Each field of an application fill keeps an `answer_revision` that every
+Answer intent is serialized without holding a transaction across model
+calls. Each field of an application fill keeps an `answer_revision` that every
 edit and generated answer advances. Generating answers is reserve, call the
 model outside any transaction, then complete: `reserve` stamps the fields
 with a generation token, and `complete` writes only to fields still holding
@@ -9,11 +12,14 @@ it, so an edit made while the model ran is never overwritten.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 from api import db
+from api.apply.fields import ResolvedField
 from api.problem import refuse
 
 
@@ -27,6 +33,95 @@ def read(user_id: int, fill_id: int, *, lock: bool = False) -> dict[str, Any]:
     if not row:
         raise refuse(404, "NOT_FOUND", "unknown fill")
     return row
+
+
+def open_fill(
+    user_id: int,
+    url: str,
+    job_id: int | None,
+    fields: list[ResolvedField],
+    *,
+    fill_id: int | None,
+    resume_open: bool,
+) -> tuple[int, bool]:
+    """The fill these resolved fields go on, and whether it was already open.
+
+    They join open fill `fill_id` when the extension names one (a form
+    reveals fields as it is filled, and they belong on the same row), or,
+    when `resume_open`, the newest open fill on this url and posting that
+    already holds them. Otherwise they open a new fill."""
+    with db.transaction():
+        open_row = (
+            db.query_one(
+                "SELECT id, fields FROM application_fills WHERE id = %s AND user_id = %s "
+                "AND submitted_at IS NULL AND superseded_by IS NULL AND url = %s FOR UPDATE",
+                (fill_id, user_id, url),
+            )
+            if fill_id is not None
+            else None
+        )
+        if open_row is None and fill_id is None and resume_open and fields:
+            open_row = db.query_one(
+                "SELECT id, fields FROM application_fills WHERE user_id = %s AND url = %s "
+                "AND job_id IS NOT DISTINCT FROM %s AND submitted_at IS NULL "
+                "AND fields @> %s::jsonb ORDER BY id DESC LIMIT 1 FOR UPDATE",
+                (
+                    user_id,
+                    url,
+                    job_id,
+                    db.jsonb([{"key": f.key, "label": f.label, "kind": f.kind} for f in fields]),
+                ),
+            )
+        if open_row:
+            have = {f["key"] for f in open_row["fields"]}
+            merged = [*open_row["fields"], *[f.model_dump() for f in fields if f.key not in have]]
+            db.execute(
+                "UPDATE application_fills SET fields = %s WHERE id = %s",
+                (db.jsonb(merged), open_row["id"]),
+            )
+            return open_row["id"], True
+        row = db.query_one(
+            "INSERT INTO application_fills (user_id, job_id, url, host, fields) "
+            "VALUES (%s, %s, %s, %s, %s) RETURNING id",
+            (
+                user_id,
+                job_id,
+                url,
+                urlsplit(url).netloc,
+                db.jsonb([f.model_dump() for f in fields]),
+            ),
+        )
+        assert row
+        return row["id"], False
+
+
+def link_posting(
+    user_id: int, fill_id: int, url: str, save_posting: Callable[[str], dict[str, Any]]
+) -> dict[str, Any]:
+    """Link an open fill to the posting it applies to, saved on the person's
+    board. `save_posting(url)` saves the posting at a url and returns it with
+    its `job_id`; it runs in this transaction with the fill locked. A fill
+    that already names a posting saves that posting's url rather than `url`.
+    A 404 when the fill is not theirs, a 409 once it is submitted."""
+    with db.transaction():
+        locked = db.query_one(
+            "SELECT job_id, submitted_at, superseded_by FROM application_fills "
+            "WHERE id = %s AND user_id = %s FOR UPDATE",
+            (fill_id, user_id),
+        )
+        if not locked:
+            raise refuse(404, "NOT_FOUND", "unknown fill")
+        if locked["submitted_at"] is not None or locked["superseded_by"] is not None:
+            raise refuse(409, "FILL_SUBMITTED", "This application was already submitted.")
+        if locked["job_id"] is not None:
+            existing = db.query_one("SELECT url FROM jobs WHERE id = %s", (locked["job_id"],))
+            if existing:
+                url = existing["url"]
+        saved = save_posting(url)
+        db.execute(
+            "UPDATE application_fills SET job_id = %s WHERE id = %s", (saved["job_id"], fill_id)
+        )
+    return saved
 
 
 def _refuse_submitted(row: dict[str, Any]) -> None:

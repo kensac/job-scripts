@@ -24,7 +24,7 @@ async def test_parked_sweep_cannot_overwrite_newer_answer(monkeypatch, interveni
     job = db.query_one("SELECT id,url,company,title FROM jobs WHERE id=%s", (jid,))
     assert job is not None
     seed_text_resume(uid, "main", "Python")
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
     tid = make_task("application_sweep", {"user_id": uid}, status="running")
     cfg = model_choice.AIConfig(
         provider="openai", api_key="test", key_source="owner", model="gpt-5-mini"
@@ -79,7 +79,7 @@ async def test_parked_sweep_cannot_overwrite_newer_answer(monkeypatch, interveni
 def test_manual_admission_supersedes_sweep_before_either_completes():
     uid = make_user()
     jid = make_job()
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
     sweep = make_task("application_sweep", {"user_id": uid}, status="awaiting_batch")
     key = f"{jid}|why"
     assert key in application_writes.reserve_task(sweep, uid, [{"job_id": jid, "key": "why"}])
@@ -140,7 +140,7 @@ def test_manual_admission_supersedes_sweep_before_either_completes():
 def test_legacy_result_is_accounted_without_guessing_answer_generation():
     uid = make_user()
     jid = make_job()
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
     tid = make_task("application_sweep", {"user_id": uid}, status="awaiting_batch")
     key = f"{jid}|why"
     usage = {"prompt_tokens": 2, "completion_tokens": 1, "total_tokens": 3}
@@ -172,7 +172,7 @@ async def test_refinement_preserves_concurrent_edit_and_cached_usage(monkeypatch
     job = db.query_one("SELECT id,url,company,title FROM jobs WHERE id=%s", (jid,))
     assert job is not None
     seed_text_resume(uid, "main", "Python")
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
     cfg = model_choice.AIConfig(
         provider="openai", api_key="test", key_source="owner", model="gpt-5-mini"
     )
@@ -206,23 +206,23 @@ def test_manual_refresh_keeps_its_reservation_and_question_change_invalidates_ot
     uid = make_user()
     jid = make_job()
     rows = [{"job_id": jid, "key": "why"}]
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Old question"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Old question"}])
     sweep = make_task("application_sweep", {"user_id": uid}, status="awaiting_batch")
     application_writes.reserve_task(sweep, uid, rows)
     manual = application_writes.enqueue_drafts(uid, jid, {"refresh": True})
-    application.ensure_answer_rows(
+    application_writes.ensure_answer_rows(
         uid, jid, [{"key": "why", "label": "Refreshed question"}], task_id=manual.task_id
     )
     assert application_writes.reserve_task(sweep, uid, rows) == {}
     assert application_writes.reserve_task(manual.task_id, uid, rows)
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Changed elsewhere"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Changed elsewhere"}])
     assert application_writes.reserve_task(manual.task_id, uid, rows) == {}
 
 
 def test_sweep_never_reserves_over_pending_manual_request_or_explicit_clear(monkeypatch):
     uid = make_user()
     jid = make_job()
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
     application_writes.enqueue_drafts(uid, jid, {})
     sweep = make_task("application_sweep", {"user_id": uid}, status="running")
     assert application_writes.reserve_task(sweep, uid, [{"job_id": jid, "key": "why"}]) == {}
@@ -239,7 +239,7 @@ async def test_sweep_cannot_supersede_pending_refinement(monkeypatch):
     job = db.query_one("SELECT id,url,company,title FROM jobs WHERE id=%s", (jid,))
     assert job is not None
     seed_text_resume(uid, "main", "Python")
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
     cfg = model_choice.AIConfig(
         provider="openai", api_key="test", key_source="owner", model="gpt-5-mini"
     )
@@ -266,7 +266,7 @@ async def test_draft_uses_question_read_under_reservation(monkeypatch):
     job = db.query_one("SELECT id,url,company,title FROM jobs WHERE id=%s", (jid,))
     assert job is not None
     seed_text_resume(uid, "main", "Python")
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Current question"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Current question"}])
     tid = make_task("application_draft", {"user_id": uid, "job_id": jid}, status="running")
     cfg = model_choice.AIConfig(
         provider="openai", api_key="test", key_source="owner", model="gpt-5-mini"
@@ -296,7 +296,7 @@ async def test_draft_uses_question_read_under_reservation(monkeypatch):
 def test_recorded_failed_live_result_is_not_submitted_again_on_task_retry():
     uid = make_user()
     jid = make_job()
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
     tid = make_task("application_draft", {"user_id": uid, "job_id": jid}, status="running")
     rows = [{"job_id": jid, "key": "why"}]
     assert application_writes.reserve_task(tid, uid, rows)
@@ -324,7 +324,7 @@ async def test_application_receipt_rolls_back_usage_and_answer_until_acknowledge
 ):
     uid = make_user()
     jid = make_job()
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why us?"}])
     payload = {"user_id": uid, "job_id": jid}
     tid = make_task(kind, payload, status="running")
     handler = (

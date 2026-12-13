@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from api import db
-from api.apply import submissions
+from api.apply import report_storage, submissions
 from api.apply.rules import normalize
 from api.auth import require_user
 from api.identity import AuthedUser
 from api.problem import SIZE_REFUSALS, refuse
+from api.routers.apply_routes.events import record_apply_event
 from api.routers.apply_routes.models import (
     ApplyReport,
     Fill,
@@ -24,7 +26,6 @@ from api.routers.apply_routes.models import (
     ReportCreated,
     ReportList,
 )
-from api.routers.apply_routes.report_uploads import store_single_request_report
 
 router = APIRouter()
 
@@ -43,7 +44,12 @@ def create_report(body: PageReport, user: AuthedUser = Depends(require_user)) ->
     """Accept reports from older extensions that send one JSON request."""
     if len(json.dumps(body.page).encode("utf-8")) > MAX_REPORT_BYTES:
         raise refuse(413, "REPORT_TOO_LARGE", "the page capture is over 2 MB")
-    return store_single_request_report(user, body.url, body.note.strip(), body.page)
+    note = body.note.strip()
+    report = ReportCreated(**report_storage.store_page(user.id, body.url, note, body.page))
+    record_apply_event(
+        "apply_page_reported", user, host=urlsplit(body.url).netloc, has_note=bool(note)
+    )
+    return report
 
 
 @router.get("/user/apply/reports")

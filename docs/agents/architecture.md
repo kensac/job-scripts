@@ -19,9 +19,17 @@ remains blank. Keep those stages
 separate so a new label rule cannot change how choices are selected or how a
 saved answer takes precedence.
 
+`api.apply` writes every assisted-apply table, and the routes and the
+drafting task call it: `writes` owns `application_answers` (form questions,
+pasted questions, edits, refinements and drafting tasks), `answer_bank` the
+answer bank, `fill_answers` and `submissions` the fills, and
+`report_storage` the page reports and their uploads. A submit is one
+transaction opened in `submissions.submit`: the final fields, the bank, the
+board row and the application link. The board sits beside `api.apply`, so
+the route passes the step that marks the board row in as a function.
+
 The extension route entry point is `api/routers/apply.py`. It owns fill tracking,
-resolution and submission, including the transaction that records the final
-fields, answer-bank edits and application link. `api/routers/apply_routes/`
+resolution and submission. `api/routers/apply_routes/`
 holds public extension configuration, profile and answer reads, suggestions,
 and reports by their respective responsibilities. Route models live in
 `apply_routes/models.py`, and extension telemetry is recorded through
