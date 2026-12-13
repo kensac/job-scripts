@@ -1,174 +1,141 @@
 {
   "batches": [
     {
-      "base": "5ae81fc882bd206268bbac3dcf6ca1debb082476",
-      "branch": "merge-queue/batch-384",
+      "base": "4daf338b95f443edfcbdc42e3405ac76db4db5a4",
+      "branch": "merge-queue/batch-385",
       "commits": {
-        "2445": "cd447f78cc45fe4953ed40be19e18a9e39e0ed85",
-        "2447": "4f69fa40e38489185cf1fa1871d649f06ee589b1",
-        "2451": "4daf338b95f443edfcbdc42e3405ac76db4db5a4"
+        "2437": "9807739426d0d282c8863a8bab3b50cab9ae26de",
+        "2440": "dea83174995ec855593739307558d147082f0cb7",
+        "2442": "0a1e8cf3317d3ea27d06f30673c83719ec558ea6",
+        "2444": "e72542d37241f78aa268f24da0deb226007ebaa2",
+        "2446": "80a42eac2ac001fec1930730e927adf51b29ec65",
+        "2452": "04ef4517680270f6da96a68a8c099b4421668ac0",
+        "2453": "fe1336c38a2baf4dd018228a9dd36f6af8d810bd",
+        "2454": "224a93a9bb2d5516a8930d2fdbbda917765271c7",
+        "2455": "74b7fcb22a3007f44c633a086f267d871a9ea79a",
+        "2463": "d2eff259f87dbf937e035b8c6d48b4de394719ee"
       },
-      "created_at": "2026-12-13T19:25:55+00:00",
-      "head": "4daf338b95f443edfcbdc42e3405ac76db4db5a4",
-      "id": 384,
+      "created_at": "2026-12-13T19:28:32+00:00",
+      "head": "d2eff259f87dbf937e035b8c6d48b4de394719ee",
+      "id": 385,
       "prs": [
-        2445,
-        2447,
-        2451
+        2452,
+        2437,
+        2442,
+        2446,
+        2455,
+        2440,
+        2453,
+        2454,
+        2444,
+        2463
       ],
-      "why": "the first 3 ready entries: #2445 is retested in batches of at most 3 after its batch failed"
+      "why": "all 16 ready entries"
     }
   ],
-  "dashboard_digest": "aa3a064b9eef6b0c",
-  "dashboard_times_digest": "0bc9eb9dce797e44",
-  "dashboard_written_at": "2026-12-13T19:25:55+00:00",
+  "dashboard_digest": "2571ab69283a7b65",
+  "dashboard_times_digest": "342b2d35941314dd",
+  "dashboard_written_at": "2026-12-13T19:28:32+00:00",
   "entries": {
     "2437": {
       "batch_limit": null,
       "comment_id": 7678542275,
       "enqueued_at": "2026-12-13T19:13:11+00:00",
       "head": "4d64229ce302c082c4fa989121cb94b496b32539",
+      "own_checks_superseded": true,
       "pr": 2437,
       "priority": 0,
-      "status_digest": "e01bcf4be334fb2b"
-    },
-    "2438": {
-      "batch_limit": null,
-      "comment_id": 7678458261,
-      "enqueued_at": "2026-12-13T19:19:13+00:00",
-      "head": "d6d901f5f50fca80859e45bec997ab99f4a85fa7",
-      "pr": 2438,
-      "priority": 0,
-      "status_digest": "bce137a9218c02b7"
+      "status_digest": "0dcc2029ecae379b"
     },
     "2440": {
       "batch_limit": null,
       "comment_id": 7678634977,
       "enqueued_at": "2026-12-13T19:19:13+00:00",
       "head": "a8779a856fbcac4f426f5099e49b767063104d70",
+      "own_checks_superseded": true,
       "pr": 2440,
       "priority": 0,
-      "status_digest": "5d9d35dcef54b8cc"
+      "status_digest": "0dcc2029ecae379b"
     },
     "2442": {
       "batch_limit": null,
       "comment_id": 7678542851,
       "enqueued_at": "2026-12-13T19:13:11+00:00",
       "head": "db3ca86249a7b3bfac13d042d643e56e19673984",
+      "own_checks_superseded": true,
       "pr": 2442,
       "priority": 0,
-      "status_digest": "bbd30952f24bff09"
+      "status_digest": "0dcc2029ecae379b"
     },
-    "2445": {
-      "batch_limit": 3,
-      "comment_id": 7678374780,
-      "enqueued_at": "2026-12-13T19:02:27+00:00",
-      "head": "16001feabf46d53fa05bd85f0c9473bb282a81db",
+    "2444": {
+      "batch_limit": null,
+      "comment_id": 7678374450,
+      "enqueued_at": "2026-12-13T19:28:32+00:00",
+      "head": "d81ae000a12429d5bd4d6dd9af11331e6f3f6341",
       "own_checks_superseded": true,
-      "pr": 2445,
+      "pr": 2444,
       "priority": 0,
-      "status_digest": "17a727af48e64239"
+      "status_digest": "0dcc2029ecae379b"
     },
     "2446": {
       "batch_limit": null,
       "comment_id": 7678543701,
       "enqueued_at": "2026-12-13T19:13:11+00:00",
       "head": "a8d0ef5f4a19434d9babb8c8fb8f4022d03b47bd",
+      "own_checks_superseded": true,
       "pr": 2446,
       "priority": 0,
-      "status_digest": "fb6f0cd1ddcd2a9e"
-    },
-    "2447": {
-      "batch_limit": 3,
-      "comment_id": 7678375078,
-      "enqueued_at": "2026-12-13T19:02:27+00:00",
-      "head": "53230d1b4b2128b5ee11201804189f9e7a293020",
-      "own_checks_superseded": true,
-      "pr": 2447,
-      "priority": 0,
-      "status_digest": "17a727af48e64239"
-    },
-    "2450": {
-      "batch_limit": null,
-      "comment_id": 7678753256,
-      "enqueued_at": "2026-12-13T19:25:55+00:00",
-      "head": "2260f7eade53321a59aa198020301630a5fbc35b",
-      "pr": 2450,
-      "priority": 0,
-      "status_digest": "e119f15882804269"
-    },
-    "2451": {
-      "batch_limit": null,
-      "comment_id": 7678459643,
-      "enqueued_at": "2026-12-13T19:07:55+00:00",
-      "head": "8a7ea464afcf61e1aedbe2ce1abb99e62bc32f76",
-      "own_checks_superseded": true,
-      "pr": 2451,
-      "priority": 0,
-      "status_digest": "17a727af48e64239"
+      "status_digest": "0dcc2029ecae379b"
     },
     "2452": {
       "batch_limit": null,
       "comment_id": 7678459979,
       "enqueued_at": "2026-12-13T19:07:55+00:00",
       "head": "73412828eb081efc99ee0f103b3b5ab6c1bcca84",
+      "own_checks_superseded": true,
       "pr": 2452,
       "priority": 0,
-      "status_digest": "4ca942a28ec6a65e"
+      "status_digest": "0dcc2029ecae379b"
     },
     "2453": {
       "batch_limit": null,
       "comment_id": 7678637209,
       "enqueued_at": "2026-12-13T19:19:13+00:00",
       "head": "69edcae0d1b35cd82ad36f7f02e5950b3ff1fa2f",
+      "own_checks_superseded": true,
       "pr": 2453,
       "priority": 0,
-      "status_digest": "e1c97ec669c850e1"
+      "status_digest": "0dcc2029ecae379b"
     },
     "2454": {
       "batch_limit": null,
       "comment_id": 7678637492,
       "enqueued_at": "2026-12-13T19:19:13+00:00",
       "head": "9d93e3b1b08cf095ccb90240e63d7cbdde718589",
+      "own_checks_superseded": true,
       "pr": 2454,
       "priority": 0,
-      "status_digest": "823e20857470c4ea"
+      "status_digest": "0dcc2029ecae379b"
     },
     "2455": {
       "batch_limit": null,
       "comment_id": 7678544704,
       "enqueued_at": "2026-12-13T19:13:11+00:00",
       "head": "f7cf1d015f3d7b7c573abe5c9eaad4bf17ef2928",
+      "own_checks_superseded": true,
       "pr": 2455,
       "priority": 0,
-      "status_digest": "b92dbdbcfc681005"
+      "status_digest": "0dcc2029ecae379b"
     },
-    "2456": {
+    "2463": {
       "batch_limit": null,
-      "comment_id": 7678544990,
-      "enqueued_at": "2026-12-13T19:13:11+00:00",
-      "head": "6e6a3ec78ecfb18be260e3e6a9173e6bff06d98a",
-      "pr": 2456,
+      "comment_id": 7678826175,
+      "enqueued_at": "2026-12-13T19:28:32+00:00",
+      "head": "3d3020e27eae0aaee76e79c2239cfd232be79c6f",
+      "own_checks_superseded": true,
+      "pr": 2463,
       "priority": 0,
-      "status_digest": "0b3df50920a77ba8"
-    },
-    "2457": {
-      "batch_limit": null,
-      "comment_id": 7678755999,
-      "enqueued_at": "2026-12-13T19:25:55+00:00",
-      "head": "3c33b0a33ec52e41208eca8ac16df95d2e3ca91b",
-      "pr": 2457,
-      "priority": 0,
-      "status_digest": "7b30914ea5504b30"
-    },
-    "2458": {
-      "batch_limit": null,
-      "comment_id": 7678545263,
-      "enqueued_at": "2026-12-13T19:13:11+00:00",
-      "head": "8add48650145dbd2afbe38df406fc3e7bad8731e",
-      "pr": 2458,
-      "priority": 0,
-      "status_digest": "28886d4fb9da0b8a"
+      "status_digest": "0dcc2029ecae379b"
     }
   },
   "history": [
@@ -1396,6 +1363,93 @@
       "queued_at": "2026-12-13T19:02:27+00:00",
       "tested_since": "2026-12-13T19:22:09+00:00",
       "title": "Reach the catalog and board formats through their public modules"
+    },
+    {
+      "at": "2026-12-13T19:28:32+00:00",
+      "author": "kensac",
+      "batch": 384,
+      "batch_size": 3,
+      "kind": "landed",
+      "pr": 2445,
+      "queued_at": "2026-12-13T19:02:27+00:00",
+      "tested_since": "2026-12-13T19:25:55+00:00",
+      "title": "Write applications only through api.applications"
+    },
+    {
+      "at": "2026-12-13T19:28:32+00:00",
+      "author": "kensac",
+      "batch": 384,
+      "batch_size": 3,
+      "kind": "landed",
+      "pr": 2447,
+      "queued_at": "2026-12-13T19:02:27+00:00",
+      "tested_since": "2026-12-13T19:25:55+00:00",
+      "title": "Write each derived fact only through the derivation that owns it"
+    },
+    {
+      "at": "2026-12-13T19:28:32+00:00",
+      "author": "kensac",
+      "batch": 384,
+      "batch_size": 3,
+      "kind": "landed",
+      "pr": 2451,
+      "queued_at": "2026-12-13T19:07:55+00:00",
+      "tested_since": "2026-12-13T19:25:55+00:00",
+      "title": "Split api.ai.verdicts into api.verdicts and api.page_refresh"
+    },
+    {
+      "at": "2026-12-13T19:28:32+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2438,
+      "queued_at": "2026-12-13T19:19:13+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Split core.store: page text, reach and batch bookkeeping leave the ledger writer"
+    },
+    {
+      "at": "2026-12-13T19:28:32+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2450,
+      "queued_at": "2026-12-13T19:25:55+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Write every resume table only through api.resumes"
+    },
+    {
+      "at": "2026-12-13T19:28:32+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2456,
+      "queued_at": "2026-12-13T19:13:11+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "One owner each for the small tables: config, model prices, group budgets, task model overrides, reports, health alerts"
+    },
+    {
+      "at": "2026-12-13T19:28:32+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2457,
+      "queued_at": "2026-12-13T19:25:55+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Drain a stopping worker instead of releasing its tasks at once"
+    },
+    {
+      "at": "2026-12-13T19:28:32+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2458,
+      "queued_at": "2026-12-13T19:13:11+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Gather the source catalog into api.sources, the one writer of its tables"
+    },
+    {
+      "at": "2026-12-13T19:28:32+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2460,
+      "queued_at": "2026-12-13T19:28:32+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Retry an ended task and cancel a task with everything below it on the admin queue"
     }
   ],
   "landed": [
@@ -1762,8 +1816,20 @@
     {
       "head": "45fffc811377f6e5d3a5b058ce41c1c0e22eec83",
       "pr": 2441
+    },
+    {
+      "head": "16001feabf46d53fa05bd85f0c9473bb282a81db",
+      "pr": 2445
+    },
+    {
+      "head": "53230d1b4b2128b5ee11201804189f9e7a293020",
+      "pr": 2447
+    },
+    {
+      "head": "8a7ea464afcf61e1aedbe2ce1abb99e62bc32f76",
+      "pr": 2451
     }
   ],
-  "next_batch": 385,
+  "next_batch": 386,
   "version": 1
 }
