@@ -1,36 +1,28 @@
 {
   "batches": [
     {
-      "base": "25823fa81f46b98d6412dc0f62448309c059c667",
-      "branch": "merge-queue/batch-383",
+      "base": "5ae81fc882bd206268bbac3dcf6ca1debb082476",
+      "branch": "merge-queue/batch-384",
       "commits": {
-        "2434": "6786f8f4d042507fa17a1c8d4d2b3f7623b128a8",
-        "2441": "5ae81fc882bd206268bbac3dcf6ca1debb082476"
+        "2445": "cd447f78cc45fe4953ed40be19e18a9e39e0ed85",
+        "2447": "4f69fa40e38489185cf1fa1871d649f06ee589b1",
+        "2451": "4daf338b95f443edfcbdc42e3405ac76db4db5a4"
       },
-      "created_at": "2026-12-13T19:22:09+00:00",
-      "head": "5ae81fc882bd206268bbac3dcf6ca1debb082476",
-      "id": 383,
+      "created_at": "2026-12-13T19:25:55+00:00",
+      "head": "4daf338b95f443edfcbdc42e3405ac76db4db5a4",
+      "id": 384,
       "prs": [
-        2434,
-        2441
+        2445,
+        2447,
+        2451
       ],
-      "why": "the first 2 ready entries: #2434 is retested in batches of at most 2 after its batch failed"
+      "why": "the first 3 ready entries: #2445 is retested in batches of at most 3 after its batch failed"
     }
   ],
-  "dashboard_digest": "57fe4256e721ef16",
-  "dashboard_times_digest": "cff6097675e59aad",
-  "dashboard_written_at": "2026-12-13T19:22:09+00:00",
+  "dashboard_digest": "aa3a064b9eef6b0c",
+  "dashboard_times_digest": "0bc9eb9dce797e44",
+  "dashboard_written_at": "2026-12-13T19:25:55+00:00",
   "entries": {
-    "2434": {
-      "batch_limit": 2,
-      "comment_id": 7678184999,
-      "enqueued_at": "2026-12-13T19:02:27+00:00",
-      "head": "eb8b70a261af9d0f538782a0480726392711d2f2",
-      "own_checks_superseded": true,
-      "pr": 2434,
-      "priority": 0,
-      "status_digest": "37e3e7019138daed"
-    },
     "2437": {
       "batch_limit": null,
       "comment_id": 7678542275,
@@ -38,7 +30,7 @@
       "head": "4d64229ce302c082c4fa989121cb94b496b32539",
       "pr": 2437,
       "priority": 0,
-      "status_digest": "9f44d6f1c3bf7502"
+      "status_digest": "e01bcf4be334fb2b"
     },
     "2438": {
       "batch_limit": null,
@@ -47,7 +39,7 @@
       "head": "d6d901f5f50fca80859e45bec997ab99f4a85fa7",
       "pr": 2438,
       "priority": 0,
-      "status_digest": "e192d4f3e832529f"
+      "status_digest": "bce137a9218c02b7"
     },
     "2440": {
       "batch_limit": null,
@@ -56,17 +48,7 @@
       "head": "a8779a856fbcac4f426f5099e49b767063104d70",
       "pr": 2440,
       "priority": 0,
-      "status_digest": "18b3910ead647645"
-    },
-    "2441": {
-      "batch_limit": 2,
-      "comment_id": 7678374088,
-      "enqueued_at": "2026-12-13T19:02:27+00:00",
-      "head": "45fffc811377f6e5d3a5b058ce41c1c0e22eec83",
-      "own_checks_superseded": true,
-      "pr": 2441,
-      "priority": 0,
-      "status_digest": "37e3e7019138daed"
+      "status_digest": "5d9d35dcef54b8cc"
     },
     "2442": {
       "batch_limit": null,
@@ -75,17 +57,7 @@
       "head": "db3ca86249a7b3bfac13d042d643e56e19673984",
       "pr": 2442,
       "priority": 0,
-      "status_digest": "13a93ac77638aa14"
-    },
-    "2444": {
-      "batch_limit": 2,
-      "comment_id": 7678374450,
-      "enqueued_at": "2026-12-13T19:02:27+00:00",
-      "head": "3bb347de9f44c340ce0ea34c9233566ce29f7e3f",
-      "own_checks_superseded": true,
-      "pr": 2444,
-      "priority": 0,
-      "status_digest": "1b650af6d0c75f03"
+      "status_digest": "bbd30952f24bff09"
     },
     "2445": {
       "batch_limit": 3,
@@ -95,7 +67,7 @@
       "own_checks_superseded": true,
       "pr": 2445,
       "priority": 0,
-      "status_digest": "bf8af5ab354d96ae"
+      "status_digest": "17a727af48e64239"
     },
     "2446": {
       "batch_limit": null,
@@ -104,7 +76,7 @@
       "head": "a8d0ef5f4a19434d9babb8c8fb8f4022d03b47bd",
       "pr": 2446,
       "priority": 0,
-      "status_digest": "6828ade867c1472b"
+      "status_digest": "fb6f0cd1ddcd2a9e"
     },
     "2447": {
       "batch_limit": 3,
@@ -114,16 +86,26 @@
       "own_checks_superseded": true,
       "pr": 2447,
       "priority": 0,
-      "status_digest": "c6af270b0feb182f"
+      "status_digest": "17a727af48e64239"
+    },
+    "2450": {
+      "batch_limit": null,
+      "comment_id": 7678753256,
+      "enqueued_at": "2026-12-13T19:25:55+00:00",
+      "head": "2260f7eade53321a59aa198020301630a5fbc35b",
+      "pr": 2450,
+      "priority": 0,
+      "status_digest": "e119f15882804269"
     },
     "2451": {
       "batch_limit": null,
       "comment_id": 7678459643,
       "enqueued_at": "2026-12-13T19:07:55+00:00",
       "head": "8a7ea464afcf61e1aedbe2ce1abb99e62bc32f76",
+      "own_checks_superseded": true,
       "pr": 2451,
       "priority": 0,
-      "status_digest": "9cb9d80a66eb1e94"
+      "status_digest": "17a727af48e64239"
     },
     "2452": {
       "batch_limit": null,
@@ -132,7 +114,7 @@
       "head": "73412828eb081efc99ee0f103b3b5ab6c1bcca84",
       "pr": 2452,
       "priority": 0,
-      "status_digest": "9bc0bb0f741cd826"
+      "status_digest": "4ca942a28ec6a65e"
     },
     "2453": {
       "batch_limit": null,
@@ -141,7 +123,7 @@
       "head": "69edcae0d1b35cd82ad36f7f02e5950b3ff1fa2f",
       "pr": 2453,
       "priority": 0,
-      "status_digest": "33d67de6cd5041d5"
+      "status_digest": "e1c97ec669c850e1"
     },
     "2454": {
       "batch_limit": null,
@@ -150,7 +132,7 @@
       "head": "9d93e3b1b08cf095ccb90240e63d7cbdde718589",
       "pr": 2454,
       "priority": 0,
-      "status_digest": "e131f5e6d4a16b52"
+      "status_digest": "823e20857470c4ea"
     },
     "2455": {
       "batch_limit": null,
@@ -159,7 +141,7 @@
       "head": "f7cf1d015f3d7b7c573abe5c9eaad4bf17ef2928",
       "pr": 2455,
       "priority": 0,
-      "status_digest": "4e0a2c0dac1655d0"
+      "status_digest": "b92dbdbcfc681005"
     },
     "2456": {
       "batch_limit": null,
@@ -168,7 +150,16 @@
       "head": "6e6a3ec78ecfb18be260e3e6a9173e6bff06d98a",
       "pr": 2456,
       "priority": 0,
-      "status_digest": "d78571644e533c19"
+      "status_digest": "0b3df50920a77ba8"
+    },
+    "2457": {
+      "batch_limit": null,
+      "comment_id": 7678755999,
+      "enqueued_at": "2026-12-13T19:25:55+00:00",
+      "head": "3c33b0a33ec52e41208eca8ac16df95d2e3ca91b",
+      "pr": 2457,
+      "priority": 0,
+      "status_digest": "7b30914ea5504b30"
     },
     "2458": {
       "batch_limit": null,
@@ -177,7 +168,7 @@
       "head": "8add48650145dbd2afbe38df406fc3e7bad8731e",
       "pr": 2458,
       "priority": 0,
-      "status_digest": "fa7c610ad6c430c5"
+      "status_digest": "28886d4fb9da0b8a"
     }
   },
   "history": [
@@ -1374,6 +1365,37 @@
       "queued_at": "2026-12-13T19:07:55+00:00",
       "reason": "new commits were pushed after it was queued; label it again to requeue",
       "title": "Split core.store: page text, reach and batch bookkeeping leave the ledger writer"
+    },
+    {
+      "at": "2026-12-13T19:25:55+00:00",
+      "author": "kensac",
+      "kind": "withdrawn",
+      "pr": 2444,
+      "queued_at": "2026-12-13T19:02:27+00:00",
+      "reason": "new commits were pushed after it was queued; label it again to requeue",
+      "title": "Record each table's owner on its model, and hold every write to it"
+    },
+    {
+      "at": "2026-12-13T19:25:55+00:00",
+      "author": "kensac",
+      "batch": 383,
+      "batch_size": 2,
+      "kind": "landed",
+      "pr": 2434,
+      "queued_at": "2026-12-13T19:02:27+00:00",
+      "tested_since": "2026-12-13T19:22:09+00:00",
+      "title": "Claim a task a person is waiting on ahead of the backlog"
+    },
+    {
+      "at": "2026-12-13T19:25:55+00:00",
+      "author": "kensac",
+      "batch": 383,
+      "batch_size": 2,
+      "kind": "landed",
+      "pr": 2441,
+      "queued_at": "2026-12-13T19:02:27+00:00",
+      "tested_since": "2026-12-13T19:22:09+00:00",
+      "title": "Reach the catalog and board formats through their public modules"
     }
   ],
   "landed": [
@@ -1732,8 +1754,16 @@
     {
       "head": "38bb6ee28f96141509d2487d3f0a6417d6612ff1",
       "pr": 2439
+    },
+    {
+      "head": "eb8b70a261af9d0f538782a0480726392711d2f2",
+      "pr": 2434
+    },
+    {
+      "head": "45fffc811377f6e5d3a5b058ce41c1c0e22eec83",
+      "pr": 2441
     }
   ],
-  "next_batch": 384,
+  "next_batch": 385,
   "version": 1
 }
