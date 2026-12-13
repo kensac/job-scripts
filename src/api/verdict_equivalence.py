@@ -1,5 +1,5 @@
 """The models whose verdicts a reader accepts as `model`'s own
-(app_config verdict_model_equivalence, core.verdict_equivalence)."""
+(app_config verdict_model_equivalence, core.verdicts.equivalence)."""
 
 from __future__ import annotations
 

@@ -15,7 +15,7 @@ import pytest
 from api import db, fetching
 from api.ai import live_calls
 from core import page_fetches
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 from tasks import ingest as tasks_ingest
 from tasks.board import in_flight_urls
 from tasks.filtering import personal_runs as tasks_filters

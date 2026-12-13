@@ -21,7 +21,8 @@ from api.routers.admin.shared import count_of, require_admin
 from api.stale_cache import Stale
 from api.task_priority import Priority
 from api.updates import NonNullUpdate
-from core import catalog, verdict_reads
+from core import catalog
+from core.verdicts import reads
 
 router = APIRouter()
 
@@ -329,7 +330,7 @@ def list_reports(
         LEFT JOIN users u ON u.id = r.user_id
         LEFT JOIN managed_boards b ON b.id = r.managed_board_id
         JOIN jobs j ON j.id = r.job_id
-        LEFT JOIN LATERAL ({verdict_reads.latest("j.url", "closed")}) c ON TRUE
+        LEFT JOIN LATERAL ({reads.latest("j.url", "closed")}) c ON TRUE
         {where}
         ORDER BY r.id DESC LIMIT %(limit)s OFFSET %(offset)s
         """,

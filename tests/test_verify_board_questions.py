@@ -21,7 +21,7 @@ from core.answers import (
     joint_question_key,
     joint_verification,
 )
-from core.store import decided_custom_urls
+from core.verdicts.ledger import decided_custom_urls
 from tasks.verification import new_postings, questions
 from tests.config_support import write_config
 from tests.factories.answers import answer_pointers

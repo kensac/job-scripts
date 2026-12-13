@@ -20,10 +20,11 @@ from typing import Any
 from pydantic import BaseModel
 
 from api import clearance_check, db
-from core import catalog, page_fetches, verdict_reads
+from core import catalog, page_fetches
 from core.page_fetches import CONTENT_LATERAL
 from core.providers import registry
 from core.reach import AI_ELIGIBLE_JOB
+from core.verdicts import reads
 
 Params = dict[str, Any]
 Posting = dict[str, Any]
@@ -211,7 +212,7 @@ def sample(n: int, seed: str) -> list[dict[str, Any]]:
                 SELECT j.url, j.company, j.title, q.input_content, q.content_ref
                 FROM jobs j
                 {CONTENT_LATERAL.format(url="j.url", columns="input_content, content_ref")}
-                WHERE j.url = ANY(%(urls)s) AND {verdict_reads.verified_open("j")}
+                WHERE j.url = ANY(%(urls)s) AND {reads.verified_open("j")}
                 """,
                     {"urls": chunk, "clearance_check": clearance_check.enabled()},
                 )
@@ -253,7 +254,7 @@ def _filter_deployed(urls: list[str], params: Params) -> Deployed:
     if prompt is None:
         return {}
     rows = db.query(
-        verdict_reads.latest_per(
+        reads.latest_per(
             "url", "url, status", "url = ANY(%s) AND check_type = 'custom' AND prompt_hash = %s"
         ),
         (urls, compute_filter_hash(*prompt)),
@@ -265,7 +266,7 @@ def _verify_deployed(urls: list[str], params: Params) -> Deployed:
     keys = {"closed": "is_closed", "clearance": "requires_clearance_or_restrictions"}
     return {
         url: {keys[check]: verdict.status == "rejected" for check, verdict in checks.items()}
-        for url, checks in verdict_reads.latest_checks(urls).items()
+        for url, checks in reads.latest_checks(urls).items()
     }
 
 

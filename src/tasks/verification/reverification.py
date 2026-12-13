@@ -14,14 +14,15 @@ from api.config_keys.catalog import REVERIFY_DAYS, REVERIFY_PER_CYCLE
 from api.config_keys.fleet import FILTER_CHUNK_SIZE
 from api.task_config import configured_shape
 from api.verdict_equivalence import answering_models
-from core import catalog, routing, verdict_reads
+from core import catalog, routing
 from core.answers import VERIFICATION_REQUEST
 from core.batch.specs import BatchResult
 from core.page_fetches import Page
 from core.providers import registry
 from core.reach import AI_ELIGIBLE_JOB
 from core.shapes import VERIFY_TASK
-from core.store import add_ai_results, ai_result_row
+from core.verdicts import reads
+from core.verdicts.ledger import add_ai_results, ai_result_row
 from tasks.board import demote_closed
 from tasks.runtime import (
     SCRAPE_CONCURRENCY,
@@ -77,7 +78,7 @@ def _reuse_unchanged(model: str, fetched: list[tuple[str, str]], jobs: dict[str,
         url: {question, *(question_sha256(m, specs[url]) for m in peers)}
         for url, question in questions.items()
     }
-    latest = verdict_reads.latest_checks(list(questions))
+    latest = reads.latest_checks(list(questions))
     rows = [
         ai_result_row(
             url,
@@ -345,7 +346,7 @@ def _believed_open() -> list[dict[str, Any]]:
     return db.query(
         f"""
         SELECT j.url, j.company, j.title FROM jobs j
-        WHERE {catalog.IS_AVAILABLE.format(job="j")} AND {AI_ELIGIBLE_JOB.format(job="j")} AND {verdict_reads.posting_status("j", "closed")} = 'passed'
+        WHERE {catalog.IS_AVAILABLE.format(job="j")} AND {AI_ELIGIBLE_JOB.format(job="j")} AND {reads.posting_status("j", "closed")} = 'passed'
         ORDER BY j.id
         """
     )

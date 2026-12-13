@@ -9,8 +9,9 @@ from typing import Any
 
 from api import clearance_check, user_settings
 from api.board import criteria
-from core import catalog, verdict_reads
+from core import catalog
 from core.reach import PERSON_SOURCE
+from core.verdicts import reads
 
 SUBSCRIBED = PERSON_SOURCE.format(source="j.source", user="%(uid)s")
 
@@ -21,7 +22,7 @@ SELECT DISTINCT prompt_hash FROM user_filters WHERE user_id = %(uid)s AND enable
 """
 
 # Available, inside the criteria, and its latest closed and clearance answers
-# passed (clearance unless set aside: clearance_check.set_aside), each looked up per posting (verdict_reads.posting_status). Read per
+# passed (clearance unless set aside: clearance_check.set_aside), each looked up per posting (reads.posting_status). Read per
 # posting, the cost follows the candidates that reach the lookup, after the
 # cheap conditions. The other shape built the latest answer of every url
 # first and probed it as a set. It was faster only while the planner hashed
@@ -31,9 +32,9 @@ SELECT DISTINCT prompt_hash FROM user_filters WHERE user_id = %(uid)s AND enable
 STRUCTURAL = f"""
         {catalog.IS_AVAILABLE.format(job="j")}
         {{criteria}}
-        AND {verdict_reads.posting_status("j", "closed")} = 'passed'
+        AND {reads.posting_status("j", "closed")} = 'passed'
         AND (%(bypass_sponsorship)s
-             OR {verdict_reads.posting_status("j", "clearance")} = 'passed')
+             OR {reads.posting_status("j", "clearance")} = 'passed')
 """
 
 

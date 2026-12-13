@@ -1,13 +1,13 @@
 from api import db
-from core import store
-from core.query_instructions import InstructionUnavailable, hydrate
+from core.verdicts import ledger
+from core.verdicts.instructions import InstructionUnavailable, hydrate
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 
 
 def test_identical_instructions_share_storage_without_changing_verdict_identity():
     ids = [
-        store.add_ai_result(
+        ledger.add_ai_result(
             f"https://example.test/{index}",
             "passed",
             check_type="custom",
@@ -31,7 +31,8 @@ def test_identical_instructions_share_storage_without_changing_verdict_identity(
 def test_null_empty_and_whitespace_instruction_values_remain_distinct():
     values = [None, "", "x", "x "]
     ids = [
-        store.add_ai_result("https://example.test/values", "passed", instructions=s) for s in values
+        ledger.add_ai_result("https://example.test/values", "passed", instructions=s)
+        for s in values
     ]
     rows = db.query(
         "SELECT instructions_id,to_jsonb(q)->'instructions_id' AS reference "
@@ -53,7 +54,7 @@ def test_concurrent_writers_share_exact_text():
 
     def write(index):
         barrier.wait(timeout=10)
-        return store.add_ai_result(
+        return ledger.add_ai_result(
             f"https://example.test/concurrent/{index}", "passed", instructions="Shared exact text"
         )
 
@@ -76,7 +77,7 @@ def test_missing_reference_never_becomes_legacy_null():
 
 
 def test_admin_query_routes_return_the_referenced_text(client, admin_headers):
-    query_id = store.add_ai_result(
+    query_id = ledger.add_ai_result(
         "https://example.test/history",
         "passed",
         check_type="custom",
@@ -96,7 +97,7 @@ def test_admin_query_routes_return_the_referenced_text(client, admin_headers):
 def test_dictionary_corruption_is_explicit():
     import pytest
 
-    query_id = store.add_ai_result(
+    query_id = ledger.add_ai_result(
         "https://example.test/corrupt",
         "passed",
         check_type="custom",
@@ -108,7 +109,7 @@ def test_dictionary_corruption_is_explicit():
         (query_id,),
     )
     with pytest.raises(InstructionUnavailable):
-        store.decided_custom_urls(["https://example.test/corrupt"], "key")
+        ledger.decided_custom_urls(["https://example.test/corrupt"], "key")
 
 
 def test_the_verdict_cache_check_reads_only_the_answer(monkeypatch):
@@ -119,7 +120,7 @@ def test_the_verdict_cache_check_reads_only_the_answer(monkeypatch):
     needs."""
     import psycopg
 
-    store.add_ai_result(
+    ledger.add_ai_result(
         "https://example.test/cached",
         "passed",
         check_type="custom",
@@ -127,7 +128,7 @@ def test_the_verdict_cache_check_reads_only_the_answer(monkeypatch):
         model="gpt-5-nano",
         instructions="Exact instructions.",
     )
-    store.add_ai_result(
+    ledger.add_ai_result(
         "https://example.test/undecided",
         "failed",
         check_type="custom",
@@ -144,10 +145,10 @@ def test_the_verdict_cache_check_reads_only_the_answer(monkeypatch):
 
     urls = ["https://example.test/cached", "https://example.test/undecided"]
     answers = [
-        store.decided_custom_urls(urls, "key"),
-        store.decided_custom_urls(urls, "key", model="gpt-5-nano"),
-        store.decided_custom_urls(urls, "key", model="gpt-5-mini"),
-        store.decided_custom_urls(urls, "other"),
+        ledger.decided_custom_urls(urls, "key"),
+        ledger.decided_custom_urls(urls, "key", model="gpt-5-nano"),
+        ledger.decided_custom_urls(urls, "key", model="gpt-5-mini"),
+        ledger.decided_custom_urls(urls, "other"),
     ]
 
     assert answers == [{urls[0]}, {urls[0]}, set(), set()]

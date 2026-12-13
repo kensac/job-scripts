@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from api import clearance_check, db
-from core import page_fetches, verdict_reads
+from core import page_fetches
 from core.batch.specs import BatchResult, BatchSpec, structured_response_spec
 from core.derivations import skills as skills_lib
 from core.derivations.requirements import (
@@ -23,6 +23,7 @@ from core.derivations.requirements import (
 from core.page_fetches import CONTENT_LATERAL
 from core.reach import AI_ELIGIBLE_JOB
 from core.shapes import REQUIREMENTS_TASK
+from core.verdicts import reads
 from tasks.derivations.sweep import Derivation, Row
 from tasks.rescrape import Unchanged
 
@@ -58,7 +59,7 @@ _CANDIDATES = f"""
             SELECT DISTINCT a.url FROM ledger_rows a
             LEFT JOIN jobs j ON j.url = a.url
             WHERE j.url IS NULL
-               OR ({AI_ELIGIBLE_JOB.format(job="j")} AND {verdict_reads.verified_open("j")})
+               OR ({AI_ELIGIBLE_JOB.format(job="j")} AND {reads.verified_open("j")})
         ) c
         {CONTENT_LATERAL.format(url="c.url", columns="id AS content_row_id")}
     ),

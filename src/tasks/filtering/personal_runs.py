@@ -29,11 +29,12 @@ from api.config_keys.fleet import FILTER_BATCH_CHUNK_SIZE, FILTER_CHUNK_SIZE
 from api.model_calls import Payer
 from api.task_jobs import run_jobs
 from api.verdict_equivalence import answering_models
-from core import pay_screen, verdict_reads
+from core import pay_screen
 from core.page_fetches import get_contents
 from core.payloads.objects import MAX_CONNECTIONS, PayloadStore
 from core.screening import screen
-from core.store import add_ai_results, ai_result_row, decided_custom_urls
+from core.verdicts import reads
+from core.verdicts.ledger import add_ai_results, ai_result_row, decided_custom_urls
 from tasks import batch_policy
 from tasks.board import (
     candidates_for,
@@ -165,7 +166,7 @@ def _take_twin_verdicts(
     decided = {
         (row["source"], row["near_copy_key"]): row
         for row in db.query(
-            verdict_reads.latest_per(
+            reads.latest_per(
                 "j.source, j.near_copy_key",
                 "j.source, j.near_copy_key, v.status, v.reason, v.filter_name, v.parsed_json",
                 "(j.source, j.near_copy_key) IN (SELECT * FROM unnest(%s::text[], %s::text[])) "

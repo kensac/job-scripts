@@ -9,7 +9,7 @@ from api import db, managed_boards, run_configs
 from api.budget import entitlements
 from core import pricing
 from core.filters import compute_filter_hash
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 from tasks import managed_boards as managed_task
 from tasks.registry import HANDLERS
 from tests.client_support import admin_headers as admin_headers

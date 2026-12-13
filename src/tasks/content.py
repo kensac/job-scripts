@@ -12,11 +12,12 @@ from typing import Any
 
 from api import db, page_refresh, prompt_screens, verification_candidates
 from api.config_keys.fetching import CONTENT_BACKFILL_PER_CYCLE
-from core import catalog, page_fetches, screening, verdict_reads
+from core import catalog, page_fetches, screening
 from core.page_fetches import MIN_CONTENT_CHARS
 from core.payloads import listings
 from core.payloads.objects import BundleCache, PayloadUnavailable
 from core.reach import SUBSCRIBED_SOURCE
+from core.verdicts import reads
 from tasks.board import fetch_retry_interval
 from tasks.runtime import SCRAPE_CONCURRENCY, AdaptiveLimiter, cancelled, set_progress
 
@@ -55,7 +56,7 @@ def _backlog(cap: int) -> list[dict[str, Any]]:
           -- and re-verdicted every hour, 743 rows in a day (2026-09-06).
           -- The latest closed answer decides, as on the board: a posting
           -- rejected once and open since still has a page.
-          AND {verdict_reads.posting_status("j", "closed")} IS DISTINCT FROM 'rejected'
+          AND {reads.posting_status("j", "closed")} IS DISTINCT FROM 'rejected'
         -- Freshest first by the age the boards' criteria read. A board's
         -- first pull of a Workday tenant lists its older postings with no
         -- date; ordered NULLS LAST they waited behind every dated posting,

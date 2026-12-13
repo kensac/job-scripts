@@ -1,7 +1,7 @@
 """Company name query definitions and their measured semantics."""
 
 from api.mail.current import current_event, current_match
-from core import verdict_reads
+from core.verdicts import reads
 
 # A count is not a rate: presence is the only threshold for applications.
 APPLICATIONS_MIN = 1
@@ -193,7 +193,7 @@ GROUP BY lower(btrim(a.company_name)), uj.status
 # The same instrument as the board row and the per-job signal: the latest closed
 # verdict per posting. Counting any closed row (failed ones too) would let this
 # page and the board disagree with nobody able to see which was wrong.
-_LATEST_CLOSED_PER_JOB = verdict_reads.latest_per(
+_LATEST_CLOSED_PER_JOB = reads.latest_per(
     "j.id",
     "lower(btrim(j.company)) AS company_key, v.status, v.created_at",
     "v.check_type = 'closed' AND lower(btrim(j.company)) = ANY(%(keys)s)",

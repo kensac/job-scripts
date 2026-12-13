@@ -29,7 +29,7 @@ from core.shapes import (
     REQUIREMENTS_TASK,
     SHAPES,
 )
-from core.store import add_ai_result, decided_custom_urls
+from core.verdicts.ledger import add_ai_result, decided_custom_urls
 from tasks.derivations import compensation as comp
 from tasks.filtering import execution as filter_execution
 from tasks.runtime import run_batched

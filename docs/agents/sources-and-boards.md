@@ -950,7 +950,7 @@ than MIN_CONTENT_CHARS" is answered the same in both shapes.
 the text is computed in Python from resolved text (the comp sweep's
 `content_hash`). `ledger_rows` rebuilds an answer's input in SQL and reads
 NULL for a held fetch, so the admin ledger rebuilds it from the resolved
-text through the same `core.answer_inputs.sql`, every row of a page in one
+text through the same `core.verdicts.inputs.sql`, every row of a page in one
 resolve. The admin ledger's search does not match page text.
 
 **Inline text stays inline.** A row written while storage was unavailable,

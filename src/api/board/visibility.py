@@ -25,14 +25,14 @@ from api.board import eligibility as board_eligibility
 from api.board.eligibility import settings_params
 from api.queue import enqueue, raise_priority
 from api.task_priority import Priority
-from core import verdict_reads
+from core.verdicts import reads
 
 logger = logging.getLogger(__name__)
 
 _ACTED_ON = f"""(COALESCE(uj.status, '') <> '' OR COALESCE(uj.notes, '') <> ''
                OR {applications.applied_on("uj")} IS NOT NULL)"""
 
-_LATEST_FILTER = verdict_reads.latest_per(
+_LATEST_FILTER = reads.latest_per(
     "v.url, v.prompt_hash",
     "v.url, v.status",
     "v.check_type = 'custom' "

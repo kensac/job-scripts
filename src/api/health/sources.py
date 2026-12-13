@@ -15,7 +15,7 @@ from api.health.evidence import (
 )
 from core import page_fetches
 from core.batch import dispatch
-from core.checks import POSTING_CHECK_NAMES
+from core.verdicts.checks import POSTING_CHECK_NAMES
 
 logger = logging.getLogger(__name__)
 
