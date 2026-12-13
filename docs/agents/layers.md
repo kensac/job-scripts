@@ -129,7 +129,7 @@ From the `core layers` contract, highest first:
   `derivations` and `providers` are independent of each other, and so are
   `batch`, `catalog` and `mail`.
 - **Vocabulary**: value types and registries with no engine behind them:
-  `answers`, `checks`, `derivations`, `providers`, `screening`,
+  `answers`, `checks`, `derivations`, `payload_versions`, `providers`, `screening`,
   `pay_screen`, `filters`, `reason_taxonomy`, `volume_gate`, `needs`,
   `identity`, `verdict_equivalence`.
 - **Kernel**: the process and its connections: `env`, `environment`,

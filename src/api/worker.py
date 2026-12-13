@@ -35,7 +35,7 @@ from api.worker_lifecycle import capabilities
 from api.worker_lifecycle import claims as worker_claims
 from api.worker_lifecycle import execution as worker_execution
 from api.worker_lifecycle import scheduling as worker_scheduling
-from api.worker_lifecycle.claims import WORKER_KINDS, excluded_kinds
+from api.worker_lifecycle.claims import WORKER_KINDS, excluded_kinds, payload_reads
 from api.worker_lifecycle.claims import _kinds_clause as _kinds_clause
 from api.worker_lifecycle.execution import _is_transient as _is_transient
 from core import env, environment, pool
@@ -158,10 +158,11 @@ def _report_worker_status() -> None:
             INSERT INTO worker_status
                 (name, started_at, current_task_id, current_task_ids, task_limit, last_seen,
                  kinds, excluded_kinds, release, egress_group, browser,
-                 browser_release, capabilities, capabilities_release)
+                 browser_release, capabilities, capabilities_release, payload_reads,
+                 payload_reads_release)
             VALUES (%(name)s, %(started)s, %(tid)s, %(tids)s, %(limit)s, now(), %(kinds)s,
                     %(excluded)s, %(release)s, %(egress)s, %(browser)s, %(release)s,
-                    %(capabilities)s, %(release)s)
+                    %(capabilities)s, %(release)s, %(payload_reads)s, %(release)s)
             ON CONFLICT (name) DO UPDATE SET
                 started_at = EXCLUDED.started_at,
                 current_task_id = EXCLUDED.current_task_id,
@@ -173,6 +174,8 @@ def _report_worker_status() -> None:
                 browser_release = EXCLUDED.browser_release,
                 capabilities = EXCLUDED.capabilities,
                 capabilities_release = EXCLUDED.capabilities_release,
+                payload_reads = EXCLUDED.payload_reads,
+                payload_reads_release = EXCLUDED.payload_reads_release,
                 peer_seen_at = CASE WHEN EXISTS (
                     SELECT 1 FROM worker_status peer
                     WHERE peer.name <> EXCLUDED.name
@@ -195,6 +198,7 @@ def _report_worker_status() -> None:
                 "excluded": excluded_kinds(),
                 "browser": env.BROWSER_FETCH,
                 "capabilities": sorted(capabilities.held()),
+                "payload_reads": db.jsonb(payload_reads()),
                 "overlap": fleet.OVERLAP_AT_LEAST,
             },
         )

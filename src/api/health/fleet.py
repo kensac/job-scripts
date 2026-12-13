@@ -101,7 +101,7 @@ def _stalled_workers() -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
     stall_minutes = QUEUE_STALL_MINUTES.read()
     for r in db.query(
-        """
+        f"""
         SELECT w.name, w.last_seen, o.n AS pending, o.kinds,
                EXTRACT(EPOCH FROM now() - o.at) / 60 AS oldest_minutes
         FROM worker_status w
@@ -126,6 +126,10 @@ def _stalled_workers() -> list[dict[str, Any]]:
                     AND (b.next_allowed_at > now() OR b.pulls_open_at > now()))
               AND NOT (COALESCE(t.payload->'refused_by', '[]'::jsonb)
                        ? COALESCE(w.egress_group, w.name))
+              -- Nor a task its image has no handler for, or whose payload
+              -- version it does not read (api.health.queue reports one no
+              -- live worker reads).
+              AND {fleet.reads_payload("w", "t")}
         ) o
         WHERE w.current_task_id IS NULL
           AND w.last_seen > now() - %(fresh)s::interval

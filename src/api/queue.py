@@ -18,6 +18,7 @@ from api.config_keys.fetching import (
     INGEST_GIVE_UP_AFTER_FAILURES,
     INGEST_RETRY_MAX_HOURS,
 )
+from core import payload_versions
 
 # The retry budget, which is not the claim count. Every claim increments
 # attempts, because (worker, attempts) is the generation stamp a claim's
@@ -40,19 +41,29 @@ def insert(kind: str, payload: dict[str, Any], dedupe_key: str | None = None) ->
     path checks for a conflicting task under a lock and inserts in the same
     transaction, and publishes once it commits. `enqueue` is the rest.
 
+    Every task row is written here, so every one is stamped with the payload
+    version its kind's writers produce (core.payload_versions), which is what
+    lets a claim leave a payload to an image that reads its shape.
+
     parent_id is mirrored out of the payload into its own column: it is the
     only payload field that gets queried, and no index can serve
     payload->>'parent_id'. It stays in the payload too so a chunk handler
     reading its own payload is unchanged."""
     row = db.query_one(
         task_history.recorded(
-            "INSERT INTO tasks (kind, payload, dedupe_key, parent_id) "
-            "VALUES (%s, %s, %s, %s) ON CONFLICT (dedupe_key) DO NOTHING "
+            "INSERT INTO tasks (kind, payload, dedupe_key, parent_id, payload_version) "
+            "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (dedupe_key) DO NOTHING "
             "RETURNING id, worker, attempts, dedupe_key, parent_id",
             "enqueued",
             detail=("dedupe_key", "parent_id"),
         ),
-        (kind, db.jsonb(payload), dedupe_key, payload.get("parent_id")),
+        (
+            kind,
+            db.jsonb(payload),
+            dedupe_key,
+            payload.get("parent_id"),
+            payload_versions.current(kind),
+        ),
     )
     return row["id"] if row else None
 

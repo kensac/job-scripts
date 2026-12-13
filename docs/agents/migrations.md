@@ -144,6 +144,56 @@ the next. `7ca95d34ef5f` is the worked example.
 the constraint and skips the scan. Validate in an `autocommit_block()`, then
 set NOT NULL and drop the CHECK in a short transaction.
 
+## A task payload that changes shape
+
+A roll goes host by host, so two images share the queue for a while, and a
+task enqueued by one is claimed by whichever worker is free. Each task row
+carries `payload_version`, stamped by `api.queue.insert` (the one writer of
+task rows) from the kind's declaration in `core.payload_versions`, and a
+worker claims only a kind it has a handler for at a version that handler
+reads. A task neither image can read waits; nothing reads a payload written
+for another shape.
+
+**Bump a kind's version when its payload changes meaning.** A key a reader
+now requires, a key renamed or removed, a key whose value now means
+something else (another unit, an id of another table, a list that was a
+scalar). A new optional key that the old handler ignores and the new
+handler does without is not a bump. When unsure, bump: a bump costs a wait
+during the roll, a missed one costs a misread.
+
+**A bump is two releases.**
+
+1. Add the kind to `DECLARED` with `current` one higher and `oldest_read`
+   unchanged, in the release whose writers produce the new shape and whose
+   handler reads both. The handler tells the shapes apart by the version,
+   not by guessing from the keys: the claim returns it as
+   `payload_version` beside the payload, and today's handlers are handed the
+   payload alone, so the first kind that reads two versions passes it on in
+   `api.worker_lifecycle.execution.run_held`. A handler never rewrites a
+   task's payload into another version's shape, because the task may be requeued and claimed by the
+   other image. During the roll an old worker leaves new-version tasks to
+   rolled hosts and a rolled worker reads both, so nothing is misread; the
+   new tasks wait only until a host that reads them is up.
+2. Raise `oldest_read` in a later release, once every host runs the first,
+   and no task of the old version is pending, running, waiting or parked:
+   `SELECT status, count(*) FROM tasks WHERE kind = '<kind>' AND
+   payload_version < <current> AND status NOT IN ('done', 'failed',
+   'cancelled') GROUP BY 1`. Say the count and when you took it in the PR.
+   Remove the old shape's reader in the same release.
+
+**A rollback past a bump strands the new version.** The older image reads
+only what it knew, so the tasks wait instead of failing. Roll forward, or
+cancel them. `task_unreadable` (api.health.queue) reports, per kind, tasks
+pending past `queue_stall_minutes` that no live worker's image reads;
+`queue_stalled` counts only what a worker could claim, so it says nothing
+of them. Each worker reports the versions it reads on its heartbeat
+(`worker_status.payload_reads`, trusted only while
+`payload_reads_release` is its `release`); an image older than that report
+claimed every version of what it ran.
+
+A payload change that needs data moved first (an old reader would find the
+data gone, not just a key) also needs the data step below.
+
 ## Long-running work
 
 **Resume storage is versioned.** Current resumes and archived revisions point to

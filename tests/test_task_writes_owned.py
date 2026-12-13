@@ -3,7 +3,7 @@
 The worker claims, requeues and reaps (api/worker.py, api/worker_lifecycle/claims.py,
 api/worker_lifecycle/execution.py). The runtime writes progress, parks, finishes and
 records batches, all behind the claim
-(tasks/runtime/). api/queue.py inserts a task, merges payload keys and cancels.
+(tasks/runtime/). api/queue.py inserts every task, merges payload keys and cancels.
 A handler that restates one of these writes drifts from it: the filter batch
 runner's own heartbeat had no claim guard and vouched for the run that replaced
 it (#844). Every one of them that moves a task records the step
