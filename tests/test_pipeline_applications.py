@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from api import db
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
@@ -225,11 +227,13 @@ def test_a_detach_is_undone_by_reattaching(client, user_headers):
     )
 
 
-def test_a_tracker_application_cannot_be_dismissed(client, user_headers):
-    """It exists because the user entered it. Mail evidence did not create it,
+@pytest.mark.parametrize("provenance", ["tracker", "apply", "manual"])
+def test_only_a_mail_derived_application_can_be_dismissed(client, user_headers, provenance):
+    """Each of these exists because the person entered it: on the board, by
+    submitting a form, or by assigning mail. Mail evidence did not create it,
     so no mail correction may remove it."""
     uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
-    app_id = insert_application(uid, company="Acme", title="Engineer", prov="tracker")
+    app_id = insert_application(uid, company="Acme", title="Engineer", prov=provenance)
     resp = client.post(f"/v1/user/pipeline/{app_id}/dismiss", headers=user_headers, json={})
     assert resp.status_code == 409
     assert (

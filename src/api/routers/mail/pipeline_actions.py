@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from api import db
+from api import applications, db
 from api.auth import require_user
 from api.identity import AuthedUser
 from api.mail import match as mail_match
@@ -30,17 +28,6 @@ class MatchMoved(BaseModel):
     message_id: int
 
 
-def owned_pipeline_application(application_id: int, user_id: int) -> dict[str, Any]:
-    app = db.query_one(
-        "SELECT id, source_provenance, dismissed_at FROM applications "
-        "WHERE id = %s AND user_id = %s",
-        (application_id, user_id),
-    )
-    if app is None:
-        raise refuse(404, "NOT_FOUND", "application not found")
-    return app
-
-
 @router.post("/user/pipeline/{application_id}/matches/{match_id}/detach")
 def detach_match(
     application_id: int,
@@ -61,7 +48,7 @@ def detach_match(
     them set `actor_user_id`, which is why 37 `manual` rows in production carry
     no actor and why "a person decided this" was unanswerable by query.
     """
-    owned_pipeline_application(application_id, user.id)
+    applications.owned(application_id, user.id)
     match = db.query_one(
         "SELECT id, message_id FROM application_matches WHERE id = %s AND application_id = %s",
         (match_id, application_id),
@@ -82,7 +69,7 @@ def reattach_match(
     user: AuthedUser = Depends(require_user),
 ) -> MatchMoved:
     """Undo a detach, by the same append."""
-    owned_pipeline_application(application_id, user.id)
+    applications.owned(application_id, user.id)
     # Bound to the application, exactly as detach is. Owning the application
     # says nothing about owning the MATCH: without this the match_id was taken
     # from the request and trusted, so any match in the table - including
@@ -119,18 +106,7 @@ def dismiss_application(
     Accepting the call would imply the mail pipeline owns something it does
     not.
     """
-    app = owned_pipeline_application(application_id, user.id)
-    if app["source_provenance"] != "email":
-        raise refuse(
-            409,
-            "TRACKER_APPLICATION",
-            "only a mail-derived application can be dismissed; this one came from the tracker",
-        )
-    db.execute(
-        "UPDATE applications SET dismissed_at = now(), dismissed_reason = %s, updated_at = now() "
-        "WHERE id = %s",
-        (body.note, application_id),
-    )
+    applications.dismiss(user.id, application_id, body.note)
     return Ok()
 
 
@@ -138,10 +114,5 @@ def dismiss_application(
 def restore_application(
     application_id: int, body: Correction, user: AuthedUser = Depends(require_user)
 ) -> Ok:
-    owned_pipeline_application(application_id, user.id)
-    db.execute(
-        "UPDATE applications SET dismissed_at = NULL, dismissed_reason = NULL, "
-        "updated_at = now() WHERE id = %s",
-        (application_id,),
-    )
+    applications.restore(user.id, application_id)
     return Ok()
