@@ -10,7 +10,8 @@ import requests
 
 from core.fetching import client
 from core.fetching.ats import resolvers
-from core.fetching.ats.common import Status, goldman_text
+from core.fetching.ats.common import Status
+from core.fetching.ats.goldman import goldman_text
 from core.fetching.ats.mail_domains import is_ats_email_domain
 from core.mail.prefilter import looks_job_related
 from tests.fetching.ats.responses import AtsResponse
