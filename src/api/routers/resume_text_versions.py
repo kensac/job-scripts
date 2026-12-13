@@ -12,7 +12,7 @@ from api import db
 from api.auth import require_user
 from api.identity import AuthedUser
 from api.problem import refuse
-from api.resumes.revisions import archive_resume, lock_owner
+from api.resumes import revisions, text_versions
 
 router = APIRouter()
 TEXT_PART_BYTES = 131_072
@@ -122,12 +122,7 @@ def start_text_version(
 
 @router.post("/user/resume-text-versions", status_code=201)
 def start_new_text_version(user: AuthedUser = Depends(require_user)) -> TextVersionStart:
-    version_id = uuid.uuid4()
-    db.execute(
-        "INSERT INTO resume_text_versions (id, user_id) VALUES (%s, %s)",
-        (version_id, user.id),
-    )
-    return TextVersionStart(id=version_id)
+    return TextVersionStart(id=text_versions.start_version(user.id))
 
 
 @router.put("/user/resumes/{resume_id}/text-versions/{version_id}/parts/{index}")
@@ -155,12 +150,8 @@ async def put_new_text_part(
 async def _write_part(
     version_id: uuid.UUID, index: int, request: Request, user: AuthedUser
 ) -> TextPart:
-    """Store one UTF-8 text part of a version, under the version's row lock.
-
-    A part already stored with the same text is a retry and succeeds, even
-    once the version is complete; different text at a stored index is
-    refused, and a new part is refused once the version is complete.
-    """
+    """Read one UTF-8 text part of a version and store it
+    (`api.resumes.text_versions.store_part`)."""
     if index < 0:
         raise refuse(400, "PART_ORDER", "part number must be nonnegative")
     data = bytearray()
@@ -174,49 +165,8 @@ async def _write_part(
         raise refuse(400, "INVALID_TEXT", "text must be UTF-8") from exc
     if not text:
         raise refuse(400, "EMPTY_PART", "a text part needs characters")
-    with db.transaction():
-        version = db.query_one(
-            "SELECT ready FROM resume_text_versions WHERE id = %s AND user_id = %s FOR UPDATE",
-            (version_id, user.id),
-        )
-        if version is None:
-            raise refuse(404, "NOT_FOUND", "unknown text version")
-        old = db.query_one(
-            "SELECT text FROM resume_text_parts WHERE version_id = %s AND part_index = %s",
-            (version_id, index),
-        )
-        if old is not None:
-            if old["text"] != text:
-                raise refuse(409, "PART_CHANGED", "this part already has different text")
-            return TextPart(text=text)
-        if version["ready"]:
-            raise refuse(409, "VERSION_COMPLETE", "this text version is complete")
-        db.execute(
-            "INSERT INTO resume_text_parts (version_id, part_index, text) VALUES (%s, %s, %s)",
-            (version_id, index, text),
-        )
+    text_versions.store_part(version_id, user.id, index, text)
     return TextPart(text=text)
-
-
-def _complete_parts(version_id: uuid.UUID, part_count: int, chars: int) -> None:
-    parts = db.query_one(
-        "SELECT count(*) AS n, min(part_index) AS first, max(part_index) AS last, "
-        "coalesce(sum(length(text)), 0) AS chars FROM resume_text_parts "
-        "WHERE version_id = %s",
-        (version_id,),
-    )
-    if (
-        parts is None
-        or parts["n"] != part_count
-        or parts["first"] != 0
-        or parts["last"] != part_count - 1
-        or parts["chars"] != chars
-    ):
-        raise refuse(409, "TEXT_INCOMPLETE", "send every text part before saving")
-    db.execute(
-        "UPDATE resume_text_versions SET ready = TRUE, chars = %s, part_count = %s WHERE id = %s",
-        (chars, part_count, version_id),
-    )
 
 
 @router.post("/user/resume-text-versions/{version_id}/complete")
@@ -225,40 +175,10 @@ def complete_new_text_version(
     body: NewTextComplete,
     user: AuthedUser = Depends(require_user),
 ) -> CompletedResume:
-    with db.transaction():
-        lock_owner(user.id)
-        version = db.query_one(
-            "SELECT ready FROM resume_text_versions WHERE id = %s AND user_id = %s FOR UPDATE",
-            (version_id, user.id),
-        )
-        if version is None:
-            raise refuse(404, "NOT_FOUND", "unknown text version")
-        if version["ready"]:
-            current = db.query_one(
-                "SELECT id FROM user_resumes WHERE user_id = %s AND text_version_id = %s",
-                (user.id, version_id),
-            )
-            if current is None:
-                raise refuse(409, "VERSION_COMPLETE", "this text version was already saved")
-            return CompletedResume(resume_id=current["id"])
-        _complete_parts(version_id, body.part_count, body.chars)
-        old = db.query_one(
-            "SELECT id FROM user_resumes WHERE user_id = %s AND name = %s",
-            (user.id, body.name.strip()),
-        )
-        if old is not None:
-            archive_resume(old["id"], user.id)
-        saved = db.query_one(
-            """INSERT INTO user_resumes (user_id, name, text_version_id)
-               VALUES (%s, %s, %s)
-               ON CONFLICT (user_id, name) DO UPDATE SET
-                   text_version_id = EXCLUDED.text_version_id,
-                   filename = NULL, pdf_upload_id = NULL, updated_at = now()
-               RETURNING id""",
-            (user.id, body.name.strip(), version_id),
-        )
-        assert saved is not None
-        return CompletedResume(resume_id=saved["id"])
+    resume_id = revisions.save_sent_text(
+        user.id, body.name.strip(), version_id, body.part_count, body.chars
+    )
+    return CompletedResume(resume_id=resume_id)
 
 
 @router.post("/user/resumes/{resume_id}/text-versions/{version_id}/complete")
@@ -268,36 +188,12 @@ def complete_text_version(
     body: TextVersionComplete,
     user: AuthedUser = Depends(require_user),
 ) -> TextVersionInfo:
-    with db.transaction():
-        lock_owner(user.id)
-        row = _resume(resume_id, user.id)
-        version = db.query_one(
-            "SELECT ready, chars, part_count FROM resume_text_versions "
-            "WHERE id = %s AND user_id = %s FOR UPDATE",
-            (version_id, user.id),
-        )
-        if version is None:
-            raise refuse(404, "NOT_FOUND", "unknown text version")
-        if version["ready"] and row["text_version_id"] == version_id:
-            return TextVersionInfo(
-                version_id=version_id,
-                chars=version["chars"],
-                part_count=version["part_count"],
-                updated_at=row["updated_at"],
-            )
-        if version["ready"] or row["updated_at"] != body.base_updated_at:
-            raise refuse(409, "RESUME_CHANGED", "reload the resume before saving")
-        _complete_parts(version_id, body.part_count, body.chars)
-        archive_resume(resume_id, user.id)
-        updated = db.query_one(
-            "UPDATE user_resumes SET text_version_id = %s, updated_at = now() "
-            "WHERE id = %s RETURNING updated_at",
-            (version_id, resume_id),
-        )
-        assert updated is not None
-        return TextVersionInfo(
-            version_id=version_id,
-            chars=body.chars,
-            part_count=body.part_count,
-            updated_at=updated["updated_at"],
-        )
+    saved = revisions.replace_text(
+        resume_id, user.id, version_id, body.part_count, body.chars, body.base_updated_at
+    )
+    return TextVersionInfo(
+        version_id=version_id,
+        chars=saved.chars,
+        part_count=saved.part_count,
+        updated_at=saved.updated_at,
+    )
