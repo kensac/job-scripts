@@ -9,8 +9,9 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field, StringConstraints
 
-from api import db, identity, model_calls, scoping, sorting, user_settings
+from api import db, model_calls, scoping, sorting, user_settings
 from api.accounts import deletion, oidc, reset_password, sessions
+from api.accounts import users as accounts_users
 from api.board import populations
 from api.budget import entitlements
 from api.config_keys.access import GROUPS_FOLLOW_IDENTITY_PROVIDER
@@ -419,21 +420,12 @@ def put_user_groups(
     admin groups at sign-in is the identity provider's decision and is not
     checked here."""
     groups = sorted(set(body.groups))
-    admin = sorted(identity.ADMIN_GROUPS)
-    with db.transaction():
-        # Serialise these edits so two administrators demoting each other at
-        # once cannot both pass the check below.
-        db.execute("SELECT pg_advisory_xact_lock(%s)", (identity.MEMBERSHIP_LOCK,))
-        before = db.query_one("SELECT groups FROM users WHERE id = %s FOR UPDATE", (user_id,))
-        if before is None:
-            raise refuse(404, "NOT_FOUND", "unknown user")
-        db.execute("UPDATE users SET groups = %s WHERE id = %s", (groups, user_id))
-        remaining = db.query_one(
-            "SELECT EXISTS (SELECT 1 FROM users WHERE groups && %s AND deleting_at IS NULL) AS any",
-            (admin,),
-        )
-        if identity.is_admin(before["groups"] or []) and not (remaining and remaining["any"]):
-            raise refuse(409, "LAST_ADMIN", "the instance must keep an administrator")
+    try:
+        accounts_users.set_groups(user_id, groups)
+    except accounts_users.UnknownUser:
+        raise refuse(404, "NOT_FOUND", "unknown user") from None
+    except accounts_users.LastAdmin:
+        raise refuse(409, "LAST_ADMIN", "the instance must keep an administrator") from None
     return StoredGroups(groups=groups, overwritten_by=_overwritten_by(user_id))
 
 
