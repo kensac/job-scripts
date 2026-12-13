@@ -1,33 +1,33 @@
 {
   "batches": [
     {
-      "base": "5d7fdfe5966ff7fafde3b4f48322403ae2962e9a",
-      "branch": "merge-queue/batch-377",
+      "base": "728fe414c32aa03de540a59bc16873aae94a3082",
+      "branch": "merge-queue/batch-378",
       "commits": {
-        "2432": "728fe414c32aa03de540a59bc16873aae94a3082"
+        "2431": "f618befd401d8103212289ae59b00449ec412c0a"
       },
-      "created_at": "2026-12-13T18:44:39+00:00",
-      "head": "728fe414c32aa03de540a59bc16873aae94a3082",
-      "id": 377,
+      "created_at": "2026-12-13T18:47:48+00:00",
+      "head": "f618befd401d8103212289ae59b00449ec412c0a",
+      "id": 378,
       "prs": [
-        2432
+        2431
       ],
       "why": "the only ready entry"
     }
   ],
-  "dashboard_digest": "be6bde3c61f4c823",
-  "dashboard_times_digest": "df3eaedcc95fee11",
-  "dashboard_written_at": "2026-12-13T18:44:39+00:00",
+  "dashboard_digest": "f15042768b1128ff",
+  "dashboard_times_digest": "639092eeabd8b019",
+  "dashboard_written_at": "2026-12-13T18:47:48+00:00",
   "entries": {
-    "2432": {
+    "2431": {
       "batch_limit": null,
-      "comment_id": 7678091233,
-      "enqueued_at": "2026-12-13T18:44:39+00:00",
-      "head": "312ec895dd874d28ac4230f704158f7251b5508d",
+      "comment_id": 7678141119,
+      "enqueued_at": "2026-12-13T18:47:48+00:00",
+      "head": "07d520e1d38a7f3a99b30b629ac80502477e6879",
       "own_checks_superseded": true,
-      "pr": 2432,
+      "pr": 2431,
       "priority": 0,
-      "status_digest": "bfd55cd8c699ec10"
+      "status_digest": "e0e00b4057da4205"
     }
   },
   "history": [
@@ -1162,6 +1162,17 @@
       "queued_at": "2026-12-13T18:39:58+00:00",
       "tested_since": "2026-12-13T18:39:58+00:00",
       "title": "Record every step a task takes in task_events"
+    },
+    {
+      "at": "2026-12-13T18:47:48+00:00",
+      "author": "renovate-hetzner",
+      "batch": 377,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2432,
+      "queued_at": "2026-12-13T18:44:39+00:00",
+      "tested_since": "2026-12-13T18:44:39+00:00",
+      "title": "Update non-major dependencies"
     }
   ],
   "landed": [
@@ -1504,8 +1515,12 @@
     {
       "head": "6016b06fd2d665730fb407dbb86ed35c0d4d1295",
       "pr": 2428
+    },
+    {
+      "head": "312ec895dd874d28ac4230f704158f7251b5508d",
+      "pr": 2432
     }
   ],
-  "next_batch": 378,
+  "next_batch": 379,
   "version": 1
 }
