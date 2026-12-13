@@ -26,7 +26,11 @@ The events, with what `detail` carries:
   landed and it is pending again.
 - `waiting`: a parent handed its work to its chunks.
 - `requeued`: `error`, a transient failure put it back.
-- `released`: its worker stopped (a deploy) and gave it back unspent.
+- `draining`: its worker is stopping and lets it run on to `until`;
+  `likely` when the kind's recent runs say whether it ends by then
+  (api.worker_lifecycle.drain).
+- `released`: its worker stopped (a deploy) and gave it back unspent;
+  `reason` is `window_closed`, `would_not_finish` or `second_signal`.
 - `reaped`: its heartbeat lapsed and the reaper put it back; `worker` is the
   worker it was taken from.
 - `recovered`: payload recovery put a failed task back.
@@ -56,6 +60,7 @@ type TaskEventKind = Literal[
     "resumed",
     "waiting",
     "requeued",
+    "draining",
     "released",
     "reaped",
     "recovered",

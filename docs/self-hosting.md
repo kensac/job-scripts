@@ -388,6 +388,7 @@ facts about its host.
 | `JOBTRACKER_WORKER_EXCLUDE_KINDS` | Claim every task kind except these. For a host that cannot do some work, such as a small machine that should not start a browser. |
 | `JOBTRACKER_TASK_SLOTS` | How many tasks the worker may run at once, at most. A fact about the host's memory. In fleet mode a `worker_task_slots` entry for the worker can lower it, or set it when this is unset; with neither the worker runs one task at a time. |
 | `JOBTRACKER_INGEST_SCHEDULER` | `0` stops this worker from scheduling. Every worker schedules by default and duplicates are impossible, so this is only for a host you want to keep out of it. |
+| `JOBTRACKER_DRAIN_SECONDS` | How long a stopping worker lets the tasks it holds finish, in seconds; what is still running then goes back to the queue. Set the container's stop timeout (`stop_grace_period`) 30 seconds longer, or the worker is killed before it gives anything back. This compose file sets 300 and 330s. |
 
 **Kind lists.** Both lists can be set; the allowlist narrows and the
 denylist then removes. Prefer the denylist for a host limited by hardware: a

@@ -188,6 +188,7 @@ ignore_imports = [
     "api.worker -> tasks.registry",
     "api.worker -> tasks.runtime",
     "api.worker_lifecycle.claims -> tasks.registry",
+    "api.worker_lifecycle.drain -> tasks.runtime",
     "api.worker_lifecycle.execution -> tasks.registry",
     "api.worker_lifecycle.execution -> tasks.runtime",
     "api.worker_lifecycle.scheduling -> tasks.registry",
