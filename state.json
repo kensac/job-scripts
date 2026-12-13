@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "c6a6512565f32d4c86ee2670ff8ef5c3be79dc4d",
-      "branch": "merge-queue/batch-403",
-      "commits": {
-        "2485": "bc52d515a5fdd87692d34c51fd06b4d5576ea7d0"
-      },
-      "created_at": "2026-12-13T20:37:49+00:00",
-      "head": "bc52d515a5fdd87692d34c51fd06b4d5576ea7d0",
-      "id": 403,
-      "prs": [
-        2485
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "28f1996f90f815a5",
-  "dashboard_times_digest": "0305743f75485e3e",
-  "dashboard_written_at": "2026-12-13T20:37:49+00:00",
-  "entries": {
-    "2485": {
-      "batch_limit": null,
-      "comment_id": 7679932066,
-      "enqueued_at": "2026-12-13T20:37:49+00:00",
-      "head": "d92d62adcf6ecf0f016f2cf1b56c9892148a9319",
-      "own_checks_superseded": true,
-      "pr": 2485,
-      "priority": 0,
-      "status_digest": "fef580e40808a6a7"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "3acfa53b9a8a48a9",
+  "dashboard_times_digest": "a7f49b5d08537c74",
+  "dashboard_written_at": "2026-12-13T20:40:10+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1715,13 +1689,20 @@
       "queued_at": "2026-12-13T20:33:24+00:00",
       "tested_since": "2026-12-13T20:33:24+00:00",
       "title": "Mark latest checks dirty only through their owner"
+    },
+    {
+      "at": "2026-12-13T20:40:10+00:00",
+      "author": "kensac",
+      "batch": 403,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2485,
+      "queued_at": "2026-12-13T20:37:49+00:00",
+      "tested_since": "2026-12-13T20:37:49+00:00",
+      "title": "Name the modules B2 moved where docstrings still named core.store"
     }
   ],
   "landed": [
-    {
-      "head": "59a3e1d1fbef9c84dcd89b8c0e62b923b2e43c07",
-      "pr": 2285
-    },
     {
       "head": "527c94d6ce5c990fa4b3c314f5de1b0f1b0bc74e",
       "pr": 2289
@@ -2117,6 +2098,10 @@
     {
       "head": "e32ded7c9aa663d9381c53547c38f719747bbf63",
       "pr": 2482
+    },
+    {
+      "head": "d92d62adcf6ecf0f016f2cf1b56c9892148a9319",
+      "pr": 2485
     }
   ],
   "next_batch": 404,
