@@ -1,45 +1,33 @@
 {
   "batches": [
     {
-      "base": "cd50688c5581b0cd6e86b1030ef951f28c7e374a",
-      "branch": "merge-queue/batch-396",
+      "base": "945888e4480d8dc6a91d159b48f5343d9bcc1d03",
+      "branch": "merge-queue/batch-397",
       "commits": {
-        "2456": "945888e4480d8dc6a91d159b48f5343d9bcc1d03",
-        "2473": "0c04adbc29a8508c1972d10e4a0501d0ab8be81d"
+        "2472": "4b0541b71f0536fbc5bf34a92a1cf82cced044ff"
       },
-      "created_at": "2026-12-13T20:15:55+00:00",
-      "head": "945888e4480d8dc6a91d159b48f5343d9bcc1d03",
-      "id": 396,
+      "created_at": "2026-12-13T20:20:09+00:00",
+      "head": "4b0541b71f0536fbc5bf34a92a1cf82cced044ff",
+      "id": 397,
       "prs": [
-        2473,
-        2456
+        2472
       ],
       "why": "all 3 ready entries"
     }
   ],
-  "dashboard_digest": "b9650a561f63083c",
-  "dashboard_times_digest": "9128d1ebe644d699",
-  "dashboard_written_at": "2026-12-13T20:15:55+00:00",
+  "dashboard_digest": "acbc122de0b9dd86",
+  "dashboard_times_digest": "c34a989dc986704f",
+  "dashboard_written_at": "2026-12-13T20:20:09+00:00",
   "entries": {
-    "2456": {
+    "2472": {
       "batch_limit": null,
-      "comment_id": 7678544990,
-      "enqueued_at": "2026-12-13T20:15:55+00:00",
-      "head": "a5b6587d024bd85e53e27c4a1f5ea853800aa2cc",
+      "comment_id": 7679320139,
+      "enqueued_at": "2026-12-13T20:20:09+00:00",
+      "head": "07885792ba37d751fec9a0392cfe43c3e5540b90",
       "own_checks_superseded": true,
-      "pr": 2456,
+      "pr": 2472,
       "priority": 0,
-      "status_digest": "d170f0e114228de4"
-    },
-    "2473": {
-      "batch_limit": null,
-      "comment_id": 7679398560,
-      "enqueued_at": "2026-12-13T20:03:23+00:00",
-      "head": "27ab3c5578e58da8c13f4bd115aec1466e307c21",
-      "own_checks_superseded": true,
-      "pr": 2473,
-      "priority": 0,
-      "status_digest": "d170f0e114228de4"
+      "status_digest": "26439cec8885567a"
     }
   },
   "history": [
@@ -1625,17 +1613,49 @@
       "queued_at": "2026-12-13T20:15:55+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Close api.resumes to everything but its text and attachment modules"
+    },
+    {
+      "at": "2026-12-13T20:20:09+00:00",
+      "author": "kensac",
+      "batch": 396,
+      "batch_size": 2,
+      "kind": "landed",
+      "pr": 2473,
+      "queued_at": "2026-12-13T20:03:23+00:00",
+      "tested_since": "2026-12-13T20:15:55+00:00",
+      "title": "Close core.catalog, core.mail and api.resumes to everything but their public modules"
+    },
+    {
+      "at": "2026-12-13T20:20:09+00:00",
+      "author": "kensac",
+      "batch": 396,
+      "batch_size": 2,
+      "kind": "landed",
+      "pr": 2456,
+      "queued_at": "2026-12-13T20:15:55+00:00",
+      "tested_since": "2026-12-13T20:15:55+00:00",
+      "title": "One owner each for the small tables: config, model prices, group budgets, task model overrides, reports, health alerts"
+    },
+    {
+      "at": "2026-12-13T20:20:09+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2449,
+      "queued_at": "2026-12-13T20:20:09+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Give saved filters one owner: api.filters"
+    },
+    {
+      "at": "2026-12-13T20:20:09+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2458,
+      "queued_at": "2026-12-13T20:20:09+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Gather the source catalog into api.sources, the one writer of its tables"
     }
   ],
   "landed": [
-    {
-      "head": "d5b133ca2c0a8a4327887bf568b1b5729a18bda9",
-      "pr": 2274
-    },
-    {
-      "head": "e8abeace35130e2d5b78c1fd0183b1c5520e6230",
-      "pr": 2273
-    },
     {
       "head": "70d84525ab21ed53d634ee35e579cb898585b87b",
       "pr": 2277
@@ -2027,8 +2047,16 @@
     {
       "head": "db21a15fa90deee388a3ac058280513b3943001e",
       "pr": 2460
+    },
+    {
+      "head": "27ab3c5578e58da8c13f4bd115aec1466e307c21",
+      "pr": 2473
+    },
+    {
+      "head": "a5b6587d024bd85e53e27c4a1f5ea853800aa2cc",
+      "pr": 2456
     }
   ],
-  "next_batch": 397,
+  "next_batch": 398,
   "version": 1
 }
