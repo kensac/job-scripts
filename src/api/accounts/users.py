@@ -1,10 +1,16 @@
-"""Creating an account through /v1/auth, and the first-run administrator.
+"""The people on the instance: creating an account, the first-run
+administrator, the person a trusted proxy forwards, and their groups.
 
 The first account on an empty instance gets in whatever the signup setting
 says and is put in the admin group (`api.identity.GRANTED_ADMIN_GROUP`).
 Every creation takes one transaction-scoped advisory lock and decides
 "empty" under it, so of two first signups at the same moment exactly one
 sees no users and becomes the administrator.
+
+A proxied person's row is provisioned on their first request (api.auth
+decides whether they may have one); after that the instance owns their
+groups and an administrator edits them here, unless
+`groups_follow_identity_provider` is on.
 """
 
 from __future__ import annotations
@@ -15,8 +21,9 @@ import uuid
 from dataclasses import dataclass
 from typing import Literal
 
-from api import db, metrics
+from api import db, identity, metrics
 from api.accounts import invites, passwords
+from api.config_keys.access import GROUPS_FOLLOW_IDENTITY_PROVIDER
 from api.identity import GRANTED_ADMIN_GROUP
 
 logger = logging.getLogger(__name__)
@@ -38,6 +45,14 @@ class InviteInvalid(Exception):
     revoked, expired, unknown, or for another address."""
 
 
+class UnknownUser(LookupError):
+    pass
+
+
+class LastAdmin(Exception):
+    """The change would leave the instance with no administrator."""
+
+
 @dataclass(frozen=True)
 class NewIdentity:
     kind: Literal["password", "oidc"]
@@ -55,6 +70,15 @@ class Created:
     # The address is known to reach the person: the provider or an invite
     # mailed to it said so.
     email_verified: bool
+
+
+@dataclass(frozen=True)
+class Proxied:
+    id: int
+    sub: str
+    email: str
+    name: str
+    groups: list[str]
 
 
 def instance_is_empty() -> bool:
@@ -165,3 +189,80 @@ def seed_admin_from_env() -> None:
         # Another process seeded or someone signed up between the check and
         # the lock: the instance has its first account.
         return
+
+
+def provision_proxied(*, sub: str, email: str, name: str, groups: list[str]) -> Proxied:
+    """The person the trusted proxy forwards as `sub`, created on their first
+    request and refreshed on every one. The caller has already decided they
+    may have a row (api.auth).
+
+    The proxy identity is written with the row and kept on every request: a
+    conflicting insert writes nothing, and a row an older image created
+    without one gains it on the person's next request. `groups` are the new
+    row's; an existing row keeps its own unless the identity provider owns
+    them (groups_follow_identity_provider)."""
+    row = db.query_one(
+        """
+        WITH u AS (
+            INSERT INTO users (sub, email, name, groups)
+            VALUES (%(sub)s, %(email)s, %(name)s, %(groups)s)
+            ON CONFLICT (sub) DO UPDATE SET
+                email = COALESCE(NULLIF(EXCLUDED.email, ''), users.email),
+                name = COALESCE(NULLIF(EXCLUDED.name, ''), users.name),
+                groups = CASE WHEN %(sync)s THEN EXCLUDED.groups ELSE users.groups END,
+                last_seen_at = now()
+            RETURNING id, sub, email, name, groups, (xmax = 0) AS is_new
+        ), identity AS (
+            INSERT INTO user_identities (user_id, kind, issuer, subject)
+            SELECT id, 'proxy', '', sub FROM u
+            ON CONFLICT (kind, issuer, subject) DO NOTHING
+        )
+        SELECT * FROM u
+        """,
+        {
+            "sub": sub,
+            "email": email,
+            "name": name,
+            "groups": groups,
+            "sync": GROUPS_FOLLOW_IDENTITY_PROVIDER.read(),
+        },
+    )
+    assert row is not None
+    if row["is_new"]:
+        # Loud on purpose: a new user appearing is either a real signup or a
+        # bug in whatever forwarded the identity, and both are worth seeing.
+        metrics.USERS_PROVISIONED.inc()
+        logger.warning(
+            "provisioned new user id=%s email=%s groups=%s",
+            row["id"],
+            row["email"],
+            groups,
+        )
+    return Proxied(
+        id=row["id"],
+        sub=row["sub"],
+        email=row["email"] or "",
+        name=row["name"] or "",
+        groups=row["groups"] or [],
+    )
+
+
+def set_groups(user_id: int, groups: list[str]) -> None:
+    """Store `groups` for a person, as an administrator's edit. Raises
+    UnknownUser, or LastAdmin when the person is an administrator and no
+    other remains, and changes nothing. Under the membership lock
+    (api.identity.MEMBERSHIP_LOCK), so two administrators demoting each other
+    at once cannot both pass that check."""
+    admin = sorted(identity.ADMIN_GROUPS)
+    with db.transaction():
+        db.execute("SELECT pg_advisory_xact_lock(%s)", (identity.MEMBERSHIP_LOCK,))
+        before = db.query_one("SELECT groups FROM users WHERE id = %s FOR UPDATE", (user_id,))
+        if before is None:
+            raise UnknownUser(user_id)
+        db.execute("UPDATE users SET groups = %s WHERE id = %s", (groups, user_id))
+        remaining = db.query_one(
+            "SELECT EXISTS (SELECT 1 FROM users WHERE groups && %s AND deleting_at IS NULL) AS any",
+            (admin,),
+        )
+        if identity.is_admin(before["groups"] or []) and not (remaining and remaining["any"]):
+            raise LastAdmin
