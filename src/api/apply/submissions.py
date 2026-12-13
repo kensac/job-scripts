@@ -1,5 +1,6 @@
-"""Which fill a submit belongs to, and how a submitted fill's fields compare
-with what the person finally sent.
+"""Recording a submit: which fill it belongs to, how the fill's fields
+compare with what the person finally sent, the answers it keeps or reuses
+from the bank, and the application it records.
 
 A submit that arrives on an open fill with no fields belongs to the newest
 earlier open fill with fields on the same url, the one holding what was
@@ -15,11 +16,42 @@ submission once, on the fill that has the fields. The row itself stays.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import datetime
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from typing import Any
 
-from api import db
+from api import applications, db
+from api.apply import answer_bank
+from api.apply.rules import posting_specific
+from api.problem import refuse
 from api.resumes.attachment import attached_name
+from core.fetching import forms
+
+_LOCK_FILL = (
+    "SELECT id, job_id, url, fields, submitted_at, superseded_by FROM application_fills "
+    "WHERE id = %s AND user_id = %s FOR UPDATE"
+)
+
+
+@dataclass(frozen=True)
+class Final:
+    """What the person sent for one field, and whether to keep it in the bank."""
+
+    value: str | None
+    remember: bool
+
+
+@dataclass(frozen=True)
+class Submission:
+    """A recorded submit. `job_id` is the posting the fill names; `board_job_id`
+    the board row the submit moved, None when it moved none; `recorded` is
+    False when the fill had already been submitted and nothing was written."""
+
+    job_id: int | None
+    board_job_id: int | None
+    fields: list[dict[str, Any]]
+    recorded: bool
 
 
 def _filled_sibling(user_id: int, url: str, before_id: int) -> int | None:
@@ -90,3 +122,93 @@ def changed(entry: dict[str, Any], names: dict[int, str]) -> bool | None:
             return None
         return final != name
     return (final or "") != (entry.get("value") or "")
+
+
+def _record_fields(
+    user_id: int, filled: list[dict[str, Any]], finals: Mapping[str, Final]
+) -> list[dict[str, Any]]:
+    """Each filled field beside the value finally sent, keeping in the bank
+    what the person asked to remember and counting a bank answer sent
+    unchanged as used."""
+    names = resume_names(user_id, filled)
+    fields = []
+    for read in filled:
+        sent = finals.get(read["key"])
+        final = sent.value if sent else read.get("value")
+        entry = {**read, "final": final}
+        entry["changed"] = changed(entry, names)
+        fields.append(entry)
+        if (
+            sent
+            and sent.remember
+            and final
+            and entry["kind"] != "file"
+            and entry["label"]
+            and not posting_specific(entry["label"])
+        ):
+            answer_bank.remember(user_id, entry["label"], entry["kind"], final)
+        elif entry["rung"] == "bank" and not entry["changed"]:
+            answer_bank.record_use(user_id, entry["label"])
+    return fields
+
+
+def _record_application(
+    user_id: int,
+    fill: dict[str, Any],
+    submitted_at: datetime.datetime,
+    put_on_board: Callable[[int], bool],
+) -> int | None:
+    """Record the application on the board when the fill's posting can go
+    there, and otherwise from the form url (none when the url names no
+    employer). Returns the board row's posting, or None."""
+    job_id = fill["job_id"]
+    if job_id is not None and not put_on_board(job_id):
+        job_id = None
+    if job_id is not None:
+        application_id = applications.from_board(user_id, job_id, None, set_date=False)
+    else:
+        application_id = applications.from_form(user_id, forms.board_of(fill["url"]), submitted_at)
+    if application_id is not None:
+        db.execute(
+            "UPDATE application_fills SET application_id = %s WHERE id = %s",
+            (application_id, fill["id"]),
+        )
+    return job_id
+
+
+def submit(
+    user_id: int,
+    fill_id: int,
+    finals: Mapping[str, Final],
+    *,
+    put_on_board: Callable[[int], bool],
+) -> Submission:
+    """Record that the person submitted fill `fill_id`, in one transaction:
+    every field's final value beside what was filled, the bank, the
+    submission time and the application. A 404 when the fill is not theirs.
+
+    `put_on_board(job_id)` marks the posting submitted on the person's board,
+    without publishing, inside this transaction; it returns False when the
+    posting is not one they may touch, and the application is then recorded
+    from the form url. The caller publishes the board row after."""
+    with db.transaction():
+        fill = db.query_one(_LOCK_FILL, (fill_id, user_id))
+        if not fill:
+            raise refuse(404, "NOT_FOUND", "unknown fill")
+        # An empty fill left by a form the extension lost track of submits
+        # onto the earlier fill that holds the fields.
+        fill_id = target(user_id, fill)
+        if fill_id != fill["id"]:
+            fill = db.query_one(_LOCK_FILL, (fill_id, user_id))
+            assert fill is not None
+        if fill["submitted_at"] is not None:
+            return Submission(fill["job_id"], None, fill["fields"], recorded=False)
+        fields = _record_fields(user_id, fill["fields"], finals)
+        submitted = db.query_one(
+            "UPDATE application_fills SET fields = %s, submitted_at = now() WHERE id = %s "
+            "RETURNING submitted_at",
+            (db.jsonb(fields), fill_id),
+        )
+        assert submitted is not None
+        board_job_id = _record_application(user_id, fill, submitted["submitted_at"], put_on_board)
+    return Submission(fill["job_id"], board_job_id, fields, recorded=True)

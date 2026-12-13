@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import base64
-import json
 import uuid
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from api import db
+from api.apply import report_storage
 from api.apply.report_storage import REPORT_CHUNK_BYTES
 from api.auth import require_user
 from api.identity import AuthedUser
@@ -42,69 +41,12 @@ class ReportChunk(BaseModel):
     data: str
 
 
-def store_single_request_report(user: AuthedUser, url: str, note: str, page: dict) -> ReportCreated:
-    """Write an older extension's one-request report in the chunk format."""
-    data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    chunks = [data[i : i + REPORT_CHUNK_BYTES] for i in range(0, len(data), REPORT_CHUNK_BYTES)]
-    upload_id = uuid.uuid4()
-    host = urlsplit(url).netloc
-    with db.transaction():
-        report = db.query_one_as(
-            ReportCreated,
-            "INSERT INTO application_reports (user_id, url, host, note) "
-            "VALUES (%s, %s, %s, %s) RETURNING id, created_at",
-            (user.id, url, host, note),
-        )
-        assert report is not None
-        title = page.get("title")
-        fields = page.get("fields")
-        db.execute(
-            "INSERT INTO application_report_uploads "
-            "(id, user_id, url, host, note, title, field_count, chunk_count, report_id) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                upload_id,
-                user.id,
-                url,
-                host,
-                note,
-                str(title)[:2000] if title is not None else None,
-                len(fields) if isinstance(fields, list) else 0,
-                len(chunks),
-                report.id,
-            ),
-        )
-        db.executemany(
-            "INSERT INTO application_report_chunks (upload_id, chunk_index, body) VALUES (%s, %s, %s)",
-            [(upload_id, index, chunk) for index, chunk in enumerate(chunks)],
-        )
-    record_apply_event("apply_page_reported", user, host=host, has_note=bool(note.strip()))
-    return report
-
-
-def _owned_upload(upload_id: uuid.UUID, user_id: int, *, lock: bool = False) -> dict:
-    row = db.query_one(
-        "SELECT id, url, host, note, title, field_count, chunk_count, report_id "
-        "FROM application_report_uploads "
-        "WHERE id = %s AND user_id = %s" + (" FOR UPDATE" if lock else ""),
-        (upload_id, user_id),
-    )
-    if row is None:
-        raise refuse(404, "NOT_FOUND", "unknown report upload")
-    return row
-
-
-def _receipt(upload_id: uuid.UUID, user_id: int) -> ReportUploadReceipt:
-    row = _owned_upload(upload_id, user_id)
-    count = db.query_one(
-        "SELECT count(*) AS count FROM application_report_chunks WHERE upload_id = %s",
-        (upload_id,),
-    )
+def _receipt(upload_id: uuid.UUID, receipt: report_storage.Receipt) -> ReportUploadReceipt:
     return ReportUploadReceipt(
         id=upload_id,
-        chunk_count=row["chunk_count"],
-        received_chunks=count["count"] if count else 0,
-        report_id=row["report_id"],
+        chunk_count=receipt.chunk_count,
+        received_chunks=receipt.received_chunks,
+        report_id=receipt.report_id,
     )
 
 
@@ -112,45 +54,23 @@ def _receipt(upload_id: uuid.UUID, user_id: int) -> ReportUploadReceipt:
 def start_report_upload(
     body: ReportUploadStart, user: AuthedUser = Depends(require_user)
 ) -> ReportUploadReceipt:
-    with db.transaction():
-        db.execute(
-            "INSERT INTO application_report_uploads "
-            "(id, user_id, url, host, note, title, field_count, chunk_count) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING",
-            (
-                body.id,
-                user.id,
-                body.url,
-                urlsplit(body.url).netloc,
-                body.note,
-                body.title,
-                body.field_count,
-                body.chunk_count,
-            ),
-        )
-        stored = _owned_upload(body.id, user.id)
-        if (
-            stored["url"],
-            stored["note"],
-            stored["title"],
-            stored["field_count"],
-            stored["chunk_count"],
-        ) != (
-            body.url,
-            body.note,
-            body.title,
-            body.field_count,
-            body.chunk_count,
-        ):
-            raise refuse(409, "UPLOAD_CONFLICT", "report upload details changed")
-        return _receipt(body.id, user.id)
+    receipt = report_storage.start_upload(
+        user.id,
+        body.id,
+        url=body.url,
+        note=body.note,
+        title=body.title,
+        field_count=body.field_count,
+        chunk_count=body.chunk_count,
+    )
+    return _receipt(body.id, receipt)
 
 
 @router.get("/user/apply/report-uploads/{upload_id}")
 def get_report_upload(
     upload_id: uuid.UUID, user: AuthedUser = Depends(require_user)
 ) -> ReportUploadReceipt:
-    return _receipt(upload_id, user.id)
+    return _receipt(upload_id, report_storage.receipt(upload_id, user.id))
 
 
 @router.put("/user/apply/report-uploads/{upload_id}/chunks/{chunk_index}", responses=SIZE_REFUSALS)
@@ -167,64 +87,20 @@ async def put_report_chunk(
         data.extend(part)
     if not data:
         raise refuse(400, "EMPTY_CHUNK", "report chunk is empty")
-    with db.transaction():
-        upload = _owned_upload(upload_id, user.id, lock=True)
-        if chunk_index < 0 or chunk_index >= upload["chunk_count"]:
-            raise refuse(400, "INVALID_CHUNK", "chunk index is outside this upload")
-        existing = db.query_one(
-            "SELECT body FROM application_report_chunks WHERE upload_id = %s AND chunk_index = %s",
-            (upload_id, chunk_index),
-        )
-        if existing is not None:
-            if bytes(existing["body"]) != data:
-                raise refuse(409, "CHUNK_CONFLICT", "chunk bytes changed")
-        elif upload["report_id"] is not None:
-            raise refuse(409, "MISSING_CHUNK", "completed report is missing a chunk")
-        else:
-            db.execute(
-                "INSERT INTO application_report_chunks (upload_id, chunk_index, body) "
-                "VALUES (%s, %s, %s)",
-                (upload_id, chunk_index, bytes(data)),
-            )
-        return _receipt(upload_id, user.id)
+    receipt = report_storage.store_chunk(user.id, upload_id, chunk_index, bytes(data))
+    return _receipt(upload_id, receipt)
 
 
 @router.post("/user/apply/report-uploads/{upload_id}/complete", status_code=201)
 def complete_report_upload(
     upload_id: uuid.UUID, user: AuthedUser = Depends(require_user)
 ) -> ReportCreated:
-    with db.transaction():
-        upload = _owned_upload(upload_id, user.id, lock=True)
-        if upload["report_id"] is not None:
-            existing = db.query_one_as(
-                ReportCreated,
-                "SELECT id, created_at FROM application_reports WHERE id = %s",
-                (upload["report_id"],),
-            )
-            assert existing is not None
-            return existing
-        count = db.query_one(
-            "SELECT count(*) AS count FROM application_report_chunks WHERE upload_id = %s",
-            (upload_id,),
+    completed = report_storage.complete_upload(user.id, upload_id)
+    if completed.created:
+        record_apply_event(
+            "apply_page_reported", user, host=completed.host, has_note=bool(completed.note.strip())
         )
-        if count is None or count["count"] != upload["chunk_count"]:
-            raise refuse(409, "INCOMPLETE_REPORT", "report chunks are still missing")
-        # Chunks remain the only copy of the complete page.
-        report = db.query_one_as(
-            ReportCreated,
-            "INSERT INTO application_reports (user_id, url, host, note) "
-            "VALUES (%s, %s, %s, %s) RETURNING id, created_at",
-            (user.id, upload["url"], upload["host"], upload["note"]),
-        )
-        assert report is not None
-        db.execute(
-            "UPDATE application_report_uploads SET report_id = %s WHERE id = %s",
-            (report.id, upload_id),
-        )
-    record_apply_event(
-        "apply_page_reported", user, host=upload["host"], has_note=bool(upload["note"].strip())
-    )
-    return report
+    return ReportCreated(**completed.report)
 
 
 @router.get("/user/apply/reports/{report_id}/chunks/{chunk_index}")

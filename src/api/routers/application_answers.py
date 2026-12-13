@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import datetime
 import hashlib
-import json
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -29,8 +28,6 @@ from core.store import get_content
 
 router = APIRouter()
 
-_ANSWER_COLS = "key, question, source, required, draft, turns, model, updated_at"
-
 
 class JobRef(BaseModel):
     id: int
@@ -40,7 +37,7 @@ class JobRef(BaseModel):
 
 
 class Answer(BaseModel):
-    """`_ANSWER_COLS`, in types. `turns` is the back-and-forth, oldest first:
+    """An answer as stored. `turns` is the back-and-forth, oldest first:
     the person's edits and instructions and the model's rewrites, each with a
     role, a kind and a time."""
 
@@ -104,7 +101,7 @@ def _visible_job(user: AuthedUser, job_id: int) -> dict[str, Any]:
 def _stored_answers(user_id: int, job_id: int) -> list[Answer]:
     return db.query_as(
         Answer,
-        f"SELECT {_ANSWER_COLS} FROM application_answers "
+        f"SELECT {application_writes.ANSWER_COLUMNS} FROM application_answers "
         "WHERE user_id = %s AND job_id = %s ORDER BY id",
         (user_id, job_id),
     )
@@ -181,29 +178,15 @@ def add_question(
     _visible_job(user, job_id)
     text = " ".join(body.question.split())
     key = "m" + hashlib.sha1(text.lower().encode()).hexdigest()[:10]  # noqa: S324 - a key, not a secret
-    row = db.query_one_as(
-        Answer,
-        f"""
-        INSERT INTO application_answers (user_id, job_id, key, question, source, required)
-        VALUES (%s, %s, %s, %s, 'manual', %s)
-        ON CONFLICT (user_id, job_id, key) DO UPDATE SET required = EXCLUDED.required
-        RETURNING {_ANSWER_COLS}
-        """,
-        (user.id, job_id, key, text, body.required),
+    return Answer(
+        **application_writes.add_pasted_question(user.id, job_id, key, text, body.required)
     )
-    assert row is not None  # an upsert with RETURNING always yields its row
-    return row
 
 
 @router.delete("/user/jobs/{job_id}/application/questions/{key}")
 def delete_question(job_id: int, key: str, user: AuthedUser = Depends(require_user)) -> Ok:
     _visible_job(user, job_id)
-    row = db.query_one(
-        "DELETE FROM application_answers WHERE user_id = %s AND job_id = %s AND key = %s "
-        "AND source = 'manual' RETURNING id",
-        (user.id, job_id, key),
-    )
-    if not row:
+    if not application_writes.delete_pasted_question(user.id, job_id, key):
         raise refuse(404, "NOT_FOUND", "no pasted question with that key")
     return Ok()
 
@@ -256,21 +239,10 @@ def put_answer(
     refinement starts from what they wrote rather than what the model did.
     An empty draft clears it; the page saves whatever the box holds on blur."""
     _visible_job(user, job_id)
-    turn = {"role": "user", "kind": "edit", "text": body.draft, "at": _now()}
-    row = db.query_one_as(
-        Answer,
-        f"""
-        UPDATE application_answers
-           SET draft = NULLIF(%s, ''), turns = turns || %s::jsonb, updated_at = now(),
-               draft_revision = draft_revision + 1
-         WHERE user_id = %s AND job_id = %s AND key = %s
-        RETURNING {_ANSWER_COLS}
-        """,
-        (body.draft, json.dumps([turn]), user.id, job_id, key),
-    )
+    row = application_writes.record_edit(user.id, job_id, key, body.draft)
     if not row:
         raise refuse(404, "NOT_FOUND", "unknown question")
-    return row
+    return Answer(**row)
 
 
 class RefineBody(BaseModel):
@@ -291,10 +263,6 @@ def _form_questions(user_id: int, job_id: int) -> list[str]:
     ]
 
 
-def _now() -> str:
-    return datetime.datetime.now(datetime.UTC).isoformat()
-
-
 @router.post("/user/jobs/{job_id}/application/answers/{key}/refine", responses=AI_REFUSALS)
 async def refine_answer(
     job_id: int, key: str, body: RefineBody, user: AuthedUser = Depends(require_user)
@@ -312,16 +280,10 @@ async def refine_answer(
     if w is None:
         raise refuse(400, "NO_RESUME", "add a resume under settings first")
     cfg = ai_access.require_config(user)
-    instruction = {"role": "user", "kind": "instruction", "text": body.instruction, "at": _now()}
-    held = db.query_one_as(
-        AnswerRevision,
-        "UPDATE application_answers SET draft_revision = draft_revision + 1, "
-        "turns = turns || %s::jsonb, updated_at = now() "
-        f"WHERE user_id = %s AND job_id = %s AND key = %s RETURNING {_ANSWER_COLS}, draft_revision",
-        (db.jsonb([instruction]), user.id, job_id, key),
-    )
-    if held is None:
+    instructed = application_writes.record_instruction(user.id, job_id, key, body.instruction)
+    if instructed is None:
         raise refuse(404, "NOT_FOUND", "unknown question")
+    held = AnswerRevision(**instructed)
     with booking.record_parse_failures(user.id, cfg.key_source, drafts.PURPOSE, cfg.model):
         parsed, usage = await live_calls.parse(
             cfg,
@@ -346,22 +308,11 @@ async def refine_answer(
     if parsed is None or (not answer and parsed.answer.strip()):
         # A reply about its evidence rather than a rewrite keeps their draft.
         raise refuse(502, "NO_ANSWER", "the model returned no usable answer; try again")
-    turns = [
-        {"role": "assistant", "kind": "refine", "text": answer, "at": _now()},
-    ]
-    updated = db.query_one_as(
-        Answer,
-        f"""
-        UPDATE application_answers
-           SET draft = %s, model = %s, turns = turns || %s::jsonb, updated_at = now(),
-               draft_revision = draft_revision + 1
-         WHERE user_id = %s AND job_id = %s AND key = %s AND draft_revision = %s
-        RETURNING {_ANSWER_COLS}
-        """,
-        (answer, cfg.model, json.dumps(turns), user.id, job_id, key, held.draft_revision),
+    updated = application_writes.record_refinement(
+        user.id, job_id, key, answer, cfg.model, held.draft_revision
     )
     if updated is None:
         raise refuse(
             409, "ANSWER_CHANGED", "the answer changed while refining; your newer answer was kept"
         )
-    return updated
+    return Answer(**updated)

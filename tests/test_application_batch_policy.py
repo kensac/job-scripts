@@ -47,7 +47,7 @@ async def test_unsupported_shared_transport_is_refused_before_form_reads(monkeyp
 @pytest.mark.asyncio
 async def test_scheduled_draft_gate_precedes_generation_reservation(monkeypatch):
     uid, jid, url = _setup()
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why?"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why?"}])
     task_id = make_task("application_sweep", {"user_id": uid}, status="running")
     cfg = model_choice.AIConfig("xai", "test", "owner", "grok-4.3")
     monkeypatch.setattr(application, "load_config", lambda uid: (None, cfg))
@@ -129,7 +129,7 @@ async def test_personal_key_live_behavior_is_preserved(monkeypatch, scheduled):
 @pytest.mark.asyncio
 async def test_paid_application_batch_collects_before_current_configuration(monkeypatch):
     uid, jid, _url = _setup()
-    application.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why?"}])
+    application_writes.ensure_answer_rows(uid, jid, [{"key": "why", "label": "Why?"}])
     task_id = make_task("application_sweep", {"user_id": uid}, status="running")
     custom_id = f"{jid}|why"
     reserved = application_writes.reserve_task(task_id, uid, [{"job_id": jid, "key": "why"}])

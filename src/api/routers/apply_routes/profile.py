@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from api import applications, db, user_settings
+from api.apply import answer_bank
 from api.apply.profile import Profile, load_profile
 from api.auth import require_user
 from api.identity import AuthedUser
@@ -23,7 +24,6 @@ from core import verdict_reads
 from core.fetching.forms import posting_candidates
 
 router = APIRouter()
-_BANK_COLS = "id, label, kind, value, times_used, last_used_at, updated_at"
 
 
 @router.get("/user/profile")
@@ -111,7 +111,7 @@ def apply_context(
         resume=default_resume(user.id, profile),
         answers=db.query_as(
             RememberedAnswer,
-            f"SELECT {_BANK_COLS} FROM application_answer_bank WHERE user_id = %s "
+            f"SELECT {answer_bank.COLUMNS} FROM application_answer_bank WHERE user_id = %s "
             "ORDER BY times_used DESC, updated_at DESC, id DESC",
             (user.id,),
         ),
@@ -135,7 +135,7 @@ def list_answers(user: AuthedUser = Depends(require_user)) -> AnswerList:
     return AnswerList(
         answers=db.query_as(
             RememberedAnswer,
-            f"SELECT {_BANK_COLS} FROM application_answer_bank WHERE user_id = %s "
+            f"SELECT {answer_bank.COLUMNS} FROM application_answer_bank WHERE user_id = %s "
             "ORDER BY times_used DESC, updated_at DESC",
             (user.id,),
         )
@@ -146,22 +146,14 @@ def list_answers(user: AuthedUser = Depends(require_user)) -> AnswerList:
 def put_answer(
     answer_id: int, body: SavedAnswerPut, user: AuthedUser = Depends(require_user)
 ) -> RememberedAnswer:
-    row = db.query_one_as(
-        RememberedAnswer,
-        f"UPDATE application_answer_bank SET value = %s, updated_at = now() "
-        f"WHERE id = %s AND user_id = %s RETURNING {_BANK_COLS}",
-        (body.value.strip(), answer_id, user.id),
-    )
+    row = answer_bank.edit(user.id, answer_id, body.value.strip())
     if not row:
         raise refuse(404, "NOT_FOUND", "unknown answer")
-    return row
+    return RememberedAnswer(**row)
 
 
 @router.delete("/user/answers/{answer_id}")
 def delete_answer(answer_id: int, user: AuthedUser = Depends(require_user)) -> Ok:
-    if not db.query_one(
-        "DELETE FROM application_answer_bank WHERE id = %s AND user_id = %s RETURNING id",
-        (answer_id, user.id),
-    ):
+    if not answer_bank.delete(user.id, answer_id):
         raise refuse(404, "NOT_FOUND", "unknown answer")
     return Ok()
