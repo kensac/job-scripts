@@ -5,14 +5,15 @@ from __future__ import annotations
 from api import db
 from api.mail import events as mail_events
 from api.mail.current import current_event
-from core.identity import AddressCount, derive_identities
+from core.mail.owner_addresses import AddressCount, derive_identities
 
 # Sent mail is not an inbound event. A historical corpus audit found 942
 # self-sent messages; 137 had been classified as inbound events. Keep these
 # messages because they can still provide application evidence.
 #
 # Check all mailbox identities, not only users.email. The second address in
-# the audited mailbox sent 1,840 messages. core.identity derives the set.
+# the audited mailbox sent 1,840 messages. core.mail.owner_addresses
+# derives the set.
 #
 # OLM sent items can lack from_email. Of 252 such messages, 184 also lack
 # recipients and give no direction evidence. Require a recipient before
@@ -35,7 +36,7 @@ SELF_SENT = f"""(
 def identities_for(user_id: int) -> list[str]:
     """Every address this mailbox owns, derived from the mailbox.
 
-    When the mailbox is too small for core.identity to infer ownership, use
+    When the mailbox is too small for core.mail.owner_addresses to infer ownership, use
     the user's configured address. This keeps the sent-mail guard active.
     """
     rows = db.query(

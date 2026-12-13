@@ -9,7 +9,7 @@ are his.
 from __future__ import annotations
 
 from api import db
-from core.identity import MAX_IDENTITIES, AddressCount, derive_identities
+from core.mail.owner_addresses import MAX_IDENTITIES, AddressCount, derive_identities
 from tasks.mail.classification.identity import (
     SELF_SENT,
     heal_self_sent,
