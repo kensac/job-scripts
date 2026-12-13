@@ -179,10 +179,7 @@ def signup(body: SignupBody, request: Request, response: Response) -> SignupResu
         # is nobody yet to protect an address from, and a relay that turns out
         # to be wrong would otherwise lock them out of the instance they run.
         # (An invited address is too; the invite already verified it.)
-        db.execute(
-            "UPDATE user_identities SET email_verified_at = now() WHERE id = %s",
-            (created.identity_id,),
-        )
+        passwords.verify_address(created.identity_id)
     return SignupResult(
         status="signed_in", session=start_session(request, response, created.user_id)
     )
@@ -202,12 +199,7 @@ def login(body: LoginBody, request: Request, response: Response) -> CurrentSessi
     _require_password_sign_in(identity["user_id"])
     if identity["awaiting_verification"]:
         raise refuse(403, "EMAIL_UNVERIFIED", "follow the link mailed to this address first")
-    if passwords.needs_rehash(identity["password_hash"]):
-        db.execute(
-            "UPDATE user_identities SET password_hash = %s WHERE id = %s",
-            (passwords.hash_password(body.password), identity["id"]),
-        )
-    db.execute("UPDATE user_identities SET last_used_at = now() WHERE id = %s", (identity["id"],))
+    passwords.record_sign_in(identity["id"], identity["password_hash"], body.password)
     return start_session(request, response, identity["user_id"])
 
 
@@ -308,11 +300,6 @@ def verify_email(body: VerifyBody, request: Request, response: Response) -> Curr
     identity_id = mail_links.redeem(body.token, "verify")
     if identity_id is None:
         raise refuse(400, "LINK_INVALID", "this link has expired or was already used")
-    row = db.query_one(
-        "UPDATE user_identities SET email_verified_at = COALESCE(email_verified_at, now()) "
-        "WHERE id = %s RETURNING user_id",
-        (identity_id,),
-    )
-    assert row is not None
-    _require_password_sign_in(row["user_id"])
-    return start_session(request, response, row["user_id"])
+    user_id = passwords.verify_address(identity_id)
+    _require_password_sign_in(user_id)
+    return start_session(request, response, user_id)

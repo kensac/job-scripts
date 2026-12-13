@@ -8,6 +8,7 @@ import smtplib
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 
 from api import db, identity, instance, outbound_mail
@@ -125,6 +126,46 @@ def test_login_reads_the_email_as_signup_stored_it(web):
     )
     assert resp.status_code == 200, resp.text
     assert fresh.get("/v1/auth/session").json()["user"]["email"] == "owner@example.test"
+
+
+def _password_identity() -> dict:
+    row = db.query_one(
+        "SELECT password_hash, last_used_at FROM user_identities "
+        "WHERE kind = 'password' AND subject = 'owner@example.test'"
+    )
+    assert row is not None
+    return row
+
+
+def _sign_in() -> None:
+    fresh = TestClient(app, base_url="https://testserver")
+    resp = fresh.post("/v1/auth/login", json={"email": "owner@example.test", "password": PASSWORD})
+    assert resp.status_code == 200, resp.text
+
+
+def test_a_sign_in_rehashes_a_password_stored_at_older_parameters(web):
+    _signup(web, "owner@example.test")
+    weak = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1).hash(PASSWORD)
+    db.execute(
+        "UPDATE user_identities SET password_hash = %s, last_used_at = NULL "
+        "WHERE kind = 'password' AND subject = 'owner@example.test'",
+        (weak,),
+    )
+    _sign_in()
+    after = _password_identity()
+    assert after["last_used_at"] is not None
+    assert after["password_hash"] != weak
+    assert not PasswordHasher().check_needs_rehash(after["password_hash"])
+    assert passwords.verify(after["password_hash"], PASSWORD)
+
+
+def test_a_sign_in_keeps_a_password_stored_at_current_parameters(web):
+    _signup(web, "owner@example.test")
+    before = _password_identity()
+    _sign_in()
+    after = _password_identity()
+    assert after["password_hash"] == before["password_hash"]
+    assert after["last_used_at"] is not None
 
 
 def test_repeated_failures_lock_the_account_for_the_hour(web):

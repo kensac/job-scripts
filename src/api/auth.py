@@ -29,19 +29,16 @@ All three resolve to the same AuthedUser (api.identity).
 from __future__ import annotations
 
 import hmac
-import logging
 import os
 
 from fastapi import Header, Request
 
-from api import db, instance, metrics, params
+from api import db, instance, params
 from api.accounts import access_tokens, sessions
 from api.accounts import users as accounts_users
-from api.config_keys.access import GROUPS_FOLLOW_IDENTITY_PROVIDER, SIGNUPS_ENABLED
+from api.config_keys.access import SIGNUPS_ENABLED
 from api.identity import AuthedUser, may_enter_while_closed
 from api.problem import refuse
-
-logger = logging.getLogger(__name__)
 
 SERVICE_TOKEN = os.environ.get("JOBTRACKER_SERVICE_TOKEN", "")
 
@@ -186,52 +183,9 @@ def _proxied(
         # would otherwise mint a phantom user row silently; every genuine
         # identity carries an email, so its absence means the request is wrong.
         raise refuse(400, "IDENTITY_INCOMPLETE", "cannot provision a user without an email")
-    # The proxy identity is written with the row and kept on every request: a
-    # conflicting insert writes nothing, and a row an older image created
-    # without one gains it on the person's next request. The header's groups
-    # are the new row's; an existing row keeps its own unless the identity
-    # provider owns them (groups_follow_identity_provider).
-    row = db.query_one(
-        """
-        WITH u AS (
-            INSERT INTO users (sub, email, name, groups)
-            VALUES (%(sub)s, %(email)s, %(name)s, %(groups)s)
-            ON CONFLICT (sub) DO UPDATE SET
-                email = COALESCE(NULLIF(EXCLUDED.email, ''), users.email),
-                name = COALESCE(NULLIF(EXCLUDED.name, ''), users.name),
-                groups = CASE WHEN %(sync)s THEN EXCLUDED.groups ELSE users.groups END,
-                last_seen_at = now()
-            RETURNING id, sub, email, name, groups, (xmax = 0) AS is_new
-        ), identity AS (
-            INSERT INTO user_identities (user_id, kind, issuer, subject)
-            SELECT id, 'proxy', '', sub FROM u
-            ON CONFLICT (kind, issuer, subject) DO NOTHING
-        )
-        SELECT * FROM u
-        """,
-        {
-            "sub": x_user_sub,
-            "email": x_user_email,
-            "name": x_user_name,
-            "groups": groups,
-            "sync": GROUPS_FOLLOW_IDENTITY_PROVIDER.read(),
-        },
+    person = accounts_users.provision_proxied(
+        sub=x_user_sub, email=x_user_email, name=x_user_name, groups=groups
     )
-    assert row is not None
-    if row["is_new"]:
-        # Loud on purpose: a new user appearing is either a real signup or a
-        # bug in whatever forwarded the identity, and both are worth seeing.
-        metrics.USERS_PROVISIONED.inc()
-        logger.warning(
-            "provisioned new user id=%s email=%s groups=%s",
-            row["id"],
-            row["email"],
-            groups,
-        )
     return AuthedUser(
-        id=row["id"],
-        sub=row["sub"],
-        email=row["email"] or "",
-        name=row["name"] or "",
-        groups=row["groups"] or [],
+        id=person.id, sub=person.sub, email=person.email, name=person.name, groups=person.groups
     )
