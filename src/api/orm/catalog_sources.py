@@ -18,7 +18,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from api.orm.base import Base, _now
+from api.orm.base import Base, _now, owned_by
 
 
 class JobListingEvent(Base):
@@ -31,7 +31,10 @@ class JobListingEvent(Base):
     """
 
     __tablename__ = "job_listing_events"
-    __table_args__ = (Index("idx_job_listing_events_latest", "job_id", text("id DESC")),)
+    __table_args__ = (
+        Index("idx_job_listing_events_latest", "job_id", text("id DESC")),
+        owned_by("core.catalog"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     job_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("jobs.id", ondelete="CASCADE"))
@@ -69,6 +72,7 @@ class SourceObservation(Base):
         Index("idx_source_observations_by_source", "source", "job_id", text("id DESC")),
         # Availability: the latest row per source of one job.
         Index("idx_source_observations_by_job", "job_id", "source", text("id DESC")),
+        owned_by("core.catalog"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -96,6 +100,7 @@ class TitlePattern(Base):
     match only when the text is equal. Never updated or deleted."""
 
     __tablename__ = "title_patterns"
+    __table_args__ = (owned_by("core.catalog"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     digest: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
@@ -134,6 +139,7 @@ class Listing(Base):
             )
             for field in ("description", "raw")
         ),
+        owned_by("core.catalog"),
     )
 
     url: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -166,6 +172,7 @@ class Source(Base):
     read, whether it is pulled, and how often."""
 
     __tablename__ = "sources"
+    __table_args__ = (owned_by("api.routers.source_management"),)
 
     name: Mapped[str] = mapped_column(Text, primary_key=True)
     listings_url: Mapped[str] = mapped_column(Text)
@@ -199,6 +206,7 @@ class SourceGroup(Base):
     reach its followers through the user_source_set view."""
 
     __tablename__ = "source_groups"
+    __table_args__ = (owned_by("api.source_selection"),)
 
     name: Mapped[str] = mapped_column(Text, primary_key=True)
     members: Mapped[list[str]] = mapped_column(server_default=text("'{}'"))
@@ -212,6 +220,7 @@ class UserSource(Base):
     view and written only by api.source_selection."""
 
     __tablename__ = "user_sources"
+    __table_args__ = (owned_by("api.source_selection", private=True),)
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -226,6 +235,7 @@ class UserSourceGroup(Base):
     reader reads (api/source_selection.py)."""
 
     __tablename__ = "user_source_groups"
+    __table_args__ = (owned_by("api.source_selection"),)
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -241,7 +251,10 @@ class SourceRequest(Base):
     resolved the request."""
 
     __tablename__ = "source_requests"
-    __table_args__ = (Index("idx_source_requests_status", "status", "id"),)
+    __table_args__ = (
+        Index("idx_source_requests_status", "status", "id"),
+        owned_by("api.routers.sources"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))

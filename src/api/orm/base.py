@@ -25,3 +25,20 @@ class Base(DeclarativeBase):
         list[str]: ARRAY(Text),
         dict: JSONB,
     }
+
+
+def owned_by(owner: str, *, private: bool = False) -> dict[str, dict[str, object]]:
+    """The table's owner, for the last item of its model's `__table_args__`.
+
+    `owner` is the dotted name of the module, or of the package, that holds
+    every write to the table: everyone else changes it by calling the owner
+    (docs/agents/layers.md, "Every table has one owner"). A `private` table is
+    read only through its owner too, so its defaults and its shape are
+    spelled in one place. Kept in `Table.info`, which Alembic does not
+    compare, so declaring or moving an owner needs no migration;
+    tests/test_table_owners.py reads it.
+    """
+    info: dict[str, object] = {"owner": owner}
+    if private:
+        info["private"] = True
+    return {"info": info}

@@ -22,7 +22,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from api.orm.base import Base, _now
+from api.orm.base import Base, _now, owned_by
 
 
 class JobRequirements(Base):
@@ -37,6 +37,7 @@ class JobRequirements(Base):
     __table_args__ = (
         Index("idx_job_requirements_seniority", "seniority"),
         Index("idx_job_requirements_employment", "employment_type"),
+        owned_by("tasks.derivations.requirements"),
     )
 
     url: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -75,6 +76,7 @@ class JobComp(Base):
     """
 
     __tablename__ = "job_comp"
+    __table_args__ = (owned_by("tasks.derivations.compensation"),)
 
     url: Mapped[str] = mapped_column(Text, primary_key=True)
     comp_min: Mapped[int | None] = mapped_column(BigInteger)
@@ -105,6 +107,7 @@ class PostingEmbedding(Base):
     """
 
     __tablename__ = "posting_embeddings"
+    __table_args__ = (owned_by("tasks.derivations.posting_embeddings.storage"),)
 
     url: Mapped[str] = mapped_column(Text, primary_key=True)
     embedding: Mapped[Any] = mapped_column(HALFVEC())
@@ -128,7 +131,10 @@ class EmbeddingModel(Base):
     (tasks.derivations.posting_embeddings.storage.register)."""
 
     __tablename__ = "embedding_models"
-    __table_args__ = (CheckConstraint("dimensions > 0", name="ck_embedding_models_dimensions"),)
+    __table_args__ = (
+        CheckConstraint("dimensions > 0", name="ck_embedding_models_dimensions"),
+        owned_by("tasks.derivations.posting_embeddings.storage"),
+    )
 
     model: Mapped[str] = mapped_column(Text, primary_key=True)
     dimensions: Mapped[int] = mapped_column(Integer)
@@ -146,7 +152,10 @@ class JobSkill(Base):
     """
 
     __tablename__ = "job_skills"
-    __table_args__ = (Index("idx_job_skills_skill", "skill", "kind"),)
+    __table_args__ = (
+        Index("idx_job_skills_skill", "skill", "kind"),
+        owned_by("tasks.derivations.requirements"),
+    )
 
     url: Mapped[str] = mapped_column(Text, primary_key=True)
     kind: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -182,6 +191,7 @@ class Location(Base):
             postgresql_using="gin",
             postgresql_ops={"places": "jsonb_path_ops"},
         ),
+        owned_by("api.locations"),
     )
 
     # The column is named text; the attribute is not, because a class attribute
@@ -206,6 +216,7 @@ class CompanyTextProfile(Base):
     than its profile counted, or when it was built under an older rule."""
 
     __tablename__ = "company_text_profiles"
+    __table_args__ = (owned_by("tasks.derivations.posting_embeddings.profiles"),)
 
     company_key: Mapped[str] = mapped_column(Text, primary_key=True)
     titles: Mapped[int] = mapped_column(Integer)
@@ -221,6 +232,7 @@ class CompanySharedParagraph(Base):
     company's profile, replaced whole when the profile is rebuilt."""
 
     __tablename__ = "company_shared_paragraphs"
+    __table_args__ = (owned_by("tasks.derivations.posting_embeddings.profiles"),)
 
     company_key: Mapped[str] = mapped_column(Text, primary_key=True)
     paragraph_sha: Mapped[bytes] = mapped_column(LargeBinary, primary_key=True)
@@ -239,6 +251,7 @@ class RankingModel(Base):
     __table_args__ = (
         CheckConstraint("kind IN ('tech_scope', 'taste')", name="ck_ranking_models_kind"),
         Index("idx_ranking_models_latest", "kind", "user_id", text("id DESC")),
+        owned_by("core.taste"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -262,6 +275,7 @@ class PostingScope(Base):
     __tablename__ = "posting_scopes"
     __table_args__ = (
         CheckConstraint("decided_by IN ('title', 'text')", name="ck_posting_scopes_decided_by"),
+        owned_by("core.tech_scope"),
     )
 
     url: Mapped[str] = mapped_column(Text, primary_key=True)
@@ -278,6 +292,7 @@ class RecommendationRun(Base):
     with, how many postings it holds, and when."""
 
     __tablename__ = "recommendation_runs"
+    __table_args__ = (owned_by("api.for_you"),)
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -305,6 +320,7 @@ class RecommendedPosting(Base):
             postgresql_where=text("copy_of IS NULL"),
         ),
         Index("idx_recommended_postings_copies", "user_id", "copy_of"),
+        owned_by("api.for_you"),
     )
 
     user_id: Mapped[int] = mapped_column(

@@ -17,7 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from api.orm.base import Base, _now
+from api.orm.base import Base, _now, owned_by
 
 
 class BoardVisible(Base):
@@ -26,7 +26,10 @@ class BoardVisible(Base):
     by every board request. See api.board.visibility."""
 
     __tablename__ = "board_visible"
-    __table_args__ = (Index("idx_board_visible_user", "user_id", "computed_at"),)
+    __table_args__ = (
+        Index("idx_board_visible_user", "user_id", "computed_at"),
+        owned_by("api.board.visibility"),
+    )
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -43,6 +46,7 @@ class BoardVisibleRecompute(Base):
     board; this is the recompute's own time. See visibility.computed_at."""
 
     __tablename__ = "board_visible_recomputes"
+    __table_args__ = (owned_by("api.board.visibility"),)
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -54,7 +58,10 @@ class UserJobWorkingSet(Base):
     """Automated discovery scope, rebuildable independently of person state."""
 
     __tablename__ = "user_job_working_set"
-    __table_args__ = (Index("idx_user_job_working_set_job", "job_id"),)
+    __table_args__ = (
+        Index("idx_user_job_working_set_job", "job_id"),
+        owned_by("tasks.board"),
+    )
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -70,6 +77,7 @@ class UserJob(Base):
     person themselves acted on the row (api.board.person_state)."""
 
     __tablename__ = "user_jobs"
+    __table_args__ = (owned_by("api.board.person_state"),)
 
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -95,7 +103,10 @@ class UserJobHistory(Base):
     happens, so the posting's detail can show its history."""
 
     __tablename__ = "user_job_history"
-    __table_args__ = (Index("idx_user_job_history_row", "user_id", "job_id", "id"),)
+    __table_args__ = (
+        Index("idx_user_job_history_row", "user_id", "job_id", "id"),
+        owned_by("api.board.person_state"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
@@ -126,6 +137,7 @@ class SavedView(Base):
             unique=True,
             postgresql_where=text("is_default"),
         ),
+        owned_by("api.routers.saved_views"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -150,6 +162,7 @@ class UserFilter(Base):
         Index(
             "uq_user_filters_one_enabled", "user_id", unique=True, postgresql_where=text("enabled")
         ),
+        owned_by("api.routers.filtering.saved_filters"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -175,6 +188,7 @@ class FilterPreset(Base):
     (user_filters.preset_id); active presets are the ones offered."""
 
     __tablename__ = "filter_presets"
+    __table_args__ = (owned_by("api.routers.admin.filters"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     name: Mapped[str] = mapped_column(Text, unique=True)
