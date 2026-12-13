@@ -8,8 +8,23 @@ from core.fetching.ats.common import (
     UNSUPPORTED,
     AtsResolver,
     AtsResult,
-    lever_text,
+    clean_html,
+    join_posting_sections,
 )
+
+
+def lever_text(data: dict) -> str:
+    lists = [
+        join_posting_sections(s.get("text"), clean_html(s.get("content", "")))
+        for s in data.get("lists", [])
+    ]
+    return join_posting_sections(
+        data.get("text"),
+        (data.get("categories") or {}).get("location"),
+        clean_html(data.get("description", "")),
+        *lists,
+        clean_html(data.get("additional", "")),
+    )
 
 
 class Lever(AtsResolver):

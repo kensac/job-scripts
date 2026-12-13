@@ -10,8 +10,19 @@ from core.fetching.ats.common import (
     AtsResolver,
     AtsResult,
     Status,
-    ashby_text,
+    clean_html,
+    join_posting_sections,
 )
+
+
+def ashby_text(job: dict) -> str:
+    comp = (job.get("compensation") or {}).get("compensationTierSummary")
+    return join_posting_sections(
+        job.get("title"),
+        job.get("location"),
+        comp,
+        clean_html(job.get("descriptionHtml", "")),
+    )
 
 
 class Ashby(AtsResolver):

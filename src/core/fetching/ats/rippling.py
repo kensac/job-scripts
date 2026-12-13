@@ -10,9 +10,22 @@ from core.fetching.ats.common import (
     AtsResolver,
     AtsResult,
     Status,
+    clean_html,
+    join_posting_sections,
     parse_posted_date,
-    rippling_text,
 )
+
+
+def rippling_text(data: dict) -> str:
+    """One posting as Rippling's detail call returns it: the employer's
+    paragraph, then the role's."""
+    description = data.get("description") or {}
+    return join_posting_sections(
+        data.get("name"),
+        "; ".join(data.get("workLocations") or []),
+        clean_html(description.get("company") or ""),
+        clean_html(description.get("role") or ""),
+    )
 
 
 class Rippling(AtsResolver):

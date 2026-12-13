@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from core.fetching import client
-from core.fetching.ats.common import workable_text
+from core.fetching.ats.workable import workable_text
 from core.fetching.boards import formats
 from tests.fetching.boards.responses import BoardResponse as _Resp
 

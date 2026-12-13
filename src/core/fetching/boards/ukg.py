@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from core.fetching.ats.common import ukg_place
+from core.fetching.ats.ukg import ukg_place
 from core.fetching.boards.common import (
     Board,
     PartialPull,
