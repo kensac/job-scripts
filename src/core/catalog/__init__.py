@@ -1,4 +1,8 @@
-"""Catalog API: job writes, source observations and retained listings."""
+"""Catalog API: job writes, source observations and retained listings.
+
+Code outside the package imports this initializer, never `jobs`,
+`listings` or `observations` (docs/agents/layers.md, "Public modules").
+"""
 
 from core.catalog.jobs import add_upload as add_upload
 from core.catalog.jobs import correct_posting as correct_posting

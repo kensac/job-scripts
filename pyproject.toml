@@ -414,6 +414,18 @@ public = ["api.resolve.choice_policy", "api.resolve.commands", "api.resolve.cont
 interfaces = ["api.routers.resolve"]
 
 [[tool.importlinter.contracts]]
+name = "api.resumes is entered through its public modules"
+type = "public_surface"
+package = "api.resumes"
+public = ["api.resumes.attachment", "api.resumes.text_versions"]
+interfaces = [
+    "api.routers.application_resumes",
+    "api.routers.resume_text_versions",
+    "api.routers.resume_uploads",
+    "tasks.resume_uploads",
+]
+
+[[tool.importlinter.contracts]]
 name = "api.spend is entered through its public modules"
 type = "public_surface"
 package = "api.spend"
@@ -437,6 +449,11 @@ type = "public_surface"
 package = "core.batch"
 public = ["core.batch.dispatch", "core.batch.progress", "core.batch.specs"]
 interfaces = ["tasks.batches", "tasks.runtime"]
+
+[[tool.importlinter.contracts]]
+name = "core.catalog is entered through its public modules"
+type = "public_surface"
+package = "core.catalog"
 
 [[tool.importlinter.contracts]]
 name = "core.derivations is entered through its public modules"
@@ -465,6 +482,13 @@ public = [
 # The services that drive the engine: the page fetch tiers, the re-read of
 # one posting (which knows a vendor's shell and unreadable pages), and ingest.
 interfaces = ["api.fetching", "api.page_refresh", "tasks.ingest"]
+
+[[tool.importlinter.contracts]]
+name = "core.mail is entered through its public modules"
+type = "public_surface"
+package = "core.mail"
+public = ["core.mail.html"]
+interfaces = ["api.mail", "tasks.mail"]
 
 [[tool.importlinter.contracts]]
 name = "core.payloads is entered through its public modules"
