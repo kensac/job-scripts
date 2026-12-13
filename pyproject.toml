@@ -414,6 +414,19 @@ public = ["api.resolve.choice_policy", "api.resolve.commands", "api.resolve.cont
 interfaces = ["api.routers.resolve"]
 
 [[tool.importlinter.contracts]]
+name = "api.resumes is entered through its public modules"
+type = "public_surface"
+package = "api.resumes"
+# Assisted apply drafts from a resume's text and attaches its file.
+public = ["api.resumes.attachment", "api.resumes.text_versions"]
+interfaces = [
+    "api.routers.application_resumes",
+    "api.routers.resume_text_versions",
+    "api.routers.resume_uploads",
+    "tasks.resume_uploads",
+]
+
+[[tool.importlinter.contracts]]
 name = "api.spend is entered through its public modules"
 type = "public_surface"
 package = "api.spend"
