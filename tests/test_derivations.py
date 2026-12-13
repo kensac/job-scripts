@@ -16,7 +16,7 @@ def test_every_derivation_is_dispatched_to_the_shared_sweep():
     assert len(set(kinds)) == len(kinds)
     for d in DERIVATIONS:
         assert HANDLERS[d.kind] == d.handle
-        assert not d.skip_unchanged or d.reads_page, d.kind
+        assert d.restamp is None or d.reads_page, d.kind
 
 
 def test_a_switched_off_derivation_is_registered_but_never_scheduled(set_config):

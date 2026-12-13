@@ -21,6 +21,7 @@ from core.derivations.compensation import (
 from core.shapes import COMP_TASK
 from core.store import CONTENT_LATERAL
 from tasks.derivations.sweep import Derivation, Row
+from tasks.rescrape import Unchanged
 
 
 def _annualize(value: float | None, period: str) -> int | None:
@@ -166,11 +167,16 @@ _STORE = (
 )
 
 
+def restamp(unchanged: list[Unchanged]) -> None:
+    """Pay read from a page that was scraped again without changing is the
+    pay of its current page: its answer moves to that row, unpaid for."""
+    db.executemany("UPDATE job_comp SET content_row_id = %s WHERE url = %s", unchanged)
+
+
 PAY = Derivation(
     kind="extract_comp",
     purpose=COMP_TASK.purpose,
     noun="comp",
-    table="job_comp",
     per_cycle_key="comp_extract_per_cycle",
     select=_select,
     requests=_requests,
@@ -179,5 +185,5 @@ PAY = Derivation(
     shape=COMP_TASK,
     answer=CompExtract,
     context_keys=("job_id", "content_row_id"),
-    skip_unchanged=True,
+    restamp=restamp,
 )

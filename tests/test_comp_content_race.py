@@ -105,3 +105,44 @@ async def test_unknown_legacy_source_does_not_trigger_bulk_reextraction(monkeypa
 
     monkeypatch.setattr("tasks.derivations.sweep.run_batched", unexpected)
     await comp.PAY.handle(make_task("extract_comp", status="running"), {})
+
+
+@pytest.mark.asyncio
+async def test_an_unchanged_rescrape_is_restamped_by_the_comp_derivation_not_paid_for(monkeypatch):
+    text = "Salary USD 100000 yearly. " * 20
+    _, url = make_ready_job(content=text)
+    requested = []
+
+    async def answer(task_id, shape, specs):
+        requested.extend(specs)
+        return [
+            make_batch_result(
+                task_id,
+                spec,
+                model="test-model",
+                text=json.dumps(
+                    {"has_comp": True, "comp_min": 100000, "period": "yearly", "currency": "USD"}
+                ),
+                error=None,
+            )
+            for spec in specs
+        ], SimpleNamespace(model="test-model")
+
+    def stamped() -> int:
+        return db.query_one("SELECT content_row_id FROM job_comp WHERE url = %s", (url,))[
+            "content_row_id"
+        ]
+
+    monkeypatch.setattr("tasks.derivations.sweep.run_batched", answer)
+    await comp.PAY.handle(make_task("extract_comp", status="running"), {})
+    assert len(requested) == 1
+    first = stamped()
+
+    # The same text again under a newer content row: a candidate by its id,
+    # re-stamped onto the new row rather than read again.
+    make_fetch(url, content=text)
+    db.execute("UPDATE tasks SET status = 'done' WHERE status <> 'done'")
+    await comp.PAY.handle(make_task("extract_comp", status="running"), {})
+    assert len(requested) == 1
+    assert stamped() != first
+    assert not comp._select(10, {})

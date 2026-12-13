@@ -23,6 +23,7 @@ from core.derivations.requirements import (
 from core.shapes import REQUIREMENTS_TASK
 from core.store import AI_ELIGIBLE_JOB, CONTENT_LATERAL
 from tasks.derivations.sweep import Derivation, Row
+from tasks.rescrape import Unchanged
 
 # Invalid stored bounds need fresh extraction even when the source is unchanged.
 _INVALID_YEARS = "(r.yoe_min < 0 OR r.yoe_max < 0)"
@@ -212,6 +213,12 @@ def _store_result(result: BatchResult, context: dict[str, Any], parsed: Requirem
     return "written"
 
 
+def restamp(unchanged: list[Unchanged]) -> None:
+    """Requirements read from a page that was scraped again without changing
+    are those of its current page: the answer moves to that row, unpaid for."""
+    db.executemany("UPDATE job_requirements SET content_row_id = %s WHERE url = %s", unchanged)
+
+
 # Off by config (requirements_extraction_enabled): the extraction has one
 # consumer, the market table, and measured on 2026-09-07 its deployed arm
 # named a seniority for 5 of 92 postings the reference named one for and
@@ -221,7 +228,6 @@ REQUIREMENTS = Derivation(
     kind="extract_requirements",
     purpose=REQUIREMENTS_TASK.purpose,
     noun="requirements",
-    table="job_requirements",
     per_cycle_key="requirements_extract_per_cycle",
     select=_select,
     requests=_requests,
@@ -230,6 +236,6 @@ REQUIREMENTS = Derivation(
     shape=REQUIREMENTS_TASK,
     answer=RequirementsExtract,
     context_keys=("content_hash", "content_row_id"),
-    skip_unchanged=True,
+    restamp=restamp,
     switch="requirements_extraction_enabled",
 )
