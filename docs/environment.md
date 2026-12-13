@@ -176,6 +176,7 @@ Per-host settings. Fleet-wide tunables are on the admin config page.
 | `JOBTRACKER_WORKER_EXCLUDE_KINDS` | No | none | Comma-separated task kinds this worker never claims. |
 | `JOBTRACKER_INGEST_SCHEDULER` | No | `1` | `1` lets this worker schedule each cycle's board pulls and upkeep; any other value leaves that to other workers. |
 | `JOBTRACKER_WORKER_POLL` | No | `5` | Seconds between claim attempts while idle. |
+| `JOBTRACKER_DRAIN_SECONDS` | No | `0` | Seconds a stopping worker lets the tasks it holds finish before it releases the rest to the queue. The container's stop timeout must be longer, by 30 seconds or so, or the worker is killed before it releases anything. |
 | `JOBTRACKER_DB_POOL_MAX` | No | `20` | The most database connections the process holds. |
 | `JOBTRACKER_MAX_CONCURRENCY` | No | `6` | Jobs one task chunk works on at once; the worker tunes the level per host up to this. |
 | `JOBTRACKER_SCRAPE_CONCURRENCY` | No | `2` | Page fetches one task chunk has in flight at once. |
