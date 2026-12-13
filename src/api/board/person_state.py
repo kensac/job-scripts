@@ -144,3 +144,25 @@ def write_board_row(user_id: int, job_id: int, patch: dict, *, publish: bool = T
     if publish:
         events.publish_board_row(user_id, job_id)
     return autofilled
+
+
+def move_board_row(user_id: int, job_id: int, status: str) -> bool:
+    """Moves a board row the person already has to `status`, as
+    write_board_row does; False, writing nothing, when there is none.
+
+    For evidence that may move a row but never puts a posting on a board: an
+    accepted mail proposal. An application keeps its job_id after the board
+    row is deleted, so a posting does not mean a row. The row is locked from
+    the check to the write, so a concurrent delete cannot let the write
+    create it again."""
+    with db.transaction():
+        if (
+            db.query_one(
+                "SELECT 1 FROM user_jobs WHERE user_id = %s AND job_id = %s FOR UPDATE",
+                (user_id, job_id),
+            )
+            is None
+        ):
+            return False
+        write_board_row(user_id, job_id, {"status": status})
+    return True

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from api import db
+import json
+
+from api import db, events
 from api.mail import pipeline as mail_pipeline
 from tests.client_support import client as client
 from tests.client_support import other_user_headers as other_user_headers
@@ -102,7 +104,17 @@ def test_a_rejection_is_suggested_not_applied(client, user_headers):
     assert row["person_touched_at"] is None
 
 
-def test_accepting_moves_the_board(client, user_headers):
+def test_accepting_moves_the_board_through_its_one_writer(client, user_headers, monkeypatch):
+    """The move goes through api.board.person_state, so it is in the row's
+    status history and an open board is told, as a move made on the board
+    is. A mail-side UPDATE did neither."""
+    published: list[dict] = []
+    notify = events._notify
+    monkeypatch.setattr(
+        events,
+        "_notify",
+        lambda payloads: (published.extend(map(json.loads, payloads)), notify(payloads)),
+    )
     uid = db.query_one("SELECT id FROM users WHERE email = %s", ("user@example.com",))["id"]
     job, app_id = insert_board_application(uid, "Acme", "Engineer")
     mid = insert_gmail_message(uid, kind="rejection", company="Acme")
@@ -113,9 +125,18 @@ def test_accepting_moves_the_board(client, user_headers):
         f"/v1/user/suggestions/{app_id}/{ev}", headers=user_headers, json={"response": "accepted"}
     )
     assert resp.status_code == 200
+    assert resp.json()["board_updated"] is True and resp.json()["board_status"] == "Rejected"
     row = db.query_one("SELECT status, person_touched_at FROM user_jobs WHERE job_id = %s", (job,))
     assert row["status"] == "Rejected"
     assert row["person_touched_at"] is not None
+    history = db.query(
+        "SELECT old_status, new_status FROM user_job_history WHERE user_id = %s AND job_id = %s",
+        (uid, job),
+    )
+    assert [(h["old_status"], h["new_status"]) for h in history] == [
+        ("Application Submitted", "Rejected")
+    ]
+    assert {"kind": "board_row", "user_id": uid, "job_id": job} in published
     assert client.get("/v1/user/suggestions", headers=user_headers).json()["total"] == 0
 
 

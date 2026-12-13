@@ -171,6 +171,21 @@ class ResolveResult(BaseModel):
     reason: str | None = None
 
 
+class ProposalAnswered(BaseModel):
+    """What answering actually wrote.
+
+    `board_status` is present only when a board row moved. An accepted
+    proposal on an application with no board row updates nothing, and
+    naming a status there would report a move no SELECT could find."""
+
+    ok: bool
+    response: str
+    board_updated: bool
+    board_status: str | None
+    # Complete sentences rendered verbatim by the client; None when a row moved.
+    reason: str | None
+
+
 class ResolveRequest(BaseModel):
     choice: Literal[
         "assign_application",

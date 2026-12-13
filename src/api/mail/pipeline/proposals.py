@@ -47,19 +47,22 @@ class Proposal(ProposedFrom):
     board_reason: str | None
 
 
-class ProposalAnswered(BaseModel):
-    """What answering actually wrote.
+class StatusMove(BaseModel):
+    """The board move an accepted proposal asks for: this posting's row to
+    this status. Mail does not make it, because `user_jobs` has one writer,
+    `api.board.person_state`, which also records the move in
+    `user_job_history` and tells an open board."""
 
-    `board_status` is present only when a board row moved. An accepted
-    proposal on an application with no board row updates nothing, and
-    naming a status there would report a move no SELECT could find."""
+    job_id: int
+    status: str
 
-    ok: bool
+
+class ProposalAnswer(BaseModel):
+    """A recorded answer and what it asks of the board. `move` is None for a
+    dismissal, and for an acceptance on an application with no posting."""
+
     response: str
-    board_updated: bool
-    board_status: str | None
-    # Complete sentences rendered verbatim by the client; None when a row moved.
-    reason: str | None
+    move: StatusMove | None
 
 
 # Event kinds that imply a board status change (excludes acknowledgements).
@@ -140,9 +143,9 @@ def proposals_for(user_id: int) -> list[Proposal]:
 
 def answer_proposal(
     user_id: int, application_id: int, event_id: int, response: str
-) -> ProposalAnswered | None:
-    """Record a person's answer against `event_id` and update `user_jobs.status`
-    when accepted and a board row exists.
+) -> ProposalAnswer | None:
+    """Record a person's answer against `event_id` and return the board move
+    it asks for, which the caller makes in the same transaction.
 
     Returns None if the application is not owned by `user_id` or `event_id` does
     not belong to a message currently matched to `application_id`; checking
@@ -172,27 +175,10 @@ def answer_proposal(
     if event is None or event["kind"] not in STATUS_FROM_EVENT:
         return None
 
-    status = STATUS_FROM_EVENT[event["kind"]]
     answer(user_id, event_id, STATUS_QUESTION, response)
-    updated = 0
-    if response == ACCEPTED and app["job_id"] is not None:
-        # Check actual rowcount: applications.job_id survives user_jobs deletion.
-        updated = db.execute_count(
-            "UPDATE user_jobs SET status = %s, person_touched_at = now(), updated_at = now() "
-            "WHERE user_id = %s AND job_id = %s",
-            (status, user_id, app["job_id"]),
-        )
-    return ProposalAnswered(
-        ok=True,
-        response=response,
-        board_updated=bool(updated),
-        board_status=status if updated else None,
-        # Complete sentences rendered verbatim by the client.
-        reason=None
-        if updated
-        else (
-            "Recorded. This application is not on your board, so no status moved."
-            if response == ACCEPTED
-            else "Recorded. Declining moves nothing, by design."
-        ),
+    move = (
+        StatusMove(job_id=app["job_id"], status=STATUS_FROM_EVENT[event["kind"]])
+        if response == ACCEPTED and app["job_id"] is not None
+        else None
     )
+    return ProposalAnswer(response=response, move=move)

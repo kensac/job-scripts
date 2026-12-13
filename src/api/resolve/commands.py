@@ -7,6 +7,7 @@ answers) with the acting user, so a decision is never overwritten in place.
 from __future__ import annotations
 
 from api import db
+from api.board import person_state
 from api.mail import events as mail_events
 from api.mail import match as mail_match
 from api.mail import pipeline as mail_pipeline
@@ -21,6 +22,7 @@ from api.resolve.contracts import (
     NOT_AN_APPLICATION,
     NOT_JOB_RELATED,
     REJECT_MATCH,
+    ProposalAnswered,
     ResolveRequest,
     ResolveResult,
 )
@@ -133,10 +135,46 @@ def _resolve_match(
     return ResolveResult(ok=True, choice=body.choice)
 
 
+def answer_proposal(
+    owner_id: int, application_id: int, event_id: int, response: str
+) -> ProposalAnswered | None:
+    """Record a person's answer to a status proposal and, when they accept
+    it, move their board row; None when the proposal is not theirs.
+
+    The move goes through `api.board.person_state`, the one writer of
+    `user_jobs`, so it lands in `user_job_history` and an open board hears of
+    it. The answer and the move are one transaction: an answer recorded
+    without its move would silence the proposal and leave the board where it
+    was."""
+    with db.transaction():
+        answered = mail_pipeline.answer_proposal(owner_id, application_id, event_id, response)
+        if answered is None:
+            return None
+        moved = answered.move
+        if moved is not None and not person_state.move_board_row(
+            owner_id, moved.job_id, moved.status
+        ):
+            moved = None
+    if moved is not None:
+        return ProposalAnswered(
+            ok=True, response=response, board_updated=True, board_status=moved.status, reason=None
+        )
+    return ProposalAnswered(
+        ok=True,
+        response=response,
+        board_updated=False,
+        board_status=None,
+        # Complete sentences rendered verbatim by the client.
+        reason="Recorded. This application is not on your board, so no status moved."
+        if response == mail_pipeline.ACCEPTED
+        else "Recorded. Declining moves nothing, by design.",
+    )
+
+
 def _resolve_proposal(
     application_id: int, event_id: int, body: ResolveRequest, owner_id: int
 ) -> ResolveResult:
-    answered = mail_pipeline.answer_proposal(
+    answered = answer_proposal(
         owner_id,
         application_id,
         event_id,
