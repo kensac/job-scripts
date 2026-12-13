@@ -1,46 +1,26 @@
 {
   "batches": [
     {
-      "base": "acb0be1ab81b8a4059a5245ea668d3ce6acf3259",
-      "branch": "merge-queue/batch-392",
+      "base": "cd50688c5581b0cd6e86b1030ef951f28c7e374a",
+      "branch": "merge-queue/batch-393",
       "commits": {
-        "2444": "a6060aff1d4e93514c415cd6cf19ec4b04849144",
-        "2460": "cd50688c5581b0cd6e86b1030ef951f28c7e374a"
+        "2471": "8795f662ef62e406b304140b5f9fdfca305a496a",
+        "2472": "72b9d65813e0747a2fd4141cb78bd8af9103ff38"
       },
-      "created_at": "2026-12-13T20:03:23+00:00",
-      "head": "cd50688c5581b0cd6e86b1030ef951f28c7e374a",
-      "id": 392,
+      "created_at": "2026-12-13T20:06:18+00:00",
+      "head": "72b9d65813e0747a2fd4141cb78bd8af9103ff38",
+      "id": 393,
       "prs": [
-        2444,
-        2460
+        2471,
+        2472
       ],
-      "why": "the first 2 ready entries: #2444 is retested in batches of at most 2 after its batch failed"
+      "why": "the first 2 ready entries: #2471 is retested in batches of at most 2 after its batch failed"
     }
   ],
-  "dashboard_digest": "07def17c3101c995",
-  "dashboard_times_digest": "5e94beb51c64daed",
-  "dashboard_written_at": "2026-12-13T20:03:23+00:00",
+  "dashboard_digest": "f5de746f1eda828b",
+  "dashboard_times_digest": "80a441768c02f3c7",
+  "dashboard_written_at": "2026-12-13T20:06:18+00:00",
   "entries": {
-    "2444": {
-      "batch_limit": 2,
-      "comment_id": 7678374450,
-      "enqueued_at": "2026-12-13T19:58:04+00:00",
-      "head": "5ea9294952275105c20926fbf168bdf5f54ac3aa",
-      "own_checks_superseded": true,
-      "pr": 2444,
-      "priority": 0,
-      "status_digest": "160596b4f20a2a1b"
-    },
-    "2460": {
-      "batch_limit": 2,
-      "comment_id": 7678819303,
-      "enqueued_at": "2026-12-13T19:58:04+00:00",
-      "head": "db21a15fa90deee388a3ac058280513b3943001e",
-      "own_checks_superseded": true,
-      "pr": 2460,
-      "priority": 0,
-      "status_digest": "160596b4f20a2a1b"
-    },
     "2471": {
       "batch_limit": 2,
       "comment_id": 7679319833,
@@ -49,7 +29,7 @@
       "own_checks_superseded": true,
       "pr": 2471,
       "priority": 0,
-      "status_digest": "f41a963408d2c410"
+      "status_digest": "6b00d3d8bafa93be"
     },
     "2472": {
       "batch_limit": 2,
@@ -59,7 +39,7 @@
       "own_checks_superseded": true,
       "pr": 2472,
       "priority": 0,
-      "status_digest": "1ed68494325f45ec"
+      "status_digest": "6b00d3d8bafa93be"
     },
     "2473": {
       "batch_limit": null,
@@ -68,7 +48,7 @@
       "head": "27ab3c5578e58da8c13f4bd115aec1466e307c21",
       "pr": 2473,
       "priority": 0,
-      "status_digest": "cb850110e94a3357"
+      "status_digest": "b8131f93a0ef5d99"
     }
   },
   "history": [
@@ -1605,17 +1585,31 @@
       "queued_at": "2026-12-13T19:47:05+00:00",
       "tested_since": "2026-12-13T19:52:54+00:00",
       "title": "Close api.ai and core.fetching to everything but their public modules"
+    },
+    {
+      "at": "2026-12-13T20:06:18+00:00",
+      "author": "kensac",
+      "batch": 392,
+      "batch_size": 2,
+      "kind": "landed",
+      "pr": 2444,
+      "queued_at": "2026-12-13T19:58:04+00:00",
+      "tested_since": "2026-12-13T20:03:23+00:00",
+      "title": "Record each table's owner on its model, and hold every write to it"
+    },
+    {
+      "at": "2026-12-13T20:06:18+00:00",
+      "author": "kensac",
+      "batch": 392,
+      "batch_size": 2,
+      "kind": "landed",
+      "pr": 2460,
+      "queued_at": "2026-12-13T19:58:04+00:00",
+      "tested_since": "2026-12-13T20:03:23+00:00",
+      "title": "Retry an ended task and cancel a task with everything below it on the admin queue"
     }
   ],
   "landed": [
-    {
-      "head": "da95bd45b177e1387edb8c58a14e4bfdf0d7e29f",
-      "pr": 2260
-    },
-    {
-      "head": "e4ed0353c08185034ce8f37bc34776177469be1d",
-      "pr": 2271
-    },
     {
       "head": "d5b133ca2c0a8a4327887bf568b1b5729a18bda9",
       "pr": 2274
@@ -2007,8 +2001,16 @@
     {
       "head": "4976df9c0c5b81d9bcc0c58067663ac9d83558c9",
       "pr": 2468
+    },
+    {
+      "head": "5ea9294952275105c20926fbf168bdf5f54ac3aa",
+      "pr": 2444
+    },
+    {
+      "head": "db21a15fa90deee388a3ac058280513b3943001e",
+      "pr": 2460
     }
   ],
-  "next_batch": 393,
+  "next_batch": 394,
   "version": 1
 }
