@@ -20,6 +20,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from api import db, events, pull_cadence, queue
+from api.task_priority import Priority
 from core import catalog
 from core.pool import in_transaction
 
@@ -98,13 +99,16 @@ def enqueue(
     subject: dict[str, Any],
     payload: dict[str, Any],
     *,
+    priority: Priority,
     scheduled: bool = False,
     dedupe_key: str | None = None,
 ) -> Admission:
     """Admit `kind` for `subject` in a transaction of its own and announce
     the new task once it is committed."""
     with db.transaction():
-        admission = admit(kind, subject, payload, scheduled=scheduled, dedupe_key=dedupe_key)
+        admission = admit(
+            kind, subject, payload, priority=priority, scheduled=scheduled, dedupe_key=dedupe_key
+        )
     if admission.task_id is not None:
         events.publish_task(admission.task_id)
     return admission
@@ -115,6 +119,7 @@ def admit(
     subject: dict[str, Any],
     payload: dict[str, Any],
     *,
+    priority: Priority,
     scheduled: bool = False,
     dedupe_key: str | None = None,
 ) -> Admission:
@@ -122,6 +127,10 @@ def admit(
     the subject's row locked so two requests cannot both enqueue. The
     admission names the new task, or the conflicting one, or neither when
     the subject needs no task now.
+
+    `priority` says whether a person is waiting on it (api.task_priority).
+    A conflicting task still pending is raised to it, since the person now
+    waits on that one.
 
     Runs in the caller's transaction, which holds the lock until it commits;
     the caller announces the task after that (events.publish_task)."""
@@ -152,6 +161,8 @@ def admit(
     statuses = ("pending",) if scheduled else ACTIVE_STATUSES
     conflict = in_flight(kind, subject, statuses=statuses)
     if conflict:
+        if conflict.status == "pending":
+            queue.raise_priority([conflict.id], priority)
         return Admission(conflict=conflict)
     if scheduled:
         if not owner["active"]:
@@ -170,4 +181,6 @@ def admit(
             catalog.set_extraction_status(subject["job_id"], "pending")
         elif owner["extraction_status"] != "pending":
             return Admission()
-    return Admission(task_id=queue.insert(kind, {**payload, **subject}, dedupe_key))
+    return Admission(
+        task_id=queue.insert(kind, {**payload, **subject}, dedupe_key, priority=priority)
+    )

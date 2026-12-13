@@ -14,6 +14,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    SmallInteger,
     Text,
     UniqueConstraint,
     text,
@@ -444,6 +445,9 @@ class Task(Base):
     progress: Mapped[Any | None] = mapped_column(JSONB)
     # A task put back until a host's slot opens is not claimed before then.
     not_before: Mapped[datetime.datetime | None]
+    # Whether a person is waiting on it (api.task_priority.Priority); the
+    # claim counts each level as due a head start earlier.
+    priority: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
     # WHEN PROGRESS LAST CHANGED, which is not when the row was last written.
     # A heartbeat proves the process is alive; this is the only column that can
     # say the WORK advanced, and telling those apart is the open problem a

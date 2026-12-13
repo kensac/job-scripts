@@ -121,14 +121,26 @@ held everything enqueued after it: on 2026-10-10 a `poll_batches` waited 95
 minutes behind 240 pulls and 115 board recomputes. The shift is derived, not
 tuned. A pull that has waited its source's interval has missed one pull, and
 the scheduler makes no second one while it is pending, so the delay never
-stacks. It also bounds the wait: a pull created at T is claimed before any task
-created after T plus its interval, so a backlog of short kinds cannot starve
-ingest. A pull a person asked for carries no host and keeps its place by age.
+stacks. It also bounds the wait: a pull created at T is claimed before any
+background task created after T plus its interval, so a backlog of short kinds
+cannot starve ingest. A pull a person asked for carries no host and keeps its place by age.
 The order reads a `sources` row through a scalar subquery so the claim's
 `FOR UPDATE` locks only the task row. It sorts every eligible pending row
 instead of stopping at the first in index order; on production with 316
 pending that cost 4 to 8 ms against 1 to 2 ms, both reading only
 `idx_tasks_status`.
+
+**A task a person is waiting on counts as due a day earlier.** Whoever
+enqueues says so: `priority=Priority.INTERACTIVE` (`api.task_priority`) on
+`queue.enqueue` or `task_admission`, and the claim subtracts a head start per
+level, read from `tasks.priority`. Declare it at the call, not per kind: a
+board recompute is a person's request after an edit and a sweep's every
+cycle. A request that finds its work already queued raises that task
+(`queue.raise_priority`), and a chunk is claimed at least as soon as its
+parent. The head start, not a strict tier, keeps bulk work from starving: a
+task due at T is passed only by waited-on tasks due before T plus a day. A
+fan-out over everyone (the API's startup refresh, a pull of every board) is
+background even when a request started it.
 
 **Process alive and handler progressing are different facts.** A liveness
 signal decoupled from the work cannot observe the work stopping; a liveness

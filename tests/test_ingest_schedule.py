@@ -6,6 +6,7 @@ import datetime
 
 from api import db, queue, time_zone, worker
 from api.board import visibility
+from api.task_priority import Priority
 from tests.config_support import write_config
 from tests.factories.jobs import make_job
 from tests.factories.sources import make_source, pull_every
@@ -250,3 +251,15 @@ def test_a_person_with_a_recompute_still_queued_gets_no_second_one():
         "WHERE kind = 'recompute_board' AND status = 'pending'"
     )
     assert sorted(int(r["uid"]) for r in pending) == sorted([queued, running])
+
+
+def test_a_person_waits_on_the_recompute_already_queued_for_them():
+    """A preference edit finds the schedule's recompute still queued and
+    gets no second one, so that one is raised to the person's priority."""
+    uid = make_user(sub="edits")
+    scheduled = make_task("recompute_board", {"user_id": uid, "cycle": "old"}, status="pending")
+
+    visibility.request_refresh(uid)
+
+    rows = db.query("SELECT id, priority FROM tasks WHERE kind = 'recompute_board'")
+    assert [(r["id"], r["priority"]) for r in rows] == [(scheduled, Priority.INTERACTIVE)]

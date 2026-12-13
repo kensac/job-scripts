@@ -23,6 +23,7 @@ from api.mail import imap, imap_accounts
 from api.models import Ok
 from api.problem import PROVIDER_REFUSALS, refuse
 from api.queue import enqueue
+from api.task_priority import Priority
 
 router = APIRouter(prefix="/user/imap")
 
@@ -147,6 +148,7 @@ def connect_imap(body: ImapCredentials, user: AuthedUser = Depends(require_user)
         "sync_imap",
         {"user_id": user.id},
         dedupe_key=f"imap-connect:{user.id}:{status['connected_at'].isoformat()}",
+        priority=Priority.INTERACTIVE,
     )
     return ImapStatus(**status)
 
