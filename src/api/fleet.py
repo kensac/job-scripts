@@ -16,8 +16,11 @@ overrides it in either direction.
 
 from __future__ import annotations
 
+from typing import LiteralString
+
 from api import db
 from api.config_keys.fleet import FLEET_MODE
+from core import payload_versions
 
 # A worker whose last heartbeat is older than this is gone, not idle.
 # Everything that asks which workers are live counts only those that beat
@@ -40,6 +43,19 @@ SEEN_WITHIN = "7 days"
 # (WORKER_FRESH) is more than any handover between them takes.
 # Read by the heartbeat in api.worker, which stamps peer_seen_at.
 OVERLAP_AT_LEAST = "2 minutes"
+
+
+def reads_payload(worker: LiteralString, task: LiteralString) -> LiteralString:
+    """SQL that is true when the worker_status row aliased `worker` runs an
+    image that reads the payload of the tasks row aliased `task`, as its
+    claim would judge it (core.payload_versions). A worker whose report is
+    missing or from another release is on an image older than the report,
+    which claimed every version of each kind it ran."""
+    return (
+        f"({worker}.payload_reads IS NULL"
+        f" OR {worker}.payload_reads_release IS DISTINCT FROM {worker}.release"
+        f" OR {payload_versions.readable_sql(f'{worker}.payload_reads', task)})"
+    )
 
 
 def derived() -> bool:

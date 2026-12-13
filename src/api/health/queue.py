@@ -5,9 +5,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from api import db
+from api import db, fleet
 from api.config_keys.fleet import INGEST_INTERVAL_MINUTES
-from api.config_keys.health import INGEST_BACKLOG_CYCLES, INGEST_OVERDUE_HOURS
+from api.config_keys.health import (
+    INGEST_BACKLOG_CYCLES,
+    INGEST_OVERDUE_HOURS,
+    QUEUE_STALL_MINUTES,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -18,8 +22,67 @@ def _detect_queue() -> list[dict[str, Any]]:
     stale). The threshold is persisted config, so an operator tunes it
     without a deploy. A worker idle beside work it could claim is judged per
     worker, in api.health.fleet. Pulls due for hours and still unclaimed
-    are judged per host, with what holds them."""
-    return [*_ingest_backlog(), *_ingest_pulls_overdue()]
+    are judged per host, with what holds them. Tasks no live worker's image
+    can read are judged per kind."""
+    return [*_ingest_backlog(), *_ingest_pulls_overdue(), *_unreadable_tasks()]
+
+
+def _unreadable_tasks() -> list[dict[str, Any]]:
+    """Per kind, pending tasks older than `queue_stall_minutes` that no live
+    worker's image reads: a kind none has a handler for, or a payload
+    version none reads (core.payload_versions).
+
+    The claim leaves such a task for an image that reads it, so during a roll
+    it waits for a rolled host. Once no image that reads it is left, it waits
+    for ever and nothing else says so: queue_stalled counts only what a
+    worker could claim. That happens when a release stops reading a version
+    while tasks of it are still queued, or after a rollback past the release
+    that started writing one. Nothing is reported while no worker is live,
+    which is a different fault."""
+    minutes = QUEUE_STALL_MINUTES.read()
+    rows = db.query(
+        f"""
+        SELECT t.kind, array_agg(DISTINCT t.payload_version ORDER BY t.payload_version)
+                   AS versions,
+               COUNT(*) AS pending,
+               EXTRACT(EPOCH FROM now() - MIN(t.created_at)) / 60 AS oldest_minutes
+        FROM tasks t
+        WHERE t.status = 'pending'
+          AND t.created_at < now() - make_interval(mins => %(minutes)s)
+          AND EXISTS (SELECT 1 FROM worker_status w
+                      WHERE w.last_seen > now() - %(fresh)s::interval)
+          AND NOT EXISTS (SELECT 1 FROM worker_status w
+                          WHERE w.last_seen > now() - %(fresh)s::interval
+                            AND {fleet.reads_payload("w", "t")})
+        GROUP BY t.kind
+        ORDER BY t.kind
+        """,
+        {"minutes": minutes, "fresh": fleet.WORKER_FRESH},
+    )
+    return [
+        {
+            "kind": "task_unreadable",
+            "subject": r["kind"],
+            "severity": "critical",
+            "message": (
+                f"{r['pending']} pending {r['kind']} tasks at payload version "
+                f"{', '.join(str(v) for v in r['versions'])} have waited up to "
+                f"{float(r['oldest_minutes']):.0f} minutes, and no live worker's image reads "
+                "them. A roll under way ends this when a host that reads them comes up; "
+                "otherwise a release stopped reading a version these still hold, or the "
+                "fleet rolled back past the release that writes it. Roll a release that "
+                "reads them, or cancel them."
+            ),
+            "detail": {
+                "kind": r["kind"],
+                "versions": r["versions"],
+                "pending": r["pending"],
+                "oldest_minutes": round(float(r["oldest_minutes"]), 1),
+                "stall_minutes": minutes,
+            },
+        }
+        for r in rows
+    ]
 
 
 def _ingest_pulls_overdue() -> list[dict[str, Any]]:

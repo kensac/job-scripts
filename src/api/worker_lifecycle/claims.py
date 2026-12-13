@@ -8,6 +8,7 @@ from api import db, embedding_settings, hosts, metrics, pull_cadence, task_histo
 from api.config_keys.fleet import TASK_HEARTBEAT_TIMEOUT_MINUTES, TASK_MAX_ATTEMPTS
 from api.queue import RETRIES_SPENT
 from api.worker_lifecycle import capabilities
+from core import payload_versions
 from core.env import WORKER_NAME, env_list
 from tasks.registry import HANDLERS
 
@@ -88,14 +89,25 @@ CLAIM_ORDER = f"""
     id"""
 
 
+def payload_reads() -> dict[str, list[int]]:
+    """The payload versions of each kind this image has a handler for and
+    reads: what it claims, and what it reports on its heartbeat for the
+    queue detectors."""
+    return payload_versions.readable(HANDLERS)
+
+
+_READABLE = payload_versions.readable_sql("%(payload_reads)s::jsonb", "tasks")
+
+
 def claim_task(worker_name: str, too_heavy: list[str] | None = None) -> dict[str, Any] | None:
     """Claim the next eligible pending task for this worker, or None.
 
-    Only kinds this image has a handler for. A roll goes host by host, and
-    a host still on the old image sees the new kind a rolled host enqueued:
-    on 2026-09-05 one host claimed the first classify_locations task and
-    failed it terminally as an unknown kind, in the seconds before its own
-    deploy. A kind this worker cannot run waits for one that can.
+    Only kinds this image has a handler for, at a payload version that
+    handler reads (core.payload_versions). A roll goes host by host, and a
+    host still on the old image sees what a rolled host enqueued: on
+    2026-09-05 one host claimed the first classify_locations task and failed
+    it terminally as an unknown kind, in the seconds before its own deploy.
+    A task this worker cannot read waits for a worker that can.
 
     `too_heavy` names kinds that need more slots than a worker running several
     tasks has free; they wait for a worker, or a moment, with the room."""
@@ -108,7 +120,7 @@ def claim_task(worker_name: str, too_heavy: list[str] | None = None) -> dict[str
                              last_heartbeat = now(), attempts = attempts + 1,
                              worker = %(worker)s
             WHERE id = (SELECT id FROM tasks WHERE status = 'pending'
-                          AND kind = ANY(%(known)s) {kinds_clause}
+                          AND {_READABLE} {kinds_clause}
                           -- Not before its time, and not against a host whose
                           -- slot for this address is still closed, or whose
                           -- request rate has this address's pulls booked
@@ -124,12 +136,13 @@ def claim_task(worker_name: str, too_heavy: list[str] | None = None) -> dict[str
                           AND NOT (COALESCE(tasks.payload->'refused_by', '[]'::jsonb)
                                    ? %(egress)s)
                         ORDER BY {CLAIM_ORDER} LIMIT 1 FOR UPDATE SKIP LOCKED)
-            RETURNING id, kind, payload, attempts, worker, {RETRIES_SPENT} AS retries_spent
+            RETURNING id, kind, payload, payload_version, attempts, worker,
+                      {RETRIES_SPENT} AS retries_spent
             """,
             "claimed",
         ),
         {
-            "known": list(HANDLERS),
+            "payload_reads": db.jsonb(payload_reads()),
             "kinds": WORKER_KINDS,
             "exclude": exclude,
             "worker": worker_name,

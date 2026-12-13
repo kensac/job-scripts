@@ -426,6 +426,12 @@ class Task(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     kind: Mapped[str] = mapped_column(Text)
     payload: Mapped[dict] = mapped_column(JSONB)
+    # The shape of the payload, as its kind's writers declared it when it was
+    # enqueued (core.payload_versions). A worker claims a task only at a
+    # version its image reads. A column rather than a payload key: a handler
+    # that drops or copies payload keys (into a chunk of another kind) cannot
+    # carry it off, and adding it with a default rewrote no row.
+    payload_version: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     dedupe_key: Mapped[str | None] = mapped_column(Text, unique=True)
     parent_id: Mapped[int | None] = mapped_column(BigInteger)
     status: Mapped[str] = mapped_column(Text, server_default=text("'pending'"))
@@ -575,6 +581,13 @@ class WorkerStatus(Base):
     # release, as browser is.
     capabilities: Mapped[list[str] | None] = mapped_column()
     capabilities_release: Mapped[str | None] = mapped_column(Text)
+    # The payload versions of each kind its image reads
+    # (core.payload_versions.readable), so queue_stalled counts only what it
+    # could claim and task_unreadable finds a task no live worker reads.
+    # Trusted only while payload_reads_release is release, as browser is: an
+    # older image writes neither, and claims every version of what it runs.
+    payload_reads: Mapped[dict[str, list[int]] | None] = mapped_column(JSONB)
+    payload_reads_release: Mapped[str | None] = mapped_column(Text)
     # The last beat at which another worker had been running beside this one
     # for a while (api.worker), the evidence api.fleet reads. Kept across
     # restarts, which overwrite started_at, so a roll or one host going down
