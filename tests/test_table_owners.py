@@ -69,9 +69,6 @@ _EXTRA_WRITERS = {
     ("source_requests", "api.routers.admin.sources"): "C2",
     ("sources", "api.pull_cadence"): "C2",
     ("sources", "tasks.ingest"): "C2",
-    # C3: saved filters become a service, api.filters.
-    ("user_filters", "api.routers.filtering.presets"): "C3",
-    ("user_filters", "api.routers.filtering.search_presets"): "C3",
     # C7: derived facts are written by their derivation.
     ("latest_posting_checks_dirty", "tasks.page_text_judging"): "C7",
     # Not yet planned: each moves into its owner the same way.
