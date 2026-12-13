@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "a9be64a5db2894972f01607af15ff84122b822b9",
-      "branch": "merge-queue/batch-376",
-      "commits": {
-        "2428": "5d7fdfe5966ff7fafde3b4f48322403ae2962e9a"
-      },
-      "created_at": "2026-12-13T18:39:58+00:00",
-      "head": "5d7fdfe5966ff7fafde3b4f48322403ae2962e9a",
-      "id": 376,
-      "prs": [
-        2428
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "b82efaa30631317c",
-  "dashboard_times_digest": "979104d6409313be",
-  "dashboard_written_at": "2026-12-13T18:39:58+00:00",
-  "entries": {
-    "2428": {
-      "batch_limit": null,
-      "comment_id": 7678018485,
-      "enqueued_at": "2026-12-13T18:39:58+00:00",
-      "head": "6016b06fd2d665730fb407dbb86ed35c0d4d1295",
-      "own_checks_superseded": true,
-      "pr": 2428,
-      "priority": 0,
-      "status_digest": "9a1173757c62ca14"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "234037c12daebdb2",
+  "dashboard_times_digest": "77304dcc5fe61a0f",
+  "dashboard_written_at": "2026-12-13T18:41:58+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1151,6 +1125,17 @@
       "queued_at": "2026-12-13T17:10:11+00:00",
       "tested_since": "2026-12-13T17:10:11+00:00",
       "title": "Update dependency ruff to v0.17.7"
+    },
+    {
+      "at": "2026-12-13T18:41:58+00:00",
+      "author": "kensac",
+      "batch": 376,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2428,
+      "queued_at": "2026-12-13T18:39:58+00:00",
+      "tested_since": "2026-12-13T18:39:58+00:00",
+      "title": "Record every step a task takes in task_events"
     }
   ],
   "landed": [
@@ -1489,6 +1474,10 @@
     {
       "head": "1f6c2a2c3c86dd7762226f9dc16fdfea0652499f",
       "pr": 2426
+    },
+    {
+      "head": "6016b06fd2d665730fb407dbb86ed35c0d4d1295",
+      "pr": 2428
     }
   ],
   "next_batch": 377,
