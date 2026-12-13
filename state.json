@@ -1,117 +1,33 @@
 {
   "batches": [
     {
-      "base": "0dad33870d1f8476ecaa169f5a7d723294f21ff4",
-      "branch": "merge-queue/batch-389",
+      "base": "5b2d295e3dc0857732dec10f3fc03539132322f7",
+      "branch": "merge-queue/batch-390",
       "commits": {
-        "2438": "5b2d295e3dc0857732dec10f3fc03539132322f7",
-        "2450": "5c8ec8d5c770fae13a14dfc04c282115d0bb4b8a",
-        "2453": "da4082fad78c9ea9017609fdab5b6c1c75734255",
-        "2454": "dc06ca7ef660bab595de1c01f549378751ecd617",
-        "2457": "315d2e5686e6d3eef9fb210ab56d06d68cc16007"
+        "2468": "acb0be1ab81b8a4059a5245ea668d3ce6acf3259"
       },
-      "created_at": "2026-12-13T19:47:05+00:00",
-      "head": "5b2d295e3dc0857732dec10f3fc03539132322f7",
-      "id": 389,
+      "created_at": "2026-12-13T19:52:54+00:00",
+      "head": "acb0be1ab81b8a4059a5245ea668d3ce6acf3259",
+      "id": 390,
       "prs": [
-        2453,
-        2454,
-        2450,
-        2457,
-        2438
+        2468
       ],
-      "why": "the first 6 ready entries: #2453 is retested in batches of at most 6 after its batch failed"
+      "why": "all 4 ready entries"
     }
   ],
-  "dashboard_digest": "5882a5e50ce64063",
-  "dashboard_times_digest": "b6da4cbfa7192923",
-  "dashboard_written_at": "2026-12-13T19:51:21+00:00",
+  "dashboard_digest": "882c260065429d80",
+  "dashboard_times_digest": "0078b9f7c38afce8",
+  "dashboard_written_at": "2026-12-13T19:52:54+00:00",
   "entries": {
-    "2438": {
-      "batch_limit": null,
-      "comment_id": 7678458261,
-      "enqueued_at": "2026-12-13T19:47:05+00:00",
-      "head": "351c4d53ac0456477baa0677d847cc2488439348",
-      "own_checks_superseded": true,
-      "pr": 2438,
-      "priority": 0,
-      "status_digest": "48b1bea7cbdc807d"
-    },
-    "2444": {
-      "batch_limit": null,
-      "comment_id": 7678374450,
-      "enqueued_at": "2026-12-13T19:48:56+00:00",
-      "head": "0e017315c689acfd3a3524ddb4479b31e3b411bf",
-      "pr": 2444,
-      "priority": 0,
-      "status_digest": "466c1300d5ba565a"
-    },
-    "2450": {
-      "batch_limit": 6,
-      "comment_id": 7678753256,
-      "enqueued_at": "2026-12-13T19:34:28+00:00",
-      "head": "e832bdc2dc9be57688c84502f50ce91a59f7fda1",
-      "own_checks_superseded": true,
-      "pr": 2450,
-      "priority": 0,
-      "status_digest": "48b1bea7cbdc807d"
-    },
-    "2453": {
-      "batch_limit": 6,
-      "comment_id": 7678637209,
-      "enqueued_at": "2026-12-13T19:19:13+00:00",
-      "head": "69edcae0d1b35cd82ad36f7f02e5950b3ff1fa2f",
-      "own_checks_superseded": true,
-      "pr": 2453,
-      "priority": 0,
-      "status_digest": "48b1bea7cbdc807d"
-    },
-    "2454": {
-      "batch_limit": 6,
-      "comment_id": 7678637492,
-      "enqueued_at": "2026-12-13T19:19:13+00:00",
-      "head": "9d93e3b1b08cf095ccb90240e63d7cbdde718589",
-      "own_checks_superseded": true,
-      "pr": 2454,
-      "priority": 0,
-      "status_digest": "48b1bea7cbdc807d"
-    },
-    "2457": {
-      "batch_limit": 6,
-      "comment_id": 7678755999,
-      "enqueued_at": "2026-12-13T19:34:28+00:00",
-      "head": "8a2e58a13268623ae09097aa755262671082a216",
-      "own_checks_superseded": true,
-      "pr": 2457,
-      "priority": 0,
-      "status_digest": "48b1bea7cbdc807d"
-    },
-    "2458": {
-      "batch_limit": null,
-      "comment_id": 7678545263,
-      "enqueued_at": "2026-12-13T19:47:05+00:00",
-      "head": "441ffa367762111885efe383ed8f935a8b869392",
-      "pr": 2458,
-      "priority": 0,
-      "status_digest": "469074141a40709a"
-    },
-    "2460": {
-      "batch_limit": null,
-      "comment_id": 7678819303,
-      "enqueued_at": "2026-12-13T19:51:21+00:00",
-      "head": "32cb960a90ee387bcbc8b3e32a3069650cf7fd86",
-      "pr": 2460,
-      "priority": 0,
-      "status_digest": "9ebbcf5ec2c65383"
-    },
     "2468": {
       "batch_limit": null,
       "comment_id": 7679156834,
       "enqueued_at": "2026-12-13T19:47:05+00:00",
       "head": "4976df9c0c5b81d9bcc0c58067663ac9d83558c9",
+      "own_checks_superseded": true,
       "pr": 2468,
       "priority": 0,
-      "status_digest": "b589a15b5605f400"
+      "status_digest": "907d8c640be24fd4"
     }
   },
   "history": [
@@ -1555,29 +1471,91 @@
       "queued_at": "2026-12-13T19:40:04+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Retry an ended task and cancel a task with everything below it on the admin queue"
+    },
+    {
+      "at": "2026-12-13T19:52:54+00:00",
+      "author": "kensac",
+      "batch": 389,
+      "batch_size": 5,
+      "kind": "landed",
+      "pr": 2453,
+      "queued_at": "2026-12-13T19:19:13+00:00",
+      "tested_since": "2026-12-13T19:47:05+00:00",
+      "title": "Keep each vendor's posting text in its own ats module"
+    },
+    {
+      "at": "2026-12-13T19:52:54+00:00",
+      "author": "kensac",
+      "batch": 389,
+      "batch_size": 5,
+      "kind": "landed",
+      "pr": 2454,
+      "queued_at": "2026-12-13T19:19:13+00:00",
+      "tested_since": "2026-12-13T19:47:05+00:00",
+      "title": "Give the five modules without a docstring one"
+    },
+    {
+      "at": "2026-12-13T19:52:54+00:00",
+      "author": "kensac",
+      "batch": 389,
+      "batch_size": 5,
+      "kind": "landed",
+      "pr": 2450,
+      "queued_at": "2026-12-13T19:34:28+00:00",
+      "tested_since": "2026-12-13T19:47:05+00:00",
+      "title": "Write every resume table only through api.resumes"
+    },
+    {
+      "at": "2026-12-13T19:52:54+00:00",
+      "author": "kensac",
+      "batch": 389,
+      "batch_size": 5,
+      "kind": "landed",
+      "pr": 2457,
+      "queued_at": "2026-12-13T19:34:28+00:00",
+      "tested_since": "2026-12-13T19:47:05+00:00",
+      "title": "Drain a stopping worker instead of releasing its tasks at once"
+    },
+    {
+      "at": "2026-12-13T19:52:54+00:00",
+      "author": "kensac",
+      "batch": 389,
+      "batch_size": 5,
+      "kind": "landed",
+      "pr": 2438,
+      "queued_at": "2026-12-13T19:47:05+00:00",
+      "tested_since": "2026-12-13T19:47:05+00:00",
+      "title": "Split core.store: page text, reach and batch bookkeeping leave the ledger writer"
+    },
+    {
+      "at": "2026-12-13T19:52:54+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2444,
+      "queued_at": "2026-12-13T19:48:56+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Record each table's owner on its model, and hold every write to it"
+    },
+    {
+      "at": "2026-12-13T19:52:54+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2458,
+      "queued_at": "2026-12-13T19:47:05+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Gather the source catalog into api.sources, the one writer of its tables"
+    },
+    {
+      "at": "2026-12-13T19:52:54+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2460,
+      "queued_at": "2026-12-13T19:51:21+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Retry an ended task and cancel a task with everything below it on the admin queue"
     }
   ],
   "landed": [
-    {
-      "head": "2449671a89bf5e5b363862e3988e6b2e138d7c1f",
-      "pr": 2252
-    },
-    {
-      "head": "e43ef0a52b94fe90b2c6ca151feda2564c149bda",
-      "pr": 2254
-    },
-    {
-      "head": "9ec4cff0bbbb2f88f26ebcd4f6d4058715f4c6f6",
-      "pr": 2257
-    },
-    {
-      "head": "ec3d3fc71a5ddf5227cd6923adc16233f0c2d15b",
-      "pr": 2261
-    },
-    {
-      "head": "3df737b3304d15b4f61271a6f2a852bb3685b57b",
-      "pr": 2256
-    },
     {
       "head": "f97d391f505d4e5228edbd426c4d67f4d559228e",
       "pr": 2266
@@ -1957,8 +1935,28 @@
     {
       "head": "a8779a856fbcac4f426f5099e49b767063104d70",
       "pr": 2440
+    },
+    {
+      "head": "69edcae0d1b35cd82ad36f7f02e5950b3ff1fa2f",
+      "pr": 2453
+    },
+    {
+      "head": "9d93e3b1b08cf095ccb90240e63d7cbdde718589",
+      "pr": 2454
+    },
+    {
+      "head": "e832bdc2dc9be57688c84502f50ce91a59f7fda1",
+      "pr": 2450
+    },
+    {
+      "head": "8a2e58a13268623ae09097aa755262671082a216",
+      "pr": 2457
+    },
+    {
+      "head": "351c4d53ac0456477baa0677d847cc2488439348",
+      "pr": 2438
     }
   ],
-  "next_batch": 390,
+  "next_batch": 391,
   "version": 1
 }
