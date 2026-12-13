@@ -23,9 +23,9 @@
       "why": "all 5 ready entries"
     }
   ],
-  "dashboard_digest": "6043e4a2a040adc4",
-  "dashboard_times_digest": "0407179c0c047f89",
-  "dashboard_written_at": "2026-12-13T19:02:27+00:00",
+  "dashboard_digest": "947e056a67763dce",
+  "dashboard_times_digest": "5a695034fc176fef",
+  "dashboard_written_at": "2026-12-13T19:07:55+00:00",
   "entries": {
     "2434": {
       "batch_limit": null,
@@ -35,7 +35,16 @@
       "own_checks_superseded": true,
       "pr": 2434,
       "priority": 0,
-      "status_digest": "aca2abe0249b9105"
+      "status_digest": "2ba81d097512e0ef"
+    },
+    "2438": {
+      "batch_limit": null,
+      "comment_id": 7678458261,
+      "enqueued_at": "2026-12-13T19:07:55+00:00",
+      "head": "55347bbd84b38a8dc3fcfab8717159a570510a36",
+      "pr": 2438,
+      "priority": 0,
+      "status_digest": "495fbec8e9840a20"
     },
     "2441": {
       "batch_limit": null,
@@ -45,7 +54,7 @@
       "own_checks_superseded": true,
       "pr": 2441,
       "priority": 0,
-      "status_digest": "aca2abe0249b9105"
+      "status_digest": "2ba81d097512e0ef"
     },
     "2444": {
       "batch_limit": null,
@@ -55,7 +64,7 @@
       "own_checks_superseded": true,
       "pr": 2444,
       "priority": 0,
-      "status_digest": "aca2abe0249b9105"
+      "status_digest": "2ba81d097512e0ef"
     },
     "2445": {
       "batch_limit": null,
@@ -65,7 +74,7 @@
       "own_checks_superseded": true,
       "pr": 2445,
       "priority": 0,
-      "status_digest": "aca2abe0249b9105"
+      "status_digest": "2ba81d097512e0ef"
     },
     "2447": {
       "batch_limit": null,
@@ -75,7 +84,25 @@
       "own_checks_superseded": true,
       "pr": 2447,
       "priority": 0,
-      "status_digest": "aca2abe0249b9105"
+      "status_digest": "2ba81d097512e0ef"
+    },
+    "2451": {
+      "batch_limit": null,
+      "comment_id": 7678459643,
+      "enqueued_at": "2026-12-13T19:07:55+00:00",
+      "head": "8a7ea464afcf61e1aedbe2ce1abb99e62bc32f76",
+      "pr": 2451,
+      "priority": 0,
+      "status_digest": "a642ca40aedb8d9a"
+    },
+    "2452": {
+      "batch_limit": null,
+      "comment_id": 7678459979,
+      "enqueued_at": "2026-12-13T19:07:55+00:00",
+      "head": "73412828eb081efc99ee0f103b3b5ab6c1bcca84",
+      "pr": 2452,
+      "priority": 0,
+      "status_digest": "f47d45cc80934195"
     }
   },
   "history": [
