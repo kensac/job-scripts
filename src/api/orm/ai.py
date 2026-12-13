@@ -30,9 +30,10 @@ class AiQuery(Base):
     rebuilt by core.verdicts.inputs) and what it cost is the model_calls row
     (model_call_id); neither is copied here.
 
-    The oldest table here: created by core/store.py's own DDL from the first
-    commit and adopted by alembic in f3a4b5c6d7e8, so this class mirrors what
-    production holds rather than what a fresh design would choose. Keyed by
+    The oldest table here: from the first commit until alembic adopted it in
+    f3a4b5c6d7e8, which holds its DDL now, its writer (core/store.py then,
+    core.verdicts.ledger now) created it at import, so this class mirrors
+    what production holds rather than what a fresh design would choose. Keyed by
     url, not job id, because a cache of paid AI work outlives the job row.
 
     The two INCLUDE indexes serve the board's "latest verdict per url" reads
