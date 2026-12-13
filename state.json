@@ -1,33 +1,69 @@
 {
   "batches": [
     {
-      "base": "5b2d295e3dc0857732dec10f3fc03539132322f7",
-      "branch": "merge-queue/batch-390",
+      "base": "acb0be1ab81b8a4059a5245ea668d3ce6acf3259",
+      "branch": "merge-queue/batch-391",
       "commits": {
-        "2468": "acb0be1ab81b8a4059a5245ea668d3ce6acf3259"
+        "2444": "c7fbaa26bf99fe488f122aea1a99000223021e89",
+        "2460": "51099a2b05ad5236772fd21d3de5798c1f52bc8e",
+        "2471": "1709db74adbc74bbf8e4bab7b7b12f6efcbbf5c4",
+        "2472": "9c61cc90ec1c047605a245a68ebae59d3a3f3058"
       },
-      "created_at": "2026-12-13T19:52:54+00:00",
-      "head": "acb0be1ab81b8a4059a5245ea668d3ce6acf3259",
-      "id": 390,
+      "created_at": "2026-12-13T19:58:04+00:00",
+      "head": "9c61cc90ec1c047605a245a68ebae59d3a3f3058",
+      "id": 391,
       "prs": [
-        2468
+        2444,
+        2460,
+        2471,
+        2472
       ],
       "why": "all 4 ready entries"
     }
   ],
-  "dashboard_digest": "882c260065429d80",
-  "dashboard_times_digest": "0078b9f7c38afce8",
-  "dashboard_written_at": "2026-12-13T19:52:54+00:00",
+  "dashboard_digest": "c026c7416e864998",
+  "dashboard_times_digest": "f2048f9d1a9686c5",
+  "dashboard_written_at": "2026-12-13T19:58:04+00:00",
   "entries": {
-    "2468": {
+    "2444": {
       "batch_limit": null,
-      "comment_id": 7679156834,
-      "enqueued_at": "2026-12-13T19:47:05+00:00",
-      "head": "4976df9c0c5b81d9bcc0c58067663ac9d83558c9",
+      "comment_id": 7678374450,
+      "enqueued_at": "2026-12-13T19:58:04+00:00",
+      "head": "5ea9294952275105c20926fbf168bdf5f54ac3aa",
       "own_checks_superseded": true,
-      "pr": 2468,
+      "pr": 2444,
       "priority": 0,
-      "status_digest": "907d8c640be24fd4"
+      "status_digest": "7b055e8ed5e28e63"
+    },
+    "2460": {
+      "batch_limit": null,
+      "comment_id": 7678819303,
+      "enqueued_at": "2026-12-13T19:58:04+00:00",
+      "head": "db21a15fa90deee388a3ac058280513b3943001e",
+      "own_checks_superseded": true,
+      "pr": 2460,
+      "priority": 0,
+      "status_digest": "7b055e8ed5e28e63"
+    },
+    "2471": {
+      "batch_limit": null,
+      "comment_id": 7679319833,
+      "enqueued_at": "2026-12-13T19:58:04+00:00",
+      "head": "ef67e76d4a7d30df0d3fc85dbe4477812dc02dd9",
+      "own_checks_superseded": true,
+      "pr": 2471,
+      "priority": 0,
+      "status_digest": "7b055e8ed5e28e63"
+    },
+    "2472": {
+      "batch_limit": null,
+      "comment_id": 7679320139,
+      "enqueued_at": "2026-12-13T19:58:04+00:00",
+      "head": "a1a93a6a0febafc3b41ff9db379e284f22c58604",
+      "own_checks_superseded": true,
+      "pr": 2472,
+      "priority": 0,
+      "status_digest": "7b055e8ed5e28e63"
     }
   },
   "history": [
@@ -1553,13 +1589,20 @@
       "queued_at": "2026-12-13T19:51:21+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Retry an ended task and cancel a task with everything below it on the admin queue"
+    },
+    {
+      "at": "2026-12-13T19:58:04+00:00",
+      "author": "kensac",
+      "batch": 390,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2468,
+      "queued_at": "2026-12-13T19:47:05+00:00",
+      "tested_since": "2026-12-13T19:52:54+00:00",
+      "title": "Close api.ai and core.fetching to everything but their public modules"
     }
   ],
   "landed": [
-    {
-      "head": "f97d391f505d4e5228edbd426c4d67f4d559228e",
-      "pr": 2266
-    },
     {
       "head": "da95bd45b177e1387edb8c58a14e4bfdf0d7e29f",
       "pr": 2260
@@ -1955,8 +1998,12 @@
     {
       "head": "351c4d53ac0456477baa0677d847cc2488439348",
       "pr": 2438
+    },
+    {
+      "head": "4976df9c0c5b81d9bcc0c58067663ac9d83558c9",
+      "pr": 2468
     }
   ],
-  "next_batch": 391,
+  "next_batch": 392,
   "version": 1
 }
