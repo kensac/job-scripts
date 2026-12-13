@@ -63396,7 +63396,7 @@
           "updated_at"
         ],
         "title": "Resume",
-        "description": "`_RESUME_COLS`, in types. `text` is what the drafts are written from;\n`pdf` is not here because the file is fetched from its own route."
+        "description": "A resume in the person's library. `text` is what the drafts are written\nfrom; `pdf` is not here because the file is fetched from its own route."
       },
       "ResumeFile": {
         "properties": {

@@ -1,4 +1,8 @@
-"""Extract a stored PDF after its upload is complete."""
+"""Read a stored PDF into resume text once its upload is complete.
+
+The reading is here; every change to the upload and the resume it becomes is
+api.resumes.uploads.
+"""
 
 from __future__ import annotations
 
@@ -10,7 +14,7 @@ lazy from pypdf import PdfReader
 
 from api import db
 from api.config_keys.applications import RESUME_PDF_UPLOADS_ENABLED
-from api.resumes.revisions import archive_resume, lock_owner
+from api.resumes import uploads
 from api.resumes.text_versions import store_text
 from core.payloads.blob_parts import BlobPart, BlobPartStore
 
@@ -56,68 +60,16 @@ def _extract(upload_id: uuid.UUID, user_id: int, size: int, part_count: int) -> 
     return version_id
 
 
-def _save_resume(upload_id: uuid.UUID, row: dict[str, Any], version_id: uuid.UUID) -> None:
-    with db.transaction():
-        setting = db.query_one(
-            "SELECT value FROM app_config WHERE key = 'resume_pdf_uploads_enabled' FOR SHARE"
-        )
-        if setting is None or setting["value"] is not True:
-            raise RuntimeError("PDF uploads are paused")
-        lock_owner(row["user_id"])
-        locked = db.query_one(
-            "SELECT status FROM resume_uploads WHERE id = %s FOR UPDATE", (upload_id,)
-        )
-        if locked is None or locked["status"] == "ready":
-            return
-        old = db.query_one(
-            "SELECT id FROM user_resumes WHERE user_id = %s AND name = %s",
-            (row["user_id"], row["name"]),
-        )
-        if old is not None:
-            archive_resume(old["id"], row["user_id"])
-        saved = db.query_one(
-            """INSERT INTO user_resumes
-               (user_id, name, filename, pdf_upload_id, text_version_id)
-               VALUES (%s, %s, %s, %s, %s)
-               ON CONFLICT (user_id, name) DO UPDATE SET
-                   filename = EXCLUDED.filename,
-                   pdf_upload_id = EXCLUDED.pdf_upload_id,
-                   text_version_id = EXCLUDED.text_version_id, updated_at = now()
-               RETURNING id""",
-            (row["user_id"], row["name"], row["filename"], upload_id, version_id),
-        )
-        assert saved is not None
-        db.execute(
-            "UPDATE resume_uploads SET status = 'ready', error = NULL, "
-            "completed_resume_id = %s WHERE id = %s",
-            (saved["id"], upload_id),
-        )
-
-
 async def handle_process_resume_upload(payload: dict[str, Any]) -> None:
     upload_id = uuid.UUID(payload["upload_id"])
-    row = db.query_one(
-        "SELECT user_id, name, filename, size, next_part, received_size, status "
-        "FROM resume_uploads WHERE id = %s",
-        (upload_id,),
-    )
-    if row is None or row["status"] == "ready":
+    upload = uploads.begin_processing(upload_id)
+    if upload is None:
         return
-    if row["status"] not in ("processing", "failed") or row["received_size"] != row["size"]:
-        raise RuntimeError("resume upload is not complete")
-    db.execute(
-        "UPDATE resume_uploads SET status = 'processing', error = NULL WHERE id = %s",
-        (upload_id,),
-    )
     try:
         if not RESUME_PDF_UPLOADS_ENABLED.read():
             raise RuntimeError("PDF uploads are paused")
-        version_id = _extract(upload_id, row["user_id"], row["size"], row["next_part"])
-        _save_resume(upload_id, row, version_id)
+        version_id = _extract(upload_id, upload["user_id"], upload["size"], upload["next_part"])
+        uploads.finish(upload_id, upload, version_id)
     except Exception as exc:
-        db.execute(
-            "UPDATE resume_uploads SET status = 'failed', error = %s "
-            "WHERE id = %s AND status <> 'ready'",
-            (str(exc), upload_id),
-        )
+        uploads.fail(upload_id, str(exc))
         raise

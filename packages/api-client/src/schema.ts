@@ -13369,8 +13369,8 @@ export interface components {
         };
         /**
          * Resume
-         * @description `_RESUME_COLS`, in types. `text` is what the drafts are written from;
-         *     `pdf` is not here because the file is fetched from its own route.
+         * @description A resume in the person's library. `text` is what the drafts are written
+         *     from; `pdf` is not here because the file is fetched from its own route.
          */
         Resume: {
             /** Id */
