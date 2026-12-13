@@ -285,7 +285,7 @@ exhaustive = true
 layers = [
     # What the worker dispatches: every kind and its follow-ups.
     "registry",
-    "account_deletion : application : application_forms : batch_policy : batches : board : content : derivations : digests : filtering : for_you : health : ingest : latest_posting_checks : ledger_rollup : mail : managed_boards : page_text_judging : payload_collection : payload_compression : rescrape : resume_uploads : retry_payload_task : taste : tech_scope : uploads : verification : verify",
+    "account_deletion : application : application_forms : batch_policy : batches : board : content : derivations : digests : filtering : for_you : health : ingest : latest_posting_checks : ledger_rollup : mail : managed_boards : page_text_judging : payload_collection : payload_compression : rescrape : resume_uploads : retry_payload_task : taste : tech_scope : uploads : verification",
     "runtime",
 ]
 

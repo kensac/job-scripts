@@ -11,7 +11,7 @@ from core import page_fetches
 from core.batch.specs import BatchResult, BatchSpec
 from core.store import add_ai_result
 from tasks import runtime as tasks_runtime
-from tasks import verify as tasks_verify
+from tasks.verification import new_postings, reverification
 from tests.config_support import write_config
 from tests.factories.batches import finished, make_batch_result
 from tests.factories.jobs import make_ready_job
@@ -74,7 +74,7 @@ def test_reverify_does_not_overturn_a_closure_settled_while_it_was_parked():
     add_ai_result(url, "rejected", "ATS returns gone", "closed")
 
     task_id = make_task("reverify_chunk", {})
-    recorded = tasks_verify._record_reverify_results(
+    recorded = reverification._record_reverify_results(
         task_id, [_reverify_result(task_id, url, "batch_parked", is_closed=False)]
     )
 
@@ -105,7 +105,7 @@ def test_reverify_records_normally_when_nothing_settled_after_submission():
     _submitted_batch("batch_fresh", minutes_ago=0)
 
     task_id = make_task("reverify_chunk", {})
-    recorded = tasks_verify._record_reverify_results(
+    recorded = reverification._record_reverify_results(
         task_id, [_reverify_result(task_id, url, "batch_fresh", is_closed=False)]
     )
 
@@ -125,7 +125,7 @@ def test_reverify_records_when_the_evidence_cannot_be_dated():
     add_ai_result(url, "rejected", "stale closure", "closed")
 
     task_id = make_task("reverify_chunk", {})
-    recorded = tasks_verify._record_reverify_results(
+    recorded = reverification._record_reverify_results(
         task_id, [_reverify_result(task_id, url, "batch_unregistered", is_closed=False)]
     )
     assert recorded == 1
@@ -161,7 +161,7 @@ def test_reverify_writes_no_verdict_for_a_request_the_provider_failed():
         batch_id="batch_failed",
     )
 
-    assert tasks_verify._record_reverify_results(task_id, [res]) == 0
+    assert reverification._record_reverify_results(task_id, [res]) == 0
     assert _verdicts_for(url) == []
     assert _outcomes(task_id) == {"failed": 1}
 
@@ -186,7 +186,7 @@ def test_reverify_writes_no_verdict_for_a_request_it_never_sent():
     orphan = next(r for r in batch_results.unconsumed(task_id))
     assert orphan.request is None
 
-    assert tasks_verify._record_reverify_results(task_id, [orphan]) == 0
+    assert reverification._record_reverify_results(task_id, [orphan]) == 0
     assert _verdicts_for(url) == []
     assert _outcomes(task_id) == {"unknown_request": 1}
 
@@ -199,8 +199,8 @@ def test_reverify_replayed_after_a_crash_does_not_write_its_verdicts_twice():
     task_id = make_task("reverify_chunk", {})
     res = _reverify_result(task_id, url, "batch_replay", is_closed=True)
 
-    assert tasks_verify._record_reverify_results(task_id, [res]) == 1
-    assert tasks_verify._record_reverify_results(task_id, [res]) == 0
+    assert reverification._record_reverify_results(task_id, [res]) == 1
+    assert reverification._record_reverify_results(task_id, [res]) == 0
     assert _verdicts_for(url) == [("closed", "rejected"), ("clearance", "passed")]
 
 
@@ -244,12 +244,12 @@ async def test_verify_new_defers_to_a_verdict_settled_after_it_submitted(monkeyp
 
     claim_for_test(tid)
     with pytest.raises(AwaitingBatch):
-        await tasks_verify.handle_verify_new(tid, {"cycle": "t"})
+        await new_postings.handle_verify_new(tid, {"cycle": "t"})
     # While the batch was parked, something else decided the closed check.
     add_ai_result(url, "passed", "recheck says open", "closed")
     tasks_runtime.resume_parked(tid)
     claim_for_test(tid)
-    await tasks_verify.handle_verify_new(tid, {"cycle": "t"})
+    await new_postings.handle_verify_new(tid, {"cycle": "t"})
 
     closed = db.query_one(
         "SELECT status, reason FROM ai_queries WHERE url = %s AND check_type = 'closed' "
@@ -290,7 +290,7 @@ async def test_verify_new_with_no_holes_to_fill_submits_nothing(monkeypatch):
 
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
     claim_for_test(tid)
-    await tasks_verify.handle_verify_new(tid, {"cycle": "t"})
+    await new_postings.handle_verify_new(tid, {"cycle": "t"})
     assert db.query_one("SELECT progress FROM tasks WHERE id = %s", (tid,))["progress"] == {
         "done": 0,
         "total": 0,
@@ -334,7 +334,7 @@ async def test_verify_new_writes_no_verdict_for_a_line_it_could_not_read(monkeyp
 
     tid = tasks_runtime.enqueue("verify_new", {"cycle": "t"})
     await run_batched_through_claims(
-        tid, lambda: tasks_verify.handle_verify_new(tid, {"cycle": "t"})
+        tid, lambda: new_postings.handle_verify_new(tid, {"cycle": "t"})
     )
 
     assert _verdicts_for(broken) == []

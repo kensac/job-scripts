@@ -52,11 +52,8 @@ from tasks.runtime import ChunksFinished
 from tasks.taste import handle_train_taste
 from tasks.tech_scope import handle_score_tech_scope, handle_train_tech_scope
 from tasks.uploads import handle_extract_upload
-from tasks.verify import (
-    handle_reverify_chunk,
-    handle_reverify_open,
-    handle_verify_new,
-)
+from tasks.verification.new_postings import handle_verify_new
+from tasks.verification.reverification import handle_reverify_chunk, handle_reverify_open
 
 # Every derived fact, switched on or off. The worker schedules each one and
 # dispatches its kind to the shared sweep (tasks.derivations.sweep).

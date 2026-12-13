@@ -7,10 +7,10 @@ import asyncio
 import pytest
 
 from api import db, fetching
+from core import routing, shapes
 from core.fetching.ats import resolvers
 from core.fetching.ats.common import UNSUPPORTED
 from tasks import runtime as tasks_runtime
-from tasks import verify as tasks_verify
 from tasks.verification import reverification
 from tests.factories.batches import make_batch_result
 from tests.factories.jobs import make_ready_job
@@ -49,7 +49,7 @@ async def test_a_page_that_will_not_come_back_keeps_its_verdict(submitted, monke
     age_closed_verdict(url, 30)
 
     task_id = make_task("reverify_chunk", {}, status="running")
-    await tasks_verify._reverify_jobs(task_id, [{"url": url, "company": "C", "title": "T"}])
+    await reverification._reverify_jobs(task_id, [{"url": url, "company": "C", "title": "T"}])
 
     assert submitted == [], "an empty page is not worth a call"
     closed = db.query_one(
@@ -85,7 +85,7 @@ async def test_one_posting_failing_to_fetch_does_not_take_the_sweep_with_it(subm
         age_closed_verdict(url, 30)
 
     task_id = make_task("reverify_chunk", {}, status="running")
-    await tasks_verify._reverify_jobs(
+    await reverification._reverify_jobs(
         task_id,
         [
             {"url": bad, "company": "C", "title": "T"},
@@ -121,7 +121,7 @@ async def test_a_cancelled_sweep_stops_before_it_submits(submitted, monkeypatch)
         rows.append({"url": url, "company": "C", "title": "T"})
 
     db.execute("UPDATE tasks SET status = 'cancelled' WHERE id = %s", (task_id,))
-    await tasks_verify._reverify_jobs(task_id, rows)
+    await reverification._reverify_jobs(task_id, rows)
 
     assert tasks_runtime.cancelled(task_id)
     assert submitted == [], "nothing gathered before the stop is paid for after it"
@@ -140,7 +140,7 @@ async def test_an_unchanged_page_keeps_its_answer_and_a_changed_one_is_asked_aga
     async def fetch(url):
         return page["text"], False
 
-    model = tasks_verify.resolve(tasks_verify.VERIFY_TASK).model
+    model = routing.resolve(shapes.VERIFY_TASK).model
     submitted: list[list[str]] = []
 
     async def answer(task_id, specs, *args, **kwargs):
@@ -167,7 +167,7 @@ async def test_an_unchanged_page_keeps_its_answer_and_a_changed_one_is_asked_aga
     async def sweep(force: bool = False) -> None:
         age_closed_verdict(url, 30)
         task_id = make_task("reverify_chunk", {}, status="running")
-        await tasks_verify._reverify_jobs(task_id, rows, force=force)
+        await reverification._reverify_jobs(task_id, rows, force=force)
 
     await sweep()
     assert submitted == [[url]], "a verdict that recorded no question is asked again"
@@ -238,7 +238,7 @@ async def test_reverification_submits_with_the_configured_verify_model(monkeypat
     _, url = make_ready_job(source=make_source("override-src"))
     age_closed_verdict(url, 30)
     task_id = make_task("reverify_chunk", {}, status="running")
-    await tasks_verify._reverify_jobs(task_id, [{"url": url, "company": "C", "title": "T"}])
+    await reverification._reverify_jobs(task_id, [{"url": url, "company": "C", "title": "T"}])
     assert [model for model, _ in sent] == ["gpt-6-sol"]
 
 
@@ -264,5 +264,5 @@ async def test_reverification_runs_on_an_instance_without_an_openai_key(monkeypa
     _, url = make_ready_job(source=make_source("anthropic-src"))
     age_closed_verdict(url, 30)
     task_id = make_task("reverify_chunk", {}, status="running")
-    await tasks_verify._reverify_jobs(task_id, [{"url": url, "company": "C", "title": "T"}])
+    await reverification._reverify_jobs(task_id, [{"url": url, "company": "C", "title": "T"}])
     assert sent == ["claude-haiku-5-5"]

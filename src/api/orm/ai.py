@@ -138,7 +138,7 @@ class AiQuery(Base):
     # sha256 of the exact question a verdict answers: model, effort, schema,
     # instructions and input text. NULL is unknown provenance, never a match.
     # Re-verification reuses an answer whose question is unchanged instead of
-    # buying it again (tasks/verify.py).
+    # buying it again (tasks/verification/reverification.py).
     request_sha256: Mapped[str | None] = mapped_column(Text)
     # The page fetch an answer judged, and the paid call that produced it
     # (siblings from one answer name the same call). No foreign keys, like
