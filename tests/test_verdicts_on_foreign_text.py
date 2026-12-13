@@ -7,7 +7,8 @@ from __future__ import annotations
 import asyncio
 
 from api import db, page_refresh
-from core import latest_posting_checks, page_fetches, verdict_reads
+from core import page_fetches
+from core.verdicts import latest, reads
 from tasks import page_text_judging
 from tests.factories.jobs import make_job
 from tests.factories.tasks import make_task
@@ -27,7 +28,7 @@ def _notice_for(title: str) -> tuple[str, int]:
 
 
 def _latest(url: str, check: str, prompt_hash: str | None = None) -> str | None:
-    sql = verdict_reads.latest("%s", check, prompt_hash=None if prompt_hash is None else "%s")
+    sql = reads.latest("%s", check, prompt_hash=None if prompt_hash is None else "%s")
     params = (url,) if prompt_hash is None else (url, prompt_hash)
     row = db.query_one(f"SELECT ({sql}) AS status", params)
     return row["status"] if row else None
@@ -56,7 +57,7 @@ def test_a_closure_read_off_a_rejected_page_still_counts(objects):
 def test_a_page_rejected_later_takes_its_answers_with_it(objects):
     early, first = _notice_for("Paralegal")
     make_verdict(early, "clearance", "passed", page_fetch_id=first)
-    latest_posting_checks.fold(everything=True)
+    latest.fold(everything=True)
     assert _latest(early, "clearance") == "passed"
 
     _notice_for("Software Engineer")

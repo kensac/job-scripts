@@ -20,8 +20,8 @@ from api.routers.apply_routes.models import (
     RememberedAnswer,
     ResumeFile,
 )
-from core import verdict_reads
 from core.fetching.forms import posting_candidates
+from core.verdicts import reads
 
 router = APIRouter()
 
@@ -89,7 +89,7 @@ def apply_context(
         "(SELECT MAX(f.submitted_at) FROM application_fills f "
         " WHERE f.user_id = %s AND f.job_id = j.id) AS submitted_at, "
         "j.locations, j.date_posted, pay.comp_min, pay.comp_max, pay.comp_text, "
-        f"pay.comp_currency, pay.comp_period, {verdict_reads.closed_verdict('j.url')} AS closed_verdict "
+        f"pay.comp_currency, pay.comp_period, {reads.closed_verdict('j.url')} AS closed_verdict "
         "FROM jobs j LEFT JOIN user_jobs uj ON uj.job_id = j.id AND uj.user_id = %s "
         "LEFT JOIN job_comp pay ON pay.url = j.url "
         "WHERE j.url = ANY(%s) "

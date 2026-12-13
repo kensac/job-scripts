@@ -4,7 +4,7 @@ from api import db
 from api.board import visibility
 from core import catalog
 from core.reach import AI_ELIGIBLE_JOB
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 from tasks import board as tasks_board
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers

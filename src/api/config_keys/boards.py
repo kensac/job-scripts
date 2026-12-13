@@ -7,7 +7,7 @@ from pydantic import PositiveInt
 from api.config_types import ColumnState, ConfigKey, SortKey, by_key
 from core.pay_screen import PayRecipe
 from core.screening import Recipe
-from core.verdict_equivalence import ModelEquivalence
+from core.verdicts.equivalence import ModelEquivalence
 from core.volume_gate import VolumeGate
 
 MANAGED_BOARD_CACHE_WRITES_ENABLED = ConfigKey[bool](

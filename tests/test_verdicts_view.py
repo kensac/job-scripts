@@ -11,9 +11,9 @@ import pathlib
 import re
 
 from api import db
-from core import verdict_reads
-from core.checks import POSTING_CHECK_NAMES
-from core.store import _INSERT_COLUMNS, add_ai_result
+from core.verdicts import reads
+from core.verdicts.checks import POSTING_CHECK_NAMES
+from core.verdicts.ledger import _INSERT_COLUMNS, add_ai_result
 
 SRC = pathlib.Path(__file__).resolve().parents[1] / "src"
 
@@ -53,11 +53,11 @@ def test_only_call_readers_restate_what_a_decided_answer_is():
     )
 
 
-# How an answer is read is core/verdict_reads.py's. A module that writes the
+# How an answer is read is core/verdicts/reads.py's. A module that writes the
 # latest-answer shape itself (an ORDER BY id DESC over the view, or an EXISTS
 # on one posting's answers) is a copy free to drift from it. Each entry here
 # is a read that is not that shape, or a copy not yet moved, with why.
-_OWNER = "core/verdict_reads.py"
+_OWNER = "core/verdicts/reads.py"
 _HAND_WRITTEN_ALLOWED = {
     # The first answer to each check, not the latest: `p.id < q.id`.
     "api/health/sources.py": "earliest answer per posting and check",
@@ -98,7 +98,7 @@ def test_only_the_owner_writes_a_latest_answer_shape():
     } - {_OWNER}
     allowed = set(_HAND_WRITTEN_ALLOWED)
     assert hand_written <= allowed, (
-        "read the latest answer through core.verdict_reads instead of writing it out: "
+        "read the latest answer through core.verdicts.reads instead of writing it out: "
         f"{sorted(hand_written - allowed)}"
     )
     assert allowed <= hand_written, (
@@ -110,15 +110,15 @@ def test_latest_is_the_highest_id_and_has_verdict_is_any():
     add_ai_result("https://x/a", "rejected", check_type="closed")
     add_ai_result("https://x/a", "passed", check_type="closed")
     row = db.query_one(
-        f"SELECT {verdict_reads.closed_verdict('%(url)s')} AS shown, "
-        f"{verdict_reads.has_verdict('%(url)s', 'closed')} AS any_closed, "
-        f"{verdict_reads.has_verdict('%(url)s', 'clearance')} AS any_clearance",
+        f"SELECT {reads.closed_verdict('%(url)s')} AS shown, "
+        f"{reads.has_verdict('%(url)s', 'closed')} AS any_closed, "
+        f"{reads.has_verdict('%(url)s', 'clearance')} AS any_clearance",
         {"url": "https://x/a"},
     )
     assert row == {"shown": "open", "any_closed": True, "any_clearance": False}
-    latest = verdict_reads.read_latest("https://x/a", "closed")
+    latest = reads.read_latest("https://x/a", "closed")
     assert latest is not None and latest.status == "passed"
-    assert verdict_reads.read_latest("https://x/a", "clearance") is None
+    assert reads.read_latest("https://x/a", "clearance") is None
 
 
 def test_verdicts_take_their_timestamp_from_the_database():

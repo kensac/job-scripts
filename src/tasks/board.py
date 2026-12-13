@@ -15,7 +15,8 @@ from api.board import criteria, visibility
 from api.board import eligibility as board_eligibility
 from api.config_keys.fetching import FETCH_RETRY_AFTER_HOURS
 from api.verdict_equivalence import answering_models
-from core import catalog, verdict_reads
+from core import catalog
+from core.verdicts import reads
 from tasks.runtime import set_progress
 
 logger = logging.getLogger(__name__)
@@ -30,7 +31,7 @@ def materialize_passing(user_id: int) -> int:
     Return the number added. Visibility and person-owned rows are unchanged.
     """
     params = board_eligibility.settings_params(user_id)
-    filter_status = verdict_reads.latest_status("j.url", "custom", prompt_hash="e.prompt_hash")
+    filter_status = reads.latest_status("j.url", "custom", prompt_hash="e.prompt_hash")
     result = db.query_one(
         f"""
             WITH enabled AS (
@@ -183,7 +184,7 @@ def demote_closed() -> int:
                 -- forever, because ingest marks them inactive and the sweep
                 -- never looks at them again.
                 NOT {catalog.IS_AVAILABLE.format(job="j")}
-                OR {verdict_reads.posting_status("j", "closed")} = 'rejected'
+                OR {reads.posting_status("j", "closed")} = 'rejected'
                 )
                 ORDER BY membership.user_id, membership.job_id
             ),

@@ -21,7 +21,7 @@ from core.answers import (
 )
 from core.batch.specs import BatchResult, BatchSpec
 from core.shapes import VERIFY_TASK
-from core.store import decided_custom_urls
+from core.verdicts.ledger import decided_custom_urls
 from tasks.runtime import batching, consume_result, has_batch_work, run_batched, set_progress
 from tasks.verification.near_copies import _reuse_near_copies
 from tasks.verification.questions import (

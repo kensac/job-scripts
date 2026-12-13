@@ -26,7 +26,7 @@ from api.budget.cap import SpendCapReached
 from api.model_choice import AIConfig
 from core import pricing
 from core.providers import registry
-from core.store import add_ai_result, add_ai_results, ai_result_row
+from core.verdicts.ledger import add_ai_result, add_ai_results, ai_result_row
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -169,7 +169,7 @@ class Verdict:
     request_sha256: str | None = None
     page_fetch_id: int | None = None
     # A live call's ledger row; a batched verdict finds its own on insert
-    # (core.store).
+    # (core.verdicts.ledger).
     model_call_id: int | None = None
 
     def __post_init__(self) -> None:

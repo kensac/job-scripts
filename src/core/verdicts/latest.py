@@ -22,16 +22,16 @@ from __future__ import annotations
 
 from typing import LiteralString, cast
 
-from core import verdict_reads
 from core.pool import pool
+from core.verdicts import reads
 
 # The latest answer per (job, check) of every check `verdicts` holds but
 # custom filters, which are keyed by prompt. By exclusion, as the triggers
 # select, so a newly registered posting check needs no change here. Keyed
-# on jobs.id through the join, as verdict_reads.latest_per describes.
+# on jobs.id through the join, as reads.latest_per describes.
 _LATEST = cast(
     "LiteralString",
-    verdict_reads.latest_per(
+    reads.latest_per(
         "j.id, v.check_type",
         "j.id AS job_id, v.check_type, v.id AS verdict_id, v.status",
         "v.check_type <> 'custom' {jobs}",

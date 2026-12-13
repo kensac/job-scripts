@@ -14,9 +14,10 @@ from api.board.access import require_visible_job
 from api.identity import AuthedUser
 from api.mail import pipeline as mail_pipeline
 from api.mail.pipeline import ApplicationState
-from core import catalog, page_fetches, verdict_reads
+from core import catalog, page_fetches
 from core.derivations.compensation import CompBasis, CompPeriod
-from core.verdict_reads import Openness
+from core.verdicts import reads
+from core.verdicts.reads import Openness
 
 router = APIRouter()
 Verdict = Literal["passed", "rejected"]
@@ -133,7 +134,7 @@ def job_detail(job_id: int, user: AuthedUser = Depends(require_user)) -> JobDeta
         f"{catalog.IS_AVAILABLE.format(job='j')} AS active, j.date_posted, pay.comp_min, pay.comp_max, pay.comp_text, pay.comp_currency, "
         "pay.comp_period, pay.comp_basis, "
         "j.created_at, "
-        f"{verdict_reads.closed_verdict('j.url')} AS closed_verdict",
+        f"{reads.closed_verdict('j.url')} AS closed_verdict",
     )
     content_row = db.query_one(
         "SELECT input_content, content_ref, created_at FROM page_texts "
@@ -144,7 +145,7 @@ def job_detail(job_id: int, user: AuthedUser = Depends(require_user)) -> JobDeta
         [content_row] = page_fetches.resolve([content_row])
     checks = db.query_as(
         CheckVerdict,
-        verdict_reads.latest_per(
+        reads.latest_per(
             "check_type",
             "check_type, status, reason, model, created_at",
             # Literals, not a bound array: the partial latest-verdict index
@@ -156,7 +157,7 @@ def job_detail(job_id: int, user: AuthedUser = Depends(require_user)) -> JobDeta
         ),
         {"url": job["url"]},
     )
-    latest_filter_verdict = verdict_reads.latest(
+    latest_filter_verdict = reads.latest(
         "%(url)s", "custom", "status, reason, model, created_at", prompt_hash="f.prompt_hash"
     )
     filter_verdicts = db.query_as(

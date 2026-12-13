@@ -30,7 +30,8 @@ from api.problem import refuse
 from api.routers.admin.query_ledger import QueryRecord, query_records
 from api.routers.admin.shared import DIAGNOSTICS, count_of, require_admin
 from api.stale_cache import Stale, StaleByKey
-from core import catalog, verdict_reads
+from core import catalog
+from core.verdicts import reads
 
 router = APIRouter(tags=[DIAGNOSTICS])
 
@@ -510,7 +511,7 @@ def list_catalog_jobs(
         SELECT j.id AS job_id, j.url, j.company, j.title, j.source,
                COALESCE(j.locations, '{{}}') AS locations, j.date_posted,
                j.created_at AS added_at, {catalog.IS_AVAILABLE.format(job="j")} AS available,
-               {verdict_reads.closed_verdict("j.url")} AS closed,
+               {reads.closed_verdict("j.url")} AS closed,
                CASE WHEN %(board_user)s::int IS NULL THEN NULL
                     ELSE EXISTS (SELECT 1 FROM board_visible bv
                                  WHERE bv.user_id = %(board_user)s AND bv.job_id = j.id) END

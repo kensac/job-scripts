@@ -16,10 +16,11 @@ from typing import Any
 
 from api import db, embedding_settings
 from api.board import criteria, eligibility
-from core import catalog, recommendations, verdict_reads
+from core import catalog, recommendations
+from core.verdicts import reads
 
 # The latest answer of one of the person's enabled filters (`ef`) for `j`.
-_FILTER_ANSWER = verdict_reads.latest("j.url", "custom", prompt_hash="ef.prompt_hash")
+_FILTER_ANSWER = reads.latest("j.url", "custom", prompt_hash="ef.prompt_hash")
 _ENABLED = eligibility.ENABLED_FILTERS
 
 # What the person's board holds a posting to, less where it is listed: their
@@ -29,9 +30,9 @@ _ENABLED = eligibility.ENABLED_FILTERS
 # pool reaches past the sources the person subscribes to, which is where
 # their filter's work stops.
 GATE = f"""TRUE {criteria.SQL}
-    AND {verdict_reads.posting_status("j", "closed")} IS DISTINCT FROM 'rejected'
+    AND {reads.posting_status("j", "closed")} IS DISTINCT FROM 'rejected'
     AND (%(bypass_sponsorship)s
-         OR {verdict_reads.posting_status("j", "clearance")} IS DISTINCT FROM 'rejected')
+         OR {reads.posting_status("j", "clearance")} IS DISTINCT FROM 'rejected')
     AND NOT EXISTS (SELECT 1 FROM ({_ENABLED}) ef WHERE ({_FILTER_ANSWER}) = 'rejected')"""
 
 # Every enabled filter passed it, and the person has one.

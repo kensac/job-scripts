@@ -9,7 +9,7 @@ from api.ai import batch_results
 from api.worker import AwaitingBatch
 from core import page_fetches
 from core.batch.specs import BatchResult, BatchSpec
-from core.store import add_ai_result
+from core.verdicts.ledger import add_ai_result
 from tasks import runtime as tasks_runtime
 from tasks.verification import new_postings, reverification
 from tests.config_support import write_config

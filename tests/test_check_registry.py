@@ -20,9 +20,9 @@ from api.analytics.queries import _VERDICT_CHECKS
 from api.health import sources as health_sources
 from api.orm.ai import AiQuery
 from api.orm.base import Base
-from core import checks
-from core.checks import CLOSED, POSTING_CHECK_NAMES, JobClosedResponse, JobClosedVerdict
 from core.page_fetches import Page
+from core.verdicts import checks
+from core.verdicts.checks import CLOSED, POSTING_CHECK_NAMES, JobClosedResponse, JobClosedVerdict
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers

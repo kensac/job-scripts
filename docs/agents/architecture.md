@@ -276,7 +276,7 @@ consumer is the market table, and on 2026-09-07 the deployed arm (nano,
 minimal) named a seniority for 5 of the 92 postings the reference named one
 for. Turning it on is a config row; choosing an arm worth paying for is an
 experiment. Comp and requirements select on
-`core.verdict_reads.verified_open`: the posting's latest closed and clearance
+`core.verdicts.reads.verified_open`: the posting's latest closed and clearance
 verdicts both passed. On 2026-09-06 that was 37,438 of 74,477 active
 postings; the rest is closed or restricted and reaches no board.
 
@@ -353,7 +353,7 @@ batched).
 Every reuse check (filter and board candidates, board membership, near-copy
 reuse, reverify's unchanged page) asks for the model it will call, so a model
 switch re-pays for the corpus. `app_config.verdict_model_equivalence`
-(`core/verdict_equivalence.py`) lists groups of models whose answers count as
+(`core/verdicts/equivalence.py`) lists groups of models whose answers count as
 each other's, per kind: `custom` for filter and board verdicts, `verify` for
 closed and clearance. Readers go through `api.verdict_equivalence.answering_models`
 and match `model = ANY(...)`; reverify accepts an answer to the same question

@@ -15,7 +15,8 @@ from api.orm.ai import AiQuery
 from api.problem import refuse
 from api.routers.admin.shared import count_of, require_admin
 from api.stale_cache import Stale
-from core import answer_inputs, page_fetches, query_instructions, reason_taxonomy
+from core import page_fetches, reason_taxonomy
+from core.verdicts import inputs, instructions
 
 router = APIRouter()
 
@@ -380,7 +381,7 @@ def list_queries(
 
 
 # The columns of a whole model call that QueryRecord declares, named once.
-# The instructions come from instructions_id through query_instructions.hydrate.
+# The instructions come from instructions_id through instructions.hydrate.
 _QUERY_DETAIL_COLUMNS = (
     "id, created_at, config_name, url, check_type, status, reason, model, "
     "reasoning_effort, filter_name, prompt_hash, company, job_title, "
@@ -439,7 +440,7 @@ def query_records(where: str, params: tuple) -> list[QueryRecord]:
     for row in rows:
         if row["input_content"] is None:
             row["input_content"] = held.get(row["id"])
-    return [QueryRecord.model_validate(row) for row in query_instructions.hydrate(rows)]
+    return [QueryRecord.model_validate(row) for row in instructions.hydrate(rows)]
 
 
 @router.get("/queries/{query_id}")
@@ -453,7 +454,7 @@ def get_query(query_id: int, user: AuthedUser = Depends(require_admin)) -> Query
 def _held_inputs(rows: list[dict]) -> dict[int, str]:
     """The inputs of rows whose page text is held by reference, by row id,
     which ledger_rows cannot rebuild in SQL: a fetch row is its own text, and
-    an answer's is core.answer_inputs over its fetch's text, as the view does.
+    an answer's is core.verdicts.inputs over its fetch's text, as the view does.
     One read of the answers, one resolve of every page, one rebuild."""
     if not rows:
         return {}
@@ -478,7 +479,7 @@ def _held_inputs(rows: list[dict]) -> dict[int, str]:
         )
     }
     answered = set(answers)
-    inputs = {
+    held = {
         row_id: texts[fetch_id]
         for row_id, fetch_id in fetch_of.items()
         if row_id not in answered and fetch_id in texts
@@ -490,10 +491,10 @@ def _held_inputs(rows: list[dict]) -> dict[int, str]:
     ]
     if rebuild:
         for rebuilt in db.query(
-            f"SELECT q.id, {answer_inputs.sql('q', 't.text')} AS input "
+            f"SELECT q.id, {inputs.sql('q', 't.text')} AS input "
             "FROM ai_queries q JOIN unnest(%s::bigint[], %s::text[]) AS t(id, text) "
             "ON q.id = t.id",
             ([row_id for row_id, _ in rebuild], [text for _, text in rebuild]),
         ):
-            inputs[rebuilt["id"]] = rebuilt["input"]
-    return inputs
+            held[rebuilt["id"]] = rebuilt["input"]
+    return held

@@ -13,8 +13,8 @@ from api.posting_path.verdict_provenance import (
     _verdict_detail,
     _verdict_origin,
 )
-from core import verdict_reads
 from core.screening import Recipe, screen
+from core.verdicts import reads
 from core.volume_gate import VolumeGate
 
 _CRITERION_LABELS = {
@@ -231,9 +231,7 @@ def _screen_step(job: dict[str, Any], prompt_hash: str) -> PathStep | None:
 def _verdict_step(
     job: dict[str, Any], prompt_hash: str, model: str | None, filter_id: int | None
 ) -> PathStep:
-    row = verdict_reads.read_latest(
-        job["url"], "custom", prompt_hash=prompt_hash, model=model or None
-    )
+    row = reads.read_latest(job["url"], "custom", prompt_hash=prompt_hash, model=model or None)
     if row is None:
         return PathStep(
             stage="verdict",
