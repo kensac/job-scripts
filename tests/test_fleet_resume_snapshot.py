@@ -4,7 +4,6 @@ import pytest
 
 from api import db
 from core.batch.specs import BatchSpec
-from tasks import verify
 from tasks.derivations import locations
 from tasks.verification import new_postings
 from tests.config_support import write_config
@@ -66,7 +65,7 @@ async def test_verify_resume_uses_original_subject_when_current_selection_is_emp
         return [result], SimpleNamespace(model="original-model")
 
     monkeypatch.setattr(new_postings, "run_batched", collect, raising=False)
-    await verify.handle_verify_new(task, {})
+    await new_postings.handle_verify_new(task, {})
     rows = db.query(
         "SELECT check_type,model,company FROM ai_queries WHERE url = %s ORDER BY check_type", (url,)
     )
@@ -75,7 +74,7 @@ async def test_verify_resume_uses_original_subject_when_current_selection_is_emp
         {"check_type": "closed", "model": "original-model", "company": "Original company"},
     ]
 
-    await verify.handle_verify_new(task, {})
+    await new_postings.handle_verify_new(task, {})
     assert db.query_one("SELECT count(*) AS n FROM ai_queries WHERE url = %s", (url,))["n"] == 2
     assert (
         db.query_one("SELECT outcome FROM batch_result_receipts WHERE task_id = %s", (task,))[

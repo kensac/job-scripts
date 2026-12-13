@@ -68,7 +68,7 @@ class TestVerifyNewDoesNotOverlapItself:
         assert len(self._verify_tasks()) == 1
 
     def test_a_parked_sweep_does_not_block_the_next(self):
-        # It excludes what the parked one submitted instead (tasks.verify._in_flight).
+        # It excludes what the parked one submitted instead (tasks.verification.selection._in_flight).
         parked = _park("verify_new")
         self._schedule()
         assert len(self._verify_tasks()) == 2 and self._verify_tasks()[0]["id"] == parked

@@ -6,7 +6,7 @@ import pytest
 
 from api import db
 from core.near_copy import key
-from tasks import verify as tasks_verify
+from tasks.verification import new_postings
 from tests.config_support import write_config
 from tests.factories.jobs import make_fetch, make_ready_job
 from tests.factories.sources import make_source
@@ -32,7 +32,7 @@ def test_the_title_and_the_job_text_do():
 
 
 async def _sweep() -> None:
-    await tasks_verify.handle_verify_new(make_task("verify_new", {}, status="running"), {})
+    await new_postings.handle_verify_new(make_task("verify_new", {}, status="running"), {})
 
 
 def _content(url: str, text: str) -> None:

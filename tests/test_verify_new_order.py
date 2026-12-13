@@ -15,7 +15,6 @@ from __future__ import annotations
 import pytest
 
 from api import db
-from tasks import verify as tasks_verify
 from tasks.verification import new_postings
 from tests.config_support import write_config
 from tests.factories.jobs import make_job, make_ready_job
@@ -71,7 +70,7 @@ async def test_the_sweep_takes_the_freshest_postings_first(submitted):
     _post(undated, None)
 
     task_id = make_task("verify_new", {}, status="running")
-    await tasks_verify.handle_verify_new(task_id, {})
+    await new_postings.handle_verify_new(task_id, {})
 
     assert submitted.index(new) < submitted.index(old), (
         "yesterday's posting must not wait behind a backlog months old"
@@ -96,7 +95,7 @@ async def test_a_new_sweep_skips_what_a_parked_sweep_already_submitted(submitted
     )
 
     task_id = make_task("verify_new", {}, status="running")
-    await tasks_verify.handle_verify_new(task_id, {})
+    await new_postings.handle_verify_new(task_id, {})
 
     assert fresh_url in submitted and parked_url not in submitted
 
@@ -117,12 +116,12 @@ async def test_a_listed_backfill_verifies_the_named_postings_past_the_gate(submi
     no_text = row["url"]
 
     swept = make_task("verify_new", {}, status="running")
-    await tasks_verify.handle_verify_new(swept, {})
+    await new_postings.handle_verify_new(swept, {})
     assert gated not in submitted, "the gate holds an unsubscribed source back"
 
     payload = {"urls": [gated, verified, no_text]}
     listed = make_task("verify_new", payload, status="running")
-    await tasks_verify.handle_verify_new(listed, payload)
+    await new_postings.handle_verify_new(listed, payload)
 
     assert gated in submitted
     assert verified not in submitted and no_text not in submitted

@@ -6,7 +6,6 @@ import pytest
 
 from api import db
 from core import catalog
-from tasks import verify as tasks_verify
 from tasks.verification import reverification
 from tests.factories.jobs import make_ready_job
 from tests.factories.sources import make_source
@@ -72,7 +71,7 @@ async def test_the_sweep_takes_stale_board_rows_and_postings_a_feed_put_back(tak
     _relist(relisted_id, source)
 
     task_id = make_task("reverify_open", {}, status="running")
-    await tasks_verify.handle_reverify_open(task_id, {})
+    await reverification.handle_reverify_open(task_id, {})
 
     assert _urls(taken) == {stale_url, relisted_url}
     assert fresh_url not in _urls(taken), "a verdict inside the window is not stale"
@@ -100,7 +99,7 @@ async def test_the_stale_branch_reads_the_working_set_not_legacy_rows(taken):
     make_board_row(uid, bare_id, status=None)
 
     task_id = make_task("reverify_open", {}, status="running")
-    await tasks_verify.handle_reverify_open(task_id, {})
+    await reverification.handle_reverify_open(task_id, {})
     assert _urls(taken) == {picked_url}
 
 
@@ -117,12 +116,12 @@ async def test_a_relisting_older_than_the_verdict_answering_it_is_not_a_candidat
     _relist(job_id, source)
 
     task_id = make_task("reverify_open", {}, status="running")
-    await tasks_verify.handle_reverify_open(task_id, {})
+    await reverification.handle_reverify_open(task_id, {})
     assert _urls(taken) == {url}
 
     taken.clear()
     make_verdict(url, "closed", "passed")  # the sweep answers
-    await tasks_verify.handle_reverify_open(task_id, {})
+    await reverification.handle_reverify_open(task_id, {})
     assert _urls(taken) == set()
 
 
@@ -138,7 +137,7 @@ async def test_a_relisting_never_checked_is_left_to_verify_new(taken):
     _relist(job_id, source)
 
     task_id = make_task("reverify_open", {}, status="running")
-    await tasks_verify.handle_reverify_open(task_id, {})
+    await reverification.handle_reverify_open(task_id, {})
     assert url not in _urls(taken)
 
 
@@ -171,7 +170,7 @@ async def test_a_full_run_takes_only_postings_believed_open_and_reachable(taken)
     catalog.refresh_available([sheet_id])
 
     task_id = make_task("reverify_open", {}, status="running")
-    await tasks_verify.handle_reverify_open(task_id, {"full": True})
+    await reverification.handle_reverify_open(task_id, {"full": True})
 
     assert _urls(taken) == {open_url, kept_url, imported_url}
     assert closed_url not in _urls(taken), "a full run asks for verdicts that passed"
@@ -206,7 +205,7 @@ async def test_the_per_cycle_cap_bounds_the_stale_branch_and_not_the_relistings(
     _relist(relisted_id, source)
 
     task_id = make_task("reverify_open", {}, status="running")
-    await tasks_verify.handle_reverify_open(task_id, {})
+    await reverification.handle_reverify_open(task_id, {})
 
     selected = _urls(taken)
     assert relisted_url in selected
@@ -225,7 +224,7 @@ async def test_nothing_stale_still_demotes_the_rows_a_closure_left_behind(taken)
     _machine_row(uid, job_id)
 
     task_id = make_task("reverify_open", {}, status="running")
-    await tasks_verify.handle_reverify_open(task_id, {})
+    await reverification.handle_reverify_open(task_id, {})
 
     assert taken == [], "a verdict recorded today is not stale"
     assert not db.query_one("SELECT 1 FROM user_job_working_set WHERE job_id = %s", (job_id,))
@@ -250,7 +249,7 @@ async def test_more_candidates_than_a_chunk_are_sharded_without_loss(
         expected.add(url)
 
     task_id = make_task("reverify_open", {}, status="running")
-    await tasks_verify.handle_reverify_open(task_id, {"full": False})
+    await reverification.handle_reverify_open(task_id, {"full": False})
 
     assert taken == [], "past a chunk the splitter shards instead of sweeping inline"
     chunks = db.query(
@@ -274,7 +273,7 @@ async def test_a_chunk_carries_the_forced_flag_the_splitter_gave_it(taken):
     rows = [{"url": "https://chunked.test/1", "company": "C", "title": "T"}]
     task_id = make_task("reverify_chunk", {}, status="running")
 
-    await tasks_verify.handle_reverify_chunk(
+    await reverification.handle_reverify_chunk(
         task_id, {"parent_id": 42, "rows": rows, "force": True}
     )
     assert taken == [{"rows": rows, "parent_id": 42, "force": True}]
@@ -293,7 +292,7 @@ async def test_a_splitter_resuming_a_parked_batch_selects_no_new_candidates(take
     _machine_row(uid, job_id)
 
     task_id = make_task("reverify_open", {"batch_ids": ["batch_parked"]}, status="running")
-    await tasks_verify.handle_reverify_open(task_id, {})
+    await reverification.handle_reverify_open(task_id, {})
 
     assert taken == [{"rows": [], "parent_id": None, "force": False}]
     assert _urls(taken) == set(), "the stale posting waits for the batch in flight"

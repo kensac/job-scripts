@@ -4,7 +4,7 @@ from api.locations import LocationExtract
 from api.locations import store as store_location
 from core import catalog, verdict_reads
 from core.store import AI_ELIGIBLE_JOB, CONTENT_LATERAL, ON_A_BOARD
-from tasks import verify as tasks_verify
+from tasks.verification import selection
 from tests.config_support import write_config
 from tests.factories.jobs import make_job, make_ready_job
 from tests.factories.sources import make_source
@@ -488,6 +488,6 @@ def test_the_restructured_sweep_selects_exactly_what_the_old_one_did():
         for cap in (100, 3):
             params = {**verification_candidates.params(), "cap": cap, "in_flight": [in_flight]}
             old = db.query(_OLD_CANDIDATES, params)
-            new = db.query(tasks_verify.candidates_sql(), params)
+            new = db.query(selection.candidates_sql(), params)
             assert new == old, (gate, cap)
             assert [row["title"] for row in new] == expected[gate][:cap], (gate, cap)
