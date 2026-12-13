@@ -149,7 +149,10 @@ quote-style = "double"
 # violations").
 [tool.importlinter]
 root_packages = ["api", "core", "tasks", "tools.evaluation"]
-contract_types = ["ignore_ceiling: tools.import_ceiling.IgnoreCeilingContract"]
+contract_types = [
+    "ignore_ceiling: tools.import_ceiling.IgnoreCeilingContract",
+    "public_surface: tools.public_surface.PublicSurfaceContract",
+]
 
 # Maintainer tooling under tools/ measures the product and is not part of
 # it, so the product never imports it.
@@ -292,11 +295,164 @@ name = "no import cycles"
 type = "acyclic_siblings"
 ancestors = ["api", "core", "tasks"]
 
-# The ignores above only shrink: this fails while the number of ignored
-# imports in these contracts differs from `ceiling`, so a change that removes
-# one lowers the ceiling with it, and raising it is a visible line in review.
+# The ignores only shrink: this fails while the number of ignored imports in
+# these contracts, and in every public surface below, differs from `ceiling`,
+# so a change that removes one lowers the ceiling with it, and raising it is a
+# visible line in review.
 [[tool.importlinter.contracts]]
 name = "import ignores only shrink"
 type = "ignore_ceiling"
 contracts = ["api layers", "task layers", "no import cycles"]
+types = ["public_surface"]
 ceiling = 0
+
+# Each package below is entered through its public modules; the rest of it is
+# internal to it and its interfaces (layers.md, "Public modules").
+
+[[tool.importlinter.contracts]]
+name = "api.mail is entered through its public modules"
+type = "public_surface"
+package = "api.mail"
+public = [
+    "api.mail.current",
+    "api.mail.events",
+    "api.mail.match",
+    "api.mail.pipeline",
+    "api.mail.store",
+]
+interfaces = [
+    "api.routers.correspondence",
+    "api.routers.gmail",
+    "api.routers.imap",
+    "api.routers.mail",
+    "tasks.mail",
+]
+
+[[tool.importlinter.contracts]]
+name = "api.apply is entered through its public modules"
+type = "public_surface"
+package = "api.apply"
+interfaces = [
+    "api.routers.application",
+    "api.routers.application_answers",
+    "api.routers.apply",
+    "api.routers.apply_routes",
+    "tasks.application",
+    # Drafts through the production request to measure it (observability.md).
+    "tools.evaluation.run_answer_eval",
+]
+
+[[tool.importlinter.contracts]]
+name = "api.accounts is entered through its public modules"
+type = "public_surface"
+package = "api.accounts"
+public = ["api.accounts.access_tokens", "api.accounts.sessions", "api.accounts.users"]
+interfaces = [
+    "api.routers.accounts",
+    "api.routers.admin.people_invites",
+    "api.routers.admin.people_users",
+    "api.routers.auth_routes",
+    "tasks.account_deletion",
+]
+
+[[tool.importlinter.contracts]]
+name = "api.board is entered through its public modules"
+type = "public_surface"
+package = "api.board"
+public = [
+    "api.board.access",
+    "api.board.ats",
+    "api.board.column_filters",
+    "api.board.criteria",
+    "api.board.eligibility",
+    "api.board.person_state",
+    "api.board.populations",
+    "api.board.visibility",
+]
+
+[[tool.importlinter.contracts]]
+name = "api.budget is entered through its public modules"
+type = "public_surface"
+package = "api.budget"
+public = [
+    "api.budget.booking",
+    "api.budget.cap",
+    "api.budget.entitlements",
+    "api.budget.reservations",
+]
+interfaces = ["api.routers.admin.people_budgets"]
+
+[[tool.importlinter.contracts]]
+name = "api.health is entered through its public modules"
+type = "public_surface"
+package = "api.health"
+interfaces = ["api.routers.admin.health", "tasks.health"]
+
+[[tool.importlinter.contracts]]
+name = "api.oauth is entered through its public modules"
+type = "public_surface"
+package = "api.oauth"
+public = ["api.oauth.grants", "api.oauth.provider"]
+interfaces = ["api.routers.gmail"]
+
+[[tool.importlinter.contracts]]
+name = "api.posting_path is entered through its public modules"
+type = "public_surface"
+package = "api.posting_path"
+public = ["api.posting_path.assembly", "api.posting_path.models"]
+interfaces = ["api.routers.job_path"]
+
+[[tool.importlinter.contracts]]
+name = "api.resolve is entered through its public modules"
+type = "public_surface"
+package = "api.resolve"
+public = ["api.resolve.choice_policy", "api.resolve.contracts"]
+interfaces = ["api.routers.resolve"]
+
+[[tool.importlinter.contracts]]
+name = "api.spend is entered through its public modules"
+type = "public_surface"
+package = "api.spend"
+public = ["api.spend.balance", "api.spend.ledger"]
+interfaces = ["api.routers.spend"]
+
+[[tool.importlinter.contracts]]
+name = "core.batch is entered through its public modules"
+type = "public_surface"
+package = "core.batch"
+public = ["core.batch.dispatch", "core.batch.progress", "core.batch.specs"]
+interfaces = ["tasks.batches", "tasks.runtime"]
+
+[[tool.importlinter.contracts]]
+name = "core.derivations is entered through its public modules"
+type = "public_surface"
+package = "core.derivations"
+public = [
+    "core.derivations.compensation",
+    "core.derivations.embeddings",
+    "core.derivations.requirements",
+]
+interfaces = ["api.embedding_settings", "tasks.derivations"]
+
+[[tool.importlinter.contracts]]
+name = "core.payloads is entered through its public modules"
+type = "public_surface"
+package = "core.payloads"
+public = [
+    "core.payloads.blob_parts",
+    "core.payloads.listings",
+    "core.payloads.objects",
+    "core.payloads.stores",
+]
+interfaces = [
+    "api.payload_moves",
+    "api.routers.admin.storage",
+    "tasks.payload_collection",
+    "tasks.payload_compression",
+]
+
+[[tool.importlinter.contracts]]
+name = "core.providers is entered through its public modules"
+type = "public_surface"
+package = "core.providers"
+public = ["core.providers.registry", "core.providers.spec"]

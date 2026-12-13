@@ -192,6 +192,38 @@ Python loads the initializer before any member, so a registry there makes
 each member depend on all the others. A registry is a module named for what
 it registers.
 
+## Public modules
+
+A package that holds a domain names the modules other code may import, and
+the rest of it is internal. The package itself and its **public** modules are
+open to everyone. Its own modules, and its **interfaces** (the routers and task
+handlers that serve it, such as `api.routers.mail` and `tasks.mail` for
+`api.mail`), may import any member. Every other module imports only the
+public ones. The surface is closed by default: a module added to the package
+is internal until someone decides otherwise, so the surface stays the size it
+was chosen to be.
+
+Each such package has a `public_surface` contract in `pyproject.toml`
+(`tools/public_surface.py`):
+
+```toml
+[[tool.importlinter.contracts]]
+name = "api.spend is entered through its public modules"
+type = "public_surface"
+package = "api.spend"
+public = ["api.spend.balance", "api.spend.ledger"]
+interfaces = ["api.routers.spend"]
+```
+
+`public` names modules exactly: a public subpackage opens its `__init__`, not
+its members. A name that no longer exists fails the check, so a rename updates
+the contract with it. When the check fails, use what the public modules
+offer, or make the decision visible in review: add the module to `public`
+because outside code needs it, or the importer to `interfaces` because it
+serves this package. Bringing another package under the rule is one more
+contract, added once its imports already keep it. Its `ignore_imports` count
+toward `import ignores only shrink` without being named there.
+
 ## Deferred imports
 
 A first-party import (a module under `src/`) sits at module level. `lazy
