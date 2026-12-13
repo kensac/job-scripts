@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "945888e4480d8dc6a91d159b48f5343d9bcc1d03",
-      "branch": "merge-queue/batch-397",
-      "commits": {
-        "2472": "4b0541b71f0536fbc5bf34a92a1cf82cced044ff"
-      },
-      "created_at": "2026-12-13T20:20:09+00:00",
-      "head": "4b0541b71f0536fbc5bf34a92a1cf82cced044ff",
-      "id": 397,
-      "prs": [
-        2472
-      ],
-      "why": "all 3 ready entries"
-    }
-  ],
-  "dashboard_digest": "acbc122de0b9dd86",
-  "dashboard_times_digest": "c34a989dc986704f",
-  "dashboard_written_at": "2026-12-13T20:20:09+00:00",
-  "entries": {
-    "2472": {
-      "batch_limit": null,
-      "comment_id": 7679320139,
-      "enqueued_at": "2026-12-13T20:20:09+00:00",
-      "head": "07885792ba37d751fec9a0392cfe43c3e5540b90",
-      "own_checks_superseded": true,
-      "pr": 2472,
-      "priority": 0,
-      "status_digest": "26439cec8885567a"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "0769f01889f035e3",
+  "dashboard_times_digest": "be4067acb49a23b4",
+  "dashboard_written_at": "2026-12-13T20:22:54+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1653,13 +1627,20 @@
       "queued_at": "2026-12-13T20:20:09+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Gather the source catalog into api.sources, the one writer of its tables"
+    },
+    {
+      "at": "2026-12-13T20:22:54+00:00",
+      "author": "kensac",
+      "batch": 397,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2472,
+      "queued_at": "2026-12-13T20:20:09+00:00",
+      "tested_since": "2026-12-13T20:20:09+00:00",
+      "title": "Gather the answer ledger into core.verdicts"
     }
   ],
   "landed": [
-    {
-      "head": "70d84525ab21ed53d634ee35e579cb898585b87b",
-      "pr": 2277
-    },
     {
       "head": "37d1c542894a189c2a87965d28885c16f936b3af",
       "pr": 2279
@@ -2055,6 +2036,10 @@
     {
       "head": "a5b6587d024bd85e53e27c4a1f5ea853800aa2cc",
       "pr": 2456
+    },
+    {
+      "head": "07885792ba37d751fec9a0392cfe43c3e5540b90",
+      "pr": 2472
     }
   ],
   "next_batch": 398,
