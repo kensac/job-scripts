@@ -20,10 +20,8 @@ import re
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
 
-from api import db
-from api.config_keys.access import PUBLIC_FEEDBACK_HOURLY_LIMIT
+from api import db, reports
 from api.problem import refuse
-from api.reports import public_report_kinds
 from api.routers.public_job_lists import require_public_lists
 
 router = APIRouter(
@@ -39,9 +37,6 @@ MESSAGE_MAX = 4000
 # could be sent to.
 CONTACT_MAX = 254
 _ADDRESS = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
-# One key for every intake, so two requests cannot both read the count below
-# the limit and both insert.
-_INTAKE_LOCK = "public-job-list-feedback-intake"
 
 
 def _contact(value: str | None) -> str | None:
@@ -89,58 +84,16 @@ def _published_board(slug: str) -> int:
     return row["id"]
 
 
-_HOUR_COUNT = """
-SELECT (SELECT count(*) FROM job_list_feedback
-        WHERE created_at > now() - interval '1 hour')
-     + (SELECT count(*) FROM reports
-        WHERE user_id IS NULL AND created_at > now() - interval '1 hour') AS n
-"""
-
-
-def _refuse_past(limit: int) -> None:
-    if limit == 0:
-        raise refuse(503, "FEEDBACK_CLOSED", "feedback is not being accepted right now")
-    row = db.query_one(_HOUR_COUNT)
-    assert row is not None  # an aggregate with no GROUP BY is one row
-    if row["n"] >= limit:
-        raise refuse(
-            429, "FEEDBACK_BUSY", "too much feedback arrived in the last hour; try again later"
-        )
-
-
-def _admit() -> None:
-    """Refuse when the hour's anonymous intake, across every list, is at the
-    administrator's limit. Call inside the transaction that inserts.
-
-    The first check takes no lock, so a flood past the limit is refused
-    without queueing on it or holding a connection while it waits. Only a
-    request that would be admitted takes the lock and counts again, so two
-    cannot both pass at the limit; the lock is held until the insert commits.
-    """
-    limit = PUBLIC_FEEDBACK_HOURLY_LIMIT.read()
-    _refuse_past(limit)
-    db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (_INTAKE_LOCK,))
-    _refuse_past(limit)
-
-
 @router.post("/{slug}/feedback")
 def leave_list_feedback(slug: str, body: ListFeedback) -> FeedbackReceived:
     board_id = _published_board(slug)
-    with db.transaction():
-        _admit()
-        row = db.query_one_as(
-            FeedbackReceived,
-            "INSERT INTO job_list_feedback (managed_board_id, message, contact) "
-            "VALUES (%s, %s, %s) RETURNING created_at",
-            (board_id, body.message, body.contact),
-        )
-    assert row is not None  # an insert with RETURNING always yields its row
-    return row
+    received = reports.leave_list_feedback(board_id, body.message, body.contact)
+    return FeedbackReceived(created_at=received)
 
 
 @router.post("/{slug}/jobs/{job_id}/report")
 def report_public_job(slug: str, job_id: int, body: PublicJobReport) -> FeedbackReceived:
-    kinds = {k.kind: k for k in public_report_kinds()}
+    kinds = {k.kind: k for k in reports.public_report_kinds()}
     kind = kinds.get(body.kind)
     if kind is None:
         raise refuse(400, "INVALID_KIND", f"kind must be one of {sorted(kinds)}")
@@ -156,13 +109,7 @@ def report_public_job(slug: str, job_id: int, body: PublicJobReport) -> Feedback
     )
     if board is None:
         raise refuse(404, "NOT_FOUND", "unknown job")
-    with db.transaction():
-        _admit()
-        row = db.query_one_as(
-            FeedbackReceived,
-            "INSERT INTO reports (managed_board_id, job_id, kind, message, contact) "
-            "VALUES (%s, %s, %s, %s, %s) RETURNING created_at",
-            (board["id"], job_id, body.kind, body.message.strip(), body.contact),
-        )
-    assert row is not None  # an insert with RETURNING always yields its row
-    return row
+    received = reports.report_listed_posting(
+        board["id"], job_id, kind=body.kind, message=body.message.strip(), contact=body.contact
+    )
+    return FeedbackReceived(created_at=received)

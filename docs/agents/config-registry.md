@@ -88,12 +88,12 @@ task kinds a host claims is one: `JOBTRACKER_WORKER_KINDS` (allowlist) or
 `JOBTRACKER_WORKER_EXCLUDE_KINDS` (denylist) in that host's compose
 environment, read by `api.worker_lifecycle.claims`, never an `app_config` key.
 
-The one write path is PUT `/admin/config/{key}` (`put_config` in
-`api/routers/admin/config.py`). In one transaction it takes
+The one write path is `api.config.set_value`, which PUT `/admin/config/{key}`
+calls. It validates the value, then in one transaction takes
 `pg_advisory_xact_lock(hashtextextended('app_config:' || key, 0))`, records an
-`app_config_changes` row with the old value and the acting admin, then upserts
-`app_config`. A write from a script runs the same transaction; a bare upsert
-leaves no history and can race a concurrent save.
+`app_config_changes` row with the old value and the acting admin, and upserts
+`app_config`. A write from a script calls it too; a bare upsert leaves no
+history and can race a concurrent save.
 
 A value that names models or task purposes validates them against the
 registries that define them (`core.providers.registry.MODELS`,

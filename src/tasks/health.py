@@ -6,7 +6,7 @@ import asyncio
 import logging
 from typing import Any
 
-from api import db, identity, metrics, outbound_mail
+from api import db, health_alerts, identity, metrics, outbound_mail
 from api.config_keys.health import HEALTH_ALERT_EMAIL_ENABLED
 from api.health import alerts, detectors
 from api.health.notifications import due_alerts
@@ -87,7 +87,4 @@ def _notify(fresh: list[dict[str, Any]]) -> None:
 
     if not delivered:
         return
-    db.execute(
-        "UPDATE health_alerts SET notified_at = now() WHERE id = ANY(%s) AND notified_at IS NULL",
-        (ids,),
-    )
+    health_alerts.mark_notified(ids)

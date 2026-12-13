@@ -7,6 +7,7 @@ import pytest
 from psycopg.errors import NotNullViolation
 
 from api import db, schema
+from api.budget import groups
 
 
 def _budgets() -> dict[str, int | None]:
@@ -19,9 +20,9 @@ def test_seeding_restores_missing_budgets_and_preserves_overrides():
     db.execute(
         "INSERT INTO group_budgets (group_name, weekly_token_budget) VALUES ('jobtracker-admins', 123)"
     )
-    schema.seed_group_budgets()
-    schema.seed_group_budgets()
-    assert _budgets() == {**dict(schema._GROUP_BUDGET_SEED), "jobtracker-admins": 123}
+    groups.seed()
+    groups.seed()
+    assert _budgets() == {**dict(groups.SEED), "jobtracker-admins": 123}
 
 
 def test_a_start_writes_no_setting():
@@ -31,16 +32,16 @@ def test_a_start_writes_no_setting():
 
 def test_seeding_rolls_back_on_failure(monkeypatch):
     db.execute("DELETE FROM group_budgets")
-    monkeypatch.setattr(schema, "_GROUP_BUDGET_SEED", [*schema._GROUP_BUDGET_SEED, (None, 1)])
+    monkeypatch.setattr(groups, "SEED", [*groups.SEED, (None, 1)])
     with pytest.raises(NotNullViolation):
-        schema.seed_group_budgets()
+        groups.seed()
     assert _budgets() == {}
 
 
 def test_seeding_participates_in_caller_transaction():
     db.execute("DELETE FROM group_budgets")
     with pytest.raises(RuntimeError, match="roll back"), db.transaction():
-        schema.seed_group_budgets()
+        groups.seed()
         assert _budgets()["jobtracker-admins"] is None
         raise RuntimeError("roll back")
     assert _budgets() == {}
