@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "f618befd401d8103212289ae59b00449ec412c0a",
-      "branch": "merge-queue/batch-379",
-      "commits": {
-        "2430": "19f0e4ff81592897c97d20110d31e5abc6df9adc"
-      },
-      "created_at": "2026-12-13T18:50:43+00:00",
-      "head": "19f0e4ff81592897c97d20110d31e5abc6df9adc",
-      "id": 379,
-      "prs": [
-        2430
-      ],
-      "why": "both ready entries"
-    }
-  ],
-  "dashboard_digest": "31c0becb7f1953a1",
-  "dashboard_times_digest": "1520a16416388b3e",
-  "dashboard_written_at": "2026-12-13T18:50:43+00:00",
-  "entries": {
-    "2430": {
-      "batch_limit": null,
-      "comment_id": 7678138163,
-      "enqueued_at": "2026-12-13T18:50:43+00:00",
-      "head": "add6111a3a2746dcfe91428dc1641767709db53b",
-      "own_checks_superseded": true,
-      "pr": 2430,
-      "priority": 0,
-      "status_digest": "e104cab4bcb8ff57"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "ba0a68f18a7d62f4",
+  "dashboard_times_digest": "a06824e670ad4385",
+  "dashboard_written_at": "2026-12-13T18:52:58+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1193,6 +1167,17 @@
       "queued_at": "2026-12-13T18:50:43+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Claim a task a person is waiting on ahead of the backlog"
+    },
+    {
+      "at": "2026-12-13T18:52:58+00:00",
+      "author": "kensac",
+      "batch": 379,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2430,
+      "queued_at": "2026-12-13T18:50:43+00:00",
+      "tested_since": "2026-12-13T18:50:43+00:00",
+      "title": "Claim a task only at a payload version the worker's image reads"
     }
   ],
   "landed": [
@@ -1543,6 +1528,10 @@
     {
       "head": "07d520e1d38a7f3a99b30b629ac80502477e6879",
       "pr": 2431
+    },
+    {
+      "head": "add6111a3a2746dcfe91428dc1641767709db53b",
+      "pr": 2430
     }
   ],
   "next_batch": 380,
