@@ -206,7 +206,7 @@ class ApplicationAnswer(Base):
     __tablename__ = "application_answers"
     __table_args__ = (
         UniqueConstraint("user_id", "job_id", "key"),
-        owned_by("api.apply"),
+        owned_by("api.apply.writes"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -231,7 +231,7 @@ class ApplicationAnswerBank(Base):
     __tablename__ = "application_answer_bank"
     __table_args__ = (
         UniqueConstraint("user_id", "label_norm"),
-        owned_by("api.apply"),
+        owned_by("api.apply.answer_bank"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -316,7 +316,7 @@ class ApplicationReport(Base):
     Read when triaging what to teach the reader or the resolver next."""
 
     __tablename__ = "application_reports"
-    __table_args__ = (owned_by("api.apply"),)
+    __table_args__ = (owned_by("api.apply.report_storage"),)
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
@@ -332,7 +332,7 @@ class ApplicationReportUpload(Base):
     __tablename__ = "application_report_uploads"
     __table_args__ = (
         UniqueConstraint("report_id"),
-        owned_by("api.apply"),
+        owned_by("api.apply.report_storage"),
     )
 
     id: Mapped[Any] = mapped_column(UUID(as_uuid=True), primary_key=True)
@@ -353,7 +353,7 @@ class ApplicationReportChunk(Base):
     """One bounded part of a report until the whole report is committed."""
 
     __tablename__ = "application_report_chunks"
-    __table_args__ = (owned_by("api.apply"),)
+    __table_args__ = (owned_by("api.apply.report_storage"),)
 
     upload_id: Mapped[Any] = mapped_column(
         UUID(as_uuid=True),
