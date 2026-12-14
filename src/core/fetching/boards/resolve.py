@@ -174,6 +174,7 @@ _PLATFORM_DOMAINS = (
     "bamboohr.com",
     "breezy.hr",
     "teamtailor.com",
+    "careers.hibob.com",
     "recruitee.com",
     "personio.com",
     "personio.de",

@@ -297,6 +297,7 @@ the employer) and is authoritative (2026-11-28):
 | `talentlyft` | `https://<tenant>.talentlyft.com/` | the layout and theme the site names | one card fragment | page |
 | `join` | `https://join.com/companies/<slug>` | nothing | the `island-page-data` script's `total` | page |
 | `curately` | `https://careers.curately.ai/<short name>/find-jobs` | the client id behind the short name | `total`, to the search's 1,000 window | listing |
+| `hibob` | `https://<tenant>.careers.hibob.com/api/job-ad` | a `companyIdentifier` header naming the tenant | one unpaged reply, matching the page's "Total" | listing |
 
 APS's career portal is CareerPlug's under another domain, and every
 HRMDirect host redirects to the ClearCompany career site of the same name,
@@ -306,6 +307,16 @@ a Cloudflare Turnstile token of every call and answered 403 "Captcha
 verification failed" without one. Factorial's career site is server rendered
 with no feed (every feed path answered 404, 2026-11-28). A Dover board is named by its client id
 or its slug, whichever the page carried; the slug form costs one lookup.
+A HiBob careers site is a script shell whose page asks its own
+`/api/job-ad` with the tenant (the host's first label) in a
+`companyIdentifier` header; without it the call answers 401. A HiBob
+customer with no careers site answers 404 and a name with no tenant 401,
+and both are `BoardNotFound` (2026-12-14). An ad open in two places is two
+ads. Its place is what the page shows: each posting location's display
+value, else the ad's site, which can differ (Diraq's Santa Monica ad has
+Palo Alto as its site). Its sections (`description`, `responsibilities`,
+`requirements`, `benefits`) are stored under the headings the tenant gave
+them in `sectionLabels`, because the posting page, `/jobs/<id>`, is a shell.
 
 **A payroll suite's careers site is read through the call its own page
 makes.** Each answers JSON to the careers page's script, which the reader

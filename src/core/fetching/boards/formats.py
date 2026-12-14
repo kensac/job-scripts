@@ -121,6 +121,7 @@ from core.fetching.boards.harri import (
     harri_board_of,
     read_harri,
 )
+from core.fetching.boards.hibob import HIBOB_DOMAIN, HIBOB_JOB_ADS, hibob_board_of, read_hibob
 from core.fetching.boards.hirebridge import (
     HIREBRIDGE_API,
     HIREBRIDGE_LIST,
@@ -700,6 +701,14 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=pageup_board_of,
+    ),
+    BoardFormat(
+        "hibob",
+        lambda a: a.host.endswith(f".{HIBOB_DOMAIN}") and a.path.rstrip("/") == HIBOB_JOB_ADS,
+        read_hibob,
+        needs_company=True,
+        authoritative=True,
+        board_of=hibob_board_of,
     ),
     BoardFormat(
         "recruitee",
