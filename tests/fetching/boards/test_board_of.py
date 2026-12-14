@@ -313,6 +313,12 @@ CASES = [
         "vincitoyj",
     ),
     (
+        "https://cloudnc.careers.hibob.com/jobs/0aa63212-a169-4818-825f-4a04fbfc6a6d",
+        "hibob",
+        "https://cloudnc.careers.hibob.com/api/job-ad",
+        "cloudnc",
+    ),
+    (
         "https://soundboks.recruitee.com/",
         "recruitee",
         "https://soundboks.recruitee.com/api/offers/",
@@ -497,6 +503,8 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://cdn.homerun.co/49753/ghost-logo.png",
         "https://404.homerun.co/working_at/quaderno",
         "https://feed.homerun.co/ghost_atom_6a6e2fa1.xml",
+        "https://www.hibob.com/de/platform/finance/",
+        "https://careers.hibob.com/",
         "https://app.jazz.co",
         "https://info.jazzhr.com/job-seekers.html",
         "https://workforcenow.adp.com/mascsr/default/mdf/recwebcomponents/recruitment/main-config/recruitment.js",

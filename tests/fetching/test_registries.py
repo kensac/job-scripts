@@ -54,6 +54,7 @@ FORMATS = (
     ("breezy", "read_breezy", {"needs_company", "authoritative"}),
     ("teamtailor", "read_teamtailor", {"needs_company", "authoritative"}),
     ("pageup", "read_pageup", {"needs_company", "authoritative"}),
+    ("hibob", "read_hibob", {"needs_company", "authoritative"}),
     ("recruitee", "read_recruitee", {"needs_company", "authoritative"}),
     ("personio", "read_personio", {"needs_company", "authoritative"}),
     ("homerun", "read_homerun", {"needs_company", "authoritative"}),
