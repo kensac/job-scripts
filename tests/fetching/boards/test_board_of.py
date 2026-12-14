@@ -319,6 +319,18 @@ CASES = [
         "cloudnc",
     ),
     (
+        "https://scimplify.keka.com/careers/jobdetails/44945",
+        "keka",
+        "https://scimplify.keka.com/careers/",
+        "scimplify",
+    ),
+    (
+        "https://jupiter.keka.com/careers",
+        "keka",
+        "https://jupiter.keka.com/careers/",
+        "jupiter",
+    ),
+    (
         "https://soundboks.recruitee.com/",
         "recruitee",
         "https://soundboks.recruitee.com/api/offers/",
@@ -505,6 +517,9 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://feed.homerun.co/ghost_atom_6a6e2fa1.xml",
         "https://www.hibob.com/de/platform/finance/",
         "https://careers.hibob.com/",
+        "https://www.keka.com/careers/",
+        # A tenant's HR app, not its careers page.
+        "https://jupiter.keka.com/#/login",
         "https://app.jazz.co",
         "https://info.jazzhr.com/job-seekers.html",
         "https://workforcenow.adp.com/mascsr/default/mdf/recwebcomponents/recruitment/main-config/recruitment.js",

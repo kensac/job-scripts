@@ -175,6 +175,7 @@ _PLATFORM_DOMAINS = (
     "breezy.hr",
     "teamtailor.com",
     "careers.hibob.com",
+    "keka.com",
     "recruitee.com",
     "personio.com",
     "personio.de",

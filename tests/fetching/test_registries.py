@@ -48,6 +48,7 @@ FORMATS = (
     ("csod", "read_csod", {"needs_company", "authoritative"}),
     ("jazzhr", "read_jazzhr", {"needs_company", "authoritative"}),
     ("jobvite", "read_jobvite", {"needs_company", "authoritative"}),
+    ("keka", "read_keka", {"needs_company", "authoritative"}),
     ("bamboohr", "read_bamboohr", {"needs_company", "authoritative", "text_needs_browser"}),
     ("pinpoint", "read_pinpoint", {"needs_company", "authoritative"}),
     ("selectminds", "read_selectminds", {"needs_company", "authoritative"}),
