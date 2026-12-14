@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "46828050fd7ec077cbcb6e3558ee8be7054a30b1",
-      "branch": "merge-queue/batch-407",
-      "commits": {
-        "2493": "d68357325e4b725dfdff48fe6b1fc90f73920947"
-      },
-      "created_at": "2026-12-14T01:47:21+00:00",
-      "head": "d68357325e4b725dfdff48fe6b1fc90f73920947",
-      "id": 407,
-      "prs": [
-        2493
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "2051afb3ac537a98",
-  "dashboard_times_digest": "221c5881c2cbab8b",
-  "dashboard_written_at": "2026-12-14T01:47:21+00:00",
-  "entries": {
-    "2493": {
-      "batch_limit": null,
-      "comment_id": 7684893646,
-      "enqueued_at": "2026-12-14T01:47:21+00:00",
-      "head": "450cb0bb656ee3dc607a11a8eb3ea2e6060a9b59",
-      "own_checks_superseded": true,
-      "pr": 2493,
-      "priority": 0,
-      "status_digest": "5889094b3a977eea"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "dd4981c705f8cd6f",
+  "dashboard_times_digest": "c8ef78c87b0a5937",
+  "dashboard_written_at": "2026-12-14T01:49:43+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1759,6 +1733,15 @@
       "queued_at": "2026-12-14T01:26:17+00:00",
       "tested_since": "2026-12-14T01:26:17+00:00",
       "title": "Read Avature tenants on their own domain and UKG boards on rec.pro.ukg.net"
+    },
+    {
+      "at": "2026-12-14T01:49:43+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2493,
+      "queued_at": "2026-12-14T01:47:21+00:00",
+      "reason": "its batch failed and it failed again when tested on its own",
+      "title": "Read Radancy career sites through their results module's call"
     }
   ],
   "landed": [
