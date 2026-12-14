@@ -348,6 +348,19 @@ page's Import action and `python -m api.source_import --report <report.json>
 [--bundle <name>] [--title-pattern <regex>] [--dry-run]` both call it
 (POST `/admin/sources/import`).
 
+**Existing sources change in bulk through the single edit.**
+`api.sources.bulk_update.update_sources` takes rows naming a source and any
+of its listings URL, company, active and title pattern, and writes each
+through `catalog.edit`, the owner of PATCH `/admin/sources/{name}`, so a
+repointed or switched source meets every check a single edit does and no
+rule has a second copy. Rows apply in order, each checked against the
+catalog the rows before it left. A row ends updated (with the columns it
+moved), unchanged (it passed and moved nothing, so nothing is written),
+refused with its check's code, or not found. It is a catalog batch like the
+import (`catalog.batch`: one transaction under the lock both take, and a
+preview that is rolled back).
+`python -m api.source_update --file <rows.json> [--dry-run]` calls it.
+
 No title pattern is a default for new sources: a create that names none
 admits every title, and each import says its own (`title_pattern`). On a
 production copy of 2026-11-26, 3,149 of 9,569 sources held a pattern, every

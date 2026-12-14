@@ -31,8 +31,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -177,13 +176,6 @@ def _readers(rows: Sequence[ImportRow]) -> dict[str, _Reader]:
     }
 
 
-@contextmanager
-def _unit(apply: bool) -> Iterator[None]:
-    with db.transaction() if apply else db.rehearsal():
-        db.execute("SELECT pg_advisory_xact_lock(hashtextextended('source_import', 0))")
-        yield
-
-
 def _add(row: ImportRow, title_pattern: str | None) -> ImportedRow:
     """The row through catalog.add, inside a savepoint, so a refusal undoes
     nothing but the row."""
@@ -235,7 +227,7 @@ def import_sources(
     boards = [row for row in rows if isinstance(row, ImportRow)]
     results: list[ImportedRow] = []
     addition: selection.GroupAddition | None = None
-    with _unit(apply):
+    with catalog.batch(apply):
         readers = _readers(boards)
         for row in rows:
             if isinstance(row, Unresolved):

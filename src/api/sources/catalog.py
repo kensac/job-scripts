@@ -18,7 +18,8 @@ from __future__ import annotations
 import datetime
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Annotated, Any
 
@@ -157,6 +158,18 @@ def check_one_active_per_board(turning_on: dict[str, str]) -> None:
             source=clash["name"],
             other=clash["other"],
         )
+
+
+@contextmanager
+def batch(apply: bool) -> Iterator[None]:
+    """One transaction for many writes through this module, under the lock
+    every batch takes, so two batches never interleave their checks of which
+    source reads a board. With `apply` false it is a rehearsal: the same
+    statements see each other's writes, and the transaction is rolled back,
+    so a preview reports what applying would do and keeps nothing."""
+    with db.transaction() if apply else db.rehearsal():
+        db.execute("SELECT pg_advisory_xact_lock(hashtextextended('source_catalog_batch', 0))")
+        yield
 
 
 def _catalog_source(row: dict[str, Any]) -> CatalogSource:
