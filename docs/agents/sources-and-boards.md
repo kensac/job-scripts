@@ -1391,6 +1391,32 @@ SuccessFactors Career Portal and Avature), so a Radancy source there would
 read the same postings under second URLs. Vivmark's site answers every plain
 request with a Cloudflare challenge and is not a source.
 
+**A Paradox career site is read from its own server-rendered pages.**
+Paradox career sites run on employers' hosts (assets on
+`cdn.sites.<tenant>.paradox.ai`: FedEx's `careers.fedex.com`, Darden's support
+center `dardenrscjobs.recruiting.com`), and the listings URL is the list's
+first page, `https://<host>/jobs/page/1` (kind `paradox`): `/jobs` alone is
+every careers site's path, and the reader fails a page that renders no
+Paradox search. The site's search call, `/api/get-jobs`, answers 403 "Access
+Denied" outside its page, so each page `/jobs/page/<n>` is read for the state
+the server renders into it, `window.__PRELOAD_STATE__.jobSearch`: `totalJob`,
+the parameters the site applied and the page's `jobs`. The pull asks
+`page_size=100` and title order (`sort_by=title&sort_order=asc`): a site caps
+the size and echoes the one it used (FedEx 100, Darden 10), and the default
+order, most recent first, moved under a walk of FedEx and served 13 postings
+twice. `totalJob` counts the search index, and each page serves its slice of
+the index less postings the site does not show: on 2026-12-13 FedEx stated
+3,015 and its 31 pages served 2,985, short by zero to fourteen a page, the
+same 2,985 on two walks in title order, and its sitemap named 2,987, the
+2,985 and two its pages did not list. So a pull is complete when it read every
+page the count and size imply, found rows on each, and met no posting twice;
+a hole or a repeat is partial. Darden's support center read 23 of a stated
+23. Rows carry the title, places and the posting's path
+(`/<slug>/job/<id>`); posting pages are server rendered with JobPosting
+JSON-LD, so the static tier reads them. FedEx's rows apply through Workday
+tenants and through Paradox; the career site is the one list holding both.
+Darden's restaurant jobs are applied for in Paradox's chat and have no list.
+
 **A board that publishes every posting in one document is read from that
 document, never from its search.** Google's careers feed
 (`https://www.google.com/about/careers/applications/jobs/feed.xml`, kind
