@@ -14,6 +14,7 @@ from core.fetching.boards.common import (
     paced_get,
     parse_board_xml,
     posting_from_listing,
+    query_value,
 )
 from core.fetching.posting import JobPosting
 
@@ -105,23 +106,53 @@ def teamtailor_board_of(url: str) -> tuple[Board, ...]:
 # A career site on the employer's own domain names no tenant host, but it
 # loads its assets from Teamtailor's CDN and serves the tenant's feed at its
 # own /jobs.rss, which its head links (careers.wearegap.com,
-# careers.digitalhumans.com, 2026-11-28).
+# careers.digitalhumans.com, 2026-11-28), under the page's language where
+# the site has several (careers.humand.co/en/jobs.rss, 2026-12-14). Every
+# language's feed lists the same postings (Humand 24 and 24), so the board
+# is the host's own /jobs.rss.
 _TEAMTAILOR_CDN = "teamtailor-cdn.com"
 _TEAMTAILOR_FEED_LINK = re.compile(
     r"""<link[^>]+type=["']application/rss\+xml["'][^>]*>""", re.IGNORECASE
 )
 _HREF = re.compile(r"""href=["']([^"']+)["']""", re.IGNORECASE)
+_LANGUAGE = r"(?:/[a-z]{2}(?:-[A-Za-z]{2})?)?"
+_TEAMTAILOR_FEED_PATH = re.compile(_LANGUAGE + re.escape(TEAMTAILOR_FEED))
+# A posting on a career site, /jobs/<id>-<slug>: what Teamtailor's jobs
+# widget renders into an employer's page (Linaro's links careers.linaro.org,
+# 2026-12-14), and every career site's own posting address.
+_TEAMTAILOR_POSTING = re.compile(
+    r"""https://([a-z0-9.-]+)""" + _LANGUAGE + r"""/jobs/\d+-[\w-]+""", re.IGNORECASE
+)
+# Teamtailor's marketing site, whose "powered by" link names the career site
+# that carried it in `utm_content` (2026-11-28).
+_TEAMTAILOR_SITE = f"www.{TEAMTAILOR_DOMAIN}"
 
 
 def teamtailor_board_on_page(url: str, text: str) -> tuple[Board, ...]:
-    """The feed a Teamtailor career site on the employer's own domain links."""
+    """The career site a page carrying Teamtailor's assets names: the feed
+    its head links, as a career site on the employer's own domain does, or
+    the site its postings link, as Teamtailor's jobs widget renders them
+    into another page. Each is read as its host's /jobs.rss, whose reader
+    refuses a feed that is not Teamtailor's."""
     if _TEAMTAILOR_CDN not in text:
         return ()
-    boards: list[Board] = []
+    hosts: dict[str, None] = {}
     for link in _TEAMTAILOR_FEED_LINK.finditer(text):
         href = _HREF.search(link.group(0))
         feed = urlparse(urljoin(url, href.group(1))) if href else None
-        if feed and feed.scheme in ("http", "https") and feed.path == TEAMTAILOR_FEED:
-            host = feed.netloc.lower()
-            boards.append(Board(f"https://{host}{TEAMTAILOR_FEED}", host))
-    return tuple(boards)
+        if feed and feed.scheme in ("http", "https") and _TEAMTAILOR_FEED_PATH.fullmatch(feed.path):
+            hosts.setdefault(feed.netloc.lower(), None)
+    for posting in _TEAMTAILOR_POSTING.finditer(text):
+        host = posting.group(1).lower()
+        if not host.endswith(f".{TEAMTAILOR_DOMAIN}") and not host.endswith(_TEAMTAILOR_CDN):
+            hosts.setdefault(host, None)
+    return tuple(Board(f"https://{host}{TEAMTAILOR_FEED}", host) for host in hosts)
+
+
+def teamtailor_board_page(url: str) -> str | None:
+    """The career site a "powered by" link on Teamtailor's own site names."""
+    parsed = urlparse(url)
+    if parsed.netloc.lower() != _TEAMTAILOR_SITE:
+        return None
+    site = query_value(parsed.query, "utm_content")
+    return f"https://{site}/" if site else None

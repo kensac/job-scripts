@@ -6,9 +6,10 @@ import datetime
 import html
 import json
 import re
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlencode, urlparse
 
 from core.fetching.boards.common import (
+    Board,
     PartialPull,
     paced_get,
     paced_post,
@@ -17,6 +18,32 @@ from core.fetching.boards.common import (
 from core.fetching.posting import JobPosting
 
 TALEO_SECTION = re.compile(r"^/careersection/([^/]+)/jobsearch\.ftl$")
+TALEO_DOMAIN = ".taleo.net"
+# Any page of a careersection: its search, its job list, a posting, the
+# candidate's own pages (mysubmissions.ftl at UnitedHealth Group, joblist.ftl
+# at Weyerhaeuser, 2026-12-14). The REST and sitemap paths are no section's.
+_TALEO_SECTION_PAGE = re.compile(r"/careersection/([^/]+)/[A-Za-z]+\.ftl")
+
+
+def taleo_board_of(url: str) -> tuple[Board, ...]:
+    """The search page of the careersection a page is in. A tenant runs
+    several sections (UnitedHealth Group's sitemap names eight), and the one
+    a URL names is the board it was given for: Weyerhaeuser's site links
+    section 10000, whose list is the public one, while its section 100002
+    counts 23 requisitions and renders none (2026-12-14). The language is
+    kept, and the portal where the URL carries it, which saves the reader
+    reading it off the page."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    section = _TALEO_SECTION_PAGE.fullmatch(parsed.path)
+    if not host.endswith(TALEO_DOMAIN) or section is None:
+        return ()
+    query = parse_qs(parsed.query)
+    params = {"lang": (query.get("lang") or ["en"])[0]}
+    if portal := (query.get("portal") or [""])[0]:
+        params["portal"] = portal
+    search = f"https://{host}/careersection/{section.group(1)}/jobsearch.ftl?{urlencode(params)}"
+    return (Board(search, f"{host.removesuffix(TALEO_DOMAIN)}/{section.group(1)}"),)
 
 
 def _taleo_search_page(endpoint: str, lang: str, portal: str, page_no: int) -> dict:

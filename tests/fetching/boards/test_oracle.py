@@ -7,6 +7,7 @@ import pytest
 from core.fetching import client
 from core.fetching.boards import formats
 from core.fetching.boards.common import PartialPull
+from core.fetching.boards.oracle import oracle_board_of, oracle_board_on_page, oracle_board_page
 from tests.fetching.boards.responses import BoardResponse as _Resp
 
 
@@ -82,3 +83,43 @@ def test_an_oracle_search_past_its_window_is_a_partial_pull(monkeypatch):
             "AutoZone",
         )
     assert [p.title for p in raised.value.postings] == ["Role 0", "Role 1"]
+
+
+# The <base> of Carnival's careers site, 2026-12-14: its URL names the site
+# CORP, the tenant's own name for site number CX_4001.
+_CARNIVAL = "https://eicl.fa.em5.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CORP"
+_CARNIVAL_PAGE = (
+    '<base href="/hcmUI/CandidateExperience/en/sites/CORP"  '
+    'data-apibaseurl="https://eicl.fa.em5.oraclecloud.com:443" data-fahosturl="" '
+    'data-vanitybaseurl="" data-sitenumber="CX_4001" '
+    'data-shorturl=\'{"challengeFlag":null,"url":null}\'/>'
+)
+
+
+def test_a_site_under_the_tenants_own_name_is_read_off_its_page():
+    assert oracle_board_of(_CARNIVAL) == ()
+    (board,) = oracle_board_on_page(_CARNIVAL, _CARNIVAL_PAGE)
+    assert board.listings_url == (
+        "https://eicl.fa.em5.oraclecloud.com/hcmRestApi/resources/latest/"
+        "recruitingCEJobRequisitions?siteNumber=CX_4001"
+    )
+    assert board.slug == "eicl/CX_4001"
+    assert formats.kind(board.listings_url) == "oracle"
+
+
+def test_a_page_off_an_oracle_tenant_names_no_site():
+    assert oracle_board_on_page("https://careers.acme.com/", _CARNIVAL_PAGE) == ()
+
+
+def test_a_bare_tenant_host_is_read_through_its_candidate_experience_root():
+    # egug's root lands on the Fusion sign-in page; its candidate experience
+    # root redirects to the default site (CX_1, 2026-12-14).
+    assert oracle_board_of("https://egug.fa.us2.oraclecloud.com/") == ()
+    assert (
+        oracle_board_page("https://egug.fa.us2.oraclecloud.com/")
+        == "https://egug.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/"
+    )
+    # A URL that names its site, by number or by name, is read as it is.
+    assert oracle_board_page(_CARNIVAL) is None
+    assert oracle_board_page(f"{_CARNIVAL.removesuffix('CORP')}CX_1/job/1") is None
+    assert oracle_board_page("https://acme.com/") is None

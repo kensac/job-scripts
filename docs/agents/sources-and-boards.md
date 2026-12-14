@@ -246,7 +246,12 @@ the internal careers site and is not a board. A Teamtailor career site on the
 employer's own domain serves the same feed at its own `/jobs.rss`, which its
 head links, so the format's marker is the path on any host; the reader
 refuses a feed whose root does not declare Teamtailor's locations namespace,
-as some other site's `/jobs.rss` would not.
+as some other site's `/jobs.rss` would not. A site in several languages links the feed
+under the page's language (`careers.humand.co/en/jobs.rss`), and each
+language's feed lists the same postings, so the board is the host's own
+`/jobs.rss`. Teamtailor's jobs widget on another page of the employer's
+(Linaro's) renders only once run, as links to the career site's postings
+(`/jobs/<id>-<slug>`), which name the site (2026-12-14).
 A Personio careers site is served on `jobs.personio.com` and on the older
 `jobs.personio.de` alike, and its feed spells each posting's link with the
 host it was asked on, so `personio_board_of` keeps the domain the tenant's
@@ -337,15 +342,24 @@ the tenant's own page, never guessed.
 `BoardFormat`'s `board_of` maps any URL on its hosts (a careers page, a
 posting, an embed script, an older API) to the `Board` its matcher accepts,
 and maps that listings URL to itself; `board_on_page` reads a tenant id that
-only the HTML carries (ApplicantPro's domain id, Rippling's embed container).
+only the HTML carries (ApplicantPro's domain id, Rippling's embed container,
+an Oracle site the tenant named itself, a Paradox career site's asset bundle,
+the career site a Teamtailor jobs widget lists); `board_page` names the page
+that does when neither the URL nor its own page names the board (an Oracle
+tenant's bare host, a Teamtailor "powered by" link).
 Both live beside the reader and are built from its matcher's constants, so
 they cannot disagree (`tests/fetching/boards/test_board_of.py` holds each to
 its matcher). `core.fetching.boards.resolve` uses them to find the board a
 switched-off source's stored URL points at: a URL on a platform is reduced
 directly; any other URL is fetched as the employer's page, every URL in it
-reduced, and one level of its own careers links followed. A candidate counts
-only once its reader pulled it (zero postings is a board), to at most 24
-requests. A link to a reader's platform on a tenant's host that names no
+reduced, and one level of its own careers links followed. A URL a reader
+already matches is pulled as it stands unless its format reduces it to
+another listings URL: Avature reads any page of a tenant's avature.net host,
+and its sign-in page reads as an empty board (Jack Henry's, 2026-12-14), so a
+portal's root, sign-in, registration or posting reduces to its `SearchJobs`
+page and a filtered search to the whole one. A candidate counts
+only once its reader pulled it (zero postings is a board, a partial pull
+that read none is not), to at most 24 requests. A link to a reader's platform on a tenant's host that names no
 board by itself (a `<tenant>.hrmdirect.com` link) is followed like a careers
 link, because only its page names the board. A page whose static HTML names
 no board, or that refused the plain request, is rendered in the browser
@@ -1219,12 +1233,26 @@ closure; re-verification closes them instead. Airbus went from 2,000 to 2,883
 of about 2,940. A tenant that pages past 2,000 without wrapping (CVS, 18,841)
 is read to its stated total. The pull is complete only when it reaches that
 total without a page repeating; otherwise it is partial. Sources filter at our gate, the title pattern, and not at the
-board: a listings URL carries no search. Oracle serves at most 10,000 rows of a search, newest first,
+board: a listings URL carries no search. An Oracle site is named by its
+number (`CX`, `CX_<n>`), which a candidate experience URL or posting
+carries; a URL that names a site by the tenant's own name (Carnival's
+`CORP`) is read off the page's `data-sitenumber` (CX_4001), and a bare
+tenant host through `/hcmUI/CandidateExperience/`, which Oracle redirects
+to the tenant's default site, the active one its site list orders first
+(American Express CX_1, Fortinet CX_2001, Carnival CX_4001, 2026-12-14).
+Oracle serves at most 10,000 rows of a search, newest first,
 and a pull that ends short of the stated count raises `PartialPull` the same way.
 So do IBM and Goldman. A role Goldman closes mid-walk shifts the next one back
 past a page boundary unseen, and the count is what catches it.
 
 **A Taleo careersection is read to its count, and its count is never met.**
+Any page of a section (its job list, a posting, `mysubmissions.ftl`)
+reduces to that section's search: a tenant runs several (UnitedHealth
+Group's sitemap names eight) and only the one the URL names is the board it
+was given for. Weyerhaeuser's site links section 10000, empty on
+2026-12-14, while its section 100002 counts 23 requisitions and renders
+none. UnitedHealth Group's section 10000 search redirects to its Radancy
+site, so the section is no board.
 The listings URL is the section's own search page,
 `https://{tenant}.taleo.net/careersection/{section}/jobsearch.ftl?lang=en&portal={portal}`;
 the section names the posting URL (`jobdetail.ftl?job={contestNo}`) and the
@@ -1474,6 +1502,12 @@ a hole or a repeat is partial. Darden's support center read 23 of a stated
 JSON-LD, so the static tier reads them. FedEx's rows apply through Workday
 tenants and through Paradox; the career site is the one list holding both.
 Darden's restaurant jobs are applied for in Paradox's chat and have no list.
+A page is known as a Paradox career site by the bundle it loads,
+`cdn.sites.<tenant>.paradox.ai/<tenant>-prod-careersites/`; the asset host
+itself refuses every request, and `<tenant>.paradox.ai` is the recruiters'
+sign-in (`olivia.paradox.ai` is Paradox's own assistant, which employers'
+pages embed), so a URL on paradox.ai names no career site and the
+resolver answers it without a fetch (2026-12-14).
 
 **A Coveo careers page is read through the search it configures, and the
 format names each such page.** Coveo is a hosted search index an employer's

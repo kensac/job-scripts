@@ -7,7 +7,7 @@ import math
 import re
 from urllib.parse import urljoin, urlparse
 
-from core.fetching.boards.common import PartialPull, paced_get, posting_from_listing
+from core.fetching.boards.common import Board, PartialPull, paced_get, posting_from_listing
 from core.fetching.posting import JobPosting
 
 # The list's first page, which is how a listings URL names the site. The
@@ -107,3 +107,24 @@ def _place(location: dict) -> str:
         )
         if part
     )
+
+
+PARADOX_DOMAIN = "paradox.ai"
+# The bundle a Paradox career site's pages load from the tenant's asset host,
+# cdn.sites.<tenant>.paradox.ai/<tenant>-prod-careersites/ (careers.fedex.com,
+# dardenrscjobs.recruiting.com, 2026-12-14). The asset host and the tenant's
+# own <tenant>.paradox.ai, a sign-in page for its recruiters, name no career
+# site: only a page that loads the bundle is one.
+_PARADOX_BUNDLE = re.compile(
+    r"cdn\.sites\.([a-z0-9-]+)\.paradox\.ai/[a-z0-9-]+-careersites/", re.IGNORECASE
+)
+
+
+def paradox_board_on_page(url: str, text: str) -> tuple[Board, ...]:
+    """The list of the Paradox career site a page is on: a page that loads
+    Paradox's career site bundle is served by it, on the page's own host."""
+    bundle = _PARADOX_BUNDLE.search(text)
+    host = urlparse(url).netloc.lower()
+    if bundle is None or not host or host.endswith(f".{PARADOX_DOMAIN}"):
+        return ()
+    return (Board(f"https://{host}{PARADOX_FIRST_PAGE}", bundle.group(1).lower()),)

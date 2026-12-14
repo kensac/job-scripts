@@ -7,8 +7,8 @@ no matcher accepts is `SHEET_ERA`, read by the generic feeds in
 `fetch_listings` pulls a source through the reader its format names. Each
 entry pairs that matcher with the provider's reader (`boards/<provider>.py`)
 and the two rules ingest applies to its pulls, `needs_company` and
-`authoritative`. The optional `board_of`, `board_on_page` and `employer_site`
-hooks serve only the resolver (`boards/resolve.py`), which turns a URL that is
+`authoritative`. The optional `board_of`, `board_on_page`, `board_page` and
+`employer_site` hooks serve only the resolver (`boards/resolve.py`), which turns a URL that is
 not yet a listings URL into one a reader here accepts.
 
 Order matters only where matchers overlap. Most formats are recognised by a
@@ -48,7 +48,7 @@ from core.fetching.boards.applicantpro import (
     read_applicantpro,
 )
 from core.fetching.boards.ashby import ASHBY_API, ashby_board_of, read_ashby
-from core.fetching.boards.avature import is_avature_listing, read_avature
+from core.fetching.boards.avature import avature_board_of, is_avature_listing, read_avature
 from core.fetching.boards.bamboohr import (
     BAMBOOHR_DOMAIN,
     BAMBOOHR_LIST,
@@ -148,9 +148,15 @@ from core.fetching.boards.join import JOIN_COMPANIES, JOIN_HOST, join_board_of, 
 from core.fetching.boards.lever import LEVER_API, lever_board_of, read_lever
 from core.fetching.boards.markdown import read_markdown
 from core.fetching.boards.oleeo import OLEEO_FEED, oleeo_board_of, oleeo_tenant, read_oleeo
-from core.fetching.boards.oracle import read_oracle
+from core.fetching.boards.oracle import (
+    ORACLE_DOMAIN,
+    oracle_board_of,
+    oracle_board_on_page,
+    oracle_board_page,
+    read_oracle,
+)
 from core.fetching.boards.pageup import PAGEUP_FEED, PAGEUP_HOST, pageup_board_of, read_pageup
-from core.fetching.boards.paradox import PARADOX_FIRST_PAGE, read_paradox
+from core.fetching.boards.paradox import PARADOX_FIRST_PAGE, paradox_board_on_page, read_paradox
 from core.fetching.boards.paycom import PAYCOM_BOARD, PAYCOM_HOST, paycom_board_of, read_paycom
 from core.fetching.boards.paycor import PAYCOR_FEED, PAYCOR_HOST, paycor_board_of, read_paycor
 from core.fetching.boards.paylocity import (
@@ -216,7 +222,7 @@ from core.fetching.boards.successfactors import (
     successfactors_portal_board_of,
 )
 from core.fetching.boards.talentlyft import TALENTLYFT_DOMAIN, read_talentlyft, talentlyft_board_of
-from core.fetching.boards.taleo import TALEO_SECTION, read_taleo
+from core.fetching.boards.taleo import TALEO_DOMAIN, TALEO_SECTION, read_taleo, taleo_board_of
 from core.fetching.boards.taleo_business import (
     TBE_DOMAIN,
     TBE_FEED,
@@ -228,6 +234,7 @@ from core.fetching.boards.teamtailor import (
     read_teamtailor,
     teamtailor_board_of,
     teamtailor_board_on_page,
+    teamtailor_board_page,
 )
 from core.fetching.boards.trinet import TRINET_BOARD, TRINET_HOST, read_trinet, trinet_board_of
 from core.fetching.boards.ukg import UKG_HOST, UKG_SEARCH, read_ukg, ukg_board_of
@@ -296,6 +303,12 @@ class BoardFormat:
     board_on_page: Callable[[str, str], tuple[Board, ...]] | None = field(
         default=None, kw_only=True
     )
+    # For a URL on this format's hosts that names no board, and whose own page
+    # names none either: the page that does. An Oracle tenant's bare host
+    # lands on its sign-in page, and its candidate experience root redirects
+    # to its default site; Teamtailor's "powered by" link names the career
+    # site that carried it.
+    board_page: Callable[[str], str | None] | None = field(default=None, kw_only=True)
     # For a listing site's page for one company rather than the company's
     # own system: the company's website, as the board's page (its URL and
     # HTML) names it. The resolver looks there for the company's own board
@@ -361,10 +374,13 @@ FORMATS = (
     ),
     BoardFormat(
         "oracle",
-        lambda a: a.host.endswith("oraclecloud.com") and "/hcmRestApi/" in a.path,
+        lambda a: a.host.endswith(ORACLE_DOMAIN) and "/hcmRestApi/" in a.path,
         read_oracle,
         needs_company=True,
         authoritative=True,
+        board_of=oracle_board_of,
+        board_on_page=oracle_board_on_page,
+        board_page=oracle_board_page,
     ),
     BoardFormat(
         "workable",
@@ -399,13 +415,15 @@ FORMATS = (
         read_avature,
         needs_company=True,
         authoritative=True,
+        board_of=avature_board_of,
     ),
     BoardFormat(
         "taleo",
-        lambda a: a.host.endswith(".taleo.net") and bool(TALEO_SECTION.match(a.path)),
+        lambda a: a.host.endswith(TALEO_DOMAIN) and bool(TALEO_SECTION.match(a.path)),
         read_taleo,
         needs_company=True,
         authoritative=True,
+        board_of=taleo_board_of,
     ),
     # Taleo Business Edition: a career site's RSS feed on its data center's
     # host; the tenant is the feed's `org` and `cws` query.
@@ -673,6 +691,7 @@ FORMATS = (
         authoritative=True,
         board_of=teamtailor_board_of,
         board_on_page=teamtailor_board_on_page,
+        board_page=teamtailor_board_page,
     ),
     BoardFormat(
         "pageup",
@@ -927,6 +946,7 @@ FORMATS = (
         read_paradox,
         needs_company=True,
         authoritative=True,
+        board_on_page=paradox_board_on_page,
     ),
     # Phenom runs on employer domains. Its search page path is the marker.
     BoardFormat(
