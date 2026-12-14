@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "66430cb855e15d7a744c782f8be1c7552050f2c5",
-      "branch": "merge-queue/batch-419",
-      "commits": {
-        "2513": "53b1cd06ec826297c6507995bc2a5f7d7e5b7997"
-      },
-      "created_at": "2026-12-14T03:10:18+00:00",
-      "head": "53b1cd06ec826297c6507995bc2a5f7d7e5b7997",
-      "id": 419,
-      "prs": [
-        2513
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "ff7ccf544286f810",
-  "dashboard_times_digest": "ee300256c677868b",
-  "dashboard_written_at": "2026-12-14T03:10:18+00:00",
-  "entries": {
-    "2513": {
-      "batch_limit": null,
-      "comment_id": 7686223719,
-      "enqueued_at": "2026-12-14T03:10:18+00:00",
-      "head": "5010416a0a7d025a75ce68a136885d73871b3a43",
-      "own_checks_superseded": true,
-      "pr": 2513,
-      "priority": 0,
-      "status_digest": "21bc3d1a3369829d"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "d2c0df16f64aa652",
+  "dashboard_times_digest": "84c3b7e719b69390",
+  "dashboard_written_at": "2026-12-14T03:13:30+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1912,13 +1886,29 @@
       "queued_at": "2026-12-14T03:07:23+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Read Coveo careers pages through the search they configure"
+    },
+    {
+      "at": "2026-12-14T03:13:30+00:00",
+      "author": "kensac",
+      "batch": 419,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2513,
+      "queued_at": "2026-12-14T03:10:18+00:00",
+      "tested_since": "2026-12-14T03:10:18+00:00",
+      "title": "Read Coveo careers pages through the search they configure"
+    },
+    {
+      "at": "2026-12-14T03:13:30+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2509,
+      "queued_at": "2026-12-14T03:13:30+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Read Cornerstone OnDemand (csod) career sites through their own search"
     }
   ],
   "landed": [
-    {
-      "head": "67c1625e5cd33c5ecb686370e963bc189d218022",
-      "pr": 2314
-    },
     {
       "head": "77da6bfe1f26a7ec18edf3a98229dc5e7309b3d1",
       "pr": 2316
@@ -2314,8 +2304,12 @@
     {
       "head": "f0315fe299339de1d0e1ef9d687f55dfc762690e",
       "pr": 2510
+    },
+    {
+      "head": "5010416a0a7d025a75ce68a136885d73871b3a43",
+      "pr": 2513
     }
   ],
-  "next_batch": 420,
+  "next_batch": 421,
   "version": 1
 }
