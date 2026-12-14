@@ -219,6 +219,18 @@ CASES = [
         "pcctalentacquisitionportal",
     ),
     (
+        "https://linde.csod.com/ux/ats/careersite/23/home/requisition/35186?c=linde",
+        "csod",
+        "https://linde.csod.com/ux/ats/careersite/23/home?c=linde",
+        "linde",
+    ),
+    (
+        "https://Linde.csod.com/ats/careersite/JobDetails.aspx?id=35186&site=23",
+        "csod",
+        "https://linde.csod.com/ux/ats/careersite/23/home?c=linde",
+        "linde",
+    ),
+    (
         "https://recruiting2.ultipro.com/TRI1026TAGE/JobBoard/ea99d9d7-8281-44bc-8c5b-2dd2b13104b9/"
         "?q=&o=postedDateDesc",
         "ukg",
@@ -396,6 +408,8 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://pcctalentacquisitionportal.tal.net/vx/mobile-0/appcentre-ext/brand-7/candidate/"
         "so/pm/1/pl/3/opp/25568-Quality-Director/en-GB",
         "https://www.tal.net/vx/candidate/jobboard/vacancy/3/feed",
+        "https://www.csod.com/ux/ats/careersite/23/home",
+        "https://linde.csod.com/services/x/career-site/v1/careersites/23",
     ],
 )
 def test_a_platform_page_that_names_no_tenant_reduces_to_nothing(url):

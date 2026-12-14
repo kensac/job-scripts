@@ -1712,6 +1712,38 @@ text (the static tier refuses the 404, and the browser renders nothing), so
 it records a failed fetch, not a verdict; closures come from the complete
 pull. No resolver reads a single posting back.
 
+**A Cornerstone OnDemand (csod) career site is read through the search its
+page makes, on the cloud its page names.** The listings URL is the site's
+page, `https://<corp>.csod.com/ux/ats/careersite/<site>/home?c=<corp>`
+(kind `csod`). The page is a script shell whose `csod.context` carries a
+bearer token, the regional search cloud (`https://eu-fra.api.csod.com/` for
+Linde) and the site's culture; a site id the tenant does not have answers 200
+with an error page and no context, which fails the pull. The search is
+`POST {cloud}rec-job-search/external/jobs` with that token and the whole body
+the page sends: without `careerSitePageId` and the empty filters it answers
+200 with `totalCount` 0, which would read as an empty board. `pageNumber` is
+one-based, `pageSize` 100 (1,000 answered all of Linde in one page),
+every page states `totalCount`, and a page past the last is empty. A pull
+holding fewer distinct requisitions than the count raises `PartialPull`.
+Measured 2026-12-13, two walks, matched on the count: Linde 722 of 722. Every
+culture the site offers answered the same 722, so one is read, the page's
+own. Rows carry the title, places and `postingEffectiveDate`, written in the
+culture asked (`12/11/2026` in en-US, `2026-12-11` in fr-CA), so only those
+spellings are read as dates. Their `externalDescription` is the description
+section with its markup stripped, which is not the posting, so no text is
+stored. A posting is `/ux/ats/careersite/<site>/home/requisition/<id>?c=<corp>`
+(the older `/ats/careersite/JobDetails.aspx?id=<id>&site=<site>` redirects
+there), a script shell, so the `csod` resolver reads the page's job ad,
+`/Services/API/ATS/CareerSite/<site>/JobRequisitions/<id>`, with a token
+from the site's page: the tenant's ad template with the description in it,
+the whole text the page shows (Linde: 4,676 to 6,163 characters). Every
+requisition the site does not show answers that call 200 with `"status":
+400`, and the page reads "This job is not available": a cancelled one, one
+still open but not posted here (`jobDetails` gave 9 of 35 sampled unlisted
+requisitions status 2, the status of every listed one) and a made-up id
+alike. So the
+resolver never calls a posting closed; the board pull does.
+
 **A board whose sort ties is read in the order of its key.** A BrassRing site
 (IBM Kenexa, on `sjobs.brassring.com` or an employer host such as
 `jobs.ubs.com`) is listed by its own search page,
