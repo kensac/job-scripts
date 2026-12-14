@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "53b1cd06ec826297c6507995bc2a5f7d7e5b7997",
-      "branch": "merge-queue/batch-421",
-      "commits": {
-        "2516": "1f42ca85697f164d2bae784bd08d0223ca23e4ce"
-      },
-      "created_at": "2026-12-14T03:14:17+00:00",
-      "head": "1f42ca85697f164d2bae784bd08d0223ca23e4ce",
-      "id": 421,
-      "prs": [
-        2516
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "802edba241417a83",
-  "dashboard_times_digest": "7c8b8954abcb28e2",
-  "dashboard_written_at": "2026-12-14T03:14:17+00:00",
-  "entries": {
-    "2516": {
-      "batch_limit": null,
-      "comment_id": 7686341425,
-      "enqueued_at": "2026-12-14T03:14:17+00:00",
-      "head": "e8e68a9f6adc1296b009dc87ed64de9300409f2d",
-      "own_checks_superseded": true,
-      "pr": 2516,
-      "priority": 0,
-      "status_digest": "24fcfece1e8888dd"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "2f026dc8c392e165",
+  "dashboard_times_digest": "3cf12a1354220e0e",
+  "dashboard_written_at": "2026-12-14T03:17:38+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1932,13 +1906,38 @@
       "queued_at": "2026-12-14T03:13:30+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Read Cornerstone OnDemand (csod) career sites through their own search"
+    },
+    {
+      "at": "2026-12-14T03:17:38+00:00",
+      "author": "kensac",
+      "batch": 421,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2516,
+      "queued_at": "2026-12-14T03:14:17+00:00",
+      "tested_since": "2026-12-14T03:14:17+00:00",
+      "title": "Read Oleeo (tal.net) job boards from their Atom feed, held to their list's count"
+    },
+    {
+      "at": "2026-12-14T03:17:38+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2509,
+      "queued_at": "2026-12-14T03:17:38+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Read Cornerstone OnDemand (csod) career sites through their own search"
+    },
+    {
+      "at": "2026-12-14T03:17:38+00:00",
+      "author": "kensac",
+      "kind": "evicted",
+      "pr": 2518,
+      "queued_at": "2026-12-14T03:17:38+00:00",
+      "reason": "it does not apply cleanly; rebase it onto main and label it again",
+      "title": "Read Sitecore Search (Discover) boards through their widget's search"
     }
   ],
   "landed": [
-    {
-      "head": "77da6bfe1f26a7ec18edf3a98229dc5e7309b3d1",
-      "pr": 2316
-    },
     {
       "head": "ac8739a229c94762031abdead6b969a50ce02735",
       "pr": 2312
@@ -2334,8 +2333,12 @@
     {
       "head": "5010416a0a7d025a75ce68a136885d73871b3a43",
       "pr": 2513
+    },
+    {
+      "head": "e8e68a9f6adc1296b009dc87ed64de9300409f2d",
+      "pr": 2516
     }
   ],
-  "next_batch": 422,
+  "next_batch": 423,
   "version": 1
 }
