@@ -78,8 +78,7 @@ def apply_source_group(
 ) -> GroupApplied:
     if body.mode not in ("replace", "add"):
         raise refuse(400, "INVALID_MODE", "mode must be replace or add")
-    if not db.query_one("SELECT 1 FROM source_groups WHERE name = %s AND active", (body.name,)):
-        raise refuse(404, "NOT_FOUND", "unknown group")
+    selection.check_groups([body.name], [])
     selection.join_group(user.id, body.name, only=body.mode == "replace")
     visibility.request_refresh(user.id)
     enabled = selection.held(user.id)
@@ -206,23 +205,6 @@ class SourcesReplaced(BaseModel):
     ok: bool
 
 
-def _check_names(user_id: int, names: set[str], adding: set[str]) -> None:
-    """Refuse a name no source has, and refuse a NEW subscription to a board
-    that is switched off. A board a person already holds stays theirs after
-    it is switched off: on 2026-09-05 eight feeds went inactive under a
-    subscriber, and every save of that page was refused whole for naming
-    them, so nothing could be saved until the switch was undone."""
-    rows = db.query("SELECT name, active FROM sources WHERE name = ANY(%s)", (sorted(names),))
-    known = {r["name"]: r["active"] for r in rows}
-    unknown = sorted(n for n in names if n not in known)
-    if unknown:
-        raise refuse(400, "UNKNOWN_SOURCE", f"unknown sources: {unknown}")
-    held = set(selection.held(user_id))
-    off = sorted(n for n in adding if not known[n] and n not in held)
-    if off:
-        raise refuse(400, "SOURCE_INACTIVE", f"switched off, cannot subscribe: {off}")
-
-
 @router.patch("/user/sources")
 def patch_sources(body: SourcesPatch, user: AuthedUser = Depends(require_user)) -> SourcesPatched:
     """A delta: subscribe to these, unsubscribe from those. One toggle used to
@@ -230,7 +212,7 @@ def patch_sources(body: SourcesPatch, user: AuthedUser = Depends(require_user)) 
     not express "leave this bundle" at all. Names in both lists end up
     subscribed; an unknown name, or a new subscription to a switched-off
     board, refuses the write whole rather than applying half."""
-    _check_names(user.id, set(body.add) | set(body.remove), set(body.add))
+    selection.check_sources(user.id, set(body.add) | set(body.remove), body.add)
     added, removed = selection.change(user.id, body.add, body.remove)
     enabled = selection.held(user.id)
     visibility.request_refresh(user.id)
@@ -244,7 +226,7 @@ def patch_sources(body: SourcesPatch, user: AuthedUser = Depends(require_user)) 
 
 @router.put("/user/sources")
 def put_sources(body: SourcesPut, user: AuthedUser = Depends(require_user)) -> SourcesReplaced:
-    _check_names(user.id, set(body.enabled), set(body.enabled))
+    selection.check_sources(user.id, body.enabled, body.enabled)
     selection.replace(user.id, body.enabled)
     visibility.request_refresh(user.id)
     return SourcesReplaced(ok=True)

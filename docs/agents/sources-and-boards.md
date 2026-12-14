@@ -111,8 +111,25 @@ view `user_source_set`, or, in a predicate over postings,
 two IN lists: the union's distinct count is a planner guess of 200, and the
 plan it picks walked the jobs index once per source, about three times
 slower. Leaving one board of a followed bundle leaves the bundle and keeps
-the rest as picks; a deleted bundle leaves its followers what it reached; a
-whole-set save (PUT) ends every follow.
+the rest as picks; leaving a bundle (`leave_group`) keeps what it reached as
+picks; a deleted bundle leaves its followers what it reached; a whole-set
+save (PUT) ends every follow.
+
+**A person's selection changes from a shell through the page's own code.**
+`selection.edit` leaves bundles, follows bundles, then picks and drops
+sources one by one, in one transaction that first runs the checks the
+Sources page's routes run (`check_groups`: the bundle exists, and is
+switched on to be followed; `check_sources`: the source exists, and is
+switched on unless already held), so a refused edit writes nothing. It
+reports the bundles followed and left and the sources the person's whole set
+gained and lost; with `apply` false it is a rehearsal (`db.rehearsal`) that
+reports what applying would do.
+`python -m api.source_follow --user <id or email> [--follow <bundle>]
+[--unfollow <bundle>] [--add <source>] [--remove <source>] [--dry-run]`
+calls it, each option repeatable; the person is found by
+`api.accounts.users.find`, which refuses an email more than one account
+holds. An applied change to the set asks for a board recompute, as the page
+does.
 
 The list shape (`GET /admin/sources`) carries everything but `title_pattern`;
 one row (`GET /admin/sources/{name}`) carries it. At 1,732 sources the pattern
@@ -442,8 +459,11 @@ every created source and every keeper. The import is one transaction, and
 its preview runs the same steps in a transaction that is rolled back
 (`db.rehearsal`), so the preview is what applying would do. The Sources
 page's Import action and `python -m api.source_import --report <report.json>
-[--bundle <name>] [--title-pattern <regex>] [--dry-run]` both call it
-(POST `/admin/sources/import`).
+[--bundle <name>] [--title-pattern <regex>] [--follower <id or email>]
+[--dry-run]` both call it (POST `/admin/sources/import`). Each `--follower`
+follows the bundle in the same transaction through `selection.join_group`,
+so a preview keeps no follow either; following a switched-off bundle refuses
+the whole import.
 
 **Existing sources change in bulk through the single edit.**
 `api.sources.bulk_update.update_sources` takes rows naming a source and any

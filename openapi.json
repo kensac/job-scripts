@@ -51065,13 +51065,21 @@
             },
             "type": "array",
             "title": "Added"
+          },
+          "followed_by": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Followed By"
           }
         },
         "type": "object",
         "required": [
           "name",
           "created",
-          "added"
+          "added",
+          "followed_by"
         ],
         "title": "ImportBundle"
       },

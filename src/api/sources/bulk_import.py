@@ -31,7 +31,11 @@ With a bundle named, every created source and every duplicate's keeper is put
 in it (created when missing) through `selection.add_to_group`, in the same
 transaction: a board nobody's selection reaches is pulled for nobody
 (docs/agents/sources-and-boards.md, "A switched-on board must reach
-someone").
+someone"). The people named as its followers then follow it through
+`selection.join_group`, the page's own join, in that transaction too, so a
+preview keeps none of it. Following a switched-off bundle is refused, as
+the page refuses it (`selection.check_groups`), and the import then keeps
+nothing.
 """
 
 from __future__ import annotations
@@ -187,6 +191,9 @@ class ImportBundle(BaseModel):
     created: bool
     # Sources the bundle did not hold before the import.
     added: list[str]
+    # The people, by id, who did not follow the bundle before the import and
+    # do after it.
+    followed_by: list[int]
 
 
 class SourceImport(BaseModel):
@@ -280,15 +287,20 @@ def import_sources(
     bundle: str | None,
     title_pattern: str | None,
     apply: bool,
+    followers: Sequence[int] = (),
 ) -> SourceImport:
     """Add every row that passes, switched on, and put each created source
-    and each duplicate's keeper in `bundle` when one is named. Rows without
-    a title pattern of their own take `title_pattern`. With `apply` false
-    nothing is kept, and the outcome is what applying would be."""
+    and each duplicate's keeper in `bundle` when one is named, which each of
+    `followers` then follows. Rows without a title pattern of their own take
+    `title_pattern`. With `apply` false nothing is kept, and the outcome is
+    what applying would be."""
+    if followers and bundle is None:
+        raise ValueError("followers follow the import's bundle, and none is named")
     named = [row if isinstance(row, Unresolved | NamedRow) else NamedRow(row) for row in rows]
     boards = [row.row for row in named if isinstance(row, NamedRow)]
     results: list[ImportedRow] = []
     addition: selection.GroupAddition | None = None
+    followed_by: list[int] = []
     with catalog.batch(apply):
         readers = _readers(boards)
         for entry in named:
@@ -318,6 +330,13 @@ def import_sources(
             addition = selection.add_to_group(
                 bundle, [r.source for r in results if r.source is not None], ""
             )
+            if followers:
+                selection.check_groups([bundle], [])
+                followed_by = [
+                    user_id
+                    for user_id in dict.fromkeys(followers)
+                    if selection.join_group(user_id, bundle, only=False)
+                ]
     if not apply:
         results = [
             r.model_copy(update={"outcome": "would_create"}) if r.outcome == "created" else r
@@ -331,7 +350,12 @@ def import_sources(
             refused=dict(Counter(r.code for r in results if r.code is not None)),
         ),
         bundle=(
-            ImportBundle(name=bundle, created=addition.created, added=addition.added)
+            ImportBundle(
+                name=bundle,
+                created=addition.created,
+                added=addition.added,
+                followed_by=followed_by,
+            )
             if bundle is not None and addition is not None
             else None
         ),
