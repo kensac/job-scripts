@@ -20,7 +20,7 @@ import time
 
 from api import db
 from api.config_keys.embeddings import EMBEDDING_ENDPOINT
-from api.fleet import WORKER_FRESH
+from api.fleet import WORKER_FRESH, claims_kind
 from core.derivations import llama_servers
 from core.derivations.embeddings import KIND, Endpoint
 
@@ -65,13 +65,12 @@ def claimable(kinds: list[str]) -> set[str]:
     """Those of `kinds` some live worker claims, as the workers report their
     own filters (api.worker_lifecycle.claims)."""
     rows = db.query(
-        """
+        f"""
         SELECT k.kind FROM unnest(%(kinds)s::text[]) AS k(kind)
         WHERE EXISTS (
             SELECT 1 FROM worker_status w
             WHERE w.last_seen > now() - %(fresh)s::interval
-              AND (cardinality(w.kinds) = 0 OR k.kind = ANY(w.kinds))
-              AND NOT (k.kind = ANY(w.excluded_kinds)))
+              AND {claims_kind("w", "k.kind")})
         """,
         {"fresh": WORKER_FRESH, "kinds": kinds},
     )

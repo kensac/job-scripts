@@ -17,6 +17,7 @@ from tests.factories.jobs import make_job
 from tests.factories.sources import make_source, pull_every
 from tests.factories.tasks import make_task
 from tests.factories.users import make_user
+from tests.factories.workers import make_worker
 
 
 def _pull(source: str, status: str, age_hours: float, error: str | None = None, **counts) -> None:
@@ -42,6 +43,7 @@ def _interval(source: str, hours: int) -> None:
 
 
 def _scheduled() -> set[str]:
+    make_worker()  # a live worker that claims pulls: the cycle's budget
     worker.schedule_ingest_cycle()
     return {
         r["s"]

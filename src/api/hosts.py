@@ -92,7 +92,7 @@ from api.config_keys.fetching import (
     HOST_REQUESTS_PER_HOUR,
     INGEST_HOST_PACE_SECONDS,
 )
-from api.fleet import WORKER_FRESH
+from api.fleet import WORKER_FRESH, claims_kind
 from api.sources import pull_budget
 
 EGRESS_GROUP = (
@@ -143,7 +143,7 @@ def floor_for(host: str) -> float:
 # A pull this address could claim for the host: pending, due, and not one
 # this address was refused (tasks.ingest.refused_here), while a worker on
 # this address that claims ingest is alive to take it. Reads yield to one.
-_PULL_WAITING = """
+_PULL_WAITING = f"""
     EXISTS (
       SELECT 1 FROM tasks t
       WHERE t.status = 'pending' AND t.kind = 'ingest_source'
@@ -154,8 +154,7 @@ _PULL_WAITING = """
       SELECT 1 FROM worker_status w
       WHERE COALESCE(w.egress_group, w.name) = %(e)s
         AND w.last_seen > now() - %(fresh)s::interval
-        AND (cardinality(w.kinds) = 0 OR 'ingest_source' = ANY(w.kinds))
-        AND NOT ('ingest_source' = ANY(w.excluded_kinds)))"""
+        AND {claims_kind("w", "'ingest_source'")})"""
 
 
 def request_seconds(host: str) -> float:
@@ -294,8 +293,7 @@ def room(cycle_minutes: int) -> dict[str, int]:
             SELECT DISTINCT COALESCE(w.egress_group, w.name) AS egress
             FROM worker_status w
             WHERE w.last_seen > now() - %(fresh)s::interval
-              AND (cardinality(w.kinds) = 0 OR 'ingest_source' = ANY(w.kinds))
-              AND NOT ('ingest_source' = ANY(w.excluded_kinds)))
+              AND {claims_kind("w", "'ingest_source'")})
         SELECT h.host,
                (SELECT COALESCE(sum(CASE WHEN b.held_until > now() THEN 0
                                          ELSE 1.0 / {_eased("b.")} END), 0)

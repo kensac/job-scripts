@@ -1,6 +1,6 @@
 """Each source's pull interval is computed from what its pulls see, capped by
 the source and the ceiling (api.sources.cadence), and the scheduler enqueues the
-pulls due within its request budget (api.sources.pull_budget)."""
+pulls due within its budget of the workers' slot time (api.sources.pull_budget)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
 from api import db, page_refresh, queue, worker
-from api.sources import cadence
+from api.sources import cadence, pull_budget
 from core.fetching import client as fetch_client
 from core.fetching.boards import formats
 from core.fetching.posting import JobPosting
@@ -25,6 +25,7 @@ from tests.client_support import client as client
 from tests.config_support import write_config
 from tests.factories.sources import make_source
 from tests.factories.tasks import make_task
+from tests.factories.workers import make_worker
 
 _MIGRATION = (
     Path(__file__).parents[1] / "alembic" / "versions" / "afcfe7d614a5_source_pull_cadence.py"
@@ -39,12 +40,19 @@ def _source(name: str, *, interval: int | None = None, cap: int | None = None, r
     )
 
 
-def _pulled(source: str, hours_ago: float, status: str = "done") -> None:
+def _pulled(source: str, hours_ago: float, status: str = "done", seconds: float = 0) -> None:
+    """A pull of `source` that finished `hours_ago`, having run `seconds`."""
     db.execute(
-        "INSERT INTO tasks (kind, payload, status, created_at, finished_at) VALUES "
+        "INSERT INTO tasks (kind, payload, status, created_at, started_at, finished_at) VALUES "
         "('ingest_source', %s, %s, now() - make_interval(secs => %s), "
-        "now() - make_interval(secs => %s))",
-        (db.jsonb({"source": source}), status, hours_ago * 3600, hours_ago * 3600),
+        "now() - make_interval(secs => %s), now() - make_interval(secs => %s))",
+        (
+            db.jsonb({"source": source}),
+            status,
+            hours_ago * 3600 + seconds,
+            hours_ago * 3600 + seconds,
+            hours_ago * 3600,
+        ),
     )
 
 
@@ -150,6 +158,7 @@ def test_the_scheduler_reads_the_computed_interval_and_the_cap():
     for name, hours in (("quiet", 5), ("capped", 5), ("changing", 4), ("fresh", 2)):
         _pulled(name, hours)
     _pulled("hourly", 0.5)
+    make_worker()
 
     worker.schedule_ingest_cycle()
 
@@ -162,35 +171,55 @@ def test_failure_back_off_starts_from_the_computed_interval():
     _pulled("failing", 7, status="failed")
     # Two failures in a row: twice the 6 h interval, so it waits until 12 h.
     assert queue.backing_off(["failing"]) == {"failing"}
+    make_worker()
     worker.schedule_ingest_cycle()
     assert "failing" not in _queued()
 
 
-def test_the_budget_limits_a_cycle_and_counts_what_it_already_enqueued():
+def test_the_budget_is_a_share_of_the_live_ingest_slots_time():
+    write_config("ingest_slot_share", 50)
+    assert pull_budget.cycle_budget(60) == 0  # no live worker takes pulls
+    make_worker("busy", task_limit=4)
+    make_worker("single")  # one task at a time
+    make_worker("no-pulls", task_limit=8, excluded=["ingest_source"])
+    db.execute(
+        "INSERT INTO worker_status (name, last_seen, task_limit) "
+        "VALUES ('gone', now() - interval '10 minutes', 8)"
+    )
+    # Five slots for an hour, half of it.
+    assert pull_budget.cycle_budget(60) == 5 * 3600 / 2
+    assert pull_budget.cycle_budget(10) == 5 * 600 / 2
+
+
+def test_the_budget_limits_a_cycle_by_each_pulls_measured_time_and_counts_what_it_enqueued():
     write_config("ingest_interval_minutes", 60)
-    write_config("ingest_requests_per_minute", 1)  # 60 a cycle
+    write_config("ingest_slot_share", 1)  # one slot: 36 s a cycle
+    make_worker()
     for n in range(10):
-        _source(f"wd{n}", requests=10)
+        _source(f"slow{n}", interval=3, requests=1)
+        _pulled(f"slow{n}", 4, seconds=12)  # due, and its last pull ran 12 s
 
     worker.schedule_ingest_cycle()
     queued = _queued()
-    # Taken while the total is under 60: six pulls of ten.
-    assert len(queued) == 6
-    assert {payload["requests"] for payload in queued.values()} == {10}
+    # Taken while the total is under 36 s: three pulls of twelve seconds.
+    assert len(queued) == 3
+    assert {payload["seconds"] for payload in queued.values()} == {12}
+    assert {payload["requests"] for payload in queued.values()} == {1}
 
     # The same cycle again: the budget is spent, nothing more is added.
     worker.schedule_ingest_cycle()
-    assert len(_queued()) == 6
+    assert len(_queued()) == 3
 
 
 def test_the_scheduler_puts_an_overdue_source_ahead_within_the_budget():
     write_config("ingest_interval_minutes", 60)
-    write_config("ingest_requests_per_minute", 1)
+    write_config("ingest_slot_share", 1)  # 36 s a cycle
+    make_worker()
     for n in range(8):
-        _source(f"due{n}", interval=3, requests=30)
-        _pulled(f"due{n}", 4)
-    _source("starved", interval=3, requests=30)
-    _pulled("starved", 13)  # past the 12 h ceiling
+        _source(f"due{n}", interval=3, requests=1)
+        _pulled(f"due{n}", 4, seconds=30)
+    _source("starved", interval=3, requests=1)
+    _pulled("starved", 13)  # past the 12 h ceiling, and too long ago to price: 10 s
 
     worker.schedule_ingest_cycle()
 

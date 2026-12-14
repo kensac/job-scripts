@@ -1,5 +1,5 @@
 """How many pulls one scheduling cycle takes (api.sources.pull_budget): the
-estimate of an unmeasured source, and the order due sources are taken in."""
+estimates of an unmeasured source, and the order due sources are taken in."""
 
 from __future__ import annotations
 
@@ -19,6 +19,32 @@ def test_an_unmeasured_source_is_estimated_by_its_format():
     )
 
 
+def test_a_board_is_priced_by_its_time_not_its_requests():
+    """Fifty requests that took five seconds cost the cycle five seconds;
+    under the old request count one such board took a whole 60-request
+    cycle (#2190's ingest_requests_per_minute at 1)."""
+    due = [
+        {
+            "name": f"paged{n}",
+            "listings_url": f"https://paged{n}.test/jobs.json",
+            "pull_requests": 50,
+            "pull_seconds": 5.0,
+            "overdue": False,
+        }
+        for n in range(10)
+    ]
+    taken = pull_budget.take(due, 20, seed="2026-12-14T03:00")
+    assert [cost for _, cost in taken] == [pull_budget.Estimate(50, 5.0)] * 4
+
+
+def test_an_unmeasured_board_is_priced_by_its_format():
+    assert (
+        pull_budget.estimate_seconds("https://boards-api.greenhouse.io/v1/boards/a/jobs", None) == 5
+    )
+    assert pull_budget.estimate_seconds("https://other.test/jobs.json", None) == 10
+    assert pull_budget.estimate_seconds("https://other.test/jobs.json", 2.5) == 2.5
+
+
 def _due(n: int, overdue: frozenset[int] = frozenset()) -> list[dict]:
     return [
         {
@@ -34,7 +60,8 @@ def _due(n: int, overdue: frozenset[int] = frozenset()) -> list[dict]:
 def test_overdue_sources_go_first():
     due = _due(20, overdue=frozenset({3, 11, 17}))
     for seed in ("2026-12-06T08:00", "2026-12-06T09:00", "2026-12-06T10:00"):
-        taken = [source["name"] for source, _ in pull_budget.take(due, 3, seed)]
+        # Three pulls of an unmeasured format's 10 s.
+        taken = [source["name"] for source, _ in pull_budget.take(due, 30, seed)]
         assert sorted(taken) == ["s03", "s11", "s17"]
 
 

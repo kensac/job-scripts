@@ -122,7 +122,7 @@ def schedule_ingest_cycle() -> None:
 
 def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     """One ingest_source task for each active source that is due, within the
-    cycle's request budget (api.sources.pull_budget).
+    cycle's budget (api.sources.pull_budget).
 
     One set-based query, then ON CONFLICT inserts; the per-cycle dedupe key
     is what makes this race-safe across the fleet. It must stay one query:
@@ -162,16 +162,24 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     Asked in a second query of only the sources this one selects, because
     over every source it is 0.68 s, every minute, on every worker.
 
-    Of what is due, the cycle takes what fits its request budget and each
-    rated host's room (api.hosts.room), overdue sources first
-    (pull_budget.take); the rest are due again next cycle.
-    Each pull carries its estimate, which is how a later pass in the same
-    cycle counts what this one spent."""
+    Of what is due, the cycle takes what fits its budget of the ingest
+    workers' slot time and each rated host's room in requests
+    (api.hosts.room), overdue sources first (pull_budget.take); the rest
+    are due again next cycle. A source's slot time is how long its latest
+    finished pull ran, read in the same pass over its pulls. Each pull
+    carries its estimates, which is how a later pass in the same cycle
+    counts what this one spent."""
     current = cadence.settings()
     due = db.query(
         f"""
         WITH latest AS (
-          SELECT t.payload->>'source' AS source, max(t.created_at) AS pulled_at
+          SELECT t.payload->>'source' AS source, max(t.created_at) AS pulled_at,
+                 -- How long its latest finished pull held a slot, the
+                 -- budget's estimate of the next (api.sources.pull_budget).
+                 (array_agg(EXTRACT(EPOCH FROM t.finished_at - t.started_at)::float8
+                            ORDER BY t.finished_at DESC)
+                    FILTER (WHERE t.status = 'done' AND t.started_at IS NOT NULL))[1]
+                   AS pull_seconds
           FROM tasks t
           WHERE t.kind = 'ingest_source'
             AND (t.status = 'running'
@@ -182,7 +190,7 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
           SELECT s.name, s.listings_url, s.pull_requests,
                  {cadence.INTERVAL_SQL} AS hours, {cadence.OVERDUE_SQL} AS cap
           FROM sources s WHERE s.active)
-        SELECT c.name, c.listings_url, c.pull_requests,
+        SELECT c.name, c.listings_url, c.pull_requests, l.pull_seconds,
                l.pulled_at IS NULL
                  OR l.pulled_at <= now() - make_interval(hours => c.cap) AS overdue
         FROM cadence c LEFT JOIN latest l ON l.source = c.name
@@ -210,14 +218,15 @@ def _schedule_source_pulls(now: datetime.datetime, cycle: str) -> None:
     start = now.replace(minute=(now.minute // minutes) * minutes, second=0, microsecond=0)
     remaining = pull_budget.cycle_budget(minutes) - pull_budget.spent(cycle, start)
     room = hosts.room(minutes)
-    for source, requests in pull_budget.take(due, remaining, seed=cycle, room=room):
+    for source, cost in pull_budget.take(due, remaining, seed=cycle, room=room):
         enqueue(
             "ingest_source",
             {
                 "source": source["name"],
                 "cycle": cycle,
                 "host": pace_key(source["listings_url"]),
-                "requests": requests,
+                "requests": cost.requests,
+                "seconds": round(cost.seconds, 1),
             },
             dedupe_key=f"ingest:{source['name']}:{cycle}",
         )

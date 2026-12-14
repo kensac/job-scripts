@@ -17,6 +17,7 @@ from core.fetching.boards import formats
 from tasks import ingest
 from tests.config_support import write_config
 from tests.factories.sources import make_source
+from tests.factories.workers import make_worker
 
 WORKDAY = "myworkdayjobs.com"
 LISTINGS = "https://acme.wd5.myworkdayjobs.com/wday/cxs/acme/Ext/jobs"
@@ -229,14 +230,6 @@ def test_a_blocked_address_is_held_as_before_and_slowed_once():
     assert hosts.take(WORKDAY, "dc") is not None
 
 
-def _live_worker(name: str, egress: str, excluded: list[str] | None = None) -> None:
-    db.execute(
-        "INSERT INTO worker_status (name, last_seen, egress_group, excluded_kinds) "
-        "VALUES (%s, now(), %s, %s)",
-        (name, egress, excluded or []),
-    )
-
-
 def _pending(source: str, requests: int | None, host: str = WORKDAY) -> None:
     payload = {"source": source, "host": host}
     if requests is not None:
@@ -248,11 +241,11 @@ def _pending(source: str, requests: int | None, host: str = WORKDAY) -> None:
 
 
 def test_room_is_what_open_addresses_make_in_a_cycle_less_what_waits():
-    _live_worker("w1", "a")
-    _live_worker("w2", "b")
-    _live_worker("w3", "c")
+    make_worker("w1", egress="a")
+    make_worker("w2", egress="b")
+    make_worker("w3", egress="c")
     # A worker that claims no ingest drains nothing.
-    _live_worker("api-only", "d", excluded=["ingest_source"])
+    make_worker("api-only", egress="d", excluded=["ingest_source"])
     # Held off the host: drains nothing until the hold ends.
     hosts.take(WORKDAY, "c")
     hosts.refused(WORKDAY, "c")
@@ -302,8 +295,8 @@ def test_the_cycle_takes_a_rated_hosts_boards_only_while_it_has_room():
     # Other hosts' boards still fill the budget.
     assert sum(name.startswith("gh") for name in names) == 5
     assert pull_budget.take(due, 10_000, "s", room={WORKDAY: 0}) == [
-        (source, 1)
-        for source, _ in pull_budget.take(due, 10_000, "s")
+        (source, cost)
+        for source, cost in pull_budget.take(due, 10_000, "s")
         if source["name"][:2] == "gh"
     ]
 
@@ -358,15 +351,17 @@ def test_the_scheduler_queues_a_rated_host_no_faster_than_its_addresses_drain():
             )
         )
 
-    # No live address takes ingest: Workday gets nothing, other hosts go on.
+    # No live worker takes pulls: nothing is queued, for any host.
     worker.schedule_ingest_cycle()
-    assert queued() == ["quiet"]
+    assert queued() == []
 
-    # One address at 100 an hour: four pulls of 30 (the last carries it over).
-    _live_worker("w1", "a")
+    # One address at 100 an hour: four pulls of 30 (the last carries it over),
+    # and the other host's board goes on.
+    make_worker("w1", egress="a")
     db.execute("DELETE FROM tasks")
     worker.schedule_ingest_cycle()
     assert len([name for name in queued() if name.startswith("wd")]) == 4
+    assert "quiet" in queued()
     # Run again while those wait: the room is spent, nothing more is added.
     worker.schedule_ingest_cycle()
     assert len([name for name in queued() if name.startswith("wd")]) == 4
