@@ -143,6 +143,18 @@ CASES = [
         "ecbf2a64-52b7-4778-9d18-6461dbd43f0b",
     ),
     (
+        "https://myjobs.adp.com/apply/cx/job-details?c=1046545&d=External&reqId=5001243135406",
+        "adp_myjobs",
+        "https://myjobs.adp.com/apply/cx?c=1046545&d=External",
+        "apply",
+    ),
+    (
+        "https://myjobs.adp.com/Sempra/cx/job-listing",
+        "adp_myjobs",
+        "https://myjobs.adp.com/sempra/cx",
+        "sempra",
+    ),
+    (
         "https://recruiting2.ultipro.com/TRI1026TAGE/JobBoard/ea99d9d7-8281-44bc-8c5b-2dd2b13104b9/"
         "?q=&o=postedDateDesc",
         "ukg",

@@ -26,7 +26,9 @@ from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
 from core.fetching.ats.adp import ADP_HOSTS, ADP_REQUISITIONS
+from core.fetching.ats.adp_myjobs import MYJOBS_HOST, MYJOBS_PAGE, MYJOBS_SITE
 from core.fetching.boards.adp import adp_board_of, read_adp
+from core.fetching.boards.adp_myjobs import adp_myjobs_board_of, read_adp_myjobs
 from core.fetching.boards.amazon import read_amazon
 from core.fetching.boards.apple import read_apple
 from core.fetching.boards.applicantpro import (
@@ -458,6 +460,21 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=adp_board_of,
+    ),
+    # ADP Recruiting Management's career sites; the listings URL is the
+    # site's page, /<site>/cx or /<site>, whose configuration hands out the
+    # search's token.
+    BoardFormat(
+        "adp_myjobs",
+        lambda a: (
+            a.host == MYJOBS_HOST
+            and bool(MYJOBS_SITE.fullmatch(a.path))
+            and bool(MYJOBS_PAGE.fullmatch(a.path))
+        ),
+        read_adp_myjobs,
+        needs_company=True,
+        authoritative=True,
+        board_of=adp_myjobs_board_of,
     ),
     # BrassRing runs on sjobs.brassring.com and employer hosts (jobs.ubs.com).
     BoardFormat(

@@ -12,6 +12,7 @@ from collections.abc import Callable
 from urllib.parse import urlparse
 
 from core.fetching.ats.adp import Adp
+from core.fetching.ats.adp_myjobs import AdpMyJobs
 from core.fetching.ats.apple import Apple
 from core.fetching.ats.ashby import Ashby
 from core.fetching.ats.brassring import BrassRing
@@ -50,6 +51,7 @@ RESOLVERS: list[AtsResolver] = [
     Goldman(),
     Ibm(),
     Adp(),
+    AdpMyJobs(),
     Ukg(),
     BrassRing(),
     # Two that match by host alone, where the host proves the site: an

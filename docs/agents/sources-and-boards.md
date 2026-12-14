@@ -1461,10 +1461,34 @@ a 500 from every ADP tenant while a fresh process read them. So
 `ats.adp.adp_get` drops the host's cookies before every request and sends a
 node's refusal again, up to eight times. A 503 is the host shedding load under
 a burst and is final, as is the openresty 404 page a cid no tenant has.
-ADP Recruiting Management (`myjobs.adp.com`, and the older
-`recruiting.adp.com/srccar` it replaced) is not a format: its search call
-(`my.adp.com/.../job-requisitions/search-custom-filters`) needs headers the
-career site derives in its session, and without them answers 400 or 500.
+
+**An ADP Recruiting Management (MyJobs) board is its career site's page, read
+through the search the page makes.** The listings URL is the site's page,
+`https://myjobs.adp.com/<site>/cx` (kind `adp_myjobs`; the bare `/<site>` is
+the same page). A site shared by many
+employers keys its employer in the query, and the listings URL keeps it: ADP's
+own board is `https://myjobs.adp.com/apply/cx?c=1046545&d=External`, which the
+older `recruiting.adp.com/srccsh/public/RTI.home?c=1046545&d=External` now
+redirects to. Every call the page makes carries a `myJobsToken` header, which
+the site's public configuration
+(`myjobs.adp.com/public/staffing/v1/career-site/<site>`, with the same query)
+hands out; a pull reads it first, as the page does. The search is
+`my.adp.com/myadp_prefix/mycareer/public/staffing/v1/job-requisitions/apply-custom-filters`
+with `$top`, a zero-based `$skip` and the empty `$filter` the page sends, and
+every page states `count`. Pages of 100 read every site measured whole; ADP's
+own site answered 502 to `$top=1000`. A pull holding fewer distinct
+requisitions than the count raises `PartialPull`. Measured 2026-12-13, two
+walks each, with the count matched on: ADP 951, Lincare 660, Casey's stores
+295 and its support center 64, Sempra 7. A posting is
+`/<site>/cx/job-details?reqId=<id>` with the site's employer keys, the address
+the page itself opens. Rows name no employer, and their places are city, state
+and country codes. The posting page is a script shell, so the `adp_myjobs`
+resolver reads its text from the page's own detail call,
+`job-requisitions/search-meta/<reqId>`: the description, each qualification
+section, the pay range and the tenant's long text fields, dated by
+`timestampLastPosted`. A posting off its board answers 400, the same answer as
+a bad token or a made-up id, so the resolver never calls a posting closed; the
+board pull does.
 
 **A Paylocity board is the board page's own data, not its feed.** The listings
 URL is the board page,

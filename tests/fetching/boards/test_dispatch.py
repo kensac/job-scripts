@@ -158,6 +158,13 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
             "staffing/v1/job-requisitions?cid=df63d239-d757-467d-9f34-72d69f021f8c",
             "adp",
         ),
+        ("https://myjobs.adp.com/sempra/cx", "adp_myjobs"),
+        ("https://myjobs.adp.com/accesscorpcareers", "adp_myjobs"),
+        ("https://myjobs.adp.com/apply/cx?c=1046545&d=External", "adp_myjobs"),
+        # A MyJobs posting, and the site's API, are not its page.
+        ("https://myjobs.adp.com/sempra/cx/job-details?reqId=5001235893806", "sheet_era"),
+        ("https://myjobs.adp.com/public/staffing/v1/career-site/sempra", "sheet_era"),
+        ("https://myjobs.adp.com/public", "sheet_era"),
         # An ADP career center page, and a posting on it, are not the API.
         (
             "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html"
@@ -276,6 +283,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "gem",
         "rippling",
         "adp",
+        "adp_myjobs",
         "paylocity",
         "ukg",
         "brassring",
@@ -317,6 +325,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
     assert len(by_name) == len(formats.FORMATS)
     assert set(by_name) == {
         "adp",
+        "adp_myjobs",
         "amazon",
         "apple",
         "ashby",
@@ -376,6 +385,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
     }
     assert {name for name, board_format in by_name.items() if board_format.needs_company} == {
         "adp",
+        "adp_myjobs",
         "amazon",
         "apple",
         "ashby",
@@ -430,6 +440,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
     }
     assert {name for name, board_format in by_name.items() if board_format.authoritative} == {
         "adp",
+        "adp_myjobs",
         "amazon",
         "apple",
         "ashby",
