@@ -59,3 +59,13 @@ def posted_ts(text: str, now: datetime.datetime | None = None) -> int:
             day = day.replace(year=year - 1)
         return int(day.timestamp())
     return 0
+
+
+def month_first_date(text: str | None) -> int:
+    """Epoch seconds for a US date, month first ("9/23/2026"), as UTC
+    midnight; 0 when the text is not one."""
+    try:
+        day = datetime.datetime.strptime(f"{text} +0000", "%m/%d/%Y %z")
+    except ValueError:
+        return 0
+    return int(day.timestamp())

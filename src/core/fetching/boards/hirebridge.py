@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import datetime
 import json
 from urllib.parse import parse_qs, urlparse
 
 from core.fetching.ats.common import clean_html, join_posting_sections
 from core.fetching.boards.common import Board, paced_get, posting_from_listing
+from core.fetching.boards.dates import month_first_date
 from core.fetching.posting import JobPosting
 
 # The careers site's list call is on the API host; every page of the site
@@ -36,14 +36,6 @@ def hirebridge_board_of(url: str) -> tuple[Board, ...]:
     if not cid.isdigit():
         return ()
     return (Board(f"https://{HIREBRIDGE_API}{HIREBRIDGE_LIST}?cid={cid}", cid),)
-
-
-def _hirebridge_posted(text: str | None) -> int:
-    try:
-        day = datetime.datetime.strptime(f"{text} +0000", "%m/%d/%Y %z")
-    except TypeError, ValueError:
-        return 0
-    return int(day.timestamp())
 
 
 def read_hirebridge(url: str, company: str) -> list[JobPosting]:
@@ -93,7 +85,7 @@ def read_hirebridge(url: str, company: str) -> list[JobPosting]:
             title,
             places,
             f"https://recruit.hirebridge.com/v3/careercenter/v2/details.aspx?jid={job_id}&cid={cid}",
-            _hirebridge_posted(j.get("publicdate")),
+            month_first_date(j.get("publicdate")),
             raw={k: v for k, v in j.items() if k not in _HIREBRIDGE_DROP},
             description=join_posting_sections(
                 title,

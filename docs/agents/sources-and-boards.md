@@ -1468,6 +1468,51 @@ hired through Google's site, so the source names the company. Before writing a
 paged reader for a big employer, look for a feed the site publishes for job
 search engines.
 
+Cognizant's is an Indeed-style XML feed
+(`https://careers.cognizant.com/<edition>/jobs/xml/`, kind `cognizant`; store
+`global-en`), a `<source>` of `<job>` rows with title, date (RFC 822),
+requisition id, primary place, category and remote type: 1,840 postings and
+about 10 MB on 2026-12-13. Every edition of the site (global-en, us-en,
+india-en, apj-ph and the rest) answers the same postings, each linking them
+under its own edition, and `?rss=true`, which the page's link adds, changes
+nothing. `iter_board_xml` reads it a row at a time, so the pull holds the
+bytes and one posting, not the tree. The feed states no count; the site's
+list page (`/<edition>/jobs/`) does, on its results grid
+(`#js-job-search-results[data-results]`), and the pull asks it once and is
+partial short of it; a list page without the grid fails the pull. Matched on
+2026-12-13: the feed's 1,840 equalled the grid's 1,840 on all eight editions,
+and a walk of all 184 list pages (10 a page) found 1,820 distinct postings,
+every one in the feed (the walk's order shifts between pages, so it is no
+listing). The feed's description is not the whole posting: the page adds an
+"Additional employment information" section (pay note, sponsorship), so no
+text is stored and the static tier reads the server-rendered page. The site
+is Cognizant's own ASP.NET build: its page names no platform, its scripts
+are its own `/phb/` bundle and cdnjs, the feed's publisher is Cognizant, and
+no other host in the catalog or a web search serves the path, so the host is
+the matcher.
+
+**A single employer's careers page that lists every opening at once is read
+from that page.** Each is one server-rendered GET, unpaged, needs its company
+and is authoritative (2026-12-13):
+
+| Kind | Listings URL | Completeness | Matched on |
+|---|---|---|---|
+| `shopify` | `https://www.shopify.com/careers/jobs` | the status line, "119 roles"; short of it is partial | 119 rows, the careers sitemap's 119 one for one |
+| `eog` | `https://careers.eogresources.com/process_jobsearch.asp` | none stated: the page is the whole board | 45 rows; the advanced search by state (CO 6, ND 1, OH 4, TX 34) and by employment status (regular 37, temporary 8) each named exactly those 45 |
+
+A Shopify row names its title and place by id (`aria-labelledby`,
+`aria-describedby`) and may show a teaser between them, which is neither. Its
+posting page (`/careers/<slug>_<uuid>`) carries its schema.org JobPosting as
+microdata, not JSON-LD, which does not matter: the static tier reads the
+page's text, 9,616 characters with every section for an account executive
+role. Rows carry no date. EOG's portal is SmartSearch's (its scripts and
+privacy link), with no other tenant found in the catalog or on the web, so
+its host is the matcher too. A row links `jobdetails.asp?jo_num=<n>&apply=yes&`
+and the posting is `jobdetails.asp?jo_num=<n>`, the same page; the row's date
+is month first. An empty search leaves the results section without rows, so
+a page without the section fails the pull. A made-up `jo_num` answers 200
+with an empty page, so a closure comes only from the pull.
+
 **A board that builds its own next link is followed, never paged by hand.**
 Avature has no listings API: a tenant's search page is server-rendered HTML in
 a template the tenant designs, and the listings URL is that page on the

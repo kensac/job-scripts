@@ -10,9 +10,11 @@ waits out its host's pace, and builds each posting with
 from __future__ import annotations
 
 import datetime
+import io
 import json as _json
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Iterator
 from typing import Any, NamedTuple
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
@@ -243,10 +245,41 @@ def parse_board_xml(raw: bytes) -> ET.Element:
     boards, 2026-10-05). A DOCTYPE can only stand before the root element, so
     the prolog is all that needs reading; the same rule as the mail importer's.
     """
+    _refuse_doctype(raw)
+    return ET.fromstring(_drop_unusable_references(raw))  # noqa: S314 - DOCTYPE refused above
+
+
+def iter_board_xml(raw: bytes, root: str, item: str) -> Iterator[ET.Element]:
+    """Each `item` element directly under a document root named `root`, by
+    the same rules as `parse_board_xml`, without building the whole tree.
+
+    An item is yielded once it is complete and emptied once the caller asks
+    for the next, so a feed of thousands of postings with their text holds
+    one posting's elements at a time beside its bytes. A root of any other
+    name is not the feed asked for and raises `ValueError` before any item;
+    a document that never closes raises `ParseError` after the last.
+    """
+    _refuse_doctype(raw)
+    events = ET.iterparse(  # noqa: S314 - DOCTYPE refused above
+        io.BytesIO(_drop_unusable_references(raw)), events=("start", "end")
+    )
+    depth = 0
+    for event, element in events:
+        if event == "start":
+            if depth == 0 and element.tag != root:
+                raise ValueError(f"not a <{root}> document: <{element.tag}>")
+            depth += 1
+            continue
+        depth -= 1
+        if depth == 1 and element.tag == item:
+            yield element
+            element.clear()
+
+
+def _refuse_doctype(raw: bytes) -> None:
     root = _ROOT_TAG.search(raw)
     if b"<!DOCTYPE" in raw[: root.start() if root else len(raw)].upper():
         raise ValueError("refusing an XML document with a DOCTYPE")
-    return ET.fromstring(_drop_unusable_references(raw))  # noqa: S314 - DOCTYPE refused above
 
 
 # A character reference to a code point XML 1.0 has no character for: the C0
