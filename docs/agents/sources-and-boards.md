@@ -298,6 +298,7 @@ the employer) and is authoritative (2026-11-28):
 | `join` | `https://join.com/companies/<slug>` | nothing | the `island-page-data` script's `total` | page |
 | `curately` | `https://careers.curately.ai/<short name>/find-jobs` | the client id behind the short name | `total`, to the search's 1,000 window | listing |
 | `hibob` | `https://<tenant>.careers.hibob.com/api/job-ad` | a `companyIdentifier` header naming the tenant | one unpaged reply, matching the page's "Total" | listing |
+| `kula` | `https://careers.kula.ai/<account>` | nothing; the page carries its jobs | one page, matching its job links | listing |
 | `keka` | `https://<tenant>.keka.com/careers/` | the portal id the careers page names | one unpaged reply | listing |
 | `manatal` | `https://core.api.manatal.com/open/v3/career-page/<slug>/jobs/` | nothing | `count`, paged by `next` | listing |
 | `recruiterflow` | `https://recruiterflow.com/<slug>/jobs` | nothing; the page embeds its jobs | one unpaged list, matching the page's links | the posting page's JSON-LD |
@@ -318,6 +319,13 @@ are the location groups that hold it. The list has no text. The posting page
 is a script shell the static fetch rejects, but its JobPosting JSON-LD holds
 the whole posting, which the `recruiterflow` resolver reads; a job the board
 no longer has answers 404 (2026-12-14).
+A Kula careers page is a Next.js page whose React payload
+(`self.__next_f.push`) carries every listed job with its offices and launch
+time. Each job names its text as another row of that payload ("$24"), a text
+row written as its byte length and the text with no line end, so the
+payload is read row by row rather than searched. Kula's API answers only an
+account's token (`ERR_TOKEN_MISSING`, 2026-12-14), so `api.kula.ai` links
+name no board.
 A HiBob careers site is a script shell whose page asks its own
 `/api/job-ad` with the tenant (the host's first label) in a
 `companyIdentifier` header; without it the call answers 401. A HiBob

@@ -361,6 +361,18 @@ CASES = [
         "ekkiden",
     ),
     (
+        "https://careers.kula.ai/alaffia/20076",
+        "kula",
+        "https://careers.kula.ai/alaffia",
+        "alaffia",
+    ),
+    (
+        "https://careers.kula.ai/alaan/64399-product-designer",
+        "kula",
+        "https://careers.kula.ai/alaan",
+        "alaan",
+    ),
+    (
         "https://soundboks.recruitee.com/",
         "recruitee",
         "https://soundboks.recruitee.com/api/offers/",
@@ -554,6 +566,8 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://app.manatal.com/login",
         "https://recruiterflow.com/glossary/ats",
         "https://recruiterflow.com/api/careers/social/image?company=nile",
+        "https://careers.kula.ai/",
+        "https://api.kula.ai/v1/job-boards/job-posts?limit=100",
         "https://app.jazz.co",
         "https://info.jazzhr.com/job-seekers.html",
         "https://workforcenow.adp.com/mascsr/default/mdf/recwebcomponents/recruitment/main-config/recruitment.js",
