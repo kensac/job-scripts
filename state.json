@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "46828050fd7ec077cbcb6e3558ee8be7054a30b1",
-      "branch": "merge-queue/batch-408",
-      "commits": {
-        "2493": "f37d827ab1b0630113536c3de716c1aa31a0b1d2"
-      },
-      "created_at": "2026-12-14T02:03:56+00:00",
-      "head": "f37d827ab1b0630113536c3de716c1aa31a0b1d2",
-      "id": 408,
-      "prs": [
-        2493
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "a1ae04e6cb80d717",
-  "dashboard_times_digest": "af10d160e185a31a",
-  "dashboard_written_at": "2026-12-14T02:03:56+00:00",
-  "entries": {
-    "2493": {
-      "batch_limit": null,
-      "comment_id": 7684893646,
-      "enqueued_at": "2026-12-14T02:03:56+00:00",
-      "head": "0be264aefa547fae066c45ca32dd90dfec5f1389",
-      "own_checks_superseded": true,
-      "pr": 2493,
-      "priority": 0,
-      "status_digest": "251889490be28968"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "eda5ace98033820e",
+  "dashboard_times_digest": "1220c5cb209bb755",
+  "dashboard_written_at": "2026-12-14T02:05:57+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1768,13 +1742,20 @@
       "queued_at": "2026-12-14T01:47:21+00:00",
       "reason": "its batch failed and it failed again when tested on its own",
       "title": "Read Radancy career sites through their results module's call"
+    },
+    {
+      "at": "2026-12-14T02:05:57+00:00",
+      "author": "kensac",
+      "batch": 408,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2493,
+      "queued_at": "2026-12-14T02:03:56+00:00",
+      "tested_since": "2026-12-14T02:03:56+00:00",
+      "title": "Read Radancy career sites through their results module's call"
     }
   ],
   "landed": [
-    {
-      "head": "b1f022a8c008b82aa630891c8edfa6ae6a0f8a95",
-      "pr": 2298
-    },
     {
       "head": "eaa27e3384fb25a9f3a22c2e9fc14c6537c8b065",
       "pr": 2292
@@ -2170,6 +2151,10 @@
     {
       "head": "a2cacbda378641b1ed748385e16d40fded467213",
       "pr": 2491
+    },
+    {
+      "head": "0be264aefa547fae066c45ca32dd90dfec5f1389",
+      "pr": 2493
     }
   ],
   "next_batch": 409,
