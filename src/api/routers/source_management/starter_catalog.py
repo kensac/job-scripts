@@ -131,11 +131,5 @@ def add_starter_catalog(user: AuthedUser = Depends(require_admin)) -> StarterCat
                 )
                 added.add(entry.name)
         entries = _entries(frozenset(added))
-        group = db.query_one("SELECT members FROM source_groups WHERE name = %s", (BUNDLE,))
-        members = list(group["members"]) if group else []
-        reached = [e.source for e in entries if e.source and e.source not in members]
-        if reached or group is None:
-            selection.save_group(
-                BUNDLE, members + reached, DESCRIPTION if group is None else None, None
-            )
+        selection.add_to_group(BUNDLE, [e.source for e in entries if e.source], DESCRIPTION)
     return StarterCatalog(bundle=BUNDLE, entries=entries)

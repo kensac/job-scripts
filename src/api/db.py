@@ -23,6 +23,7 @@ from psycopg.types.json import Jsonb
 # through this module as db.transaction() and db.pool.
 from core.pool import connection as _connection
 from core.pool import pool as pool
+from core.pool import rehearsal as rehearsal
 from core.pool import run_statement
 from core.pool import transaction as transaction
 

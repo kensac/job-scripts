@@ -3628,6 +3628,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/sources/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Sources
+         * @description Add many sources at once. Each row is created through the single
+         *     create's checks, is a duplicate of the source already reading its board,
+         *     or is refused with that check's code; the outcome lists every row.
+         */
+        post: operations["import_sources_v1_admin_sources_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/sources/{name}/pattern-preview": {
         parameters: {
             query?: never;
@@ -8771,6 +8793,73 @@ export interface components {
             /** Folders */
             folders: components["schemas"]["ImapFolderStatus"][];
         };
+        /** ImportBundle */
+        ImportBundle: {
+            /** Name */
+            name: string;
+            /** Created */
+            created: boolean;
+            /** Added */
+            added: string[];
+        };
+        /** ImportCounts */
+        ImportCounts: {
+            /** Create */
+            create: number;
+            /** Duplicate */
+            duplicate: number;
+            /** Refused */
+            refused: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * ImportRow
+         * @description One source to add, in the fields a single create takes.
+         */
+        ImportRow: {
+            /** Name */
+            name: string;
+            /** Listings Url */
+            listings_url: string;
+            /** Company */
+            company?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Title Pattern */
+            title_pattern?: string | null;
+            /**
+             * Ingest Interval Hours
+             * @description The longest, in hours, this source goes between pulls: its cap (pull_cap_hours) when it has one below ingest_ceiling_hours, else the ceiling. It is pulled more often while its postings change. In a request, a number sets the cap.
+             */
+            ingest_interval_hours?: number | null;
+        };
+        /**
+         * ImportedRow
+         * @description What the import did, or would do, with one row, in the order given.
+         */
+        ImportedRow: {
+            /** Name */
+            name: string;
+            /** Listings Url */
+            listings_url: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "created" | "would_create" | "duplicate" | "refused";
+            /** Source */
+            source?: string | null;
+            /** Source Active */
+            source_active?: boolean | null;
+            /** Code */
+            code?: string | null;
+            /** Message */
+            message?: string | null;
+        };
         /** ImprovePromptRequest */
         ImprovePromptRequest: {
             /** Prompt */
@@ -13355,6 +13444,31 @@ export interface components {
             note: string;
         };
         /**
+         * ResolvedBoard
+         * @description One row of the resolver's JSON report, as `resolve.report_row` writes
+         *     it; the fields the import does not read are ignored.
+         */
+        ResolvedBoard: {
+            /** Name */
+            name: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "resolved" | "unchanged" | "unresolved";
+            /** New Url */
+            new_url?: string | null;
+            /** Slug */
+            slug?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
          * ResolvedField
          * @description The field as read, plus what `resolve` decided about it.
          *
@@ -14174,6 +14288,49 @@ export interface components {
         SourceGroupList: {
             /** Groups */
             groups: components["schemas"]["SourceGroup"][];
+        };
+        /**
+         * SourceImport
+         * @description The whole outcome. Every row is in `rows`: it answers one request,
+         *     whose own size bounds it, and nothing stored stands behind it to page
+         *     through.
+         */
+        SourceImport: {
+            /** Applied */
+            applied: boolean;
+            counts: components["schemas"]["ImportCounts"];
+            bundle: components["schemas"]["ImportBundle"] | null;
+            /** Rows */
+            rows: components["schemas"]["ImportedRow"][];
+        };
+        /**
+         * SourceImportBody
+         * @description Rows as a single create takes them (`rows`), or the resolver's JSON
+         *     report as it was written (`report`); one of the two.
+         */
+        SourceImportBody: {
+            /** Rows */
+            rows?: components["schemas"]["ImportRow"][];
+            /**
+             * Report
+             * @description Rows of `python -m core.fetching.boards.resolve --out`. A row's name is the company and, after its format in snake case, the source name (`greenhouse_acme_robotics`); its label is the description; an unresolved row is refused as UNRESOLVED.
+             */
+            report?: components["schemas"]["ResolvedBoard"][];
+            /**
+             * Bundle
+             * @description Created sources and every duplicate's keeper join this bundle, created when missing.
+             */
+            bundle?: string | null;
+            /**
+             * Title Pattern
+             * @description The title pattern of every row that names none of its own.
+             */
+            title_pattern?: string | null;
+            /**
+             * Dry Run
+             * @description True previews: the same steps in a transaction that is rolled back.
+             */
+            dry_run: boolean;
         };
         /**
          * SourceIngest
@@ -34054,6 +34211,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourcesSwitched"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_sources_v1_admin_sources_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-service-token"?: string;
+                "x-user-sub"?: string;
+                "x-user-email"?: string;
+                "x-user-name"?: string;
+                "x-user-groups"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceImportBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceImport"];
                 };
             };
             /** @description Bad Request */

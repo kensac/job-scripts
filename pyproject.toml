@@ -211,6 +211,7 @@ forbidden_modules = [
     "api.migrate_listings",
     "api.payload_moves",
     "api.routers",
+    "api.source_import",
     "api.worker",
     "api.worker_lifecycle",
 ]
@@ -227,7 +228,7 @@ exhaustive = true
 layers = [
     # Processes: the published commands.
     "export_schema",
-    "app | devseed | healthcheck | migrate_listings | payload_moves | worker",
+    "app | devseed | healthcheck | migrate_listings | payload_moves | source_import | worker",
     "worker_lifecycle",
     # The HTTP interface (the task interface is the sibling package `tasks`).
     "routers",
@@ -477,6 +478,7 @@ interfaces = [
     "api.routers.admin.sources",
     "api.routers.source_management",
     "api.routers.sources",
+    "api.source_import",
     "tasks.ingest",
 ]
 

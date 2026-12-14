@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { DownloadCloud, Plus } from 'lucide-react'
+import { DownloadCloud, FileUp, Plus } from 'lucide-react'
 import { Btn, Hint, Notice, PageHeader, TabRow } from '@/app/admin/ui/kit'
 import { fmtInt } from '@/app/admin/lib/format'
 import { RequestsTab } from './requests-tab'
@@ -10,6 +10,7 @@ import { PullsTab } from './pulls-tab'
 import { SourceAnalyticsTab } from '../components/source-analytics'
 import { SourcesTab } from './sources-tab'
 import { SourceDrawer } from './source-drawer'
+import { SourceImportDrawer } from './import-sources'
 import { lastPullOf } from './source-ops'
 import { useSourceLedger } from './use-source-ledger'
 import { BASE_PATH } from '@/lib/base-path'
@@ -77,6 +78,7 @@ export default function AdminSourcesPage() {
   }, [])
 
   const ledger = useSourceLedger(tab)
+  const [importing, setImporting] = useState(false)
   const {
     sources,
     busy,
@@ -151,6 +153,13 @@ export default function AdminSourcesPage() {
                 all now
               </Btn>
               <Btn
+                variant="outline"
+                onClick={() => setImporting(true)}
+                title="Add many sources from the board resolver's report"
+              >
+                <FileUp className="h-3.5 w-3.5" strokeWidth={1.5} /> Import
+              </Btn>
+              <Btn
                 variant="primary"
                 onClick={() => {
                   setEditingArmedOff(false)
@@ -218,6 +227,12 @@ export default function AdminSourcesPage() {
       )}
 
       {tab === 'sources' && <SourcesTab ledger={ledger} />}
+
+      <SourceImportDrawer
+        open={importing}
+        onClose={() => setImporting(false)}
+        onImported={() => void ledger.load()}
+      />
 
       <SourceDrawer
         source={editing}
