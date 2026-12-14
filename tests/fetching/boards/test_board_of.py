@@ -123,6 +123,18 @@ CASES = [
         "targaresources",
     ),
     (
+        "https://amphenol-aerospace.acquiretm.com/job_details_clean.aspx?ID=2278",
+        "acquiretm",
+        "https://amphenol-aerospace.acquiretm.com/home.aspx",
+        "amphenol-aerospace",
+    ),
+    (
+        "https://timesmicrowave.acquiretm.com/search_clean.aspx",
+        "acquiretm",
+        "https://timesmicrowave.acquiretm.com/home.aspx",
+        "timesmicrowave",
+    ),
+    (
         "https://ats.rippling.com/en-CA/loop/jobs",
         "rippling",
         "https://ats.rippling.com/api/v2/board/loop/jobs",
@@ -329,6 +341,8 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://performancemanager4.successfactors.com/verp/vmod_v1/ui/extlib/jquery_3.5.1/jquery.js",
         "https://www.bamboohr.com/",
         "https://referrals.selectminds.com/jobs/search",
+        "https://www.acquiretm.com",
+        "https://cdn.acquiretm.com/assets/Did You Know/22-088_EEOC_KnowYourRights_10_20.pdf",
         "https://boards.greenhouse.io/embed/job_board/js",
         "https://jobs.lever.co/",
         "https://www.ycombinator.com/jobs",

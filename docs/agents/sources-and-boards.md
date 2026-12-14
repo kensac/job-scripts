@@ -1585,6 +1585,39 @@ Each site is its own board, and a posting's URL carries the site it was
 listed under: UBS's sites 5012 and 5155 list 565 of the same requisitions
 under different URLs, so add one of them.
 
+**An AcquireTM board is its home page, paged by posting the page's own form
+back exactly as received.** AcquireTM serves each tenant on
+`<tenant>.acquiretm.com`, and the listings URL is
+`https://<tenant>.acquiretm.com/home.aspx` (kind `acquiretm`). The page is an
+ASP.NET form holding the first page of a GridView of open positions, the
+count in its status message ("40 positions found.") and a pager whose links
+call `__doPostBack('<grid>', 'Page$<n>')`. `read_acquiretm` makes each later
+page the way a browser does: it sends back every field of the form it was
+just given, in order and unchanged, with only `__EVENTTARGET` and
+`__EVENTARGUMENT` set as that call sets them, and follows the pager while it
+links the next page (past ten pages the next ten are one "..." link).
+**One hidden field, `locationQuery`, carries a raw SQL query the vendor's
+page writes and reads back.** The reader never builds, edits, adds to or
+drops that field or any other; a change here must keep the postback a
+verbatim echo of the page's own form, and a reader that needed to alter it
+is not one to write. A pull holding fewer distinct postings than the count
+raises `PartialPull`, and a page without the grid and its count fails the
+pull rather than reading as an empty board: Amphenol's own tenant
+(`amphenol.acquiretm.com`) and Amphenol Sensors' list nothing in two other
+templates ("No Available Positions", "No postings are currently
+available"), and neither is read. Page size is the tenant's (25 at Amphenol
+Aerospace, 10 at Times Microwave and Amphenol ICC). Measured 2026-12-13, two
+walks, matched on the stated count: Amphenol Aerospace 40, Times Microwave
+Systems 47, Amphenol ICC 488 (49 pages) and Amphenol TCS 395. Every TCS
+posting id is also on ICC's board under ICC's host, so add ICC and not TCS.
+A row carries the title, the place written state first ("AZ, Mesa", stored
+"Mesa, AZ" as the posting page writes it) and the posted date, month first.
+The posting, `/job_details_clean.aspx?ID=<n>`, is server rendered with
+JobPosting JSON-LD and read by the static tier; an id the tenant does not
+list answers 200 with "Position not found or no longer available", 383
+characters, which the static gate sends on to the browser and the closed
+check reads. So the format has no resolver.
+
 **Oleeo (`*.tal.net`) is not a board format.** Its Atom feed,
 `/vx/candidate/jobboard/vacancy/<n>/feed`, is public but carries only the
 title and link. On 2026-11-01 nine of eleven finance tenants answered their

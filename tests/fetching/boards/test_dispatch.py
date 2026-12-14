@@ -196,6 +196,16 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         ),
         # A Paylocity posting, and its empty job feed, are not the board.
         ("https://recruiting.paylocity.com/Recruiting/Jobs/Details/4476288", "sheet_era"),
+        # An AcquireTM tenant's home page; its postings, its search page and
+        # the platform's own site are not.
+        ("https://amphenol-aerospace.acquiretm.com/home.aspx", "acquiretm"),
+        ("https://amphenol-icc.acquiretm.com/Home.aspx", "acquiretm"),
+        (
+            "https://amphenol-aerospace.acquiretm.com/job_details_clean.aspx?ID=2278",
+            "sheet_era",
+        ),
+        ("https://amphenol.acquiretm.com/search_clean.aspx", "sheet_era"),
+        ("https://www.acquiretm.com/home.aspx", "sheet_era"),
         (
             "https://recruiting.paylocity.com/recruiting/v2/api/feed/jobs/"
             "acf634cc-bb17-43ff-950e-ad7dfb8b47de",
@@ -299,6 +309,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "adp",
         "adp_myjobs",
         "paylocity",
+        "acquiretm",
         "ukg",
         "brassring",
         "bamboohr",
@@ -360,6 +371,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "markdown",
         "oracle",
         "paylocity",
+        "acquiretm",
         "phenom",
         "rippling",
         "smartrecruiters",
@@ -419,6 +431,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "lever",
         "oracle",
         "paylocity",
+        "acquiretm",
         "phenom",
         "rippling",
         "successfactors",
@@ -478,6 +491,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "lever",
         "oracle",
         "paylocity",
+        "acquiretm",
         "phenom",
         "rippling",
         "smartrecruiters",
