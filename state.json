@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "30854fa61089c6f8f74b93538d891a6d866facf8",
-      "branch": "merge-queue/batch-434",
-      "commits": {
-        "2533": "46a8cc7f285704b3efe5589c1b4694c1c733a4fd"
-      },
-      "created_at": "2026-12-14T06:48:11+00:00",
-      "head": "46a8cc7f285704b3efe5589c1b4694c1c733a4fd",
-      "id": 434,
-      "prs": [
-        2533
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "2b001b4fe330be36",
-  "dashboard_times_digest": "a512568784fed0ec",
-  "dashboard_written_at": "2026-12-14T06:48:11+00:00",
-  "entries": {
-    "2533": {
-      "batch_limit": null,
-      "comment_id": 7690183016,
-      "enqueued_at": "2026-12-14T06:48:11+00:00",
-      "head": "f0efde7c315c1b310c211f9ed0b0842a39358637",
-      "own_checks_superseded": true,
-      "pr": 2533,
-      "priority": 0,
-      "status_digest": "9dc7c7801c36ab1e"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "77d9b2894631e219",
+  "dashboard_times_digest": "4557c54b3c097665",
+  "dashboard_written_at": "2026-12-14T06:50:48+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2076,13 +2050,20 @@
       "queued_at": "2026-12-14T06:41:13+00:00",
       "tested_since": "2026-12-14T06:41:13+00:00",
       "title": "Read Manatal career pages through their open career-page API"
+    },
+    {
+      "at": "2026-12-14T06:50:48+00:00",
+      "author": "kensac",
+      "batch": 434,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2533,
+      "queued_at": "2026-12-14T06:48:11+00:00",
+      "tested_since": "2026-12-14T06:48:11+00:00",
+      "title": "Read Recruiterflow careers pages from the jobs list they embed"
     }
   ],
   "landed": [
-    {
-      "head": "eab6505075abd8d1daab9d4604cb17d962623de2",
-      "pr": 2334
-    },
     {
       "head": "77f3d99c7f4a727d1d517061b46f0adfcee77547",
       "pr": 2336
@@ -2478,6 +2459,10 @@
     {
       "head": "a83a8bf47b5b8da6f54a38a24617c7098a249f81",
       "pr": 2531
+    },
+    {
+      "head": "f0efde7c315c1b310c211f9ed0b0842a39358637",
+      "pr": 2533
     }
   ],
   "next_batch": 435,
