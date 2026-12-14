@@ -115,22 +115,24 @@ INGEST_CEILING_HOURS = ConfigKey[int](
     tier="advanced",
 )
 
-# The fleet-wide request budget each scheduling cycle stays within: this
-# times the cycle's minutes, estimated per pull from its source's last
-# pull (sources.pull_requests). 120 a minute is about 1.5 times the
-# 42 a minute production made on 2026-12-04, short of the roughly 195 a
-# minute every board at three hours would need.
-INGEST_REQUESTS_PER_MINUTE = ConfigKey[int](
-    key="ingest_requests_per_minute",
-    label="Board pull requests a minute",
+# The share of the live ingest workers' slot time each scheduling cycle may
+# fill with pulls, each pull estimated at how long its source's last pull
+# held its slot (api.sources.pull_budget). Half: every pull a cycle enqueues
+# is queued at its start, and the fleet's ingest workers kept about 64 percent
+# of their slots busy draining one (production, 2026-12-14), so half
+# drains within the cycle and leaves room for the other kinds sharing them.
+# Served pulls averaged 3 to 3.6 slots of the 19 from 2026-12-07 to 12-13.
+INGEST_SLOT_SHARE = ConfigKey[int](
+    key="ingest_slot_share",
+    label="Share of worker time for board pulls",
     group="Board pulls",
-    unit="per_minute",
     section="Fetching",
-    default=120,
-    value_type=PositiveInt,
-    help="Requests a minute, across every worker, that the board pulls each cycle "
-    "schedules are estimated to make. Due pulls past it wait for the next cycle; pulls "
-    "past their board's cap or the ceiling go first.",
+    default=50,
+    value_type=Annotated[int, Field(ge=1, le=100)],
+    help="Percent of the task slot time of the live workers that pull boards which each "
+    "cycle's pulls may take, each pull counted at how long its board's last pull ran. Due "
+    "pulls past it wait for the next cycle; pulls past their board's cap or the ceiling go "
+    "first. A host's own limit is its request rate and gap, not this.",
     tier="advanced",
 )
 
@@ -331,7 +333,7 @@ CONFIG_KEYS = by_key(
     DAILY_INGEST_HOUR,
     INGEST_TARGET_HOURS,
     INGEST_CEILING_HOURS,
-    INGEST_REQUESTS_PER_MINUTE,
+    INGEST_SLOT_SHARE,
     INGEST_RETRY_MAX_HOURS,
     INGEST_GIVE_UP_AFTER_FAILURES,
     INGEST_OTHER_ADDRESS_DAYS,

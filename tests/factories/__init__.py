@@ -16,6 +16,7 @@ name from its module, so it depends only on the code those builders need:
 - `answers`: an answer and the model call that paid for it, and a
   posting's answers read back with what they point at.
 - `tasks`: a worker task row, and the run configs a task payload names.
+- `workers`: a live worker, as its heartbeat reports it.
 - `batches`: a collected provider batch result, and the adapter that gives
   a fake collector the real one's shape.
 - `names`: the session-wide counter behind generated names and urls.

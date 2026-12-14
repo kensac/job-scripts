@@ -114,8 +114,7 @@ def _stalled_workers() -> list[dict[str, Any]]:
                    array_agg(DISTINCT t.kind ORDER BY t.kind) AS kinds
             FROM tasks t
             WHERE t.status = 'pending'
-              AND (cardinality(w.kinds) = 0 OR t.kind = ANY(w.kinds))
-              AND NOT (t.kind = ANY(w.excluded_kinds))
+              AND {fleet.claims_kind("w", "t.kind")}
               -- What the claim would refuse this worker is not work it could
               -- have taken: a pull waiting for its host's slot is not a stall.
               AND (t.not_before IS NULL OR t.not_before <= now())

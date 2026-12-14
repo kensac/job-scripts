@@ -45,6 +45,17 @@ SEEN_WITHIN = "7 days"
 OVERLAP_AT_LEAST = "2 minutes"
 
 
+def claims_kind(worker: LiteralString, kind: LiteralString) -> LiteralString:
+    """SQL that is true when the worker_status row aliased `worker` claims
+    tasks of `kind` (a SQL expression): its allowlist is empty or names
+    the kind, and its denylist, which it reports with what it lacks the
+    means to run, does not (api.worker_lifecycle.claims)."""
+    return (
+        f"((cardinality({worker}.kinds) = 0 OR {kind} = ANY({worker}.kinds))"
+        f" AND NOT ({kind} = ANY({worker}.excluded_kinds)))"
+    )
+
+
 def reads_payload(worker: LiteralString, task: LiteralString) -> LiteralString:
     """SQL that is true when the worker_status row aliased `worker` runs an
     image that reads the payload of the tasks row aliased `task`, as its

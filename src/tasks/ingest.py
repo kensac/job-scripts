@@ -38,7 +38,7 @@ from api.config_keys.fetching import (
     INGEST_OTHER_ADDRESS_DAYS,
 )
 from api.filters import runs as filter_runs
-from api.fleet import WORKER_FRESH
+from api.fleet import WORKER_FRESH, claims_kind
 from api.sources import cadence, pull_budget
 from api.sources.catalog import switch_off_after_failures
 from core import catalog, env, page_fetches
@@ -359,7 +359,7 @@ def refused_here(task_id: int, source: str) -> bool:
     gap: one host key covers every Workday tenant.
     """
     row = db.query_one(
-        """
+        f"""
         SELECT COALESCE(t.payload->'refused_by', '[]'::jsonb) AS refused_by,
                EXISTS (
                  SELECT 1 FROM tasks d
@@ -377,8 +377,7 @@ def refused_here(task_id: int, source: str) -> bool:
                      WHERE COALESCE(live.egress_group, live.name)
                            = COALESCE(w.egress_group, w.name)
                        AND live.last_seen > now() - %(fresh)s::interval
-                       AND (cardinality(live.kinds) = 0 OR 'ingest_source' = ANY(live.kinds))
-                       AND NOT ('ingest_source' = ANY(live.excluded_kinds)))
+                       AND {claims_kind("live", "'ingest_source'")})
                ) AS served_elsewhere
         FROM tasks t WHERE t.id = %(task)s
         """,

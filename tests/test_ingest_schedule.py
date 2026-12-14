@@ -12,6 +12,7 @@ from tests.factories.jobs import make_job
 from tests.factories.sources import make_source, pull_every
 from tests.factories.tasks import make_task
 from tests.factories.users import make_user
+from tests.factories.workers import make_worker
 
 
 def _pending(source: str) -> int:
@@ -46,6 +47,7 @@ def test_a_source_still_queued_from_the_last_cycle_is_not_queued_again(monkeypat
     to grow by one task per source per hour. A pending ingest is the whole
     of what the next cycle would add; a running one is not, because its
     successor is claimed the moment it finishes."""
+    make_worker()  # a live worker that claims pulls: the cycle's budget
     make_source("queued")
     make_source("in_flight")
     make_source("idle")
@@ -72,6 +74,7 @@ def test_a_daily_source_is_pulled_once_a_day_and_a_failure_counts_too():
     successful or in-flight pull is younger than the interval. A failed pull
     counts as well: retried every cycle, a board answering 404 was pulled 24
     times a day (tests/test_ingest_backoff.py has the run that backs off)."""
+    make_worker()  # a live worker that claims pulls: the cycle's budget
     for name in ("done_recently", "done_long_ago", "failed_recently", "running_now"):
         make_source(name)
         pull_every(name, 24)
@@ -107,6 +110,7 @@ def test_a_daily_source_is_pulled_at_the_configured_hour_not_a_day_after_its_las
     today's hour is due at that hour even though less than a day has passed;
     one pulled since is not. Whole-day intervals count back from the hour;
     other intervals keep the age check."""
+    make_worker()  # a live worker that claims pulls: the cycle's budget
     _anchor_hours_ago(5)
     for name, interval, status, hours_ago in (
         ("daily_before_hour", 24, "done", 7),

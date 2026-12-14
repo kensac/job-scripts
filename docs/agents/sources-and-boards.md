@@ -2027,16 +2027,34 @@ target, never longer than the ceiling or the source's own cap
 (`pull_cap_hours`). The scheduler, the claim order and failure back-off all
 read that interval. Failure back-off still wins.
 
-**Each cycle schedules within a request budget.** A cycle enqueues pulls
-whose estimated requests fit `ingest_requests_per_minute` times the cycle's
-minutes, fleet-wide, counting what the cycle already enqueued (the estimate
-rides in each pull's payload). The estimate is the distinct requests the
+**Each cycle schedules within the workers' time, and each host within its
+own limit.** A cycle enqueues pulls whose estimated seconds fit
+`ingest_slot_share` percent of the slot time the live workers that claim
+pulls have over the cycle (each worker's reported `task_limit`, or one), so
+the budget grows with every worker or slot added (`api.sources.pull_budget`).
+A pull is estimated at how long its source's latest finished pull ran, read
+in the scheduler's pass over the pulls, or its format's default until one is
+measured (`pull_budget.DEFAULT_SECONDS`). The estimates ride in each pull's
+payload, so a later pass in the same cycle counts what the cycle already
+enqueued. No live worker that claims pulls, no budget. Due sources go
+overdue first (no pull within their cap, or the ceiling), each group in an
+order shuffled afresh each cycle and seeded by the cycle, so the same
+sources do not always wait and every worker running the pass picks the same
+pulls.
+
+A host's own limit is separate and in requests: a rated host
+(`host_requests_per_hour`) takes no more pulls than its addresses can make
+at that rate (`hosts.room`), each estimated at the distinct requests its
 source's last pull made (`sources.pull_requests`, also on the task's
-progress), or its format's default until one is measured
-(`pull_budget.DEFAULT_REQUESTS`). Due sources go overdue first (no pull
-within their cap, or the ceiling), each group in an order shuffled afresh
-each cycle and seeded by the cycle, so the same sources do not always wait
-and every worker running the pass picks the same pulls.
+progress) or `pull_budget.DEFAULT_REQUESTS`, and every host keeps its gap
+(`ingest_host_pace_seconds`). A fleet-wide request count did both jobs
+until 2026-12-14 (`ingest_requests_per_minute`, 120): it priced a page of a
+paged board like a whole one-request board, it was reached in about one
+cycle in three while the ingest slots were about a fifth busy, and 5,000
+more boards would have needed more than it held. Greenhouse, Ashby, Lever
+and SmartRecruiters publish no limit on reading a board (Lever's is two
+application posts a second, SmartRecruiters' ten requests a second per API
+credential) and had never refused a fleet address, so they have no rate.
 
 **The cap.** The API serves `pull_cap_hours`, the source's own cap or null,
 and `ingest_interval_hours`, still a number: the longest the source goes
@@ -2049,14 +2067,14 @@ sources) as a cap. Images from before it read only
 column: the cap, or 24 with none. Remove those writes, then drop the column,
 once no image that reads it is running.
 
-**The ramp.** The defaults are target 3 h, ceiling 12 h and 120 requests a
-minute. That is about 1.5 times the roughly 2,500 requests an hour of the
-fixed intervals (#2161's capacity table). Tighten one step at a time and
-watch for a day:
+**The ramp.** The defaults are target 3 h, ceiling 12 h and half the ingest
+slots' time. Tighten one step at a time and watch for a day:
 1. Set the ceiling to 6 h.
 2. Set the ceiling to 3 h.
-3. Set the target to 1 h, and raise `ingest_requests_per_minute` as the
-   hosts allow.
+3. Set the target to 1 h. When pulls wait past their interval, add ingest
+   slots or workers rather than raising `ingest_slot_share` toward 100: every
+   pull a cycle enqueues is queued at its start, and the slots also run the
+   other kinds.
 
 A host with a request rate (`host_requests_per_hour`) is held to it
 whatever the target asks; its boards are pulled as often as the rate
@@ -2064,7 +2082,7 @@ reaches.
 
 Before each step, check two signals: that `ingest_pulls_overdue` stays
 quiet, and that the refusal streaks in GET `/admin/host-budgets` stay low.
-Overdue pulls mean the budget or the workers cannot keep up. Climbing streaks
+Overdue pulls mean the workers or a host's rate cannot keep up. Climbing streaks
 mean a host wants fewer requests from an address.
 
 **A board pulled every whole number of days is pulled at a fixed hour.** Its
