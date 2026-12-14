@@ -13,8 +13,8 @@ not yet a listings URL into one a reader here accepts.
 
 Order matters only where matchers overlap. Most formats are recognised by a
 platform host they own; a few run on employers' own domains and are
-recognised by a path alone on any host (Jibe, SuccessFactors, Eightfold,
-BrassRing, Teamtailor, Phenom, Markdown), so a host-specific format that
+recognised by a path alone on any host (Avature, Jibe, SuccessFactors,
+Eightfold, BrassRing, Teamtailor, Phenom, Markdown), so a host-specific format that
 could share such a path must stay ahead of it.
 """
 
@@ -37,7 +37,7 @@ from core.fetching.boards.applicantpro import (
     read_applicantpro,
 )
 from core.fetching.boards.ashby import ASHBY_API, ashby_board_of, read_ashby
-from core.fetching.boards.avature import read_avature
+from core.fetching.boards.avature import is_avature_listing, read_avature
 from core.fetching.boards.bamboohr import (
     BAMBOOHR_DOMAIN,
     BAMBOOHR_LIST,
@@ -343,9 +343,11 @@ FORMATS = (
         board_of=rippling_board_of,
         board_on_page=rippling_board_on_page,
     ),
+    # Avature serves on tenant hosts of its own and on employers' domains,
+    # where its search page's path is the marker.
     BoardFormat(
         "avature",
-        lambda a: a.host.endswith(".avature.net"),
+        lambda a: is_avature_listing(a.host, a.path),
         read_avature,
         needs_company=True,
         authoritative=True,

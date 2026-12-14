@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from core.fetching.ats.ukg import ukg_place
+from core.fetching.ats.ukg import UKG_HOST, ukg_place
 from core.fetching.boards.common import (
     Board,
     PartialPull,
@@ -15,7 +15,6 @@ from core.fetching.boards.common import (
 )
 from core.fetching.posting import JobPosting
 
-UKG_HOST = re.compile(r"recruiting\d*\.ultipro\.(?:com|ca)")
 # The listings URL is the board's search endpoint, never its public page.
 UKG_SEARCH = re.compile(r"/[^/]+/JobBoard/[0-9a-fA-F-]{36}/JobBoardView/LoadSearchResults")
 # The board page asks for 50; 100 is two of its pages. Every size up to 1,000

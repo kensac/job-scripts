@@ -151,6 +151,14 @@ CASES = [
         "TRI1026TAGE",
     ),
     (
+        "https://weyerhaeuser.rec.pro.ukg.net/WEY1001WEYE/JobBoard/29f87a50-a2b7-400b-9a35-308261dedb42/"
+        "OpportunityDetail?opportunityId=6b49f306-fe49-4c24-9580-981ad31d3172",
+        "ukg",
+        "https://weyerhaeuser.rec.pro.ukg.net/WEY1001WEYE/JobBoard/29f87a50-a2b7-400b-9a35-308261dedb42/"
+        "JobBoardView/LoadSearchResults",
+        "WEY1001WEYE",
+    ),
+    (
         "https://recruiting.paylocity.com/recruiting/v2/api/feed/jobs/6cb5b6f3-7a3e-4331-b17e-47eb113b0fed",
         "paylocity",
         "https://recruiting.paylocity.com/Recruiting/Jobs/All/6cb5b6f3-7a3e-4331-b17e-47eb113b0fed",

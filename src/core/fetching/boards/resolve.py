@@ -162,6 +162,7 @@ _PLATFORM_DOMAINS = (
     "rippling.com",
     "adp.com",
     "ultipro.com",
+    "ukg.net",
     "paylocity.com",
     "jazz.co",
     "jazzhr.com",

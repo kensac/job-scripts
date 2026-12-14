@@ -14,13 +14,33 @@ from core.fetching.boards.common import (
 )
 from core.fetching.posting import JobPosting
 
+AVATURE_DOMAIN = "avature.net"
+# A tenant's search page on its own domain, which the format reads there:
+# careers.lululemon.com/en_US/careers/SearchJobs answers the search itself
+# and has no avature.net host to redirect from (2026-12-13). The locale and
+# portal are the tenant's, and the page name is SearchJobs or a variant of
+# it (SearchJobsCorporate at Ralph Lauren), in Avature's own case.
+AVATURE_SEARCH = re.compile(r"(?:/[a-z]{2}_[A-Z]{2})?/[A-Za-z0-9_-]+/SearchJobs[A-Za-z]*/?")
+# Every Avature portal page names its portal in this meta tag (Bloomberg,
+# Two Sigma, National Bank, Koch, Siemens, Macquarie and Lululemon,
+# 2026-12-13). A page on another host without it is some other site's.
+_AVATURE_PORTAL = 'meta[name="avature.portal.id"]'
+
+
+def is_avature_listing(host: str, path: str) -> bool:
+    """Whether a listings URL is an Avature search page: any page on a
+    tenant's avature.net host, or the search page's own path on any other."""
+    return host.endswith(f".{AVATURE_DOMAIN}") or bool(AVATURE_SEARCH.fullmatch(path))
+
 
 def read_avature(url: str, company: str) -> list[JobPosting]:
     """GET https://{tenant}.avature.net/[{locale}/]{portal}/{search page}
 
     The listings URL is the tenant's own search page (SearchJobs at Bloomberg,
-    OpenRoles at Two Sigma), on its avature.net host so the format can be read
-    off it. A tenant on its own domain redirects there.
+    OpenRoles at Two Sigma), on its avature.net host where it has one, which
+    redirects to its own domain, or else on that domain. A page that does not
+    name an Avature portal fails the pull: a URL on another domain is read as
+    Avature's by its path alone.
 
     The paged search page is the only source complete on every tenant
     (measured 2026-10-05): the RSS feed returns the same 20 items whatever
@@ -43,7 +63,9 @@ def read_avature(url: str, company: str) -> list[JobPosting]:
         resp = paced_get(page_url)
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
-        if not seen:
+        if read == 0:
+            if soup.select_one(_AVATURE_PORTAL) is None:
+                raise ValueError(f"{resp.url} is not an Avature portal page")
             stated = _avature_stated(soup)
         articles = soup.select(_AVATURE_RESULT)
         fresh = [
@@ -92,8 +114,10 @@ _AVATURE_COUNT = re.compile(r"([\d,]+)\s+r[eé]sult", re.I)
 
 def _avature_stated(soup: BeautifulSoup) -> int | None:
     """The count the search page states, or None where its template says none.
-    MetLife hides the visible text and keeps the count in aria-label."""
-    legend = soup.select_one(".list-controls__text__legend")
+    MetLife hides the visible text and keeps the count in aria-label;
+    Lululemon's template names the legend without the `__text` level
+    ("1-10 of 977 results", 2026-12-13)."""
+    legend = soup.select_one(".list-controls__text__legend, .list-controls__legend")
     if legend is None:
         return None
     m = _AVATURE_COUNT.search(f"{legend.get('aria-label') or ''} {legend.get_text(' ')}")
@@ -151,5 +175,6 @@ def _avature_locations(article: Tag) -> list[str]:
         ".article__header__text__subtitle > span:not([class]), "
         ".article__header__content__text > span"
     ):
-        return [el.get_text(" ", strip=True)]
+        # Lululemon pads its "country · state · city" with runs of spaces.
+        return [" ".join(el.get_text(" ").split())]
     return []

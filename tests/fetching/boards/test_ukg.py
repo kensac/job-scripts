@@ -106,3 +106,22 @@ def test_ukg_reply_without_results_fails_the_pull(monkeypatch):
     monkeypatch.setattr(client.session, "post", lambda url, **kw: _Resp({"totalCount": 3}))
     with pytest.raises(KeyError):
         formats.fetch_listings(_URL, "Seacoast Bank")
+
+
+def test_ukg_reads_a_board_on_rec_pro_ukg_net(monkeypatch):
+    """Weyerhaeuser's board answers the same search on its rec.pro.ukg.net
+    host (217 of 217, 2026-12-13), and its postings stay on that host."""
+    board = (
+        "https://weyerhaeuser.rec.pro.ukg.net/WEY1001WEYE/JobBoard/"
+        "29f87a50-a2b7-400b-9a35-308261dedb42"
+    )
+    url = f"{board}/JobBoardView/LoadSearchResults"
+    monkeypatch.setattr(
+        client.session,
+        "post",
+        lambda u, **kw: _Resp({"opportunities": _ROWS[:1], "totalCount": 1}),
+    )
+    [posting] = formats.fetch_listings(url, "Weyerhaeuser")
+    assert posting.url == (
+        f"{board}/OpportunityDetail?opportunityId=28745f89-de05-4f43-ac09-000000000001"
+    )
