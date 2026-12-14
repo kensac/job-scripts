@@ -5,8 +5,6 @@ The writes and the checks on a row are api.sources.catalog's.
 
 from __future__ import annotations
 
-from typing import Annotated
-
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
@@ -15,7 +13,16 @@ from api.identity import AuthedUser
 from api.problem import refuse
 from api.routers.admin.shared import require_admin
 from api.sources import cadence, catalog
-from api.sources.catalog import Attached, CapChange, CatalogSource
+from api.sources.catalog import (
+    Attached,
+    CapChange,
+    CatalogSource,
+    ListingsUrl,
+    PullHours,
+    SourceCompany,
+    SourceDescription,
+    SourceName,
+)
 from api.updates import NonNullUpdate
 
 router = APIRouter()
@@ -28,22 +35,18 @@ class SourceDeleted(BaseModel):
 
 
 class SourceBody(BaseModel):
-    name: NonNullUpdate[Annotated[str, Field(min_length=1, max_length=80)]] = None
-    listings_url: NonNullUpdate[Annotated[str, Field(max_length=1000)]] = None
-    description: NonNullUpdate[Annotated[str, Field(max_length=500)]] = None
+    name: NonNullUpdate[SourceName] = None
+    listings_url: NonNullUpdate[ListingsUrl] = None
+    description: NonNullUpdate[SourceDescription] = None
     active: NonNullUpdate[bool] = None
-    company: str | None = Field(default=None, max_length=200)
+    company: SourceCompany | None = None
     # Bounded by api.sources.catalog, which lets a stored pattern through unchanged.
     title_pattern: str | None = None
-    # Either sets the cap; only pull_cap_hours clears it, with null. Bounded
-    # above by a week so a typo cannot park a board for a year while it
-    # reads as active.
-    ingest_interval_hours: NonNullUpdate[Annotated[int, Field(ge=1, le=168)]] = Field(
+    # Either sets the cap; only pull_cap_hours clears it, with null.
+    ingest_interval_hours: NonNullUpdate[PullHours] = Field(
         default=None, description=cadence.INTERVAL_DESCRIPTION
     )
-    pull_cap_hours: Annotated[int, Field(ge=1, le=168)] | None = Field(
-        default=None, description=cadence.CAP_DESCRIPTION
-    )
+    pull_cap_hours: PullHours | None = Field(default=None, description=cadence.CAP_DESCRIPTION)
 
     def cap(self) -> CapChange | None:
         """The cap the body sets, if it sets one."""

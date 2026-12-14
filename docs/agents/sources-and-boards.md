@@ -333,6 +333,28 @@ which ingest reads without a browser. It writes nothing:
 `python -m core.fetching.boards.resolve --csv <name,url rows> --out <report.json>`
 writes a report an administrator applies.
 
+**A report is applied by the bulk import, which adds each row as a single
+create would.** `api.sources.bulk_import.import_sources` takes rows (name,
+listings URL, company, an optional title pattern and interval) or the report
+itself, and passes each through `catalog.add`, so an imported row meets
+every check a single one does and no rule has a second copy. A row whose
+board a source already reads (as `check_one_active_per_board` compares URLs,
+an earlier row of the import included) is a duplicate of that keeper and
+writes nothing; a refused row carries its check's code. A named bundle gets
+every created source and every keeper. The import is one transaction, and
+its preview runs the same steps in a transaction that is rolled back
+(`db.rehearsal`), so the preview is what applying would do. The Sources
+page's Import action and `python -m api.source_import --report <report.json>
+[--bundle <name>] [--title-pattern <regex>] [--dry-run]` both call it
+(POST `/admin/sources/import`).
+
+No title pattern is a default for new sources: a create that names none
+admits every title, and each import says its own (`title_pattern`). On a
+production copy of 2026-11-26, 3,149 of 9,569 sources held a pattern, every
+one set by whoever added the batch: 2,639 shared one of 583 characters,
+longer than `TITLE_PATTERN_MAX` allows a new write, and 509 a 312-character
+pattern for software, data and product roles below senior.
+
 ## A posting has one URL, whichever feed spelled it
 
 `jobs.url` is the posting's identity, and every row, verdict and link keys on

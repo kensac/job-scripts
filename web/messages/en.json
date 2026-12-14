@@ -349,5 +349,54 @@
       "admin": "Admin config",
       "environment": "In .env"
     }
+  },
+  "SourceImport": {
+    "again": "Import another",
+    "applying": "Importing",
+    "bundle": {
+      "created": "Created the bundle {name} with {count, plural, one {# source} other {# sources}}.",
+      "extended": "Added {count, plural, =0 {no source} one {# source} other {# sources}} to the bundle {name}.",
+      "willCreate": "Creates the bundle {name} with {count, plural, one {# source} other {# sources}}: the new sources and the ones already reading a board here.",
+      "willExtend": "Adds {count, plural, =0 {no source} one {# source} other {# sources}} to the bundle {name}: the new sources and the ones already reading a board here."
+    },
+    "confirm": "{count, plural, =0 {Update the bundle} one {Add # source} other {Add # sources}}",
+    "counts": {
+      "create": "Would add",
+      "created": "Added",
+      "duplicate": "Already read",
+      "refused": "Refused"
+    },
+    "failed": "The import did not run: {reason}",
+    "input": {
+      "about": "The JSON report the board resolver writes (python -m core.fetching.boards.resolve), or rows of name, listings_url and company. Each row is checked as a single source would be. Preview first: nothing is written until you confirm.",
+      "bundle": "Bundle",
+      "bundleHint": "Optional. New sources, and the ones already reading a board in the file, join it; it is created if it does not exist.",
+      "file": "Report file",
+      "heading": "What to import",
+      "invalid": "Not a JSON list of rows.",
+      "paste": "Or paste it",
+      "pattern": "Title pattern",
+      "patternHint": "Optional. For every row that names none of its own; empty admits every title."
+    },
+    "outcome": {
+      "created": "Added",
+      "duplicate": "Already read by {source}",
+      "duplicate_off": "Already read by {source}, switched off",
+      "refused": "Refused",
+      "would_create": "New"
+    },
+    "preview": "Preview",
+    "previewing": "Previewing",
+    "refusedCode": "{code}: {count}",
+    "result": {
+      "applied": "Imported",
+      "done": "{count, plural, =0 {No source was added.} one {# source was added, switched on.} other {# sources were added, switched on.}} The scheduler pulls each from its next pass, as the cycle's request budget allows.",
+      "preview": "Preview"
+    },
+    "table": {
+      "outcome": "Outcome",
+      "source": "Source"
+    },
+    "title": "Import sources"
   }
 }

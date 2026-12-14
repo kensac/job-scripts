@@ -17,7 +17,7 @@ under the same private name.
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 lazy from fastapi import HTTPException
 
 
@@ -54,6 +54,18 @@ def refuse(
     return HTTPException(
         status, detail=Problem(code=code, message=message).model_dump() | extra, headers=headers
     )
+
+
+def refusal_of(exc: BaseException) -> Problem | None:
+    """The refusal `exc` carries when `refuse` built it, else None. For a
+    caller that applies one rule to many rows and reports each row's refusal
+    instead of failing the whole request on the first."""
+    if not isinstance(exc, HTTPException):
+        return None
+    try:
+        return Problem.model_validate(exc.detail)
+    except ValidationError:
+        return None
 
 
 def _problems(*statuses: int) -> dict[int | str, dict[str, type[BaseModel]]]:

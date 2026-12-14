@@ -91,3 +91,16 @@ def test_a_followed_bundle_reaches_members_added_later():
     selection.replace(uid, ["c"])
     assert selection.followed(uid) == set()
     assert _held(uid) == ["c"]
+
+
+def test_adding_to_a_bundle_creates_it_once_and_appends_only_new_members():
+    for name in ("a", "b", "c"):
+        make_source(name)
+
+    first = selection.add_to_group("fresh", ["b", "a", "b"], "made here")
+    again = selection.add_to_group("fresh", ["c", "a"], "not used")
+
+    assert (first.created, first.added) == (True, ["b", "a"])
+    assert (again.created, again.added) == (False, ["c"])
+    row = db.query_one("SELECT members, description FROM source_groups WHERE name = 'fresh'")
+    assert row == {"members": ["b", "a", "c"], "description": "made here"}

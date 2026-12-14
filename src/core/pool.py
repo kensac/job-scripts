@@ -168,5 +168,15 @@ def transaction() -> Iterator[None]:
             _transaction_connection.reset(token)
 
 
+@contextmanager
+def rehearsal() -> Iterator[None]:
+    """A transaction() that is always rolled back: its statements see each
+    other's writes, and none of them is kept. Nested in an open transaction,
+    it is a savepoint, so only its own writes are undone."""
+    with transaction():
+        yield
+        raise psycopg.Rollback()
+
+
 def in_transaction() -> bool:
     return _transaction_connection.get() is not None

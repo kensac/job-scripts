@@ -30865,6 +30865,147 @@
         }
       }
     },
+    "/v1/admin/sources/import": {
+      "post": {
+        "summary": "Import Sources",
+        "description": "Add many sources at once. Each row is created through the single\ncreate's checks, is a duplicate of the source already reading its board,\nor is refused with that check's code; the outcome lists every row.",
+        "operationId": "import_sources_v1_admin_sources_import_post",
+        "parameters": [
+          {
+            "name": "x-service-token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Service-Token"
+            }
+          },
+          {
+            "name": "x-user-sub",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Sub"
+            }
+          },
+          {
+            "name": "x-user-email",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Email"
+            }
+          },
+          {
+            "name": "x-user-name",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Name"
+            }
+          },
+          {
+            "name": "x-user-groups",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-User-Groups"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceImportBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceImport"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/sources/{name}/pattern-preview": {
       "post": {
         "summary": "Pattern Preview",
@@ -50908,6 +51049,205 @@
         "title": "ImapStatus",
         "description": "The mailbox as the settings page renders it. `state` is the one\nthing to tell the person; `error` is the server's own words for a\nfailure state."
       },
+      "ImportBundle": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created"
+          },
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "created",
+          "added"
+        ],
+        "title": "ImportBundle"
+      },
+      "ImportCounts": {
+        "properties": {
+          "create": {
+            "type": "integer",
+            "title": "Create"
+          },
+          "duplicate": {
+            "type": "integer",
+            "title": "Duplicate"
+          },
+          "refused": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Refused"
+          }
+        },
+        "type": "object",
+        "required": [
+          "create",
+          "duplicate",
+          "refused"
+        ],
+        "title": "ImportCounts"
+      },
+      "ImportRow": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "listings_url": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Listings Url"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Description",
+            "default": ""
+          },
+          "title_pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Pattern"
+          },
+          "ingest_interval_hours": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 168.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingest Interval Hours",
+            "description": "The longest, in hours, this source goes between pulls: its cap (pull_cap_hours) when it has one below ingest_ceiling_hours, else the ceiling. It is pulled more often while its postings change. In a request, a number sets the cap."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "listings_url"
+        ],
+        "title": "ImportRow",
+        "description": "One source to add, in the fields a single create takes."
+      },
+      "ImportedRow": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "listings_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listings Url"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "created",
+              "would_create",
+              "duplicate",
+              "refused"
+            ],
+            "title": "Outcome"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "source_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Active"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "listings_url",
+          "outcome"
+        ],
+        "title": "ImportedRow",
+        "description": "What the import did, or would do, with one row, in the order given."
+      },
       "ImprovePromptRequest": {
         "properties": {
           "prompt": {
@@ -63598,6 +63938,68 @@
         ],
         "title": "ResolveSourceRequest"
       },
+      "ResolvedBoard": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "default": ""
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "resolved",
+              "unchanged",
+              "unresolved"
+            ],
+            "title": "Status"
+          },
+          "new_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Url"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status"
+        ],
+        "title": "ResolvedBoard",
+        "description": "One row of the resolver's JSON report, as `resolve.report_row` writes\nit; the fields the import does not read are ignored."
+      },
       "ResolvedField": {
         "properties": {
           "key": {
@@ -65735,6 +66137,98 @@
           "groups"
         ],
         "title": "SourceGroupList"
+      },
+      "SourceImport": {
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "title": "Applied"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ImportCounts"
+          },
+          "bundle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportBundle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportedRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "applied",
+          "counts",
+          "bundle",
+          "rows"
+        ],
+        "title": "SourceImport",
+        "description": "The whole outcome. Every row is in `rows`: it answers one request,\nwhose own size bounds it, and nothing stored stands behind it to page\nthrough."
+      },
+      "SourceImportBody": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "report": {
+            "items": {
+              "$ref": "#/components/schemas/ResolvedBoard"
+            },
+            "type": "array",
+            "title": "Report",
+            "description": "Rows of `python -m core.fetching.boards.resolve --out`. A row's name is the company and, after its format in snake case, the source name (`greenhouse_acme_robotics`); its label is the description; an unresolved row is refused as UNRESOLVED."
+          },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bundle",
+            "description": "Created sources and every duplicate's keeper join this bundle, created when missing."
+          },
+          "title_pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Pattern",
+            "description": "The title pattern of every row that names none of its own."
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "True previews: the same steps in a transaction that is rolled back."
+          }
+        },
+        "type": "object",
+        "required": [
+          "dry_run"
+        ],
+        "title": "SourceImportBody",
+        "description": "Rows as a single create takes them (`rows`), or the resolver's JSON\nreport as it was written (`report`); one of the two."
       },
       "SourceIngest": {
         "properties": {

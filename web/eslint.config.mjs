@@ -22,6 +22,7 @@ const OWN = [
   'app/admin/config/**',
   'app/admin/model-prices/**',
   'app/admin/setup/**',
+  'app/admin/sources/import-sources.tsx',
 ]
 
 // Next's lint contract, plus accessibility, boundaries and strings. A

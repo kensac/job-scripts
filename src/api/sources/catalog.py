@@ -20,7 +20,7 @@ import logging
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import BaseModel, Field
 
@@ -31,6 +31,17 @@ from api.sources import cadence, selection
 from core.fetching.boards import formats
 
 logger = logging.getLogger(__name__)
+
+
+# What a request may write into one source row's fields, declared once for
+# every request that writes one: a single create or edit, and a bulk import.
+SourceName = Annotated[str, Field(min_length=1, max_length=80)]
+ListingsUrl = Annotated[str, Field(max_length=1000)]
+SourceDescription = Annotated[str, Field(max_length=500)]
+SourceCompany = Annotated[str, Field(max_length=200)]
+# Bounded above by a week, so a typo cannot park a board for a year while it
+# reads as active.
+PullHours = Annotated[int, Field(ge=1, le=168)]
 
 
 class CatalogSource(BaseModel):

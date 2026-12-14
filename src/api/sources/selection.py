@@ -16,6 +16,7 @@ later reaches its followers (2026-10-10). Readers read the view.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
 from api import db
@@ -165,6 +166,45 @@ def save_group(
     )
     assert row is not None  # an upsert with RETURNING returns its row
     return row
+
+
+@dataclass(frozen=True)
+class GroupAddition:
+    """What add_to_group changed: whether the bundle is new, and the members
+    it gained, in the order given."""
+
+    created: bool
+    added: list[str]
+
+
+def add_to_group(name: str, sources: Iterable[str], description: str) -> GroupAddition:
+    """Put `sources` in the bundle, creating it with `description` when it
+    does not exist. Members it already holds keep their place and the rest
+    are appended in the order given; nothing is taken out. Runs inside the
+    caller's transaction when there is one."""
+    with db.transaction():
+        created = (
+            db.query_one(
+                "INSERT INTO source_groups (name, description) VALUES (%s, %s) "
+                "ON CONFLICT (name) DO NOTHING RETURNING name",
+                (name, description),
+            )
+            is not None
+        )
+        # Held to the commit, so a concurrent save of the bundle cannot
+        # write a member list read before these were added.
+        group = db.query_one(
+            "SELECT members FROM source_groups WHERE name = %s FOR UPDATE", (name,)
+        )
+        assert group is not None  # inserted above or already there, and locked
+        held = set(group["members"])
+        added = [source for source in dict.fromkeys(sources) if source not in held]
+        if added:
+            db.execute(
+                "UPDATE source_groups SET members = members || %s::text[] WHERE name = %s",
+                (added, name),
+            )
+    return GroupAddition(created=created, added=added)
 
 
 def delete_group(name: str) -> bool:
