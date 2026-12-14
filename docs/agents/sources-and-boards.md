@@ -340,7 +340,15 @@ itself, and passes each through `catalog.add`, so an imported row meets
 every check a single one does and no rule has a second copy. A row whose
 board a source already reads (as `check_one_active_per_board` compares URLs,
 an earlier row of the import included) is a duplicate of that keeper and
-writes nothing; a refused row carries its check's code. A named bundle gets
+writes nothing; a refused row carries its check's code. A report row is
+named `<format>_<company in snake case>`; when another source holds that
+name for a different board (a second iCIMS tenant of one employer), or an
+earlier row of the import took it, the row is named after its board too,
+`<format>_<company>_<board>`, the board being the resolver's slug, else the
+tenant the format's `board_of` reads off the listings URL, else its host
+(`icims_daifuku_careers_jbw`). Only when that name is taken as well is the
+row refused `DUPLICATE_NAME`. A row given with its own name keeps it or is
+refused. A named bundle gets
 every created source and every keeper. The import is one transaction, and
 its preview runs the same steps in a transaction that is rolled back
 (`db.rehearsal`), so the preview is what applying would do. The Sources

@@ -14313,7 +14313,7 @@ export interface components {
             rows?: components["schemas"]["ImportRow"][];
             /**
              * Report
-             * @description Rows of `python -m core.fetching.boards.resolve --out`. A row's name is the company and, after its format in snake case, the source name (`greenhouse_acme_robotics`); its label is the description; an unresolved row is refused as UNRESOLVED.
+             * @description Rows of `python -m core.fetching.boards.resolve --out`. A row's name is the company and, after its format in snake case, the source name (`greenhouse_acme_robotics`), with the board's tenant after it when another board's source holds that name (`icims_daifuku_careers_jbw`); its label is the description; an unresolved row is refused as UNRESOLVED.
              */
             report?: components["schemas"]["ResolvedBoard"][];
             /**

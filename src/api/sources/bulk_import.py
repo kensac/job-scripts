@@ -15,6 +15,13 @@ reader per board). Each row ends as one of:
 - `refused`: `catalog.add` refused it, with that refusal's code, or the
   resolver found no board for it (`UNRESOLVED`, with the resolver's reason).
 
+A row read from the resolver's report is named `<format>_<company>`. When
+another source already holds that name for a different board (a second
+iCIMS tenant of the same employer), or an earlier row of the import took it,
+the row is named after its board as well, `<format>_<company>_<board>`, and
+is refused DUPLICATE_NAME only when that name is taken too. A row given with
+a name of its own keeps that name or is refused.
+
 The import is one transaction under one lock, so two at once cannot both add
 a board. A preview runs the same steps in a transaction that is rolled back
 (`db.rehearsal`), so it reports what applying would do to the catalog as it
@@ -34,6 +41,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated, Literal
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field
 
@@ -86,28 +94,69 @@ class Unresolved:
     reason: str
 
 
+@dataclass(frozen=True)
+class NamedRow:
+    """A row with the names it may take, in order: a row given with a name
+    has that one only; a row the import named from the report has its
+    board's alternate after it, taken when another source holds the first."""
+
+    row: ImportRow
+    alternate: str | None = None
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        return (self.row.name,) if self.alternate is None else (self.row.name, self.alternate)
+
+
+# The longest name a source may have (catalog.SourceName).
+_NAME_MAX = 80
+
+
+def _snake(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
+
+
 def source_name(kind: str, company: str, slug: str | None) -> str:
     """`<format>_<company in snake case>`, as most stored names read
     (`greenhouse_stripe`); the board's own slug when the company has no
     letters or digits. Cut to the longest name a source may have."""
-    words = re.sub(r"[^a-z0-9]+", "_", company.lower()).strip("_")
-    if not words and slug:
-        words = re.sub(r"[^a-z0-9]+", "_", slug.lower()).strip("_")
-    return f"{kind}_{words}"[:80].rstrip("_")
+    words = _snake(company) or _snake(slug or "")
+    return f"{kind}_{words}"[:_NAME_MAX].rstrip("_")
 
 
-def from_report(board: ResolvedBoard) -> ImportRow | Unresolved:
+def _board_tag(listings_url: str, slug: str | None) -> str:
+    """The board within its format, in snake case: the tenant the resolver
+    reported, else the one the format's own `board_of` reads off the
+    listings URL, else the URL's host (a format on employers' own domains)."""
+    if not slug:
+        board_of = formats.format_for_url(listings_url).board_of
+        slug = next((b.slug for b in board_of(listings_url)), None) if board_of else None
+    return _snake(slug or urlparse(listings_url).netloc)
+
+
+def _alternate_name(name: str, tag: str) -> str:
+    """`name` with the board's tag after it, the name cut so the tag fits."""
+    tag = tag[: _NAME_MAX - 2]
+    return f"{name[: _NAME_MAX - len(tag) - 1].rstrip('_')}_{tag}"
+
+
+def from_report(board: ResolvedBoard) -> NamedRow | Unresolved:
     """The source a resolver report row asks for. The report's `name` is the
     employer the resolver was given, so it is the company and, in snake case
     after the format, the source name; its `label` is the description. A row
     with no board is kept as Unresolved, so the import reports it."""
     if board.status == "unresolved" or not board.new_url:
         return Unresolved(board.name, board.reason or "the resolver found no board")
-    return ImportRow(
-        name=source_name(formats.kind(board.new_url), board.name, board.slug),
-        listings_url=board.new_url,
-        company=board.name,
-        description=board.label,
+    name = source_name(formats.kind(board.new_url), board.name, board.slug)
+    tag = _board_tag(board.new_url, board.slug)
+    return NamedRow(
+        ImportRow(
+            name=name,
+            listings_url=board.new_url,
+            company=board.name,
+            description=board.label,
+        ),
+        _alternate_name(name, tag) if tag else None,
     )
 
 
@@ -176,13 +225,25 @@ def _readers(rows: Sequence[ImportRow]) -> dict[str, _Reader]:
     }
 
 
-def _add(row: ImportRow, title_pattern: str | None) -> ImportedRow:
-    """The row through catalog.add, inside a savepoint, so a refusal undoes
-    nothing but the row."""
+def _add(row: ImportRow, names: Sequence[str], title_pattern: str | None) -> ImportedRow:
+    """The row through catalog.add under the first of `names` no source
+    holds: only DUPLICATE_NAME moves on to the next name, and the last
+    name's refusal is the row's."""
+    result = _create(row, names[0], title_pattern)
+    for name in names[1:]:
+        if result.code != "DUPLICATE_NAME":
+            break
+        result = _create(row, name, title_pattern)
+    return result
+
+
+def _create(row: ImportRow, name: str, title_pattern: str | None) -> ImportedRow:
+    """The row through catalog.add as `name`, inside a savepoint, so a
+    refusal undoes nothing but this try."""
     try:
         with db.transaction():
             created = catalog.add(
-                row.name,
+                name,
                 row.listings_url,
                 description=row.description,
                 company=row.company,
@@ -193,9 +254,9 @@ def _add(row: ImportRow, title_pattern: str | None) -> ImportedRow:
         problem = refusal_of(exc)
         if problem is None:
             raise
-        return _refused(row.name, row.listings_url, problem)
+        return _refused(name, row.listings_url, problem)
     return ImportedRow(
-        name=row.name,
+        name=name,
         listings_url=row.listings_url,
         outcome="created",
         source=created.name,
@@ -214,7 +275,7 @@ def _refused(name: str, listings_url: str | None, problem: Problem) -> ImportedR
 
 
 def import_sources(
-    rows: Sequence[ImportRow | Unresolved],
+    rows: Sequence[ImportRow | NamedRow | Unresolved],
     *,
     bundle: str | None,
     title_pattern: str | None,
@@ -224,17 +285,19 @@ def import_sources(
     and each duplicate's keeper in `bundle` when one is named. Rows without
     a title pattern of their own take `title_pattern`. With `apply` false
     nothing is kept, and the outcome is what applying would be."""
-    boards = [row for row in rows if isinstance(row, ImportRow)]
+    named = [row if isinstance(row, Unresolved | NamedRow) else NamedRow(row) for row in rows]
+    boards = [row.row for row in named if isinstance(row, NamedRow)]
     results: list[ImportedRow] = []
     addition: selection.GroupAddition | None = None
     with catalog.batch(apply):
         readers = _readers(boards)
-        for row in rows:
-            if isinstance(row, Unresolved):
+        for entry in named:
+            if isinstance(entry, Unresolved):
                 results.append(
-                    _refused(row.name, None, Problem(code=UNRESOLVED, message=row.reason))
+                    _refused(entry.name, None, Problem(code=UNRESOLVED, message=entry.reason))
                 )
                 continue
+            row = entry.row
             reader = readers.get(_board(row.listings_url))
             if reader is not None:
                 results.append(
@@ -247,7 +310,7 @@ def import_sources(
                     )
                 )
                 continue
-            result = _add(row, title_pattern)
+            result = _add(row, entry.names, title_pattern)
             if result.source is not None:
                 readers[_board(row.listings_url)] = _Reader(result.source, True)
             results.append(result)
