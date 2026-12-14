@@ -1356,6 +1356,33 @@ reader of the same postings under other URLs duplicates them, so a Phenom
 source is for an employer whose own system is not public (Franklin
 Templeton's Workday board answers 0) or not supported.
 
+**A Radancy career site is read through its results module's call.**
+Radancy (TalentBrew) runs on employers' own hosts, and the listings URL is
+the call the search page's results module makes,
+`https://<host>[/<language>]/search-jobs/results` (kind `radancy`), whose path
+is the mark. It answers JSON whose `results` is the list's HTML; without
+`SearchResultsModuleName` it answers no list at all. The count is the
+section's `data-total-job-results`: `data-total-results` adds the site's
+content pages (Arm stated 513, of which 393 postings), so a pull held to it
+would be partial forever. One page asked for 10,000 rows held all 6,428 of UnitedHealth Group's;
+`read_radancy` asks 1,000 and reads to the `data-total-pages` the first page
+states, and a pull short of the count is `PartialPull`. On 2026-12-13 the
+search and each site's `/sitemap.xml` agreed posting for posting on
+UnitedHealth Group (6,428), Charter (`jobs.spectrum.com`, 1,288), Intuit
+(628), Arm (393), Coca-Cola Europacific Partners (316), Moody's (338) and
+Jack Henry (84), and two walks of UnitedHealth Group by 1,000 read the same
+6,428. robots.txt disallows `/search-jobs/` and allows the postings, so the
+search runs once per pull, a page per thousand postings, and nothing reads it
+per posting; the sitemap names each posting only by its URL's slugs, so it is
+the check, not the listing. Rows name no employer and carry no text, and a
+template's date is in the site's locale, so none is read. The posting page
+(`/[<language>/]job/<city>/<slug>/<organization>/<id>`) is server rendered
+with JobPosting JSON-LD, which the static tier reads; a made-up id answers
+404. Moody's and Jack Henry front boards that are already sources (their
+SuccessFactors Career Portal and Avature), so a Radancy source there would
+read the same postings under second URLs. Vivmark's site answers every plain
+request with a Cloudflare challenge and is not a source.
+
 **A board that publishes every posting in one document is read from that
 document, never from its search.** Google's careers feed
 (`https://www.google.com/about/careers/applications/jobs/feed.xml`, kind
