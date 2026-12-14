@@ -28,6 +28,7 @@ from core.fetching.ats.icims import ICims
 from core.fetching.ats.lever import Lever
 from core.fetching.ats.oracle import Oracle
 from core.fetching.ats.phenom import PHENOM, Phenom
+from core.fetching.ats.recruiterflow import Recruiterflow
 from core.fetching.ats.rippling import Rippling
 from core.fetching.ats.smartrecruiters import SmartRecruiters
 from core.fetching.ats.ukg import Ukg
@@ -56,6 +57,7 @@ RESOLVERS: list[AtsResolver] = [
     Ukg(),
     BrassRing(),
     Csod(),
+    Recruiterflow(),
     # Two that match by host alone, where the host proves the site: an
     # Eightfold posting on eightfold.ai, and Google's careers site.
     EIGHTFOLD,

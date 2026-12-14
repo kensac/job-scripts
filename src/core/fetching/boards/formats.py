@@ -199,6 +199,12 @@ from core.fetching.boards.recruitee import (
     read_recruitee,
     recruitee_board_of,
 )
+from core.fetching.boards.recruiterflow import (
+    RECRUITERFLOW_HOST,
+    RECRUITERFLOW_JOBS,
+    read_recruiterflow,
+    recruiterflow_board_of,
+)
 from core.fetching.boards.rippling import (
     RIPPLING_BOARD,
     RIPPLING_HOST,
@@ -716,6 +722,14 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=pageup_board_of,
+    ),
+    BoardFormat(
+        "recruiterflow",
+        lambda a: a.host == RECRUITERFLOW_HOST and bool(RECRUITERFLOW_JOBS.fullmatch(a.path)),
+        read_recruiterflow,
+        needs_company=True,
+        authoritative=True,
+        board_of=recruiterflow_board_of,
     ),
     BoardFormat(
         "hibob",

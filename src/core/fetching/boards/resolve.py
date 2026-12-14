@@ -173,6 +173,7 @@ _PLATFORM_DOMAINS = (
     "bamboohr.com",
     "breezy.hr",
     "teamtailor.com",
+    "recruiterflow.com",
     "careers.hibob.com",
     "keka.com",
     "careers-page.com",
