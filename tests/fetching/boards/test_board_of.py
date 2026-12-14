@@ -349,6 +349,18 @@ CASES = [
         "torq-interface",
     ),
     (
+        "https://recruiterflow.com/nile/jobs-page-widget",
+        "recruiterflow",
+        "https://recruiterflow.com/nile/jobs",
+        "nile",
+    ),
+    (
+        "https://recruiterflow.com/ekkiden/jobs/7139",
+        "recruiterflow",
+        "https://recruiterflow.com/ekkiden/jobs",
+        "ekkiden",
+    ),
+    (
         "https://soundboks.recruitee.com/",
         "recruitee",
         "https://soundboks.recruitee.com/api/offers/",
@@ -540,6 +552,8 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://jupiter.keka.com/#/login",
         "https://www.careers-page.com/",
         "https://app.manatal.com/login",
+        "https://recruiterflow.com/glossary/ats",
+        "https://recruiterflow.com/api/careers/social/image?company=nile",
         "https://app.jazz.co",
         "https://info.jazzhr.com/job-seekers.html",
         "https://workforcenow.adp.com/mascsr/default/mdf/recwebcomponents/recruitment/main-config/recruitment.js",

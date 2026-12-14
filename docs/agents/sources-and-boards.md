@@ -300,6 +300,7 @@ the employer) and is authoritative (2026-11-28):
 | `hibob` | `https://<tenant>.careers.hibob.com/api/job-ad` | a `companyIdentifier` header naming the tenant | one unpaged reply, matching the page's "Total" | listing |
 | `keka` | `https://<tenant>.keka.com/careers/` | the portal id the careers page names | one unpaged reply | listing |
 | `manatal` | `https://core.api.manatal.com/open/v3/career-page/<slug>/jobs/` | nothing | `count`, paged by `next` | listing |
+| `recruiterflow` | `https://recruiterflow.com/<slug>/jobs` | nothing; the page embeds its jobs | one unpaged list, matching the page's links | the posting page's JSON-LD |
 
 APS's career portal is CareerPlug's under another domain, and every
 HRMDirect host redirects to the ClearCompany career site of the same name,
@@ -309,6 +310,14 @@ a Cloudflare Turnstile token of every call and answered 403 "Captcha
 verification failed" without one. Factorial's career site is server rendered
 with no feed (every feed path answered 404, 2026-11-28). A Dover board is named by its client id
 or its slug, whichever the page carried; the slug form costs one lookup.
+A Recruiterflow careers page embeds every open job as `window.jobsList`,
+the same jobs grouped by department, by group and by location. A job's
+`details` is its name under the other grouping (its location in the
+department grouping, its department in the location grouping), so its places
+are the location groups that hold it. The list has no text. The posting page
+is a script shell the static fetch rejects, but its JobPosting JSON-LD holds
+the whole posting, which the `recruiterflow` resolver reads; a job the board
+no longer has answers 404 (2026-12-14).
 A HiBob careers site is a script shell whose page asks its own
 `/api/job-ad` with the tenant (the host's first label) in a
 `companyIdentifier` header; without it the call answers 401. A HiBob

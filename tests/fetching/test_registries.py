@@ -55,6 +55,7 @@ FORMATS = (
     ("breezy", "read_breezy", {"needs_company", "authoritative"}),
     ("teamtailor", "read_teamtailor", {"needs_company", "authoritative"}),
     ("pageup", "read_pageup", {"needs_company", "authoritative"}),
+    ("recruiterflow", "read_recruiterflow", {"needs_company", "authoritative"}),
     ("hibob", "read_hibob", {"needs_company", "authoritative"}),
     ("manatal", "read_manatal", {"needs_company", "authoritative"}),
     ("recruitee", "read_recruitee", {"needs_company", "authoritative"}),
@@ -107,6 +108,7 @@ RESOLVER_ORDER = (
     ("Ukg", "ukg"),
     ("BrassRing", "brassring"),
     ("Csod", "csod"),
+    ("Recruiterflow", "recruiterflow"),
     ("Eightfold", "eightfold"),
     ("GoogleCareers", "google"),
 )
