@@ -1517,6 +1517,30 @@ skipped. A row carries only the opening of the text; the posting page
 JSON-LD, so the static tier reads it, and a closed posting redirects to
 `/Recruiting/Jobs/JobNotFound`.
 
+**A SelectMinds board is its search page, walked through the search that
+page creates.** SelectMinds (Oracle Taleo Social Sourcing) serves each tenant
+on `<tenant>.referrals.selectminds.com`, and the listings URL is
+`https://<tenant>.referrals.selectminds.com/jobs/search` (kind
+`selectminds`). Every visit to it redirects to a new search of its own,
+`/jobs/search/<id>`, a server-rendered page of ten rows whose results area
+names the id (`data-jsid`), the count (`.total_results`) and the page count
+(`#jPaginateNumPages`, written `15.0`). `read_selectminds` reads the id its
+own first page names and walks `/jobs/search/<id>/page<N>` to the stated page
+count, as the page's pager does; the pages need no cookie. A pull holding
+fewer distinct postings than the count raises `PartialPull`, and a page
+without the results area fails the pull rather than reading as an empty
+board. An empty search states 0 results and `0.0` pages. Measured 2026-12-13,
+two walks, matched on `.total_results`: Targa Resources 142 in 15 pages. Its
+`/sitemap-seo` lists landing pages and no postings, so the count is the only
+check. A row carries the title, the posting link and its first place, with
+"and 5 additional locations" where it has more; the suffix is dropped and the
+other places are on the posting page only. Its summary is cut short and it has
+no date, so neither is read. The posting, `/jobs/<slug>-<id>`, is server
+rendered without JSON-LD (`div.job_description`, every place, the post date
+and requisition number), and the static tier reads it whole: 6,042
+characters for a Targa posting, its description to the last qualification.
+So the format has no resolver. A made-up id answers 404.
+
 **A board whose sort ties is read in the order of its key.** A BrassRing site
 (IBM Kenexa, on `sjobs.brassring.com` or an employer host such as
 `jobs.ubs.com`) is listed by its own search page,
