@@ -8,7 +8,10 @@ table alone, or a followed bundle would not reach them.
 
 from __future__ import annotations
 
+import pytest
+
 from api import db
+from api.problem import refusal_of
 from api.sources import selection
 from tests.factories.sources import make_source
 from tests.factories.users import make_user
@@ -104,3 +107,120 @@ def test_adding_to_a_bundle_creates_it_once_and_appends_only_new_members():
     assert (again.created, again.added) == (False, ["c"])
     row = db.query_one("SELECT members, description FROM source_groups WHERE name = 'fresh'")
     assert row == {"members": ["b", "a", "c"], "description": "made here"}
+
+
+def test_joining_and_leaving_a_bundle_say_whether_they_changed_the_follow():
+    uid = make_user()
+    for name in ("a", "b"):
+        make_source(name)
+    selection.save_group("g", ["a", "b"], "", None)
+
+    assert selection.join_group(uid, "g", only=False) is True
+    assert selection.join_group(uid, "g", only=False) is False
+    # Leaving keeps what the bundle reached as picks, so nothing is lost now
+    # and a member added later does not arrive.
+    assert selection.leave_group(uid, "g") is True
+    assert selection.followed(uid) == set()
+    assert _held(uid) == _picks(uid) == ["a", "b"]
+    make_source("c")
+    selection.save_group("g", ["a", "b", "c"], None, None)
+    assert _held(uid) == ["a", "b"]
+    assert selection.leave_group(uid, "g") is False
+
+
+def _refusal(excinfo) -> tuple[str, str]:
+    problem = refusal_of(excinfo.value)
+    assert problem is not None
+    return problem.code, problem.message
+
+
+def test_the_checks_refuse_what_the_page_refuses():
+    uid = make_user()
+    make_source("on")
+    make_source("off", active=False)
+    selection.save_group("open", ["on"], "", None)
+    selection.save_group("hidden", ["on"], "", False)
+
+    with pytest.raises(Exception) as unknown:
+        selection.check_groups(["open", "nope"], ["gone"])
+    assert _refusal(unknown) == ("NOT_FOUND", "unknown bundles: ['gone', 'nope']")
+    with pytest.raises(Exception) as hidden:
+        selection.check_groups(["hidden"], [])
+    assert _refusal(hidden) == ("NOT_FOUND", "switched off, cannot follow: ['hidden']")
+    # Leaving a switched-off bundle is allowed: a follower may still hold it.
+    selection.check_groups(["open"], ["hidden"])
+
+    with pytest.raises(Exception) as missing:
+        selection.check_sources(uid, ["on", "ghost"], ["on"])
+    assert _refusal(missing) == ("UNKNOWN_SOURCE", "unknown sources: ['ghost']")
+    with pytest.raises(Exception) as off:
+        selection.check_sources(uid, ["off"], ["off"])
+    assert _refusal(off) == ("SOURCE_INACTIVE", "switched off, cannot subscribe: ['off']")
+    # Dropping a switched-off board, or keeping one already held, is allowed.
+    selection.check_sources(uid, ["off"], [])
+    selection.replace(uid, ["off"])
+    selection.check_sources(uid, ["off"], ["off"])
+
+
+def _edit_fixture() -> int:
+    """A person who follows `old` (a, b) and picked `solo`, with `new`
+    (b, c) on offer."""
+    uid = make_user()
+    for name in ("a", "b", "c", "solo", "spare"):
+        make_source(name)
+    selection.save_group("old", ["a", "b"], "", None)
+    selection.save_group("new", ["b", "c"], "", None)
+    selection.join_group(uid, "old", only=False)
+    selection.change(uid, ["solo"], [])
+    return uid
+
+
+def test_an_edit_previews_what_it_would_do_then_does_it():
+    uid = _edit_fixture()
+    request = {"follow": ["new"], "unfollow": ["old"], "add": ["spare"], "remove": ["a"]}
+
+    preview = selection.edit(uid, **request, apply=False)
+
+    # Leaving `old` keeps a and b as picks; dropping a loses it; following
+    # `new` brings c; spare is picked.
+    expected = selection.Edit(
+        followed=["new"], unfollowed=["old"], gained=["c", "spare"], lost=["a"]
+    )
+    assert preview == expected
+    assert selection.followed(uid) == {"old"}
+    assert _held(uid) == ["a", "b", "solo"]
+
+    assert selection.edit(uid, **request, apply=True) == expected
+    assert selection.followed(uid) == {"new"}
+    assert _held(uid) == ["b", "c", "solo", "spare"]
+    # Run again, it changes nothing and says so.
+    assert selection.edit(uid, **request, apply=True) == selection.Edit([], [], [], [])
+
+
+def test_an_edit_that_drops_a_board_of_a_followed_bundle_leaves_it():
+    uid = _edit_fixture()
+
+    change = selection.edit(uid, remove=["a"], apply=True)
+
+    assert change == selection.Edit(followed=[], unfollowed=["old"], gained=[], lost=["a"])
+    assert _picks(uid) == ["b", "solo"]
+
+
+@pytest.mark.parametrize(
+    ("request_", "code"),
+    [
+        ({"follow": ["missing"]}, "NOT_FOUND"),
+        ({"unfollow": ["missing"]}, "NOT_FOUND"),
+        ({"follow": ["new"], "add": ["ghost"]}, "UNKNOWN_SOURCE"),
+        ({"follow": ["new"], "unfollow": ["new"]}, "CONFLICTING_BUNDLES"),
+    ],
+)
+def test_a_refused_edit_writes_nothing(request_, code):
+    uid = _edit_fixture()
+    before = (_held(uid), _picks(uid), selection.followed(uid))
+
+    with pytest.raises(Exception) as refused:
+        selection.edit(uid, **request_, apply=True)
+
+    assert _refusal(refused)[0] == code
+    assert (_held(uid), _picks(uid), selection.followed(uid)) == before

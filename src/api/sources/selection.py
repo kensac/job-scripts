@@ -11,6 +11,10 @@ write of any of them anywhere else, and on a read of `user_sources` too.
 A person's sources are the view `user_source_set`: their picks plus every
 active member of every bundle they follow, so a member added to a bundle
 later reaches its followers (2026-10-10). Readers read the view.
+
+The Sources page and `python -m api.source_follow` change a person's
+selection through the same functions and the same checks here, so a change
+is refused, and does, exactly the same from either.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from api import db
+from api.problem import refuse
 
 
 def held(user_id: int) -> list[str]:
@@ -110,12 +115,14 @@ def replace(user_id: int, names: Iterable[str]) -> None:
         )
 
 
-def join_group(user_id: int, group: str, *, only: bool) -> None:
+def join_group(user_id: int, group: str, *, only: bool) -> bool:
     """Follow a bundle. `only` first drops every board on offer the person
     holds and every bundle they follow; a held board that is switched off is
-    not on offer, so it is kept, the same as a save from the page keeps it."""
+    not on offer, so it is kept, the same as a save from the page keeps it.
+    Returns whether the person did not follow it before."""
     with db.transaction():
         _lock(user_id)
+        joined = group not in followed(user_id)
         if only:
             db.execute("DELETE FROM user_source_groups WHERE user_id = %s", (user_id,))
             db.execute(
@@ -128,6 +135,109 @@ def join_group(user_id: int, group: str, *, only: bool) -> None:
             "ON CONFLICT DO NOTHING",
             (user_id, group),
         )
+    return joined
+
+
+def leave_group(user_id: int, group: str) -> bool:
+    """Stop following a bundle, keeping what it reached as picks, as dropping
+    one of its boards on the page keeps the rest: the person stops receiving
+    members added later and loses no board they hold now. (The page's "Off"
+    for a bundle is a different write, a drop of every member.) Returns
+    whether they followed it."""
+    with db.transaction():
+        _lock(user_id)
+        left = group in followed(user_id)
+        _unfollow(user_id, "%(group)s", {"group": group})
+    return left
+
+
+def check_sources(user_id: int, names: Iterable[str], adding: Iterable[str]) -> None:
+    """Refuse a name no source has, and refuse a NEW subscription to a board
+    that is switched off. A board a person already holds stays theirs after
+    it is switched off: on 2026-09-05 eight feeds went inactive under a
+    subscriber, and every save of that page was refused whole for naming
+    them, so nothing could be saved until the switch was undone."""
+    named = set(names)
+    rows = db.query("SELECT name, active FROM sources WHERE name = ANY(%s)", (sorted(named),))
+    known = {r["name"]: r["active"] for r in rows}
+    unknown = sorted(named - set(known))
+    if unknown:
+        raise refuse(400, "UNKNOWN_SOURCE", f"unknown sources: {unknown}")
+    holding = set(held(user_id))
+    off = sorted(n for n in set(adding) if not known[n] and n not in holding)
+    if off:
+        raise refuse(400, "SOURCE_INACTIVE", f"switched off, cannot subscribe: {off}")
+
+
+def check_groups(follow: Iterable[str], leave: Iterable[str]) -> None:
+    """Refuse a bundle that does not exist, and following one that is
+    switched off: the page offers only active bundles, so nobody can join a
+    switched-off one there. Leaving needs only that the bundle exists, since
+    a person keeps following a bundle switched off after they joined it."""
+    following, leaving = set(follow), set(leave)
+    rows = db.query(
+        "SELECT name, active FROM source_groups WHERE name = ANY(%s)",
+        (sorted(following | leaving),),
+    )
+    known = {r["name"]: r["active"] for r in rows}
+    unknown = sorted((following | leaving) - set(known))
+    if unknown:
+        raise refuse(404, "NOT_FOUND", f"unknown bundles: {unknown}")
+    off = sorted(n for n in following if not known[n])
+    if off:
+        raise refuse(404, "NOT_FOUND", f"switched off, cannot follow: {off}")
+
+
+@dataclass(frozen=True)
+class Edit:
+    """What an edit changed: the bundles newly followed and left, and the
+    sources the person's whole set gained and lost, each sorted."""
+
+    followed: list[str]
+    unfollowed: list[str]
+    gained: list[str]
+    lost: list[str]
+
+
+def edit(
+    user_id: int,
+    *,
+    follow: Iterable[str] = (),
+    unfollow: Iterable[str] = (),
+    add: Iterable[str] = (),
+    remove: Iterable[str] = (),
+    apply: bool,
+) -> Edit:
+    """Leave `unfollow`, follow `follow`, then pick `add` and drop `remove`
+    one by one, in one transaction that runs the page's checks before any
+    write, so a refused edit writes nothing. Each step is the page's own: a bundle left keeps
+    what it reached as picks, and dropping a board of a followed bundle
+    leaves that bundle. A bundle named both to follow and to leave is
+    refused; a source named both to add and to remove ends up held, as on
+    the page. With `apply` false the edit runs in a transaction that is
+    rolled back, and the outcome is what applying would do."""
+    following, leaving = set(follow), set(unfollow)
+    both = sorted(following & leaving)
+    if both:
+        raise refuse(400, "CONFLICTING_BUNDLES", f"both followed and unfollowed: {both}")
+    adding, removing = set(add), set(remove)
+    with db.transaction() if apply else db.rehearsal():
+        _lock(user_id)
+        check_groups(following, leaving)
+        check_sources(user_id, adding | removing, adding)
+        held_before, followed_before = set(held(user_id)), followed(user_id)
+        for group in sorted(leaving):
+            leave_group(user_id, group)
+        for group in sorted(following):
+            join_group(user_id, group, only=False)
+        change(user_id, adding, removing)
+        held_after, followed_after = set(held(user_id)), followed(user_id)
+    return Edit(
+        followed=sorted(followed_after - followed_before),
+        unfollowed=sorted(followed_before - followed_after),
+        gained=sorted(held_after - held_before),
+        lost=sorted(held_before - held_after),
+    )
 
 
 # ---- managed boards ----

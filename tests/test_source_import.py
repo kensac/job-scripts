@@ -1,17 +1,26 @@
 """The bulk source import (api.sources.bulk_import and POST
 /admin/sources/import): each row goes through the single create's checks,
 a board already read is a duplicate of its keeper, a preview keeps nothing
-and reports what applying does, and a named bundle gets every created source
-and keeper."""
+and reports what applying does, a named bundle gets every created source
+and keeper, and named followers follow it (also from python -m
+api.source_import --follower)."""
 
 from __future__ import annotations
 
-from api import db
-from api.sources import bulk_import
+import json
+import sys
+
+import pytest
+
+from api import db, source_import
+from api.problem import refusal_of
+from api.sources import bulk_import, selection
 from api.sources.bulk_import import ImportRow, Unresolved
 from tests.client_support import admin_headers as admin_headers
 from tests.client_support import client as client
 from tests.client_support import user_headers as user_headers
+from tests.factories.sources import make_source
+from tests.factories.users import make_user
 
 GH = "https://boards-api.greenhouse.io/v1/boards/{}/jobs"
 LEVER = "https://api.lever.co/v0/postings/{}?mode=json"
@@ -380,3 +389,101 @@ def test_the_same_board_under_a_name_it_holds_is_still_a_duplicate():
 
     assert _outcomes(applied) == [("duplicate", "icims_daifuku", None)]
     assert _sources() == before
+
+
+def test_followers_follow_the_bundle_in_the_same_transaction():
+    follower, already = make_user(), make_user()
+    make_source("held_elsewhere")
+    selection.save_group("Imported", ["held_elsewhere"], "", None)
+    selection.join_group(already, "Imported", only=False)
+    rows = [ImportRow(name="gh_new", listings_url=GH.format("new"), company="New")]
+
+    preview = bulk_import.import_sources(
+        rows, bundle="Imported", title_pattern=None, apply=False, followers=[follower, already]
+    )
+
+    assert preview.bundle is not None
+    assert preview.bundle.followed_by == [follower]
+    assert selection.followed(follower) == set()
+    assert "gh_new" not in _sources()
+
+    applied = bulk_import.import_sources(
+        rows, bundle="Imported", title_pattern=None, apply=True, followers=[follower, already]
+    )
+
+    assert applied.bundle is not None
+    assert applied.bundle.followed_by == [follower]
+    assert selection.followed(follower) == {"Imported"}
+    assert selection.held(follower) == ["gh_new", "held_elsewhere"]
+
+
+def test_following_a_switched_off_bundle_refuses_the_whole_import():
+    follower = make_user()
+    selection.save_group("Hidden", [], "", False)
+
+    with pytest.raises(Exception) as refused:
+        bulk_import.import_sources(
+            [ImportRow(name="gh_new", listings_url=GH.format("new"))],
+            bundle="Hidden",
+            title_pattern=None,
+            apply=True,
+            followers=[follower],
+        )
+
+    problem = refusal_of(refused.value)
+    assert problem is not None and problem.code == "NOT_FOUND"
+    assert "gh_new" not in _sources()
+    assert _members("Hidden") == []
+    assert selection.followed(follower) == set()
+
+
+def _run_cli(monkeypatch, tmp_path, *flags: str) -> int:
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps(_report()))
+    monkeypatch.setattr(sys, "argv", ["source_import", "--report", str(path), *flags])
+    # The command closes the pool it ran on; the suite still needs it.
+    monkeypatch.setattr(db.pool, "close", lambda: None)
+    return source_import.main()
+
+
+def test_the_command_makes_followers_follow_the_bundle(monkeypatch, tmp_path, capsys):
+    follower = make_user(email="reader@example.test")
+    flags = ("--bundle", "VC a16z", "--follower", "Reader@example.test")
+
+    assert _run_cli(monkeypatch, tmp_path, *flags, "--dry-run") == 0
+
+    summary = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert summary["applied"] is False
+    assert summary["bundle"]["followed_by"] == [follower]
+    assert selection.followed(follower) == set()
+    assert _sources() == {}
+
+    assert _run_cli(monkeypatch, tmp_path, *flags) == 0
+
+    summary = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert summary["bundle"]["followed_by"] == [follower]
+    assert selection.followed(follower) == {"VC a16z"}
+    assert selection.held(follower) == ["greenhouse_acme_robotics", "lever_nameless_co"]
+    recompute = db.query_one(
+        "SELECT count(*) AS n FROM tasks WHERE kind = 'recompute_board' "
+        "AND (payload->>'user_id')::bigint = %s",
+        (follower,),
+    )
+    assert recompute == {"n": 1}
+
+
+def test_the_command_refuses_an_unknown_follower_before_importing(monkeypatch, tmp_path, capsys):
+    flags = ("--bundle", "VC a16z", "--follower", "nobody@example.test")
+
+    assert _run_cli(monkeypatch, tmp_path, *flags) == 1
+
+    assert "no account has the id or email 'nobody@example.test'" in capsys.readouterr().err
+    assert _sources() == {}
+    assert _members("VC a16z") is None
+
+
+def test_the_command_refuses_followers_without_a_bundle(monkeypatch, tmp_path):
+    with pytest.raises(SystemExit) as usage:
+        _run_cli(monkeypatch, tmp_path, "--follower", "1")
+    assert usage.value.code == 2
+    assert _sources() == {}

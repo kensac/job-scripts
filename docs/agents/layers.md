@@ -56,7 +56,7 @@ Highest first. A layer may import any layer below it and nothing above it.
    `api.worker` with `api.worker_lifecycle` (the task runner), and the
    command-line entry points (`api.export_schema`, `api.healthcheck`,
    `api.payload_moves`, `api.migrate_listings`, `api.source_import`,
-   `api.source_update`, `api.devseed`). Their module
+   `api.source_update`, `api.source_follow`, `api.devseed`). Their module
    paths are part of the deployment contract, so they stay where they are.
 2. **Interfaces.** `api.routers` (HTTP) and `tasks` (work the worker runs).
    They are siblings: a handler never imports a route and a route never

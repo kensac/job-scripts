@@ -81,7 +81,10 @@ rows happen. A hand `UPDATE` skips them. A setting goes through `api.config.set_
 through `task_admission.enqueue` with a `manual-` cycle, as `trigger_ingest`
 does, so the scheduled cycle's dedupe is untouched. No task can be pinned to
 one worker; which kinds a host runs is its environment
-([config-registry.md](config-registry.md)).
+([config-registry.md](config-registry.md)). A person's bundles and picks
+change through `python -m api.source_follow`, a catalog change through
+`api.source_import` or `api.source_update`; run each with `--dry-run`
+first ([sources-and-boards.md](sources-and-boards.md)).
 
 ## A long read blocks schema changes
 

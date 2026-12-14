@@ -8801,6 +8801,8 @@ export interface components {
             created: boolean;
             /** Added */
             added: string[];
+            /** Followed By */
+            followed_by: number[];
         };
         /** ImportCounts */
         ImportCounts: {

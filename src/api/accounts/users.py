@@ -49,6 +49,11 @@ class UnknownUser(LookupError):
     pass
 
 
+class AmbiguousEmail(LookupError):
+    """More than one account holds the email. `users.email` is not unique,
+    so an email names a person only when exactly one account has it."""
+
+
 class LastAdmin(Exception):
     """The change would leave the instance with no administrator."""
 
@@ -83,6 +88,31 @@ class Proxied:
 
 def instance_is_empty() -> bool:
     return db.query_one("SELECT NOT EXISTS (SELECT 1 FROM users) AS empty") == {"empty": True}
+
+
+def find(person: str) -> int:
+    """The id of the account `person` names, for a command run from a shell:
+    a numeric id, or an email without regard to case. Raises UnknownUser
+    when no account matches and AmbiguousEmail when several hold the email.
+    An account whose deletion has begun is not found, since nothing more
+    should be written for it."""
+    person = person.strip()
+    if person.isdecimal():
+        rows = db.query(
+            "SELECT id FROM users WHERE id = %s AND deleting_at IS NULL", (int(person),)
+        )
+    else:
+        rows = db.query(
+            "SELECT id FROM users WHERE lower(email) = lower(%s) AND deleting_at IS NULL "
+            "ORDER BY id",
+            (person,),
+        )
+    if not rows:
+        raise UnknownUser(f"no account has the id or email {person!r}")
+    if len(rows) > 1:
+        ids = [r["id"] for r in rows]
+        raise AmbiguousEmail(f"{len(ids)} accounts have the email {person!r} (ids {ids})")
+    return rows[0]["id"]
 
 
 def create(

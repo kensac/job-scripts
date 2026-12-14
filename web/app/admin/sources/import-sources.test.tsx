@@ -23,7 +23,12 @@ const report = [
 const outcome = (applied: boolean) => ({
   applied,
   counts: { create: 1, duplicate: 1, refused: { UNRESOLVED: 1 } },
-  bundle: { name: 'VC', created: true, added: ['greenhouse_acme_robotics'] },
+  bundle: {
+    name: 'VC',
+    created: true,
+    added: ['greenhouse_acme_robotics'],
+    followed_by: [],
+  },
   rows: [
     {
       name: 'greenhouse_acme_robotics',
