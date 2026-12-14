@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "6c7565c4f03b2f89563b6088506804951cfc5ae0",
-      "branch": "merge-queue/batch-436",
-      "commits": {
-        "2538": "18e0929989310cfb5cee7de98e30889ec0bbf857"
-      },
-      "created_at": "2026-12-14T07:15:23+00:00",
-      "head": "18e0929989310cfb5cee7de98e30889ec0bbf857",
-      "id": 436,
-      "prs": [
-        2538
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "48dffe807a1a4955",
-  "dashboard_times_digest": "3ac7beebb5e1f01a",
-  "dashboard_written_at": "2026-12-14T07:15:23+00:00",
-  "entries": {
-    "2538": {
-      "batch_limit": null,
-      "comment_id": 7690736689,
-      "enqueued_at": "2026-12-14T07:15:23+00:00",
-      "head": "4cbb7185d297a123955cac39eab45baa936f1855",
-      "own_checks_superseded": true,
-      "pr": 2538,
-      "priority": 0,
-      "status_digest": "942c1fee34a4f777"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "5397f56930ea4fb2",
+  "dashboard_times_digest": "f7b90ace54aeb144",
+  "dashboard_written_at": "2026-12-14T07:17:23+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2098,13 +2072,20 @@
       "queued_at": "2026-12-14T06:55:36+00:00",
       "tested_since": "2026-12-14T06:55:36+00:00",
       "title": "Read Kula careers pages from the React payload they carry"
+    },
+    {
+      "at": "2026-12-14T07:17:23+00:00",
+      "author": "kensac",
+      "batch": 436,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2538,
+      "queued_at": "2026-12-14T07:15:23+00:00",
+      "tested_since": "2026-12-14T07:15:23+00:00",
+      "title": "Change a person's source selection from a shell"
     }
   ],
   "landed": [
-    {
-      "head": "713e5683c93c6b8f30b09ac94fa0978f95a89069",
-      "pr": 2338
-    },
     {
       "head": "992a18ee4c891b0c1a17c3a37f9da30ecfc2288a",
       "pr": 2340
@@ -2500,6 +2481,10 @@
     {
       "head": "17e426a5b227ef0773aa568d3827d05c02b4887e",
       "pr": 2534
+    },
+    {
+      "head": "4cbb7185d297a123955cac39eab45baa936f1855",
+      "pr": 2538
     }
   ],
   "next_batch": 437,
