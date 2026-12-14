@@ -1450,6 +1450,37 @@ JSON-LD, so the static tier reads them. FedEx's rows apply through Workday
 tenants and through Paradox; the career site is the one list holding both.
 Darden's restaurant jobs are applied for in Paradox's chat and have no list.
 
+**A Coveo careers page is read through the search it configures, and the
+format names each such page.** Coveo is a hosted search index an employer's
+careers page asks from the browser. The listings URL is that page
+(`https://careers.slb.com/job-listing`, kind `coveo`), on the employer's own
+host at a path the employer chose, and nothing in the URL says Coveo: only the
+page's body does. A path marker would claim every employer's `/job-listing`,
+so the format matches the pages in `boards.coveo.COVEO_PAGES`, by host and
+path, and a page is added there once it is seen to carry the configuration.
+The pull reads that configuration first, from the hidden inputs the page's
+own search script reads (`organizationId`, `accessToken`, the public search
+key, `searchHub` and `searchsource`), and a page missing any of them fails
+the pull rather than reading as an empty board. The search is
+`POST https://<organization>.org.coveo.com/rest/search/v2?organizationId=<organization>`
+with the key as a bearer token, the hub, and the page's own
+`@source=="<source>"` query; without the source the organization's index
+answered 313,577 results. The first reply states `totalCount`, pages of up to
+1,000 advance by the results returned, and a pull holding fewer distinct
+postings than the count is `PartialPull`. Measured 2026-12-13: SLB stated 982
+and every walk read 982 distinct postings in one request. A result's title
+and `clickUri` (the posting page) are Coveo's own; its place, date and text
+are fields each organization names. SLB's are `city` and `country`,
+`jobposteddate` in milliseconds and `description`, the whole body as HTML
+wrapped in CDATA. The server-rendered posting page shows that body between
+its title block and its footer (6 of 6 sampled), so it is stored with the
+title and place, and ingest does not fetch the page. The page's JobPosting
+JSON-LD is not valid JSON (an unescaped quote); no tier reads it. 90 of SLB's
+982 results are early-careers program pages, one per country
+(`jobdescription.aspx?id=<program>&location='<country>|Multi-Location'`),
+with no body and no date. They store no text, and their pages show only the
+title and place.
+
 **A board that publishes every posting in one document is read from that
 document, never from its search.** Google's careers feed
 (`https://www.google.com/about/careers/applications/jobs/feed.xml`, kind

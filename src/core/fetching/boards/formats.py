@@ -16,6 +16,8 @@ platform host they own; a few run on employers' own domains and are
 recognised by a path alone on any host (Avature, Jibe, SuccessFactors,
 Eightfold, BrassRing, Teamtailor, Radancy, Paradox, Phenom, Markdown), so a
 host-specific format that could share such a path must stay ahead of it.
+Coveo also runs on employers' domains, where nothing in the URL marks it, so
+its format names each careers page (`boards.coveo.COVEO_PAGES`).
 """
 
 from __future__ import annotations
@@ -71,6 +73,7 @@ from core.fetching.boards.clearcompany import (
 from core.fetching.boards.cognizant import COGNIZANT_FEED, COGNIZANT_HOST, read_cognizant
 from core.fetching.boards.comeet import COMEET_BOARD, COMEET_HOST, comeet_board_of, read_comeet
 from core.fetching.boards.common import BOARD_NOT_FOUND, Board, url_segments
+from core.fetching.boards.coveo import is_coveo_page, read_coveo
 from core.fetching.boards.curately import (
     CURATELY_HOST,
     CURATELY_SEARCH,
@@ -823,6 +826,16 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=curately_board_of,
+    ),
+    # Coveo serves from employers' own hosts on paths they chose, and only the
+    # careers page's body says Coveo, so the format names each careers page
+    # known to carry its configuration (boards.coveo.COVEO_PAGES).
+    BoardFormat(
+        "coveo",
+        lambda a: is_coveo_page(a.host, a.path),
+        read_coveo,
+        needs_company=True,
+        authoritative=True,
     ),
     # A YC company's jobs page: its rows name the company.
     BoardFormat(
