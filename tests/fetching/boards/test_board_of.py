@@ -331,6 +331,24 @@ CASES = [
         "jupiter",
     ),
     (
+        "https://syfe.careers-page.com/jobs/08217a5a-0ae8-4ebf-81b4-eb745d51017e",
+        "manatal",
+        "https://core.api.manatal.com/open/v3/career-page/syfe/jobs/",
+        "syfe",
+    ),
+    (
+        "https://careers-page.com/illinois-policy",
+        "manatal",
+        "https://core.api.manatal.com/open/v3/career-page/illinois-policy/jobs/",
+        "illinois-policy",
+    ),
+    (
+        "https://www.careers-page.com/torq-interface/job/4R746467",
+        "manatal",
+        "https://core.api.manatal.com/open/v3/career-page/torq-interface/jobs/",
+        "torq-interface",
+    ),
+    (
         "https://soundboks.recruitee.com/",
         "recruitee",
         "https://soundboks.recruitee.com/api/offers/",
@@ -520,6 +538,8 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://www.keka.com/careers/",
         # A tenant's HR app, not its careers page.
         "https://jupiter.keka.com/#/login",
+        "https://www.careers-page.com/",
+        "https://app.manatal.com/login",
         "https://app.jazz.co",
         "https://info.jazzhr.com/job-seekers.html",
         "https://workforcenow.adp.com/mascsr/default/mdf/recwebcomponents/recruitment/main-config/recruitment.js",

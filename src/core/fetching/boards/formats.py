@@ -148,6 +148,12 @@ from core.fetching.boards.jobvite import JOBVITE_BOARD, JOBVITE_HOST, jobvite_bo
 from core.fetching.boards.join import JOIN_COMPANIES, JOIN_HOST, join_board_of, read_join
 from core.fetching.boards.keka import KEKA_CAREERS, keka_board_of, read_keka
 from core.fetching.boards.lever import LEVER_API, lever_board_of, read_lever
+from core.fetching.boards.manatal import (
+    MANATAL_API_HOST,
+    MANATAL_JOBS,
+    manatal_board_of,
+    read_manatal,
+)
 from core.fetching.boards.markdown import read_markdown
 from core.fetching.boards.oleeo import OLEEO_FEED, oleeo_board_of, oleeo_tenant, read_oleeo
 from core.fetching.boards.oracle import (
@@ -718,6 +724,14 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=hibob_board_of,
+    ),
+    BoardFormat(
+        "manatal",
+        lambda a: a.host == MANATAL_API_HOST and bool(MANATAL_JOBS.fullmatch(a.path)),
+        read_manatal,
+        needs_company=True,
+        authoritative=True,
+        board_of=manatal_board_of,
     ),
     BoardFormat(
         "recruitee",

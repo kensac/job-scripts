@@ -299,6 +299,7 @@ the employer) and is authoritative (2026-11-28):
 | `curately` | `https://careers.curately.ai/<short name>/find-jobs` | the client id behind the short name | `total`, to the search's 1,000 window | listing |
 | `hibob` | `https://<tenant>.careers.hibob.com/api/job-ad` | a `companyIdentifier` header naming the tenant | one unpaged reply, matching the page's "Total" | listing |
 | `keka` | `https://<tenant>.keka.com/careers/` | the portal id the careers page names | one unpaged reply | listing |
+| `manatal` | `https://core.api.manatal.com/open/v3/career-page/<slug>/jobs/` | nothing | `count`, paged by `next` | listing |
 
 APS's career portal is CareerPlug's under another domain, and every
 HRMDirect host redirects to the ClearCompany career site of the same name,
@@ -329,6 +330,15 @@ tenant Keka does not have redirects to `/careers/Content/TenantNotFound.html`,
 which is `BoardNotFound`. A tenant's host outside `/careers` is its HR app,
 not its board. Titles arrive HTML-escaped; a job's places are its
 `jobLocations` by the names the tenant gave them.
+Manatal's open career-page API is the data its career pages are built from,
+both the classic `www.careers-page.com/<slug>` and a tenant's
+`<slug>.careers-page.com`. It answers 100 jobs a page, states `count` on
+every page and links `next`; a slug it does not have answers 404. A job has
+no date, and no link: it is stored at the classic page's
+`www.careers-page.com/<slug>/job/<hash>`, which serves it. The newer
+`<slug>.careers-page.com` page links each job by a UUID the API does not
+carry, and showed another title than the API's `position_name` for 10 of
+Syfe's 44 jobs on 2026-12-14 (the classic page shows the API's).
 
 **A payroll suite's careers site is read through the call its own page
 makes.** Each answers JSON to the careers page's script, which the reader

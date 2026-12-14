@@ -351,6 +351,9 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         # A Keka tenant's careers page, which names its portal id; its jobs are not.
         ("https://scimplify.keka.com/careers/", "keka"),
         ("https://scimplify.keka.com/careers/jobdetails/44945", "sheet_era"),
+        # Manatal's open career-page API; the career page is not.
+        ("https://core.api.manatal.com/open/v3/career-page/syfe/jobs/", "manatal"),
+        ("https://syfe.careers-page.com/", "sheet_era"),
         # Workday's shared host is reduced to the tenant's host, never read.
         ("https://wd1.myworkdaysite.com/en-US/recruiting/clorox/Clorox", "sheet_era"),
         ("https://www.ycombinator.com/companies/porter/jobs", "ycombinator"),
@@ -411,6 +414,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "keka",
         "pageup",
         "hibob",
+        "manatal",
         "pinpoint",
         "selectminds",
         "recruitee",
@@ -492,6 +496,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "keka",
         "pageup",
         "hibob",
+        "manatal",
         "pinpoint",
         "selectminds",
         "recruitee",
@@ -563,6 +568,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "keka",
         "pageup",
         "hibob",
+        "manatal",
         "pinpoint",
         "selectminds",
         "recruitee",
@@ -636,6 +642,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "keka",
         "pageup",
         "hibob",
+        "manatal",
         "pinpoint",
         "selectminds",
         "recruitee",
