@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "5b92d33ca4746de665a311e6efb6c0c7d9dcff16",
-      "branch": "merge-queue/batch-412",
-      "commits": {
-        "2502": "e7e221bd3bbfe01de006b5933cb7bcaf7e5609e9"
-      },
-      "created_at": "2026-12-14T02:42:12+00:00",
-      "head": "e7e221bd3bbfe01de006b5933cb7bcaf7e5609e9",
-      "id": 412,
-      "prs": [
-        2502
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "6e2e0999a9c633b9",
-  "dashboard_times_digest": "634dac2de5d4be8e",
-  "dashboard_written_at": "2026-12-14T02:42:12+00:00",
-  "entries": {
-    "2502": {
-      "batch_limit": null,
-      "comment_id": 7685806829,
-      "enqueued_at": "2026-12-14T02:42:12+00:00",
-      "head": "71b71c7d2036d84bff36dcf3bd42507686a83dd1",
-      "own_checks_superseded": true,
-      "pr": 2502,
-      "priority": 0,
-      "status_digest": "0414de63b348b729"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "dd0747a81fdf61ee",
+  "dashboard_times_digest": "7130d4db26caae2c",
+  "dashboard_written_at": "2026-12-14T02:44:25+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1812,13 +1786,20 @@
       "queued_at": "2026-12-14T02:24:30+00:00",
       "tested_since": "2026-12-14T02:24:30+00:00",
       "title": "Read ADP Recruiting Management (MyJobs) career sites through their own search"
+    },
+    {
+      "at": "2026-12-14T02:44:25+00:00",
+      "author": "kensac",
+      "batch": 412,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2502,
+      "queued_at": "2026-12-14T02:42:12+00:00",
+      "tested_since": "2026-12-14T02:42:12+00:00",
+      "title": "Read Paradox career sites from their own server-rendered pages"
     }
   ],
   "landed": [
-    {
-      "head": "97dce630c91a5b211d0be69f34856e231ff9bffc",
-      "pr": 2301
-    },
     {
       "head": "f99487f3502187da3a205179cc81ade28f3e1fc4",
       "pr": 2305
@@ -2214,6 +2195,10 @@
     {
       "head": "648d7b38d4c53af515e6b8e66da1679208e2a71b",
       "pr": 2496
+    },
+    {
+      "head": "71b71c7d2036d84bff36dcf3bd42507686a83dd1",
+      "pr": 2502
     }
   ],
   "next_batch": 413,
