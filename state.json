@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "2bfb312f7003c9c229ad51b109d348b53ebabd59",
-      "branch": "merge-queue/batch-430",
-      "commits": {
-        "2526": "3834bfc9753559c7b4923ded593b759da3de6097"
-      },
-      "created_at": "2026-12-14T05:54:42+00:00",
-      "head": "3834bfc9753559c7b4923ded593b759da3de6097",
-      "id": 430,
-      "prs": [
-        2526
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "eacdb88c5d472c89",
-  "dashboard_times_digest": "a5f7663438758102",
-  "dashboard_written_at": "2026-12-14T05:54:42+00:00",
-  "entries": {
-    "2526": {
-      "batch_limit": null,
-      "comment_id": 7689051299,
-      "enqueued_at": "2026-12-14T05:54:42+00:00",
-      "head": "c1bcd113d9c1b21da6a997ce0577aa7068b6cc96",
-      "own_checks_superseded": true,
-      "pr": 2526,
-      "priority": 0,
-      "status_digest": "c09ad6e6c3154756"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "1f83a555208d2617",
+  "dashboard_times_digest": "c6709c2dac1cefda",
+  "dashboard_written_at": "2026-12-14T05:57:24+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2032,13 +2006,20 @@
       "queued_at": "2026-12-14T05:52:36+00:00",
       "reason": "its batch failed and it failed again when tested on its own",
       "title": "Read HiBob careers sites through their job-ad call"
+    },
+    {
+      "at": "2026-12-14T05:57:24+00:00",
+      "author": "kensac",
+      "batch": 430,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2526,
+      "queued_at": "2026-12-14T05:54:42+00:00",
+      "tested_since": "2026-12-14T05:54:42+00:00",
+      "title": "Resolve careers pages on Oracle, Avature, Taleo, Teamtailor and Paradox to their boards"
     }
   ],
   "landed": [
-    {
-      "head": "6f0d7518f3ede1b85ca4133021e338fe50c339bd",
-      "pr": 2326
-    },
     {
       "head": "eb9306ae142b32e0fbe49c61d900e3cfe684b2ea",
       "pr": 2328
@@ -2434,6 +2415,10 @@
     {
       "head": "28d344fa99d1408d0b58db8fd528edc106fd5b27",
       "pr": 2523
+    },
+    {
+      "head": "c1bcd113d9c1b21da6a997ce0577aa7068b6cc96",
+      "pr": 2526
     }
   ],
   "next_batch": 431,
