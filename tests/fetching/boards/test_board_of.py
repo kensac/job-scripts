@@ -167,6 +167,30 @@ CASES = [
         "ecbf2a64-52b7-4778-9d18-6461dbd43f0b",
     ),
     (
+        "https://phf.tbe.taleo.net/phf02/ats/careers/v2/viewRequisition?org=COSTCO&cws=41&rid=11006",
+        "taleo_business",
+        "https://phf.tbe.taleo.net/phf02/ats/servlet/Rss?org=COSTCO&cws=41",
+        "COSTCO",
+    ),
+    (
+        "https://phf.tbe.taleo.net/phf03/ats/careers/v2/viewRequisition?cws=41&org=NBF1199&rid=11425",
+        "taleo_business",
+        "https://phf.tbe.taleo.net/phf03/ats/servlet/Rss?org=NBF1199&cws=41",
+        "NBF1199",
+    ),
+    (
+        "https://chp.tbe.taleo.net/chp01/ats/careers/jobSearch.jsp?cws=1&org=RI",
+        "taleo_business",
+        "https://chp.tbe.taleo.net/chp01/ats/servlet/Rss?org=RI&cws=1",
+        "RI",
+    ),
+    (
+        "https://phe.tbe.taleo.net/phe03/ats/careers/v2/searchResults?org=ALEXANDRIARE&cws=40",
+        "taleo_business",
+        "https://phe.tbe.taleo.net/phe03/ats/servlet/Rss?org=ALEXANDRIARE&cws=40",
+        "ALEXANDRIARE",
+    ),
+    (
         "https://myjobs.adp.com/apply/cx/job-details?c=1046545&d=External&reqId=5001243135406",
         "adp_myjobs",
         "https://myjobs.adp.com/apply/cx?c=1046545&d=External",
@@ -349,6 +373,10 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://www.myworkdaysite.com/",
         "https://wd5.myworkdaysite.com/en-US/recruiting/sysco",
         "https://wd5.myworkdaysite.com/en-US/careers/sysco/syscocareers",
+        # A TBE page that names no career site, and TBE's own error pages.
+        "https://phe.tbe.taleo.net/phe03/ats/careers/v2/searchResults?org=ALEXANDRIARE",
+        "https://phe.tbe.taleo.net/errorpages/page_not_found_404.html.en",
+        "https://phe.tbe.taleo.net/dispatcher/servlet/DispatcherServlet?org=VPH&cws=42",
     ],
 )
 def test_a_platform_page_that_names_no_tenant_reduces_to_nothing(url):

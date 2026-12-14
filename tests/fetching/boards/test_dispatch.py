@@ -81,6 +81,18 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
             "https://textron.taleo.net/careersection/rest/jobboard/searchjobs?portal=8140753014",
             "sheet_era",
         ),
+        # A Taleo Business Edition career site's feed; its search page and
+        # postings are not.
+        ("https://phg.tbe.taleo.net/phg01/ats/servlet/Rss?org=NVRINC&cws=52", "taleo_business"),
+        (
+            "https://phe.tbe.taleo.net/phe03/ats/careers/v2/searchResults?org=ALEXANDRIARE&cws=40",
+            "sheet_era",
+        ),
+        (
+            "https://phe.tbe.taleo.net/phe03/ats/careers/v2/viewRequisition"
+            "?org=ALEXANDRIARE&cws=40&rid=1394",
+            "sheet_era",
+        ),
         ("https://jobs.apple.com/api/v1/search", "apple"),
         # Apple's public search page is not its API.
         ("https://jobs.apple.com/en-us/search", "sheet_era"),
@@ -292,6 +304,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "oracle",
         "workable",
         "taleo",
+        "taleo_business",
         "apple",
         "bytedance",
         "icims",
@@ -378,6 +391,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "successfactors",
         "successfactors_portal",
         "taleo",
+        "taleo_business",
         "ukg",
         "workable",
         "workday",
@@ -437,6 +451,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "successfactors",
         "successfactors_portal",
         "taleo",
+        "taleo_business",
         "ukg",
         "workable",
         "workday",
@@ -498,6 +513,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "successfactors",
         "successfactors_portal",
         "taleo",
+        "taleo_business",
         "ukg",
         "workable",
         "workday",

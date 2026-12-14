@@ -191,6 +191,12 @@ from core.fetching.boards.successfactors import (
 )
 from core.fetching.boards.talentlyft import TALENTLYFT_DOMAIN, read_talentlyft, talentlyft_board_of
 from core.fetching.boards.taleo import TALEO_SECTION, read_taleo
+from core.fetching.boards.taleo_business import (
+    TBE_DOMAIN,
+    TBE_FEED,
+    read_taleo_business,
+    taleo_business_board_of,
+)
 from core.fetching.boards.teamtailor import (
     TEAMTAILOR_FEED,
     read_teamtailor,
@@ -374,6 +380,16 @@ FORMATS = (
         read_taleo,
         needs_company=True,
         authoritative=True,
+    ),
+    # Taleo Business Edition: a career site's RSS feed on its data center's
+    # host; the tenant is the feed's `org` and `cws` query.
+    BoardFormat(
+        "taleo_business",
+        lambda a: a.host.endswith(TBE_DOMAIN) and bool(TBE_FEED.fullmatch(a.path)),
+        read_taleo_business,
+        needs_company=True,
+        authoritative=True,
+        board_of=taleo_business_board_of,
     ),
     BoardFormat(
         "ukg",
