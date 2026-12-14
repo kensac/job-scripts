@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup, Tag
 
@@ -52,7 +52,8 @@ def read_avature(url: str, company: str) -> list[JobPosting]:
     jobOffset). Some templates state the count ("1-12 of 348 results") and
     some do not (Two Sigma, Koch); where there is one, it is what proves the
     walk complete. Most templates list each result as an article; National
-    Bank's lists them as rows of a table. The text is not on the list page.
+    Bank's lists them as rows of a table and Mettler Toledo's as items of a
+    list. The text is not on the list page.
     """
     seen: dict[str, JobPosting] = {}
     stated: int | None = None
@@ -104,8 +105,13 @@ def read_avature(url: str, company: str) -> list[JobPosting]:
 # them, and a walk that long with no count to check it against cannot tell
 # the end of the list from the end of the window.
 _AVATURE_WINDOW = 2000
+_AVATURE_DETAIL = re.compile(r"/(?:Job|Folder)Detail(?:/|\?)")
+_AVATURE_DATE = re.compile(r"\d{1,2}-[A-Za-z]{3}-\d{4}")
 
-_AVATURE_RESULT = "article.article--result, table.table--jobs tbody tr"
+# Mettler Toledo's template lists items of ul.list--jobs (2026-12-13).
+_AVATURE_RESULT = (
+    "article.article--result, table.table--jobs tbody tr, ul.list--jobs > li.list__item"
+)
 
 # "999+ results" (Siemens) states no count, and the pattern does not match it.
 # National Bank says "411 result(s)" in English and "411 résultats" in French.
@@ -116,8 +122,11 @@ def _avature_stated(soup: BeautifulSoup) -> int | None:
     """The count the search page states, or None where its template says none.
     MetLife hides the visible text and keeps the count in aria-label;
     Lululemon's template names the legend without the `__text` level
-    ("1-10 of 977 results", 2026-12-13)."""
-    legend = soup.select_one(".list-controls__text__legend, .list-controls__legend")
+    ("1-10 of 977 results", 2026-12-13), and Mettler Toledo's states it only
+    under the pagination ("1-10 of 548 results", 2026-12-13)."""
+    legend = soup.select_one(
+        ".list-controls__text__legend, .list-controls__legend, .pagination__legend"
+    )
     if legend is None:
         return None
     m = _AVATURE_COUNT.search(f"{legend.get('aria-label') or ''} {legend.get_text(' ')}")
@@ -125,8 +134,13 @@ def _avature_stated(soup: BeautifulSoup) -> int | None:
 
 
 def _avature_posting(article: Tag, company: str) -> JobPosting | None:
-    # Macquarie links JobDetail?jobId=24902; the others JobDetail/{slug}/{id}.
-    for link in article.select('a[href*="/JobDetail"]'):
+    # Macquarie links JobDetail?jobId=24902; the others JobDetail/{slug}/{id},
+    # and Smurfit Westrock FolderDetail/{slug}/{id} (2026-12-13), a posting
+    # page like the others. Share links carry the address in their query, so
+    # only a link whose path names the posting counts.
+    for link in article.select('a[href*="/JobDetail"], a[href*="/FolderDetail"]'):
+        if not _AVATURE_DETAIL.search(urlparse(str(link["href"])).path + "?"):
+            continue
         title = " ".join(link.get_text(" ").split())
         if title and "button" not in (link.get("class") or []):
             return posting_from_listing(
@@ -164,6 +178,16 @@ def _avature_locations(article: Tag) -> list[str]:
         value = icon.find_next_sibling("p")
         if "location" in str(icon["alt"]).lower() and value:
             return [value.get_text(" ", strip=True)]
+    if article.name == "li":
+        # Mettler Toledo: category, then the places, then the date, each a
+        # span ending in a period ("Finance & Legal.", "Maharashtra.",
+        # "Mumbai.", "India.", "12-Dec-2026.").
+        spans = [
+            span.get_text(" ", strip=True).rstrip(".")
+            for span in article.select(".list__item__text__subtitle > span")
+        ]
+        places = [s for s in spans[1:] if s and not _AVATURE_DATE.fullmatch(s)]
+        return [", ".join(places)] if places else []
     if el := article.select_one(".list-item-location"):
         return [re.sub(r"^location:\s*", "", " ".join(el.get_text().split()), flags=re.I)]
     for label in article.select(".article__content__field__label"):

@@ -131,6 +131,36 @@ AV_LULULEMON = (
 )
 LULULEMON = "https://careers.lululemon.com/en_US/careers/SearchJobs"
 
+# Mettler Toledo: items of a list, the places between a category and a
+# date, a share link per item that carries the posting's address.
+AV_METTLER = (
+    '<li class="list__item list__item--boxed clearfix"><div class="list__item__text">'
+    '<div class="list__item__text__title"><a href="https://careers.mt.com/en_US/careers/'
+    'JobDetail/{slug}/{id}">{title}</a></div><div class="list__item__text__subtitle">'
+    "<span>Finance &amp; Legal.</span> <span>Maharashtra.</span> <span>Mumbai.</span>"
+    " <span>India.</span> <span>12-Dec-2026.</span> </div></div>"
+    '<div class="list__item__actions"><div class="social-share"><a class="social-share__popup'
+    '__icon" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fcareers.mt.com'
+    '%2Fen_US%2Fcareers%2FJobDetail%2F{slug}%2F{id}&amp;display=popup">Share</a></div></div>'
+    "</li>"
+)
+METTLER = "https://careers.mt.com/en_US/careers/SearchJobs"
+# Smurfit Westrock: an article whose posting is a FolderDetail page.
+AV_SMURFIT = (
+    '<article class="article article--result"><div class="article__header">'
+    '<div class="article__header__text"><h2 class="article__header__text__title">'
+    '<a class="link" href="https://smurfitwestrockta.avature.net/en_US/careers/FolderDetail/'
+    '{slug}/{id}"> {title} </a></h2><div class="article__header__text__subtitle">'
+    '<span class="list-item-ref">Job ID: ATR70507</span> <span class="list-item-location">'
+    'MS Tupelo</span> <span class="list-item-posted">Date Posted 11-Dec-2026</span></div></div>'
+    '<div class="article__header__actions"><a class="button button--primary" href="https://'
+    'smurfitwestrockta.avature.net/en_US/careers/Login?folderId={id}">Apply</a>'
+    '<a class="shareButton" href="mailto:?subject=&amp;body=https%3A%2F%2Fsmurfitwestrockta'
+    '.avature.net%2Fen_US%2Fcareers%2FFolderDetail%2F{slug}%2F{id}">Email</a></div></div>'
+    "</article>"
+)
+SMURFIT = "https://smurfitwestrockta.avature.net/en_US/careers/SearchJobs"
+
 
 def _av_table(rows: str) -> str:
     return (
@@ -391,3 +421,40 @@ def test_a_search_path_on_a_site_that_is_not_avatures_fails_the_pull(monkeypatch
     _av_serve(monkeypatch, lambda url: _AvResp(url, page))
     with pytest.raises(ValueError, match="not an Avature portal page"):
         formats.fetch_listings("https://careers.example.com/en_US/careers/SearchJobs", "Example")
+
+
+def test_avature_reads_a_list_of_results_counted_under_the_pagination(monkeypatch):
+    """Mettler Toledo on 2026-12-13: results are items of ul.list--jobs and
+    the count is the pagination's legend ("1-10 of 548 results"). Read
+    before, the page parsed no rows and stated no count, so a pull of
+    nothing passed as complete."""
+    items = "".join(_av_article(AV_METTLER, n) for n in (1, 2))
+    page = _av_page(f'<ul class="list list--jobs">{items}</ul>').replace(
+        "</body>", '<span class="pagination__legend">1-2 of 3 results</span></body>'
+    )
+    _av_serve(monkeypatch, lambda url: _AvResp(url, page))
+    with pytest.raises(PartialPull) as raised:
+        formats.fetch_listings(METTLER, "Mettler Toledo")
+    [first, second] = raised.value.postings
+    assert first.title == "Role 1"
+    assert first.url == "https://careers.mt.com/en_US/careers/JobDetail/Role-1/1"
+    assert first.locations == ["Maharashtra, Mumbai, India"]
+    assert second.title == "Role 2"
+
+    page = page.replace("of 3", "of 2")
+    _av_serve(monkeypatch, lambda url: _AvResp(url, page))
+    assert len(formats.fetch_listings(METTLER, "Mettler Toledo")) == 2
+
+
+def test_avature_reads_a_posting_on_a_folder_detail_page(monkeypatch):
+    """Smurfit Westrock on 2026-12-13 links its postings as FolderDetail
+    pages, which serve JobPosting JSON-LD as JobDetail pages do; the share
+    link's address in a query is not a second posting."""
+    body = _av_article(AV_SMURFIT, 1)
+    _av_serve(monkeypatch, lambda url: _AvResp(url, _av_page(body)))
+    [posting] = formats.fetch_listings(SMURFIT, "Smurfit Westrock")
+    assert posting.title == "Role 1"
+    assert posting.url == (
+        "https://smurfitwestrockta.avature.net/en_US/careers/FolderDetail/Role-1/1"
+    )
+    assert posting.locations == ["MS Tupelo"]
