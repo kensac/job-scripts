@@ -111,6 +111,18 @@ CASES = [
         "nuvitek",
     ),
     (
+        "https://targaresources.referrals.selectminds.com/jobs/general-maintenance-technician-4357",
+        "selectminds",
+        "https://targaresources.referrals.selectminds.com/jobs/search",
+        "targaresources",
+    ),
+    (
+        "https://targaresources.referrals.selectminds.com/jobs/search/1710986/page2",
+        "selectminds",
+        "https://targaresources.referrals.selectminds.com/jobs/search",
+        "targaresources",
+    ),
+    (
         "https://ats.rippling.com/en-CA/loop/jobs",
         "rippling",
         "https://ats.rippling.com/api/v2/board/loop/jobs",
@@ -316,6 +328,7 @@ def test_an_eightfold_tenant_is_tried_in_both_generations():
         "https://recruiting.paylocity.com/Recruiting/Jobs/Details/4365966",
         "https://performancemanager4.successfactors.com/verp/vmod_v1/ui/extlib/jquery_3.5.1/jquery.js",
         "https://www.bamboohr.com/",
+        "https://referrals.selectminds.com/jobs/search",
         "https://boards.greenhouse.io/embed/job_board/js",
         "https://jobs.lever.co/",
         "https://www.ycombinator.com/jobs",

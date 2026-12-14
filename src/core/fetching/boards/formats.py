@@ -166,6 +166,12 @@ from core.fetching.boards.rippling import (
     rippling_board_of,
     rippling_board_on_page,
 )
+from core.fetching.boards.selectminds import (
+    SELECTMINDS_DOMAIN,
+    SELECTMINDS_SEARCH,
+    read_selectminds,
+    selectminds_board_of,
+)
 from core.fetching.boards.smartrecruiters import (
     SMARTRECRUITERS_API,
     read_smartrecruiters,
@@ -525,6 +531,16 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=pinpoint_board_of,
+    ),
+    # SelectMinds (Oracle Taleo Social Sourcing): the tenant's search page,
+    # which names the search its pages walk.
+    BoardFormat(
+        "selectminds",
+        lambda a: a.host.endswith(f".{SELECTMINDS_DOMAIN}") and a.path == SELECTMINDS_SEARCH,
+        read_selectminds,
+        needs_company=True,
+        authoritative=True,
+        board_of=selectminds_board_of,
     ),
     BoardFormat(
         "breezy",
