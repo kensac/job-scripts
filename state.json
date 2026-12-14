@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "565e646e5471002d6c20d22c966c7c0e82b3fb25",
-      "branch": "merge-queue/batch-425",
-      "commits": {
-        "2509": "18f5c87171062f74fd2300bb2beae8e341054178"
-      },
-      "created_at": "2026-12-14T03:21:49+00:00",
-      "head": "18f5c87171062f74fd2300bb2beae8e341054178",
-      "id": 425,
-      "prs": [
-        2509
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "5ec21b0af437160c",
-  "dashboard_times_digest": "149ffe16fc8c08ac",
-  "dashboard_written_at": "2026-12-14T03:21:49+00:00",
-  "entries": {
-    "2509": {
-      "batch_limit": null,
-      "comment_id": 7686110538,
-      "enqueued_at": "2026-12-14T03:21:49+00:00",
-      "head": "413d90ef37ad40bb7683820bc036a7aa2bf679e2",
-      "own_checks_superseded": true,
-      "pr": 2509,
-      "priority": 0,
-      "status_digest": "22fb76a2f91717c7"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "48e3ab5b9a118f16",
+  "dashboard_times_digest": "7aa7e5aa2fc2cf01",
+  "dashboard_written_at": "2026-12-14T03:24:12+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -1981,13 +1955,20 @@
       "queued_at": "2026-12-14T03:20:45+00:00",
       "reason": "it does not apply cleanly; rebase it onto main and label it again",
       "title": "Read Cornerstone OnDemand (csod) career sites through their own search"
+    },
+    {
+      "at": "2026-12-14T03:24:12+00:00",
+      "author": "kensac",
+      "batch": 425,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2509,
+      "queued_at": "2026-12-14T03:21:49+00:00",
+      "tested_since": "2026-12-14T03:21:49+00:00",
+      "title": "Read Cornerstone OnDemand (csod) career sites through their own search"
     }
   ],
   "landed": [
-    {
-      "head": "312575e244b4474487cab1584e57a9dcb5a1deff",
-      "pr": 2317
-    },
     {
       "head": "a8a0a4c1f939cb9ab2ba52d596094e69a70283d5",
       "pr": 2318
@@ -2383,6 +2364,10 @@
     {
       "head": "9d8fced2d06af7e9c50d265366ac3cf603fce60b",
       "pr": 2518
+    },
+    {
+      "head": "413d90ef37ad40bb7683820bc036a7aa2bf679e2",
+      "pr": 2509
     }
   ],
   "next_batch": 426,
