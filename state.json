@@ -1,35 +1,9 @@
 {
-  "batches": [
-    {
-      "base": "eae095960662008ae0bfe563b4ccbc08aa96fb69",
-      "branch": "merge-queue/batch-427",
-      "commits": {
-        "2523": "2bfb312f7003c9c229ad51b109d348b53ebabd59"
-      },
-      "created_at": "2026-12-14T05:40:23+00:00",
-      "head": "2bfb312f7003c9c229ad51b109d348b53ebabd59",
-      "id": 427,
-      "prs": [
-        2523
-      ],
-      "why": "the only ready entry"
-    }
-  ],
-  "dashboard_digest": "04d641e9481977ed",
-  "dashboard_times_digest": "46b81cd2500387ab",
-  "dashboard_written_at": "2026-12-14T05:40:23+00:00",
-  "entries": {
-    "2523": {
-      "batch_limit": null,
-      "comment_id": 7688865710,
-      "enqueued_at": "2026-12-14T05:40:23+00:00",
-      "head": "28d344fa99d1408d0b58db8fd528edc106fd5b27",
-      "own_checks_superseded": true,
-      "pr": 2523,
-      "priority": 0,
-      "status_digest": "4dc1f2519c08f450"
-    }
-  },
+  "batches": [],
+  "dashboard_digest": "d693b844008d6f5c",
+  "dashboard_times_digest": "4907c14c3311dada",
+  "dashboard_written_at": "2026-12-14T05:42:29+00:00",
+  "entries": {},
   "history": [
     {
       "at": "2026-12-07T14:16:57+00:00",
@@ -2003,13 +1977,20 @@
       "queued_at": "2026-12-14T05:31:15+00:00",
       "tested_since": "2026-12-14T05:31:15+00:00",
       "title": "Read Personio careers sites from their XML feed"
+    },
+    {
+      "at": "2026-12-14T05:42:29+00:00",
+      "author": "kensac",
+      "batch": 427,
+      "batch_size": 1,
+      "kind": "landed",
+      "pr": 2523,
+      "queued_at": "2026-12-14T05:40:23+00:00",
+      "tested_since": "2026-12-14T05:40:23+00:00",
+      "title": "Read Homerun careers sites from their Atom feed"
     }
   ],
   "landed": [
-    {
-      "head": "6bb0e4b84e57a01f42ebd49fea649e276f992cb6",
-      "pr": 2325
-    },
     {
       "head": "6f0d7518f3ede1b85ca4133021e338fe50c339bd",
       "pr": 2326
@@ -2405,6 +2386,10 @@
     {
       "head": "435e4961243f56a520576da6bf37b8ceaac15e1f",
       "pr": 2521
+    },
+    {
+      "head": "28d344fa99d1408d0b58db8fd528edc106fd5b27",
+      "pr": 2523
     }
   ],
   "next_batch": 428,
