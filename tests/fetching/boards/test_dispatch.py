@@ -152,6 +152,12 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         # Avature page.
         ("https://fis.wd5.myworkdayjobs.com/wday/cxs/fis/SearchJobs/jobs", "workday"),
         ("https://magnifyyourtalent.com/searchjobs/", "sheet_era"),
+        # A Coveo careers page is known by name; another site's page at the
+        # same path is not, nor is a posting on the Coveo site.
+        ("https://careers.slb.com/job-listing", "coveo"),
+        ("https://careers.slb.com/job-listing/", "coveo"),
+        ("https://careers.example.com/job-listing", "sheet_era"),
+        ("https://careers.slb.com/jobdescription.aspx?id=EF18383-en_US%201", "sheet_era"),
         # A Radancy site's search call, on the employer's host and language.
         ("https://jobs.intuit.com/search-jobs/results", "radancy"),
         ("https://www.ccep.jobs/en/search-jobs/results", "radancy"),
@@ -377,6 +383,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "talentlyft",
         "join",
         "curately",
+        "coveo",
     } == formats.NEEDS_COMPANY
     # Every board that needs a company is one whose absence closes a posting.
     assert formats.NEEDS_COMPANY <= formats.AUTHORITATIVE
@@ -450,6 +457,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "talentlyft",
         "join",
         "curately",
+        "coveo",
         "ycombinator",
     }
     assert {name for name, board_format in by_name.items() if board_format.needs_company} == {
@@ -513,6 +521,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "talentlyft",
         "join",
         "curately",
+        "coveo",
     }
     assert {name for name, board_format in by_name.items() if board_format.authoritative} == {
         "adp",
@@ -578,6 +587,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "talentlyft",
         "join",
         "curately",
+        "coveo",
         "ycombinator",
     }
     assert all(board_format.reader is not None for board_format in by_name.values())
