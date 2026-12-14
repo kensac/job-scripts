@@ -29,6 +29,7 @@ from urllib.parse import urlparse
 
 from core.fetching.ats.adp import ADP_HOSTS, ADP_REQUISITIONS
 from core.fetching.ats.adp_myjobs import MYJOBS_HOST, MYJOBS_PAGE, MYJOBS_SITE
+from core.fetching.ats.csod import CSOD_PAGE, csod_corp
 from core.fetching.boards.acquiretm import (
     ACQUIRETM_HOME,
     acquiretm_board_of,
@@ -74,6 +75,7 @@ from core.fetching.boards.cognizant import COGNIZANT_FEED, COGNIZANT_HOST, read_
 from core.fetching.boards.comeet import COMEET_BOARD, COMEET_HOST, comeet_board_of, read_comeet
 from core.fetching.boards.common import BOARD_NOT_FOUND, Board, url_segments
 from core.fetching.boards.coveo import is_coveo_page, read_coveo
+from core.fetching.boards.csod import csod_board_of, read_csod
 from core.fetching.boards.curately import (
     CURATELY_HOST,
     CURATELY_SEARCH,
@@ -586,6 +588,16 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=oleeo_board_of,
+    ),
+    # Cornerstone OnDemand career sites, on <corp>.csod.com; the listings URL
+    # is the site's page, whose context carries the search's token and cloud.
+    BoardFormat(
+        "csod",
+        lambda a: csod_corp(a.host) is not None and bool(CSOD_PAGE.fullmatch(a.path)),
+        read_csod,
+        needs_company=True,
+        authoritative=True,
+        board_of=csod_board_of,
     ),
     BoardFormat(
         "jazzhr",

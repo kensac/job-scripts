@@ -243,6 +243,15 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
             "candidate/so/pm/1/pl/3/opp/25568-Quality-Director/en-GB",
             "sheet_era",
         ),
+        ("https://linde.csod.com/ux/ats/careersite/23/home?c=linde", "csod"),
+        ("https://linde.csod.com/ux/ats/careersite/23/home", "csod"),
+        # A csod posting, the site's API and the platform's own host are not a page.
+        (
+            "https://linde.csod.com/ux/ats/careersite/23/home/requisition/35186?c=linde",
+            "sheet_era",
+        ),
+        ("https://linde.csod.com/services/x/career-site/v1/careersites/23", "sheet_era"),
+        ("https://csod.com/ux/ats/careersite/23/home", "sheet_era"),
         # An ADP career center page, and a posting on it, are not the API.
         (
             "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html"
@@ -377,6 +386,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "adp",
         "adp_myjobs",
         "oleeo",
+        "csod",
         "paylocity",
         "acquiretm",
         "ukg",
@@ -430,6 +440,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "avature",
         "brassring",
         "bytedance",
+        "csod",
         "eightfold",
         "gem",
         "goldman",
@@ -500,6 +511,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "avature",
         "brassring",
         "bytedance",
+        "csod",
         "eightfold",
         "gem",
         "goldman",
@@ -565,6 +577,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "avature",
         "brassring",
         "bytedance",
+        "csod",
         "eightfold",
         "gem",
         "goldman",
