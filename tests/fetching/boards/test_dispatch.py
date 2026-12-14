@@ -348,6 +348,9 @@ from tests.fetching.boards.responses import BoardResponse as _Resp
         # A HiBob careers site's job ads; its pages are not.
         ("https://cloudnc.careers.hibob.com/api/job-ad", "hibob"),
         ("https://cloudnc.careers.hibob.com/jobs", "sheet_era"),
+        # A Keka tenant's careers page, which names its portal id; its jobs are not.
+        ("https://scimplify.keka.com/careers/", "keka"),
+        ("https://scimplify.keka.com/careers/jobdetails/44945", "sheet_era"),
         # Workday's shared host is reduced to the tenant's host, never read.
         ("https://wd1.myworkdaysite.com/en-US/recruiting/clorox/Clorox", "sheet_era"),
         ("https://www.ycombinator.com/companies/porter/jobs", "ycombinator"),
@@ -405,6 +408,7 @@ def test_boards_that_never_name_a_company_are_the_ones_that_need_one():
         "breezy",
         "jazzhr",
         "jobvite",
+        "keka",
         "pageup",
         "hibob",
         "pinpoint",
@@ -485,6 +489,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "breezy",
         "jazzhr",
         "jobvite",
+        "keka",
         "pageup",
         "hibob",
         "pinpoint",
@@ -555,6 +560,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "breezy",
         "jazzhr",
         "jobvite",
+        "keka",
         "pageup",
         "hibob",
         "pinpoint",
@@ -627,6 +633,7 @@ def test_each_format_owns_its_fetcher_and_source_rules():
         "breezy",
         "jazzhr",
         "jobvite",
+        "keka",
         "pageup",
         "hibob",
         "pinpoint",

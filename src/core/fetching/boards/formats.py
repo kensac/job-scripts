@@ -146,6 +146,7 @@ from core.fetching.boards.jobscore import (
 )
 from core.fetching.boards.jobvite import JOBVITE_BOARD, JOBVITE_HOST, jobvite_board_of, read_jobvite
 from core.fetching.boards.join import JOIN_COMPANIES, JOIN_HOST, join_board_of, read_join
+from core.fetching.boards.keka import KEKA_CAREERS, keka_board_of, read_keka
 from core.fetching.boards.lever import LEVER_API, lever_board_of, read_lever
 from core.fetching.boards.markdown import read_markdown
 from core.fetching.boards.oleeo import OLEEO_FEED, oleeo_board_of, oleeo_tenant, read_oleeo
@@ -645,6 +646,14 @@ FORMATS = (
         needs_company=True,
         authoritative=True,
         board_of=jobvite_board_of,
+    ),
+    BoardFormat(
+        "keka",
+        lambda a: a.path == KEKA_CAREERS and bool(keka_board_of(f"https://{a.host}{a.path}")),
+        read_keka,
+        needs_company=True,
+        authoritative=True,
+        board_of=keka_board_of,
     ),
     BoardFormat(
         "bamboohr",

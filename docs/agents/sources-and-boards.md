@@ -298,6 +298,7 @@ the employer) and is authoritative (2026-11-28):
 | `join` | `https://join.com/companies/<slug>` | nothing | the `island-page-data` script's `total` | page |
 | `curately` | `https://careers.curately.ai/<short name>/find-jobs` | the client id behind the short name | `total`, to the search's 1,000 window | listing |
 | `hibob` | `https://<tenant>.careers.hibob.com/api/job-ad` | a `companyIdentifier` header naming the tenant | one unpaged reply, matching the page's "Total" | listing |
+| `keka` | `https://<tenant>.keka.com/careers/` | the portal id the careers page names | one unpaged reply | listing |
 
 APS's career portal is CareerPlug's under another domain, and every
 HRMDirect host redirects to the ClearCompany career site of the same name,
@@ -317,6 +318,17 @@ value, else the ad's site, which can differ (Diraq's Santa Monica ad has
 Palo Alto as its site). Its sections (`description`, `responsibilities`,
 `requirements`, `benefits`) are stored under the headings the tenant gave
 them in `sectionLabels`, because the posting page, `/jobs/<id>`, is a shell.
+A Keka careers site is a script shell that loads its portal by an id only
+the page names (`/ats/documents/<portal id>/careerportal/`), then asks
+`/careers/api/embedjobs/default/active/<portal id>` for every active job.
+That call answers a portal id the tenant does not have with `[]`, exactly as
+it answers a board with no openings (2026-12-14), so the listings URL is the
+careers page, spelled `/careers/`, and each pull reads the id off it: a
+stale id can never read as an empty board and retire every posting. A
+tenant Keka does not have redirects to `/careers/Content/TenantNotFound.html`,
+which is `BoardNotFound`. A tenant's host outside `/careers` is its HR app,
+not its board. Titles arrive HTML-escaped; a job's places are its
+`jobLocations` by the names the tenant gave them.
 
 **A payroll suite's careers site is read through the call its own page
 makes.** Each answers JSON to the careers page's script, which the reader
